@@ -5720,6 +5720,42 @@ export interface components {
             agent_id: string;
             name: string;
         };
+        AppEvent: {
+            app_id: string;
+            /** @enum {string} */
+            event: "data_changed";
+            tables: string[];
+        } | {
+            app_id: string;
+            /** @enum {string} */
+            event: "version_saved";
+            /** Format: int32 */
+            version: number;
+        } | {
+            app_id: string;
+            driver?: string | null;
+            /** @enum {string} */
+            event: "driver_changed";
+        } | {
+            app_id: string;
+            /** Format: int64 */
+            badge?: number | null;
+            /** @enum {string} */
+            event: "badge_changed";
+        } | {
+            app_id: string;
+            /** @enum {string} */
+            event: "lock_changed";
+            locked: boolean;
+        } | {
+            app_id: string;
+            /** @enum {string} */
+            event: "details_changed";
+        } | {
+            app_id: string;
+            /** @enum {string} */
+            event: "removed";
+        };
         /** @description A file with its bytes, in base64. */
         AppFileContent: {
             content: string;
@@ -6236,6 +6272,14 @@ export interface components {
             bytes: number;
             removed: number;
         };
+        /** @description One call as the protocol's `client_tool_call` frame carries it. */
+        ClientCallFrame: {
+            arguments: unknown;
+            call_id: string;
+            category: string;
+            name: string;
+            tool: string;
+        };
         /** @description How a client tool call ended, or `Pending` while it is in flight. */
         ClientCallOutcome: {
             /** @enum {string} */
@@ -6264,6 +6308,21 @@ export interface components {
             /** @enum {string} */
             status: "deferred";
         };
+        /** @description A refusal of something the socket sent. */
+        ClientError: {
+            /** @description The client tool call it concerns. */
+            call_id?: string | null;
+            code: string;
+            message: string;
+            /** @description The first question to blame. */
+            question_id?: string | null;
+            /** @description The refused message's own `timestamp`, so its sender can say it was not sent. */
+            request_timestamp?: unknown;
+            /** @description The rule an invalid answer broke. */
+            rule?: string | null;
+            /** @description The question set a refused answer was for. */
+            set_id?: string | null;
+        };
         /**
          * @description What a client event carries: the text shown as the person's message, data only the
          *     agent sees, and the client tool call it came from.
@@ -6273,6 +6332,13 @@ export interface components {
             page?: components["schemas"]["PageSource"] | null;
             source_call_id?: string | null;
             text: string;
+        };
+        /** @description A client tool call as a socket receives it. */
+        ClientToolCall: components["schemas"]["ClientCallFrame"] & {
+            /** @description Whether this socket is the one to answer. */
+            answer: boolean;
+            /** @description The call waited for a client to connect. */
+            deferred?: boolean;
         };
         ConnectCodeRequest: {
             /** @description As typed: case, spaces and dashes don't matter. */
@@ -6967,6 +7033,12 @@ export interface components {
         /** @enum {string} */
         EmbeddingProvider: "local" | "openrouter" | "ollama" | "openai" | "gemini" | "voyageai" | "mistral" | "together" | "cohere" | "copilot" | "bedrock" | "dummyplug";
         /**
+         * @description Why a session ended, or why a frame reports a failure. One list, used for `state.reason` and
+         *     for `error.kind`, so the client has one vocabulary.
+         * @enum {string}
+         */
+        EndReason: "pressed_again" | "left_conversation" | "page_closed" | "permission_withdrawn" | "conversation_deleted" | "agent_changed" | "idle" | "connection_lost" | "server_restart" | "no_device" | "no_recognizer" | "no_voice" | "provider_failed" | "unintelligible" | "unsupported_audio" | "key_revoked" | "key_expired" | "moved";
+        /**
          * @description One entry's `pricing` as the API reports it (contracts §4a): the state, the figure when there
          *     is one, and — for every absence — the label plus a cause-specific reason that carries the way
          *     out. Computed per request from the entry's current state, never stored (FR-034a.2, FR-034b,
@@ -7199,6 +7271,48 @@ export interface components {
         /** @description The agents a delete would affect, for the WebUI's warning. */
         InUse: {
             agents: components["schemas"]["AffectedAgent"][];
+        };
+        /**
+         * @description One message to a client. `type` is the discriminator on the wire; a client ignores types it
+         *     does not know, so frames can be added later.
+         */
+        InboxFrame: {
+            counts: components["schemas"]["NotificationCounts"];
+            /**
+             * Format: int64
+             * @description The highest notification id this person may see, or `0`.
+             */
+            latest_id: number;
+            setups: components["schemas"]["SetupState"][];
+            /** @enum {string} */
+            type: "hello";
+        } | {
+            counts: components["schemas"]["NotificationCounts"];
+            item: components["schemas"]["NotificationItem"];
+            /** @enum {string} */
+            type: "notification";
+        } | {
+            counts: components["schemas"]["NotificationCounts"];
+            /** Format: int64 */
+            id?: number | null;
+            read: boolean;
+            /** @enum {string} */
+            type: "read";
+        } | {
+            state: components["schemas"]["SetupState"];
+            /** @enum {string} */
+            type: "setup";
+        } | {
+            agent_id: string;
+            /** @enum {string} */
+            type: "setup_cleared";
+        } | {
+            /** @enum {string} */
+            type: "resync";
+        } | {
+            event: components["schemas"]["AppEvent"];
+            /** @enum {string} */
+            type: "app";
         };
         IndexerConfig: {
             kind?: components["schemas"]["IndexerKind"];
@@ -7538,6 +7652,45 @@ export interface components {
             };
         };
         /**
+         * @description A control frame: the only family that may ride the session broadcast.
+         *
+         *     A handful per turn, which the 1024-event ring never notices, and it is how a second tab on the
+         *     conversation is told a session is active without a per-socket replay log.
+         */
+        LiveVoiceControl: {
+            /** Format: int64 */
+            generation: number;
+            reason?: components["schemas"]["EndReason"] | null;
+            state: components["schemas"]["SessionState"];
+            /** @enum {string} */
+            type: "state";
+        } | {
+            /** @description The recording's file name and its URL, as a stored voice message carries them. */
+            filename: string;
+            /** @enum {string} */
+            type: "heard";
+            url: string;
+            utterance_id: string;
+        } | {
+            submitted: boolean;
+            text: string;
+            /** @enum {string} */
+            type: "transcript";
+            utterance_id: string;
+        } | {
+            kind: components["schemas"]["EndReason"];
+            message: string;
+            /** @enum {string} */
+            type: "error";
+        } | {
+            /** Format: int64 */
+            dropped: number;
+            /** @enum {string} */
+            type: "stall";
+        };
+        /** @description The body of a `live_voice` frame; `type` tells them apart. */
+        LiveVoiceFrame: components["schemas"]["LiveVoiceSpeech"] | components["schemas"]["LiveVoiceControl"];
+        /**
          * @description The live voice block a person may send when saving an agent.
          *
          *     Without this the session could never be turned on: `into_config` used to hard-code
@@ -7550,6 +7703,23 @@ export interface components {
         LiveVoiceInput: {
             enabled: boolean;
             settings?: Record<string, never>;
+        };
+        /** @description A `live_voice_speech` frame: one segment of the reply, written to the owning socket only. */
+        LiveVoiceSpeech: {
+            base64: string;
+            final: boolean;
+            format: string;
+            /** Format: int64 */
+            generation: number;
+            /** Format: int32 */
+            sample_rate: number;
+            /** Format: int32 */
+            seq: number;
+            /**
+             * @description Always [`SpeechKind::Speech`]. The discriminator is what makes this type unable to pass for
+             *     a control frame.
+             */
+            type: components["schemas"]["SpeechKind"];
         };
         /** @description One local embedding model. `variant` is what an agent's config names; today it is the name. */
         LocalEmbeddingModel: {
@@ -8363,6 +8533,14 @@ export interface components {
         ResolveRequest: {
             links: components["schemas"]["ResolveLink"][];
         };
+        /** @description One declared client tool and the name the model sees it by. */
+        ResolvedClientTool: {
+            category: string;
+            category_name: string;
+            ends_turn: boolean;
+            name: string;
+            tool: string;
+        };
         /** @description Who performed a save. */
         RevisionActor: {
             /** @enum {string} */
@@ -8644,6 +8822,157 @@ export interface components {
             /** @description `created` or `replaced`. */
             status: string;
         };
+        /** @description The sensitive-input dialog: what is asked, and what a person may submit. */
+        SensitiveAsk: {
+            ask_id: string;
+            /** Format: date-time */
+            expires_at: string;
+            label?: string | null;
+            max_bytes: number;
+            min_bytes: number;
+            protected: boolean;
+            purpose: string;
+        };
+        /** @description A named frame: `{ "<name>": <body> }`. */
+        ServerFrame: {
+            /** @description A detached script changed: launched, made a call, ended or was cancelled. */
+            detached_script: components["schemas"]["DetachedScriptSnapshot"];
+        } | {
+            /** @description A worker of this conversation changed. */
+            subagent: components["schemas"]["SubagentSnapshot"];
+        } | {
+            /** @description The full current reaction set of one message. */
+            reactions: {
+                message_uid: string;
+                reactions: components["schemas"]["ReactionEntry"][];
+            };
+        } | {
+            /** @description A reaction this socket sent was refused. */
+            reaction_error: {
+                message: string;
+                message_uid: string;
+            };
+        } | {
+            /** @description A client tool call. Only the socket with `answer: true` answers it; the others show it. */
+            client_tool_call: components["schemas"]["ClientToolCall"];
+        } | {
+            /** @description A client tool call the turn no longer waits for. */
+            client_tool_cancelled: {
+                call_id: string;
+            };
+        } | {
+            /** @description How a client tool call ended. */
+            client_tool_outcome: {
+                call_id: string;
+                outcome: components["schemas"]["ClientCallOutcome"];
+            };
+        } | {
+            /** @description The final names of the tools this socket declared, before the model runs. */
+            client_tools_resolved: {
+                /** Format: int32 */
+                protocol: number;
+                tools: components["schemas"]["ResolvedClientTool"][];
+            };
+        } | {
+            /** @description A client tool call's newly saved state. */
+            client_call_state: {
+                call_id: string;
+                state: unknown;
+            };
+        } | {
+            /** @description One step of a running turn, in the shape `GET …/history` returns. */
+            history_entry: components["schemas"]["SessionHistory"];
+        } | {
+            /** @description A file saved to the conversation. */
+            session_file: {
+                file: components["schemas"]["SessionFileRecord"];
+            };
+        } | {
+            /** @description The conversation's generated title. */
+            session_title: {
+                title: string;
+            };
+        } | {
+            /** @description A question set was answered, declined or withdrawn. */
+            question_set: {
+                answerer?: string | null;
+                answers?: components["schemas"]["Answer"][] | null;
+                set_id: string;
+                state: components["schemas"]["QuestionState"];
+            };
+        } | {
+            /** @description A sensitive-input dialog opening. It carries the ask, never a value. */
+            sensitive_ask: components["schemas"]["SensitiveAsk"];
+        } | {
+            /** @description A sensitive-input ask closing. */
+            sensitive_ask_closed: {
+                ask_id: string;
+                outcome: components["schemas"]["AskState"];
+            };
+        } | {
+            /** @description Live voice: a control frame for every tab, or reply audio for the owning socket. */
+            live_voice: components["schemas"]["LiveVoiceFrame"];
+        } | {
+            /** @description A page version's check finished. */
+            ui_page_verified: {
+                page_id: string;
+                verification: unknown;
+                /** Format: int32 */
+                version: number;
+            };
+        } | {
+            /** @description A page's newly saved state. */
+            ui_page_state: {
+                page_id: string;
+                state: unknown;
+                /** Format: int64 */
+                state_seq: number;
+            };
+        } | {
+            /** @description Asks this tab to check a page version and report with `ui_verify_report`. */
+            ui_verify: components["schemas"]["VerifyRequest"];
+        } | {
+            /** @description Something this socket sent was refused. */
+            client_error: components["schemas"]["ClientError"];
+        } | {
+            /** @description The app of an app conversation: its database changed. */
+            app_data_changed: {
+                app_id: string;
+                tables: string[];
+            };
+        } | {
+            /** @description The app now runs `version`. */
+            app_version_saved: {
+                app_id: string;
+                /** Format: int32 */
+                version: number;
+            };
+        } | {
+            app_driver_changed: {
+                app_id: string;
+                driver?: string | null;
+            };
+        } | {
+            app_badge: {
+                app_id: string;
+                /** Format: int64 */
+                badge?: number | null;
+            };
+        } | {
+            app_lock: {
+                app_id: string;
+                locked: boolean;
+            };
+        } | {
+            /** @description The app's name, icon or description changed. */
+            app_changed: {
+                app_id: string;
+            };
+        } | {
+            app_removed: {
+                app_id: string;
+            };
+        };
         /** @description What the sign-in page needs before anyone has signed in. */
         ServerStatus: {
             online: boolean;
@@ -8778,6 +9107,11 @@ export interface components {
                 state: components["schemas"]["AskState"];
             };
         };
+        /**
+         * @description The FR-006 state word, one for one, so the client never invents a state.
+         * @enum {string}
+         */
+        SessionState: "off" | "connecting" | "listening" | "waiting" | "speaking" | "interrupted" | "reconnecting" | "ended" | "failed";
         SetAgentGlobalServer: {
             connected: boolean;
         };
@@ -8980,6 +9314,11 @@ export interface components {
             name: string;
         };
         /**
+         * @description The one value `LiveVoiceSpeech::kind` may take.
+         * @enum {string}
+         */
+        SpeechKind: "speech";
+        /**
          * @description Where the connection stands, as the settings row renders it (data-model "the connection
          *     state machine"). Derived from the stored rows on every read, never stored itself.
          * @enum {string}
@@ -9171,6 +9510,8 @@ export interface components {
             title: string;
             topic_id: string;
         };
+        /** @description One frame on a conversation's socket. */
+        TopicFrame: components["schemas"]["VizierResponse"] | components["schemas"]["ServerFrame"];
         /** @description Optional triage by a model the person chose. */
         TriageConfig: {
             /** Format: int32 */
@@ -9658,6 +9999,15 @@ export interface components {
             /** @description Whether the person asking can open this agent. */
             can_open: boolean;
             name: string;
+        };
+        /** @description What a tab is asked to check. */
+        VerifyRequest: {
+            /** Format: int64 */
+            observe_ms: number;
+            page_id: string;
+            request_id: string;
+            /** Format: int32 */
+            version: number;
         };
         VizierAttachment: {
             content: components["schemas"]["VizierAttachmentContent"];
