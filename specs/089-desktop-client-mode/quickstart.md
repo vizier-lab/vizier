@@ -4,8 +4,9 @@ Everything runs offline. The "server" is a second Vizier: `just run` with `dev.v
 
 ## 1. First run against a server (US1)
 
-1. Quit the app and move its config folder aside (macOS: `~/Library/Application Support/rs.vizier.app`), then start it. **Expect**: the first-run choice, "This computer" / "A server".
-2. Choose "A server", enter `localhost:9999`. **Expect**: no certificate step and no HTTP warning (loopback), then the sign-in form showing `Vizier <version> · API 1`.
+1. Quit the app and move its config folder aside (macOS: `~/Library/Application Support/rs.vizier.app`), then start it. **Expect**: the first-run choice, "On this computer" / "On a server" (mockups/first-run.html).
+2. Choose "On a server", enter `localhost:9999`. **Expect**: no certificate step and no HTTP warning (loopback), then the sign-in form whose server card shows `Vizier <version> · API 1`, and the status line "Server online" with the board's dot live.
+   Then Back, and enter `localhost:1`. **Expect**: "Nothing answered" under the field, still on the address step.
 3. Sign in as `sam` with a wrong password. **Expect**: the server's refusal text. Then the right password. **Expect**: Home on the server with `atlas` and `hearth` on the rail. The avatar has an "L" tile (label "localhost").
 4. Check the server's audit or usage for that request. **Expect**: recorded as `sam`, method network, not desktop.
 5. `security find-generic-password -s rs.vizier.app` (macOS) shows an entry. Open the app's DevTools and check `localStorage`. **Expect**: no token key.
@@ -44,4 +45,4 @@ Covered by `tests/remote.rs` rather than by hand:
 
 ## 7. Never set up locally (US5-9)
 
-With the config folder moved aside again, choose only "A server". **Expect**: no workspace folder created under the app's data dir, and no `vizier.lock`.
+With the config folder moved aside again, choose only "On a server". **Expect**: no workspace folder created under the app's data dir, and no `vizier.lock`.

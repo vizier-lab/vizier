@@ -134,7 +134,9 @@ design/src/components/
 webui/app/
 ├── api/transport/{common,tauri,index}.ts   # authMode getter, DesktopShell.accounts
 ├── stores/{session,accounts}.ts            # sign-in through the shell in desktop-remote
-├── screens/accounts/                       # AddAccountDialog (address → certificate → sign in), SignInAgainDialog, Disconnected
+├── screens/accounts/                       # ServerSteps (address → plain-HTTP warning → certificate → sign in), shared by
+│                                           #   first run and AddAccountDialog; SignInAgainDialog, Disconnected
+├── screens/desktop/Bootstrap.tsx           # first run: the AuthLayout frame, SetupChoice "On this computer" / "On a server"
 ├── screens/shell/{ShellRail,MobileNavDrawer}.tsx   # the switcher in the account menu / drawer sheet
 ├── routes/settings-desktop.tsx             # Accounts and Certificates sections; web access only for local
 └── (33 call sites)                         # authMode/isDesktop reviewed against R8
@@ -160,8 +162,8 @@ The `Remote` backend lives in `app/src-tauri/src/backend/` and depends on no Tau
 3. **Accounts and Remote**: `accounts.rs`, the credential store, `remote.rs`, `tls.rs`, the commands and events; `tests/remote.rs`.
 4. **Local engine lifecycle**: start only when set up; the local-inbox notifier while away; the settings migration.
 5. **Browser in client mode**: profile keys, the sweep through the backend, the downloads dir; e2e step 6.
-6. **Design**: `UserMenu` accounts list, `AccountMark`, dialogs, Settings sections, as stories matching the mockup in both themes; the first-run mockup, then its story.
-7. **WebUI**: transport mode split, session, switcher, add account, sign-in-again, disconnected page, Settings › Desktop, the 33 call sites; vitest.
+6. **Design**: `UserMenu` accounts list, `AccountMark`, dialogs, Settings sections, the first-run steps, as stories matching both mockups in both themes.
+7. **WebUI**: transport mode split, session, first run (choice + server steps in `AuthLayout`; the board's live dot once a server answers), switcher, add account, sign-in-again, disconnected page, Settings › Desktop, the 33 call sites; vitest.
 8. **Docs and polish**: architecture note, feature map, user doc, #82 entries, clippy in both workspaces, `just web-check`, quickstart run.
 
 ## Complexity Tracking
