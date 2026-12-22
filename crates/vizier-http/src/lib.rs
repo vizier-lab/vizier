@@ -398,6 +398,9 @@ where
     ),
     components(
         schemas(
+            // What the sockets write: `…/topics/{topic}/ws` and `inbox/stream`.
+            vizier_core::transport::frames::TopicFrame,
+            vizier_core::service::inbox::InboxFrame,
             crate::models::page::SortOrder,
             vizier_core::storage::share::Audience,
             vizier_core::service::shares::CreateShareRequest,

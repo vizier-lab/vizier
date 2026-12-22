@@ -22,6 +22,7 @@ use crate::{
 /// One message to a client. `type` is the discriminator on the wire; a client ignores types it
 /// does not know, so frames can be added later.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum InboxFrame {
     /// First frame on every connection: replaces everything the client holds.

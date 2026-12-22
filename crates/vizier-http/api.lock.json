@@ -9906,6 +9906,166 @@
           ],
           "type": "object"
         },
+        "AppEvent": {
+          "oneOf": [
+            {
+              "properties": {
+                "app_id": {
+                  "type": "string"
+                },
+                "event": {
+                  "enum": [
+                    "data_changed"
+                  ],
+                  "type": "string"
+                },
+                "tables": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "app_id",
+                "tables",
+                "event"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_id": {
+                  "type": "string"
+                },
+                "event": {
+                  "enum": [
+                    "version_saved"
+                  ],
+                  "type": "string"
+                },
+                "version": {
+                  "format": "int32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "app_id",
+                "version",
+                "event"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_id": {
+                  "type": "string"
+                },
+                "driver": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "event": {
+                  "enum": [
+                    "driver_changed"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "app_id",
+                "event"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_id": {
+                  "type": "string"
+                },
+                "badge": {
+                  "format": "int64",
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "event": {
+                  "enum": [
+                    "badge_changed"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "app_id",
+                "event"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_id": {
+                  "type": "string"
+                },
+                "event": {
+                  "enum": [
+                    "lock_changed"
+                  ],
+                  "type": "string"
+                },
+                "locked": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "app_id",
+                "locked",
+                "event"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_id": {
+                  "type": "string"
+                },
+                "event": {
+                  "enum": [
+                    "details_changed"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "app_id",
+                "event"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_id": {
+                  "type": "string"
+                },
+                "event": {
+                  "enum": [
+                    "removed"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "app_id",
+                "event"
+              ],
+              "type": "object"
+            }
+          ]
+        },
         "AppFileContent": {
           "properties": {
             "content": {
@@ -11478,6 +11638,31 @@
           ],
           "type": "object"
         },
+        "ClientCallFrame": {
+          "properties": {
+            "arguments": {},
+            "call_id": {
+              "type": "string"
+            },
+            "category": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "call_id",
+            "name",
+            "category",
+            "tool",
+            "arguments"
+          ],
+          "type": "object"
+        },
         "ClientCallOutcome": {
           "oneOf": [
             {
@@ -11600,6 +11785,46 @@
             }
           ]
         },
+        "ClientError": {
+          "properties": {
+            "call_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "question_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "request_timestamp": {},
+            "rule": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "set_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "type": "object"
+        },
         "ClientEvent": {
           "properties": {
             "data": {},
@@ -11627,6 +11852,27 @@
             "text"
           ],
           "type": "object"
+        },
+        "ClientToolCall": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/ClientCallFrame"
+            },
+            {
+              "properties": {
+                "answer": {
+                  "type": "boolean"
+                },
+                "deferred": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "answer"
+              ],
+              "type": "object"
+            }
+          ]
         },
         "ConnectCodeRequest": {
           "properties": {
@@ -13894,6 +14140,29 @@
           ],
           "type": "string"
         },
+        "EndReason": {
+          "enum": [
+            "pressed_again",
+            "left_conversation",
+            "page_closed",
+            "permission_withdrawn",
+            "conversation_deleted",
+            "agent_changed",
+            "idle",
+            "connection_lost",
+            "server_restart",
+            "no_device",
+            "no_recognizer",
+            "no_voice",
+            "provider_failed",
+            "unintelligible",
+            "unsupported_audio",
+            "key_revoked",
+            "key_expired",
+            "moved"
+          ],
+          "type": "string"
+        },
         "EntryPricingView": {
           "properties": {
             "cost": {
@@ -14548,6 +14817,159 @@
             "agents"
           ],
           "type": "object"
+        },
+        "InboxFrame": {
+          "oneOf": [
+            {
+              "properties": {
+                "counts": {
+                  "$ref": "#/components/schemas/NotificationCounts"
+                },
+                "latest_id": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "setups": {
+                  "items": {
+                    "$ref": "#/components/schemas/SetupState"
+                  },
+                  "type": "array"
+                },
+                "type": {
+                  "enum": [
+                    "hello"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "counts",
+                "latest_id",
+                "setups",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "counts": {
+                  "$ref": "#/components/schemas/NotificationCounts"
+                },
+                "item": {
+                  "$ref": "#/components/schemas/NotificationItem"
+                },
+                "type": {
+                  "enum": [
+                    "notification"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "item",
+                "counts",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "counts": {
+                  "$ref": "#/components/schemas/NotificationCounts"
+                },
+                "id": {
+                  "format": "int64",
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "read": {
+                  "type": "boolean"
+                },
+                "type": {
+                  "enum": [
+                    "read"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "read",
+                "counts",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "state": {
+                  "$ref": "#/components/schemas/SetupState"
+                },
+                "type": {
+                  "enum": [
+                    "setup"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "state",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "agent_id": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "setup_cleared"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "agent_id",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "resync"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "event": {
+                  "$ref": "#/components/schemas/AppEvent"
+                },
+                "type": {
+                  "enum": [
+                    "app"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "event",
+                "type"
+              ],
+              "type": "object"
+            }
+          ]
         },
         "IndexerConfig": {
           "properties": {
@@ -15656,6 +16078,148 @@
           ],
           "type": "object"
         },
+        "LiveVoiceControl": {
+          "oneOf": [
+            {
+              "properties": {
+                "generation": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "reason": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/EndReason"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "$ref": "#/components/schemas/SessionState"
+                },
+                "type": {
+                  "enum": [
+                    "state"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "state",
+                "generation",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "filename": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "heard"
+                  ],
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "utterance_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "utterance_id",
+                "filename",
+                "url",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "submitted": {
+                  "type": "boolean"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "transcript"
+                  ],
+                  "type": "string"
+                },
+                "utterance_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "utterance_id",
+                "text",
+                "submitted",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "$ref": "#/components/schemas/EndReason"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "error"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "message",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "dropped": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": {
+                  "enum": [
+                    "stall"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "dropped",
+                "type"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "LiveVoiceFrame": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/LiveVoiceSpeech"
+            },
+            {
+              "$ref": "#/components/schemas/LiveVoiceControl"
+            }
+          ]
+        },
         "LiveVoiceInput": {
           "properties": {
             "enabled": {
@@ -15667,6 +16231,47 @@
           },
           "required": [
             "enabled"
+          ],
+          "type": "object"
+        },
+        "LiveVoiceSpeech": {
+          "properties": {
+            "base64": {
+              "type": "string"
+            },
+            "final": {
+              "type": "boolean"
+            },
+            "format": {
+              "type": "string"
+            },
+            "generation": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sample_rate": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seq": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "$ref": "#/components/schemas/SpeechKind"
+            }
+          },
+          "required": [
+            "type",
+            "generation",
+            "seq",
+            "sample_rate",
+            "format",
+            "base64",
+            "final"
           ],
           "type": "object"
         },
@@ -18136,6 +18741,33 @@
           ],
           "type": "object"
         },
+        "ResolvedClientTool": {
+          "properties": {
+            "category": {
+              "type": "string"
+            },
+            "category_name": {
+              "type": "string"
+            },
+            "ends_turn": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "category",
+            "tool",
+            "category_name",
+            "name",
+            "ends_turn"
+          ],
+          "type": "object"
+        },
         "RevisionActor": {
           "oneOf": [
             {
@@ -19045,6 +19677,590 @@
           ],
           "type": "object"
         },
+        "SensitiveAsk": {
+          "properties": {
+            "ask_id": {
+              "type": "string"
+            },
+            "expires_at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "max_bytes": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "min_bytes": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "protected": {
+              "type": "boolean"
+            },
+            "purpose": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ask_id",
+            "purpose",
+            "protected",
+            "min_bytes",
+            "max_bytes",
+            "expires_at"
+          ],
+          "type": "object"
+        },
+        "ServerFrame": {
+          "oneOf": [
+            {
+              "properties": {
+                "detached_script": {
+                  "$ref": "#/components/schemas/DetachedScriptSnapshot"
+                }
+              },
+              "required": [
+                "detached_script"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "subagent": {
+                  "$ref": "#/components/schemas/SubagentSnapshot"
+                }
+              },
+              "required": [
+                "subagent"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "reactions": {
+                  "properties": {
+                    "message_uid": {
+                      "type": "string"
+                    },
+                    "reactions": {
+                      "items": {
+                        "$ref": "#/components/schemas/ReactionEntry"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "message_uid",
+                    "reactions"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "reactions"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "reaction_error": {
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "message_uid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message_uid",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "reaction_error"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "client_tool_call": {
+                  "$ref": "#/components/schemas/ClientToolCall"
+                }
+              },
+              "required": [
+                "client_tool_call"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "client_tool_cancelled": {
+                  "properties": {
+                    "call_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "call_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "client_tool_cancelled"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "client_tool_outcome": {
+                  "properties": {
+                    "call_id": {
+                      "type": "string"
+                    },
+                    "outcome": {
+                      "$ref": "#/components/schemas/ClientCallOutcome"
+                    }
+                  },
+                  "required": [
+                    "call_id",
+                    "outcome"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "client_tool_outcome"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "client_tools_resolved": {
+                  "properties": {
+                    "protocol": {
+                      "format": "int32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "tools": {
+                      "items": {
+                        "$ref": "#/components/schemas/ResolvedClientTool"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "protocol",
+                    "tools"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "client_tools_resolved"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "client_call_state": {
+                  "properties": {
+                    "call_id": {
+                      "type": "string"
+                    },
+                    "state": {}
+                  },
+                  "required": [
+                    "call_id",
+                    "state"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "client_call_state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "history_entry": {
+                  "$ref": "#/components/schemas/SessionHistory"
+                }
+              },
+              "required": [
+                "history_entry"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "session_file": {
+                  "properties": {
+                    "file": {
+                      "$ref": "#/components/schemas/SessionFileRecord"
+                    }
+                  },
+                  "required": [
+                    "file"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "session_file"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "session_title": {
+                  "properties": {},
+                  "required": [
+                    "title"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "session_title"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "question_set": {
+                  "properties": {
+                    "answerer": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "answers": {
+                      "items": {
+                        "$ref": "#/components/schemas/Answer"
+                      },
+                      "type": [
+                        "array",
+                        "null"
+                      ]
+                    },
+                    "set_id": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "$ref": "#/components/schemas/QuestionState"
+                    }
+                  },
+                  "required": [
+                    "set_id",
+                    "state"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "question_set"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "sensitive_ask": {
+                  "$ref": "#/components/schemas/SensitiveAsk"
+                }
+              },
+              "required": [
+                "sensitive_ask"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "sensitive_ask_closed": {
+                  "properties": {
+                    "ask_id": {
+                      "type": "string"
+                    },
+                    "outcome": {
+                      "$ref": "#/components/schemas/AskState"
+                    }
+                  },
+                  "required": [
+                    "ask_id",
+                    "outcome"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "sensitive_ask_closed"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "live_voice": {
+                  "$ref": "#/components/schemas/LiveVoiceFrame"
+                }
+              },
+              "required": [
+                "live_voice"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "ui_page_verified": {
+                  "properties": {
+                    "page_id": {
+                      "type": "string"
+                    },
+                    "verification": {},
+                    "version": {
+                      "format": "int32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "page_id",
+                    "version",
+                    "verification"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "ui_page_verified"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "ui_page_state": {
+                  "properties": {
+                    "page_id": {
+                      "type": "string"
+                    },
+                    "state": {},
+                    "state_seq": {
+                      "format": "int64",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "page_id",
+                    "state",
+                    "state_seq"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "ui_page_state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "ui_verify": {
+                  "$ref": "#/components/schemas/VerifyRequest"
+                }
+              },
+              "required": [
+                "ui_verify"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "client_error": {
+                  "$ref": "#/components/schemas/ClientError"
+                }
+              },
+              "required": [
+                "client_error"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_data_changed": {
+                  "properties": {
+                    "app_id": {
+                      "type": "string"
+                    },
+                    "tables": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "app_id",
+                    "tables"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "app_data_changed"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_version_saved": {
+                  "properties": {
+                    "app_id": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "format": "int32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "app_id",
+                    "version"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "app_version_saved"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_driver_changed": {
+                  "properties": {
+                    "app_id": {
+                      "type": "string"
+                    },
+                    "driver": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "app_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "app_driver_changed"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_badge": {
+                  "properties": {
+                    "app_id": {
+                      "type": "string"
+                    },
+                    "badge": {
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "app_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "app_badge"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_lock": {
+                  "properties": {
+                    "app_id": {
+                      "type": "string"
+                    },
+                    "locked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "app_id",
+                    "locked"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "app_lock"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_changed": {
+                  "properties": {
+                    "app_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "app_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "app_changed"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "app_removed": {
+                  "properties": {
+                    "app_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "app_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "app_removed"
+              ],
+              "type": "object"
+            }
+          ]
+        },
         "ServerStatus": {
           "properties": {
             "online": {
@@ -19446,6 +20662,20 @@
               "type": "object"
             }
           ]
+        },
+        "SessionState": {
+          "enum": [
+            "off",
+            "connecting",
+            "listening",
+            "waiting",
+            "speaking",
+            "interrupted",
+            "reconnecting",
+            "ended",
+            "failed"
+          ],
+          "type": "string"
         },
         "SetAgentGlobalServer": {
           "properties": {
@@ -20053,6 +21283,12 @@
           ],
           "type": "object"
         },
+        "SpeechKind": {
+          "enum": [
+            "speech"
+          ],
+          "type": "string"
+        },
         "SsoSessionState": {
           "enum": [
             "configured",
@@ -20592,6 +21828,16 @@
             "running_scripts"
           ],
           "type": "object"
+        },
+        "TopicFrame": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/VizierResponse"
+            },
+            {
+              "$ref": "#/components/schemas/ServerFrame"
+            }
+          ]
         },
         "TriageConfig": {
           "properties": {
@@ -21955,6 +23201,33 @@
             "agent_id",
             "name",
             "can_open"
+          ],
+          "type": "object"
+        },
+        "VerifyRequest": {
+          "properties": {
+            "observe_ms": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "page_id": {
+              "type": "string"
+            },
+            "request_id": {
+              "type": "string"
+            },
+            "version": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "request_id",
+            "page_id",
+            "version",
+            "observe_ms"
           ],
           "type": "object"
         },

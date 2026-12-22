@@ -97,7 +97,10 @@ impl ClientConnection {
     pub fn cancel(&self, call_id: &str) {
         let removed = self.pending.lock().ok().and_then(|mut p| p.remove(call_id));
         if removed.is_some() {
-            self.send(serde_json::json!({ "client_tool_cancelled": { "call_id": call_id } }));
+            self.send(
+                crate::transport::frames::ServerFrame::ClientToolCancelled { call_id: call_id.to_string() }
+                    .to_value(),
+            );
         }
     }
 

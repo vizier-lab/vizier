@@ -36,6 +36,7 @@ use crate::{models::{self, response::{APIResponse, api_response, err_response}},
 
 use super::{respond, svc};
 use vizier_core::service::topics;
+use vizier_core::transport::frames::{ClientError, ServerFrame};
 use vizier_core::access::Caller;
 use vizier_core::apps::manifest::{PAGE_TOOL_CATEGORY, page_tool_declarations};
 use vizier_core::utils::rate_limit::RateLimiter;
@@ -521,11 +522,9 @@ pub(crate) fn client_error(
     call_id: Option<&str>,
     message: impl Into<String>,
 ) -> serde_json::Value {
-    let mut error = serde_json::json!({ "code": code, "message": message.into() });
-    if let Some(call_id) = call_id {
-        error["call_id"] = serde_json::json!(call_id);
-    }
-    serde_json::json!({ "client_error": error })
+    let mut error = ClientError::new(code, message);
+    error.call_id = call_id.map(str::to_string);
+    ServerFrame::ClientError(error).to_value()
 }
 
 /// A refused answer to a question set (`specs/042-agent-asking-question` contracts/questions-wire.md
@@ -536,15 +535,13 @@ pub(crate) fn question_error(
     set_id: &str,
     error: &vizier_core::questions::submit::SubmitError,
 ) -> serde_json::Value {
-    let mut frame = client_error(error.code(), None, error.message());
-    frame["client_error"]["set_id"] = serde_json::json!(set_id);
+    let mut refusal = ClientError::new(error.code(), error.message());
+    refusal.set_id = Some(set_id.to_string());
     if let Some(problem) = error.problems().first() {
-        frame["client_error"]["rule"] = serde_json::json!(problem.rule);
-        if let Some(question_id) = &problem.question_id {
-            frame["client_error"]["question_id"] = serde_json::json!(question_id);
-        }
+        refusal.rule = Some(problem.rule.to_string());
+        refusal.question_id = problem.question_id.clone();
     }
-    frame
+    ServerFrame::ClientError(refusal).to_value()
 }
 
 /// Whether `uid` is a client tool call in `session`: the scope of saved state and of a client
