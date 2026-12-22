@@ -20,6 +20,9 @@ pub fn utils() -> Router<HTTPState> {
 /// What this host offers beyond the usual, and what its build was compiled with.
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct Capabilities {
+    /// The API version: `major` is the `N` of `/api/vN`, `minor` rises with every addition.
+    /// A client built against `M.m` works with any server reporting `M.n` where `n >= m`.
+    pub api_version: crate::ApiVersion,
     /// Agent apps: the desktop app and its web access only.
     pub apps: bool,
     /// The capability names this build has, sorted: a Cargo flag with its first `-` made `/`
@@ -45,6 +48,7 @@ pub async fn capabilities(State(state): State<HTTPState>) -> (StatusCode, axum::
     api_response(
         StatusCode::OK,
         Capabilities {
+            api_version: crate::API_VERSION,
             apps: state.deps.apps.is_some(),
             features: build.features,
             version: build.version,

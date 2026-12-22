@@ -58,6 +58,8 @@ async fn capabilities_are_public_and_name_the_build() {
     assert_eq!(status, 200, "{body}");
     let data = &body["data"];
     assert_eq!(data["apps"], false, "{body}");
+    let api = vizier_http::API_VERSION;
+    assert_eq!(data["api_version"], json!({ "major": api.major, "minor": api.minor }), "{body}");
     assert_eq!(data["version"], env!("CARGO_PKG_VERSION"), "{body}");
     assert!(["full", "default", "custom"].contains(&data["flavour"].as_str().unwrap()), "{body}");
     let features: Vec<String> = serde_json::from_value(data["features"].clone()).unwrap();

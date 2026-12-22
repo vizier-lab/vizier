@@ -320,6 +320,11 @@ check: lint test web-check
 openapi:
   node scripts/openapi.mjs
 
+# Rewrite crates/vizier-http/api.lock.json after an API change. It refuses unless API_VERSION
+# was bumped as the change needs (minor for an addition; nothing may break within a major).
+api-lock:
+  VIZIER_WRITE_API_LOCK=1 cargo test -p vizier-http --test api_lock
+
 test-scripts:
   node --test scripts/*.test.mjs
 

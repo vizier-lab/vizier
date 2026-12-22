@@ -18,6 +18,7 @@ use vizier_core::{config::HTTPChannelConfig, error::VizierError, runtime::Vizier
 pub mod models;
 
 pub mod api;
+pub mod api_version;
 pub mod auth;
 pub mod embedded;
 pub mod error;
@@ -33,6 +34,13 @@ mod test_support;
 pub mod topic;
 mod ui_frame;
 mod webui;
+
+pub use api_version::ApiVersion;
+
+/// The API version this build serves, reported in `/utils/capabilities`. Raise `minor` in the
+/// same change that adds to the API, and refresh `api.lock.json` with `just api-lock`;
+/// `tests/api_lock.rs` refuses anything else (`docs/architecture/desktop.md`).
+pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 0 };
 
 /// The whole HTTP surface (REST API, WebSocket, OpenAPI and Swagger UI, the embedded WebUI)
 /// over a running engine, for a host that serves it itself.
@@ -619,6 +627,7 @@ where
             vizier_core::apps::turn::FixKind,
             api::v1::apps::SetAppVersionRequest,
             api::v1::utils::Capabilities,
+            crate::ApiVersion,
             vizier_core::build::Flavour,
             vizier_core::setup::SetupStates,
             vizier_core::setup::SetupState,
