@@ -32,6 +32,7 @@ message GetCapabilitiesResponseData {
   Flavour.Enum flavour = 3;
   // The server's version.
   string version = 4;
+  ApiVersion api_version = 5;
 }
 
 message GetSetupStateRequest {

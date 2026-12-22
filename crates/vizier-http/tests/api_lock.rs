@@ -53,7 +53,7 @@ fn the_api_matches_its_version() {
             list(&diff.breaking)
         );
         assert!(
-            diff.additions.is_empty() || API_VERSION.minor > locked.minor,
+            diff.additions.is_empty() || API_VERSION > locked,
             "The API grew, so API_VERSION needs a minor bump past {locked} (crates/vizier-http/src/lib.rs), \
              then `just api-lock`:\n{}",
             list(&diff.additions)
