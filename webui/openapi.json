@@ -11260,6 +11260,83 @@
         }
       }
     },
+    "/search": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "The words to look for",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "description": "Search this agent only; otherwise every agent the caller can view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "Only these kinds, in pages; repeat for several",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/SearchKind"
+              }
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next` from a previous page of the same words, agent and one kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Results per kind: 3 when every kind is shown together, 25 in pages, 50 at most",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matches grouped by kind, only what the caller can open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_SearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No `q`, an unknown `kind`, a malformed `cursor` or a `limit` out of range"
+          },
+          "403": {
+            "description": "The caller can't view `agent`"
+          }
+        }
+      }
+    },
     "/shares": {
       "get": {
         "tags": [
@@ -13227,12 +13304,17 @@
             "type": "object",
             "description": "What this host offers beyond the usual, and what its build was compiled with.",
             "required": [
+              "api_version",
               "apps",
               "features",
               "version",
               "flavour"
             ],
             "properties": {
+              "api_version": {
+                "$ref": "#/components/schemas/ApiVersion",
+                "description": "The API version: `major` is the `N` of `/api/vN`, `minor` rises with every addition.\nA client built against `M.m` works with any server reporting `M.n` where `n >= m`."
+              },
               "apps": {
                 "type": "boolean",
                 "description": "Agent apps: the desktop app and its web access only."
@@ -16728,6 +16810,44 @@
               },
               "run": {
                 "$ref": "#/components/schemas/TriggerRun"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_SearchResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "groups",
+              "indexing"
+            ],
+            "properties": {
+              "groups": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SearchGroup"
+                }
+              },
+              "indexing": {
+                "type": "boolean",
+                "description": "Older messages are still being made searchable."
               }
             }
           },
@@ -21932,6 +22052,28 @@
           }
         }
       },
+      "ApiVersion": {
+        "type": "object",
+        "description": "The API version a server reports and an app checks before signing in.\n\n`major` is the `N` of `/api/vN` and changes only with an overhaul of the API, the WebUI and\nthe desktop app together. `minor` rises with every addition (a route, a response field, an\noptional request field). Within one major nothing is removed, renamed or retyped, so an app\naccepts any server with its own major and at least the minor it was built against.",
+        "required": [
+          "major",
+          "minor"
+        ],
+        "properties": {
+          "major": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The `N` of `/api/vN`.",
+            "minimum": 0
+          },
+          "minor": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Raised with every addition within the major.",
+            "minimum": 0
+          }
+        }
+      },
       "AppChatRequest": {
         "type": "object",
         "description": "A message the app's page sends to its own chat.",
@@ -23179,12 +23321,17 @@
         "type": "object",
         "description": "What this host offers beyond the usual, and what its build was compiled with.",
         "required": [
+          "api_version",
           "apps",
           "features",
           "version",
           "flavour"
         ],
         "properties": {
+          "api_version": {
+            "$ref": "#/components/schemas/ApiVersion",
+            "description": "The API version: `major` is the `N` of `/api/vN`, `minor` rises with every addition.\nA client built against `M.m` works with any server reporting `M.n` where `n >= m`."
+          },
           "apps": {
             "type": "boolean",
             "description": "Agent apps: the desktop app and its web access only."
@@ -31476,6 +31623,170 @@
           "target": {
             "type": "string",
             "description": "The function it calls, or what it asks."
+          }
+        }
+      },
+      "SearchAgent": {
+        "type": "object",
+        "description": "The agent a result belongs to.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchGroup": {
+        "type": "object",
+        "required": [
+          "kind",
+          "total",
+          "results"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SearchKind"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor`, with this one kind, for the next page."
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Every match the caller may open, not only the ones returned.",
+            "minimum": 0
+          }
+        }
+      },
+      "SearchKind": {
+        "type": "string",
+        "enum": [
+          "chats",
+          "messages",
+          "memory",
+          "artifacts",
+          "skills",
+          "functions",
+          "schedules",
+          "triggers",
+          "connections"
+        ]
+      },
+      "SearchResponse": {
+        "type": "object",
+        "required": [
+          "groups",
+          "indexing"
+        ],
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchGroup"
+            }
+          },
+          "indexing": {
+            "type": "boolean",
+            "description": "Older messages are still being made searchable."
+          }
+        }
+      },
+      "SearchResult": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "agent",
+          "target"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/SearchAgent"
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it was last written or changed."
+          },
+          "excerpt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "About a line of its text around the first match, with `…` where it is cut."
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What only this kind has: a message's author, an artifact's size, a schedule's next run,\nwhether a trigger waits for a person, a connection's family."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable within its kind."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SearchKind"
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "description": "Character ranges to show bold: in `excerpt` when there is one, otherwise in `title`."
+          },
+          "target": {
+            "$ref": "#/components/schemas/SearchTarget"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchTarget": {
+        "type": "object",
+        "description": "Where a result opens.",
+        "required": [
+          "route",
+          "params"
+        ],
+        "properties": {
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "route": {
+            "type": "string",
+            "description": "`chat`, `memory`, `artifacts`, `skills`, `functions`, `schedules`, `triggers` or\n`connections`."
           }
         }
       },

@@ -2642,6 +2642,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/shares": {
         parameters: {
             query?: never;
@@ -3217,6 +3233,11 @@ export interface components {
         APIResponse_Capabilities: {
             /** @description What this host offers beyond the usual, and what its build was compiled with. */
             data?: {
+                /**
+                 * @description The API version: `major` is the `N` of `/api/vN`, `minor` rises with every addition.
+                 *     A client built against `M.m` works with any server reporting `M.n` where `n >= m`.
+                 */
+                api_version: components["schemas"]["ApiVersion"];
                 /** @description Agent apps: the desktop app and its web access only. */
                 apps: boolean;
                 /**
@@ -4174,6 +4195,16 @@ export interface components {
                 events: components["schemas"]["TriggerEvent"][];
                 history: components["schemas"]["SessionHistory"][];
                 run: components["schemas"]["TriggerRun"];
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_SearchResponse: {
+            data?: {
+                groups: components["schemas"]["SearchGroup"][];
+                /** @description Older messages are still being made searchable. */
+                indexing: boolean;
             };
             message?: string | null;
             /** Format: int32 */
@@ -5620,6 +5651,26 @@ export interface components {
             /** @description The first characters of the key; empty for a key made before they were kept. */
             prefix?: string | null;
         };
+        /**
+         * @description The API version a server reports and an app checks before signing in.
+         *
+         *     `major` is the `N` of `/api/vN` and changes only with an overhaul of the API, the WebUI and
+         *     the desktop app together. `minor` rises with every addition (a route, a response field, an
+         *     optional request field). Within one major nothing is removed, renamed or retyped, so an app
+         *     accepts any server with its own major and at least the minor it was built against.
+         */
+        ApiVersion: {
+            /**
+             * Format: int32
+             * @description The `N` of `/api/vN`.
+             */
+            major: number;
+            /**
+             * Format: int32
+             * @description Raised with every addition within the major.
+             */
+            minor: number;
+        };
         /** @description A message the app's page sends to its own chat. */
         AppChatRequest: {
             /** @description Files to attach: uploads of the conversation, or files of the app. */
@@ -5990,6 +6041,11 @@ export interface components {
         };
         /** @description What this host offers beyond the usual, and what its build was compiled with. */
         Capabilities: {
+            /**
+             * @description The API version: `major` is the `N` of `/api/vN`, `minor` rises with every addition.
+             *     A client built against `M.m` works with any server reporting `M.n` where `n >= m`.
+             */
+            api_version: components["schemas"]["ApiVersion"];
             /** @description Agent apps: the desktop app and its web access only. */
             apps: boolean;
             /**
@@ -8480,6 +8536,59 @@ export interface components {
             runs: components["schemas"]["ScheduleRun"][];
             /** @description The function it calls, or what it asks. */
             target: string;
+        };
+        /** @description The agent a result belongs to. */
+        SearchAgent: {
+            id: string;
+            name: string;
+        };
+        SearchGroup: {
+            kind: components["schemas"]["SearchKind"];
+            /** @description Pass as `cursor`, with this one kind, for the next page. */
+            next?: string | null;
+            results: components["schemas"]["SearchResult"][];
+            /** @description Every match the caller may open, not only the ones returned. */
+            total: number;
+        };
+        /** @enum {string} */
+        SearchKind: "chats" | "messages" | "memory" | "artifacts" | "skills" | "functions" | "schedules" | "triggers" | "connections";
+        SearchResponse: {
+            groups: components["schemas"]["SearchGroup"][];
+            /** @description Older messages are still being made searchable. */
+            indexing: boolean;
+        };
+        SearchResult: {
+            agent: components["schemas"]["SearchAgent"];
+            /**
+             * Format: date-time
+             * @description When it was last written or changed.
+             */
+            at?: string | null;
+            /** @description About a line of its text around the first match, with `…` where it is cut. */
+            excerpt?: string | null;
+            /**
+             * @description What only this kind has: a message's author, an artifact's size, a schedule's next run,
+             *     whether a trigger waits for a person, a connection's family.
+             */
+            facts?: Record<string, never> | null;
+            /** @description Stable within its kind. */
+            id: string;
+            kind: components["schemas"]["SearchKind"];
+            /** @description Character ranges to show bold: in `excerpt` when there is one, otherwise in `title`. */
+            matches?: number[][];
+            target: components["schemas"]["SearchTarget"];
+            title: string;
+        };
+        /** @description Where a result opens. */
+        SearchTarget: {
+            params: {
+                [key: string]: string;
+            };
+            /**
+             * @description `chat`, `memory`, `artifacts`, `skills`, `functions`, `schedules`, `triggers` or
+             *     `connections`.
+             */
+            route: string;
         };
         /** @enum {string} */
         SecretAction: "created" | "replaced" | "deleted";
@@ -17795,6 +17904,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["APIResponse_TestResult"];
                 };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                /** @description The words to look for */
+                q: string;
+                /** @description Search this agent only; otherwise every agent the caller can view */
+                agent?: string;
+                /** @description Only these kinds, in pages; repeat for several */
+                kind?: components["schemas"]["SearchKind"][];
+                /** @description `next` from a previous page of the same words, agent and one kind */
+                cursor?: string;
+                /** @description Results per kind: 3 when every kind is shown together, 25 in pages, 50 at most */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matches grouped by kind, only what the caller can open */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_SearchResponse"];
+                };
+            };
+            /** @description No `q`, an unknown `kind`, a malformed `cursor` or a `limit` out of range */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller can't view `agent` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
