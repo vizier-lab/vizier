@@ -3,7 +3,10 @@
 //! Version and certificate cases use a tiny stub that answers the capability read, with
 //! `tests/certs/` for TLS.
 
+mod common;
+
 use std::{
+    collections::HashMap,
     net::TcpListener,
     sync::{
         Arc,
@@ -15,12 +18,14 @@ use std::{
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use vizier_app::{
+    accounts::AccountStatus,
     backend::{
         Backend,
         remote::{self, Probe, REQUIRED_API, Remote},
         tls::Trust,
     },
     engine::{Engine, SettingsPatch},
+    sessions::{Sessions, TokenStore},
     settings::{DesktopSettings, Updates, WebAccess},
 };
 
@@ -32,8 +37,30 @@ fn free_port() -> u16 {
 struct Server {
     _ws: tempfile::TempDir,
     _cfg: tempfile::TempDir,
-    _engine: Engine,
+    engine: Engine,
+    port: u16,
     base: String,
+}
+
+impl Server {
+    async fn web_access(&self, enabled: bool) {
+        self.engine
+            .settings_set(SettingsPatch {
+                close_to_tray: true,
+                web_access: WebAccess { enabled, allow_network: false, port: self.port },
+                updates: Updates { check_on_start: false },
+                base_url: None,
+            })
+            .await
+            .expect("web access changed");
+        for _ in 0..50 {
+            if reqwest::get(format!("{}/api/v1/ping", self.base)).await.is_ok() == enabled {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("web access did not turn {}", if enabled { "on" } else { "off" });
+    }
 }
 
 async fn server() -> Server {
@@ -57,7 +84,7 @@ async fn server() -> Server {
     let base = format!("http://127.0.0.1:{port}");
     for _ in 0..50 {
         if reqwest::get(format!("{base}/api/v1/ping")).await.is_ok() {
-            return Server { _ws: ws, _cfg: cfg, _engine: engine, base };
+            return Server { _ws: ws, _cfg: cfg, engine, port, base };
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
@@ -161,6 +188,151 @@ async fn the_inbox_streams_over_a_socket() {
     let hello = tokio::time::timeout(Duration::from_secs(10), rx.recv_async()).await.expect("a frame").unwrap();
     assert!(hello.is_object(), "{hello}");
     stream.close();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chat_turn_runs_through_a_server_topic() {
+    let Some(plug) = common::Dummyplug::start() else { return };
+    plug.ready().await;
+    let server = server().await;
+    let (remote, _) = signed_in(&server).await;
+    let provider = json!({ "base_url": format!("http://127.0.0.1:{}/v1", plug.port) }).to_string();
+    let saved = remote.api("PUT", "/providers/dummyplug", Some("application/json"), provider.into_bytes()).await.unwrap();
+    assert!(saved.status < 300, "{saved:?}");
+    let agent = json!({ "agent_id": "plug", "name": "Plug", "provider": "dummyplug", "model": "dummyplug" }).to_string();
+    let created = remote.api("POST", "/agents", Some("application/json"), agent.into_bytes()).await.unwrap();
+    assert!(created.status < 300, "{created:?}");
+
+    let (tx, rx) = flume::unbounded::<Value>();
+    let topic = remote
+        .open_topic("plug", "app", "t1", Box::new(move |frame| {
+            let _ = tx.send(frame);
+        }))
+        .await
+        .expect("topic opens");
+    topic
+        .send(json!({ "timestamp": chrono::Utc::now(), "user": "olive", "content": { "chat": "tools" }, "metadata": {} }))
+        .await;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+    let mut seen = vec![];
+    while tokio::time::Instant::now() < deadline {
+        match tokio::time::timeout(Duration::from_secs(1), rx.recv_async()).await {
+            Ok(Ok(frame)) => {
+                if frame.to_string().contains("execute_python") {
+                    topic.close();
+                    return;
+                }
+                seen.push(frame);
+            }
+            _ => continue,
+        }
+    }
+    panic!("no `tools` reply over the server topic: {seen:?}");
+}
+
+#[test]
+fn browser_profiles_are_named_per_server_and_person() {
+    let a = remote::profile_key("https://team.example.com", "u1");
+    assert_eq!(a, remote::profile_key("https://team.example.com", "u1"), "stable");
+    assert_eq!(a.len(), 12);
+    assert_ne!(a, remote::profile_key("https://team.example.com", "u2"), "another person");
+    assert_ne!(a, remote::profile_key("https://home.lan:8080", "u1"), "another server");
+}
+
+// ---------------------------------------------------------------- the account lifecycle
+
+#[derive(Default)]
+struct Tokens(std::sync::Mutex<HashMap<String, String>>);
+
+impl TokenStore for Tokens {
+    fn get(&self, id: &str) -> Result<Option<String>, String> {
+        Ok(self.0.lock().unwrap().get(id).cloned())
+    }
+    fn set(&self, id: &str, token: &str) -> Result<(), String> {
+        self.0.lock().unwrap().insert(id.into(), token.into());
+        Ok(())
+    }
+    fn delete(&self, id: &str) -> Result<(), String> {
+        self.0.lock().unwrap().remove(id);
+        Ok(())
+    }
+}
+
+/// The same store, held by the app and by the test.
+struct Shared(Arc<Tokens>);
+
+impl TokenStore for Shared {
+    fn get(&self, id: &str) -> Result<Option<String>, String> {
+        self.0.get(id)
+    }
+    fn set(&self, id: &str, token: &str) -> Result<(), String> {
+        self.0.set(id, token)
+    }
+    fn delete(&self, id: &str) -> Result<(), String> {
+        self.0.delete(id)
+    }
+}
+
+/// The app's accounts, with no This computer: an engine that never starts.
+fn app() -> (Arc<Sessions>, tempfile::TempDir) {
+    app_with(Arc::new(Tokens::default()))
+}
+
+fn app_with(tokens: Arc<Tokens>) -> (Arc<Sessions>, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let mut settings = DesktopSettings::defaults(dir.path());
+    settings.workspace = dir.path().join("never-created");
+    let engine = Engine::new(dir.path().to_path_buf(), settings);
+    (Sessions::new(dir.path().to_path_buf(), engine, Box::new(Shared(tokens))), dir)
+}
+
+async fn until(what: &str, secs: u64, mut ok: impl FnMut() -> bool) {
+    for _ in 0..secs * 10 {
+        if ok() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("{what} within {secs} s");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_the_server_refuses_signs_the_account_out_and_signing_in_again_restores_it() {
+    let server = server().await;
+    let tokens = Arc::new(Tokens::default());
+    let (sessions, _dir) = app_with(tokens.clone());
+    let account = sessions.add(&server.base, "olive", "owner-pass-1", None, false).await.expect("added");
+    assert_eq!(account.status, AccountStatus::Ready);
+
+    // The session ends on the server's side (expired, revoked): the next request is refused.
+    tokens.set(&account.id, "a-session-that-ended").unwrap();
+    // As at the next start: the stored session is checked first.
+    sessions.activate().await;
+    assert_eq!(sessions.account_view(&account.id).unwrap().status, AccountStatus::SignedOut);
+    assert_eq!(tokens.get(&account.id).unwrap(), None, "the dead session is forgotten");
+
+    let back = sessions.sign_in(&account.id, "owner-pass-1", None).await.expect("signs in again");
+    assert_eq!(back.status, AccountStatus::Ready);
+    let me = sessions.backend().api("GET", "/auth/users/me", None, vec![]).await.unwrap();
+    assert_eq!(me.status, 200);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_goes_away_is_reconnected_when_it_comes_back() {
+    let server = server().await;
+    let (sessions, _dir) = app();
+    let account = sessions.add(&server.base, "olive", "owner-pass-1", None, false).await.expect("added");
+
+    server.web_access(false).await;
+    let down = sessions.backend().api("GET", "/agents", None, vec![]).await;
+    assert_eq!(down.unwrap_err().code, "unreachable");
+    assert_eq!(sessions.account_view(&account.id).unwrap().status, AccountStatus::Unreachable);
+
+    server.web_access(true).await;
+    let id = account.id.clone();
+    until("reconnected", 15, || sessions.account_view(&id).is_some_and(|a| a.status == AccountStatus::Ready)).await;
+    let back = sessions.backend().api("GET", "/agents", None, vec![]).await.unwrap();
+    assert_eq!(back.status, 200);
 }
 
 // ---------------------------------------------------------------- stub servers
