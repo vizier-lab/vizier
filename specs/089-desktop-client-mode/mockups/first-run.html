@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: First run</title>
+<style>
+@font-face { font-family: "Schibsted Grotesk Variable"; src: url("../../../design/node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; }
+@font-face { font-family: "JetBrains Mono Variable"; src: url("../../../design/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; }
+:root { --sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif; --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace; --ease: cubic-bezier(.16,1,.3,1); }
+[data-theme=light] { color-scheme: light; --ground:#fff; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --faint:#6e6e78; --muted:#5b5b66; --soft:#3f3f46; --text:#111114; --ink:#111114; --ink-hover:#2e2e33; --live:#059669; --live-text:#046c4e; --failed:#c8371d; --failed-text:#b4321c; --failed-bg:#fdf1ee; --failed-line:#f5c9c0; --wait:#a86a12; --wait-bg:#fbf4e6; --wait-line:#ebd9b0; --dot-off:#e4e4e7; }
+[data-theme=dark] { color-scheme: dark; --ground:#0b0b0c; --shell:#070708; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --faint:#8b8b96; --muted:#a0a0aa; --soft:#d6d6dc; --text:#ededef; --ink:#f2f2f5; --ink-hover:#d6d6dc; --live:#10b981; --live-text:#10b981; --failed:#e5654b; --failed-text:#f0a394; --failed-bg:#2a1714; --failed-line:#4a2a26; --wait:#e2b04a; --wait-bg:#2a2213; --wait-line:#4a3d22; --dot-off:#26262b; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; font: 400 14px/1.45 var(--sans); background: var(--ground); color: var(--text); }
+button, input { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+h1, h2, p, dl, dd { margin: 0; }
+:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; } ::selection { background: #047857; color: #fff; } ::placeholder { color: var(--faint); opacity: 1; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.mono { font-family: var(--mono); }
+
+/* Review bar and notes: not part of the design. */
+.review { flex: none; display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; padding: 8px 16px; background: var(--ground); border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+.review > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.review button { height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--soft); } .review button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.notes { width: 300px; flex: none; padding: 20px; overflow: auto; background: var(--ground); border-left: 1px solid var(--border); font-size: 13px; line-height: 20px; color: var(--soft); } .notes h2 { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text); } .notes ul { margin: 0 0 24px; padding-left: 18px; } .notes li { margin-bottom: 10px; } .notes b { font-weight: 600; color: var(--text); }
+.stage { flex: 1; min-height: 0; display: flex; }
+
+/* The sign-in frame, as shipped (AuthLayout): the LED board, then the form on the surface. */
+.auth { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); background: var(--ground); overflow: auto; }
+.brand { position: relative; overflow: hidden; } .brand svg.board { position: absolute; inset: 0; }
+.brand .lock { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: 16px; padding: 0 48px 48px; }
+.word { display: inline-flex; font-weight: 700; color: var(--ink); line-height: 1.23; letter-spacing: -.01em; user-select: none; } .word .ii { position: relative; display: inline-block; } .word .ii::after { content: ""; position: absolute; left: 50%; top: .254em; width: .155em; height: .155em; border-radius: 99px; background: var(--ink); transform: translateX(-50%); } .word .ii.live::after { background: var(--live); }
+.brand .tag { font-size: 15px; font-weight: 600; } .brand .sub { max-width: 24rem; font-size: 13px; line-height: 20px; color: var(--muted); }
+.brand dl { display: flex; gap: 32px; } .brand dt { font-size: 13px; font-weight: 500; } .brand dd { font-size: 12.5px; color: var(--faint); }
+.side { min-height: 100%; display: flex; flex-direction: column; background: var(--surface); padding: 32px; }
+.side .center { flex: 1; display: flex; align-items: center; justify-content: center; } .side .form { width: 100%; max-width: 24rem; display: flex; flex-direction: column; gap: 16px; animation: arrive .4s var(--ease); }
+@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+.side .mword { display: none; margin-bottom: 16px; }
+.status { display: flex; align-items: center; gap: 8px; font: 400 10.5px var(--mono); color: var(--faint); min-height: 16px; } .status i { width: 6px; height: 6px; border-radius: 99px; flex: none; } .status i.live { background: var(--live); } .status i.bad { background: var(--failed); } .status i.off { background: var(--border-hover); }
+
+.back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; height: 28px; margin: -8px 0 -4px -8px; padding: 0 8px; border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--muted); } .back:hover { background: var(--raised); color: var(--text); } .back svg { width: 14px; }
+.hd { display: flex; flex-direction: column; gap: 6px; } .hd h1 { font-size: 32px; font-weight: 600; line-height: 1.15; letter-spacing: -.01em; } .hd p { font-size: 13px; line-height: 20px; color: var(--muted); } .hd p .mono { font-size: 12.5px; color: var(--soft); }
+
+/* SetupChoice, as shipped. */
+.choice { overflow: hidden; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--ground); }
+.choice button { position: relative; display: flex; width: 100%; gap: 12px; align-items: flex-start; padding: 14px 48px 14px 14px; } .choice button + button { border-top: 1px solid var(--border); } .choice button:hover { background: var(--surface); } .choice button:focus-visible { outline-offset: -2px; }
+.choice .mk { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; flex: none; background: var(--surface); border: 1px solid var(--border); color: var(--soft); }
+.choice b { display: block; font-size: 13px; font-weight: 600; } .choice small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 18px; color: var(--muted); }
+.choice .chev { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 15px; color: var(--muted); }
+.foot { font-size: 12.5px; line-height: 18px; color: var(--faint); }
+
+.fld { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--soft); } .fld input { width: 100%; height: 48px; padding: 0 14px; font-weight: 400; font-size: 15px; color: var(--text); border: 1px solid var(--border-strong); border-radius: 8px; background: var(--ground); outline: none; } .fld input:focus { border-color: var(--live); } .fld input.mono { font: 400 14px var(--mono); }
+.fld small { font-weight: 400; font-size: 12.5px; color: var(--faint); } .fld.err input { border-color: var(--failed); } .fld.err small { color: var(--failed-text); }
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 48px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--border-strong); font-size: 14px; font-weight: 500; white-space: nowrap; transition: background .12s, transform .12s; } .b:hover { background: var(--raised); } .b:active { transform: scale(.97); }
+.b.p { background: var(--ink); border-color: var(--ink); color: var(--ground); font-weight: 600; } .b.p:hover { background: var(--ink-hover); } .b.block { width: 100%; } .b:disabled { opacity: .4; pointer-events: none; }
+.b .dots { display: inline-flex; gap: 3px; } .b .dots i { width: 4px; height: 4px; border-radius: 9px; background: currentColor; opacity: .6; }
+.row2 { display: flex; gap: 8px; } .row2 .b { flex: 1; }
+.notice { display: flex; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--wait-line); background: var(--wait-bg); font-size: 13px; line-height: 19px; color: var(--soft); } .notice svg { color: var(--wait); margin-top: 1px; } .notice b { display: block; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+.notice.bad { border-color: var(--failed-line); background: var(--failed-bg); } .notice.bad svg { color: var(--failed); }
+.cert { display: grid; grid-template-columns: 92px 1fr; gap: 6px 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--ground); font-size: 12.5px; } .cert dt { color: var(--faint); } .cert dd { color: var(--text); overflow-wrap: anywhere; } .cert dd.mono { font-size: 11.5px; line-height: 17px; }
+.srv { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--ground); } .srv .mk { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); font-size: 13px; font-weight: 600; color: var(--soft); flex: none; } .srv b { display: block; font-size: 13px; font-weight: 500; } .srv small { font: 400 11.5px var(--mono); color: var(--faint); } .srv .b { height: 28px; padding: 0 10px; font-size: 12.5px; margin-left: auto; border-radius: 6px; }
+
+/* Phone: the board goes, the wordmark sits above the form (as AuthLayout below lg). */
+.phone .auth { grid-template-columns: minmax(0,1fr); width: 390px; max-width: 100%; margin: 0 auto; flex: none; } .phone .brand { display: none; } .phone .side { padding: 24px 16px; } .phone .side .mword { display: block; } .phone .hd h1 { font-size: 28px; }
+.app-wrap { flex: 1; min-width: 0; display: flex; background: var(--shell); } .phone.app-wrap { justify-content: center; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="review">
+  <div data-set="step">Step <button data-v="choose">Choose</button><button data-v="owner">This computer: owner</button><button data-v="address">Server: address</button><button data-v="http">Plain HTTP</button><button data-v="cert">Certificate</button><button data-v="signin">Sign in</button></div>
+  <div data-set="err">Address result <button data-v="none">Fine</button><button data-v="unreachable">Nothing answers</button><button data-v="notvizier">Not Vizier</button><button data-v="old">Too old</button></div>
+  <div data-set="win">Window <button data-v="wide">Desktop</button><button data-v="phone">Narrow</button></div>
+  <div data-set="theme">Theme <button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+  <div data-set="notes">Notes <button data-v="on">Show</button><button data-v="off">Hide</button></div>
+</div>
+<div class="stage"><div class="app-wrap" id="app"></div><aside class="notes" id="notes"></aside></div>
+
+<script>
+const I = {
+  monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  server: '<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
+  chevR: '<path d="m9 18 6-6-6-6"/>', chevL: '<path d="m15 18-6-6 6-6"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4M12 16h.01"/>',
+  alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+  unlock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+};
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24">${I[n]}</svg>`;
+const S = { step: 'choose', err: 'none', win: 'wide', theme: 'dark', notes: 'on', addr: '', busy: false };
+const MARK = ['##....#*', '##....##', '.##..##.', '.##..##.', '..####..', '..####..', '...##...', '...##...'];
+
+function board(live) {
+  const el = document.querySelector('.brand'); if (!el) return;
+  const P = 22, w = el.clientWidth, h = el.clientHeight, cols = Math.max(16, Math.floor(w / P)), rows = Math.max(16, Math.floor(h / P));
+  const left = Math.floor((cols - 16) / 2), top = Math.floor((rows - 16) / 4);
+  let c = '';
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+    const x = q - left, y = r - top; let k = 'off';
+    if (x >= 0 && y >= 0 && x < 16 && y < 16) { const ch = MARK[y >> 1][x >> 1]; if (ch !== '.') k = ch === '*' && live ? 'live' : 'lit'; }
+    c += `<circle cx="${q * P + P / 2}" cy="${r * P + P / 2}" r="${k === 'off' ? 1.5 : 6.2}" fill="var(--${k === 'off' ? 'dot-off' : k === 'live' ? 'live' : 'ink'})"/>`;
+  }
+  el.querySelector('svg.board').outerHTML = `<svg class="board" width="${cols * P}" height="${rows * P}" style="left:${(w - cols * P) / 2}px;top:${(h - rows * P) / 2}px" aria-hidden="true">${c}</svg>`;
+}
+const word = (size, live) => `<span class="word" role="img" aria-label="vizier" style="font-size:${size}px">v<span class="ii">ı</span>z<span class="ii ${live ? 'live' : ''}">ı</span>er</span>`;
+const host = () => (S.addr || 'team.example.com').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+const back = (to) => `<button class="back" data-go="${to}">${ic('chevL')}Back</button>`;
+const btn = (label, cls = 'p block', go = '') => `<button class="b ${cls}" ${go ? `data-go="${go}"` : ''}>${S.busy && cls.includes('p') ? `<span class="dots"><i></i><i></i><i></i></span>${label === 'Sign in' ? 'Signing in…' : 'Checking…'}` : label}</button>`;
+
+function form() {
+  switch (S.step) {
+    case 'choose': return `
+      <div class="hd"><h1>Welcome to Vizier</h1><p>Where should your agents run?</p></div>
+      <div class="choice" role="group" aria-label="Where should your agents run?">
+        <button data-go="owner"><span class="mk">${ic('monitor')}</span><span><b>On this computer</b><small>Vizier runs inside this app. Your agents, memory and files stay on this machine.</small></span>${ic('chevR', 'chev')}</button>
+        <button data-go="address"><span class="mk">${ic('server')}</span><span><b>On a server</b><small>Sign in to a Vizier that you, your team or your household already runs.</small></span>${ic('chevR', 'chev')}</button>
+      </div>
+      <p class="foot">You can add the other later from your avatar on the rail.</p>`;
+    case 'owner': return `${back('choose')}
+      <div class="hd"><h1>Make yourself the owner</h1><p>The owner of the Vizier on this computer. The password also protects opening it from a browser.</p></div>
+      <label class="fld">Name<input autocomplete="username" autofocus></label>
+      <label class="fld">Password<input type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
+      ${btn('Continue')}`;
+    case 'address': {
+      const e = S.err;
+      const msg = e === 'unreachable' ? `Nothing answered at <span class="mono">${host()}</span>. Check the address, and that this computer can reach it.` : e === 'notvizier' ? `Something answered at <span class="mono">${host()}</span>, but it isn't Vizier.` : '';
+      return `${back('choose')}
+      <div class="hd"><h1>Which server?</h1><p>The address you open Vizier at in a browser.</p></div>
+      ${e === 'old' ? `<div class="notice bad">${ic('alert')}<span><b>This server is too old for this app</b><span class="mono">${host()}</span> runs Vizier 0.21; this app needs 0.35 or later. Ask whoever runs it to update it.</span></div>` : ''}
+      <label class="fld ${msg ? 'err' : ''}">Server address<input class="mono" id="addr" value="${S.addr}" placeholder="vizier.example.com" autofocus><small>${msg || 'For example <span class="mono">vizier.example.com</span> or <span class="mono">home.lan:9999</span>.'}</small></label>
+      ${btn('Continue', 'p block', 'probe')}`;
+    }
+    case 'http': return `
+      <div class="hd"><h1>This server doesn't use HTTPS</h1><p><span class="mono">${host()}</span> answered over plain HTTP.</p></div>
+      <div class="notice">${ic('unlock')}<span><b>Your password would cross the network unencrypted</b>So would everything you and your agents say. Fine on a network you trust, like your home; not on public Wi-Fi.</span></div>
+      <div class="row2"><button class="b" data-go="address">Back</button><button class="b p" data-go="signin">Continue without HTTPS</button></div>`;
+    case 'cert': return `
+      <div class="hd"><h1>Trust this certificate?</h1><p><span class="mono">${host()}</span> showed a certificate this computer doesn't trust.</p></div>
+      <div class="notice">${ic('shield')}<span>That's normal for a server at home or in a lab, and it's also what an impostor looks like. Trust it only if you know this server.</span></div>
+      <dl class="cert"><dt>Issued to</dt><dd class="mono">${host()}</dd><dt>Issued by</dt><dd>Itself (self-signed)</dd><dt>Valid until</dt><dd>14 Mar 2028</dd><dt>SHA-256</dt><dd class="mono">4F:9A:C2:18:6D:E0:33:A7<br>51:0B:9E:F4:2C:88:D1:6A<br>05:77:3E:B9:C4:12:FA:60<br>9D:28:4B:E3:A1:5C:7B:E1</dd></dl>
+      <p class="foot">Vizier remembers it and refuses a different certificate later. You can forget it in Settings › Desktop.</p>
+      <div class="row2"><button class="b" data-go="address">Back</button><button class="b p" data-go="signin">Trust and continue</button></div>`;
+    case 'signin': return `${back('address')}
+      <div class="hd"><h1>Sign in</h1><p>With the account you use on this server.</p></div>
+      <div class="srv"><span class="mk">${host()[0].toUpperCase()}</span><span><b>${host()}</b><small>Vizier 0.35 · API 1</small></span><button class="b" data-go="address">Change</button></div>
+      <label class="fld">Username<input autocomplete="username" autofocus></label>
+      <label class="fld">Password<input type="password" autocomplete="current-password" placeholder="Enter your password"></label>
+      ${btn('Sign in', 'p block', 'signin-go')}
+      <p class="foot">No account? Ask whoever runs this Vizier to invite you.</p>`;
+  }
+}
+
+function status() {
+  const answered = ['signin', 'cert', 'http'].includes(S.step);
+  if (S.step === 'address' && (S.err === 'unreachable')) return `<i class="bad"></i>${host()} unreachable`;
+  if (answered) return `<i class="live"></i>Server online · ${host()} · v0.35 · API 1`;
+  if (S.step === 'owner') return `<i class="off"></i>This computer · Vizier app 0.35`;
+  return `<i class="off"></i>Vizier app 0.35`;
+}
+
+function render() {
+  document.documentElement.dataset.theme = S.theme;
+  document.querySelectorAll('.review [data-set]').forEach((g) => g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', S[g.dataset.set] === b.dataset.v)));
+  const live = ['signin', 'cert', 'http'].includes(S.step);
+  const app = document.getElementById('app');
+  app.className = 'app-wrap' + (S.win === 'phone' ? ' phone' : '');
+  app.innerHTML = `<div class="auth">
+    <aside class="brand" aria-label="Vizier"><svg class="board"></svg>
+      <div class="lock">${word(56, live)}<p class="tag">A digital steward for Your Majesty.</p><p class="sub">AI agents that remember who they are, and who you are. Hosted by you.</p>
+      <dl><div><dt>Remembers</dt><dd>memory you can read and edit</dd></div><div><dt>Dreams</dt><dd>reflects while you sleep</dd></div><div><dt>Serves</dt><dd>Discord, Telegram, WhatsApp, Web</dd></div></dl></div></aside>
+    <main class="side"><div class="center"><div class="form" key="${S.step}"><div class="mword">${word(36, live)}</div>${form()}</div></div><p class="status" role="status">${status()}</p></main>
+  </div>`;
+  board(live);
+  app.querySelector('[autofocus]')?.focus({ preventScroll: true });
+  renderNotes();
+}
+
+document.addEventListener('click', (e) => {
+  const rv = e.target.closest('.review button');
+  if (rv) { S[rv.parentElement.dataset.set] = rv.dataset.v; S.busy = false; return render(); }
+  const t = e.target.closest('[data-go]'); if (!t) return;
+  const go = t.dataset.go;
+  if (go === 'probe') {
+    S.addr = document.getElementById('addr').value.trim(); S.busy = true; render();
+    setTimeout(() => { S.busy = false; if (S.err === 'none') S.step = /^http:\/\//.test(S.addr) || /\.lan|:\d+$/.test(S.addr) ? 'http' : /lab|self/.test(S.addr) ? 'cert' : 'signin'; render(); }, 600);
+    return;
+  }
+  if (go === 'signin-go') { S.busy = true; render(); setTimeout(() => { S.busy = false; render(); }, 900); return; }
+  S.step = go; render();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'addr') document.querySelector('[data-go=probe]').click(); });
+addEventListener('resize', () => board(['signin', 'cert', 'http'].includes(S.step)));
+
+function renderNotes() {
+  const n = document.getElementById('notes'); n.hidden = S.notes === 'off';
+  n.innerHTML = `<h2>What to look at</h2><ul>
+    <li>The first run uses the <b>sign-in frame that already ships</b> (AuthLayout): the LED board with the wordmark on the left, the form on the surface on the right, the status line at the foot. Below the wide layout the board goes and the wordmark sits above the form.</li>
+    <li><b>Choose</b> is the design library's <b>SetupChoice</b> (the rows used by first-run Home and New agent), with a mark in front of each.</li>
+    <li><b>On this computer</b> leads to today's owner setup, moved into this frame with a Back.</li>
+    <li><b>On a server</b>: the address, then only if needed the plain-HTTP warning or the certificate, then sign-in. Every step has Back. Try addresses like <span class="mono">home.lan:9999</span> (plain HTTP) or <span class="mono">lab.example.com</span> (self-signed).</li>
+    <li>The board's signal dot and the wordmark's second i-dot <b>turn live once a server has answered</b>, the same fact the status line states, as on the browser's sign-in page.</li>
+    <li>Errors stay on the address step: under the field when nothing answers or it isn't Vizier; a notice above it when the server is too old, since that's not something the address can fix.</li>
+    <li>The same steps (address, certificate, sign in) are what "Add an account…" shows in a dialog later.</li>
+  </ul>`;
+}
+for (const [k, v] of new URLSearchParams(location.search)) if (k in S) S[k] = v;
+render();
+</script>
+</body>
+</html>
