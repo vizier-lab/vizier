@@ -89,6 +89,21 @@ Someone maintaining Vizier finds no app logic in the engine: servers, clusters a
 1. **Given** the engine, **When** its features, settings, tools, routes and permissions are listed, **Then** none is specific to apps.
 2. **Given** a workspace with data from the old apps, **When** it is opened after the upgrade, **Then** everything else loads and works, and nothing of the old apps is deleted.
 
+### User Story 5 - The agent tries the app itself (Priority: P2)
+
+While building or fixing an app, the driver opens it, looks at it, clicks and types in it, reads its errors, and corrects what is wrong before handing it over, the way it uses the web browser.
+
+**Why this priority**: Without it the driver builds blind and the person is its only tester, unless it sets up a headless browser of its own.
+
+**Independent Test**: With the offline test model, have the driver open an app with a deliberately broken button, press it, read the error, take a picture, fix the page and press it again. The person's data is the same before and after.
+
+**Acceptance Scenarios**:
+
+1. **Given** staged changes not yet saved, **When** the driver tries the app, **Then** it runs the staged page, and the person's open app is not touched.
+2. **Given** a test run, **When** the driver clicks, types, presses keys or scrolls, **Then** the page responds as it would to the person, and the driver can take pictures and read the page and its errors.
+3. **Given** a test run that adds, changes or deletes data, **When** it ends, **Then** the app's real data and files are unchanged.
+4. **Given** a test run, **When** the person looks at the chat, **Then** they see what the driver is doing, as with the web browser.
+
 ### Edge Cases
 
 - The window loses the conversation (closed to another account, or the app quit) while an app tool is running: the call fails with a plain reason, and no partial change is saved as a version.
@@ -136,6 +151,13 @@ Someone maintaining Vizier finds no app logic in the engine: servers, clusters a
 - **FR-017**: A page MUST be able to offer the driver the actions its current version lists, and to send a message to its own chat only right after the person presses something, within the existing rate limits.
 - **FR-018**: App functions and the page's calls to them MUST be removed. A page reaches the agent's tools only by asking in chat.
 
+**Trying the app**
+
+- **FR-024**: The driver MUST be able to open a test run of its app, staged changes included, and to see it (pictures and page content), click, type, press keys, scroll, wait and read its errors. This MUST work without the Web browser connection and without any tool outside the desktop app.
+- **FR-025**: A test run MUST use a copy of the app's data and files. Nothing it does MUST change the real ones, send a message to the chat or change the tile's count.
+- **FR-026**: A test run MUST be confined to the app's page: it MUST NOT reach Vizier's own screens, other apps, the network or the person's sign-ins.
+- **FR-027**: The person MUST be able to watch a test run from the chat. Pictures MUST be saved to the conversation's files.
+
 **What is removed**
 
 - **FR-019**: App schedules, unattended runs, waking an app's conversation, driver requirement checks and per-app usage attribution MUST be removed, with their screens.
@@ -161,6 +183,8 @@ Someone maintaining Vizier finds no app logic in the engine: servers, clusters a
 - **SC-004**: Outside compatibility items listed in #82, the engine has zero app-specific features, tools, routes or settings.
 - **SC-005**: An app's page tools, the app tools and the browser tools can all be offered in one message without any being refused.
 - **SC-006**: No app tool call made from one app's chat can read or change another app.
+- **SC-007**: A driver can find and fix a broken control in its app without the person's help and without installing anything.
+- **SC-008**: After any number of test runs, the app's real data and files are identical to what they were.
 
 ## Assumptions
 
