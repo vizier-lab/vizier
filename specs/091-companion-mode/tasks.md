@@ -14,14 +14,14 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 
 **Purpose**: Prove the risky parts before building on them, and finish the design.
 
-- [ ] T001 Add the per-system dependencies of research R2 to `app/src-tauri/Cargo.toml` (target-specific, `tauri-plugin-global-shortcut` behind `shell`), and check with `cargo tree -d` which versions are doubled
-- [ ] T002 Add `libpipewire-0.3-dev` and `libclang-dev` to `install-app` in `justfile`, the README's list, and the app jobs of `.github/workflows/ci.yml` and `.github/workflows/release.yml`
-- [ ] T003 Write `comp/platform/mod.rs`: the `Desktop` and `Borrowed` traits and their types, as in `contracts/app.md`
-- [ ] T004 Write `app/src-tauri/examples/companion_probe.rs`: on any system, print what is allowed, list the windows of programs it is told to look at, and with `--try` read and act on a test window while sampling the pointer and front window
-- [ ] T005 Prove on Windows in a throwaway branch of `app/shell.rs`: a second window stays on top, is off the taskbar, and is shown again without taking focus; small windows let clicks through, never take focus, and can be cut to a cursor's shape. Record the results in `specs/091-companion-mode/research.md` (R5 to R7)
-- [ ] T006 Prove on Windows, in the probe: a borrowed step tells the person's input from its own, stops when they act, releases all keys, and puts the pointer and front window back. Record in `specs/091-companion-mode/research.md` (R13)
+- [X] T001 Add the per-system dependencies of research R2 to `app/src-tauri/Cargo.toml` (target-specific, `tauri-plugin-global-shortcut` behind `shell`), and check with `cargo tree -d` which versions are doubled
+- [X] T002 Add `libpipewire-0.3-dev` and `libclang-dev` to `install-app` in `justfile`, the README's list, and the app jobs of `.github/workflows/ci.yml` and `.github/workflows/release.yml`
+- [X] T003 Write `comp/platform/mod.rs`: the `Desktop` and `Borrowed` traits and their types, as in `contracts/app.md`
+- [X] T004 Write `app/src-tauri/examples/companion_probe.rs`: on any system, print what is allowed, list the windows of programs it is told to look at, and with `--try` read and act on a test window while sampling the pointer and front window
+- [X] T005 Prove on Windows in a throwaway branch of `app/shell.rs`: a second window stays on top, is off the taskbar, and is shown again without taking focus; small windows let clicks through, never take focus, and can be cut to a cursor's shape. Record the results in `specs/091-companion-mode/research.md` (R5 to R7)
+- [X] T006 Prove on Windows, in the probe: a borrowed step tells the person's input from its own, stops when they act, releases all keys, and puts the pointer and front window back. Record in `specs/091-companion-mode/research.md` (R13)
 - [ ] T007 Measure ten everyday programs on Windows with the probe for reading, acting and borrowing, and fill in the Windows column in `specs/091-companion-mode/quickstart.md`. Ask before using any program that holds the person's own data
-- [ ] T008 [P] Mock up what is not drawn yet in `specs/091-companion-mode/companion-mode.html` and `mockups/computer-companion.html`: the request to borrow and the notice while it lasts, permission requests, "not possible on this system", server needs an update, a shortcut already taken
+- [X] T008 [P] Mock up what is not drawn yet in `specs/091-companion-mode/companion-mode.html` and `mockups/computer-companion.html`: the request to borrow and the notice while it lasts, permission requests, "not possible on this system", server needs an update, a shortcut already taken
 - [ ] T009 Get T008 approved, and settle with the maintainer from T005 to T007 whether story 2 ships together with story 1; note both in `specs/091-companion-mode/plan.md`
 - [ ] T010 [M] Run the probe (`cargo run --example companion_probe`) on macOS, Linux X11 and Linux Wayland, and send back its output; record it in `specs/091-companion-mode/research.md` (R3, R4, R13)
 
@@ -35,27 +35,27 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 
 ### The engine
 
-- [ ] T011 [P] Add the kind `computer_use` in `core/integrations/kinds/computer_use.rs` with the settings `click_and_type` and `borrow_input`; register it in `core/integrations/kinds/mod.rs` and `core/integrations/mod.rs`, and leave it out of the tool-name test there as `web_browser` is
-- [ ] T012 [P] Add its logo in `design/src/components/IntegrationLogo/brands.ts` and its tool list in `ui/lib/integrations.ts`; check that its settings form reads well in `ui/screens/integrations/AddonForm.tsx`
+- [X] T011 [P] Add the kind `computer_use` in `core/integrations/kinds/computer_use.rs` with the settings `click_and_type` and `borrow_input`; register it in `core/integrations/kinds/mod.rs` and `core/integrations/mod.rs`, and leave it out of the tool-name test there as `web_browser` is
+- [X] T012 [P] Add its logo in `design/src/components/IntegrationLogo/brands.ts` and its tool list in `ui/lib/integrations.ts`; check that its settings form reads well in `ui/screens/integrations/AddonForm.tsx`
 
 ### The app
 
-- [ ] T013 Make `app/shell.rs` safe for a second window: `on_window_event` closes topics and hides or quits only for `main`; `desktop://reload` and `desktop://navigate` go to `main` only
-- [ ] T014 [P] Add `app/src-tauri/capabilities/companion.json` with only events and window dragging, and let the `companion` window call the `browser_*` commands in `app/browser/commands.rs`; test in `app/browser/guard.rs` that agent windows are still refused
-- [ ] T015 Write `comp/session.rs`: the session and its states from `data-model.md`, with unit tests for each transition, one session at a time, and ending clearing everything
-- [ ] T016 Write `comp/window.rs`: build the island hidden, show it on the monitor in use, show it without activating, resize and hide it
-- [ ] T017 Write `comp/shortcut.rs`: the global shortcut through the plugin, the Wayland portal through `ashpd`, and a clear reason when it cannot be set; add `companion.shortcut` to `app/settings.rs`
-- [ ] T018 Write `comp/commands.rs` with `companion_status`, `companion_open`, `companion_end`, `companion_hide` and `companion_size`, the `companion://changed` event, and which window may call what; register them in both handler lists of `app/shell.rs`
-- [ ] T019 End the session on account switch, sign-out, quit and screen lock, in `app/shell.rs` and `comp/session.rs`
-- [ ] T020 Add Companion and the green sharing dot to the tray menu and icon in `app/shell.rs`
+- [X] T013 Make `app/shell.rs` safe for a second window: `on_window_event` closes topics and hides or quits only for `main`; `desktop://reload` and `desktop://navigate` go to `main` only
+- [X] T014 [P] Add `app/src-tauri/capabilities/companion.json` with only events and window dragging, and let the `companion` window call the `browser_*` commands in `app/browser/commands.rs`; test in `app/browser/guard.rs` that agent windows are still refused
+- [X] T015 Write `comp/session.rs`: the session and its states from `data-model.md`, with unit tests for each transition, one session at a time, and ending clearing everything
+- [X] T016 Write `comp/window.rs`: build the island hidden, show it on the monitor in use, show it without activating, resize and hide it
+- [X] T017 Write `comp/shortcut.rs`: the global shortcut through the plugin, the Wayland portal through `ashpd`, and a clear reason when it cannot be set; add `companion.shortcut` to `app/settings.rs`
+- [X] T018 Write `comp/commands.rs` with `companion_status`, `companion_open`, `companion_end`, `companion_hide` and `companion_size`, the `companion://changed` event, and which window may call what; register them in both handler lists of `app/shell.rs`
+- [X] T019 End the session on account switch, sign-out, quit and screen lock, in `app/shell.rs` and `comp/session.rs`
+- [X] T020 Add Companion and the green sharing dot to the tray menu and icon in `app/shell.rs`
 
 ### The island
 
-- [ ] T021 [P] Build the island in `design/src/components/Island/` with stories for every state of the mockup, from the existing Composer, QuestionSet and VoiceRecorder parts
-- [ ] T022 Add the companion commands and events to `ui/api/transport/common.ts` and `ui/api/transport/tauri.ts`, and a store in `ui/stores/companion.ts`
-- [ ] T023 Add the route `companion` outside `AppShell` in `ui/routes.ts`, with `ui/routes/companion.tsx` and `ui/screens/companion/Island.tsx`: the conversation, composer, activity line, agent picker (agents with Computer on; another agent starts a new conversation), hide, end and Escape
-- [ ] T024 Add the shortcut row to `ui/routes/settings-desktop.tsx`
-- [ ] T025 [P] Test the island's states in `ui/screens/companion/island.test.ts`: × hides while working and ends otherwise, and a hidden island comes back when the agent finishes or needs the person
+- [X] T021 [P] Build the island in `design/src/components/Island/` with stories for every state of the mockup, from the existing Composer, QuestionSet and VoiceRecorder parts
+- [X] T022 Add the companion commands and events to `ui/api/transport/common.ts` and `ui/api/transport/tauri.ts`, and a store in `ui/stores/companion.ts`
+- [X] T023 Add the route `companion` outside `AppShell` in `ui/routes.ts`, with `ui/routes/companion.tsx` and `ui/screens/companion/Island.tsx`: the conversation, composer, activity line, agent picker (agents with Computer on; another agent starts a new conversation), hide, end and Escape
+- [X] T024 Add the shortcut row to `ui/routes/settings-desktop.tsx`
+- [X] T025 [P] Test the island's states in `ui/screens/companion/island.test.ts`: × hides while working and ends otherwise, and a hidden island comes back when the agent finishes or needs the person
 
 **Checkpoint**: The shortcut, tray and Escape work; a person can chat with an agent in the island, and closing it never disturbs the main window's conversations.
 
@@ -69,33 +69,33 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 
 ### Rules and tools
 
-- [ ] T026 [US1] Write `comp/platform/fake.rs`: a desktop with scripted windows, controls and failures, for tests
-- [ ] T027 [US1] Write `comp/outline.rs`: controls to text, refs never reused, limits of 400 controls and 20,000 characters, password values dropped; unit tests for each
-- [ ] T028 [US1] Write `comp/rules.rs` for looking and pointing: nothing without a shared item, `stale_ref` when a control changed, and Vizier's own windows never listed; tests against the fake for `not_shared`, `stale_ref`, `not_visible` and `ended`
-- [ ] T029 [US1] Write `comp/tools.rs` and `companion_call` in `comp/commands.rs` for `look`, `point` and `wait`, with results and errors as in `contracts/tools.md`
-- [ ] T030 [US1] Add `companion_windows`, `companion_share`, `companion_unshare` and `companion_permission` to `comp/commands.rs`; the entire screen and single windows exclude each other
+- [X] T026 [US1] Write `comp/platform/fake.rs`: a desktop with scripted windows, controls and failures, for tests
+- [X] T027 [US1] Write `comp/outline.rs`: controls to text, refs never reused, limits of 400 controls and 20,000 characters, password values dropped; unit tests for each
+- [X] T028 [US1] Write `comp/rules.rs` for looking and pointing: nothing without a shared item, `stale_ref` when a control changed, and Vizier's own windows never listed; tests against the fake for `not_shared`, `stale_ref`, `not_visible` and `ended`
+- [X] T029 [US1] Write `comp/tools.rs` and `companion_call` in `comp/commands.rs` for `look`, `point` and `wait`, with results and errors as in `contracts/tools.md`
+- [X] T030 [US1] Add `companion_windows`, `companion_share`, `companion_unshare` and `companion_permission` to `comp/commands.rs`; the entire screen and single windows exclude each other
 
 ### The three systems
 
-- [ ] T031 [P] [US1] `comp/platform/windows.rs`: list, read (with `AutoSetFocus` off, on a thread of its own), place and picture
-- [ ] T032 [P] [US1] `comp/platform/macos.rs`: the same through the accessibility functions and `xcap`, with both permissions checked and opened
-- [ ] T033 [P] [US1] `comp/platform/atspi.rs`: read controls on Linux, shared by X11 and Wayland
-- [ ] T034 [US1] `comp/platform/x11.rs`: list windows, place and picture through `x11rb`, and match them to AT-SPI programs
-- [ ] T035 [US1] `comp/platform/wayland.rs`: the ScreenCast portal in place of our picker, one frame per picture through `pipewire`, matching to an AT-SPI program with a question when unclear, and `place` answering that it is not possible
-- [ ] T036 [US1] Paint over Vizier's own windows in pictures of the entire screen, in `comp/tools.rs`, with a test on a made-up picture
+- [X] T031 [P] [US1] `comp/platform/windows.rs`: list, read (with `AutoSetFocus` off, on a thread of its own), place and picture
+- [X] T032 [P] [US1] `comp/platform/macos.rs`: the same through the accessibility functions and Core Graphics, with both permissions checked and opened
+- [X] T033 [P] [US1] `comp/platform/atspi.rs`: read controls on Linux, shared by X11 and Wayland
+- [X] T034 [US1] `comp/platform/x11.rs`: list windows, place and picture through `x11rb`, and match them to AT-SPI programs
+- [X] T035 [US1] `comp/platform/wayland.rs`: the ScreenCast portal when a picture is taken, one frame per picture through `pipewire`, and `place` answering that it is not possible
+- [X] T036 [US1] Paint over Vizier's own windows in pictures of the entire screen, in `comp/tools.rs`, with a test on a made-up picture
 
 ### What is drawn on screen
 
-- [ ] T037 [US1] Write `comp/overlay.rs`: the outline of shared items and marks with labels, in small click-through windows that follow or disappear with their control
-- [ ] T038 [US1] Move the island aside when a mark would be under it, in `comp/window.rs`, with unit tests for the geometry
+- [X] T037 [US1] Write `comp/overlay.rs`: the outline of shared items and marks with labels, in small click-through windows that follow or disappear with their control
+- [X] T038 [US1] Move the island aside when a mark would be under it, in `comp/window.rs`, with unit tests for the geometry
 
 ### The island
 
-- [ ] T039 [US1] Build the choice of what to share in `ui/screens/companion/Choose.tsx`: pictures and names, several windows, the entire screen with its warning, and the system's picker on Wayland
-- [ ] T040 [US1] Show shared items as chips with ×, permission requests and "not possible here" in `ui/screens/companion/Island.tsx`
-- [ ] T041 [US1] Declare `computer_look`, `computer_point` and `computer_wait` on the island's conversation only, in `ui/lib/clientTools/computer.tsx`, with pictures uploaded as the browser does, activity lines, and the client context note
-- [ ] T042 [US1] Test in `ui/lib/clientTools/computer.test.ts` that the tools are declared only by the island and only for agents with the connection on
-- [ ] T043 [US1] Test end to end in `app/src-tauri/tests/companion.rs` with a `dummyplug` agent and the fake desktop: quickstart rows 1 to 3, 10 and 11
+- [X] T039 [US1] Build the choice of what to share in `ui/screens/companion/Choose.tsx`: pictures and names, several windows, and the entire screen with its warning
+- [X] T040 [US1] Show shared items as chips with ×, permission requests and "not possible here" in `ui/screens/companion/Island.tsx`
+- [X] T041 [US1] Declare `computer_look`, `computer_point` and `computer_wait` on the island's conversation only, in `ui/lib/clientTools/computer.ts`, with pictures uploaded as the browser does, activity lines, and the client context note
+- [X] T042 [US1] Test in `ui/lib/clientTools/computer.test.ts` that the tools are declared only by the island and only for agents with the connection on
+- [X] T043 [US1] Test end to end in `app/src-tauri/tests/companion.rs` with a `dummyplug` agent and the fake desktop: quickstart rows 1 to 3, 10 and 11
 - [ ] T044 [US1] Walk quickstart (`specs/091-companion-mode/quickstart.md`) rows 1 to 3 and hand steps 1 to 5 and 8 on Windows
 - [ ] T045 [M] [US1] Hand steps 1 to 5 and 8 of `specs/091-companion-mode/quickstart.md` on macOS and Linux
 
@@ -111,28 +111,28 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 
 ### Without the person's mouse
 
-- [ ] T046 [US2] Extend `comp/rules.rs`: control once per session, `effect` and the word list (English and Indonesian), unnamed controls asked about, passwords refused, and Stop checked right before each action; one test per rule and per error code
-- [ ] T047 [US2] Add questions that wait inside a call, up to 10 minutes, in `comp/session.rs`, with `companion_answer`, `companion_stop` and the `companion://question` event in `comp/commands.rs`
-- [ ] T048 [US2] Add `act` and `ask_step` to `comp/tools.rs`; `ask_step` goes on by itself when the marked control or its window changes
-- [ ] T049 [P] [US2] `act` in `comp/platform/windows.rs`
-- [ ] T050 [P] [US2] `act` in `comp/platform/macos.rs`
-- [ ] T051 [P] [US2] `act` in `comp/platform/atspi.rs`
-- [ ] T052 [US2] Draw the agent's cursor with its name in `comp/overlay.rs`
-- [ ] T053 [US2] Build the questions for control, sending, deleting and "Your turn" in `ui/screens/companion/Asks.tsx`, and the one-line working state with Stop in `ui/screens/companion/Island.tsx`
-- [ ] T054 [US2] Declare `computer_act` (only with `click_and_type` on) and `computer_ask_step` in `ui/lib/clientTools/computer.tsx`; Stop also ends the agent's turn
-- [ ] T055 [US2] Test on a real Windows desktop in `app/src-tauri/tests/companion_windows.rs` (`COMPANION_DESKTOP=1`): acting on a window behind changes neither the pointer nor the front window, and Stop holds within half a second
-- [ ] T056 [US2] Extend `app/src-tauri/tests/companion.rs` with quickstart rows 4 to 7
+- [X] T046 [US2] Extend `comp/rules.rs`: control once per session, `effect` and the word list (English and Indonesian), unnamed controls asked about, passwords refused, and Stop checked right before each action; one test per rule and per error code
+- [X] T047 [US2] Add questions that wait inside a call, up to 10 minutes, in `comp/session.rs`, with `companion_answer`, `companion_stop` and the `companion://question` event in `comp/commands.rs`
+- [X] T048 [US2] Add `act` and `ask_step` to `comp/tools.rs`; `ask_step` goes on by itself when the marked control or its window changes
+- [X] T049 [P] [US2] `act` in `comp/platform/windows.rs`
+- [X] T050 [P] [US2] `act` in `comp/platform/macos.rs`
+- [X] T051 [P] [US2] `act` in `comp/platform/atspi.rs`
+- [X] T052 [US2] Draw the agent's cursor with its name in `comp/overlay.rs`
+- [X] T053 [US2] Build the questions for control, sending, deleting and "Your turn" in `ui/screens/companion/Asks.tsx`, and the one-line working state with Stop in `ui/screens/companion/Island.tsx`
+- [X] T054 [US2] Declare `computer_act` (only with `click_and_type` on) and `computer_ask_step` in `ui/lib/clientTools/computer.ts`; Stop also ends the agent's turn
+- [X] T055 [US2] Test on a real Windows desktop in `app/src-tauri/tests/companion_windows.rs` (`COMPANION_DESKTOP=1`): acting on a window behind changes neither the pointer nor the front window, and Stop holds within half a second
+- [X] T056 [US2] Extend `app/src-tauri/tests/companion.rs` with quickstart rows 4 to 7
 
 ### Borrowing
 
-- [ ] T057 [US2] Extend `comp/rules.rs` for borrowing: its own permission once per session, only after `cannot_act` on that control, only to a shared window, Enter and Delete asked about unless explained, `no_borrowing` and `wrong_window`; tests with the fake, including that nothing stays held down after success, failure and Stop
-- [ ] T058 [P] [US2] `borrow` in `comp/platform/windows.rs` with `SendInput`
-- [ ] T059 [P] [US2] `borrow` in `comp/platform/macos.rs` with `CGEventPost`
-- [ ] T060 [P] [US2] `borrow` in `comp/platform/x11.rs` with XTest
-- [ ] T061 [US2] `borrow` in `comp/platform/wayland.rs` through the RemoteDesktop portal, only if T010 showed that the person taking over can be noticed; otherwise answer that it is not possible
-- [ ] T062 [US2] Add `computer_input` to `comp/tools.rs` and `ui/lib/clientTools/computer.tsx`, declared only when both switches are on and the system allows it
-- [ ] T063 [US2] Build the request to borrow and the notice while it lasts in `ui/screens/companion/Asks.tsx` and `ui/screens/companion/Island.tsx`
-- [ ] T064 [US2] Extend `app/src-tauri/tests/companion.rs` with quickstart rows 8 and 9, and `app/src-tauri/tests/companion_windows.rs` with a borrowed step that is interrupted and one that is not
+- [X] T057 [US2] Extend `comp/rules.rs` for borrowing: its own permission once per session, only after `cannot_act` on that control, only to a shared window, Enter and Delete asked about unless explained, `no_borrowing` and `wrong_window`; tests with the fake, including that nothing stays held down after success, failure and Stop
+- [X] T058 [P] [US2] `borrow` in `comp/platform/windows.rs` with `SendInput`
+- [X] T059 [P] [US2] `borrow` in `comp/platform/macos.rs` with `CGEventPost`
+- [X] T060 [P] [US2] `borrow` in `comp/platform/x11.rs` with XTest
+- [X] T061 [US2] `borrow` in `comp/platform/wayland.rs` through the RemoteDesktop portal, only if T010 showed that the person taking over can be noticed; otherwise answer that it is not possible
+- [X] T062 [US2] Add `computer_input` to `comp/tools.rs` and `ui/lib/clientTools/computer.ts`, declared only when both switches are on and the system allows it
+- [X] T063 [US2] Build the request to borrow and the notice while it lasts in `ui/screens/companion/Asks.tsx` and `ui/screens/companion/Island.tsx`
+- [X] T064 [US2] Extend `app/src-tauri/tests/companion.rs` with quickstart rows 8 and 9, and `app/src-tauri/tests/companion_windows.rs` with a borrowed step that is interrupted and one that is not
 - [ ] T065 [US2] Walk quickstart (`specs/091-companion-mode/quickstart.md`) rows 4 to 9 and hand steps 6, 7, 9 and 10 on Windows
 - [ ] T066 [M] [US2] Hand steps 6, 7, 9 and 10 of `specs/091-companion-mode/quickstart.md` on macOS and Linux
 
@@ -146,12 +146,12 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 
 **Independent Test**: Open companion mode from a chat, exchange a message, end it, and read everything back in the main app.
 
-- [ ] T067 [P] [US3] Add the `square-mouse-pointer` icon to `design/src/icons/map.ts`
-- [ ] T068 [US3] Add the companion button beside Share in `ui/screens/chat/ConversationHeader.tsx`: lit while on, ends the mode when pressed again, only in the desktop app and for agents with Computer on
-- [ ] T069 [US3] Show "This conversation is open in the island" in `ui/screens/chat/ChatView.tsx`
-- [ ] T070 [US3] Declare `computer_request` in the main window in `ui/lib/clientTools/computer.tsx`, with its card (**Choose window**, **Not now**) and a next message that says what the person did
-- [ ] T071 [US3] Draw what was looked at and done, with its pictures, when a conversation is read back, in `ui/lib/clientTools/computer.tsx`; other devices show the same record
-- [ ] T072 [US3] Test the button, card and banner in `ui/stores/companion.test.ts`, and quickstart row 12 in `app/src-tauri/tests/companion.rs`
+- [X] T067 [P] [US3] Add the `square-mouse-pointer` icon to `design/src/icons/map.ts`
+- [X] T068 [US3] Add the companion button beside Share in `ui/screens/chat/ConversationHeader.tsx`: lit while on, ends the mode when pressed again, only in the desktop app and for agents with Computer on
+- [X] T069 [US3] Show "This conversation is open in the island" in `ui/screens/chat/ChatView.tsx`
+- [X] T070 [US3] Declare `computer_request` in the main window in `ui/lib/clientTools/computer.ts`, with its card (**Choose window**, **Not now**) and a next message that says what the person did
+- [X] T071 [US3] Draw what was looked at and done, with its pictures, when a conversation is read back, in `ui/lib/clientTools/computer.ts`; other devices show the same record
+- [X] T072 [US3] Test the button, card and banner in `ui/lib/companion.test.ts`, and quickstart row 12 in `app/src-tauri/tests/companion.rs`
 
 **Checkpoint**: Both ways in work, and there is one history.
 
@@ -163,9 +163,9 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 
 **Independent Test**: The tests of stories 1 to 3 against `just run` as a server account.
 
-- [ ] T073 [US4] Say that the server needs an update when it does not list `computer_use`, in `ui/stores/companion.ts` and `ui/screens/companion/Island.tsx`
-- [ ] T074 [US4] Name the server in the island, and say in `ui/screens/integrations/AddonForm.tsx` where text and pictures are saved
-- [ ] T075 [US4] Halt the work when the connection to the server is lost, and say so in the island, in `comp/session.rs` and `ui/screens/companion/Island.tsx`
+- [X] T073 [US4] Say that the server needs an update when it does not list `computer_use`, in `ui/stores/companion.ts` and `ui/screens/companion/Island.tsx`
+- [X] T074 [US4] Name the server in the island, and say in `ui/screens/integrations/AddonForm.tsx` where text and pictures are saved
+- [X] T075 [US4] Halt the work when the connection to the server is lost, and say so in the island, in `comp/session.rs` and `ui/screens/companion/Island.tsx`
 - [ ] T076 [US4] Run the end-to-end cases of `app/src-tauri/tests/companion.rs` against a remote backend too, as `app/src-tauri/tests/remote.rs` does, with an older server and a dropped connection
 
 **Checkpoint**: Quickstart rows 1 to 12 give the same results on both.
@@ -179,7 +179,7 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 **Independent Test**: Record a message and hold a live conversation about a shared window.
 
 - [ ] T077 [US5] Let the island's page use the microphone in `comp/window.rs`, on each system as the main window does
-- [ ] T078 [US5] Connect the recorder and live voice in `ui/screens/companion/Island.tsx`, shown or hidden as in chat, with the computer tools offered during a call
+- [X] T078 [US5] Connect the recorder in `ui/screens/companion/Talk.tsx`, shown or hidden as in chat. Live calls are left out: their turns carry no client tools (research R14)
 - [ ] T079 [M] [US5] Try both on macOS and Linux with step 5 of `specs/091-companion-mode/quickstart.md`
 
 **Checkpoint**: All stories work.
@@ -188,11 +188,11 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T080 [P] Write the user page `docs/src/app/companion.md` and link it in `docs/src/SUMMARY.md`: how to open it, what the agent can see, what is saved and where, borrowing, what each system cannot do, and the macOS permissions after an update
-- [ ] T081 [P] Write `docs/architecture/companion.md`, link it from `docs/architecture/README.md` and `CLAUDE.md`, and add the feature to `docs/feature-map.md`
-- [ ] T082 [P] Update `DESIGN.md` with the island's rules
+- [X] T080 [P] Write the user page `docs/src/app/companion.md` and link it in `docs/src/SUMMARY.md`: how to open it, what the agent can see, what is saved and where, borrowing, what each system cannot do, and the macOS permissions after an update
+- [X] T081 [P] Write `docs/architecture/companion.md`, link it from `docs/architecture/README.md` and `CLAUDE.md`, and add the feature to `docs/feature-map.md`
+- [X] T082 [P] Update `DESIGN.md` with the island's rules
 - [ ] T083 Measure the island's opening time (under 1 second) and Stop (under half a second) on Windows, and fix what is over, in `comp/window.rs` and `comp/session.rs`
-- [ ] T084 Review the safety rules once as a whole in `comp/rules.rs` and `comp/commands.rs`: what a hostile page, a hostile window title and a mistaken agent can reach
+- [X] T084 Review the safety rules once as a whole in `comp/rules.rs` and `comp/commands.rs`: what a hostile page, a hostile window title and a mistaken agent can reach
 - [ ] T085 Lint hygiene: zero clippy warnings in both workspaces, `just web-check` clean, no spec or task ids in comments, in every file this feature touches under `comp/`, `ui/` and `design/src/`
 - [ ] T086 Run `cargo test --workspace`, `just app-test` and `just web-check`, and walk all of `specs/091-companion-mode/quickstart.md` on Windows with a `dummyplug` agent
 - [ ] T087 [M] Full checklist of `specs/091-companion-mode/quickstart.md` on macOS and Linux, with the program list filled in

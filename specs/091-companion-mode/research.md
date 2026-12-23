@@ -1,5 +1,7 @@
 # Research: Companion mode
 
+R14 says where the build went another way than R2, R3, R11 and R13; it wins over them.
+
 Facts are marked **measured** (run on Windows 11 on 2026-12-23), **read** (source code or documentation) or **unverified**.
 
 ## R1. How the agent acts: named controls first
@@ -135,3 +137,13 @@ No new library is needed: these calls are in the ones of R2 or in the `windows` 
 - **Never held down.** Every pressed key or button is released on success, failure and Stop.
 
 **Limit**: a key combination or a click by position has no control name, so the app cannot recognise by itself that it sends or deletes something. The clicked control's name is looked up where the program offers one. Otherwise the agent's own statement decides, and Enter and Delete are always asked about unless it says why they are harmless.
+
+## R14. What was built differently
+
+- **Fewer libraries.** Windows uses the `windows` 0.62 crate the app already has, for UI Automation, pictures and input; `uiautomation` and `xcap` (each with its own `windows` version) are not used. macOS uses the `objc2` crates only.
+- **Wayland chooses in our list.** The ScreenCast portal does not say which window the person picked, so it cannot replace our list. The list comes from AT-SPI, without small pictures (`previews: false`), and the system's own dialog appears only when the agent takes a picture.
+- **No borrowing on Wayland.** Nothing there tells the person's input from the agent's, so a borrowed step could not give way to them (R13's condition). `borrow` answers that it is not possible, and the tool is not declared.
+- **Two switches.** The connection has `borrow_input` beside `click_and_type`; both are on unless switched off.
+- **`harmless`.** `computer_input` has this argument for R9's exception: why an Enter or Delete sends and deletes nothing.
+- **Live calls are not in the island.** The engine sends a call's turns without the client's tools (`live_voice/session.rs`), so the agent would see nothing during a call. Voice messages work, because they are ordinary messages. Calls need a small engine change, which this feature leaves out on purpose (plan, constraints).
+- **Units.** `Rect` is in real pixels on Windows and X11 and in points on macOS.

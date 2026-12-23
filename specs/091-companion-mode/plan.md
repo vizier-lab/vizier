@@ -10,7 +10,7 @@ A second window of the desktop app, the island, shows the same WebUI chat at the
 
 **Language/Version**: Rust (edition as the workspaces set), TypeScript/React 19
 
-**Primary Dependencies**: Tauri 3 alpha with CEF. New, in the app crate only and per system: `uiautomation`, `xcap`, `objc2-application-services`, `atspi`, `x11rb`, `ashpd`, `pipewire`, `tauri-plugin-global-shortcut` ([research R2](research.md))
+**Primary Dependencies**: Tauri 3 alpha with CEF. New, in the app crate only and per system: `objc2-application-services`, `atspi`, `x11rb`, `ashpd`, `pipewire`, `tauri-plugin-global-shortcut` ([research R2 and R14](research.md))
 
 **Storage**: none new. The session is in memory, the shortcut is in `desktop.json`, pictures go to the conversation's files
 
@@ -35,7 +35,7 @@ A second window of the desktop app, the island, shows the same WebUI chat at the
 | III. Self-contained | Pass: nothing external, nothing downloaded |
 | IV. Portability | Pass: all system code is behind the trait in `companion/platform/`. The server and its `Cross.toml` targets are untouched. The Linux app build needs `libpipewire-0.3-dev` and `libclang-dev`: added to `install-app`, the README and both workflows in the same change |
 | V. Errors and logging | Pass: `Fail` codes as the browser has; `tracing` without screen content |
-| Design before UI code | **Open**: the main states are approved. Not drawn yet: the request to borrow the mouse and keyboard and the notice while it lasts, permission requests, "not possible on this system", server needs an update, an unavailable shortcut |
+| Design before UI code | Pass: every state is in `companion-mode.html`, drawn before it was built |
 | End to end with dummyplug | Pass: scripted in quickstart.md |
 | Zero clippy warnings, both workspaces | Required at each phase, on Windows here and through CI for macOS and Linux |
 
@@ -57,7 +57,7 @@ app/src-tauri/src/{shell,settings}.rs
 crates/vizier-core/src/integrations/kinds/computer_use.rs
 webui/app/routes/companion.tsx
 webui/app/screens/companion/      the island: choosing, ready, working, questions
-webui/app/lib/clientTools/computer.tsx
+webui/app/lib/clientTools/computer.ts
 webui/app/stores/companion.ts     header button, request card, banner
 design/src/components/Island/     with stories
 docs/src/app/companion.md, docs/architecture/companion.md, docs/feature-map.md
@@ -73,7 +73,7 @@ Each ends in a working state with tests passing. Phases 1 to 5 end with a commit
 3. **Act, on all three systems** (story 2). Control, send/delete questions, "Your turn", Stop, the agent's cursor.
    Then **borrowing** (research R13) as the last part of the phase, so it is known by then how often it is needed.
 4. **Between chat and island** (story 3). Header button, request card, banner, what the conversation shows afterwards.
-5. **Server accounts and voice** (stories 4 and 5): older servers, saved-where notice, lost connection.
+5. **Server accounts and voice** (stories 4 and 5): older servers, saved-where notice, lost connection. Voice is voice messages; live calls stay in the chat ([research R14](research.md)).
 6. **Finish.** Program list filled in, user documentation, architecture note, feature map.
 
 ## Risks

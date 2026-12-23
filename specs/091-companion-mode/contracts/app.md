@@ -9,23 +9,29 @@
 | `companion_status` | session, shared items, control, permissions, why it is unavailable |
 | `companion_open {agent_id?, topic_id?}` | opens the island; no topic means a new conversation |
 | `companion_end` | ends the session |
+| `companion_shortcut` / `companion_shortcut_set {keys}` | the shortcut and whether it works |
 
 | Command | Does |
 |---|---|
-| `companion_windows` | the windows to choose from, with small pictures, and the monitor |
-| `companion_share {items}` / `companion_unshare {id}` | changes what is shared |
-| `companion_call {tool, args, call_id}` | runs one tool: `{ok, blobs}` or `{error}`, as `browser_call` |
-| `companion_answer {question, answer}` | the person's answer to control, borrowing, send/delete, or a step |
+| `companion_wanted` | what the island was asked to open, once |
+| `companion_begin {agent_id, topic_id, agent_name}` | starts the session; `false` when the agent has no Computer connection |
+| `companion_abilities` | what this system allows, each with a reason if not |
+| `companion_windows` / `companion_thumbnail {id}` | the windows to choose from; a small picture of one |
+| `companion_share {ids}` / `companion_unshare {id}` | changes what is shared |
+| `companion_message {wants_control}` | before each message: reads the connection again, lets the agent work after a Stop, and gives the note that goes with the message |
+| `companion_call {agent_id, topic_id, tool, args}` | runs one tool: `{ok, blobs}` or `{error}`, as `browser_call` |
+| `companion_answer {question, yes}` | the person's answer to control, borrowing, send/delete, or a step |
 | `companion_stop` | stops the work; returns once no action can follow |
-| `companion_hide` / `companion_size {height}` | the island's window |
+| `companion_hide` / `companion_return` / `companion_size {width, height}` | the island's window |
+| `companion_open_chat` | shows the conversation in the main window |
 | `companion_permission {which}` | opens the system's page for it |
 
 The rules are checked in Rust, inside `companion_call`. The island only shows questions and passes on answers, so a mistake in the page cannot skip one.
 
 ## Events
 
-- `companion://changed`: the status, to both windows.
-- `companion://question`: `{id, kind: control | borrow | sends | deletes | step, text, control}`, to the island.
+- `companion://changed`: the status, to both windows. An open question is part of it: `{id, kind: control | borrow | sends | deletes | unknown | step, action, on, window, text}`.
+- `companion://open`: `companion_wanted` has something new, to the island.
 
 ## The platform trait
 
@@ -49,4 +55,4 @@ trait Borrowed {
 }
 ```
 
-`act` takes no position and no key, on purpose: only `borrow` can move the pointer, and `rules.rs` is the only place that calls it. A `Fake` implementation is used by the tests.
+The code in `platform/mod.rs` is the contract; this is its outline. `act` takes no position and no key, on purpose: only `borrow` can move the pointer, and `rules.rs` is the only place that calls it. A `Fake` implementation is used by the tests.

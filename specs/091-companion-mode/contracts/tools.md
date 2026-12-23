@@ -12,7 +12,7 @@ Category description, as the model reads it:
 | `computer_look` | `item?`, `within?` (ref), `max_chars?`, `picture?` (default false) | `items`, `outline`; the picture as a conversation file the model sees. Without `item`: the only shared one, or else just the list |
 | `computer_point` | `ref`, `label` | `shown`, or `described` where marks cannot be placed |
 | `computer_act` | `ref`, `do` (`press`, `set_text`, `toggle`, `select`, `expand`, `collapse`, `scroll_to`), `text?`, `effect` (`none`, `sends`, `deletes`) | `changed`, and the control as it is now |
-| `computer_input` | `item`, `do` (`click`, `double_click`, `right_click`, `drag`, `scroll`, `type`, `keys`), `ref?` or `x`, `y` in the item's picture, `to_x?`, `to_y?`, `text?`, `keys?`, `why` (max 200), `effect` | `done`, or `interrupted` when the person took over; whether the window changed |
+| `computer_input` | `item`, `do` (`click`, `double_click`, `right_click`, `drag`, `scroll`, `type`, `keys`), `ref?` or `x`, `y` in the item's picture, `to_x?`, `to_y?`, `steps?` (scroll), `text?`, `keys?`, `why` (max 200), `harmless?` (why an Enter, Delete or line break sends and deletes nothing), `effect` | `done`, or `interrupted` when the person took over; whether the window changed |
 | `computer_ask_step` | `ref?`, `step` (max 200) | `done`, `skipped` or `waiting` |
 | `computer_wait` | `ref?` or `text?`, `timeout_ms` (1,000 to 20,000) | `found` or `timed_out` |
 
