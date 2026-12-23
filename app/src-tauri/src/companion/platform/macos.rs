@@ -829,14 +829,14 @@ impl Lent {
     fn has_pointer(&self) -> bool {
         on_top_at(self.at.x as i32, self.at.y as i32).is_some_and(|top| belongs_to(&top, &self.window))
     }
+}
 
+impl Borrowed for Lent {
     fn has_keyboard(&self) -> bool {
         let Some(app) = focused_app().filter(|app| pid(app) == self.window.pid) else { return false };
         get_element(&app, "AXFocusedWindow").is_some_and(|w| w == self.element || get_flag(&w, "AXModal"))
     }
-}
 
-impl Borrowed for Lent {
     fn send(&mut self, input: &Input) -> Result<()> {
         match input {
             Input::Move { x, y } => {

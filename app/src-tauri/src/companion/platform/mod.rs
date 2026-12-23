@@ -313,6 +313,9 @@ pub trait Borrowed: Send {
     /// Refuses with [`Trouble::WrongWindow`] when another window would get it.
     fn send(&mut self, input: &Input) -> Result<()>;
 
+    /// Keys pressed now would go to the window that was asked for.
+    fn has_keyboard(&self) -> bool;
+
     /// The person has moved the mouse or pressed a key since the start.
     fn person_acted(&mut self) -> bool;
 }

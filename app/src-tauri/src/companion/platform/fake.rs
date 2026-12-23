@@ -179,6 +179,11 @@ impl Desktop for Fake {
 struct Lent(Fake);
 
 impl Borrowed for Lent {
+    fn has_keyboard(&self) -> bool {
+        let state = self.0.state();
+        state.wrong_window_after.is_none_or(|n| state.sent < n)
+    }
+
     fn send(&mut self, input: &Input) -> Result<()> {
         let mut state = self.0.state();
         if state.wrong_window_after.is_some_and(|n| state.sent >= n) {

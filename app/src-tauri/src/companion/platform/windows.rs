@@ -947,10 +947,6 @@ impl Lent {
         belongs_to(unsafe { WindowFromPoint(POINT { x, y }) }, self.window)
     }
 
-    fn has_keyboard(&self) -> bool {
-        belongs_to(unsafe { GetForegroundWindow() }, self.window)
-    }
-
     /// Sends one press or release, and remembers what is still down.
     fn hold(&mut self, down: bool, press: INPUT, release: INPUT) -> Result<()> {
         if down {
@@ -965,6 +961,10 @@ impl Lent {
 }
 
 impl Borrowed for Lent {
+    fn has_keyboard(&self) -> bool {
+        belongs_to(unsafe { GetForegroundWindow() }, self.window)
+    }
+
     fn send(&mut self, input: &Input) -> Result<()> {
         match input {
             Input::Move { x, y } => {

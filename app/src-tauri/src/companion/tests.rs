@@ -413,3 +413,48 @@ async fn each_message_says_what_is_shared() {
     let note = s.companion.note().await;
     assert!(note.contains("w1 (\"Budget\")") && note.contains("asked once"), "{note}");
 }
+
+#[tokio::test]
+async fn a_table_is_typed_across_cells_and_the_agent_is_told_where() {
+    let s = setup().await;
+    let person = s.person(&[QuestionKind::Control, QuestionKind::Borrow]);
+    let mut cell = s.fake.state().nodes[&1][0].clone();
+    (cell.control.role, cell.control.name) = ("cell".into(), "B2".into());
+    s.fake.state().focused = Some(cell);
+    let mut args = json!({ "item": "w1", "do": "type", "text": "Rent\t500\nFood", "why": "x", "effect": "none" });
+    args["harmless"] = json!("it moves to the next row");
+    let result = s.call("input", args.clone()).await.unwrap().result;
+    let done: Vec<String> = s.fake.done().into_iter().filter(|d| !d.contains("down: false")).collect();
+    assert_eq!(
+        done,
+        [
+            r#"input Text("Rent")"#,
+            "input Key { key: Tab, down: true }",
+            r#"input Text("500")"#,
+            "input Key { key: Enter, down: true }",
+            r#"input Text("Food")"#,
+        ]
+    );
+    for told in ["typed_into", "keyboard_now"] {
+        assert!(result[told].as_str().unwrap().contains("B2"), "{result}");
+    }
+
+    // Another program took the keyboard at the end: what is in it was not shared.
+    s.fake.state().wrong_window_after = Some(s.fake.done().len());
+    let result = s.call("input", args).await.unwrap().result;
+    assert!(result["typed_into"].is_string() && result.get("keyboard_now").is_none(), "{result}");
+    person.abort();
+}
+
+#[tokio::test]
+async fn a_table_is_not_written_into_one_cell() {
+    let s = setup().await;
+    s.fake.window(3, "Sheet", &[("cell", "A1", &[Do::SetText])]);
+    let sheet = s.fake.state().windows.last().unwrap().clone();
+    s.companion.share(vec![sheet]).await.unwrap();
+    let seen = s.call("look", json!({ "item": "w2" })).await.unwrap().result.to_string();
+    let reference = seen.split("cell").next().unwrap().rsplit(['c']).next().unwrap().trim().to_owned();
+    let set = |text: &str| json!({ "ref": format!("c{reference}"), "do": "set_text", "text": text, "effect": "none" });
+    assert_eq!(s.code("act", set("Rent\t500")).await, "unsupported");
+    assert!(s.fake.done().is_empty());
+}

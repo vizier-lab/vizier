@@ -150,6 +150,13 @@ fn differs(before: &Node, after: &Node) -> bool {
     before.value != after.value || before.states != after.states || before.control.name != after.control.name
 }
 
+/// How a borrowed step went, and which control had the keyboard as the agent reads it.
+struct Lent {
+    word: &'static str,
+    typed_into: Option<String>,
+    keyboard_now: Option<String>,
+}
+
 /// What one step presses, moves and types, in order.
 fn events(args: &InputArgs, from: Option<(i32, i32)>, to: Option<(i32, i32)>) -> Result<Vec<Input>, Fail> {
     let need = |what: &str| Fail::new("unsupported", format!("bad input: {what} is missing"));
@@ -193,13 +200,17 @@ fn events(args: &InputArgs, from: Option<(i32, i32)>, to: Option<(i32, i32)>) ->
             }
             let text = args.text.as_deref().ok_or_else(|| need("text"))?.replace("\r\n", "\n");
             // In short pieces, so the person can take over in the middle of a long text.
-            for (i, line) in text.split('\n').enumerate() {
-                if i > 0 {
-                    out.push(Input::Key { key: Key::Enter, down: true });
-                    out.push(Input::Key { key: Key::Enter, down: false });
-                }
-                let chars: Vec<char> = line.chars().collect();
+            // Tabs and line breaks are keys: as characters a spreadsheet keeps them in one cell.
+            for part in text.split_inclusive(['\n', '\t']) {
+                let chars: Vec<char> = part.trim_end_matches(['\n', '\t']).chars().collect();
                 out.extend(chars.chunks(8).map(|c| Input::Text(c.iter().collect())));
+                let key = match part.chars().last() {
+                    Some('\n') => Key::Enter,
+                    Some('\t') => Key::Tab,
+                    _ => continue,
+                };
+                out.push(Input::Key { key, down: true });
+                out.push(Input::Key { key, down: false });
             }
         }
         Real::Keys => {
@@ -446,6 +457,15 @@ impl Companion {
         }
         if args.action == Do::SetText && args.text.is_none() {
             return Err(Fail::new("unsupported", "bad input: set_text needs text"));
+        }
+        if args.action == Do::SetText
+            && known.control.role == "cell"
+            && args.text.as_deref().is_some_and(|t| t.contains(['\t', '\n', '\r']))
+        {
+            return Err(Fail::new(
+                "unsupported",
+                "bad input: a cell takes one value, and tabs and line breaks would stay inside it; use set_text on each cell's own ref",
+            ));
         }
         let item = self.item_of(&known)?;
         let item = self.visible(&item).await?;
@@ -767,33 +787,51 @@ impl Companion {
         self.changed();
         let outcome = outcome??;
         let after = self.print_of(target).await?;
-        Ok(Done { result: json!({ "input": outcome, "changed": print != after }), blobs: vec![] })
+        let mut result = json!({ "input": outcome.word, "changed": print != after });
+        for (name, control) in [("typed_into", outcome.typed_into), ("keyboard_now", outcome.keyboard_now)] {
+            if let Some(control) = control {
+                result[name] = control.into();
+            }
+        }
+        Ok(Done { result, blobs: vec![] })
     }
 
     /// One borrowed step, event by event. Everything is put back when `lent` is dropped.
-    fn lend(&self, desktop: &dyn Desktop, handle: Handle, item: &str, events: &[Input], types: bool) -> Result<&'static str, Fail> {
+    fn lend(&self, desktop: &dyn Desktop, handle: Handle, item: &str, events: &[Input], types: bool) -> Result<Lent, Fail> {
         let _acting = self.acting();
         self.check_open()?;
         let mut lent = desktop.borrow(handle).map_err(fail)?;
+        let mut typed_into = None;
         for event in events {
             // Stop sets this and then waits for the loop to notice and let go.
             self.check_open()?;
             self.with(|s| s.item(item).map(|_| ()).ok_or_else(|| Fail::new("not_shared", "that window is no longer shared")))??;
             if lent.person_acted() {
-                return Ok("interrupted");
+                return Ok(Lent { word: "interrupted", typed_into, keyboard_now: None });
             }
-            if types
-                && matches!(event, Input::Text(_) | Input::Key { down: true, .. })
-                && desktop.focused(handle).is_some_and(|n| n.password)
-            {
-                return Err(Fail::new("password", "a password field has the keyboard; ask the person to type it"));
+            if types && matches!(event, Input::Text(_) | Input::Key { down: true, .. }) {
+                let focused = desktop.focused(handle);
+                if focused.as_ref().is_some_and(|n| n.password) {
+                    return Err(Fail::new("password", "a password field has the keyboard; ask the person to type it"));
+                }
+                // Read before the check in `send`, so it is only told when the window had the keyboard.
+                if typed_into.is_none() && lent.has_keyboard() {
+                    typed_into = focused.as_ref().map(outline::describe);
+                }
             }
             lent.send(event).map_err(fail)?;
             std::thread::sleep(self.pace);
         }
         // The program gets a moment to react while its window is still in front.
         std::thread::sleep(self.pace * 8);
-        Ok(if lent.person_acted() { "interrupted" } else { "done" })
+        // Another program may have the keyboard by now, and what is in it was not shared.
+        let focused = if lent.has_keyboard() { desktop.focused(handle) } else { None };
+        let ours = !lent.person_acted() && lent.has_keyboard();
+        Ok(Lent {
+            word: if lent.person_acted() { "interrupted" } else { "done" },
+            typed_into,
+            keyboard_now: focused.filter(|_| ours).as_ref().map(outline::describe),
+        })
     }
 
     /// What each message from the island tells the agent about the session.

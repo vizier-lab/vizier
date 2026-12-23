@@ -606,17 +606,17 @@ impl Lent {
         self.server.is_at(self.window, self.at.0, self.at.1, &self.marks)
     }
 
-    fn has_keyboard(&self) -> bool {
-        let active = self.server.active();
-        active == self.window || self.server.numbers(active, "WM_TRANSIENT_FOR").first() == Some(&self.window)
-    }
-
     fn click(&mut self, button: u8, down: bool) -> Result<()> {
         self.hold(BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, button, down)
     }
 }
 
 impl Borrowed for Lent {
+    fn has_keyboard(&self) -> bool {
+        let active = self.server.active();
+        active == self.window || self.server.numbers(active, "WM_TRANSIENT_FOR").first() == Some(&self.window)
+    }
+
     fn send(&mut self, input: &Input) -> Result<()> {
         match input {
             Input::Move { x, y } => {

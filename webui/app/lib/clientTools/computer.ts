@@ -80,7 +80,7 @@ const TOOLS: Declared[] = [
             {
                 ref: string('The control, from computer_look.'),
                 do: choice(['press', 'set_text', 'toggle', 'select', 'expand', 'collapse', 'scroll_to'], 'What to do. computer_look lists what each control offers.'),
-                text: string('set_text: the whole new text.'),
+                text: string('set_text: the whole new text of this one control. A spreadsheet cell takes one value: use the ref of each cell.'),
                 effect: EFFECT,
             },
             ['ref', 'do', 'effect']
@@ -91,7 +91,7 @@ const TOOLS: Declared[] = [
     {
         name: 'input',
         description:
-            "Borrow the person's own mouse and keyboard for one step, then give them back. A backup: only after computer_act answered cannot_act on that control, or for places in a picture that are no control. It stops at once when the person moves the mouse or presses a key.",
+            "Borrow the person's own mouse and keyboard for one step, then give them back. A backup: only after computer_act answered cannot_act on that control, or for places in a picture that are no control. It stops at once when the person moves the mouse or presses a key. The result names the control that got the text (typed_into) and the one that has the keyboard now (keyboard_now): in a spreadsheet, check there that the right cell is active before you type more, and stop if it is not.",
         input: object(
             {
                 item: string('The shared item, such as w1.'),
@@ -102,7 +102,7 @@ const TOOLS: Declared[] = [
                 to_x: number('drag: where to let go.'),
                 to_y: number('drag: where to let go.'),
                 steps: number('scroll: wheel steps down, or up when negative.'),
-                text: string('type: the text.'),
+                text: string('type: the text. A tab presses Tab and a line break presses Enter, so rows of a table go to separate cells of a spreadsheet, starting at the active one.'),
                 keys: string('keys: one combination, such as Ctrl+S or Enter.'),
                 why: string('Why this needs their mouse and keyboard, shown to the person.', 200),
                 harmless: string('For Enter, Delete and line breaks: why the step sends and deletes nothing. Without it the person is asked.', 200),
