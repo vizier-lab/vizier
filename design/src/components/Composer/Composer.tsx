@@ -80,6 +80,13 @@ export type ComposerProps = {
   tokenText?: string;
   /** Replaces "Message {agentName} — type / for skills", e.g. in a Workspace topic. */
   placeholder?: string;
+  /** At the start of the tool row, before Attach: a host's own tool, e.g. sharing a window. */
+  beforeTools?: ReactNode;
+  /**
+   * No box of its own: the host is the box (the companion island). Its menus open under it and take
+   * up room there, since a window as large as its content has no room above.
+   */
+  bare?: boolean;
   /** Invites a first message: while idle, a comet circles the border (a new, empty conversation). */
   inviting?: boolean;
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
@@ -109,6 +116,8 @@ export function Composer({
   call,
   afterTools,
   beforeSend,
+  beforeTools,
+  bare,
   onTalk,
   overlay,
   skills = [],
@@ -192,9 +201,12 @@ export function Composer({
 
   const toolButton = "flex size-28 items-center justify-center rounded-sm text-muted hover:bg-raised hover:text-fg disabled:pointer-events-none disabled:opacity-40";
 
+  // Inset, on the composer's top edge; or under a composer without a box.
+  const menuPlace = bare ? "mt-8" : "absolute inset-x-24 bottom-full z-20 max-lg:inset-x-12";
+
   return (
     <div className={cx("flex flex-col gap-10", className)} {...rest}>
-      <div ref={menuRoot} className="relative">
+      <div ref={menuRoot} className={cx("relative", bare && "flex flex-col-reverse")}>
         {/* Presence, so a menu is seen folding back into the composer as it closes. */}
         <Presence>
         {suggestOpen && suggest && (
@@ -208,8 +220,7 @@ export function Composer({
             footer={suggest.footer}
             active={suggestIndex}
             onPick={suggest.onPick}
-            // Inset, on the composer's top edge.
-            className="absolute inset-x-24 bottom-full z-20 max-lg:inset-x-12"
+            className={menuPlace}
           />
         )}
         {menuOpen && !suggestOpen && (
@@ -220,14 +231,15 @@ export function Composer({
             query={slash?.[1] ?? ""}
             active={Math.min(active, Math.max(0, matches.length - 1))}
             onPick={(s) => onValueChange(`/${s.name} `)}
-            className="absolute inset-x-24 bottom-full z-20 max-lg:inset-x-12"
+            className={menuPlace}
           />
         )}
         </Presence>
         <div
           className={cx(
-            "group/composer relative flex flex-col gap-10 rounded-xl border border-transparent surface-lifted px-14 pt-14 pb-12 shadow-lift",
-            !disabled && "focus-within:border-live",
+            "group/composer relative flex flex-col gap-10",
+            !bare && "rounded-xl border border-transparent surface-lifted px-14 pt-14 pb-12 shadow-lift",
+            !bare && !disabled && "focus-within:border-live",
           )}
         >
           {/* Hidden on focus, and paused too: its dashes animate on the main thread, which typing shares. */}
@@ -261,6 +273,7 @@ export function Composer({
           {recording && !voice && <p className="type-body text-fg">Recording · press the mic again to stop</p>}
           {/* Every tool is a 28px box, 4px apart, so the icons sit on an even 32px rhythm. */}
           <div className="flex items-center gap-4">
+            {beforeTools}
             {/* A host that takes no files passes no handler, so there is no button. */}
             {onAttach && (
               <button type="button" aria-label="Attach files" onClick={onAttach} disabled={disabled} className={toolButton}>
