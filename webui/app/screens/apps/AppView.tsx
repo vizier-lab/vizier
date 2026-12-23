@@ -243,6 +243,8 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                         draft={app.draft}
                         topicId={topicId}
                         title={held.title}
+                        empty={held.empty}
+                        onDelete={held.remove}
                         onNavigate={onNavigate}
                         bell={!mobile}
                     />
