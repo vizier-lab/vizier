@@ -56,8 +56,8 @@ data. Its chat pauses until you choose a driver.
 
 ## Watch it being tested
 
-The driver can try what it built. A **test run** shows in the app's panel, and the buttons at its top
-right say so, with a **Stop**. It runs on a copy of your data and files, so nothing it clicks or deletes
+The driver can try what it built. A **test run** shows in the app's panel, and its header says so,
+with a **Stop**. It runs on a copy of your data and files, so nothing it clicks or deletes
 changes the real app, sends a message or changes the rail. It can only reach the app's own page. The
 pictures it takes are saved to the conversation's files. The app has to be on screen.
 

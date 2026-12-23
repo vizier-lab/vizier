@@ -8,10 +8,10 @@ export type TestingControlProps = {
   onStop: () => void;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** A test run's state and its Stop, inside the floating button box of the page being tested. */
+/** A test run's state and its Stop, among the buttons of the app being tested. */
 export function TestingControl({ label, onStop, className, ...rest }: TestingControlProps) {
   return (
-    <div className={cx("flex items-center gap-8 border-r border-border-strong pr-6 pl-8", className)} {...rest}>
+    <div className={cx("flex items-center gap-8 px-8", className)} {...rest}>
       <span aria-hidden className="size-8 shrink-0 rounded-pill bg-live" />
       <span role="status" className="type-ui whitespace-nowrap text-fg">
         {label}

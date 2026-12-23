@@ -2,7 +2,7 @@
 // chat with the agent driving it, resizable and open or hidden. On a phone the app takes the
 // screen and the chat comes up as a sheet.
 
-import { IconButton, SlideOver, SplitInsets, TestingControl } from '@vizier/design'
+import { AppHeader, IconButton, SlideOver, SplitInsets, TestingControl } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import type { AppDetail } from '../../api/endpoints/apps'
 import { CHANNEL } from '../../api/endpoints/chat'
@@ -129,7 +129,6 @@ export function AppView({ app, topicId, onNavigate }: Props) {
     const test = useTestRuns((s) => s.runs[app.id])
     // Each press mounts the page's frame again.
     const [reloads, setReloads] = useState(0)
-    const capturing = useTestRuns((s) => s.capturing[app.id])
 
     const subline = app.draft
         ? 'draft · nothing built yet'
@@ -146,9 +145,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
 
     const panel = (
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-            <div
-                className={`absolute top-12 right-12 z-20 flex items-center gap-2 rounded-xl border border-border-strong surface-float p-4 shadow-popover${capturing ? ' invisible' : ''}`}
-            >
+            <AppHeader name={app.name}>
                 {test && (
                     <TestingControl
                         label={mobile ? 'Testing' : test.test.staged ? 'Testing a change' : `Testing v${test.test.version}`}
@@ -192,15 +189,8 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                     onLock={() => setLocked(!app.locked)}
                     onRemove={() => setDialog('remove')}
                 />
-            </div>
-            {!mobile && (
-                <div className="flex shrink-0 items-start gap-12 pr-12">
-                    <div className="min-w-0 flex-1">
-                        <ConnectionBanner />
-                    </div>
-                    <div aria-hidden className={`shrink-0 ${test ? 'w-224' : 'w-112'}`} />
-                </div>
-            )}
+            </AppHeader>
+            {!mobile && <ConnectionBanner />}
             <VersionHistory
                 appId={app.id}
                 current={app.current_version}
