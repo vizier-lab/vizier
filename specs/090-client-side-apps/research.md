@@ -28,6 +28,7 @@ The rail's `apps` section is saved per person on the server today (`/auth/users/
 ## R7. Frames
 **Decision**: the app crate serves `vizier-app` itself. `vizier-http` makes `ui_frame::document` and the kit reader public; the folder-reaching frame policy for app files moves to the app crate.
 **Rationale**: one kit and one document builder for reply pages and apps.
+**As built**: `vizier_http::frame_document` is the only new public function. The app serves bytes from its folders (`apps/frame.rs`) rather than implementing `FrameSource`, which hands back blob-store references.
 
 ## R8. Removing the API
 **Finding**: the versioned API arrived with #266, which no tag contains (latest `v0.19.0`).

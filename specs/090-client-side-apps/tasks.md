@@ -19,11 +19,11 @@ Rules for every task: `CLAUDE.md` applies (never `cargo fmt` the workspace, clip
 - [X] T006 [P] Copy `core/apps/database.rs`, `database_tests.rs` and `limits.rs` (database and file limits only) to `app/apps/`, replacing core-only imports
 - [X] T007 [P] Copy `core/apps/assets.rs` to `app/apps/assets.rs`
 - [X] T008 [P] Copy `core/apps/manifest.rs` and its tests to `app/apps/manifest.rs` without functions, schedules, requirements or page-callable lists; keep migrations append-only and page tool checks through `vizier_core::agents::client::declare::validate`
-- [ ] T009 Write `app/apps/store.rs` per data-model.md: account folders keyed by `Backend::browser_profile_key()`, `app.json`, `versions/<n>.json`, `blobs/<sha256>`, kept files, atomic writes, one lock per app; with unit tests for create, save, rollback, remove and account isolation
-- [ ] T010 Write `app/apps/staged.rs` from `core/apps/staged.rs` over the store (one staged change per app, `stale_base`)
-- [ ] T011 In `crates/vizier-http/src/ui_frame.rs` and `lib.rs`, make the frame document builder and kit reader public; no behaviour change
-- [ ] T012 Write `app/apps/frame.rs`: `FrameSource` for local apps, ticket signing with an install key, asset serving, and the folder policy moved from `app_frame_csp` in `ui_frame.rs` (delete it there in T041)
-- [ ] T013 In `app/shell.rs` and `app/ipc.rs`, serve `vizier-app` from `app/apps/frame.rs` instead of the active backend; keep refusing browser windows
+- [X] T009 Write `app/apps/store.rs` per data-model.md: account folders keyed by `Backend::browser_profile_key()`, `app.json`, `versions/<n>.json`, `blobs/<sha256>`, kept files, atomic writes, one lock per app; with unit tests for create, save, rollback, remove and account isolation
+- [X] T010 Write `app/apps/staged.rs` from `core/apps/staged.rs` over the store (one staged change per app, `stale_base`)
+- [X] T011 In `crates/vizier-http/src/ui_frame.rs` and `lib.rs`, make the frame document builder and kit reader public; no behaviour change
+- [X] T012 Write `app/apps/frame.rs`: `FrameSource` for local apps, ticket signing with an install key, asset serving, and the folder policy moved from `app_frame_csp` in `ui_frame.rs` (delete it there in T041)
+- [ ] T013 In `app/shell.rs` and `app/ipc.rs`, serve `vizier-app` from `app/apps/frame.rs` instead of the active backend; keep refusing browser windows; answer `Range` requests for media files
 - [ ] T014 Write `app/apps/routes.rs`: the routes of `contracts/app-host.md` as an axum router with the same response shapes as `http/api/v1/apps.rs`, refusing another account's app with `404`
 - [ ] T015 In `app/ipc.rs`, answer `/apps` paths with that router before the active backend
 - [ ] T016 Emit `apps://changed` from the store; subscribe through `ui/api/transport/` and feed `ui/stores/apps.ts` in place of the topic `app_*` frames and `InboxEvent::App`
