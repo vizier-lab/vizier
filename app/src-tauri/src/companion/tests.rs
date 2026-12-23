@@ -458,3 +458,31 @@ async fn a_table_is_not_written_into_one_cell() {
     assert_eq!(s.code("act", set("Rent\t500")).await, "unsupported");
     assert!(s.fake.done().is_empty());
 }
+
+#[tokio::test]
+async fn the_middle_button_and_both_ways_of_scrolling() {
+    let s = setup().await;
+    let person = s.person(&[QuestionKind::Control, QuestionKind::Borrow]);
+    s.call("look", json!({ "picture": true })).await.unwrap();
+    let step = |what: &str, more: Value| {
+        let mut args = json!({ "item": "w1", "do": what, "x": 40, "y": 30, "why": "x", "effect": "none" });
+        args.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        args
+    };
+    s.call("input", step("middle_click", json!({}))).await.unwrap();
+    s.call("input", step("scroll", json!({ "steps": -1, "steps_right": 2 }))).await.unwrap();
+    let done: Vec<String> = s.fake.done().into_iter().filter(|d| !d.contains("Move")).collect();
+    let right = "input Scroll { steps: 1, sideways: true }";
+    assert_eq!(
+        done,
+        [
+            "input Button { button: Middle, down: true }",
+            "input Button { button: Middle, down: false }",
+            "input Scroll { steps: -1, sideways: false }",
+            right,
+            right,
+        ]
+    );
+    assert_eq!(s.code("input", step("scroll", json!({}))).await, "unsupported");
+    person.abort();
+}

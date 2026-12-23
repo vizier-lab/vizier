@@ -793,6 +793,8 @@ impl Lent {
         let (kind, which) = match (button, down) {
             (Button::Left, true) => (CGEventType::LeftMouseDown, CGMouseButton::Left),
             (Button::Left, false) => (CGEventType::LeftMouseUp, CGMouseButton::Left),
+            (Button::Middle, true) => (CGEventType::OtherMouseDown, CGMouseButton::Center),
+            (Button::Middle, false) => (CGEventType::OtherMouseUp, CGMouseButton::Center),
             (Button::Right, true) => (CGEventType::RightMouseDown, CGMouseButton::Right),
             (Button::Right, false) => (CGEventType::RightMouseUp, CGMouseButton::Right),
         };
@@ -854,11 +856,13 @@ impl Borrowed for Lent {
                 }
                 self.button(*button, *down)
             }
-            Input::Scroll { steps } => {
+            Input::Scroll { steps, sideways } => {
                 if !self.has_pointer() {
                     return Err(Trouble::WrongWindow);
                 }
-                self.post(CGEvent::new_scroll_wheel_event2(Some(&self.source), CGScrollEventUnit::Line, 1, -steps * 3, 0, 0))
+                let lines = -steps * 3;
+                let (down, right) = if *sideways { (0, lines) } else { (lines, 0) };
+                self.post(CGEvent::new_scroll_wheel_event2(Some(&self.source), CGScrollEventUnit::Line, 2, down, right, 0))
             }
             Input::Text(text) => {
                 if !self.has_keyboard() {

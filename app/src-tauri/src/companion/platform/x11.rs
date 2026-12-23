@@ -630,13 +630,23 @@ impl Borrowed for Lent {
                 if *down && !self.has_pointer() {
                     return Err(Trouble::WrongWindow);
                 }
-                self.click(if *button == super::Button::Left { 1 } else { 3 }, *down)
+                let number = match button {
+                    super::Button::Left => 1,
+                    super::Button::Middle => 2,
+                    super::Button::Right => 3,
+                };
+                self.click(number, *down)
             }
-            Input::Scroll { steps } => {
+            Input::Scroll { steps, sideways } => {
                 if !self.has_pointer() {
                     return Err(Trouble::WrongWindow);
                 }
-                let wheel = if *steps > 0 { 5 } else { 4 };
+                let wheel = match (sideways, *steps > 0) {
+                    (false, false) => 4,
+                    (false, true) => 5,
+                    (true, false) => 6,
+                    (true, true) => 7,
+                };
                 for _ in 0..steps.abs() {
                     self.click(wheel, true)?;
                     self.click(wheel, false)?;

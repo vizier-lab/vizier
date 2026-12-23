@@ -95,13 +95,14 @@ const TOOLS: Declared[] = [
         input: object(
             {
                 item: string('The shared item, such as w1.'),
-                do: choice(['click', 'double_click', 'right_click', 'drag', 'scroll', 'type', 'keys'], 'What to do.'),
+                do: choice(['click', 'double_click', 'right_click', 'middle_click', 'drag', 'scroll', 'type', 'keys'], 'What to do.'),
                 ref: string('The control, from computer_look.'),
                 x: number("Instead of a ref: pixels from the left of the item's last picture."),
                 y: number("Pixels from the top of the item's last picture."),
                 to_x: number('drag: where to let go.'),
                 to_y: number('drag: where to let go.'),
                 steps: number('scroll: wheel steps down, or up when negative.'),
+                steps_right: number('scroll: wheel steps to the right, or left when negative.'),
                 text: string('type: the text. A tab presses Tab and a line break presses Enter, so rows of a table go to separate cells of a spreadsheet, starting at the active one.'),
                 keys: string('keys: one combination, such as Ctrl+S or Enter.'),
                 why: string('Why this needs their mouse and keyboard, shown to the person.', 200),

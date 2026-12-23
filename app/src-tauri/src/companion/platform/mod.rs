@@ -197,6 +197,7 @@ pub enum Piece {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Button {
     Left,
+    Middle,
     Right,
 }
 
@@ -205,8 +206,8 @@ pub enum Button {
 pub enum Input {
     Move { x: i32, y: i32 },
     Button { button: Button, down: bool },
-    /// Steps of the wheel; positive is down.
-    Scroll { steps: i32 },
+    /// Steps of the wheel; positive is down, or right when `sideways`.
+    Scroll { steps: i32, sideways: bool },
     Text(String),
     Key { key: Key, down: bool },
 }

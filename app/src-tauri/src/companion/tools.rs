@@ -52,6 +52,7 @@ enum Real {
     Click,
     DoubleClick,
     RightClick,
+    MiddleClick,
     Drag,
     Scroll,
     Type,
@@ -71,6 +72,8 @@ struct InputArgs {
     to_y: Option<f64>,
     /// scroll: steps down, or up when negative.
     steps: Option<i32>,
+    /// scroll: steps right, or left when negative.
+    steps_right: Option<i32>,
     text: Option<String>,
     keys: Option<String>,
     why: String,
@@ -177,6 +180,10 @@ fn events(args: &InputArgs, from: Option<(i32, i32)>, to: Option<(i32, i32)>) ->
             out.push(there()?);
             out.extend(click(Button::Right));
         }
+        Real::MiddleClick => {
+            out.push(there()?);
+            out.extend(click(Button::Middle));
+        }
         Real::Drag => {
             let (x0, y0) = from.ok_or_else(|| need("a ref, or x and y,"))?;
             let (x1, y1) = to.ok_or_else(|| need("to_x and to_y"))?;
@@ -190,8 +197,13 @@ fn events(args: &InputArgs, from: Option<(i32, i32)>, to: Option<(i32, i32)>) ->
         }
         Real::Scroll => {
             out.push(there()?);
-            let steps = args.steps.ok_or_else(|| need("steps"))?.clamp(-30, 30);
-            out.extend((0..steps.abs()).map(|_| Input::Scroll { steps: steps.signum() }));
+            if args.steps.is_none() && args.steps_right.is_none() {
+                return Err(need("steps or steps_right"));
+            }
+            for (steps, sideways) in [(args.steps, false), (args.steps_right, true)] {
+                let steps = steps.unwrap_or(0).clamp(-30, 30);
+                out.extend((0..steps.abs()).map(|_| Input::Scroll { steps: steps.signum(), sideways }));
+            }
         }
         Real::Type => {
             if from.is_some() {
@@ -739,7 +751,7 @@ impl Companion {
                 let text = args.text.clone().unwrap_or_default();
                 (rules::before_typing(args.effect, &text, harmless), text)
             }
-            Real::Click | Real::DoubleClick | Real::RightClick if !name.is_empty() => {
+            Real::Click | Real::DoubleClick | Real::RightClick | Real::MiddleClick if !name.is_empty() => {
                 (rules::before_acting(args.effect, Do::Press, &name), name)
             }
             // Dropping onto a bin, or a place with no name: only the agent can say.

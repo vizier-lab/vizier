@@ -980,15 +980,18 @@ impl Borrowed for Lent {
                 }
                 let (press, release) = match button {
                     Button::Left => (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP),
+                    Button::Middle => (MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP),
                     Button::Right => (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP),
                 };
                 self.hold(*down, mouse(press, 0, 0, 0), mouse(release, 0, 0, 0))
             }
-            Input::Scroll { steps } => {
+            Input::Scroll { steps, sideways } => {
                 if !self.has_pointer() {
                     return Err(Trouble::WrongWindow);
                 }
-                send(&[mouse(MOUSEEVENTF_WHEEL, 0, 0, -steps * WHEEL_DELTA as i32)])
+                // The upright wheel counts away from the person, the other one to the right.
+                let (wheel, way) = if *sideways { (MOUSEEVENTF_HWHEEL, 1) } else { (MOUSEEVENTF_WHEEL, -1) };
+                send(&[mouse(wheel, 0, 0, way * steps * WHEEL_DELTA as i32)])
             }
             Input::Text(text) => {
                 if !self.has_keyboard() {
