@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientCallView, Turn } from '../api/frames'
 import type { CompanionAbilities, CompanionQuestion, CompanionStatus } from '../api/transport'
-import { askWords, callWords, closeMeans, comesBack, isInIsland, missingPermissions, openRequest, sharedAnswer } from './companion'
+import { askWords, callWords, closeMeans, comesBack, isInIsland, missingPermissions, openRequest, sharedAnswer, shareWords, shortModel } from './companion'
 
 const question = (q: Partial<CompanionQuestion>): CompanionQuestion => ({ id: 1, kind: 'sends', action: 'press', on: 'Send', window: 'Mail', text: '', ...q }) as CompanionQuestion
 
@@ -100,4 +100,20 @@ describe('the words of a running call', () => {
     ]
     it('names the window it is about', () => expect(callWords('look', { item: 'w2' }, shared)).toBe('Reading Mail'))
     it('names none when it is not known', () => expect(callWords('look', {}, shared)).toBe('Reading what you share'))
+})
+
+describe('the button that shares', () => {
+    it('says what will be shared', () => {
+        expect(shareWords([])).toBe('Choose what to share')
+        expect(shareWords(['Budget.xlsx'])).toBe('Share Budget.xlsx')
+        expect(shareWords(['Budget.xlsx', 'Mail'])).toBe('Share 2 windows')
+        expect(shareWords([null])).toBe('Share entire screen')
+    })
+})
+
+describe('the model beside Send', () => {
+    it('leaves out who provides it', () => {
+        expect(shortModel('claude-sonnet-5.6')).toBe('claude-sonnet-5.6')
+        expect(shortModel('deepseek/deepseek-flash')).toBe('deepseek-flash')
+    })
 })

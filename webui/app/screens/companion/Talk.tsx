@@ -2,37 +2,42 @@ import {
     Island,
     IslandActivity,
     IslandHead,
-    IslandStop,
+    IslandModel,
+    IslandRule,
+    IslandSaid,
     IslandTool,
     Menu,
     MenuItem,
     Button,
-    SharedItem,
-    SharedItems,
+    SharedTool,
     IslandAsk,
-    useDismiss,
     type IslandAgent,
 } from '@vizier/design'
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { getAgent, type Agent } from '../../api/endpoints/agents'
 import type { CompanionAbilities, CompanionStatus, DesktopCompanion } from '../../api/transport'
-import type { Turn, VizierAttachment } from '../../api/frames'
+import type { ModelOverride, Turn, VizierAttachment } from '../../api/frames'
 import { registerTopicClientTools } from '../../lib/clientTools'
 import { computerCan, islandTools, type RequestState } from '../../lib/clientTools/computer'
-import { callWords, closeMeans, comesBack, openRequest, sharedAnswer } from '../../lib/companion'
+import { callWords, closeMeans, comesBack, openRequest, sharedAnswer, shortModel } from '../../lib/companion'
 import { conversationTitle, UNTITLED } from '../../lib/conversations'
 import { rewriteEntityLinks } from '../../lib/entityLinks'
 import { emptyTopic } from '../../lib/frames'
-import { replyAttachments, replySpoken, replyText } from '../../lib/messages'
+import { replyAttachments, replySpoken, replyText, requestText } from '../../lib/messages'
+import { readModelOverride, writeModelOverride } from '../../lib/modelOverride'
+import { useAgentAllows } from '../../lib/access'
+import { CHANNEL } from '../../api/endpoints/chat'
 import { useThinkingWord } from '../../lib/thinkingWords'
 import { setTopicNotes } from '../../lib/topicNotes'
 import { groupHistory, latestIntent, openTurn, turnEvents } from '../../lib/trail'
 import { useAgents } from '../../stores/agents'
 import { topicKey, useConnection } from '../../stores/connection'
+import { useSession } from '../../stores/session'
 import { useToasts } from '../../stores/toasts'
 import { useTurns } from '../../stores/turns'
 import { Composer } from '../chat/Composer'
 import { LiveCallRow } from '../chat/LiveCallRow'
+import { useModelChoices } from '../chat/modelChoices'
 import { renderQuestions } from '../chat/Questions'
 import { ReplyMedia } from '../chat/ReplyMedia'
 import { useLiveVoice } from '../chat/useLiveVoice'
@@ -40,6 +45,7 @@ import { Markdown } from '../shared/Markdown'
 import { Asks } from './Asks'
 import { Choose } from './Choose'
 import { useMeasured } from './Island'
+import { Conversations, Models } from './Lists'
 
 const EMPTY = emptyTopic()
 
@@ -69,15 +75,19 @@ type Props = {
     agents: Agent[]
     serverName?: string
     onAgent: (agentId: string) => void
+    /** Another conversation with the same agent; without one, a new chat. */
+    onTopic: (topicId?: string) => void
 }
 
+/** What stands in the message box's place because the person opened it. */
+type Opened = 'windows' | 'agents' | 'conversations' | 'models'
+
 /** The island on one conversation. */
-export function Talk({ companion, status, agent, topicId, agents, serverName, onAgent }: Props) {
+export function Talk({ companion, status, agent, topicId, agents, serverName, onAgent, onTopic }: Props) {
     const { agentId, name } = agent
     const key = topicKey(agentId, topicId)
     const box = useMeasured(companion)
     const root = useRef<HTMLDivElement | null>(null)
-    const picker = useRef<HTMLDivElement>(null)
 
     const state = useTurns((s) => s.topics[key]) ?? EMPTY
     const loaded = useTurns((s) => !!s.meta[key]?.loaded)
@@ -87,10 +97,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     const dismissNotice = useToasts((s) => s.dismiss)
     const { open, close, send, sendAudio, command, clientEvent, saveClientState, answerQuestions } = useTurns.getState()
 
-    const [choosing, setChoosing] = useState(false)
-    const [picking, setPicking] = useState(false)
-    /** The person unfolded the island while the agent works. */
-    const [unfolded, setUnfolded] = useState(false)
+    const [opened, setOpened] = useState<Opened | null>(null)
     const [abilities, setAbilities] = useState<CompanionAbilities | null>(null)
     /** The connection was lost while the agent worked, so its work was stopped. */
     const [cutOff, setCutOff] = useState(false)
@@ -136,14 +143,24 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
             if (note === null) return false
             setTopicNotes(key, [note])
             setCutOff(false)
-            setUnfolded(false)
             return (await connected(key)) || lost()
         },
         [companion, key]
     )
     const say = async (text: string, attachments?: VizierAttachment[], spoken?: boolean, queue?: boolean, wantsControl?: boolean) => {
-        if (await prepare(wantsControl)) send(agentId, topicId, text, attachments, spoken, null, queue)
+        if (await prepare(wantsControl)) send(agentId, topicId, text, attachments, spoken, override, queue)
     }
+
+    // ── The model ──────────────────────────────────────────────────────────
+
+    const userId = useSession((s) => s.user?.user_id)
+    const mayChoose = useAgentAllows(agentId, 'override_model') && !!userId
+    // The same choice as under the chat's message box, so it is there in both.
+    const preference = useMemo(() => (userId ? { userId, agentId, channelId: CHANNEL, topicId } : null), [userId, agentId, topicId])
+    const [choice, setChoice] = useState<ModelOverride | null>(() => preference && readModelOverride(preference))
+    const models = useModelChoices(choice, health?.model)
+    const override = mayChoose ? choice : null
+    const model = override?.model ?? health?.model?.model
 
     const stop = useCallback(async () => {
         // First what happens on the person's computer, then the agent's turn.
@@ -179,11 +196,11 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     useEffect(() => {
         if (!request || offered.current === request.callId) return
         offered.current = request.callId
-        setChoosing(true)
+        setOpened('windows')
     }, [request])
 
     const shared = async (names: string[]) => {
-        setChoosing(false)
+        setOpened(null)
         if (!request || names.length === 0) return
         saveClientState(agentId, topicId, request.callId, { answer: 'shared', windows: names } satisfies RequestState)
         if (await prepare()) clientEvent(agentId, topicId, sharedAnswer(names), { shared: names }, request.callId)
@@ -214,46 +231,54 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
         }
     }, [connection]) // eslint-disable-line react-hooks/exhaustive-deps
 
-    const closePicker = useCallback(() => setPicking(false), [])
-    useDismiss(picking, closePicker, picker, undefined, closePicker)
+    // Nothing can be asked before something is shared. While the agent works it goes on with what
+    // is left, so its last window closing does not hide what it does; nor a call that can be ended.
+    const mustChoose = status.shared.length === 0 && !busy && !onCall
+    const free = !question && !asksSecret
+    // The conversation, the agent and the model stay as they are while the agent works.
+    const view = !free ? null : mustChoose ? 'windows' : busy && opened !== 'windows' ? null : opened
+    const choosing = view === 'windows'
+    const talking = free && !view
+    const toggle = (what: Opened) => () => setOpened((o) => (o === what ? null : what))
+
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape' || e.defaultPrevented) return
             // An open menu takes it first; it closes itself.
-            if (root.current?.querySelector('[role="menu"], [role="listbox"]')) return
-            if (choosing) setChoosing(false)
+            if (talking && root.current?.querySelector('[role="menu"], [role="listbox"]')) return
+            if (view && !mustChoose) setOpened(null)
             else put()
         }
         // Before the menus' own listeners, which take their menu away.
         window.addEventListener('keydown', onKey, true)
         return () => window.removeEventListener('keydown', onKey, true)
-    }, [choosing, put])
+    }, [talking, view, mustChoose, put])
 
-    const talking = !question && !choosing && !asksSecret
-    const mini = busy && talking && !unfolded
     // Ready to type in whenever the island comes to the front.
     useEffect(() => {
-        if (!talking || mini) return
+        if (!talking) return
         const focus = () => root.current?.querySelector('textarea')?.focus()
         if (document.hasFocus()) focus()
         window.addEventListener('focus', focus)
         return () => window.removeEventListener('focus', focus)
-    }, [talking, mini])
+    }, [talking])
 
     // ── What is drawn ──────────────────────────────────────────────────────
 
     const word = useThinkingWord(busy)
     const doing = [...(running?.clientCalls ?? [])].reverse().find((c) => c.category === 'computer' && !c.outcome)
     const activity = status.borrowed_now
-        ? mini
-            ? 'Using your mouse. Move it to take over'
-            : 'Using your mouse and keyboard. Move the mouse or press a key to take over.'
+        ? 'Using your mouse and keyboard. Move the mouse or press a key to take over.'
         : ((running && latestIntent(turnEvents(running))) ?? (doing ? callWords(doing.tool, doing.args, status.shared) : `${word[0].toUpperCase()}${word.slice(1)}`))
 
     const title = conversationTitle(state.title, topicId)
-    const closeTool = (
-        <IslandTool icon="close" label={closing === 'hide' ? `Hide. ${name} keeps working` : 'End companion mode (Esc)'} onClick={put} />
-    )
+    const first = status.shared[0]
+    const closeTool =
+        view && !mustChoose ? (
+            <IslandTool icon="close" label="Back (Esc)" onClick={() => setOpened(null)} />
+        ) : (
+            <IslandTool icon="close" label={closing === 'hide' ? `Hide. ${name} keeps working` : 'End companion mode (Esc)'} onClick={put} />
+        )
     const boxRef = useCallback(
         (el: HTMLDivElement | null) => {
             root.current = el
@@ -274,57 +299,23 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     const waitingFor = question ? (question.kind === 'step' ? 'needs you' : 'waiting for you') : asksSecret ? 'waiting for you' : undefined
 
     return (
-        <Island ref={boxRef} windowed mini={mini}>
-            {mini ? (
-                <>
-                    <IslandHead agent={agent} live title="" className="contents" />
-                    <div className="flex min-w-0 flex-1" data-tauri-drag-region>
-                        <IslandActivity borrowed={status.borrowed_now} className="pointer-events-none">
-                            {onCall ? `On a call · ${activity}` : activity}
-                        </IslandActivity>
-                    </div>
-                    <IslandStop onClick={() => void stop()} />
-                    <IslandTool icon="chevron-down" label="Open the reply" onClick={() => setUnfolded(true)} />
-                    {closeTool}
-                </>
-            ) : (
-                <>
-                    <IslandHead
-                        data-tauri-drag-region
-                        agent={agent}
-                        live={busy}
-                        title={choosing ? `What can ${name} see?` : undefined}
-                        about={talking && title !== UNTITLED ? title : undefined}
-                        waiting={waitingFor}
-                        onPick={talking && !busy ? () => setPicking((p) => !p) : undefined}
-                        picking={picking}
-                    >
-                        {busy && talking && (
-                            <IslandTool icon="chevron-down" label="Collapse to one line" className="rotate-180" onClick={() => setUnfolded(false)} />
-                        )}
-                        {closeTool}
-                    </IslandHead>
-                    {picking && (
-                        <div ref={picker}>
-                            <Menu aria-label="Agents">
-                                {agents.map((a) => (
-                                    <MenuItem
-                                        key={a.agent_id}
-                                        role="menuitemradio"
-                                        selected={a.agent_id === agentId}
-                                        label={a.name}
-                                        onClick={() => {
-                                            setPicking(false)
-                                            if (a.agent_id !== agentId) onAgent(a.agent_id)
-                                        }}
-                                    />
-                                ))}
-                                <p className="px-8 pt-4 pb-2 type-small text-faint">Another agent starts a new chat</p>
-                            </Menu>
-                        </div>
-                    )}
-                </>
-            )}
+        <Island ref={boxRef} windowed>
+            <IslandHead
+                data-tauri-drag-region
+                agent={agent}
+                live={busy}
+                title={choosing ? `What can ${name} see?` : undefined}
+                about={free && !choosing ? (title === UNTITLED ? 'New chat' : title) : undefined}
+                onAbout={busy ? undefined : toggle('conversations')}
+                aboutOpen={view === 'conversations'}
+                waiting={waitingFor}
+                onPick={free && !choosing && !busy ? toggle('agents') : undefined}
+                picking={view === 'agents'}
+            >
+                {free && !choosing && !busy && <IslandTool icon="plus" label="New chat" onClick={() => onTopic()} />}
+                {!choosing && <IslandTool icon="external" label="Open in chat" onClick={() => void companion.openChat()} />}
+                {closeTool}
+            </IslandHead>
 
             {question ? (
                 <Asks question={question} agentName={name} onAnswer={(yes) => void companion.answer(question.id, yes)} onStop={() => void stop()} />
@@ -332,66 +323,75 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                 <IslandAsk title={`${name} needs a secret value`} yes={{ label: 'Open in chat', onClick: () => void companion.openChat() }}>
                     You give it in the chat, where the agent’s other secrets are.
                 </IslandAsk>
-            ) : choosing ? (
-                <Choose
-                    companion={companion}
-                    abilities={abilities}
-                    onAbilities={setAbilities}
-                    onShared={(names) => void shared(names)}
-                    onCancel={() => setChoosing(false)}
+            ) : view === 'agents' ? (
+                <Menu aria-label="Agents">
+                    {agents.map((a) => (
+                        <MenuItem
+                            key={a.agent_id}
+                            role="menuitemradio"
+                            selected={a.agent_id === agentId}
+                            label={a.name}
+                            onClick={() => (a.agent_id === agentId ? setOpened(null) : onAgent(a.agent_id))}
+                        />
+                    ))}
+                    <p className="px-8 pt-4 pb-2 type-small text-faint">Another agent starts a new chat, and you choose again what it can see</p>
+                </Menu>
+            ) : view === 'conversations' ? (
+                <Conversations agentId={agentId} agentName={name} topicId={topicId} onSelect={(id) => (id === topicId ? setOpened(null) : onTopic(id))} />
+            ) : view === 'models' ? (
+                <Models
+                    models={models}
+                    agentName={name}
+                    onChange={(next) => {
+                        setChoice(next)
+                        if (preference) writeModelOverride(preference, next)
+                        setOpened(null)
+                    }}
                 />
             ) : (
-                !mini && (
-                    <>
-                        {shownTurn && (
-                            <div onClickCapture={onLink} className="flex max-h-360 flex-col gap-10 overflow-y-auto">
-                                <Said turn={shownTurn} agentId={agentId} />
-                                {renderQuestions(shownTurn, state.refusals, (answer) => void prepare().then((ok) => ok && answerQuestions(agentId, topicId, answer)))}
-                            </div>
-                        )}
-                        {busy && <IslandActivity borrowed={status.borrowed_now}>{activity}</IslandActivity>}
-                        {shownTurn && !busy && (
-                            <div className="flex gap-8">
-                                {status.marks > 0 && act && (
-                                    <Button size="sm" onClick={() => void say('Do it for me.', undefined, undefined, undefined, true)}>
-                                        Do it for me
-                                    </Button>
-                                )}
-                                <Button size="sm" variant="ghost" onClick={() => void companion.openChat()}>
-                                    Open in chat
-                                </Button>
-                            </div>
-                        )}
-                        {!busy && (
-                            <SharedItems>
-                                {status.shared.length > 0 &&
-                                    status.shared.map((item) => (
-                                        <SharedItem
-                                            key={item.id}
-                                            name={item.kind === 'screen' ? 'Entire screen' : item.title || item.app}
-                                            screen={item.kind === 'screen'}
-                                            onStop={() => void companion.unshare(item.id)}
-                                        />
-                                    ))}
-                            </SharedItems>
-                        )}
-                        {abilities?.place.state === 'no' && !busy && (
-                            <p className="type-small text-faint">
-                                This system doesn’t let apps draw marks{abilities.borrow.state === 'no' && ' or borrow the mouse'}, so {name} describes where to click.
-                            </p>
-                        )}
-                        {(cutOff || state.error || state.unsent) && (
-                            <p role="alert" className="type-small text-failed-text">
-                                {cutOff
-                                    ? `The connection to ${serverName ?? 'Vizier'} was lost. Nothing more is done on your computer.`
-                                    : (state.error?.message ?? 'The message was not sent.')}
-                            </p>
-                        )}
-                    </>
-                )
+                <>
+                    {/* The last window may have closed with the work: the answer is still there to read. */}
+                    {shownTurn && (talking || mustChoose) && (
+                        <div onClickCapture={onLink} className={`flex flex-col gap-10 overflow-y-auto ${choosing ? 'max-h-200' : 'max-h-360'}`}>
+                            <Said turn={shownTurn} agentId={agentId} />
+                            {renderQuestions(shownTurn, state.refusals, (answer) => void prepare().then((ok) => ok && answerQuestions(agentId, topicId, answer)))}
+                        </div>
+                    )}
+                    {busy && talking && <IslandActivity borrowed={status.borrowed_now}>{onCall ? `On a call · ${activity}` : activity}</IslandActivity>}
+                    {shownTurn && talking && !busy && status.marks > 0 && act && (
+                        <div>
+                            <Button size="sm" onClick={() => void say('Do it for me.', undefined, undefined, undefined, true)}>
+                                Do it for me
+                            </Button>
+                        </div>
+                    )}
+                    {abilities?.place.state === 'no' && talking && !busy && (
+                        <p className="type-small text-faint">
+                            This system doesn’t let apps draw marks{abilities.borrow.state === 'no' && ' or borrow the mouse'}, so {name} describes where to click.
+                        </p>
+                    )}
+                    {(cutOff || state.error || state.unsent) && (
+                        <p role="alert" className="type-small text-failed-text">
+                            {cutOff
+                                ? `The connection to ${serverName ?? 'Vizier'} was lost. Nothing more is done on your computer.`
+                                : (state.error?.message ?? 'The message was not sent.')}
+                        </p>
+                    )}
+                    {shownTurn && (talking || mustChoose) && <IslandRule />}
+                    {choosing && (
+                        <Choose
+                            companion={companion}
+                            abilities={abilities}
+                            onAbilities={setAbilities}
+                            onShared={(names) => void shared(names)}
+                            onCancel={mustChoose ? undefined : () => setOpened(null)}
+                            serverName={serverName}
+                        />
+                    )}
+                </>
             )}
             {/* Kept while it is out of sight, so a message half typed is still there. */}
-            <div hidden={mini || !talking}>
+            <div hidden={!talking}>
                 <Composer
                     bare
                     hideHint
@@ -416,18 +416,25 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                         )
                     }
                     context={usage ? { used: usage.used, window: usage.window, detail: health?.model?.model } : undefined}
-                    disabledReason={health?.state === 'failed' ? `${name} can't answer until it restarts` : connection === 'offline' ? "You're offline" : undefined}
+                    disabledReason={health?.state === 'failed' ? `${name} can't answer until it restarts` : connection === 'offline' ? "You're offline" : override && !models.available ? 'This model is unavailable. Choose another one.' : undefined}
                     beforeTools={
-                        <IslandTool icon="app-window" label={status.shared.length ? 'Change what is shared' : 'Share a window'} onClick={() => setChoosing(true)} />
+                        <SharedTool
+                            name={!first ? 'Share a window' : first.kind === 'screen' ? 'Entire screen' : first.title || first.app}
+                            more={Math.max(0, status.shared.length - 1)}
+                            screen={first?.kind === 'screen'}
+                            onClick={() => setOpened('windows')}
+                        />
                     }
-                    beforeSend={serverName && <span className="mr-8 max-w-120 truncate type-mono-xs text-faint">{serverName}</span>}
+                    beforeSend={
+                        mayChoose && model && <IslandModel name={shortModel(model)} unavailable={!!override && !models.available} disabled={busy} onClick={() => setOpened('models')} />
+                    }
                     onSend={(text, attachments, spoken, queue) => void say(text, attachments, spoken, queue)}
-                    onSendAudio={(attachment) => void prepare().then((ok) => ok && sendAudio(agentId, topicId, attachment, null))}
+                    onSendAudio={(attachment) => void prepare().then((ok) => ok && sendAudio(agentId, topicId, attachment, override))}
                     onCommand={(c) => (c === 'abort' ? void stop() : command(agentId, topicId, c))}
                     onStop={() => void stop()}
                 />
             </div>
-            {notice && !mini && (
+            {notice && (
                 <button type="button" onClick={() => dismissNotice(notice.id)} className="text-left type-small text-faint">
                     <span className={notice.tone === 'error' ? 'text-failed-text' : undefined}>{notice.title}</span>
                     {notice.message && ` ${notice.message}`}
@@ -437,15 +444,17 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     )
 }
 
-/** The newest thing the agent said in a turn. */
+/** What the person asked in a turn, and the newest thing the agent said to it. */
 function Said({ turn, agentId }: { turn: Turn; agentId: string }) {
     const response = turn.outcome?.content.Response
     const onTheWay = [...turn.blocks].reverse().find((b) => b.kind === 'message')
     const text = (response && replyText(response.content)) ?? (onTheWay?.kind === 'message' ? onTheWay.text : null)
     const attachments = replyAttachments(response?.content, response?.attachments)
     const spoken = replySpoken(response?.content)
+    const asked = turn.request && requestText(turn.request.content.Request!.content).trim()
     return (
         <>
+            {!!asked && <IslandSaid>{asked}</IslandSaid>}
             {!!text && !spoken && <Markdown>{rewriteEntityLinks(agentId, text)}</Markdown>}
             {attachments.length > 0 && <ReplyMedia attachments={attachments} spoken={spoken} openTranscript={!!spoken} delivered />}
         </>

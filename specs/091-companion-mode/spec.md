@@ -158,7 +158,7 @@ The person records a voice message or starts live voice from the island, and kee
 
 **What the agent sees**
 
-- **FR-011**: The person MUST be able to share one window, several windows or the entire screen, add more later, and stop sharing any of them at any time. Nothing MUST be shared before they choose.
+- **FR-011**: The person MUST be able to share one window, several windows or the entire screen, add more later, and stop sharing any of them at any time. Nothing MUST be shared before they choose, and nothing can be asked before something is shared.
 - **FR-012**: Choosing the entire screen MUST warn that it includes notifications and anything opened later.
 - **FR-013**: The agent MUST receive content only from what is shared, and only when it looks. There MUST be no continuous recording.
 - **FR-014**: The agent MUST be able to read a shared window's text and controls as text, and act on those controls by name. It MUST be able to take a picture as well, for when the text is not enough.
@@ -186,14 +186,14 @@ The person records a voice message or starts live voice from the island, and kee
 
 **The conversation**
 
-- **FR-027**: A companion session MUST be an ordinary conversation of the account, with the same messages, skills, questions and voice as in chat. Opening the island from a chat MUST continue that chat, and opening it any other way MUST start a new one.
+- **FR-027**: A companion session MUST be an ordinary conversation of the account, with the same messages, skills, questions and voice as in chat. Opening the island from a chat MUST continue that chat, and opening it any other way MUST start a new one. From the island the person MUST be able to start a new conversation, switch to another one with the same agent and choose the model of this conversation, but not while the agent works. What is shared and allowed MUST stay with the same agent and MUST NOT pass to another agent or account.
 - **FR-028**: The conversation MUST record what was looked at and done, and keep the pictures taken with its files.
 - **FR-029**: The record MUST NOT include text the agent was prevented from reading, such as passwords.
 - **FR-030**: The Computer connection MUST say where text and pictures are saved, naming the server on a server account.
 
 **How it looks**
 
-- **FR-031**: The island and everything around it MUST follow the approved [mockup](companion-mode.html) in light and dark: the chat's message box as its base, one line while the agent works, and the companion button as an icon beside Share in the chat header only.
+- **FR-031**: The island and everything around it MUST follow the approved [mockup](companion-mode.html) in light and dark: the chat's message box as its base, the same shape while the agent works, and the companion button as an icon beside Share in the chat header only.
 
 **Documentation**
 

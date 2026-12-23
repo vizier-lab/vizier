@@ -1,4 +1,4 @@
-import { Children, forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
 import { Sigil } from "../../brand/Sigil/Sigil";
 import { Icon } from "../../icons/Icon";
 import type { IconName } from "../../icons/map";
@@ -10,26 +10,23 @@ import { Button } from "../Button/Button";
 export type IslandAgent = { agentId: string; name: string; imageSrc?: string };
 
 export type IslandProps = {
-  /** One line, while the agent works. */
-  mini?: boolean;
   /** The island is a window of its own, which has the shadow and the outer corners. */
   windowed?: boolean;
 } & HTMLAttributes<HTMLDivElement>;
 
 /**
  * Companion mode's window on top of the screen: the message box of a chat, with what the agent can
- * see, does and asks inside the same box. While the agent works it folds to one line.
+ * see, does and asks inside the same box.
  */
-export const Island = forwardRef<HTMLDivElement, IslandProps>(function Island({ mini, windowed, className, ...rest }, ref) {
+export const Island = forwardRef<HTMLDivElement, IslandProps>(function Island({ windowed, className, ...rest }, ref) {
   return (
     <div
       ref={ref}
       role="region"
       aria-label="Companion"
       className={cx(
-        "relative flex border border-border-strong surface-lifted text-fg has-[textarea:focus]:border-live",
+        "relative flex w-540 flex-col gap-10 border border-border-strong px-14 pt-14 pb-12 surface-lifted text-fg has-[textarea:focus]:border-live",
         windowed ? "rounded-md" : "max-w-full rounded-xl shadow-lift",
-        mini ? "w-440 items-center gap-8 py-8 pr-8 pl-14" : "w-540 flex-col gap-10 px-14 pt-14 pb-12",
         className,
       )}
       {...rest}
@@ -37,7 +34,7 @@ export const Island = forwardRef<HTMLDivElement, IslandProps>(function Island({ 
   );
 });
 
-/** A 28px button of the island: hide, close, unfold. Its label is the system's own tooltip: the
+/** A 28px button of the island: hide, close, new chat. Its label is the system's own tooltip: the
  * island's window is only as large as the island, so one drawn on the page would cover it. */
 export function IslandTool({
   icon,
@@ -70,8 +67,11 @@ export type IslandHeadProps = {
   title?: ReactNode;
   /** The person has to do something: "waiting for you". */
   waiting?: ReactNode;
-  /** After the name, faint: the conversation's title. */
+  /** After the name: the conversation's title. */
   about?: ReactNode;
+  /** Opens the list of conversations; without it the title is only a title. */
+  onAbout?: () => void;
+  aboutOpen?: boolean;
   /** Opens the choice of agent; without it the name is only a name. */
   onPick?: () => void;
   picking?: boolean;
@@ -80,7 +80,7 @@ export type IslandHeadProps = {
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
 /** The island's first line. The host makes it the handle that moves the window. */
-export function IslandHead({ agent, live, title, waiting, about, onPick, picking, children, className, ...rest }: IslandHeadProps) {
+export function IslandHead({ agent, live, title, waiting, about, onAbout, aboutOpen, onPick, picking, children, className, ...rest }: IslandHeadProps) {
   const face = <Sigil agentId={agent.agentId} image={agent.imageSrc} size="sm" live={live} className="pointer-events-none" />;
   const name = <AgentName agentId={agent.agentId}>{agent.name}</AgentName>;
   return (
@@ -103,14 +103,29 @@ export function IslandHead({ agent, live, title, waiting, about, onPick, picking
           <span className="pointer-events-none min-w-0 truncate type-body-strong">{title ?? name}</span>
         </>
       )}
-      <span className="pointer-events-none min-w-0 flex-1 truncate type-small text-faint">{about}</span>
+      {about && onAbout ? (
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={aboutOpen ?? false}
+          title="Switch conversation"
+          onClick={onAbout}
+          className="-ml-4 flex h-28 min-w-0 items-center gap-6 rounded-sm px-4 type-ui text-muted hover:bg-raised hover:text-fg aria-expanded:bg-raised aria-expanded:text-fg"
+        >
+          <span className="min-w-0 truncate">{about}</span>
+          <Icon name="chevron-down" size={14} tone="muted" />
+        </button>
+      ) : (
+        about && <span className="pointer-events-none min-w-0 truncate type-ui text-muted">{about}</span>
+      )}
+      <span className="pointer-events-none flex-1" />
       {waiting && (
         <span className="pointer-events-none flex shrink-0 items-center gap-6 type-small text-faint">
           <span aria-hidden className="size-7 rounded-pill bg-retrying" />
           {waiting}
         </span>
       )}
-      {children}
+      {children && <span className="flex shrink-0 items-center gap-4">{children}</span>}
     </div>
   );
 }
@@ -118,64 +133,73 @@ export function IslandHead({ agent, live, title, waiting, about, onPick, picking
 /** What the agent is doing, in words that shine while it does it. Amber when it has the person's mouse. */
 export function IslandActivity({ borrowed, className, children, ...rest }: { borrowed?: boolean } & HTMLAttributes<HTMLDivElement>) {
   return (
-    <div role="status" className={cx("flex min-w-0 flex-1 items-center gap-8", className)} {...rest}>
+    <div role="status" className={cx("flex min-w-0 items-center gap-8", className)} {...rest}>
       {borrowed && <span aria-hidden className="size-7 shrink-0 rounded-pill bg-retrying" />}
       <span className={cx("min-w-0 truncate type-ui", borrowed ? "text-fg" : "text-sweep")}>{children}</span>
     </div>
   );
 }
 
-/** Stop, as in the composer; smaller on the one line. */
-export function IslandStop({ onClick, mini = true }: { onClick: () => void; mini?: boolean }) {
+/** What the person said, above the answer to it. */
+export function IslandSaid({ children }: { children: ReactNode }) {
+  return <p className="line-clamp-3 max-w-[80%] shrink-0 self-end rounded-lg bg-raised px-10 py-6 type-ui-para whitespace-pre-wrap [overflow-wrap:anywhere] text-fg">{children}</p>;
+}
+
+/** Between the answer and the message box, from edge to edge. */
+export function IslandRule() {
+  return <hr className="-mx-14 mt-2 border-0 border-t border-border" />;
+}
+
+/** A list in the message box's place: conversations, models. As wide as the island, so its words line up with the rest. */
+export function IslandList({ children }: { children: ReactNode }) {
+  return <div className="-mx-14 -mb-12 flex max-h-340 flex-col overflow-hidden rounded-b-md">{children}</div>;
+}
+
+export type SharedToolProps = {
+  /** The first thing shared. */
+  name: string;
+  /** How many others there are. */
+  more?: number;
+  /** The entire screen rather than windows. */
+  screen?: boolean;
+  onClick: () => void;
+};
+
+/** At the start of the tool row: what the agent can see. Pressing it changes that. */
+export function SharedTool({ name, more = 0, screen, onClick }: SharedToolProps) {
+  return (
+    <>
+      <button
+        type="button"
+        title="Change what is shared"
+        aria-label={`Shared: ${name}${more ? ` and ${more} more` : ""}. Change`}
+        onClick={onClick}
+        className="-ml-8 flex h-28 max-w-[180px] min-w-0 items-center gap-6 rounded-sm px-8 type-small-medium text-fg hover:bg-raised"
+      >
+        <Icon name={screen ? "monitor" : "app-window"} size={14} tone="muted" />
+        <span className="min-w-0 truncate">{name}</span>
+        {more > 0 && <span className="shrink-0 type-small text-faint">+{more}</span>}
+      </button>
+      <span aria-hidden className="mx-4 h-16 w-px shrink-0 bg-border" />
+    </>
+  );
+}
+
+/** Before Send: the model of this conversation. */
+export function IslandModel({ name, unavailable, disabled, onClick }: { name: string; unavailable?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
-      aria-label="Stop"
+      title="Model for this chat"
+      aria-label={`Model: ${name}${unavailable ? ", unavailable" : ""}. Change`}
+      disabled={disabled}
       onClick={onClick}
-      className={cx(
-        "flex shrink-0 items-center justify-center rounded-pill bg-ink text-ground hover:bg-ink-hover active:bg-ink-pressed",
-        mini ? "size-28" : "size-34",
-      )}
+      className="mr-8 flex h-24 max-w-[200px] min-w-0 items-center gap-6 rounded-md pr-6 pl-8 type-mono-xs text-muted hover:bg-raised hover:text-fg disabled:pointer-events-none"
     >
-      <span aria-hidden className="size-10 rounded-xs bg-ground" />
+      <span className="min-w-0 truncate">{name}</span>
+      {unavailable && <span className="shrink-0 type-small text-retrying">unavailable</span>}
+      <Icon name="chevron-down" size={12} tone="faint" />
     </button>
-  );
-}
-
-export type SharedItemProps = {
-  name: string;
-  /** The entire screen rather than one window. */
-  screen?: boolean;
-  onStop?: () => void;
-};
-
-/** Something the agent can see, with the way to take it back. */
-export function SharedItem({ name, screen, onStop }: SharedItemProps) {
-  return (
-    <span className="inline-flex h-23 max-w-full items-center gap-6 rounded-sm bg-raised px-6">
-      <Icon name={screen ? "monitor" : "app-window"} size={13} tone="muted" />
-      <span className="min-w-0 truncate type-small-medium text-fg">{name}</span>
-      <span className="shrink-0 type-mono-xs text-faint">{screen ? "everything on it" : "shared"}</span>
-      {onStop && (
-        <button
-          type="button"
-          aria-label={`Stop sharing ${name}`}
-          onClick={onStop}
-          className="flex size-16 shrink-0 items-center justify-center rounded-xs text-muted hover:text-fg"
-        >
-          <Icon name="close" size={12} />
-        </button>
-      )}
-    </span>
-  );
-}
-
-/** What is shared, or that nothing is. */
-export function SharedItems({ children }: { children?: ReactNode }) {
-  return (
-    <div className="flex min-h-23 flex-wrap items-center gap-6">
-      {Children.count(children) ? children : <span className="type-small text-faint">Nothing shared yet</span>}
-    </div>
   );
 }
 
@@ -189,6 +213,14 @@ export type ShareChoiceProps = {
   onChosenChange: (chosen: boolean) => void;
 };
 
+function Tick({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={cx("flex size-18 shrink-0 items-center justify-center rounded-pill bg-ink text-ground", className)}>
+      <Icon name="check" size={11} />
+    </span>
+  );
+}
+
 /** One window to share, by its picture and name. */
 export function ShareChoice({ name, detail, picture, chosen, onChosenChange }: ShareChoiceProps) {
   return (
@@ -199,7 +231,7 @@ export function ShareChoice({ name, detail, picture, chosen, onChosenChange }: S
       title={detail ? `${name} · ${detail}` : name}
       onClick={() => onChosenChange(!chosen)}
       className={cx(
-        "flex min-w-0 flex-col gap-6 rounded-lg border p-6 text-left",
+        "relative flex min-w-0 flex-col gap-6 rounded-lg border p-6 text-left",
         chosen ? "border-ink bg-raised" : "border-border hover:bg-surface",
       )}
     >
@@ -208,8 +240,8 @@ export function ShareChoice({ name, detail, picture, chosen, onChosenChange }: S
       </span>
       <span className="flex min-h-18 w-full items-center gap-6">
         <span className="min-w-0 flex-1 truncate type-small-medium text-fg">{name}</span>
-        {chosen && <Icon name="check" size={13} />}
       </span>
+      {chosen && <Tick className="absolute top-12 right-12" />}
     </button>
   );
 }
@@ -232,7 +264,7 @@ export function ShareScreenChoice({ chosen, onChosenChange }: Pick<ShareChoicePr
         <span className="type-small-medium text-fg">Entire screen</span>
         <span className="type-small text-faint">Includes notifications and anything you open later</span>
       </span>
-      {chosen && <Icon name="check" size={13} />}
+      {chosen && <Tick />}
     </button>
   );
 }

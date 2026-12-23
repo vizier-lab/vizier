@@ -222,6 +222,34 @@ async fn ending_clears_everything_and_a_new_session_starts_from_nothing() {
 }
 
 #[tokio::test]
+async fn another_conversation_with_the_agent_keeps_what_is_shared_and_allowed() {
+    let s = setup().await;
+    s.companion.with(|x| x.control = Consent::Allowed).unwrap();
+    s.call("point", json!({ "ref": "c1", "label": "Click View" })).await.unwrap();
+    let other = Key { topic_id: "other".into(), ..key() };
+    s.companion.open(other.clone(), "local".into(), "linus".into(), EVERYTHING);
+    assert_eq!(s.companion.key(), Some(other.clone()));
+    let status = s.companion.status();
+    assert_eq!((&status["control"], &status["shared"][0]["title"], &status["marks"]), (&json!("allowed"), &json!("Budget"), &json!(0)));
+
+    // Nothing runs before the person says something there, and what was read before is unknown.
+    assert_eq!(s.code("look", json!({})).await, "stopped");
+    s.companion.resume();
+    assert_eq!(s.code("act", press("c1")).await, "stale_ref");
+    assert!(s.code("look", json!({})).await.starts_with("ok"));
+
+    // Another agent, or the same one on another account, starts from nothing.
+    let budget = s.fake.state().windows[0].clone();
+    for (agent, account) in [("edi", "local"), ("linus", "work")] {
+        s.companion.open(other.clone(), "local".into(), "linus".into(), EVERYTHING);
+        s.companion.share(vec![budget.clone()]).await.unwrap();
+        s.companion.open(Key { agent_id: agent.into(), topic_id: "third".into() }, account.into(), agent.into(), EVERYTHING);
+        assert_eq!(s.companion.status()["shared"], json!([]), "{agent} on {account}");
+        assert_eq!(s.companion.status()["control"], "none");
+    }
+}
+
+#[tokio::test]
 async fn a_lock_ends_the_session() {
     let s = setup().await;
     s.fake.state().locked = true;

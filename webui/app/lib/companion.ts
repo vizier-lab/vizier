@@ -127,3 +127,13 @@ export const DECLINED_ANSWER = 'I won’t share a window. Carry on without it.'
 /** Whether the island is on this conversation. */
 export const isInIsland = (status: CompanionStatus | null, agentId: string, topicId: string | undefined) =>
     !!status?.open && status.agent_id === agentId && status.topic_id === topicId
+
+/** The button that shares: by name, `null` being the entire screen. */
+export function shareWords(chosen: (string | null)[]): string {
+    if (!chosen.length) return 'Choose what to share'
+    if (chosen[0] === null) return 'Share entire screen'
+    return chosen.length === 1 ? `Share ${chosen[0]}` : `Share ${chosen.length} windows`
+}
+
+/** A model's own name, without who provides it: "deepseek/deepseek-flash" is "deepseek-flash". */
+export const shortModel = (model: string) => model.slice(model.lastIndexOf('/') + 1)

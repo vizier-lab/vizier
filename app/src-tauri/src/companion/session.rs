@@ -154,6 +154,19 @@ impl Session {
         }
     }
 
+    /// Goes on in another conversation, which knows nothing of what the last one read or drew. It
+    /// stays halted until the person says something there, so no late step of the last one runs.
+    pub fn move_to(&mut self, key: Key) {
+        self.halt();
+        self.key = key;
+        self.refs.clear();
+        self.order.clear();
+        self.marks.clear();
+        self.shots.clear();
+        self.prints.clear();
+        self.on_screen.clear();
+    }
+
     pub fn item(&self, id: &str) -> Option<&Item> {
         self.shared.iter().find(|i| i.id == id).or_else(|| self.on_screen.get(id))
     }

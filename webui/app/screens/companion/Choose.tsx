@@ -2,7 +2,7 @@ import { Button, ShareChoice, ShareChoices, ShareScreenChoice, SystemPermission,
 import { useEffect, useState } from 'react'
 import type { CompanionAbilities, CompanionChoice, DesktopCompanion } from '../../api/transport'
 import { errorText } from '../../lib/desktop'
-import { missingPermissions } from '../../lib/companion'
+import { missingPermissions, shareWords } from '../../lib/companion'
 
 const SCREEN = 0
 
@@ -22,11 +22,14 @@ type Props = {
     onAbilities: (can: CompanionAbilities) => void
     /** Called with the names of everything that is shared now. */
     onShared: (names: string[]) => void
-    onCancel: () => void
+    /** Absent while nothing is shared: something has to be chosen first. */
+    onCancel?: () => void
+    /** The server that keeps the conversation, when it is not this computer. */
+    serverName?: string
 }
 
 /** What the agent may see: single windows, or everything on the screen. */
-export function Choose({ companion, abilities, onAbilities, onShared, onCancel }: Props) {
+export function Choose({ companion, abilities, onAbilities, onShared, onCancel, serverName }: Props) {
     const missing = abilities && missingPermissions(abilities)
     useEffect(() => {
         if (!missing) return
@@ -49,14 +52,14 @@ export function Choose({ companion, abilities, onAbilities, onShared, onCancel }
         )
     if (abilities.read.state === 'no')
         return (
-            <IslandAsk title="Windows can’t be read here" no={{ label: 'Back', onClick: onCancel }}>
+            <IslandAsk title="Windows can’t be read here" no={onCancel && { label: 'Back', onClick: onCancel }}>
                 {abilities.read.reason}
             </IslandAsk>
         )
-    return <Windows companion={companion} previews={abilities.previews} onShared={onShared} onCancel={onCancel} />
+    return <Windows companion={companion} previews={abilities.previews} onShared={onShared} onCancel={onCancel} serverName={serverName} />
 }
 
-function Windows({ companion, previews, onShared, onCancel }: Pick<Props, 'companion' | 'onShared' | 'onCancel'> & { previews: boolean }) {
+function Windows({ companion, previews, onShared, onCancel, serverName }: Pick<Props, 'companion' | 'onShared' | 'onCancel' | 'serverName'> & { previews: boolean }) {
     const [choices, setChoices] = useState<CompanionChoice[] | null>(null)
     const [pictures, setPictures] = useState<Record<number, string | null>>({})
     const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set())
@@ -95,13 +98,14 @@ function Windows({ companion, previews, onShared, onCancel }: Pick<Props, 'compa
     const share = async () => {
         try {
             await companion.share([...chosen])
-            onShared((choices ?? []).filter((c) => chosen.has(c.id)).map((c) => (c.screen ? 'the entire screen' : c.title)))
+            onShared(picked.map((c) => (c.screen ? 'the entire screen' : c.title)))
         } catch (e) {
             setProblem(errorText(e, 'It could not be shared.'))
         }
     }
 
     const windows = choices?.filter((c) => !c.screen)
+    const picked = (choices ?? []).filter((c) => chosen.has(c.id))
     return (
         <>
             {windows ? (
@@ -122,13 +126,11 @@ function Windows({ companion, previews, onShared, onCancel }: Pick<Props, 'compa
                 </p>
             )}
             <div className="flex items-center gap-8">
-                <Button variant="primary" disabled={!choices || (chosen.size === 0 && !choices.some((c) => c.shared))} onClick={() => void share()}>
-                    Share
+                <Button variant="primary" disabled={!picked.length} onClick={() => void share()}>
+                    <span className="max-w-240 truncate">{shareWords(picked.map((c) => (c.screen ? null : c.title || c.app)))}</span>
                 </Button>
-                <Button variant="ghost" onClick={onCancel}>
-                    Cancel
-                </Button>
-                <span className="ml-auto type-small text-faint">Minimised windows and Vizier aren’t listed</span>
+                {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+                <span className="ml-auto min-w-0 truncate type-small text-faint">{serverName ? `What it reads is kept on ${serverName}` : 'Open windows only. Vizier isn’t listed.'}</span>
             </div>
         </>
     )

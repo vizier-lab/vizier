@@ -16,7 +16,18 @@ Open the agent's **Connections**, then **Addons**, and add **Computer**. It has 
 - Choose **Companion** in the tray menu, from any program.
 - Press the companion button at the top of a chat. That chat continues in the island.
 
-The tray starts a new chat with the agent you used last. Choose another agent from its name in the island.
+The tray starts a new chat with the agent you used last.
+
+First choose what the agent can see: one window, several, or the entire screen. The message box appears once something is shared. If the last shared window closes, the island asks again.
+
+## Switch chat, agent or model
+
+- **+** starts a new chat with the same agent.
+- Press the chat's title to search and open another chat with this agent. What you share, and what you allowed, stays.
+- Press the agent's name to choose another one. That starts a new chat, and you choose again what it can see.
+- Press the model beside Send to use another one in this chat only. You see it if you may choose models for that agent.
+
+These wait while the agent is working.
 
 An agent can also ask, in a normal chat of the desktop app, to see a window. Nothing opens until you press **Choose window**.
 
@@ -24,7 +35,7 @@ Press <kbd>Esc</kbd> or the × to end companion mode. While the agent works, the
 
 ## What the agent can see
 
-Nothing, until you share it. Choose one window, several, or the entire screen, and stop sharing any of them at any time. Shared windows are outlined and the tray icon shows a green dot.
+Nothing, until you share it. Press what is shared, at the bottom left of the island, to change it at any time. Shared windows are outlined and the tray icon shows a green dot.
 
 The agent reads the text and controls of a window, and can take a picture of it. The entire screen includes notifications and anything you open later. Passwords are never read.
 

@@ -4,17 +4,21 @@ import { expect, userEvent, within } from "storybook/test";
 import { AgentReply } from "../AgentReply/AgentReply";
 import { Button } from "../Button/Button";
 import { Composer } from "../Composer/Composer";
+import { ConversationRow } from "../ConversationRow/ConversationRow";
 import { Menu } from "../Menu/Menu";
 import { MenuItem } from "../MenuItem/MenuItem";
+import { Picker } from "../Picker/Picker";
 import {
   Island,
   IslandActivity,
   IslandAsk,
   IslandHead,
-  IslandStop,
+  IslandList,
+  IslandModel,
+  IslandRule,
+  IslandSaid,
   IslandTool,
-  SharedItem,
-  SharedItems,
+  SharedTool,
   ShareChoice,
   ShareChoices,
   ShareScreenChoice,
@@ -34,10 +38,31 @@ type Story = StoryObj<typeof meta>;
 
 const noop = () => {};
 const linus = { agentId: "linus", name: "linus" };
+const fresh = <IslandTool icon="plus" label="New chat" />;
+const chat = <IslandTool icon="external" label="Open in chat" />;
 const close = <IslandTool icon="close" label="End companion mode (Esc)" />;
+const back = <IslandTool icon="close" label="Back (Esc)" />;
 const hide = <IslandTool icon="close" label="Hide. linus keeps working" />;
 
-function Box({ busy, talk = true, where }: { busy?: boolean; talk?: boolean; where?: string }) {
+function Head({ busy, open }: { busy?: boolean; open?: "agents" | "conversations" | "models" }) {
+  return (
+    <IslandHead
+      agent={linus}
+      live={busy}
+      about="Freezing the header row"
+      onPick={busy ? undefined : noop}
+      picking={open === "agents"}
+      onAbout={busy ? undefined : noop}
+      aboutOpen={open === "conversations"}
+    >
+      {!busy && fresh}
+      {chat}
+      {busy ? hide : open ? back : close}
+    </IslandHead>
+  );
+}
+
+function Box({ busy, shared = "Budget.xlsx", more, screen, model = "claude-sonnet-5.6", unavailable }: { busy?: boolean; shared?: string; more?: number; screen?: boolean; model?: string; unavailable?: boolean }) {
   const [value, setValue] = useState("");
   return (
     <Composer
@@ -48,47 +73,88 @@ function Box({ busy, talk = true, where }: { busy?: boolean; talk?: boolean; whe
       onSend={noop}
       onStop={noop}
       busy={busy}
-      onTalk={talk ? noop : undefined}
+      onTalk={noop}
       skills={[{ name: "tidy", description: "Put a sheet in order" }]}
       context={{ used: 38000, window: 200000 }}
-      beforeTools={<IslandTool icon="app-window" label="Share a window" />}
-      beforeSend={where && <span className="mr-8 type-mono-xs text-faint">{where}</span>}
+      beforeTools={<SharedTool name={shared} more={more} screen={screen} onClick={noop} />}
+      beforeSend={<IslandModel name={model} unavailable={unavailable} disabled={busy} onClick={noop} />}
     />
   );
 }
 
-/** Summoned: who, about what, what it can see, and the message box. */
+/** Ready to ask: the agent and the conversation above, what it can see and its model below. */
 export const Ready: Story = {
   render: () => (
+    <div className="flex flex-col gap-24">
+      <Island>
+        <Head />
+        <Box more={1} />
+      </Island>
+      <Island>
+        <IslandHead agent={linus} about="A conversation with a title far too long to fit beside the name of the agent and the buttons" onPick={noop} onAbout={noop}>
+          {fresh}
+          {chat}
+          {close}
+        </IslandHead>
+        <Box shared="A window with a very long name.docx" more={3} model="a-model-with-a-name-that-does-not-fit-here" />
+      </Island>
+      <Island>
+        <Head />
+        <Box shared="Entire screen" screen model="qwen3-vl:8b" unavailable />
+      </Island>
+    </div>
+  ),
+};
+
+/** Another agent starts a new chat. Lists take the message box's place, since the window is only as large as the island. */
+export const Picking: Story = {
+  render: () => (
     <Island>
-      <IslandHead agent={linus} about="Freezing the header row" onPick={noop}>
-        {close}
-      </IslandHead>
-      <SharedItems>
-        <SharedItem name="Budget.xlsx" onStop={noop} />
-        <SharedItem name="A window with a very long name that does not fit beside the others in one line.docx" onStop={noop} />
-      </SharedItems>
-      <Box where="work.example.com" />
+      <Head open="agents" />
+      <Menu aria-label="Agents">
+        <MenuItem role="menuitemradio" selected label="linus" />
+        <MenuItem role="menuitemradio" label="edi" />
+        <p className="px-8 pt-4 pb-2 type-small text-faint">Another agent starts a new chat, and you choose again what it can see</p>
+      </Menu>
     </Island>
   ),
 };
 
-/** Another agent starts a new chat. The menu takes up room, since the window is only as large as the island. */
-export const Picking: Story = {
-  render: () => (
+const TITLES = ["Freezing the header row", "Why the total is off", "Monthly budget template", "Sorting mail from the bank", "Renaming photos by date", "Invoice for Rina", "Notes from Friday", "A reply to the landlord"];
+
+function Switching() {
+  const [query, setQuery] = useState("");
+  const items = TITLES.filter((t) => t.toLowerCase().includes(query.toLowerCase()));
+  const part = (label: string, from: number, to: number) => ({ label, items: items.filter((t) => TITLES.indexOf(t) >= from && TITLES.indexOf(t) < to) });
+  return (
     <Island>
-      <IslandHead agent={linus} about="New chat" onPick={noop} picking>
-        {close}
-      </IslandHead>
-      <Menu aria-label="Agents">
-        <MenuItem role="menuitemradio" selected label="linus" />
-        <MenuItem role="menuitemradio" label="edi" />
-        <p className="px-8 pt-4 pb-2 type-small text-faint">Another agent starts a new chat</p>
-      </Menu>
-      <SharedItems />
-      <Box />
+      <Head open="conversations" />
+      <IslandList>
+        <Picker<string>
+          fill
+          label="Conversations"
+          itemHeight={52}
+          search={{ placeholder: "Search conversations with linus", value: query, onChange: setQuery, total: TITLES.length }}
+          sections={[part("Today", 0, 2), part("Yesterday", 2, 4), part("Older", 4, 9)]}
+          getKey={(t) => t}
+          renderItem={(t, { query: q }) => <ConversationRow kind="webui" title={t} query={q} place="WebUI" time="14:02" selected={t === TITLES[0]} />}
+          onSelect={noop}
+          empty="No conversation matched. Try another word."
+        />
+      </IslandList>
     </Island>
-  ),
+  );
+}
+
+/** The conversation's title opens the agent's chats. The models open in the same place. */
+export const Conversations: Story = {
+  render: () => <Switching />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.type(c.getByRole("combobox"), "zzz");
+    await expect(c.getByText(/no conversation matched/i)).toBeVisible();
+    await userEvent.clear(c.getByRole("combobox"));
+  },
 };
 
 function Choosing() {
@@ -108,16 +174,15 @@ function Choosing() {
       <ShareScreenChoice chosen={chosen.includes("screen")} onChosenChange={toggle("screen")} />
       <div className="flex items-center gap-8">
         <Button variant="primary" disabled={!chosen.length}>
-          Share
+          {chosen[0] === "screen" ? "Share entire screen" : !chosen.length ? "Choose what to share" : chosen.length === 1 ? `Share ${chosen[0]}` : `Share ${chosen.length} windows`}
         </Button>
-        <Button variant="ghost">Cancel</Button>
-        <span className="ml-auto type-small text-faint">Minimised windows and Vizier aren't listed</span>
+        <span className="ml-auto type-small text-faint">Open windows only. Vizier isn't listed.</span>
       </div>
     </Island>
   );
 }
 
-/** Nothing is seen before it is chosen here. The entire screen replaces single windows. */
+/** Where the island opens: there is no message box before something is shared. The entire screen replaces single windows. */
 export const Choose: Story = {
   render: () => <Choosing />,
   play: async ({ canvasElement }) => {
@@ -127,30 +192,19 @@ export const Choose: Story = {
   },
 };
 
-const mini = (words: ReactNode, borrowed?: boolean) => (
-  <Island mini>
-    <IslandHead agent={linus} live title="" className="contents" />
-    <IslandActivity borrowed={borrowed}>{words}</IslandActivity>
-    <IslandStop onClick={noop} />
-    <IslandTool icon="chevron-down" label="Open the reply" />
-    {hide}
-  </Island>
-);
-
-/** Working: one line with Stop. The chevron opens it to add something. */
+/** Working: what it does, with Stop in Send's place. The rest of the first line waits. */
 export const Working: Story = {
   render: () => (
     <div className="flex flex-col gap-24">
-      {mini("Reading Budget.xlsx")}
-      {mini("Using your mouse. Move it to take over", true)}
-      <Island>
-        <IslandHead agent={linus} live>
-          <IslandTool icon="chevron-down" label="Collapse to one line" className="rotate-180" />
-          {hide}
-        </IslandHead>
-        <IslandActivity>Typing into Total</IslandActivity>
-        <Box busy />
-      </Island>
+      {[false, true].map((borrowed) => (
+        <Island key={String(borrowed)}>
+          <Head busy />
+          <IslandSaid>How do I keep the header row in view?</IslandSaid>
+          <IslandActivity borrowed={borrowed}>{borrowed ? "Using your mouse and keyboard. Move the mouse or press a key to take over." : "Reading Budget.xlsx"}</IslandActivity>
+          <IslandRule />
+          <Box busy />
+        </Island>
+      ))}
     </div>
   ),
 };
@@ -159,16 +213,15 @@ export const Working: Story = {
 export const Replied: Story = {
   render: () => (
     <Island>
-      <IslandHead agent={linus}>{close}</IslandHead>
+      <Head />
+      <IslandSaid>How do I keep the header row in view?</IslandSaid>
       <AgentReply>
         Open <b>View</b>, then <b>Freeze top row</b>. I've marked where to start.
       </AgentReply>
-      <div className="flex gap-8">
+      <div>
         <Button size="sm">Do it for me</Button>
-        <Button size="sm" variant="ghost">
-          Open in chat
-        </Button>
       </div>
+      <IslandRule />
       <Box />
     </Island>
   ),

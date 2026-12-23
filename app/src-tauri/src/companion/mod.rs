@@ -155,10 +155,11 @@ impl Companion {
         held(&self.session).as_ref().is_some_and(|s| !s.shared.is_empty())
     }
 
-    /// Opens a session on this conversation. An open one on it is kept; another one ends.
+    /// Opens a session on this conversation. An open one on it is kept. Another conversation with
+    /// the same agent takes over what is shared and allowed; anything else ends the open one.
     pub fn open(self: &Arc<Self>, key: Key, account: String, agent_name: String, allowed: Allowed) {
         let same = held(&self.session).as_ref().is_some_and(|s| s.key == key && s.account == account);
-        if !same {
+        if !same && !self.move_to(&key, &account) {
             self.close();
             *held(&self.session) = Some(Session::new(key, account));
         }
@@ -167,6 +168,18 @@ impl Companion {
         if !same {
             self.tend();
         }
+    }
+
+    /// Whether the open session went on in this conversation.
+    fn move_to(&self, key: &Key, account: &str) -> bool {
+        let goes_on = |s: &Session| s.key.agent_id == key.agent_id && s.account == account;
+        if !held(&self.session).as_ref().is_some_and(goes_on) {
+            return false;
+        }
+        // What the conversation being left still does here ends first.
+        let _ = self.with(Session::halt);
+        drop(self.acting());
+        self.with(|s| goes_on(s) && { s.move_to(key.clone()); true }).unwrap_or(false)
     }
 
     /// Ends the session and everything in it. Returns once nothing more can be done.

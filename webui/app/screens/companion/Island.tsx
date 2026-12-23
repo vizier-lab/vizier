@@ -234,6 +234,7 @@ function Opened({ companion, serverName }: { companion: DesktopCompanion; server
             agents={able}
             serverName={serverName}
             onAgent={(agentId) => void begin(agentId, nanoid(10))}
+            onTopic={(topicId = nanoid(10)) => void begin(conversation.agentId, topicId)}
         />
     )
 }
