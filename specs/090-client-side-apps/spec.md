@@ -211,5 +211,5 @@ Reply pages and apps built from the built-in elements look like the newer Vizier
 - A driver shared by other people could, through its instructions, read an app's data while the person chats in that app. This is accepted: it is the same trust as using that agent in chat.
 - The element redesign was approved on 2026-12-23. It is independent of where apps live and can be delivered on its own.
 - The screens stay as approved for spec 072, minus those for schedules, functions and requirements. Any other visible change is mocked up first, per `DESIGN.md`.
-- Removing app entries from the published API counts as compatible because no server edition ever served them. Planning must check this against the API lock and the older desktop releases, keeping a harmless "no apps" answer where an older client reads one.
+- App entries can be removed from the published API outright, because no release has shipped the versioned API yet. This holds only if the change merges before the next release.
 - There is no automatic move of old apps into the new form.
