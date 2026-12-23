@@ -6,6 +6,7 @@ import { Picker } from "../Picker/Picker";
 import { WorkPanel } from "../WorkPanel/WorkPanel";
 import { WorkAsked, WorkFace, WorkRow } from "../WorkRow/WorkRow";
 import { VoiceRecorder } from "../VoiceRecorder/VoiceRecorder";
+import { SigilProfilesProvider } from "../../lib/SigilProfiles";
 import { StateGrid, statePseudo } from "../../stories/StateGrid";
 import { Composer, type ComposerProps } from "./Composer";
 
@@ -243,12 +244,23 @@ export const Uploading: Story = {
   },
 };
 
-/** A new, empty conversation: a comet circles the idle composer, inviting a first message. */
-export const Inviting: Story = { args: { value: "", inviting: true } };
+const inPurple: NonNullable<Story["decorators"]> = [
+  (Story) => <SigilProfilesProvider profiles={{ archivist: { color: "purple" } }}>{Story()}</SigilProfilesProvider>,
+];
 
-/** Focused: the inviting comet gives way to a solid emerald border. */
+/** While the agent works a comet circles the box, focused or not. A plain agent's is ink. */
+export const LightWhileWorking: Story = { args: { busy: true } };
+
+/** The light, Send and an active companion button take the agent's color. */
+export const LightInAgentColor: Story = {
+  args: { agentId: "archivist", busy: true, companion: { on: true, onToggle: () => {} } },
+  decorators: inPurple,
+};
+
+/** Focused: a solid edge in the agent's color, emerald for a plain agent. */
 export const Focused: Story = {
-  args: { value: "", inviting: true },
+  args: { agentId: "archivist", value: "" },
+  decorators: inPurple,
   play: async ({ canvasElement }) => {
     const field = canvasElement.querySelector<HTMLTextAreaElement>("textarea");
     if (!field) throw new Error("the composer has no text field");

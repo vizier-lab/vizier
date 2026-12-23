@@ -255,7 +255,7 @@ The density is that of a desktop tool (13px controls, 42px rows), with a readabl
 A cool, nearly neutral grey ramp, with a few status colors that are used only for status. Values below are light / dark.
 
 ### Primary
-- **Ink** (`ink`, #111114 / #f2f2f5): the fill of the one main action on a page, the Send button and a switch that is on. It inverts with the theme: near-black on white, near-white on black.
+- **Ink** (`ink`, #111114 / #f2f2f5): the fill of the one main action on a page, the Send button of a plain agent and a switch that is on. It inverts with the theme: near-black on white, near-white on black.
 
 ### Secondary
 - **Steward Emerald** (`live`, #059669 / #10b981): something is alive, running or being typed into. Live dots, the running glyph, the text caret of a streaming reply, the edge of a focused field. Words in it use `live-text` (#046c4e / #10b981).
@@ -274,7 +274,7 @@ A cool, nearly neutral grey ramp, with a few status colors that are used only fo
 - **Border** (`border`, #e4e4e7 / #242428): rules between sections and the edge of the page panel. **Border strong** (#d4d4d8 / #303036) edges a control, and **border hover** (#a1a1aa / #45454d) its hover.
 - **Text** (#111114 / #ededef) for names and prose, **soft** (#3f3f46 / #d6d6dc) for field labels, **muted** (#5b5b66 / #a0a0aa) for a detail beside a name, **faint** (#6e6e78 / #8b8b96) for facts, helper text and counts.
 
-Charts, code, the memory map and agent faces have tokens of their own (`chart-*`, `code-*`, `graph-*`, `agent-*`). An agent's face and name may carry the color its owner chose; nothing else on the page picks that color up.
+Charts, code, the memory map and agent faces have tokens of their own (`chart-*`, `code-*`, `graph-*`, `agent-*`). An agent's face and name may carry the color its owner chose; in that agent's composer so do Send, the edge and caret of the focused field, an active companion button and the light that circles the box while the agent works. Nothing else on the page picks that color up, and a plain agent keeps ink and emerald.
 
 ### Named Rules
 **The Color Means State Rule.** Green, amber and red say that something is alive, waiting or wrong. A healthy fact stays faint. Never use them to decorate, to group or to make a page livelier.
@@ -389,7 +389,7 @@ Rows are 42px high with no lines between them, and the hover fill shows their ex
 
 ### Inputs / Fields
 - **Style:** 40px high, 8px corners, a strong border on the ground color. The label is above (13px, 500, soft) and one line of help below (12.5px, faint).
-- **Focus:** the border turns emerald. Text fields have no ring.
+- **Focus:** the border turns emerald, or the agent's color in its composer. Text fields have no ring.
 - **Error / Disabled:** an ember border, with the help line saying what is wrong in ember. Read-only and disabled fields sit on the surface color.
 - **Search:** 34px high on the surface color, with a count at its right end.
 - **Switch or save:** a switch applies at once. Anything typed waits for Save, except on a form where switches are part of what is being saved, such as a role.

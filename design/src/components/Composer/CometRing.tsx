@@ -1,3 +1,6 @@
+import { motion } from "motion/react";
+import { scrimMotion } from "../../lib/Motion";
+
 /** One lap, matching `--animate-comet-run`. */
 const LAP_SECONDS = 5;
 
@@ -8,8 +11,9 @@ const LAP_SECONDS = 5;
 const HEAD = 2;
 const TAIL = 40;
 const FRONT = 4;
-const TAIL_STEPS = 96;
-const FRONT_STEPS = 16;
+// Each step is an animated dash drawn on the main thread, which typing and a streaming reply share.
+const TAIL_STEPS = 32;
+const FRONT_STEPS = 6;
 
 const tailBrightness = (d: number) => (d <= HEAD ? 1 : Math.pow(1 - (d - HEAD) / (TAIL - HEAD), 2.2));
 const frontBrightness = (d: number) => Math.pow(1 - d / FRONT, 1.5);
@@ -32,15 +36,14 @@ const BEHIND = nested(steps(HEAD, TAIL, TAIL_STEPS), tailBrightness);
 const AHEAD = nested(steps(FRONT / FRONT_STEPS, FRONT, FRONT_STEPS), frontBrightness);
 
 /**
- * A comet circling the composer's border, inviting a first message; the box hides it on
- * focus. Dashes along the border's own outline keep one speed and one length all the way round,
+ * A comet circling the composer's border while the agent works. Dashes along the border's own outline keep one speed and one length all the way round,
  * where a turning gradient whips round the ends of a long, low box. The stroke is centred on the
  * border box's edge and the svg is clipped to the box's rounded outline, cutting away its outer half
  * on the corners as on the sides, so it lies exactly over the 1px border and
- * its fading tail shades the border's grey into the text colour: near black in light, near white in
- * dark, so the 1px line reads on either ground and the interface stays monochrome.
+ * its fading tail shades the border's grey into the agent's color, or into the text colour for a
+ * plain agent.
  */
-export function CometRing({ className }: { className?: string }) {
+export function CometRing() {
   const dash = (length: number, opacity: number, behind: boolean) => (
     <rect
       key={`${behind ? "b" : "a"}${length}`}
@@ -50,7 +53,7 @@ export function CometRing({ className }: { className?: string }) {
       rx={12}
       pathLength={100}
       fill="none"
-      className="animate-comet-run stroke-fg motion-reduce:animate-none"
+      className="animate-comet-run stroke-(--composer-light) motion-reduce:animate-none"
       strokeWidth={2}
       strokeDasharray={`${length} ${100 - length}`}
       strokeOpacity={opacity}
@@ -62,9 +65,9 @@ export function CometRing({ className }: { className?: string }) {
     />
   );
   return (
-    <svg aria-hidden className={`pointer-events-none absolute -top-px -left-px h-[calc(100%+2px)] w-[calc(100%+2px)] [clip-path:inset(0_round_var(--vz-radius-xl))] ${className ?? ""}`}>
+    <motion.svg {...scrimMotion} aria-hidden className="pointer-events-none absolute -top-px -left-px h-[calc(100%+2px)] w-[calc(100%+2px)] [clip-path:inset(0_round_var(--vz-radius-xl))]">
       {BEHIND.map(({ length, opacity }) => dash(length, opacity, true))}
       {AHEAD.map(({ length, opacity }) => dash(length, opacity, false))}
-    </svg>
+    </motion.svg>
   );
 }

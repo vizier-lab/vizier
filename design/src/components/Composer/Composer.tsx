@@ -1,6 +1,9 @@
-import { useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
+import { dotColor, mixHex, themeEnds } from "../../lib/agentFace";
 import { cx } from "../../lib/cx";
+import { useAgentColors } from "../../lib/useSchemeColors";
+import { useAgentNameColor } from "../AgentName/AgentName";
 import { ContextRing } from "../ContextRing/ContextRing";
 import { CometRing } from "./CometRing";
 import { DotLoader } from "../DotLoader/DotLoader";
@@ -58,6 +61,8 @@ export type ComposerOpened = {
 };
 
 export type ComposerProps = {
+  /** Whose color Send, the light, the focused edge and an active companion button take. A plain agent, or none, keeps ink and emerald. */
+  agentId?: string;
   agentName: string;
   value: string;
   onValueChange: (value: string) => void;
@@ -124,18 +129,17 @@ export type ComposerProps = {
    * as large as its content has no room above.
    */
   bare?: boolean;
-  /** Invites a first message: while idle, a comet circles the border (a new, empty conversation). */
-  inviting?: boolean;
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
 
 /**
  * Where a person writes: one row until there is more to write, then the text on top and the tools
  * under it. The plus holds what can be added, running work is a count that opens inside the box,
- * and Send is square. "/" opens the skill menu. When `inviting`, a comet circles its border at
- * rest. Text entry focuses solid emerald. Enter sends, Shift+Enter breaks the line; while busy,
+ * and Send is square. "/" opens the skill menu. Text entry focuses a solid edge in the agent's color;
+ * while the agent works, a comet circles the border instead. Enter sends, Shift+Enter breaks the line; while busy,
  * Ctrl/Cmd+Enter queues.
  */
 export function Composer({
+  agentId = "",
   agentName,
   value,
   onValueChange,
@@ -165,11 +169,12 @@ export function Composer({
   suggest = null,
   placeholder,
   context,
-  inviting,
   className,
+  style,
   ...rest
 }: ComposerProps) {
   const id = useId();
+  const accent = useAccent(agentId);
   const [active, setActive] = useState(0);
   const disabled = !!disabledReason;
   const slash = /^\/(\S*)$/.exec(value);
@@ -255,14 +260,16 @@ export function Composer({
   // A thumb's size on a phone; the island's window is narrow, but it is not a phone.
   const touch = !bare && "max-lg:size-44";
   // Stands a little apart from the tools, so a press meant for them does not send.
-  const sendButton = cx("flex size-34 shrink-0 items-center justify-center rounded-md bg-ink text-ground", !bare && "ml-6", touch);
+  const sendButton = cx("flex size-34 shrink-0 items-center justify-center rounded-md bg-(--composer-fill) text-(--composer-on-fill)", !bare && "ml-6", touch);
+  const sendHover = "enabled:hover:bg-(--composer-fill-hover) enabled:active:bg-(--composer-fill-pressed)";
+  const working = !!busy && !disabled;
   const said = placeholder ?? (busy && !bare ? "Add to this reply" : `Message ${agentName}${skills.length > 0 && !phone ? ", or / for skills" : ""}`);
 
   // Inset, on the composer's top edge; or under a composer without a box.
   const menuPlace = bare ? "mt-8" : "absolute inset-x-24 bottom-full z-20 max-lg:inset-x-12";
 
   return (
-    <div className={className} {...rest}>
+    <div className={className} style={{ ...accent, ...style }} {...rest}>
       <div ref={menuRoot} className={cx("relative", bare && "flex flex-col-reverse")}>
         {/* Presence, so a menu is seen folding back into the composer as it closes. */}
         <Presence>
@@ -296,14 +303,13 @@ export function Composer({
           data-composer-box
           className={cx(
             "group/composer relative flex flex-col",
-            bare ? "gap-10" : "@container rounded-xl border border-transparent surface-lifted shadow-lift",
-            !bare && !disabled && "has-[textarea:focus]:border-live",
+            bare ? "gap-10" : "@container rounded-xl border surface-lifted shadow-lift",
+            // The comet runs over a plain edge: on one of its own color it would not be seen.
+            !bare && (working ? "border-border-strong" : "border-transparent"),
+            !bare && !working && !disabled && "has-[textarea:focus]:border-(--composer-edge)",
           )}
         >
-          {/* Hidden on focus, and paused too: its dashes animate on the main thread, which typing shares. */}
-          {inviting && !disabled && (
-            <CometRing className="transition-opacity duration-(--vz-duration-slow) group-focus-within/composer:opacity-0 group-focus-within/composer:[&_rect]:[animation-play-state:paused]" />
-          )}
+          {!bare && <Presence>{working && <CometRing key="comet" />}</Presence>}
           {!bare && !phone && <Presence>{opened && <ComposerPanel key="opened">{opened.content}</ComposerPanel>}</Presence>}
           {call && <div className={cx(!bare && "px-14 pt-12")}>{call}</div>}
           {attachments && <div className={cx("flex flex-wrap gap-6", !bare && "px-10 pt-10")}>{attachments}</div>}
@@ -335,7 +341,7 @@ export function Composer({
                 suggestOpen ? (suggestCount ? `${listId}-${suggestIndex}` : undefined) : menuOpen && matches.length ? `${listId}-${active}` : undefined
               }
               className={cx(
-                "field-sizing-content max-h-240 min-w-0 resize-none bg-transparent type-body text-fg caret-live outline-none placeholder:text-faint disabled:cursor-not-allowed",
+                "field-sizing-content max-h-240 min-w-0 resize-none bg-transparent type-body text-fg caret-(--composer-edge) outline-none placeholder:text-faint disabled:cursor-not-allowed",
                 tall ? "order-first min-h-24 basis-full" : "flex-1 px-4",
                 !bare && "max-lg:type-touch-field",
                 !bare && tall && "px-8 pt-8",
@@ -418,7 +424,7 @@ export function Composer({
                   onClick={companion.onToggle}
                   className={cx(
                     "flex size-34 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-raised",
-                    companion.on ? "text-live" : "text-muted hover:text-fg",
+                    companion.on ? "text-(--composer-edge)" : "text-muted hover:text-fg",
                     touch,
                   )}
                 >
@@ -441,9 +447,9 @@ export function Composer({
                 type="button"
                 aria-label="Stop"
                 onClick={onStop}
-                className={cx(sendButton, "hover:bg-ink-hover active:bg-ink-pressed")}
+                className={cx(sendButton, sendHover)}
               >
-                <span aria-hidden className="size-10 rounded-xs bg-ground" />
+                <span aria-hidden className="size-10 rounded-xs bg-current" />
               </button>
             ) : showTalk ? (
               <Tooltip label="Live voice">
@@ -451,7 +457,7 @@ export function Composer({
                   type="button"
                   aria-label="Start live voice"
                   onClick={onTalk}
-                  className={cx(sendButton, "hover:bg-ink-hover active:bg-ink-pressed")}
+                  className={cx(sendButton, sendHover)}
                 >
                   <Icon name="audio-lines" size={16} />
                 </button>
@@ -464,7 +470,7 @@ export function Composer({
                 disabled={!canSend}
                 className={cx(
                   sendButton,
-                  "enabled:hover:bg-ink-hover enabled:active:bg-ink-pressed",
+                  sendHover,
                   // While an upload runs the button is the upload, so it stays legible.
                   uploading ? "cursor-wait" : "disabled:opacity-40",
                 )}
@@ -483,6 +489,32 @@ export function Composer({
       )}
     </div>
   );
+}
+
+/** What a plain agent's composer is drawn in. */
+const PLAIN = {
+  "--composer-fill": "var(--vz-ink)",
+  "--composer-fill-hover": "var(--vz-ink-hover)",
+  "--composer-fill-pressed": "var(--vz-ink-pressed)",
+  "--composer-on-fill": "var(--vz-ground)",
+  "--composer-edge": "var(--vz-live)",
+  "--composer-light": "var(--vz-text)",
+} as CSSProperties;
+
+/** The colors of the parts that take the agent's: Send, the focused edge and an active companion button, and the light. */
+function useAccent(agentId: string): CSSProperties {
+  const shade = useAgentNameColor(agentId);
+  const tokens = useAgentColors();
+  if (!shade || !tokens) return PLAIN;
+  const { light, dark } = themeEnds(tokens);
+  return {
+    "--composer-fill": shade,
+    "--composer-fill-hover": mixHex(shade, tokens.text, 0.12),
+    "--composer-fill-pressed": mixHex(shade, tokens.text, 0.24),
+    "--composer-on-fill": dotColor(shade, light, dark),
+    "--composer-edge": shade,
+    "--composer-light": shade,
+  } as CSSProperties;
 }
 
 /**

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { MotionGlobalConfig } from 'motion/react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../api/client', async (original) => ({ ...(await original<object>()), api: { get: () => Promise.resolve([]) } }))
 
 import { Composer } from './Composer'
+
+// Unmounting mid-animation cancels it, which happy-dom reports as an unhandled rejection.
+MotionGlobalConfig.skipAnimations = true
 
 let host: HTMLElement
 let root: Root
@@ -79,7 +83,15 @@ describe('the message box', () => {
         await press(button('Companion mode'))
         expect(onToggle).toHaveBeenCalledOnce()
         await draw({ companion: { on: true, onToggle } })
-        expect(button('End companion mode')!.className).toContain('text-live')
+        expect(button('End companion mode')!.className).toContain('text-(--composer-edge)')
+    })
+
+    it('runs the light only while the agent works', async () => {
+        const light = () => host.querySelector('[data-composer-box] rect.animate-comet-run')
+        await draw()
+        expect(light()).toBeNull()
+        await draw({ busy: true })
+        expect(light()).not.toBeNull()
     })
 
     const drag = (type: string, el: Element, file?: File) =>

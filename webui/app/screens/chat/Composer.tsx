@@ -75,8 +75,6 @@ type Props = {
     onSideChat?: (question: string) => void
     /** How full the model's context is: the ring beside Send. */
     context?: { used: number; window: number; detail?: string }
-    /** A new, empty conversation: the idle box invites a first message. */
-    inviting?: boolean
     /** No box of its own, and its host's tools and words in its row (the companion island). */
     bare?: boolean
     beforeTools?: ReactNode
@@ -111,7 +109,6 @@ export function Composer({
     onStop,
     onSideChat,
     context,
-    inviting,
     companion,
     work,
     opened,
@@ -513,7 +510,7 @@ export function Composer({
                 beforeTools={beforeTools}
                 beforeSend={beforeSend}
                 context={context}
-                inviting={inviting}
+                agentId={agentId}
                 agentName={agentName}
                 suggest={
                     dismissedAt === value

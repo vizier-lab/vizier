@@ -72,6 +72,7 @@ function Box({ busy, shared = "Budget.xlsx", more, screen, model = "claude-sonne
   return (
     <Composer
       bare
+      agentId="linus"
       agentName="linus"
       value={value}
       onValueChange={setValue}

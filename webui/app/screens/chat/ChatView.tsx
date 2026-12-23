@@ -567,8 +567,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     {chrome?.note && <div className="mb-8">{chrome.note}</div>}
                     <Composer
                         context={usage ? { used: usage.used, window: usage.window, detail: modelName } : undefined}
-                        // Only once the history is in, so an old conversation still loading does not flash it.
-                        inviting={!!meta?.loaded && state.entries.length === 0 && state.phase === 'idle'}
                         companion={companion}
                         work={running.work}
                         opened={running.opened}
