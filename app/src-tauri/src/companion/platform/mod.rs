@@ -26,7 +26,7 @@ pub mod x11;
 
 mod worker;
 
-/// Physical pixels of the whole desktop, from the top left of the main monitor.
+/// From the top left of the main monitor, over the whole desktop: real pixels on Windows and X11, points on macOS.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 pub struct Rect {
     pub x: i32,

@@ -185,7 +185,7 @@ pub async fn companion_begin(
 ) -> Result<bool, String> {
     from_island(&webview)?;
     let account = host.sessions.active_id().unwrap_or_default();
-    let Some(allowed) = Allowed::of(&*host.sessions.backend(), &agent_id).await else { return Ok(false) };
+    let Some(allowed) = Allowed::of(&*host.sessions.backend(), &agent_id).await? else { return Ok(false) };
     // The account may have been switched while its server answered.
     if host.sessions.active_id().unwrap_or_default() != account {
         return Ok(false);
@@ -270,7 +270,7 @@ pub async fn companion_stop(host: Hosted<'_>, webview: Webview) -> Result<(), St
 pub async fn companion_message(wants_control: bool, app: AppHandle, host: Hosted<'_>, webview: Webview) -> Result<Option<String>, String> {
     from_island(&webview)?;
     let Some(key) = host.companion.key() else { return Ok(None) };
-    let Some(allowed) = Allowed::of(&*host.sessions.backend(), &key.agent_id).await else {
+    let Some(allowed) = Allowed::of(&*host.sessions.backend(), &key.agent_id).await? else {
         let _ = tauri::async_runtime::spawn_blocking(move || end(&app)).await;
         return Ok(None);
     };

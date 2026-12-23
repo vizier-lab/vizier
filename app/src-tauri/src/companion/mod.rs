@@ -44,12 +44,16 @@ pub struct Allowed {
 impl Allowed {
     pub const NOTHING: Self = Self { click_and_type: false, borrow_input: false };
 
-    /// `None` when the agent has no Computer connection switched on.
-    pub async fn of(backend: &dyn Backend, agent_id: &str) -> Option<Self> {
+    /// `None` when the agent has no Computer connection switched on. An error when the account
+    /// can't be asked right now, which says nothing about the agent.
+    pub async fn of(backend: &dyn Backend, agent_id: &str) -> Result<Option<Self>, String> {
         let agent: String = url::form_urlencoded::byte_serialize(agent_id.as_bytes()).collect();
         let path = format!("/agents/{agent}/integrations?family=addon");
-        let reply = crate::ipc::api(backend, "GET", &path, None, vec![]).await.ok()?;
-        Self::among(&reply.body)
+        let reply = crate::ipc::api(backend, "GET", &path, None, vec![]).await.map_err(|e| e.message)?;
+        if reply.status >= 500 {
+            return Err("the server did not answer".into());
+        }
+        Ok(Self::among(&reply.body))
     }
 
     fn among(body: &Value) -> Option<Self> {

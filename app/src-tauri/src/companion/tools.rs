@@ -301,7 +301,7 @@ impl Companion {
         let mut blobs = vec![];
         match reading {
             Ok(reading) => {
-                let max_chars = args.max_chars.unwrap_or(outline::MAX_CHARS).clamp(200, 100_000);
+                let max_chars = args.max_chars.unwrap_or(outline::MAX_CHARS).clamp(200, outline::MAX_CHARS);
                 let out = self.with(|s| {
                     let out = outline::outline(&reading, s.next_ref, max_chars);
                     if args.within.is_none() {
@@ -388,7 +388,7 @@ impl Companion {
     }
 
     /// Asks once per session, and remembers.
-    async fn consent(self: &Arc<Self>, borrow: bool, why: &str) -> Result<(), Fail> {
+    async fn consent(self: &Arc<Self>, borrow: bool, window: &str, why: &str) -> Result<(), Fail> {
         let refused = || match borrow {
             true => Fail::new("no_borrowing", "the person does not lend their mouse and keyboard; use computer_ask_step"),
             false => Fail::new("no_control", "the person wants to do it themself; point and explain instead"),
@@ -399,7 +399,7 @@ impl Companion {
             Consent::None => {}
         }
         let kind = if borrow { QuestionKind::Borrow } else { QuestionKind::Control };
-        let answer = self.ask(kind, "", "", "", why).await?;
+        let answer = self.ask(kind, "", "", window, why).await?;
         self.with(|s| {
             let given = if answer { Consent::Allowed } else { Consent::Refused };
             if borrow { s.borrowing = given } else { s.control = given }
@@ -455,7 +455,7 @@ impl Companion {
             self.with(|s| s.note_cannot_act(&args.reference))?;
             return Err(fail(Trouble::CannotAct));
         }
-        self.consent(false, "").await?;
+        self.consent(false, "", "").await?;
         let asked = rules::before_acting(args.effect, args.action, &known.control.name);
         self.may_do(asked, args.action.word(), &known.control.name, &item.title, args.text.as_deref().unwrap_or("")).await?;
 
@@ -726,8 +726,8 @@ impl Companion {
             _ => (rules::before_acting(args.effect, Do::ScrollTo, ""), name),
         };
 
-        self.consent(false, "").await?;
-        self.consent(true, &args.why).await?;
+        self.consent(false, "", "").await?;
+        self.consent(true, &item.title, &args.why).await?;
         let word = match args.action {
             Real::Keys => "keys",
             Real::Type => "type",
