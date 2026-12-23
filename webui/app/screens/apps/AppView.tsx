@@ -17,7 +17,7 @@ import { useMobile } from '../../lib/useMobile'
 import { useApps } from '../../stores/apps'
 import { topicKey } from '../../stores/connection'
 import { toast } from '../../stores/toasts'
-import { useTurns } from '../../stores/turns'
+import { useTurns, whenClosed } from '../../stores/turns'
 import { ChatView, type ChatChrome } from '../chat/ChatView'
 import { AppChatHeader } from './AppChatHeader'
 import { AppMenu } from './AppMenu'
@@ -68,13 +68,15 @@ export function AppView({ app, topicId, onNavigate }: Props) {
         }))
         let stopped = false
         let undo: (() => void)[] = []
+        let dropTools = () => {}
         const offer = async () => {
             const declared = await desktop.appTools(app.id)
             if (stopped) return
             undo.forEach((f) => f())
+            dropTools()
+            dropTools = registerTopicClientTools(key, [...appToolRegistrations(app.id, declared), ...pageRegistrations])
             undo = [
                 registerClientCategory(declared.category),
-                registerTopicClientTools(key, [...appToolRegistrations(app.id, declared), ...pageRegistrations]),
                 setTopicNotes(key, declared.notes),
             ]
         }
@@ -90,6 +92,8 @@ export function AppView({ app, topicId, onNavigate }: Props) {
             stopped = true
             unlisten?.()
             undo.forEach((f) => f())
+            // A turn still running keeps calling the app's tools after the app is left.
+            whenClosed(driverId, topicId, dropTools)
         }
     }, [driverId, topicId, app.id, app.current_version]) // eslint-disable-line react-hooks/exhaustive-deps
 

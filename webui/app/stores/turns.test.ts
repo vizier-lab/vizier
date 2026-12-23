@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as chat from '../api/endpoints/chat'
 import type { ChatMessage } from '../api/frames'
-import { useTurns } from './turns'
+import { useTurns, whenClosed } from './turns'
 
 const connect = vi.hoisted(() => vi.fn())
+const disconnect = vi.hoisted(() => vi.fn())
 const socket = vi.hoisted(() => vi.fn((_agent: string, _topic: string, _frame: object) => true))
 
 vi.mock('../api/endpoints/chat', () => ({
@@ -18,11 +19,17 @@ vi.mock('../api/endpoints/chat', () => ({
 vi.mock('../api/endpoints/apps', () => ({ appChannel: (id: string) => `app__${id}` }))
 vi.mock('./connection', () => ({
     topicKey: (agentId: string, topicId: string) => `${agentId}/${topicId}`,
-    useConnection: { getState: () => ({ open: connect, close: () => {}, send: socket }) },
+    useConnection: { getState: () => ({ open: connect, close: disconnect, send: socket }) },
 }))
 vi.mock('./agents', () => ({ useAgents: { getState: () => ({ refreshHealth: async () => {} }) } }))
 vi.mock('./apps', () => ({ useApps: { getState: () => ({}) } }))
-vi.mock('./session', () => ({ useSession: { getState: () => ({ user: { username: 'me' } }) } }))
+const signedOut = vi.hoisted(() => ({ notify: (_state: object, _before: object) => {} }))
+vi.mock('./session', () => ({
+    useSession: {
+        getState: () => ({ user: { username: 'me' } }),
+        subscribe: (listener: (state: object, before: object) => void) => (signedOut.notify = listener),
+    },
+}))
 vi.mock('./uiVerify', () => ({ useUiVerify: { getState: () => ({ add: () => {} }) } }))
 vi.mock('../lib/clientTools', () => ({ handleClientCall: vi.fn() }))
 vi.mock('../lib/liveVoice/control', () => ({ forwardLiveVoiceFrame: () => false }))
@@ -49,17 +56,24 @@ const waiting = () => useTurns.getState().topics[`oz/${topic}`]?.queued.map((q) 
 
 const first = asked('r1', 'first', '2026-10-23T10:00:00Z')
 
+/** Leave as before a sign-out: the held connection goes too. */
+const forget = () => {
+    close()
+    signedOut.notify({ user: null }, { user: { user_id: 'me' } })
+}
+
 /** A message sent while the agent was busy, in a conversation the person then left. */
 async function sendAndLeave(text: string) {
     server(true, [first])
     await open()
     send(text)
     expect(waiting()).toEqual([text])
-    close()
+    forget()
 }
 
 beforeEach(() => {
     connect.mockClear()
+    disconnect.mockClear()
     topic = `t${++tests}`
     useTurns.setState({ topics: {}, meta: {}, prompts: {} })
 })
@@ -87,7 +101,7 @@ describe('a message waiting while its conversation is left', () => {
         await open()
         send('first')
         send('second')
-        close()
+        forget()
         server(true, [asked('r1', 'first', new Date().toISOString())])
         await open()
         expect(waiting()).toEqual(['second'])
@@ -99,7 +113,7 @@ describe('a message waiting while its conversation is left', () => {
         server(true, [earlier, first])
         await open()
         send('yes')
-        close()
+        forget()
         await open()
         expect(waiting()).toEqual(['yes'])
     })
@@ -155,5 +169,45 @@ describe('a message sent from here', () => {
         clock.mockRestore()
         const drawn = useTurns.getState().topics[`oz/${topic}`]!.entries.at(-1)!
         expect(drawn.content.Request?.timestamp).toBe((socket.mock.lastCall![2] as { timestamp: string }).timestamp)
+    })
+})
+
+describe('a conversation left while the agent is busy', () => {
+    const frames = () => connect.mock.lastCall![2].onFrame as (raw: unknown) => void
+    const reply = () =>
+        frames()({ timestamp: new Date().toISOString(), content: { message: { content: 'done' } } })
+
+    it('stays connected until the reply, then closes', async () => {
+        server(true, [first])
+        await open()
+        const undo = vi.fn()
+        close()
+        whenClosed('oz', topic, undo)
+        expect(disconnect).not.toHaveBeenCalled()
+        expect(undo).not.toHaveBeenCalled()
+        reply()
+        expect(disconnect).toHaveBeenCalledOnce()
+        expect(undo).toHaveBeenCalledOnce()
+        expect(waiting()).toBeUndefined()
+    })
+
+    it('is the same connection on the way back, and stays after the reply', async () => {
+        server(true, [first])
+        await open()
+        close()
+        await open()
+        reply()
+        expect(connect).toHaveBeenCalledOnce()
+        expect(disconnect).not.toHaveBeenCalled()
+    })
+
+    it('closes at once when nothing is running', async () => {
+        server(false, [first])
+        await open()
+        const undo = vi.fn()
+        close()
+        whenClosed('oz', topic, undo)
+        expect(disconnect).toHaveBeenCalledOnce()
+        expect(undo).toHaveBeenCalledOnce()
     })
 })

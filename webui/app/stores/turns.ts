@@ -40,6 +40,7 @@ type TurnStore = {
     loadThrough: (agentId: string, topicId: string, mark: HistoryPoint) => Promise<void>
     /** Opens a topic: history, files and detached scripts, then the socket. Safe to call again. */
     open: (agentId: string, topicId: string, channel?: string) => Promise<void>
+    /** Leaves a topic. One the agent is still working on stays connected until it is done. */
     close: (agentId: string, topicId: string) => void
     send: (
         agentId: string,
@@ -97,6 +98,21 @@ const left = new Map<string, { queued: QueuedMessage[]; held: Set<string> }>()
 
 const leftKey = (key: string, channel: string) => `${channel}/${key}`
 
+/**
+ * Conversations left while the agent was still busy, each with what to undo once it closes. The
+ * turn's client tools are tied to the socket that sent it, so that socket stays until it is done.
+ */
+const away = new Map<string, (() => void)[]>()
+
+const busy = (topic?: TopicState) => !!topic && (topic.phase !== 'idle' || topic.queued.length > 0)
+
+/** Run `undo` when a conversation left busy closes, or now if it is not being held. */
+export function whenClosed(agentId: string, topicId: string, undo: () => void) {
+    const held = away.get(topicKey(agentId, topicId))
+    if (held) held.push(undo)
+    else undo()
+}
+
 function request(
     content: VizierRequestContent,
     attachments?: object[],
@@ -142,7 +158,8 @@ export const useTurns = create<TurnStore>()((set, get) => {
                 limit: PAGE,
                 channel: channelOf(agentId, topicId),
             })
-            update(key, (s) => reduce(s, { type: 'history', entries: entries ?? [] }))
+            // It may have closed during the read.
+            if (get().topics[key]) update(key, (s) => reduce(s, { type: 'history', entries: entries ?? [] }))
         } catch {
             /* the stand-ins stay until the next read */
         }
@@ -169,6 +186,43 @@ export const useTurns = create<TurnStore>()((set, get) => {
         update(key, (s) => reduce(s, action))
         settle(agentId, topicId, before)
     }
+
+    /** Closes the socket and forgets the conversation. */
+    const drop = (agentId: string, topicId: string) => {
+        useConnection.getState().close(agentId, topicId)
+        const key = topicKey(agentId, topicId)
+        const topic = get().topics[key]
+        if (topic?.queued.length) {
+            left.set(leftKey(key, channelOf(agentId, topicId)), {
+                queued: topic.queued,
+                held: new Set(topic.entries.map((e) => e.uid)),
+            })
+        }
+        const undo = away.get(key)
+        away.delete(key)
+        channels.delete(key)
+        opening.delete(key)
+        set((cur) => {
+            const { [key]: _t, ...topics } = cur.topics
+            const { [key]: _m, ...meta } = cur.meta
+            return { topics, meta }
+        })
+        undo?.forEach((f) => f())
+    }
+
+    const dropIfDone = (agentId: string, topicId: string) => {
+        const key = topicKey(agentId, topicId)
+        if (away.has(key) && !busy(get().topics[key])) drop(agentId, topicId)
+    }
+
+    // Nothing held for one person outlives their sign-in.
+    useSession.subscribe((state, before) => {
+        if (!before.user || state.user?.user_id === before.user.user_id) return
+        for (const key of [...away.keys()]) {
+            const cut = key.indexOf('/')
+            drop(key.slice(0, cut), key.slice(cut + 1))
+        }
+    })
 
     return {
         topics: {},
@@ -198,7 +252,8 @@ export const useTurns = create<TurnStore>()((set, get) => {
             // Two channels can hold the same topic id (two apps' schedule conversations with
             // one driver): what is held for the other one is not this conversation.
             const held = channels.get(key)
-            if (held !== undefined && held !== channel) get().close(agentId, topicId)
+            if (held !== undefined && held !== channel) drop(agentId, topicId)
+            away.delete(key)
             if (get().meta[key]?.loaded) return
             const mine = Symbol()
             opening.set(key, mine)
@@ -275,41 +330,39 @@ export const useTurns = create<TurnStore>()((set, get) => {
                         return
                     }
                     dispatch(agentId, topicId, { type: 'frame', frame, now: new Date().toISOString() })
+                    // Checked once the whole frame is applied: between a waiting message being
+                    // stored and its turn starting, the topic looks idle for a moment.
+                    dropIfDone(agentId, topicId)
                 },
                 // After a drop, what happened meanwhile is read back, not replayed.
                 onOpen: (reopened) => {
                     if (!reopened) return
                     void refreshHistory(agentId, topicId)
                     topicDetail(agentId, topicId, channelOf(agentId, topicId))
-                        .then((d) => update(key, (s) => reduce(s, { type: 'busy', thinking: !!d?.is_thinking })))
+                        .then((d) => {
+                            if (!get().topics[key]) return
+                            update(key, (s) => reduce(s, { type: 'busy', thinking: !!d?.is_thinking }))
+                            // What was waiting on a server that is now idle will not be run.
+                            if (!d?.is_thinking && away.has(key)) drop(agentId, topicId)
+                        })
                         .catch(() => {})
                     topicDetachedScripts(agentId, topicId, channelOf(agentId, topicId))
-                        .then((scripts) => update(key, (s) => reduce(s, { type: 'scripts', scripts: scripts ?? [] })))
+                        .then((scripts) => get().topics[key] && update(key, (s) => reduce(s, { type: 'scripts', scripts: scripts ?? [] })))
                         .catch(() => {})
                     topicSubagents(agentId, topicId, channelOf(agentId, topicId))
-                        .then((workers) => update(key, (s) => reduce(s, { type: 'workers', workers: workers ?? [] })))
+                        .then((workers) => get().topics[key] && update(key, (s) => reduce(s, { type: 'workers', workers: workers ?? [] })))
                         .catch(() => {})
                 },
             }, channelOf(agentId, topicId))
         },
 
         close: (agentId, topicId) => {
-            useConnection.getState().close(agentId, topicId)
             const key = topicKey(agentId, topicId)
-            const topic = get().topics[key]
-            if (topic?.queued.length) {
-                left.set(leftKey(key, channelOf(agentId, topicId)), {
-                    queued: topic.queued,
-                    held: new Set(topic.entries.map((e) => e.uid)),
-                })
+            if (get().meta[key]?.loaded && busy(get().topics[key])) {
+                if (!away.has(key)) away.set(key, [])
+                return
             }
-            channels.delete(key)
-            opening.delete(key)
-            set((cur) => {
-                const { [key]: _t, ...topics } = cur.topics
-                const { [key]: _m, ...meta } = cur.meta
-                return { topics, meta }
-            })
+            drop(agentId, topicId)
         },
 
         send: (agentId, topicId, text, attachments, spoken, modelOverride, queue) => {
