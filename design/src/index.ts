@@ -230,6 +230,7 @@ export * from "./components/Tab";
 export * from "./components/Table";
 export * from "./components/TableHeader";
 export * from "./components/TableRow";
+export * from "./components/TestingControl";
 export * from "./components/TextField";
 export * from "./components/TextLink";
 export * from "./components/Textarea";

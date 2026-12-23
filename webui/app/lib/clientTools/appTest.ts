@@ -1,7 +1,7 @@
 // The test tools of an app, which only the window can run: it holds the frame.
 
 import { transport } from '../../api/transport'
-import { closeTest, currentTest, openTest, type TestRun } from '../apps/testRun'
+import { closeTest, currentTest, openTest, unobstructed, type TestRun } from '../apps/testRun'
 
 export type TestAnswer = { result: unknown; picture?: { content: string; see: boolean } }
 
@@ -39,8 +39,9 @@ export async function runTestTool(appId: string, tool: string, args: Record<stri
             return { result: { status: 'ok', errors: run.problems, sent: run.sends } }
         case 'test_screenshot': {
             const rect = run.rect()
-            if (!rect || !transport.desktop) return unavailable('the app is not on screen')
-            const content = await transport.desktop.appTestPicture(rect)
+            const desktop = transport.desktop
+            if (!rect || !desktop) return unavailable('the app is not on screen')
+            const content = await unobstructed(appId, () => desktop.appTestPicture(rect))
             return { result: { status: 'ok' }, picture: { content, see: args.see !== false } }
         }
         default: {

@@ -82,11 +82,13 @@ type State = {
     /** The apps whose panel is on screen. */
     shown: Record<string, true>
     runs: Record<string, TestRun>
+    /** Apps being pictured, whose floating controls are hidden meanwhile. */
+    capturing: Record<string, true>
     /** Apps whose test the person stopped, until the driver opens another. */
     stopped: Record<string, true>
 }
 
-export const useTestRuns = create<State>(() => ({ shown: {}, runs: {}, stopped: {} }))
+export const useTestRuns = create<State>(() => ({ shown: {}, runs: {}, capturing: {}, stopped: {} }))
 
 const without = <T,>(map: Record<string, T>, key: string) => {
     const rest = { ...map }
@@ -106,6 +108,24 @@ export function showApp(appId: string): () => void {
     return () => {
         useTestRuns.setState((s) => ({ shown: without(s.shown, appId) }))
         void end(appId)
+    }
+}
+
+// Two frames, so the change is on screen; the timer covers a window that draws none.
+const painted = () =>
+    new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        setTimeout(resolve, 100)
+    })
+
+/** Take a picture of the app with nothing of the window's floating over it. */
+export async function unobstructed<T>(appId: string, take: () => Promise<T>): Promise<T> {
+    useTestRuns.setState((s) => ({ capturing: { ...s.capturing, [appId]: true } }))
+    try {
+        await painted()
+        return await take()
+    } finally {
+        useTestRuns.setState((s) => ({ capturing: without(s.capturing, appId) }))
     }
 }
 

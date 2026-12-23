@@ -2,7 +2,7 @@
 // chat with the agent driving it, resizable and open or hidden. On a phone the app takes the
 // screen and the chat comes up as a sheet.
 
-import { IconButton, SlideOver, SplitInsets } from '@vizier/design'
+import { IconButton, SlideOver, SplitInsets, TestingControl } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import type { AppDetail } from '../../api/endpoints/apps'
 import { CHANNEL } from '../../api/endpoints/chat'
@@ -23,6 +23,7 @@ import { AppChatHeader } from './AppChatHeader'
 import { AppMenu } from './AppMenu'
 import { ConnectionBanner } from '../shared/ConnectionBanner'
 import { AppPage } from './AppPage'
+import { stopTest, useTestRuns } from '../../lib/apps/testRun'
 import { DraftEmpty } from './DraftEmpty'
 import { NoDriver } from './NoDriver'
 import { RemoveApp } from './RemoveApp'
@@ -125,6 +126,11 @@ export function AppView({ app, topicId, onNavigate }: Props) {
             toast.error(locked ? "Couldn't lock the app" : "Couldn't unlock the app", e instanceof Error ? e.message : undefined)
         )
 
+    const test = useTestRuns((s) => s.runs[app.id])
+    // Each press mounts the page's frame again.
+    const [reloads, setReloads] = useState(0)
+    const capturing = useTestRuns((s) => s.capturing[app.id])
+
     const subline = app.draft
         ? 'draft · nothing built yet'
         : `v${app.current_version} · ${app.locked ? 'locked' : `edited ${relativeTime(app.updated_at)}`}`
@@ -140,7 +146,19 @@ export function AppView({ app, topicId, onNavigate }: Props) {
 
     const panel = (
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="absolute top-12 right-12 z-20 flex items-center gap-2 rounded-xl border border-border-strong surface-float p-4 shadow-popover">
+            <div
+                className={`absolute top-12 right-12 z-20 flex items-center gap-2 rounded-xl border border-border-strong surface-float p-4 shadow-popover${capturing ? ' invisible' : ''}`}
+            >
+                {test && (
+                    <TestingControl
+                        label={mobile ? 'Testing' : test.test.staged ? 'Testing a change' : `Testing v${test.test.version}`}
+                        title={`${driver?.name ?? 'The agent'} is testing on a copy of your data. Nothing here is saved.`}
+                        onStop={() => stopTest(app.id)}
+                    />
+                )}
+                {!app.draft && !test && (
+                    <IconButton variant="ghost" icon="refresh" aria-label="Reload app" title="Reload app" onClick={() => setReloads((n) => n + 1)} />
+                )}
                 {mobile ? (
                     <IconButton
                         variant="ghost"
@@ -180,7 +198,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                     <div className="min-w-0 flex-1">
                         <ConnectionBanner />
                     </div>
-                    <div aria-hidden className="w-80 shrink-0" />
+                    <div aria-hidden className={`shrink-0 ${test ? 'w-224' : 'w-112'}`} />
                 </div>
             )}
             <VersionHistory
@@ -193,7 +211,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
             <RenameApp app={app} open={dialog === 'rename'} onClose={closeDialog} />
             <RemoveApp app={app} open={dialog === 'remove'} onClose={closeDialog} />
             <Tables app={app} open={dialog === 'data'} onClose={closeDialog} />
-            {app.draft ? <DraftEmpty driverName={driver?.name} /> : <AppPage app={app} topicId={topicId} />}
+            {app.draft ? <DraftEmpty driverName={driver?.name} /> : <AppPage app={app} topicId={topicId} reloads={reloads} />}
         </div>
     )
 
