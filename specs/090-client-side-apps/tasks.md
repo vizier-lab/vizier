@@ -101,7 +101,7 @@ Independent of Phases 2 to 7. **Test**: a page with every element, both themes, 
 
 - [X] T056 [P] Rewrite `docs/src/configuration/apps.md` (one machine, what passes through the server, no functions or schedules, test runs)
 - [X] T057 [P] Update `docs/architecture/apps.md`, `desktop.md`, `docs/feature-map.md` and the apps line in `CLAUDE.md`
-- [ ] T058 [P] Add the leftovers to [#82](https://github.com/vizier-lab/vizier/issues/82): kept stored shapes, rail column, old app tables. **Ask before editing the issue**
+- [X] T058 [P] Add the leftovers to [#82](https://github.com/vizier-lab/vizier/issues/82): kept stored shapes, rail column, old app tables. **Ask before editing the issue**
 - [ ] T059 Run `cargo test --workspace`, `cargo clippy --workspace --all-targets` (root in WSL, `app/` on its own), `just app-test`, `just web-check`, and every row of quickstart.md
 
 ## Dependencies
