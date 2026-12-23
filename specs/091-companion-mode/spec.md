@@ -221,6 +221,7 @@ The person records a voice message or starts live voice from the island, and kee
 - "Companion mode" is the working name and may change before release.
 - How many programs accept input without the mouse or keyboard focus is not known yet; no program has been tried. Planning must begin by measuring this on all three systems, and on Linux under both kinds of desktop session (X11 and Wayland). If few do on any of them, control may be delivered after looking and pointing, which stand on their own.
 - Knowing that a step sends or deletes something depends partly on the agent's judgement. Planning must say which steps the app itself can recognise and stop.
+- The maintainer tests macOS and Linux by hand, from builds and a short checklist this feature provides. Windows is tested during development. A result on macOS or Linux counts only once the maintainer has reported it.
 - Many Linux desktops restrict seeing other windows, shortcuts from any program, and input to other programs. There, some steps may only be possible with the person's help, or not at all (FR-033).
 - Desktop builds are unsigned today ([#132](https://github.com/vizier-lab/vizier/issues/132)). On macOS this may make the system forget permissions after an update; planning must check whether signing has to come first.
 - Answers take as long as the agent's model does. Matching the speed of a live video assistant is not a goal.
