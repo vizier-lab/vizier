@@ -2,6 +2,7 @@
 
 import type { ClientCallView, Turn } from '../api/frames'
 import type { CompanionAbilities, CompanionPermission, CompanionQuestion, CompanionShared, CompanionStatus } from '../api/transport'
+import { replyText, requestAttachments, requestText } from './messages'
 import { COMPUTER_CATEGORY, REQUEST_TOOL, type RequestState } from './clientTools/computer'
 
 export type AskWords = {
@@ -109,6 +110,23 @@ export function callWords(tool: string, args: Record<string, unknown>, shared: C
         default:
             return `Working in ${where}`
     }
+}
+
+/**
+ * A turn as the island shows it: everything the person said in it, steering included, and the
+ * newest thing the agent said. Words from before the last steering are not an answer to it.
+ */
+export function turnWords(turn: Turn): { asked: { id: string; text: string }[]; answer: string | null } {
+    const asked = [turn.request, ...turn.blocks.map((b) => (b.kind === 'steer' ? b.entry : undefined))].flatMap((e) => {
+        const request = e?.content.Request
+        if (!request) return []
+        const files = 'chat' in request.content && requestAttachments(request.content, request.attachments).length > 0
+        const text = requestText(request.content).trim() || (files ? 'Attached files' : '')
+        return text ? [{ id: e.uid, text }] : []
+    })
+    const response = turn.outcome?.content.Response
+    const newest = [...turn.blocks].reverse().find((b) => b.kind !== 'trail')
+    return { asked, answer: (response && replyText(response.content)) ?? (newest?.kind === 'message' ? newest.text : null) }
 }
 
 /** The agent's request to see a window that nobody has answered, in the newest turn. */

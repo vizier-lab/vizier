@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { ClientCallView, Turn } from '../api/frames'
+import type { ChatMessage, ClientCallView, Turn } from '../api/frames'
 import type { CompanionAbilities, CompanionQuestion, CompanionStatus } from '../api/transport'
-import { askWords, callWords, closeMeans, comesBack, isInIsland, missingPermissions, openRequest, sharedAnswer, shareWords, shortModel } from './companion'
+import { askWords, callWords, closeMeans, comesBack, isInIsland, missingPermissions, openRequest, sharedAnswer, shareWords, shortModel, turnWords } from './companion'
 
 const question = (q: Partial<CompanionQuestion>): CompanionQuestion => ({ id: 1, kind: 'sends', action: 'press', on: 'Send', window: 'Mail', text: '', ...q }) as CompanionQuestion
 
@@ -115,5 +115,22 @@ describe('the model beside Send', () => {
     it('leaves out who provides it', () => {
         expect(shortModel('claude-sonnet-5.6')).toBe('claude-sonnet-5.6')
         expect(shortModel('deepseek/deepseek-flash')).toBe('deepseek-flash')
+    })
+})
+
+describe('a turn in the island', () => {
+    const said = (uid: string, chat: string) => ({ uid, content: { Request: { content: { chat } } } }) as unknown as ChatMessage
+    const steer = (uid: string, chat: string) => ({ kind: 'steer', id: uid, entry: said(uid, chat) }) as Turn['blocks'][number]
+    const message = (text: string) => ({ kind: 'message', id: text, text }) as Turn['blocks'][number]
+    const turn = (blocks: Turn['blocks']): Turn => ({ key: 'a', request: said('a', 'Freeze the header'), blocks, live: true, clientCalls: [], questions: [], pages: [] })
+
+    it('shows steering with the message it adds to', () => {
+        expect(turnWords(turn([steer('b', 'And make it bold')])).asked.map((a) => a.text)).toEqual(['Freeze the header', 'And make it bold'])
+    })
+
+    it('leaves out what the agent said before it was steered', () => {
+        const before = [message('Looking at the sheet'), steer('b', 'And make it bold')]
+        expect(turnWords(turn(before)).answer).toBeNull()
+        expect(turnWords(turn([...before, message('Making it bold')])).answer).toBe('Making it bold')
     })
 })

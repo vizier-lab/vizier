@@ -1,6 +1,6 @@
 import {
     Island,
-    IslandActivity,
+    IslandBorrowed,
     IslandHead,
     IslandModel,
     IslandRule,
@@ -19,17 +19,16 @@ import type { CompanionAbilities, CompanionStatus, DesktopCompanion } from '../.
 import type { ModelOverride, Turn, VizierAttachment } from '../../api/frames'
 import { registerTopicClientTools } from '../../lib/clientTools'
 import { computerCan, islandTools, type RequestState } from '../../lib/clientTools/computer'
-import { callWords, closeMeans, comesBack, openRequest, sharedAnswer, shortModel } from '../../lib/companion'
+import { callWords, closeMeans, comesBack, openRequest, sharedAnswer, shortModel, turnWords } from '../../lib/companion'
 import { conversationTitle, UNTITLED } from '../../lib/conversations'
 import { rewriteEntityLinks } from '../../lib/entityLinks'
 import { emptyTopic } from '../../lib/frames'
-import { replyAttachments, replySpoken, replyText, requestText } from '../../lib/messages'
+import { replyAttachments, replyError, replySpoken } from '../../lib/messages'
 import { readModelOverride, writeModelOverride } from '../../lib/modelOverride'
 import { useAgentAllows } from '../../lib/access'
-import { CHANNEL } from '../../api/endpoints/chat'
-import { useThinkingWord } from '../../lib/thinkingWords'
+import { CHANNEL, topicDetail } from '../../api/endpoints/chat'
 import { setTopicNotes } from '../../lib/topicNotes'
-import { groupHistory, latestIntent, openTurn, turnEvents } from '../../lib/trail'
+import { groupHistory, openTurn, outcomeDurationMs, turnEvents } from '../../lib/trail'
 import { useAgents } from '../../stores/agents'
 import { topicKey, useConnection } from '../../stores/connection'
 import { useSession } from '../../stores/session'
@@ -39,6 +38,7 @@ import { Composer } from '../chat/Composer'
 import { LiveCallRow } from '../chat/LiveCallRow'
 import { useModelChoices } from '../chat/modelChoices'
 import { renderQuestions } from '../chat/Questions'
+import { Trail } from '../chat/Trail'
 import { ReplyMedia } from '../chat/ReplyMedia'
 import { useLiveVoice } from '../chat/useLiveVoice'
 import { Markdown } from '../shared/Markdown'
@@ -71,7 +71,7 @@ type Props = {
     status: Extract<CompanionStatus, { open: true }>
     agent: IslandAgent
     topicId: string
-    /** The agents that can be chosen: those with the Computer connection. */
+    /** The agents that can be chosen: those with the Companion connection. */
     agents: Agent[]
     serverName?: string
     onAgent: (agentId: string) => void
@@ -139,7 +139,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
             } catch {
                 return lost()
             }
-            // The agent has no Computer connection any more, so the shell ended companion mode.
+            // The agent has no Companion connection any more, so the shell ended companion mode.
             if (note === null) return false
             setTopicNotes(key, [note])
             setCutOff(false)
@@ -265,13 +265,26 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
 
     // ── What is drawn ──────────────────────────────────────────────────────
 
-    const word = useThinkingWord(busy)
     const doing = [...(running?.clientCalls ?? [])].reverse().find((c) => c.category === 'computer' && !c.outcome)
-    const activity = status.borrowed_now
-        ? 'Using your mouse and keyboard. Move the mouse or press a key to take over.'
-        : ((running && latestIntent(turnEvents(running))) ?? (doing ? callWords(doing.tool, doing.args, status.shared) : `${word[0].toUpperCase()}${word.slice(1)}`))
+    const activity = doing && callWords(doing.tool, doing.args, status.shared)
+    // What was just asked may not be a turn yet; the agent is at work all the same.
+    const starting = busy && (!running || running !== shownTurn)
 
-    const title = conversationTitle(state.title, topicId)
+    // The conversation itself carries only a name given while it is open; an older one is read.
+    const [saved, setSaved] = useState<string | null>()
+    useEffect(() => {
+        let alive = true
+        topicDetail(agentId, topicId).then(
+            (t) => alive && setSaved(t.title ?? null),
+            // A new conversation is not stored until something is said in it.
+            () => alive && setSaved(null)
+        )
+        return () => {
+            alive = false
+        }
+    }, [agentId, topicId])
+    const title = conversationTitle(state.title || saved, topicId)
+    const about = title !== UNTITLED || state.entries.length ? title : loaded && saved !== undefined ? 'New chat' : undefined
     const first = status.shared[0]
     const closeTool =
         view && !mustChoose ? (
@@ -305,7 +318,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                 agent={agent}
                 live={busy}
                 title={choosing ? `What can ${name} see?` : undefined}
-                about={free && !choosing ? (title === UNTITLED ? 'New chat' : title) : undefined}
+                about={free && !choosing ? about : undefined}
                 onAbout={busy ? undefined : toggle('conversations')}
                 aboutOpen={view === 'conversations'}
                 waiting={waitingFor}
@@ -353,11 +366,18 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                     {/* The last window may have closed with the work: the answer is still there to read. */}
                     {shownTurn && (talking || mustChoose) && (
                         <div onClickCapture={onLink} className={`flex flex-col gap-10 overflow-y-auto ${choosing ? 'max-h-200' : 'max-h-360'}`}>
-                            <Said turn={shownTurn} agentId={agentId} />
+                            <Said turn={shownTurn} agentId={agentId} agentName={name} live={shownTurn === running} doing={activity} />
                             {renderQuestions(shownTurn, state.refusals, (answer) => void prepare().then((ok) => ok && answerQuestions(agentId, topicId, answer)))}
                         </div>
                     )}
-                    {busy && talking && <IslandActivity borrowed={status.borrowed_now}>{onCall ? `On a call · ${activity}` : activity}</IslandActivity>}
+                    {starting && talking && <Trail trail={[]} live agentName={name} agentId={agentId} />}
+                    {talking &&
+                        state.queued.map((q) => (
+                            <IslandSaid key={q.id} waiting={q.queue ? 'Queued · runs after this turn' : 'Waiting for the agent'}>
+                                {q.text.trim() || 'Attached files'}
+                            </IslandSaid>
+                        ))}
+                    {busy && talking && status.borrowed_now && <IslandBorrowed />}
                     {shownTurn && talking && !busy && status.marks > 0 && act && (
                         <div>
                             <Button size="sm" onClick={() => void say('Do it for me.', undefined, undefined, undefined, true)}>
@@ -377,7 +397,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                                 : (state.error?.message ?? 'The message was not sent.')}
                         </p>
                     )}
-                    {shownTurn && (talking || mustChoose) && <IslandRule />}
+                    {(shownTurn || busy) && (talking || mustChoose) && <IslandRule />}
                     {choosing && (
                         <Choose
                             companion={companion}
@@ -444,18 +464,30 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     )
 }
 
-/** What the person asked in a turn, and the newest thing the agent said to it. */
-function Said({ turn, agentId }: { turn: Turn; agentId: string }) {
+/** What the person said in a turn, the work on it as one trail, and the newest thing the agent said to it. */
+function Said({ turn, agentId, agentName, live, doing }: { turn: Turn; agentId: string; agentName: string; live: boolean; doing?: string }) {
     const response = turn.outcome?.content.Response
-    const onTheWay = [...turn.blocks].reverse().find((b) => b.kind === 'message')
-    const text = (response && replyText(response.content)) ?? (onTheWay?.kind === 'message' ? onTheWay.text : null)
+    const { asked, answer } = turnWords(turn)
     const attachments = replyAttachments(response?.content, response?.attachments)
     const spoken = replySpoken(response?.content)
-    const asked = turn.request && requestText(turn.request.content.Request!.content).trim()
     return (
         <>
-            {!!asked && <IslandSaid>{asked}</IslandSaid>}
-            {!!text && !spoken && <Markdown>{rewriteEntityLinks(agentId, text)}</Markdown>}
+            {asked.map((a) => (
+                <IslandSaid key={a.id}>{a.text}</IslandSaid>
+            ))}
+            <Trail
+                // Not the turn's own key, which changes when it ends: steps opened while it ran stay open.
+                key={turn.request?.uid}
+                trail={turnEvents(turn)}
+                live={live}
+                doing={doing}
+                durationMs={outcomeDurationMs(turn.outcome)}
+                failed={!!response && !!replyError(response.content)}
+                aborted={turn.aborted}
+                agentName={agentName}
+                agentId={agentId}
+            />
+            {!!answer && !spoken && <Markdown>{rewriteEntityLinks(agentId, answer)}</Markdown>}
             {attachments.length > 0 && <ReplyMedia attachments={attachments} spoken={spoken} openTranscript={!!spoken} delivered />}
         </>
     )

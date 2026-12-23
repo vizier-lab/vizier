@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type ReactNode } from "react";
 import { expect, userEvent, within } from "storybook/test";
+import { Icon } from "../../icons/Icon";
+import { ActivityTrail } from "../ActivityTrail/ActivityTrail";
+import { AgentName } from "../AgentName/AgentName";
 import { AgentReply } from "../AgentReply/AgentReply";
 import { Button } from "../Button/Button";
 import { Composer } from "../Composer/Composer";
@@ -10,8 +13,8 @@ import { MenuItem } from "../MenuItem/MenuItem";
 import { Picker } from "../Picker/Picker";
 import {
   Island,
-  IslandActivity,
   IslandAsk,
+  IslandBorrowed,
   IslandHead,
   IslandList,
   IslandModel,
@@ -192,7 +195,20 @@ export const Choose: Story = {
   },
 };
 
-/** Working: what it does, with Stop in Send's place. The rest of the first line waits. */
+/** The chat's activity trail, as the island draws it too. */
+const work = (live: boolean) => (
+  <ActivityTrail
+    state={live ? "live" : "done"}
+    agentId={linus.agentId}
+    agentName={<AgentName agentId={linus.agentId}>{linus.name}</AgentName>}
+    title={live ? "Reading Budget.xlsx" : "worked"}
+    counts="4.5s"
+    tools={<Icon name="companion" size={13} />}
+    defaultExpanded={false}
+  />
+);
+
+/** Working: the trail says what it does, with Stop in Send's place. The rest of the first line waits. */
 export const Working: Story = {
   render: () => (
     <div className="flex flex-col gap-24">
@@ -200,12 +216,28 @@ export const Working: Story = {
         <Island key={String(borrowed)}>
           <Head busy />
           <IslandSaid>How do I keep the header row in view?</IslandSaid>
-          <IslandActivity borrowed={borrowed}>{borrowed ? "Using your mouse and keyboard. Move the mouse or press a key to take over." : "Reading Budget.xlsx"}</IslandActivity>
+          {work(true)}
+          {borrowed && <IslandBorrowed />}
           <IslandRule />
           <Box busy />
         </Island>
       ))}
     </div>
+  ),
+};
+
+/** Steered: what was said while it works joins the message it adds to; one it has not read yet waits below the work. */
+export const Steered: Story = {
+  render: () => (
+    <Island>
+      <Head busy />
+      <IslandSaid>How do I keep the header row in view?</IslandSaid>
+      <IslandSaid>Do the same on the other sheets</IslandSaid>
+      {work(true)}
+      <IslandSaid waiting="Waiting for the agent">And make it bold</IslandSaid>
+      <IslandRule />
+      <Box busy />
+    </Island>
   ),
 };
 
@@ -215,6 +247,7 @@ export const Replied: Story = {
     <Island>
       <Head />
       <IslandSaid>How do I keep the header row in view?</IslandSaid>
+      {work(false)}
       <AgentReply>
         Open <b>View</b>, then <b>Freeze top row</b>. I've marked where to start.
       </AgentReply>

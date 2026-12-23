@@ -391,6 +391,8 @@ type Props = {
     turnRunning?: boolean
     /** The agent stopped to wait for the person, so the line says so and stands still. */
     waiting?: boolean
+    /** What it is doing now, for a host that knows, until the agent gives its work words of its own. */
+    doing?: string
 }
 
 /** Glyphs shown on the line before the rest are counted. */
@@ -429,6 +431,7 @@ export function Trail({
     agentName,
     agentId,
     turnRunning,
+    doing,
 }: Props) {
     const [all, setAll] = useState(false)
     const tools = useToolContext(agentId)
@@ -444,7 +447,7 @@ export function Trail({
     const words = waiting
         ? 'is waiting for you'
         : live
-        ? intent ?? `is ${word}`
+        ? intent ?? doing ?? `is ${word}`
         : failed
           ? `failed${durationMs != null ? ` after ${duration(durationMs)}` : ''}`
           : aborted

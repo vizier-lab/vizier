@@ -130,19 +130,31 @@ export function IslandHead({ agent, live, title, waiting, about, onAbout, aboutO
   );
 }
 
-/** What the agent is doing, in words that shine while it does it. Amber when it has the person's mouse. */
-export function IslandActivity({ borrowed, className, children, ...rest }: { borrowed?: boolean } & HTMLAttributes<HTMLDivElement>) {
+/** Under the activity trail while the agent has the person's mouse and keyboard: how to take them back. */
+export function IslandBorrowed() {
   return (
-    <div role="status" className={cx("flex min-w-0 items-center gap-8", className)} {...rest}>
-      {borrowed && <span aria-hidden className="size-7 shrink-0 rounded-pill bg-retrying" />}
-      <span className={cx("min-w-0 truncate type-ui", borrowed ? "text-fg" : "text-sweep")}>{children}</span>
+    <div role="status" className="flex min-w-0 items-center gap-8">
+      <span aria-hidden className="size-7 shrink-0 rounded-pill bg-retrying" />
+      <span className="min-w-0 type-small text-fg">Using your mouse and keyboard. Move the mouse or press a key to take over.</span>
     </div>
   );
 }
 
-/** What the person said, above the answer to it. */
-export function IslandSaid({ children }: { children: ReactNode }) {
-  return <p className="line-clamp-3 max-w-[80%] shrink-0 self-end rounded-lg bg-raised px-10 py-6 type-ui-para whitespace-pre-wrap [overflow-wrap:anywhere] text-fg">{children}</p>;
+/** What the person said, above the answer to it. `waiting`: sent while the agent works and not read yet, with when it will be. */
+export function IslandSaid({ waiting, children }: { waiting?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex max-w-[80%] shrink-0 flex-col items-end gap-4 self-end">
+      {waiting && <span className="type-small text-faint">{waiting}</span>}
+      <p
+        className={cx(
+          "line-clamp-3 max-w-full rounded-lg px-10 py-6 type-ui-para whitespace-pre-wrap [overflow-wrap:anywhere]",
+          waiting ? "border border-dashed border-border-strong text-muted" : "bg-raised text-fg",
+        )}
+      >
+        {children}
+      </p>
+    </div>
+  );
 }
 
 /** Between the answer and the message box, from edge to edge. */

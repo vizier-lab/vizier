@@ -1,7 +1,7 @@
 export {
   Island,
-  IslandActivity,
   IslandAsk,
+  IslandBorrowed,
   IslandHead,
   IslandList,
   IslandModel,
