@@ -142,7 +142,7 @@ While building or fixing an app, the driver opens it, looks at it, clicks and ty
 - **FR-011**: The driver MUST be able to read the app, stage and save changes, read and change its data, use its files (including bringing a file from the conversation into the app) and set the tile's count, using app tools only.
 - **FR-012**: App tools and page tools MUST be offered only to turns the person starts in that app's chat from the desktop app that holds the app, and MUST work only on that app.
 - **FR-013**: The driver MUST be told, with each message, the app's name, version, lock state, tables and any staged change.
-- **FR-014**: The guidance for building apps MUST be available to the driver when it needs it, without being sent with every message.
+- **FR-014**: The guidance for building apps MUST be available to the driver when it needs it, without being sent with every message. Apps MUST keep the built-in page elements that reply pages have, and the guidance MUST include how to use them.
 - **FR-015**: The person MUST be able to choose any agent they may chat with as the driver. Switching starts a new conversation and keeps the app unchanged.
 - **FR-016**: An app's chat MUST be the ordinary conversation experience, and an app MUST be able to have several conversations.
 
