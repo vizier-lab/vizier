@@ -43,3 +43,5 @@ export const TwoSeries: Story = { args: { kind: "bar", data: two } };
 export const TwoSeriesLine: Story = { args: { kind: "line", data: two } };
 
 export const Pressable: Story = { args: { onPress: () => {} } };
+
+export const Quiet: Story = { args: { quiet: true } };

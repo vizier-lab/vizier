@@ -33,33 +33,37 @@ async fn nothing_saved_reads_none() {
 }
 
 #[tokio::test]
-async fn a_section_left_out_is_kept() {
+async fn an_update_replaces_it_does_not_append() {
     let storage = setup();
     let alice = user(&storage, "alice").await;
-    storage.update_rail(&alice, Some(vec![tile("shen"), tile("nancy")]), None).await.unwrap();
-    let after = storage.update_rail(&alice, None, Some(vec![tile("notes")])).await.unwrap();
-    assert_eq!(after.agents, vec![tile("shen"), tile("nancy")]);
-    assert_eq!(after.apps, vec![tile("notes")]);
+    storage.update_rail(&alice, vec![tile("a"), tile("b")]).await.unwrap();
+    let after = storage.update_rail(&alice, vec![tile("b")]).await.unwrap();
+    assert_eq!(after.agents, vec![tile("b")]);
     assert_eq!(storage.get_rail(&alice).await.unwrap(), Some(after));
 }
 
 #[tokio::test]
-async fn an_update_replaces_it_does_not_append() {
+async fn apps_saved_by_an_earlier_version_are_left_alone() {
     let storage = setup();
     let alice = user(&storage, "alice").await;
-    storage.update_rail(&alice, Some(vec![tile("a"), tile("b")]), None).await.unwrap();
-    let after = storage.update_rail(&alice, Some(vec![tile("b")]), None).await.unwrap();
-    assert_eq!(after.agents, vec![tile("b")]);
+    {
+        let conn = storage.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO rail_arrangement (user_id, body, updated_at) VALUES (?1, ?2, ?3)",
+            params![alice, r#"{"agents":[],"apps":[{"type":"tile","id":"notes"}]}"#, crate::time::stored_now()],
+        )
+        .unwrap();
+    }
+    let after = storage.update_rail(&alice, vec![tile("a")]).await.unwrap();
+    assert_eq!(after.apps, vec![tile("notes")]);
 }
 
 #[tokio::test]
 async fn an_empty_list_empties_the_section() {
     let storage = setup();
     let alice = user(&storage, "alice").await;
-    storage.update_rail(&alice, Some(vec![tile("a")]), Some(vec![tile("x")])).await.unwrap();
-    let after = storage.update_rail(&alice, Some(vec![]), None).await.unwrap();
-    assert!(after.agents.is_empty());
-    assert_eq!(after.apps, vec![tile("x")]);
+    storage.update_rail(&alice, vec![tile("a")]).await.unwrap();
+    assert!(storage.update_rail(&alice, vec![]).await.unwrap().agents.is_empty());
 }
 
 #[tokio::test]
@@ -67,7 +71,7 @@ async fn a_folder_round_trips() {
     let storage = setup();
     let alice = user(&storage, "alice").await;
     let agents = vec![tile("nancy"), folder("f_1", &["orion", "vesta"])];
-    storage.update_rail(&alice, Some(agents.clone()), None).await.unwrap();
+    storage.update_rail(&alice, agents.clone()).await.unwrap();
     assert_eq!(storage.get_rail(&alice).await.unwrap().unwrap().agents, agents);
 }
 
@@ -76,7 +80,7 @@ async fn people_have_their_own() {
     let storage = setup();
     let alice = user(&storage, "alice").await;
     let bob = user(&storage, "bob").await;
-    storage.update_rail(&alice, Some(vec![tile("a")]), None).await.unwrap();
+    storage.update_rail(&alice, vec![tile("a")]).await.unwrap();
     assert_eq!(storage.get_rail(&bob).await.unwrap(), None);
 }
 
@@ -84,7 +88,7 @@ async fn people_have_their_own() {
 async fn deleting_the_person_deletes_the_row() {
     let storage = setup();
     let alice = user(&storage, "alice").await;
-    storage.update_rail(&alice, Some(vec![tile("a")]), None).await.unwrap();
+    storage.update_rail(&alice, vec![tile("a")]).await.unwrap();
     {
         let conn = storage.conn.lock().unwrap();
         conn.execute("DELETE FROM \"user\" WHERE user_id = ?1", params![alice]).unwrap();

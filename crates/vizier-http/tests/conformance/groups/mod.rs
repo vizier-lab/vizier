@@ -8,7 +8,6 @@ use crate::common::v;
 
 mod agent_file;
 mod agents;
-mod apps;
 mod auth;
 mod cleanup;
 mod connections;
@@ -43,7 +42,6 @@ pub fn all() -> Vec<Vector> {
     ];
     all.extend(agent_file::vectors());
     all.extend(agents::vectors());
-    all.extend(apps::vectors());
     all.extend(auth::vectors());
     all.extend(cleanup::vectors());
     all.extend(connections::vectors());

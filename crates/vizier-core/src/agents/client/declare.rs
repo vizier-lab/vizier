@@ -17,7 +17,7 @@ pub const DEFAULT_TIMEOUT_SECS: u64 = 60;
 pub const MAX_TIMEOUT_SECS: u64 = 600;
 
 const MAX_NAME_BYTES: usize = 64;
-const MAX_TOOLS: usize = 32;
+const MAX_TOOLS: usize = 128;
 const MAX_CATEGORIES: usize = 16;
 const MAX_DESCRIPTION_BYTES: usize = 2048;
 const MAX_CATEGORY_DESCRIPTION_BYTES: usize = 512;
@@ -329,7 +329,7 @@ mod tests {
 
     #[test]
     fn counts_are_limited() {
-        let many: Vec<_> = (0..33).map(|i| tool(&format!("t{i}"))).collect();
+        let many: Vec<_> = (0..MAX_TOOLS + 1).map(|i| tool(&format!("t{i}"))).collect();
         assert_eq!(rule(&many, &[]), "too_many_tools");
         let spread: Vec<_> = (0..17)
             .map(|i| {

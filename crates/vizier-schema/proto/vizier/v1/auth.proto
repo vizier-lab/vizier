@@ -180,7 +180,8 @@ message UnlinkConnectionResponse {
 
 message UpdateRailRequest {
   repeated RailEntry agents = 1;
-  repeated RailEntry apps = 2;
+  reserved 2;
+  reserved "apps";
 }
 
 message UpdateRailResponse {

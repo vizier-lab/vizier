@@ -105,6 +105,8 @@ export interface DesktopAccounts {
     rememberRoute(route: string): void
     signOut(id: string): Promise<void>
     remove(id: string): Promise<void>
+    /** The apps on this computer that removing the account would delete. */
+    apps(id: string): Promise<string[]>
     rename(id: string, label: string): Promise<void>
     trustForget(id: string): Promise<void>
     certificates(): Promise<{ id: string; host: string; sha256: string }[]>
@@ -185,6 +187,17 @@ export interface DesktopBrowser {
     forgetSignins(agentId: string): Promise<{ closed: number }>
 }
 
+export type AppTools = {
+    tools: { name: string; category: string; description: string; input_schema: object }[]
+    category: { name: string; description: string }
+    notes: string[]
+}
+
+export type AppToolCall = { appId: string; agentId: string; topicId: string; tool: string; args: Record<string, unknown> }
+
+/** A tool's result, with the files it hands to the conversation. */
+export type AppToolAnswer = { result: unknown; files: { name: string; content: string }[] }
+
 export interface DesktopShell {
     browser: DesktopBrowser
     accounts: DesktopAccounts
@@ -193,6 +206,14 @@ export interface DesktopShell {
     state(): Promise<DesktopState>
     onState(fn: (s: DesktopState) => void): Promise<() => void>
     onNavigate(fn: (href: string) => void): Promise<() => void>
+    /** The tools an app's conversations declare, and what the app is now. */
+    appTools(appId: string): Promise<AppTools>
+    /** One of those tools, called by the agent of the conversation. */
+    appToolCall(call: AppToolCall): Promise<AppToolAnswer>
+    /** A base64 PNG of one rectangle of the window, for a test run's picture. */
+    appTestPicture(rect: { x: number; y: number; width: number; height: number }): Promise<string>
+    /** An app on this computer changed. */
+    onAppsChanged(fn: (change: { app_id: string; what: string }) => void): Promise<() => void>
     /** The file the app was opened with, once; `null` when there is none. */
     takeImport(): Promise<File | null>
     onWebAccess(fn: (s: { running: boolean; url?: string; error?: string }) => void): Promise<() => void>

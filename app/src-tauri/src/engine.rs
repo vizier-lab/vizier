@@ -220,11 +220,8 @@ impl Engine {
                 return;
             }
         }
-        // Apps are a desktop feature: this host turns them on for the
-        // window, and so for the web access server that serves the same runtime.
         let runtime = match VizierRuntime::start(RuntimeOptions {
             config,
-            apps: true,
             // Cleanup is set from Settings here, not from a config file.
             cleanup_source: vizier_core::cleanup::CleanupSource::Stored,
             ..Default::default()

@@ -67,17 +67,12 @@ message ListOverviewRecentResponseData {
   // The channel slug. A WebUI or app conversation is the one topic `latest_topic` of its
   // channel.
   string channel = 1;
-  // An app conversation this agent held while it drove the app, which another agent (or
-  // none) drives now: it opens as an ordinary chat with this agent.
-  optional bool former = 2;
   ConversationKind.Enum kind = 3;
   string last_activity = 4;
   // The WebUI topic to open, or a Discord or Telegram conversation's newest; empty without topics.
   string latest_topic = 5;
   // Under the title: "topic 3 of 5", or the server a Discord channel is in.
   string place = 6;
-  // An app conversation whose app was removed: it opens as an ordinary chat with its agent.
-  optional bool removed = 7;
   string title = 8;
   uint64 topics = 9;
   string agent_id = 10;
@@ -87,6 +82,8 @@ message ListOverviewRecentResponseData {
   bool working = 12;
   // The caller pinned it to the top of this agent's list. Only theirs: nobody else sees it.
   optional bool pinned = 13;
+  reserved 2, 7;
+  reserved "former", "removed";
 }
 
 message ListOverviewWaitingRequest {

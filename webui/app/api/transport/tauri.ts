@@ -24,6 +24,7 @@ import {
     type UpdateProgress,
     type TopicHandle,
     type TopicOptions,
+    type AppTools, type AppToolAnswer
 } from './common'
 
 // The runtime decides how a custom scheme is served (Chromium: `http://<scheme>.localhost`), and
@@ -110,6 +111,7 @@ const tauriAccounts: DesktopAccounts = {
     rememberRoute: (route) => void invoke('desktop_account_remember_route', { route }).catch(() => {}),
     signOut: (id) => invoke('desktop_account_sign_out', { id }),
     remove: (id) => invoke('desktop_account_remove', { id }),
+    apps: (id) => invoke<string[]>('desktop_account_apps', { id }),
     rename: (id, label) => invoke('desktop_account_rename', { id, label }),
     trustForget: (id) => invoke('desktop_account_trust_forget', { id }),
     certificates: () => invoke('desktop_account_certificates'),
@@ -223,6 +225,10 @@ export const tauriShell: DesktopShell = {
     state: () => invoke<DesktopState>('desktop_state'),
     onState: (fn) => listen<DesktopState>('desktop://state', (e) => fn(e.payload)),
     onNavigate: (fn) => listen<{ href: string }>('desktop://navigate', (e) => fn(e.payload.href)),
+    appTools: (appId) => invoke<AppTools>('app_tool_declarations', { appId }),
+    appToolCall: (call) => invoke<AppToolAnswer>('app_tool_call', call),
+    appTestPicture: (rect) => invoke<string>('app_test_picture', rect),
+    onAppsChanged: (fn) => listen<{ app_id: string; what: string }>('apps://changed', (e) => fn(e.payload)),
     async takeImport() {
         const opened = await invoke<{ name: string; bytes: string } | null>('desktop_take_import')
         if (!opened) return null

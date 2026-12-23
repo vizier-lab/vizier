@@ -18,13 +18,11 @@ import { handleClientCall } from '../lib/clientTools'
 import { playNotify } from '../lib/sound'
 import { topicKey, useConnection } from './connection'
 import { useUiVerify } from './uiVerify'
-import { useApps } from './apps'
 import { useSession } from './session'
 import { useAgents } from './agents'
 import type { PromptMark, HistoryPoint } from '../lib/prompts'
 
 const PAGE = 50
-const APP_PREFIX = appChannel('')
 
 interface Meta {
     /** No older entries to load above the oldest held. */
@@ -55,7 +53,7 @@ type TurnStore = {
     ) => void
     sendAudio: (agentId: string, topicId: string, attachment: object, modelOverride?: ModelOverride | null) => void
     /** A person's turn from a client tool's drawing (`sourceCallId`) or from an agent page (`page`, spec 063). */
-    clientEvent: (agentId: string, topicId: string, text: string, data?: unknown, sourceCallId?: string, page?: { page_id: string; version: number }) => void
+    clientEvent: (agentId: string, topicId: string, text: string, data?: unknown, sourceCallId?: string, page?: { page_id: string; version: number }, attachments?: object[]) => void
     /** Save an agent page's state: one value per page, shared by its versions. */
     savePageState: (agentId: string, topicId: string, pageId: string, state: unknown) => void
     saveClientState: (agentId: string, topicId: string, callId: string, state: unknown) => void
@@ -98,12 +96,6 @@ const opening = new Map<string, symbol>()
 const left = new Map<string, { queued: QueuedMessage[]; held: Set<string> }>()
 
 const leftKey = (key: string, channel: string) => `${channel}/${key}`
-
-/** The app a conversation belongs to, when it is an app's. */
-const appOf = (agentId: string, topicId: string) => {
-    const channel = channelOf(agentId, topicId)
-    return channel.startsWith(APP_PREFIX) ? channel.slice(APP_PREFIX.length) : null
-}
 
 function request(
     content: VizierRequestContent,
@@ -282,15 +274,6 @@ export const useTurns = create<TurnStore>()((set, get) => {
                         useUiVerify.getState().add({ ...frame, agentId, topicId, channel: channelOf(agentId, topicId) })
                         return
                     }
-                    // About the app itself, not this conversation.
-                    if (frame.kind === 'app') {
-                        useApps.getState().onEvent(frame.event)
-                        return
-                    }
-                    // An app's page has one state however many conversations it has.
-                    if (frame.kind === 'ui_page_state' && frame.pageId === appOf(agentId, topicId)) {
-                        useApps.getState().onPageState(frame.pageId, frame.state, frame.stateSeq)
-                    }
                     dispatch(agentId, topicId, { type: 'frame', frame, now: new Date().toISOString() })
                 },
                 // After a drop, what happened meanwhile is read back, not replayed.
@@ -359,9 +342,9 @@ export const useTurns = create<TurnStore>()((set, get) => {
             useConnection.getState().send(agentId, topicId, { reaction: { message_uid: uid, emoji, action } })
         },
 
-        clientEvent: (agentId, topicId, text, data, sourceCallId, page) => {
+        clientEvent: (agentId, topicId, text, data, sourceCallId, page, attachments) => {
             const content = { client_event: { text, data, source_call_id: sourceCallId, page } } as VizierRequestContent
-            const frame = request(content)
+            const frame = request(content, attachments)
             // A click inside a page the agent drew is a request like any other: queued at the
             // agent if it is busy, not dropped here.
             if (useConnection.getState().send(agentId, topicId, frame)) {

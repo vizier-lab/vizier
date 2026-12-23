@@ -7,7 +7,7 @@ use std::time::Duration;
 use vizier_core::{
     agents_client::{AgentTurn, AgentsClient},
     schema::{
-        AgentHealthStatus, AgentSummary, AppCall, AppCallOutcome, IntegrationStatus, VizierRequest, VizierSession,
+        AgentHealthStatus, AgentSummary, IntegrationStatus, VizierRequest, VizierSession,
         trigger::{CheckOutcome, MonitorCheck},
     },
     agent_file::{ExportChoice, ImportChoices, Part, SecretChoice},
@@ -334,9 +334,6 @@ impl AgentsClient for Breaks {
     }
     async fn run_check(&self, a: &str, c: MonitorCheck) -> CheckOutcome {
         self.inner.run_check(a, c).await
-    }
-    async fn app_function(&self, a: &str, c: AppCall) -> vizier_core::Result<AppCallOutcome> {
-        self.inner.app_function(a, c).await
     }
 }
 

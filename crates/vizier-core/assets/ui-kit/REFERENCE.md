@@ -44,7 +44,7 @@ Ready-made pieces drawn with the WebUI's own components. **Call `ui_describe_ele
 
 | Element | What |
 |---|---|
-| `vz-card` | a bordered panel with a title, holding any HTML |
+| `vz-card` | a titled section, holding any HTML |
 | `vz-stat` | one figure with its label and change |
 | `vz-table` | rows of data under columns |
 | `vz-chart` | bar, line, area or pie chart |

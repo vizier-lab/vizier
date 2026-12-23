@@ -19,13 +19,14 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::{
-    accounts::{AccountKind, LOCAL},
+    accounts::{Account, AccountKind, LOCAL},
     local_inbox::{Announce, LocalInbox},
     sessions::{AccountError, Keychain, Sessions},
+    apps::{self, host::AppsHost},
     browser::{self, manager::BrowserManager},
     desktop::{self, Navigator},
     engine::{CommandError, Engine, SettingsPatch},
-    ipc::{self, Inboxes, IpcError, Topics},
+    ipc::{self, AssetReply, Inboxes, IpcError, Topics},
     settings::DesktopSettings,
 };
 
@@ -38,6 +39,8 @@ struct Shell {
     nav: Arc<Navigator>,
     /// This computer's inbox, announced while a server account is active.
     local_inbox: Arc<LocalInbox>,
+    /// The apps kept on this machine.
+    apps: Arc<AppsHost>,
     /// A file opened with the app, kept until the WebUI asks for it.
     import: std::sync::Mutex<Option<std::path::PathBuf>>,
     quitting: std::sync::atomic::AtomicBool,
@@ -166,7 +169,7 @@ async fn quit(app: AppHandle) {
 // ---------------------------------------------------------------- commands: api, assets, topics
 
 #[tauri::command]
-async fn api(request: Request<'_>, shell: State<'_, Shell>) -> Result<Value, IpcError> {
+async fn api(request: Request<'_>, app: AppHandle, shell: State<'_, Shell>) -> Result<Value, IpcError> {
     let header = |name: &str| {
         request.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string)
     };
@@ -180,8 +183,55 @@ async fn api(request: Request<'_>, shell: State<'_, Shell>) -> Result<Value, Ipc
     // `invoke` labels a raw body `application/octet-stream` and the browser merges that with a
     // `content-type` we set, so the WebUI sends the real type in its own header.
     let content_type = header("x-content-type").or_else(|| header("content-type"));
-    let reply = ipc::api(&*shell.sessions.backend(), &method, &path, content_type.as_deref(), body).await?;
+    // Apps live on this machine, whichever account is active.
+    let reply = if apps::routes::is_apps_path(&path) {
+        let answer = shell.apps.api(&*shell.sessions.backend(), &method, &path, body).await?;
+        if let Some(changed) = answer.changed {
+            let _ = app.emit("apps://changed", json!({ "app_id": changed.app_id, "what": changed.what }));
+        }
+        answer.reply
+    } else {
+        ipc::api(&*shell.sessions.backend(), &method, &path, content_type.as_deref(), body).await?
+    };
     Ok(json!({ "status": reply.status, "body": reply.body }))
+}
+
+#[tauri::command]
+async fn app_tool_declarations(app_id: String, shell: State<'_, Shell>) -> Result<Value, IpcError> {
+    apps::commands::declarations(&shell.apps, &*shell.sessions.backend(), &app_id).await
+}
+
+#[tauri::command]
+async fn app_tool_call(
+    app_id: String,
+    agent_id: String,
+    topic_id: String,
+    tool: String,
+    args: Value,
+    app: AppHandle,
+    shell: State<'_, Shell>,
+) -> Result<Value, IpcError> {
+    let request = apps::commands::CallRequest {
+        app_id,
+        agent_id,
+        topic_id,
+        tool,
+        args,
+    };
+    let (result, changed) = apps::commands::call(&shell.apps, &*shell.sessions.backend(), request).await?;
+    if let Some(changed) = changed {
+        let _ = app.emit("apps://changed", json!({ "app_id": changed.app_id, "what": changed.what }));
+    }
+    Ok(result)
+}
+
+/// A picture of the app under test: one rectangle of this window, as a base64 PNG.
+#[tauri::command]
+async fn app_test_picture(x: f64, y: f64, width: f64, height: f64, app: AppHandle) -> Result<String, IpcError> {
+    let window = app.get_webview_window("main").ok_or_else(|| IpcError::other("the window is closed".to_string()))?;
+    crate::browser::page::window_picture(&window, x, y, width, height)
+        .await
+        .map_err(|e| IpcError::other(e.message))
 }
 
 #[tauri::command]
@@ -327,7 +377,32 @@ async fn desktop_account_remove(id: String, app: AppHandle, shell: State<'_, She
     if shell.sessions.active_id().as_deref() == Some(id.as_str()) {
         leave_account(&app, &shell);
     }
-    shell.sessions.remove(&id).await.map(|_| ())
+    let removed = shell.sessions.remove(&id).await?;
+    // Signing out keeps the account's apps; removing it deletes them.
+    if let Some(key) = apps_key(&removed)
+        && let Err(e) = shell.apps.forget(&key)
+    {
+        tracing::warn!("could not delete the removed account's apps: {e:#}");
+    }
+    Ok(())
+}
+
+/// Where a server account's apps are kept. This computer's stay with its workspace.
+fn apps_key(account: &Account) -> Option<String> {
+    let (base_url, user_id) = (account.base_url.as_deref()?, account.user_id.as_deref()?);
+    Some(crate::backend::remote::profile_key(base_url, user_id))
+}
+
+/// The names of the apps that removing account `id` would delete.
+#[tauri::command]
+fn desktop_account_apps(id: String, shell: State<'_, Shell>) -> Vec<String> {
+    shell
+        .sessions
+        .account(&id)
+        .as_ref()
+        .and_then(apps_key)
+        .and_then(|key| shell.apps.app_names(&key).ok())
+        .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -531,7 +606,17 @@ async fn save_file(path: String, filename: String, app: AppHandle, shell: State<
     .await
     .map_err(|e| e.to_string())?;
     match dest {
-        Some(dest) => desktop::save_file(&*shell.sessions.backend(), &path, &dest).await,
+        Some(dest) => {
+            let backend = shell.sessions.backend();
+            let (apps, key, asked, to) = (shell.apps.clone(), backend.browser_profile_key(), path.clone(), dest.clone());
+            let local = tauri::async_runtime::spawn_blocking(move || apps.download(&key, &asked, &to))
+                .await
+                .map_err(|e| e.to_string())?;
+            match local {
+                Some(saved) => saved.map_err(|e| e.to_string()),
+                None => desktop::save_file(&*backend, &path, &dest).await,
+            }
+        }
         None => Ok(()),
     }
 }
@@ -720,20 +805,28 @@ pub fn run() {
             let shell = app.state::<Shell>();
             let path = request.uri().path().to_string();
             let range = request.headers().get("range").and_then(|v| v.to_str().ok()).map(str::to_string);
-            let response =
-                match ipc::app_frame(&*shell.sessions.backend(), request.method().as_str(), &path, range.as_deref()).await {
-                    Ok(reply) => asset_response(reply.status, reply.headers, reply.body),
-                    Err(_) => asset_response(503, vec![], b"engine_not_ready".to_vec()),
-                };
-            responder.respond(response);
+            let backend = shell.sessions.backend();
+            let method = request.method().as_str();
+            let reply = if method.eq_ignore_ascii_case("GET") {
+                let (apps, key) = (shell.apps.clone(), backend.browser_profile_key());
+                let (path, range) = (path.clone(), range.clone());
+                tauri::async_runtime::spawn_blocking(move || apps.frame(&key, &path, range.as_deref()))
+                    .await
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| AssetReply { status: 404, headers: vec![], body: vec![] })
+            } else {
+                AssetReply { status: 405, headers: vec![("allow".into(), "GET".into())], body: vec![] }
+            };
+            responder.respond(asset_response(reply.status, reply.headers, reply.body));
         });
     });
 
     #[cfg(debug_assertions)]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
+        api, app_tool_declarations, app_tool_call, app_test_picture, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
         desktop_account_sign_in, desktop_account_switch, desktop_account_remember_route, desktop_account_sign_out,
-        desktop_account_remove, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
+        desktop_account_remove, desktop_account_apps, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
         desktop_local_setup, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
@@ -746,9 +839,9 @@ pub fn run() {
     ]);
     #[cfg(not(debug_assertions))]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
+        api, app_tool_declarations, app_tool_call, app_test_picture, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
         desktop_account_sign_in, desktop_account_switch, desktop_account_remember_route, desktop_account_sign_out,
-        desktop_account_remove, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
+        desktop_account_remove, desktop_account_apps, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
         desktop_local_setup, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
@@ -788,6 +881,7 @@ pub fn run() {
                 inboxes: Arc::new(Inboxes::default()),
                 nav: Arc::new(Navigator::default()),
                 local_inbox: Arc::new(LocalInbox::default()),
+                apps: Arc::new(AppsHost::new(data_dir.clone())),
                 import: Default::default(),
                 quitting: Default::default(),
             });

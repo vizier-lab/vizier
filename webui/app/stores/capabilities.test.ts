@@ -14,16 +14,16 @@ beforeEach(() => {
 
 describe('build capabilities', () => {
     it('knows what the build has once loaded', async () => {
-        vi.mocked(api.getCapabilities).mockResolvedValueOnce({ apps: true, features: ['addon/docker', 'channel/telegram'], version: '0.18.0', flavour: 'custom' })
+        vi.mocked(api.getCapabilities).mockResolvedValueOnce({ features: ['addon/docker', 'channel/telegram'], version: '0.18.0', flavour: 'custom' })
         await useCapabilities.getState().load()
-        const { apps, loaded, has } = useCapabilities.getState()
-        expect({ apps, loaded }).toEqual({ apps: true, loaded: true })
+        const { loaded, has } = useCapabilities.getState()
+        expect(loaded).toBe(true)
         expect(has('channel/telegram')).toBe(true)
         expect(has('channel/discord')).toBe(false)
     })
 
     it('counts everything as there when an older server sends no features', async () => {
-        vi.mocked(api.getCapabilities).mockResolvedValueOnce({ apps: false })
+        vi.mocked(api.getCapabilities).mockResolvedValueOnce({})
         await useCapabilities.getState().load()
         expect(useCapabilities.getState().features).toBeNull()
         expect(useCapabilities.getState().has('channel/discord')).toBe(true)
@@ -32,7 +32,7 @@ describe('build capabilities', () => {
     it('counts everything as there when the route is missing', async () => {
         vi.mocked(api.getCapabilities).mockRejectedValueOnce(new Error('404'))
         await useCapabilities.getState().load()
-        expect(useCapabilities.getState()).toMatchObject({ apps: false, features: null, loaded: true })
+        expect(useCapabilities.getState()).toMatchObject({ features: null, loaded: true })
         expect(useCapabilities.getState().has('provider/media')).toBe(true)
     })
 

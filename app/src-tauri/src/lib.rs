@@ -2,6 +2,7 @@
 //! to it. Everything but [`shell`] is plain Rust and tested without a webview.
 
 pub mod accounts;
+pub mod apps;
 pub mod backend;
 pub mod browser;
 pub mod desktop;

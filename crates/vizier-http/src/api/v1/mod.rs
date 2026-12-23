@@ -15,7 +15,6 @@ use crate::{
 };
 
 pub mod agents;
-pub mod apps;
 pub mod auth;
 pub mod catalogue;
 pub mod agent_changes;
@@ -280,8 +279,6 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
         // An app's frame: its document under a folder, and the files beside it.
         .route("/ui-frames/{ticket}/", get(agents::ui_pages::ui_frame))
         .route("/ui-frames/{ticket}/{*path}", get(agents::ui_pages::ui_frame_asset))
-        // Agent apps: real routes only where the host turned apps on.
-        .merge(apps::apps_routes(state.clone()))
         // Shared chat snapshots. Creating needs a session and is capped at 5 MiB
         // here, the innermost body limit, which beats the router-wide `disable()`; reading is
         // open to anyone, with a session only when there is one.

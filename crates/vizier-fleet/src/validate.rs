@@ -33,7 +33,6 @@ pub mod codes {
     pub const BUS_TOO_OLD: &str = "bus_too_old";
     pub const ENCRYPTION_KEY_MISSING: &str = "encryption_key_missing";
     pub const PROJECTS_UNSUPPORTED: &str = "projects_unsupported";
-    pub const APPS_UNSUPPORTED: &str = "apps_unsupported";
     pub const GRPC_ACT_AS_MISSING: &str = "grpc_act_as_missing";
     pub const GRPC_OPEN_BIND: &str = "grpc_open_bind";
     /// A role is selected whose server this binary was built without.
@@ -115,8 +114,6 @@ pub struct ValidateInput<'a> {
     pub env: EnvView,
     /// The bus kinds this build registers, for the unknown-kind message.
     pub known_bus_kinds: &'a [&'a str],
-    /// Whether this node was asked to host agent apps (a desktop-only feature).
-    pub apps_requested: bool,
     /// Whether this node runs the `bus` role, serving the vizier bus to the others.
     pub serves_bus: bool,
     /// Whether `--role` named `all` alongside the bus, which cannot work.
@@ -195,9 +192,6 @@ pub fn validate(
         ));
     }
 
-    if input.apps_requested {
-        problems.push(ConfigProblem::new(codes::APPS_UNSUPPORTED, "apps: agent apps are desktop-only"));
-    }
 
     if roles.contains(ServerRole::GatewayGrpc) && fleet.grpc.auth == GrpcAuth::None {
         let act_as = fleet.grpc.act_as.as_deref().map(str::trim).unwrap_or_default();

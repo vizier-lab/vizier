@@ -13,10 +13,6 @@ export type ConversationItem = {
     last_activity: string
     /** The WebUI or app topic to open; a Discord or Telegram conversation has none. */
     latest_topic: string
-    /** An app conversation whose app was removed: it opens in the agent's ordinary chat. */
-    removed?: boolean
-    /** An app conversation with an agent that drives the app no longer: it opens the same way. */
-    former?: boolean
     /** You pinned it to the top of this agent's list; only you see it. */
     pinned?: boolean
 }

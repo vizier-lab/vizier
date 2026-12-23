@@ -511,6 +511,10 @@ impl Sessions {
     }
 
     /// Removes the account and its session. This computer's workspace stays on disk.
+    pub fn account(&self, id: &str) -> Option<Account> {
+        lock(&self.file).get(id).cloned()
+    }
+
     pub async fn remove(&self, id: &str) -> Result<Account, AccountError> {
         self.leave_if_active(id).await?;
         let removed = {

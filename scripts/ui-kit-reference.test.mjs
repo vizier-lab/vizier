@@ -79,10 +79,10 @@ test('the app guide lists exactly the abilities of an app frame', () => {
         assert.ok(found, `runtime.ts declares ${name}`)
         return [...found[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1])
     }
-    const guide = readFileSync(join(root, 'crates/vizier-core/assets/app-kit/GUIDE.md'), 'utf8')
+    const guide = readFileSync(join(root, 'app/src-tauri/assets/app-guide.md'), 'utf8')
     const table = guide.split(/^## The page$/m)[1]?.split(/^## /m)[0] ?? ''
     const named = [...table.matchAll(/^\| `vizier\.([a-z]+)` \|/gm)].map((m) => m[1])
-    assert.deepEqual(named.sort(), [...list('PAGE_ABILITIES'), ...list('APP_ABILITIES')].sort(), 'GUIDE.md and runtime.ts differ')
+    assert.deepEqual(named.sort(), [...list('PAGE_ABILITIES'), ...list('APP_ABILITIES')].sort(), 'app-guide.md and runtime.ts differ')
 })
 
 test('the parser reads a section the way it is written', () => {

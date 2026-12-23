@@ -5,8 +5,12 @@
 import { IconButton, SlideOver, SplitInsets } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import type { AppDetail } from '../../api/endpoints/apps'
+import { CHANNEL } from '../../api/endpoints/chat'
 import { pageTools, toolDefinitions } from '../../lib/apps/pageTools'
-import { registerTopicClientTools } from '../../lib/clientTools'
+import { transport } from '../../api/transport'
+import { registerClientCategory, registerTopicClientTools } from '../../lib/clientTools'
+import { appToolRegistrations } from '../../lib/clientTools/apps'
+import { setTopicNotes } from '../../lib/topicNotes'
 import { relativeTime } from '../../lib/format'
 import { read, write } from '../../lib/remember'
 import { useMobile } from '../../lib/useMobile'
@@ -40,28 +44,52 @@ export function AppView({ app, topicId, onNavigate }: Props) {
     const mobile = useMobile()
     const update = useApps((s) => s.update)
     const driver = app.driver ?? null
-    const channel = app.conversations.channel_id
 
-    // The conversation's socket carries the app's live updates, so the app holds it open even
-    // while the chat is hidden or a phone's chat sheet is away.
+    // The app holds its conversation open even while the chat is hidden or a phone's chat sheet
+    // is away, so its tools stay offered.
     const driverId = driver?.agent_id
     useEffect(() => {
         if (!driverId) return
-        void useTurns.getState().open(driverId, topicId, channel)
+        void useTurns.getState().open(driverId, topicId, CHANNEL)
         return () => useTurns.getState().close(driverId, topicId)
-    }, [driverId, topicId, channel])
+    }, [driverId, topicId])
 
-    // The page's tools are offered on this conversation while the app is open.
+    // While the app is open its conversation is offered the app's tools and the page's own, and
+    // told what the app is now. Both are read again whenever the app changes.
     useEffect(() => {
-        if (!driverId) return
-        const tools = pageTools(app.id)
-        return registerTopicClientTools(
-            topicKey(driverId, topicId),
-            toolDefinitions(app.manifest).map((definition) => ({
-                definition,
-                handle: (args) => tools.call(definition.name, args),
-            }))
-        )
+        const desktop = transport.desktop
+        if (!driverId || !desktop) return
+        const key = topicKey(driverId, topicId)
+        const page = pageTools(app.id)
+        const pageRegistrations = toolDefinitions(app.manifest).map((definition) => ({
+            definition,
+            handle: (args: Record<string, unknown>) => page.call(definition.name, args),
+        }))
+        let stopped = false
+        let undo: (() => void)[] = []
+        const offer = async () => {
+            const declared = await desktop.appTools(app.id)
+            if (stopped) return
+            undo.forEach((f) => f())
+            undo = [
+                registerClientCategory(declared.category),
+                registerTopicClientTools(key, [...appToolRegistrations(app.id, declared), ...pageRegistrations]),
+                setTopicNotes(key, declared.notes),
+            ]
+        }
+        const failed = (e: unknown) => console.warn('app: its tools could not be offered', e)
+        void offer().catch(failed)
+        let unlisten: (() => void) | undefined
+        void desktop
+            .onAppsChanged((change) => {
+                if (change.app_id === app.id) void offer().catch(failed)
+            })
+            .then((un) => (stopped ? un() : (unlisten = un)))
+        return () => {
+            stopped = true
+            unlisten?.()
+            undo.forEach((f) => f())
+        }
     }, [driverId, topicId, app.id, app.current_version]) // eslint-disable-line react-hooks/exhaustive-deps
 
     const [width, setWidth] = useState(() => read<number>(widthKey(app.id), DEFAULT_WIDTH))
@@ -186,16 +214,14 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 key={`${app.id}:${driver.agent_id}`}
                 held
                 agentId={driver.agent_id}
-                channel={channel}
+                channel={CHANNEL}
                 topicId={topicId}
                 onNavigate={onNavigate}
                 chrome={chrome}
                 header={(held) => (
                     <AppChatHeader
                         appId={app.id}
-                        appName={app.name}
                         driver={driver}
-                        missing={app.report.gaps.length}
                         draft={app.draft}
                         topicId={topicId}
                         title={held.title}

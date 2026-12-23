@@ -14,10 +14,7 @@ import { AppDrivers } from './AppDrivers'
 
 type Props = {
     appId: string
-    appName: string
     driver: AppDriver
-    /** How many things the app needs that the driver lacks. */
-    missing: number
     draft: boolean
     topicId: string
     title: string
@@ -28,9 +25,7 @@ type Props = {
 
 export function AppChatHeader({
     appId,
-    appName,
     driver,
-    missing,
     draft,
     topicId,
     title,
@@ -101,14 +96,13 @@ export function AppChatHeader({
                             >
                                 <Sigil size="xs" agentId={driver.agent_id} image={image} />
                                 <span className="truncate type-mono-xs text-faint">{driver.name}</span>
-                                {missing > 0 && <span className="shrink-0 type-mono-xs text-retrying">missing {missing}</span>}
                                 <Icon name="chevron-down" size={12} tone="muted" />
                             </button>
                         </div>
                     </div>
                 )}
                 {choosing && (
-                    <AppDrivers appId={appId} appName={appName} anchor={driverLine} onClose={() => setChoosing(false)} />
+                    <AppDrivers appId={appId} anchor={driverLine} onClose={() => setChoosing(false)} />
                 )}
                 {open && (
                     <AppConversations

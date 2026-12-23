@@ -28,3 +28,5 @@ export const WithTitle: Story = {
 export const WithAction: Story = {
   args: { action: <Button size="sm">Set up Ollama</Button> },
 };
+
+export const Filled: Story = { args: { filled: true, title: "Nothing for Sunday yet", children: "Add a habit, or ask your agent to suggest one." } };

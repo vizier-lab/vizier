@@ -6,7 +6,7 @@
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -37,6 +37,41 @@ document.addEventListener('input',b,true);document.addEventListener('change',b,t
 
 const STATE: &str = "(()=>{const s=globalThis.__vz;return{url:''+location.href,title:(''+document.title).slice(0,300),\
 ready:document.readyState,m:s?s.m:0,x:Math.round(scrollX||0),y:Math.round(scrollY||0),w:innerWidth,h:innerHeight}})()";
+
+/// The session of the Vizier window itself, for pictures of it; a window has one observer, so
+/// it is made once.
+pub fn window_session(window: &WebviewWindow) -> Result<Arc<Cdp>, Fail> {
+    static SESSION: OnceLock<Arc<Cdp>> = OnceLock::new();
+    if let Some(cdp) = SESSION.get() {
+        return Ok(cdp.clone());
+    }
+    let wire = window.clone();
+    let cdp = Cdp::new(
+        Arc::new(move |bytes: Vec<u8>| wire.send_dev_tools_message(&bytes).map_err(|e| e.to_string())),
+        Arc::new(|| allocate_devtools_message_id().ok()),
+    );
+    let observed = cdp.clone();
+    window
+        .on_dev_tools_protocol(move |protocol| {
+            if let DevToolsProtocol::Message(raw) = protocol {
+                observed.deliver(&raw);
+            }
+        })
+        .map_err(|e| Fail::new("unsupported", format!("the window cannot be pictured: {e}")))?;
+    Ok(SESSION.get_or_init(|| cdp).clone())
+}
+
+/// A PNG of one rectangle of the window, in CSS pixels, as base64.
+pub async fn window_picture(window: &WebviewWindow, x: f64, y: f64, width: f64, height: f64) -> Result<String, Fail> {
+    let clip = json!({ "x": x, "y": y, "width": width, "height": height, "scale": 1 });
+    let answer = window_session(window)?
+        .call("Page.captureScreenshot", json!({ "format": "png", "clip": clip }), None)
+        .await?;
+    answer["data"]
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(|| Fail::new("unsupported", "no picture of the window"))
+}
 
 /// A tab's live connection: its protocol session and what its events say.
 pub struct Tab {

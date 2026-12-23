@@ -162,13 +162,10 @@ pub enum ToolCategory {
     /// Triggers: `nothing_to_report` in a trigger run; the tools that read
     /// and manage triggers elsewhere.
     Triggers,
-    /// Building and operating an agent app. Per-turn only, in the
-    /// app's own conversations and background work.
-    Apps,
 }
 
 impl ToolCategory {
-    pub const ALL: [ToolCategory; 27] = [
+    pub const ALL: [ToolCategory; 26] = [
         Self::Memory,
         Self::Scheduling,
         Self::Agents,
@@ -195,7 +192,6 @@ impl ToolCategory {
         Self::Consultations,
         Self::Sessions,
         Self::Triggers,
-        Self::Apps,
     ];
 
     pub fn name(self) -> &'static str {
@@ -226,7 +222,6 @@ impl ToolCategory {
             Self::Consultations => "consultations",
             Self::Sessions => "sessions",
             Self::Triggers => "triggers",
-            Self::Apps => "apps",
         }
     }
 
@@ -282,9 +277,6 @@ impl ToolCategory {
                 "List your own conversations and start work in one of them, so the answer lands where the person is"
             }
             Self::Triggers => "Triggers that start a run when something happens, and how a trigger run ends",
-            Self::Apps => {
-                "Build and operate the app this conversation belongs to: its page, data, functions and schedules"
-            }
         }
     }
 }
@@ -342,11 +334,7 @@ pub const RETIRED_TOOL_NAMES: &[(&str, &str)] = &[
     ("lsp_symbols", PROJECTS_REMOVED),
     ("propose_plan", PROJECTS_REMOVED),
     ("workspace_shell", PROJECTS_REMOVED),
-    ("app_edit", APP_EDIT_SPLIT),
 ];
-
-/// The hint for the one app tool that changed everything at once.
-const APP_EDIT_SPLIT: &str = "app_edit was split into app_write, app_patch, app_promote, app_remove, app_manifest, app_migrate, app_details and app_save: stage each change, then app_save makes one version (describe_tool_function(\"app_save\") has the guide).";
 
 /// Spec 064: the hint for every Workspace tool and for `delegate_agent`.
 const WORKSPACES_REMOVED: &str = "Workspaces were removed: consult another agent with consult_agent, then wait_consultations for its answer (category consultations). list_consultable_agents lists the agents you may consult.";
@@ -427,9 +415,6 @@ pub struct ToolContext {
     /// The agent's custom tools for this turn: the service while
     /// they are offered, the category snapshot, the call chain and the script router.
     pub custom: crate::custom_tools::CustomTurn,
-    /// The app this turn works on: set only in a conversation of an
-    /// app whose driver is this agent, resolved once and shared by the prompt and the app tools.
-    pub app: Option<Arc<crate::apps::AppTurnContext>>,
 }
 
 /// A chat platform's direct message, as its channel reader stamped it.
@@ -1028,7 +1013,7 @@ pub fn client_category_name(category: &str, reserved: &[String]) -> String {
 }
 
 /// The functions a script in this turn can call: the router's, then each turn source's
-/// (client, custom, app).
+/// (client, custom).
 pub async fn turn_catalogue(router: &ToolRouter, ctx: &ToolContext) -> Vec<CatalogueEntry> {
     let mut entries = router.catalogue(ctx).await;
     // First wins: a later source never takes a name an earlier one has, so a
@@ -1730,13 +1715,11 @@ impl BaseTools {
             .tool(sessions::ListSessions {
                 agent_id: agent_id.clone(),
                 storage: deps.storage.clone(),
-                apps: crate::apps::enabled(&deps),
             })
             .tool(sessions::WakeSession {
                 agent_id: agent_id.clone(),
                 storage: deps.storage.clone(),
                 transport: deps.transport.clone(),
-                apps: crate::apps::enabled(&deps),
             });
 
         user_toolset = user_toolset
@@ -1884,7 +1867,6 @@ pub(crate) mod tests_support {
             asker: Default::default(),
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
-            app: None,
             detached: false,
             parent_detached_id: None,
             custom: Default::default(),
@@ -2487,11 +2469,6 @@ mod tests {
             if category == Workspaces {
                 continue;
             }
-            // `apps` likewise has none here: its tools are per-turn contributions of an app's
-            // conversation (`apps::source::AppSource`).
-            if category == Apps {
-                continue;
-            }
             assert!(
                 EXPECTED.iter().any(|(_, c)| *c == category),
                 "{category:?} has no tool"
@@ -2630,14 +2607,14 @@ mod tests {
             .iter()
             .map(|category| category.name())
             .collect();
-        // `apps` is the last, after `triggers` and `sessions`.
-        assert_eq!(names.last(), Some(&"apps"));
-        assert_eq!(names[names.len() - 2], "triggers");
-        assert_eq!(names[names.len() - 3], "sessions");
-        assert_eq!(names[names.len() - 4], "consultations");
-        assert_eq!(names[names.len() - 5], "ui");
-        assert_eq!(names[names.len() - 6], "custom_tools");
-        assert_eq!(names.len(), 27);
+        // `triggers` is the last, after `sessions`.
+        assert_eq!(names.last(), Some(&"triggers"));
+        assert_eq!(names[names.len() - 1], "triggers");
+        assert_eq!(names[names.len() - 2], "sessions");
+        assert_eq!(names[names.len() - 3], "consultations");
+        assert_eq!(names[names.len() - 4], "ui");
+        assert_eq!(names[names.len() - 5], "custom_tools");
+        assert_eq!(names.len(), 26);
         // `coding` keeps its place before `integrations`, with no tools: projects were removed.
         assert_eq!(names[13], "coding");
         assert!(
@@ -2903,7 +2880,6 @@ mod tests {
             asker: Default::default(),
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
-            app: None,
             detached: false,
             parent_detached_id: None,
             custom: Default::default(),

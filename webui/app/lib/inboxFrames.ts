@@ -7,11 +7,6 @@ import type { ViewFilter } from './notifications'
 import { applyAllRead, applyRead, isViewing, mergePage } from './notifications'
 import { SAMPLES, setupProgress, type SetupSample } from './setupProgress'
 
-/** What the inbox says of one of the person's apps. */
-export type InboxAppEvent =
-    | { event: 'driver_changed'; app_id: string; driver: string | null }
-    | { event: 'badge_changed'; app_id: string; badge: number | null }
-
 export type InboxFrame =
     | { type: 'hello'; counts: NotificationCounts; latest_id: number; setups: SetupState[] }
     | { type: 'notification'; item: NotificationItem; counts: NotificationCounts }
@@ -19,7 +14,6 @@ export type InboxFrame =
     | { type: 'setup'; state: SetupState }
     | { type: 'setup_cleared'; agent_id: string }
     | { type: 'resync' }
-    | { type: 'app'; event: InboxAppEvent }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object'
 
@@ -51,8 +45,6 @@ export function parseFrame(data: unknown): InboxFrame | null {
             return typeof data.agent_id === 'string' ? (data as unknown as InboxFrame) : null
         case 'resync':
             return { type: 'resync' }
-        case 'app':
-            return isObject(data.event) && typeof data.event.app_id === 'string' ? (data as unknown as InboxFrame) : null
         default:
             return null
     }

@@ -142,26 +142,6 @@ pub fn app_frame_ticket(path: &str) -> Option<&str> {
 /// Chromium serves custom schemes as `http://{scheme}.localhost` on every platform.
 pub const APP_FRAME_ORIGIN: &str = "http://vizier-app.localhost";
 
-/// A GET of the `vizier-app` scheme: an app frame's document or one of its files, served from
-/// `/api/v1/ui-frames/` and nothing else, with a policy naming its folder under
-/// [`APP_FRAME_ORIGIN`].
-pub async fn app_frame(
-    backend: &dyn Backend,
-    method: &str,
-    path: &str,
-    range: Option<&str>,
-) -> Result<AssetReply, IpcError> {
-    if !method.eq_ignore_ascii_case("GET") {
-        return Ok(AssetReply { status: 405, headers: vec![("allow".into(), "GET".into())], body: vec![] });
-    }
-    let Some(ticket) = app_frame_ticket(path) else {
-        return Ok(AssetReply { status: 404, headers: vec![], body: vec![] });
-    };
-    let base = format!("{APP_FRAME_ORIGIN}/{ticket}/");
-    let uri = format!("/api/v1/ui-frames{path}");
-    backend.get(&uri, range, &[("x-vizier-frame-base", &base)], &APP_FRAME_HEADERS).await
-}
-
 /// The conversation streams a window has open, by id.
 #[derive(Default)]
 pub struct Topics {

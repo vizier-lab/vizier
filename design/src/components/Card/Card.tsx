@@ -9,18 +9,22 @@ export type CardProps = {
   headerTrailing?: ReactNode;
   /** Danger: the red-bordered Danger zone. Dashed: a hint card (see Callout). */
   tone?: "default" | "danger" | "dashed";
+  /** `section` drops the panel: a heading and its content on the page, for pages built from many. */
+  variant?: "panel" | "section";
   /** Heading level for the title. */
   level?: 2 | 3 | 4;
 } & Omit<HTMLAttributes<HTMLElement>, "title">;
 
 /** A surface panel with a heading and description; content goes in children. */
-export function Card({ title, description, headerTrailing, tone = "default", level = 2, className, children, ...rest }: CardProps) {
+export function Card({ title, description, headerTrailing, tone = "default", variant = "panel", level = 2, className, children, ...rest }: CardProps) {
   const H = `h${level}` as const;
   return (
     <section
       className={cx(
-        "flex flex-col gap-16 rounded-xl border px-24 pt-20 pb-20",
-        tone === "danger" ? "border-failed-line bg-surface" : tone === "dashed" ? "border-dashed border-border-strong" : "border-border bg-surface",
+        "flex flex-col",
+        variant === "section"
+          ? "gap-12"
+          : cx("gap-16 rounded-xl border px-24 pt-20 pb-20", tone === "danger" ? "border-failed-line bg-surface" : tone === "dashed" ? "border-dashed border-border-strong" : "border-border bg-surface"),
         className,
       )}
       {...rest}

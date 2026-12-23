@@ -10,6 +10,7 @@ import type {
     SubagentSnapshot,
     Topic,
 } from '../frames'
+import { transport } from '../transport'
 
 /** The channel every WebUI conversation lives on. */
 export const CHANNEL = 'vizier-webui'
@@ -135,6 +136,10 @@ export interface UiPage {
 
 export const getUiPage = (agentId: string, topicId: string, pageId: string, channel: string = CHANNEL) =>
     api.get<UiPage>(`${base(agentId, topicId, channel)}/pages/${encodeURIComponent(pageId)}`)
+
+/** A version's HTML source, as text. */
+export const uiPageSource = async (agentId: string, topicId: string, pageId: string, version: number, channel: string = CHANNEL) =>
+    (await transport.fetchFile(`${base(agentId, topicId, channel)}/pages/${encodeURIComponent(pageId)}/versions/${version}`)).text()
 
 /** Where to load a frame of one version from: a ten-minute ticket path with no credential. */
 export const uiFrameTicket = (agentId: string, topicId: string, pageId: string, version: number, channel: string = CHANNEL) =>

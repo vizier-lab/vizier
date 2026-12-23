@@ -55,9 +55,7 @@ export function conversationHref(agentId: string, c: ConversationItem): string {
     if (c.kind === 'app') {
         const appId = encodeURIComponent(appOf(c.channel))
         const topic = encodeURIComponent(c.latest_topic)
-        // The conversations of a removed app, or of an app this agent drives no longer,
-        // stay with the agent, in its ordinary chat.
-        return c.removed || c.former ? `/${agentId}/chat/${topic}?channel=${appChannel(appId)}` : `/apps/${appId}/${topic}`
+        return `/${agentId}/chat/${topic}?channel=${appChannel(appId)}`
     }
     const read = `/${agentId}/chat/read?channel=${encodeURIComponent(c.channel)}`
     return c.kind === 'consultation' ? `${read}&topic=${encodeURIComponent(c.latest_topic)}` : read

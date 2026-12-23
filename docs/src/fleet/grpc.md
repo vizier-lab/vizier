@@ -72,8 +72,8 @@ Each reply holds `data`, the same value REST returns under `data`.
 Proto has no `null`, and it cannot tell an empty list from an absent one. So:
 
 - a field REST leaves out, or sends as `null`, is unset;
-- an empty list is the same as no list. In `Auth/UpdateRail`, an empty `agents` or `apps` means
-  "leave that section as it is", not "save an empty order";
+- an empty list is the same as no list. In `Auth/UpdateRail`, an empty `agents` means
+  "leave it as it is", not "save an empty order";
 - a list operation asked for a `limit` returns a page over REST (`items`, `total`, `counts`).
   Over gRPC it returns the page's `items`;
 - free-form JSON (an integration's settings, a tool's input) is a `google.protobuf.Value`.
@@ -103,7 +103,7 @@ A failed call returns a gRPC status. The REST error body (`code`, `message`, `da
 
 | REST | gRPC |
 |---|---|
-| A file, an artifact, a logo, an app database (a download) | A server stream of `BlobChunk`: one `header` (content type, length, name, range), then `data` chunks of up to 64 KiB. Ranges are request fields. |
+| A file, an artifact, a logo (a download) | A server stream of `BlobChunk`: one `header` (content type, length, name, range), then `data` chunks of up to 64 KiB. Ranges are request fields. |
 | The chat WebSocket | `Chat/StreamTopicChat`, both ways. The first client frame names the conversation: `{"agent_id", "channel_id", "topic_id"}`. After that, each frame in either direction is one WebSocket message as JSON, in `json`. |
 | The notifications WebSocket | `Inbox/StreamInbox`, a server stream of `InboxEvent`, each one WebSocket message as JSON. |
 

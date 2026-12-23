@@ -10,7 +10,7 @@ import { Omnisearch } from './Omnisearch'
 
 const search = vi.hoisted(() => vi.fn())
 vi.mock('../../api/endpoints/search', () => ({ search }))
-vi.mock('../../api/transport', () => ({ transport: { authMode: 'http' } }))
+vi.mock('../../api/transport', () => ({ isDesktop: false, transport: { authMode: 'http' } }))
 
 const nothing: SearchResponse = { groups: [], indexing: false }
 const invoices: SearchResponse = {

@@ -4,7 +4,7 @@ The details of each `<vz-*>` element, returned by `ui_describe_elements`. The ru
 
 ### `<vz-card>`
 
-A bordered panel with an optional title, holding any HTML.
+A titled section, holding any HTML; side by side in a row or grid, hairlines part them.
 
 | Attribute | Type | |
 |---|---|---|

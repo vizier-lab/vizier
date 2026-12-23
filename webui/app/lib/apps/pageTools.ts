@@ -64,8 +64,8 @@ export function pageTools(appId: string): PageTools {
     return held
 }
 
-/** The category an app's page tools are declared under; the server accepts no other. */
-export const PAGE_TOOL_CATEGORY = 'app'
+/** The category an app's page tools are declared under, apart from the app's own tools. */
+export const PAGE_TOOL_CATEGORY = 'app_page'
 
 type ManifestTool = {
     name: string

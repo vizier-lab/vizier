@@ -800,10 +800,6 @@ impl SqlStorage {
         // Its notifications go with it; their read rows cascade.
         super::notification::delete_agent_notifications(&conn, agent_id)?;
         // The apps it drives stay, with no driver.
-        #[cfg(feature = "subapp")]
-        if conn.backend() == crate::storage::sql::Backend::Sqlite {
-            super::app::release_driver(&conn, agent_id)?;
-        }
         conn.execute(
             "DELETE FROM session_turn WHERE agent_id = ?1",
             params![agent_id],

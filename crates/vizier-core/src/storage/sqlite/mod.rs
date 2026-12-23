@@ -10,7 +10,6 @@ use crate::utils::build_path;
 
 pub(crate) mod agent;
 mod agent_change;
-mod app;
 pub mod artifact;
 mod detached_script;
 mod ui_page;
@@ -524,8 +523,6 @@ impl SqlStorage {
         agent_change::init_agent_change_schema(conn)?;
         // Agent apps. The server never runs them; the tables are only made by a
         // build that carries them.
-        #[cfg(feature = "subapp")]
-        app::init_app_schema(conn)?;
         init_ownership_schema(conn)?;
 
         Ok(())

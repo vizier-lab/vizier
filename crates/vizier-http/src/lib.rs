@@ -33,6 +33,16 @@ pub use state::{connect_attempts_limiter, share_creates_limiter, share_misses_li
 mod test_support;
 pub mod topic;
 mod ui_frame;
+
+/// The document a frame shows for `html`: the page kit inlined, and `boot` as what its runtime
+/// starts with. The desktop app draws its apps with it.
+pub fn frame_document(html: &str, boot: &serde_json::Value) -> String {
+    api::v1::agents::ui_pages::frame_document(&vizier_core::ui_pages::frame_source::Frame {
+        html: html.to_string(),
+        boot: boot.clone(),
+        assets: false,
+    })
+}
 mod webui;
 
 pub use api_version::ApiVersion;
@@ -40,7 +50,7 @@ pub use api_version::ApiVersion;
 /// The API version this build serves, reported in `/utils/capabilities`. Raise `minor` in the
 /// same change that adds to the API, and refresh `api.lock.json` with `just api-lock`;
 /// `tests/api_lock.rs` refuses anything else (`docs/architecture/desktop.md`).
-pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 0 };
+pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 1 };
 
 /// The whole HTTP surface (REST API, WebSocket, OpenAPI and Swagger UI, the embedded WebUI)
 /// over a running engine, for a host that serves it itself.
@@ -251,29 +261,6 @@ where
         api::v1::agents::ui_pages::get_ui_frame_ticket,
         api::v1::agents::ui_pages::ui_frame,
         api::v1::agents::ui_pages::ui_frame_asset,
-        api::v1::apps::list_apps,
-        api::v1::apps::create_app,
-        api::v1::apps::create_app_from_page,
-        api::v1::apps::get_app,
-        api::v1::apps::update_app,
-        api::v1::apps::delete_app,
-        api::v1::apps::list_app_versions,
-        api::v1::apps::set_app_version,
-        api::v1::apps::app_frame_ticket,
-        api::v1::apps::query_app,
-        api::v1::apps::get_removed_app,
-        api::v1::apps::list_app_drivers,
-        api::v1::apps::set_app_driver,
-        api::v1::apps::call_app_function,
-        api::v1::apps::list_app_schedules,
-        api::v1::apps::list_app_tables,
-        api::v1::apps::download_app_database,
-        api::v1::apps::send_app_chat,
-        api::v1::apps::list_app_files,
-        api::v1::apps::add_app_file,
-        api::v1::apps::get_app_file,
-        api::v1::apps::keep_app_file,
-        api::v1::apps::share_app_file,
         api::v1::utils::capabilities,
         api::v1::agents::subagents::list_subagents,
         api::v1::agents::subagents::get_subagent,
@@ -453,7 +440,7 @@ where
             vizier_core::service::platform_links::UnverifiedAccount,
             vizier_core::service::platform_links::ConnectionChange,
             vizier_core::service::platform_links::Connections,
-            vizier_core::storage::rail::RailArrangement,
+            vizier_core::service::rail::RailArrangement,
             vizier_core::storage::rail::RailEntry,
             vizier_core::service::rail::RailResponse,
             vizier_core::service::rail::RailUpdate,
@@ -613,22 +600,6 @@ where
             vizier_core::schema::usage::UsageLinkKind,
             vizier_core::schema::usage::NoLinkReason,
             vizier_core::schema::SessionHistory,
-            vizier_core::service::apps::AppSummary,
-            vizier_core::service::apps::AppDetail,
-            vizier_core::service::apps::AppDriver,
-            vizier_core::service::apps::AppStatus,
-            vizier_core::service::apps::AppConversationsRef,
-            vizier_core::service::apps::AppVersionSummary,
-            vizier_core::service::apps::CreateAppRequest,
-            vizier_core::service::apps::AppFromPageRequest,
-            vizier_core::service::apps::UpdateAppRequest,
-            vizier_core::service::apps::AppQueryRequest,
-            vizier_core::service::apps::AppQueryResponse,
-            vizier_core::apps::turn::Report,
-            vizier_core::apps::turn::Gap,
-            vizier_core::apps::turn::Fix,
-            vizier_core::apps::turn::FixKind,
-            api::v1::apps::SetAppVersionRequest,
             api::v1::utils::Capabilities,
             crate::ApiVersion,
             vizier_core::build::Flavour,

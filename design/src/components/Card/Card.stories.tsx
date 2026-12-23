@@ -49,3 +49,6 @@ export const Danger: Story = {
 export const Dashed: Story = {
   args: { tone: "dashed", title: "Nothing pinned yet", description: "Pin a conversation to keep it here.", children: undefined },
 };
+
+/** On a page built from several: no panel, the page's own spacing and rules part them. */
+export const Section: Story = { args: { variant: "section" } };

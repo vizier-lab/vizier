@@ -49,8 +49,6 @@ pub enum InboxFrame {
     SetupCleared { agent_id: String },
     /// What the client holds may be out of date: reload the first page and the counts.
     Resync,
-    /// One of the person's apps changed its driver or its tile's count.
-    App { event: crate::apps::events::AppEvent },
 }
 
 impl InboxFrame {
@@ -112,9 +110,6 @@ pub fn judge(principal: &Principal, agents: &[(String, AgentConfig)], event: &In
         InboxEvent::SetupCleared { agent_id } => {
             setup_state::can_see_setup(principal, agents, agent_id, None)
                 .then(|| InboxFrame::SetupCleared { agent_id: agent_id.clone() })
-        }
-        InboxEvent::App { user_id, event } => {
-            mine(user_id).then(|| InboxFrame::App { event: event.clone() })
         }
         InboxEvent::Stale { user, agent_id } => {
             let for_me = user.as_deref().is_none_or(mine);

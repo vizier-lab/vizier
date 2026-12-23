@@ -53,7 +53,7 @@ Any request (`chat`, `audio_chat`, `client_event`) may carry the following. `use
 | `client_categories[].name` | yes | a category used by at least one tool (others are ignored) |
 | `client_categories[].description` | no | at most 512 bytes |
 
-At most 32 tools and 16 categories per request.
+At most 128 tools and 16 categories per request.
 
 **Scope**: the tools exist for the one turn this request starts, and only while this connection stays open. They are not remembered. The next request must declare them again; the WebUI declares them on every request. Requests over REST cannot declare tools. `prompt` and `silent_read` requests ignore declarations in version 1. A `question_answer` request takes them like a chat message, so an agent that asked a question first can still call your tools in the turn the answer starts.
 

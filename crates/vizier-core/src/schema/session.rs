@@ -525,4 +525,21 @@ mod tests {
             assert_eq!(session.usage_place(), place, "{session:?}");
         }
     }
+
+    // Apps moved to the person's computer; what the engine stored about them still loads.
+    #[test]
+    fn records_from_when_apps_ran_here_still_load() {
+        use serde_json::{from_value, json};
+
+        let channel = VizierChannelId::from_web("ana", "app__ap_1");
+        assert_eq!(channel, VizierChannelId::App("ana".into(), "ap_1".into()));
+        assert_eq!(channel.to_slug(), "app__ana__ap_1");
+        let content: crate::schema::VizierRequestContent =
+            from_value(json!({"app_scheduled": {"schedule": "daily", "instruction": "count"}})).unwrap();
+        assert_eq!(content.to_string(), "count");
+        for category in ["app_driver_lost", "app_schedule_failed"] {
+            from_value::<crate::schema::NotificationCategory>(json!(category)).unwrap();
+        }
+        from_value::<crate::schema::usage::UsageActivity>(json!("app")).unwrap();
+    }
 }

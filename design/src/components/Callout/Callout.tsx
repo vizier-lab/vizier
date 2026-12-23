@@ -6,14 +6,17 @@ export type CalloutProps = {
   title?: ReactNode;
   /** A right-aligned action. */
   action?: ReactNode;
+  /** A soft fill instead of the dashed edge, where the hint sits among content. */
+  filled?: boolean;
 } & HTMLAttributes<HTMLDivElement>;
 
 /** A quiet dashed hint (X5): what else to try, or why the list ends here. */
-export function Callout({ title, action, className, children, ...rest }: CalloutProps) {
+export function Callout({ title, action, filled, className, children, ...rest }: CalloutProps) {
   return (
     <div
       className={cx(
-        "flex items-center gap-12 border border-dashed border-border-strong",
+        "flex items-center gap-12",
+        filled ? "bg-surface" : "border border-dashed border-border-strong",
         title ? "rounded-xl px-20 py-16" : "rounded-lg px-16 py-12",
         className,
       )}

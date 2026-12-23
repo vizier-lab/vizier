@@ -7,6 +7,8 @@ import { useToasts } from './toasts'
 vi.mock('../api/endpoints/rail', () => ({
     getRail: vi.fn(),
     putRail: vi.fn(async (body) => ({ arrangement: body })),
+    getAppRail: vi.fn(async () => null),
+    putAppRail: vi.fn(async (entries) => entries),
 }))
 
 // The tests run without a browser: a plain stand-in for the one key the store reads.
@@ -18,7 +20,8 @@ vi.stubGlobal('localStorage', {
     clear: () => memory.clear(),
 })
 
-const saved: Arrangement = { agents: [tile('a'), tile('b')], apps: [tile('x')] }
+// The server keeps the agents only: apps are arranged on the computer they live on.
+const saved: Arrangement = { agents: [tile('a'), tile('b')], apps: [] }
 
 beforeEach(() => {
     vi.useFakeTimers()
@@ -82,21 +85,13 @@ describe('saving', () => {
     })
 })
 
-describe('a section that is not shown', () => {
-    it('is kept as it is when only the other one changes', async () => {
-        await useRail.getState().load()
-        useRail.getState().apply('agents', [tile('b'), tile('a')])
-        await vi.advanceTimersByTimeAsync(400)
-        expect(api.putRail).toHaveBeenCalledWith({ agents: [tile('b'), tile('a')] })
-        expect(useRail.getState().arrangement?.apps).toEqual(saved.apps)
-    })
-
+describe('the apps section', () => {
     it('saves a change made after a failed first load', async () => {
         vi.mocked(api.getRail).mockRejectedValueOnce(new Error('down'))
         await useRail.getState().load()
         useRail.getState().apply('apps', [tile('x')])
         await vi.advanceTimersByTimeAsync(400)
-        expect(api.putRail).toHaveBeenCalledWith({ apps: [tile('x')] })
+        expect(api.putAppRail).toHaveBeenCalledWith([tile('x')])
     })
 })
 
@@ -106,7 +101,7 @@ describe('the old browser order', () => {
     it('is adopted once and then removed', async () => {
         localStorage.setItem('vizier.rail.order', JSON.stringify(['kite', 'orion', 'app:notes']))
         await useRail.getState().load()
-        expect(api.putRail).toHaveBeenCalledWith({ agents: [tile('kite'), tile('orion')], apps: [tile('notes')] })
+        expect(api.putRail).toHaveBeenCalledWith({ agents: [tile('kite'), tile('orion')] })
         expect(useRail.getState().arrangement?.agents).toEqual([tile('kite'), tile('orion')])
         expect(localStorage.getItem('vizier.rail.order')).toBeNull()
     })

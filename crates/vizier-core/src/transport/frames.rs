@@ -8,7 +8,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::agents::client::ClientCallFrame;
-use crate::apps::events::AppEvent;
 use crate::live_voice::{LiveVoiceControl, LiveVoiceSpeech};
 use crate::questions::model::{Answer, AskState, QuestionState, SensitiveAskRecord};
 use crate::schema::session_file::SessionFileRecord;
@@ -123,35 +122,6 @@ pub enum ServerFrame {
     UiVerify(VerifyRequest),
     /// Something this socket sent was refused.
     ClientError(ClientError),
-    /// The app of an app conversation: its database changed.
-    AppDataChanged {
-        app_id: String,
-        tables: Vec<String>,
-    },
-    /// The app now runs `version`.
-    AppVersionSaved {
-        app_id: String,
-        version: u32,
-    },
-    AppDriverChanged {
-        app_id: String,
-        driver: Option<String>,
-    },
-    AppBadge {
-        app_id: String,
-        badge: Option<i64>,
-    },
-    AppLock {
-        app_id: String,
-        locked: bool,
-    },
-    /// The app's name, icon or description changed.
-    AppChanged {
-        app_id: String,
-    },
-    AppRemoved {
-        app_id: String,
-    },
 }
 
 impl ServerFrame {
@@ -166,19 +136,6 @@ impl From<ServerFrame> for TopicFrame {
     }
 }
 
-impl From<AppEvent> for ServerFrame {
-    fn from(event: AppEvent) -> Self {
-        match event {
-            AppEvent::DataChanged { app_id, tables } => Self::AppDataChanged { app_id, tables },
-            AppEvent::VersionSaved { app_id, version } => Self::AppVersionSaved { app_id, version },
-            AppEvent::DriverChanged { app_id, driver } => Self::AppDriverChanged { app_id, driver },
-            AppEvent::BadgeChanged { app_id, badge } => Self::AppBadge { app_id, badge },
-            AppEvent::LockChanged { app_id, locked } => Self::AppLock { app_id, locked },
-            AppEvent::DetailsChanged { app_id } => Self::AppChanged { app_id },
-            AppEvent::Removed { app_id } => Self::AppRemoved { app_id },
-        }
-    }
-}
 
 /// A client tool call as a socket receives it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -303,15 +260,6 @@ mod tests {
         }
         .to_value();
         assert_eq!(frame, json!({ "session_title": { "title": "Plans" } }));
-        let frame = ServerFrame::from(AppEvent::BadgeChanged {
-            app_id: "a".into(),
-            badge: None,
-        })
-        .to_value();
-        assert_eq!(
-            frame,
-            json!({ "app_badge": { "app_id": "a", "badge": null } })
-        );
     }
 
     #[test]

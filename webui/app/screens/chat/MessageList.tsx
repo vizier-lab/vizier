@@ -147,6 +147,10 @@ function inParts(turn: Turn) {
     return turn.blocks.length > 1
 }
 
+/** The app whose page sent this message for the person, as the message itself says. */
+const sentByPage = (content: object) =>
+    'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
+
 export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: target, onJumped }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
@@ -286,7 +290,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 seed={from?.seed ?? (request.user || me?.username)}
                 sender={from?.sender}
                 time={time(request.timestamp)}
-                from={sentBy(request.app_origin?.app_id)}
+                from={sentBy(request.app_origin?.app_id ?? sentByPage(content))}
                 attachments={
                     attachments.length ? (
                         <ReplyMedia

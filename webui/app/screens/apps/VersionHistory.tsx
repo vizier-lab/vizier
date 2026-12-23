@@ -1,11 +1,10 @@
 // The app's versions, opened from the app menu's Versions row (spec 072 frame M): newest first,
-// who saved each and whether it was verified. Running another one asks first and never touches data.
+// when each was saved. Running another one asks first and never touches data.
 
 import { Button, Dialog, Floating, Skeleton, useDismiss } from '@vizier/design'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { appVersions, type AppVersionSummary } from '../../api/endpoints/apps'
 import { describeVersion } from '../../lib/apps/versions'
-import { useAgents } from '../../stores/agents'
 import { useApps } from '../../stores/apps'
 import { toast } from '../../stores/toasts'
 
@@ -24,7 +23,6 @@ type Props = {
 
 export function VersionHistory({ appId, current, anchor, open, onClose }: Props) {
     const panel = useRef<HTMLDivElement>(null)
-    const agents = useAgents((s) => s.agents)
     const runVersion = useApps((s) => s.runVersion)
     const [versions, setVersions] = useState<AppVersionSummary[] | null>(null)
     const [failed, setFailed] = useState<string | null>(null)
@@ -73,8 +71,6 @@ export function VersionHistory({ appId, current, anchor, open, onClose }: Props)
             .finally(() => setRunning(false))
     }
 
-    const nameOf = (id: string) => agents.find((a) => a.agent_id === id)?.name ?? id
-
     if (!open) return null
     return (
         <>
@@ -99,15 +95,11 @@ export function VersionHistory({ appId, current, anchor, open, onClose }: Props)
                         ) : (
                             <ul className="m-0 flex list-none flex-col p-0">
                                 {versions.map((v) => {
-                                    const line = describeVersion(v, nameOf)
                                     return (
                                         <li key={v.version} className={`flex items-center gap-10 rounded-md px-10 py-8 ${v.current ? 'bg-select text-on-select' : ''}`}>
                                             <span className="flex min-w-0 flex-1 flex-col gap-4">
                                                 <span className="type-ui-medium text-fg">Version {v.version}</span>
-                                                <span className="flex items-center gap-6 truncate type-mono-xs text-faint">
-                                                    {line.problems && <span aria-hidden className="size-6 shrink-0 rounded-pill bg-retrying" />}
-                                                    <span className="truncate">{line.text}</span>
-                                                </span>
+                                                <span className="truncate type-mono-xs text-faint">{describeVersion(v)}</span>
                                             </span>
                                             {v.current ? (
                                                 <span className="flex items-center gap-6 type-mono-xs text-soft">

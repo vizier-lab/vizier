@@ -17,7 +17,6 @@ impl Server for ServerRpcs {
         let _ = self.0.maybe_caller(request, "get_capabilities").await?;
         let build = vizier_core::build::BuildCapabilities::current();
         answer(Ok(vizier_http::api::v1::utils::Capabilities {
-            apps: self.0.deps.apps.is_some(),
             features: build.features,
             version: build.version,
             flavour: build.flavour,

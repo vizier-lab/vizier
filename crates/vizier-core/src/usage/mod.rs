@@ -1211,7 +1211,7 @@ async fn place_label(
             (format!("Consultation from {from}"), Some("Consultation".into()))
         }
         "project" => (REMOVED_PROJECT.into(), Some("Project".into())),
-        "app" => (crate::storage::app::app_label(storage, rest).await, Some("App".into())),
+        "app" => ("App".into(), Some("App".into())),
         "discord" => (
             names.label(place, || format!("Discord channel {rest}")),
             Some("Discord".into()),
@@ -1257,8 +1257,8 @@ async fn conversation_label(
         SlugKind::Consultation(from) => {
             (format!("Consultation from {from}"), Some("Consultation".into()))
         }
-        SlugKind::App(id) => (
-            with_topic(crate::storage::app::app_label(storage, id).await, title, topic),
+        SlugKind::App(_) => (
+            with_topic("App".into(), title, topic),
             Some("App".into()),
         ),
         // `Vizier HQ / #general / <topic>`: the live names, then the topic's title once it has one.

@@ -57,9 +57,8 @@ impl VizierAgent {
         // Every definition the chat's turns send, though fewer may be called: a shorter list
         // would break the cached prefix.
         let tools = snapshot.tools().await?;
-        let app = crate::apps::turn_context(&self.deps, chat).await;
         let mut history = self
-            .prepare_system_prompts(&snapshot.categories, chat, app.as_deref())
+            .prepare_system_prompts(&snapshot.categories, chat)
             .await;
         if let Some(handover) = stretch.handover.clone() {
             history.push(checkpoint_context(handover));
@@ -82,7 +81,6 @@ impl VizierAgent {
             deadline: None,
             dream_sources: vec![chat.clone()],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
-            app: None,
             detached: false,
             parent_detached_id: None,
             custom: Default::default(),

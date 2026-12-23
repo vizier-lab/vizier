@@ -21,12 +21,11 @@ never changes the API shape, it only adds or removes a capability.
 | `addon-metavizier` | The Metavizier addon (an agent that manages other agents) | none | `addon/metavizier` |
 | `utoipa` | OpenAPI schemas on the API types | `utoipa` | none |
 | `telemetry` | OpenTelemetry trace export | `opentelemetry`, `tracing-opentelemetry` | `telemetry` |
-| `subapp` | Agent apps, in the desktop app only | none | none (reported as `apps`) |
 | `full` | Every flag above | | |
 
 Cargo does not allow `/` in a feature name, so the flag is `addon-docker` and the runtime
 capability name is `addon/docker`: the first `-` of the flag becomes `/`. `telemetry` has no `-` and
-keeps its name. `utoipa`, `subapp` and `full` are not capabilities.
+keeps its name. `utoipa` and `full` are not capabilities.
 
 `default = []` for `vizier-core`, so an app that embeds the engine pays only for what it asks for.
 The `vizier` binary and the desktop app depend on `vizier-core` with `full`.

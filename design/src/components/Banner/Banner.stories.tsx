@@ -71,3 +71,13 @@ export const Failed: Story = {
     ),
   },
 };
+
+/** A driver trying its app: it works in the person's view, and Stop ends it. */
+export const TestRun: Story = {
+  args: {
+    tone: "working",
+    title: "Archivist is testing v5",
+    children: <p className="type-small text-muted">On a copy of your data. Nothing here is saved.</p>,
+    actions: <Button size="sm">Stop</Button>,
+  },
+};

@@ -43,7 +43,7 @@ POST /api/v1/auth/login
 |--------|------|------------|-------------|
 | `GET` | `/auth/users/me` | any | Current user, role, permissions |
 | `GET` / `PUT` | `/auth/users/me/profile` | any | Profile used to build the agent's owner prompt: `alias[]`. The old `discord_*` and `telegram_*` fields are read-only; a new value is refused with `422 connect_required` |
-| `GET` / `PUT` | `/auth/users/me/rail` | any | Your rail's order and folders: `{agents, apps}`, each a list of tiles and folders. `GET` answers `arrangement: null` until one is saved; `PUT` replaces only the sections it names. `422 rail_invalid`, `422 rail_empty_update`. See [Arranging the Rail](../configuration/rail.md) |
+| `GET` / `PUT` | `/auth/users/me/rail` | any | Your rail's order and folders: `{agents}`, a list of tiles and folders. `GET` answers `arrangement: null` until one is saved; `PUT` without `agents` is refused. `422 rail_invalid`, `422 rail_empty_update`. See [Arranging the Rail](../configuration/rail.md) |
 | `GET` | `/auth/users/me/connections` | any | `links` (connected accounts), `unverified` (old hand-typed ids), `events` (recent changes). See [Connected Accounts](../configuration/channel-identities.md) |
 | `POST` | `/auth/users/me/connections/preview` | any | `{ "code" }`: what confirming would connect, without using the code |
 | `POST` | `/auth/users/me/connections` | any | `{ "code" }`: connect the account. `404 connect_code_unavailable`, `409 platform_linked_elsewhere`, `429 rate_limited` (10 attempts per person and address in 10 minutes) |
@@ -388,7 +388,7 @@ An item is `{ id, at, action, agent_id, agent_name, agent_exists, via_agent_id, 
 | `GET` | `/utils/timezone` | The server's timezone `{ name, offset }` |
 | `GET` | `/inbox/stream` | WebSocket: live notifications and setup progress (frames `hello`, `notification`, `read`, `setup`, `setup_cleared`, `resync`) |
 | `GET` | `/status` | No auth. `{ online, version, setup_required }`: what the sign-in page shows before anyone has signed in |
-| `GET` | `/utils/capabilities` | No auth. `{ apps, features, version, flavour }`: whether this host has apps, the sorted [capability names](../configuration/build-flavours.md#what-a-client-reads) of its build, and `full`, `default` or `custom`. A client hides what needs a capability that is not listed; a server that sends no `features` has them all |
+| `GET` | `/utils/capabilities` | No auth. `{ features, version, flavour }`: the sorted [capability names](../configuration/build-flavours.md#what-a-client-reads) of its build, and `full`, `default` or `custom`. A client hides what needs a capability that is not listed; a server that sends no `features` has them all |
 
 ## WebSocket chat
 

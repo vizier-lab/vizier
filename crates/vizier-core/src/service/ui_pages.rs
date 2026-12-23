@@ -178,9 +178,5 @@ pub async fn frame_asset(s: &Services, ticket: &str, path: &str) -> Result<Frame
 fn frame_sources(s: &Services) -> Vec<&dyn FrameSource> {
     #[allow(unused_mut)]
     let mut sources: Vec<&dyn FrameSource> = vec![&s.deps().ui_pages];
-    #[cfg(feature = "subapp")]
-    if let Some(apps) = &s.deps().apps {
-        sources.push(apps);
-    }
     sources
 }

@@ -1,26 +1,88 @@
-import type { components } from '../schema'
+// Agent apps live on the person's own computer: the desktop app answers `/apps` itself, for
+// whichever account is active.
 import { api, queryString } from '../client'
 
+export type AppDriver = { agent_id: string; name: string }
+
 /** An agent app, as the rail lists it. */
-export type AppSummary = components['schemas']['AppSummary']
-export type AppDetail = components['schemas']['AppDetail']
-export type AppDriver = components['schemas']['AppDriver']
-export type AppVersionSummary = components['schemas']['AppVersionSummary']
-export type AppFromPage = components['schemas']['AppFromPageRequest']
-export type NewApp = components['schemas']['CreateAppRequest']
-export type AppUpdate = components['schemas']['UpdateAppRequest']
-export type AppQueryResult = components['schemas']['AppQueryResponse']
+export type AppSummary = {
+    id: string
+    name: string
+    icon: string | null
+    draft: boolean
+    /** The agent driving it, when it has one the person may use. */
+    driver: AppDriver | null
+    badge: number | null
+    locked: boolean
+    status: 'ready' | 'no_driver'
+    /** Epoch milliseconds. */
+    created_at: number
+    updated_at: number
+}
+
+/** A conversation of the app: an ordinary one, with the agent it is held with. */
+export type AppTopic = { agent_id: string; topic_id: string }
+
+export type AppDetail = AppSummary & {
+    description: string
+    current_version: number
+    latest_version: number
+    locked_at: number | null
+    conversations: {
+        topics: AppTopic[]
+        /** The driver's latest; empty when it has none yet. */
+        last_topic: string
+    }
+    /** What the page may use through `window.vizier`. */
+    abilities: string[]
+    /** The running version's manifest. */
+    manifest: unknown
+    database_bytes: number
+}
+
+export type AppVersionSummary = {
+    version: number
+    base_version: number | null
+    size: number
+    created_at: number
+    /** The version the app runs. */
+    current: boolean
+}
+
+export type AppDriverOption = { agent_id: string; name: string; current: boolean }
+
+/** A page drawn in a conversation, to put on the rail: its source and its saved state. */
+export type AppFromPage = { agent_id: string; html: string; state?: unknown; name?: string; icon?: string }
+
+export type NewApp = { driver?: string; name?: string; icon?: string }
+
+export type AppUpdate = {
+    name?: string
+    /** Empty takes the icon away, so the app shows its name's first letter. */
+    icon?: string
+    description?: string
+    locked?: boolean
+    /** The conversation the app reopens on, and `agent_id` whose it is. */
+    last_topic?: string
+    agent_id?: string
+}
+
+export type AppQueryResult = { columns: string[]; rows: unknown[][]; changes?: number }
+
+export type AppFileEntry = { id: string; name: string; media_type: string; size: number; scope: 'app' | 'conversation' }
+
+export type AppTable = { name: string; rows: number }
+
+/** The channel app conversations had when apps ran in the engine; stored ones keep it. */
+export const appChannel = (appId: string) => `app__${appId}`
 
 const base = (appId: string) => `/apps/${encodeURIComponent(appId)}`
-
-/** The channel an app's conversations live on; the server owns the same prefix. */
-export const appChannel = (appId: string) => `app__${appId}`
 
 export const listApps = () => api.get<AppSummary[]>('/apps')
 
 export const getApp = (appId: string) => api.get<AppDetail>(base(appId))
 
-/** A new draft with its person's name for it, driven by the agent chatted with most recently. */
+/** A new draft with its person's name for it. */
 export const createApp = (app: NewApp) => api.post<AppDetail>('/apps', app)
 
 /** Add to rail: a page of a conversation becomes an app. */
@@ -31,44 +93,24 @@ export const updateApp = (appId: string, patch: AppUpdate) => api.patch<AppDetai
 export const deleteApp = (appId: string) => api.delete<string>(base(appId))
 
 /** What a removed app was called; a `404` for an app that is still there, or never was. */
-export const removedApp = (appId: string) =>
-    api.get<components['schemas']['RemovedAppSummary']>(`${base(appId)}/removed`)
+export const removedApp = (appId: string) => api.get<{ name: string }>(`${base(appId)}/removed`)
 
-/** Every agent the person may make the driver, each with what it lacks. */
-export const appDrivers = (appId: string) =>
-    api.get<components['schemas']['DriverOption'][]>(`${base(appId)}/drivers`)
+export const appDrivers = (appId: string) => api.get<AppDriverOption[]>(`${base(appId)}/drivers`)
 
-/** Another driver, or none: the app opens on a new conversation. */
+/** Another driver, or none: the app opens on that agent's conversation. */
 export const setAppDriver = (appId: string, agentId: string | null) =>
     api.put<AppDetail>(`${base(appId)}/driver`, { agent_id: agentId })
 
-export type AppFunctionResult = components['schemas']['AppFunctionResult']
+export const saveAppState = (appId: string, value: unknown) => api.put<{ seq: number }>(`${base(appId)}/state`, { value })
 
-/** One call from the app's page; anything short of an output says why. */
-export const callAppFunction = (appId: string, name: string, input: unknown) =>
-    api.post<AppFunctionResult>(`${base(appId)}/functions/${encodeURIComponent(name)}/call`, { input })
+/** The app's own files. */
+export const appFiles = (appId: string) => api.get<AppFileEntry[]>(`${base(appId)}/files`)
 
-export type AppFileEntry = components['schemas']['AppFileEntry']
-
-const topicQuery = (topic: string) => queryString({ topic })
-
-/** Send a message from the app's page to its chat, `gestureAt` the person's press or key. */
-export const sendAppChat = (appId: string, topic: string, text: string, files: string[], gestureAt: number) =>
-    api.post<{ topic: string }>(`${base(appId)}/chat`, { text, files, topic, gesture_at_ms: gestureAt })
-
-export const appFiles = (appId: string, topic: string) => api.get<AppFileEntry[]>(`${base(appId)}/files${topicQuery(topic)}`)
-
-/** A file the page hands over, into the conversation. */
-export const uploadAppFile = (appId: string, topic: string, name: string, content: string) =>
-    api.post<AppFileEntry>(`${base(appId)}/files`, { name, content, to: 'conversation', topic })
+export const addAppFile = (appId: string, name: string, content: string, origin: 'upload' | 'conversation') =>
+    api.post<AppFileEntry>(`${base(appId)}/files`, { name, content, origin })
 
 export const appFileContent = (appId: string, fileId: string) =>
     api.get<{ name: string; media_type: string; content: string }>(`${base(appId)}/files/${encodeURIComponent(fileId)}`)
-
-export const moveAppFile = (appId: string, topic: string, fileId: string, op: 'keep' | 'share') =>
-    api.post<AppFileEntry>(`${base(appId)}/files/${encodeURIComponent(fileId)}/${op}${topicQuery(topic)}`)
-
-export type AppTable = components['schemas']['TableInfo']
 
 export const appTables = (appId: string) => api.get<AppTable[]>(`${base(appId)}/db/tables`)
 
@@ -80,12 +122,19 @@ export const appVersions = (appId: string, before?: number) =>
     api.get<AppVersionSummary[]>(`${base(appId)}/versions${queryString({ before })}`)
 
 /** Run another version; the app's data stays as it is. */
-export const setAppVersion = (appId: string, version: number) =>
-    api.post<AppDetail>(`${base(appId)}/current`, { version })
+export const setAppVersion = (appId: string, version: number) => api.post<AppDetail>(`${base(appId)}/current`, { version })
 
 export const appFrameTicket = (appId: string, version?: number) =>
-    api.get<{ path: string; expires_at: number }>(`${base(appId)}/frame-ticket${queryString({ version })}`)
+    api.get<{ path: string }>(`${base(appId)}/frame-ticket${queryString({ version })}`)
 
 /** One query of the app's own database, for its page. No model is involved. */
 export const appQuery = (appId: string, sql: string, params: unknown[], mode: 'read' | 'write') =>
     api.post<AppQueryResult>(`${base(appId)}/db/query`, { sql, params, mode })
+
+/** A test run: the staged change, or the latest version, over a copy of the data. */
+export type AppTest = { path: string; version: number; staged: boolean }
+
+export const startAppTest = (appId: string) => api.post<AppTest>(`${base(appId)}/test`, {})
+export const stopAppTest = (appId: string) => api.delete<null>(`${base(appId)}/test`)
+export const appTestQuery = (appId: string, sql: string, params: unknown[], mode: 'read' | 'write') =>
+    api.post<AppQueryResult>(`${base(appId)}/test/db/query`, { sql, params, mode })
