@@ -16,6 +16,7 @@ Read the file for the area you are changing before you change it.
 | [consultations.md](consultations.md) | Agents consulting other agents |
 | [sessions.md](sessions.md) | `list_sessions` / `wake_session` |
 | [apps.md](apps.md) | Agent-built apps, kept and run by the desktop app |
+| [companion.md](companion.md) | Companion mode: the island, the computer tools, what an agent may do on the person's screen |
 | [live-voice.md](live-voice.md) | Spoken calls over the topic socket, scoped API keys |
 | [storage.md](storage.md) | SQL and blob backends, memory in the database, passages, version history, encryption at rest |
 | [providers.md](providers.md) | The LLM transport, dialects, the catalogue and its sources, Bedrock |

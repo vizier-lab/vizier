@@ -66,6 +66,8 @@ export type InboxNotes = {
     arrived: NotificationItem[]
     /** The in-app path on screen, so a reply to that conversation is read on arrival. */
     viewing: string | null
+    /** The conversation open in the companion island, where it is read as well. */
+    inIsland?: string | null
 }
 
 export type Absorbed = {
@@ -99,8 +101,9 @@ export function absorb(s: InboxNotes, rows: NotificationItem[], counts: Notifica
     let lastSeenId = s.lastSeenId
     let markRead: number[] = []
     if (fresh.length) {
-        const viewed = fresh.filter((r) => isViewing(r, s.viewing))
-        const toastable = fresh.filter((r) => !isViewing(r, s.viewing))
+        const onScreen = (r: NotificationItem) => isViewing(r, s.viewing) || isViewing(r, s.inIsland ?? null)
+        const viewed = fresh.filter(onScreen)
+        const toastable = fresh.filter((r) => !onScreen(r))
         lastSeenId = fresh.reduce((max, r) => Math.max(max, r.id), s.lastSeenId)
         if (viewed.length) {
             adjusted = {

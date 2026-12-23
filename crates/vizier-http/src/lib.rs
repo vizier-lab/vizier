@@ -6,7 +6,7 @@ use reqwest::{
     Method,
     header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE},
 };
-use std::future::Future;
+use std::future::{Future, IntoFuture};
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::normalize_path::NormalizePathLayer;
 use utoipa::OpenApi;
@@ -20,6 +20,7 @@ pub mod models;
 pub mod api;
 pub mod api_version;
 pub mod auth;
+mod closing;
 pub mod embedded;
 pub mod error;
 pub mod health;
@@ -181,6 +182,46 @@ where
             .with_graceful_shutdown(shutdown)
             .await
             .map_err(|e| VizierError(e.to_string()))
+    }
+}
+
+/// Serves [`router`] until `closed` resolves, then ends every open connection, WebSockets and
+/// unfinished requests included. For a host where a person switches serving off; a server that
+/// restarts drains instead, with [`serve_with_shutdown`].
+pub fn serve_until_closed<F>(
+    runtime: &VizierRuntime,
+    config: HTTPChannelConfig,
+    closed: F,
+) -> impl Future<Output = vizier_core::Result<()>> + Send + 'static
+where
+    F: Future<Output = ()> + Send + 'static,
+{
+    use axum::serve::ListenerExt;
+
+    let app = router(runtime, &config);
+    async move {
+        let listener = tokio::net::TcpListener::bind(format!(
+            "{}:{}",
+            config.host.as_deref().unwrap_or("0.0.0.0"),
+            config.port
+        ))
+        .await
+        .map_err(|e| VizierError(e.to_string()))?;
+        tracing::info!("http listening on port {}", config.port);
+
+        let token = tokio_util::sync::CancellationToken::new();
+        // Also when this future is dropped before `closed` resolves.
+        let _close = token.clone().drop_guard();
+        // `tap_io` is what lets a listener of our own keep giving handlers the peer's address.
+        let listener = closing::Closing { listener, closed: token }.tap_io(|_| {});
+        let serving = axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        );
+        tokio::select! {
+            served = serving.into_future() => served.map_err(|e| VizierError(e.to_string())),
+            _ = closed => Ok(()),
+        }
     }
 }
 

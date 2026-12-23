@@ -14,6 +14,7 @@ import {
     type AuthMode,
     type DesktopAccounts,
     type DesktopBrowser,
+    type DesktopCompanion,
     type DesktopShell,
     type DesktopState,
     type Envelope,
@@ -75,6 +76,30 @@ const tauriBrowser: DesktopBrowser = {
     mute: (key, muted) => invoke('browser_mute', { ...key, muted }),
     close: (key) => invoke('browser_close', { ...key }),
     forgetSignins: (agentId) => invoke('browser_forget_signins', { agentId }),
+}
+
+const tauriCompanion: DesktopCompanion = {
+    status: () => invoke('companion_status'),
+    onChange: (fn) => listen<Parameters<typeof fn>[0]>('companion://changed', (e) => fn(e.payload)),
+    open: (wanted) => invoke('companion_open', { wanted }),
+    end: () => invoke('companion_end'),
+    onOpen: (fn) => listen('companion://open', () => fn()),
+    wanted: () => invoke('companion_wanted'),
+    begin: (agentId, topicId, agentName) => invoke('companion_begin', { agentId, topicId, agentName }),
+    abilities: () => invoke('companion_abilities'),
+    askPermission: (which) => invoke('companion_permission', { which }),
+    choices: () => invoke('companion_windows'),
+    thumbnail: (id) => invoke('companion_thumbnail', { id }),
+    share: (ids) => invoke('companion_share', { ids }),
+    unshare: (id) => invoke('companion_unshare', { id }),
+    call: (key, tool, args) => invoke('companion_call', { ...key, tool, args }),
+    answer: (question, yes) => invoke('companion_answer', { question, yes }),
+    stop: () => invoke('companion_stop'),
+    message: (wantsControl) => invoke('companion_message', { wantsControl }),
+    hide: () => invoke('companion_hide'),
+    comeBack: () => invoke('companion_return'),
+    size: (width, height) => invoke('companion_size', { width, height }),
+    openChat: () => invoke('companion_open_chat'),
 }
 
 /** The active account's kind, read before the app renders and kept current by `desktop://accounts`. */
@@ -220,6 +245,7 @@ function openStream(
 
 export const tauriShell: DesktopShell = {
     browser: tauriBrowser,
+    companion: tauriCompanion,
     accounts: tauriAccounts,
     appVersion: () => getVersion(),
     state: () => invoke<DesktopState>('desktop_state'),

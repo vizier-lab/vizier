@@ -14,6 +14,9 @@ export default [
     // code in its address has to survive the trip to the login page.
     route('connect', 'routes/connect.tsx'),
 
+    // The desktop app's companion island: a window of its own, without the app shell.
+    route('companion', 'routes/companion.tsx'),
+
     // Signed in
     layout('layouts/RequireAuth.tsx', [
         layout('layouts/AppShell.tsx', [

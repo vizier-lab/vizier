@@ -5,6 +5,7 @@ pub mod accounts;
 pub mod apps;
 pub mod backend;
 pub mod browser;
+pub mod companion;
 pub mod desktop;
 pub mod engine;
 pub mod ipc;

@@ -23,7 +23,7 @@ shell = [
   "dep:tauri-plugin-updater",
   "dep:tauri-plugin-process",
   "dep:cef",
-  "dep:windows",
+  "dep:pipewire",
 ]
 
 [build-dependencies]
@@ -75,9 +75,44 @@ async-trait = "0.1"
 # Pure-Rust Secret Service on Linux (zbus), so no libdbus is needed to build.
 keyring = { version = "3", features = ["apple-native", "windows-native", "async-secret-service", "tokio", "crypto-rust"] }
 
-# The title bar is painted with the app shell's colour (only the window frame needs this).
+# Companion mode's pictures are encoded here; the captures come as raw pixels.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+
+# Companion mode reads and acts on other programs through each system's accessibility interface.
+[target."cfg(target_os = \"macos\")".dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-application-services = "0.3"
+dispatch2 = "0.3"
+
+[target."cfg(target_os = \"linux\")".dependencies]
+atspi = { version = "0.30", features = ["proxies", "connection", "tokio"] }
+x11rb = { version = "0.13", features = ["composite", "randr", "shape", "xinput", "xtest"] }
+ashpd = { version = "0.14", default-features = false, features = ["tokio", "screencast"] }
+# A window's picture on Wayland; it needs the system's libpipewire, so only the real app has it.
+pipewire = { version = "0.9", optional = true }
+
+# The title bar's colour, and companion mode's reading, acting, pictures and marks.
 [target."cfg(windows)".dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm"], optional = true }
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_Graphics_Gdi",
+  "Win32_Storage_Xps",
+  "Win32_System_Com",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Ole",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_Threading",
+  "Win32_System_Variant",
+  "Win32_UI_Accessibility",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
 # fastembed's onnxruntime, loaded from `onnxruntime.dll` beside the executable instead of linked:
 # the prebuilt static library uses the dynamic C runtime, which cannot link with the Chromium
 # runtime's static one (see `.cargo/config.toml`). `scripts/onnxruntime-dll.ps1` fetches the DLL.

@@ -1,0 +1,82 @@
+//! The "Computer" addon. Like the web browser it adds no tools here: the desktop app's companion
+//! island declares them on its own conversation, and runs them on the person's own computer.
+
+use serde_json::{Value, json};
+
+use crate::{
+    integrations::kind::{AgentToolContext, Contribution, FieldType, IntegrationKind, KindField, KindListing},
+    schema::{Integration, IntegrationFamily},
+};
+
+/// Not `computer`: addon ids are reserved tool category names, and the client tools use that one.
+pub const ID: &str = "computer_use";
+
+/// Both are on unless switched off. Borrowing means nothing without clicking and typing.
+const SWITCHES: [&str; 2] = ["click_and_type", "borrow_input"];
+
+pub struct ComputerUseKind;
+
+impl IntegrationKind for ComputerUseKind {
+    fn id(&self) -> &'static str {
+        ID
+    }
+
+    fn family(&self) -> IntegrationFamily {
+        IntegrationFamily::Addon
+    }
+
+    fn listing(&self) -> KindListing {
+        KindListing {
+            name: "Computer",
+            description: "See the windows you share, show you where to look, and click and type for you, in the desktop app's companion mode",
+            icon: ID,
+            fields: vec![
+                KindField::new(SWITCHES[0], "Click and type", FieldType::Bool).default(json!(true)),
+                KindField::new(SWITCHES[1], "Borrow your mouse and keyboard", FieldType::Bool).default(json!(true)),
+            ],
+        }
+    }
+
+    fn validate(&self, _name: &str, settings: &Value) -> Result<(), String> {
+        let map = match settings {
+            Value::Null => return Ok(()),
+            Value::Object(map) => map,
+            _ => return Err("settings must be an object".into()),
+        };
+        for (key, value) in map {
+            if !SWITCHES.contains(&key.as_str()) {
+                return Err(format!("the Computer addon has no setting called {key}"));
+            }
+            if !value.is_boolean() {
+                return Err(format!("{key} is on or off"));
+            }
+        }
+        Ok(())
+    }
+
+    fn contribute(&self, _integration: &Integration, _ctx: &AgentToolContext) -> Contribution {
+        Contribution::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::integrations::IntegrationKinds;
+
+    #[test]
+    fn it_is_a_built_in_addon_with_two_switches_and_no_tools() {
+        let kinds = IntegrationKinds::builtin();
+        let listed = kinds.by_family(Some(IntegrationFamily::Addon));
+        assert!(listed.iter().any(|k| k.id() == ID), "listed on a plain server");
+        let fields = ComputerUseKind.listing().fields;
+        assert_eq!(fields.iter().map(|f| f.key).collect::<Vec<_>>(), SWITCHES);
+        for good in [Value::Null, json!({}), json!({ "click_and_type": false, "borrow_input": true })] {
+            assert!(ComputerUseKind.validate("Computer", &good).is_ok(), "{good}");
+        }
+        for bad in [json!([]), json!({ "x": true }), json!({ "click_and_type": "yes" })] {
+            assert!(ComputerUseKind.validate("Computer", &bad).is_err(), "{bad}");
+        }
+        assert_ne!(ID, "computer");
+    }
+}

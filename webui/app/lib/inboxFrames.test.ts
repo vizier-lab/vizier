@@ -84,6 +84,12 @@ describe('absorb', () => {
         expect(r.patch.arrived).toEqual([])
         expect(r.patch.counts).toEqual({ all: 3, unread: 1, read: 2 })
     })
+    it('reads a reply to the conversation in the island, whatever the window shows', () => {
+        const reply = item(6, { category: 'chat_reply', href: '/a/chat/t' })
+        const r = absorb(notes({ viewing: '/b', inIsland: '/a/chat/t' }), [reply], counts)
+        expect(r.markRead).toEqual([6])
+        expect(r.patch.arrived).toEqual([])
+    })
     it('raises no toast while the panel is open and keeps a loaded list current', () => {
         const r = absorb(notes({ open: true, loaded: true, items: [item(5)] }), [item(6)], counts)
         expect(r.patch.arrived).toEqual([])

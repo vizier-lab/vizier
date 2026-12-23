@@ -7,6 +7,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::agents::client::{ClientCategoryDeclaration, ClientToolDeclaration};
+
 /// The sample rate of every PCM payload in this release.
 pub const SAMPLE_RATE: u32 = 16_000;
 /// The only `format` value in this release.
@@ -318,6 +320,26 @@ impl AudioDescription {
     }
 }
 
+/// What the client says of itself, in the same fields as on a typed message: its tools, and notes
+/// for the agent. A start and the end of an utterance carry it, and a spoken turn goes to the agent
+/// with the newest.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct CallClient {
+    #[serde(default)]
+    pub client_tools: Vec<ClientToolDeclaration>,
+    #[serde(default)]
+    pub client_categories: Vec<ClientCategoryDeclaration>,
+    #[serde(default)]
+    pub client_context: Vec<String>,
+}
+
+impl CallClient {
+    /// Whether it says nothing at all, as a client that does not know these fields does.
+    pub fn is_empty(&self) -> bool {
+        self.client_tools.is_empty() && self.client_categories.is_empty() && self.client_context.is_empty()
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct StartFrame {
     #[serde(default)]
@@ -325,6 +347,8 @@ pub struct StartFrame {
     /// Absent means the release's own description, so an older client is still valid.
     #[serde(default)]
     pub audio: Option<AudioDescription>,
+    #[serde(flatten)]
+    pub client: CallClient,
 }
 
 impl StartFrame {
@@ -348,6 +372,13 @@ pub struct AudioFrame {
 #[derive(Debug, Clone, Deserialize)]
 pub struct UtteranceIdFrame {
     pub utterance_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UtteranceEndFrame {
+    pub utterance_id: String,
+    #[serde(flatten)]
+    pub client: CallClient,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -388,7 +419,7 @@ fn default_format() -> String {
 pub enum ClientAction {
     Start(StartFrame),
     Audio(AudioFrame),
-    UtteranceEnd(UtteranceIdFrame),
+    UtteranceEnd(UtteranceEndFrame),
     SpeechStart(UtteranceIdFrame),
     Interrupt(InterruptFrame),
     Stop,

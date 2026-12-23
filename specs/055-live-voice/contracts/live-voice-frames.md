@@ -44,6 +44,12 @@ unknown keys) and the client never sends them, because the capability reads fals
 Refused with `live_voice_error` when the agent has no usable recogniser or voice (FR-004), or when
 another person holds the session (FR-005). Idempotent while the caller's own session is live.
 
+It may also carry `client_tools`, `client_categories` and `client_context`, in the same shape and under
+the same limits as on a typed message. The call's turns then offer those tools to the agent, and this
+socket answers their calls. What a start says replaces what was said before; a start without these
+fields takes the tools away. Declarations that break a rule are refused with `live_voice_error`. A key
+limited to live voice has its tools dropped, because it may not answer a call to one.
+
 ### `live_voice_audio` — **the shipped carrier (Q11, closed 2026-11-09 16:35)**
 
 > **This is the shipped frame.** Q11 was closed on the socket by the User on 2026-11-09 16:35, so this
@@ -72,6 +78,10 @@ third-party client implements), because it is the part that must make sense with
 ```json
 { "live_voice_utterance_end": { "utterance_id": "u-42" } }
 ```
+
+It may carry `client_tools`, `client_categories` and `client_context` too, as `live_voice_start` does:
+they replace what was said before, for this utterance and the ones after it. Without any of them
+nothing changes.
 
 Closes the utterance and starts recognition. Exactly one of: a transcript submitted as a message, a
 `too_short` outcome, or an `unintelligible` error.

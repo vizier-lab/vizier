@@ -13,7 +13,7 @@ use parking_lot::Mutex;
 use tokio::sync::watch;
 
 use crate::Result;
-use crate::agents::client::ClientConnection;
+use crate::agents::client::{ClientBinding, ClientConnection};
 use crate::live_voice::engines::SharedEngines;
 use crate::live_voice::frame::{
     EndReason, InterruptReason, LiveVoiceControl, LiveVoiceSpeech, SAMPLE_RATE, SessionState,
@@ -46,6 +46,8 @@ pub struct LiveVoiceSession {
     pub owner: String,
     /// Who the spoken messages are from.
     sender: Mutex<Option<RequestSender>>,
+    /// The caller's own tools and notes, which every spoken turn carries as a typed message would.
+    client: Mutex<(Option<ClientBinding>, Vec<String>)>,
     /// The agent's own language, so recognition is asked in the language it is configured for.
     /// Replaced with the engines when the agent's speech settings change.
     language: Mutex<Option<String>>,
@@ -99,6 +101,7 @@ impl LiveVoiceSession {
             session,
             owner,
             sender: Mutex::new(None),
+            client: Mutex::new((None, Vec::new())),
             language: Mutex::new(language),
             settings,
             state: Mutex::new(SessionState::Connecting),
@@ -166,6 +169,10 @@ impl LiveVoiceSession {
     }
 
     /// Record which key opened this session, if one did.
+    pub fn set_client(&self, tools: Option<ClientBinding>, notes: Vec<String>) {
+        *self.client.lock() = (tools, notes);
+    }
+
     pub fn set_key_origin(&self, origin: Option<KeyOrigin>) {
         *self.key.lock() = origin;
     }
@@ -692,6 +699,7 @@ impl LiveVoiceSession {
         };
 
         self.reply_pcm.lock().clear();
+        let (client, client_context) = self.client.lock().clone();
         let request = VizierRequest {
             timestamp: sent_at.unwrap_or_else(crate::time::now),
             user: self.owner.clone(),
@@ -701,6 +709,8 @@ impl LiveVoiceSession {
                 None => VizierRequestContent::Chat(transcript),
             },
             spoken: true,
+            client,
+            client_context,
             ..Default::default()
         };
         if let Err(e) = self

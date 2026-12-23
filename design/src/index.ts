@@ -127,6 +127,7 @@ export * from "./components/GlobalServerRow";
 export * from "./components/InstallSwitchRow";
 export * from "./components/PairingCode";
 export * from "./components/InteractivePage";
+export * from "./components/Island";
 export * from "./components/JobsPill";
 export * from "./components/JumpToLatest";
 export * from "./components/PromptRuler";

@@ -131,6 +131,7 @@ const topic = (icon: IconName, words: string) => {
     for (const word of words.split(' ')) TOPIC_WORDS[word] = icon
 }
 topic('globe', 'web browser browse fetch http https url scrape crawl playwright puppeteer')
+topic('companion', 'computer')
 topic('search', 'search find lookup')
 topic('cloud-sun', 'weather forecast temperature climate')
 topic('calendar', 'calendar event events meeting meetings booking schedule')

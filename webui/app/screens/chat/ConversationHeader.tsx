@@ -23,6 +23,7 @@ import { useNav } from '../../stores/nav'
 import { useOmnisearch } from '../../stores/omnisearch'
 import { useSession } from '../../stores/session'
 import { NotificationsBell } from '../shared/NotificationsBell'
+import { CompanionButton } from './CompanionButton'
 import { AgentConversations } from '../shell/AgentConversations'
 import { ConversationPicker } from './ConversationPicker'
 import { ShareDialog, type ExistingLinks } from './ShareDialog'
@@ -205,6 +206,7 @@ export function ConversationHeader({
                 actions={
                     <>
                         {trailing}
+                        {current?.topic && !current.channel && <CompanionButton agentId={agentId} topicId={current.topic} />}
                         {shareButton}
                         <NotificationsBell />
                     </>

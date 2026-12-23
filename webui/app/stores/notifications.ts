@@ -17,6 +17,7 @@ import { applyAllRead, applyRead, belongs, mergePage, samePath, type ViewFilter 
 
 export type { ViewFilter }
 import { useAgents } from './agents'
+import { islandChat } from './companion'
 import { useToasts } from './toasts'
 
 const PAGE = 20
@@ -286,7 +287,7 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
                 break
             }
             case 'notification': {
-                const { patch, markRead } = absorb(s, [frame.item], frame.counts)
+                const { patch, markRead } = absorb({ ...s, inIsland: islandChat() }, [frame.item], frame.counts)
                 set(patch)
                 for (const id of markRead) void setNotificationRead(id, true).catch(() => {})
                 // A reply to the chat on screen is read on arrival: its `read` frame counts again.

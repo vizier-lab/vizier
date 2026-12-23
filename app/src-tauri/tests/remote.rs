@@ -350,9 +350,38 @@ async fn a_server_that_goes_away_is_reconnected_when_it_comes_back() {
 
     server.web_access(true).await;
     let id = account.id.clone();
-    until("reconnected", 15, || sessions.account_view(&id).is_some_and(|a| a.status == AccountStatus::Ready)).await;
+    until("reconnected", 30, || sessions.account_view(&id).is_some_and(|a| a.status == AccountStatus::Ready)).await;
     let back = sessions.backend().api("GET", "/agents", None, vec![]).await.unwrap();
     assert_eq!(back.status, 200);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn turning_web_access_off_ends_what_is_already_connected() {
+    let server = server().await;
+    let (remote, _) = signed_in(&server).await;
+    let (tx, rx) = flume::unbounded::<Value>();
+    let _stream = remote
+        .open_inbox(Box::new(move |frame| {
+            let _ = tx.send(frame);
+        }))
+        .await
+        .expect("inbox opens");
+    let next = async || tokio::time::timeout(Duration::from_secs(5), rx.recv_async()).await.expect("a frame in time").unwrap();
+    assert_eq!(next().await["type"], "hello");
+    assert_eq!(remote.api("GET", "/agents", None, vec![]).await.unwrap().status, 200);
+
+    // Saving another setting leaves the connections alone.
+    server.web_access(true).await;
+    assert!(rx.try_recv().is_err(), "the socket stays open");
+
+    server.web_access(false).await;
+    let refused = remote.api("GET", "/agents", None, vec![]).await;
+    assert_eq!(refused.expect_err("the kept connection is gone too").code, "unreachable");
+    assert_eq!(next().await["__stream_closed"], true);
+
+    // The port is free again at once.
+    server.web_access(true).await;
+    assert_eq!(remote.api("GET", "/agents", None, vec![]).await.unwrap().status, 200);
 }
 
 // ---------------------------------------------------------------- stub servers

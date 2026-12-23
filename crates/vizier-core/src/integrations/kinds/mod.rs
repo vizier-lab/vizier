@@ -1,6 +1,7 @@
 //! One `IntegrationKind` per kind, registered in `IntegrationKinds::builtin()`.
 
 pub mod brave_search;
+pub mod computer_use;
 #[cfg(feature = "channel-discord")]
 pub mod discord;
 pub mod http;
