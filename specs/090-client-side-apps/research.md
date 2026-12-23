@@ -42,6 +42,9 @@ The rail's `apps` section is saved per person on the server today (`/auth/users/
 **To check while building**: clipped capture of the main window on each platform.
 **Rejected**: a hidden window (the person sees nothing, and it needs a second host bridge); injected input on the main window (it could leave the frame).
 
+## R9a. The gRPC gateway
+`crates/vizier-grpc` has an `Apps` service generated from the OpenAPI document into `crates/vizier-schema/proto/`, with a field-number lock. **Decision**: remove it with the routes and regenerate. Its calls could never succeed, since no gRPC host turns apps on.
+
 ## R10. Old data
 **Decision**: keep only what stored records need to load: `VizierChannelId::App`, the app usage activity, app notification kinds, `AppScheduled` content, `app_origin`. Remove `ToolCategory::Apps` if nothing stored names it (nothing found in storage or schema). App tables are left untouched. Each leftover gets a #82 entry. `app_edit` leaves `RETIRED_TOOL_NAMES` with the other app tools, since the names are client tools now.
 

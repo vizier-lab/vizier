@@ -54,7 +54,7 @@ app/src-tauri/src/apps/        new: the whole app feature
   testrun.rs                   the copy a test run works on, and clipped pictures
 app/src-tauri/src/{ipc,shell}.rs
 webui/app/{screens/apps,lib/apps,stores/apps.ts,kit}
-crates/vizier-core, crates/vizier-http   removals and three generic changes
+crates/vizier-core, -http, -grpc, -schema   removals and three generic changes
 design/src/components          element variants
 ```
 
