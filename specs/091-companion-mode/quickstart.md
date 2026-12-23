@@ -28,7 +28,7 @@ Switch **Computer** on for the agent, open the island, share a window. Send `too
 
 ## By hand, on every system
 
-Windows is checked during development. **macOS and Linux are checked by the maintainer.** On each: `just install-app`, then `just app-debug` and `just app-run`. Please note the system's version, and on Linux whether the session is X11 or Wayland (`echo $XDG_SESSION_TYPE`).
+**The maintainer checks all three.** On Windows the platform code also has automatic tests on real windows; the island itself has only been seen in Storybook. On each: `just install-app`, then `just app-debug` and `just app-run`. Please note the system's version, and on Linux whether the session is X11 or Wayland (`echo $XDG_SESSION_TYPE`).
 
 Takes about 15 minutes. For each line: works, does not, or what happened instead.
 

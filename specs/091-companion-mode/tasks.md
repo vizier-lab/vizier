@@ -6,7 +6,7 @@ Paths are from the repository root. `app/` = `app/src-tauri/src/`, `comp/` = `ap
 
 Rules for every task: `CLAUDE.md` applies (never `cargo fmt` the workspace, clippy at zero in both workspaces, no spec or task ids in comments, only `ui/api/transport/` talks to Tauri, no screen content in logs). System code lives only in `comp/platform/`.
 
-**[M]** marks a task only the maintainer can do, on macOS or Linux. Work goes on without waiting for it, but nothing on those systems is reported as working before it is done, and fixes from it come first.
+**[M]** marks a task the maintainer does by hand, on macOS, Linux and, by their decision of 2026-12-23, Windows. Work goes on without waiting for it, but nothing there is reported as working before it is done, and fixes from it come first.
 
 Tests are included because the plan asks for them: the rules in Rust are the safety of this feature.
 
@@ -20,7 +20,7 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 - [X] T004 Write `app/src-tauri/examples/companion_probe.rs`: on any system, print what is allowed, list the windows of programs it is told to look at, and with `--try` read and act on a test window while sampling the pointer and front window
 - [X] T005 Prove on Windows in a throwaway branch of `app/shell.rs`: a second window stays on top, is off the taskbar, and is shown again without taking focus; small windows let clicks through, never take focus, and can be cut to a cursor's shape. Record the results in `specs/091-companion-mode/research.md` (R5 to R7)
 - [X] T006 Prove on Windows, in the probe: a borrowed step tells the person's input from its own, stops when they act, releases all keys, and puts the pointer and front window back. Record in `specs/091-companion-mode/research.md` (R13)
-- [ ] T007 Measure ten everyday programs on Windows with the probe for reading, acting and borrowing, and fill in the Windows column in `specs/091-companion-mode/quickstart.md`. Ask before using any program that holds the person's own data
+- [ ] T007 [M] Measure ten everyday programs on Windows with the probe for reading, acting and borrowing, and fill in the Windows column in `specs/091-companion-mode/quickstart.md`. Ask before using any program that holds the person's own data
 - [X] T008 [P] Mock up what is not drawn yet in `specs/091-companion-mode/companion-mode.html` and `mockups/computer-companion.html`: the request to borrow and the notice while it lasts, permission requests, "not possible on this system", server needs an update, a shortcut already taken
 - [ ] T009 Get T008 approved, and settle with the maintainer from T005 to T007 whether story 2 ships together with story 1; note both in `specs/091-companion-mode/plan.md`
 - [ ] T010 [M] Run the probe (`cargo run --example companion_probe`) on macOS, Linux X11 and Linux Wayland, and send back its output; record it in `specs/091-companion-mode/research.md` (R3, R4, R13)
@@ -96,7 +96,7 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 - [X] T041 [US1] Declare `computer_look`, `computer_point` and `computer_wait` on the island's conversation only, in `ui/lib/clientTools/computer.ts`, with pictures uploaded as the browser does, activity lines, and the client context note
 - [X] T042 [US1] Test in `ui/lib/clientTools/computer.test.ts` that the tools are declared only by the island and only for agents with the connection on
 - [X] T043 [US1] Test end to end in `app/src-tauri/tests/companion.rs` with a `dummyplug` agent and the fake desktop: quickstart rows 1 to 3, 10 and 11
-- [ ] T044 [US1] Walk quickstart (`specs/091-companion-mode/quickstart.md`) rows 1 to 3 and hand steps 1 to 5 and 8 on Windows
+- [ ] T044 [M] [US1] Walk quickstart (`specs/091-companion-mode/quickstart.md`) rows 1 to 3 and hand steps 1 to 5 and 8 on Windows
 - [ ] T045 [M] [US1] Hand steps 1 to 5 and 8 of `specs/091-companion-mode/quickstart.md` on macOS and Linux
 
 **Checkpoint**: Looking and pointing work by themselves and could be released.
@@ -133,7 +133,7 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 - [X] T062 [US2] Add `computer_input` to `comp/tools.rs` and `ui/lib/clientTools/computer.ts`, declared only when both switches are on and the system allows it
 - [X] T063 [US2] Build the request to borrow and the notice while it lasts in `ui/screens/companion/Asks.tsx` and `ui/screens/companion/Island.tsx`
 - [X] T064 [US2] Extend `app/src-tauri/tests/companion.rs` with quickstart rows 8 and 9, and `app/src-tauri/tests/companion_windows.rs` with a borrowed step that is interrupted and one that is not
-- [ ] T065 [US2] Walk quickstart (`specs/091-companion-mode/quickstart.md`) rows 4 to 9 and hand steps 6, 7, 9 and 10 on Windows
+- [ ] T065 [M] [US2] Walk quickstart (`specs/091-companion-mode/quickstart.md`) rows 4 to 9 and hand steps 6, 7, 9 and 10 on Windows
 - [ ] T066 [M] [US2] Hand steps 6, 7, 9 and 10 of `specs/091-companion-mode/quickstart.md` on macOS and Linux
 
 **Checkpoint**: The agent works in a window behind; borrowing asks first and gives way at once.
@@ -166,7 +166,7 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 - [X] T073 [US4] Say that the server needs an update when it does not list `computer_use`, in `ui/stores/companion.ts` and `ui/screens/companion/Island.tsx`
 - [X] T074 [US4] Name the server in the island, and say in `ui/screens/integrations/AddonForm.tsx` where text and pictures are saved
 - [X] T075 [US4] Halt the work when the connection to the server is lost, and say so in the island, in `comp/session.rs` and `ui/screens/companion/Island.tsx`
-- [ ] T076 [US4] Run the end-to-end cases of `app/src-tauri/tests/companion.rs` against a remote backend too, as `app/src-tauri/tests/remote.rs` does, with an older server and a dropped connection
+- [ ] T076 [M] [US4] Run the end-to-end cases of `app/src-tauri/tests/companion.rs` against a remote backend too, as `app/src-tauri/tests/remote.rs` does, with an older server and a dropped connection
 
 **Checkpoint**: Quickstart rows 1 to 12 give the same results on both.
 
@@ -178,7 +178,7 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 
 **Independent Test**: Record a message and hold a live conversation about a shared window.
 
-- [ ] T077 [US5] Let the island's page use the microphone in `comp/window.rs`, on each system as the main window does
+- [ ] T077 [M] [US5] Let the island's page use the microphone in `comp/window.rs`, on each system as the main window does
 - [X] T078 [US5] Connect the recorder in `ui/screens/companion/Talk.tsx`, shown or hidden as in chat. Live calls are left out: their turns carry no client tools (research R14)
 - [ ] T079 [M] [US5] Try both on macOS and Linux with step 5 of `specs/091-companion-mode/quickstart.md`
 
@@ -191,10 +191,10 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 - [X] T080 [P] Write the user page `docs/src/app/companion.md` and link it in `docs/src/SUMMARY.md`: how to open it, what the agent can see, what is saved and where, borrowing, what each system cannot do, and the macOS permissions after an update
 - [X] T081 [P] Write `docs/architecture/companion.md`, link it from `docs/architecture/README.md` and `CLAUDE.md`, and add the feature to `docs/feature-map.md`
 - [X] T082 [P] Update `DESIGN.md` with the island's rules
-- [ ] T083 Measure the island's opening time (under 1 second) and Stop (under half a second) on Windows, and fix what is over, in `comp/window.rs` and `comp/session.rs`
+- [ ] T083 [M] Measure the island's opening time (under 1 second) and Stop (under half a second) on Windows, and fix what is over, in `comp/window.rs` and `comp/session.rs`
 - [X] T084 Review the safety rules once as a whole in `comp/rules.rs` and `comp/commands.rs`: what a hostile page, a hostile window title and a mistaken agent can reach
-- [ ] T085 Lint hygiene: zero clippy warnings in both workspaces, `just web-check` clean, no spec or task ids in comments, in every file this feature touches under `comp/`, `ui/` and `design/src/`
-- [ ] T086 Run `cargo test --workspace`, `just app-test` and `just web-check`, and walk all of `specs/091-companion-mode/quickstart.md` on Windows with a `dummyplug` agent
+- [X] T085 Lint hygiene: zero clippy warnings in both workspaces, `just web-check` clean, no spec or task ids in comments, in every file this feature touches under `comp/`, `ui/` and `design/src/`
+- [ ] T086 [M] Run `cargo test --workspace`, `just app-test` and `just web-check`, and walk all of `specs/091-companion-mode/quickstart.md` on Windows with a `dummyplug` agent
 - [ ] T087 [M] Full checklist of `specs/091-companion-mode/quickstart.md` on macOS and Linux, with the program list filled in
 
 ---
