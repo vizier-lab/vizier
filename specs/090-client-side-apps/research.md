@@ -39,7 +39,8 @@ The rail's `apps` section is saved per person on the server today (`/auth/users/
 **Why**: the person sees what is being built. The runtime lives inside the sandboxed frame, so it cannot act on anything outside it, and no input is injected into Vizier's own window.
 **Pictures**: a capture of the main window clipped to the frame, read only.
 **Limits**: events made by script are not trusted input, so native hover, drag and drop, file pickers and some keyboard defaults will not behave as for a person. A page could report falsely about itself; it is the driver's own code.
-**To check while building**: clipped capture of the main window on each platform.
+**Not yet checked**: the clipped capture of the main window. It needs the desktop app running, so it is verified when test runs are built. The browser already takes pictures with `Page.captureScreenshot`, which accepts a clip rectangle.
+**Spike result (drive)**: `webui/app/kit/drive.ts` outlines, clicks, types, presses and scrolls by ref; kit elements draw in the light DOM, so one walk sees them. Checked in happy-dom, not yet in a real frame. Not possible: hover styles, native drag and drop, file pickers, and keyboard defaults other than Enter and Space on forms, buttons and links.
 **Rejected**: a hidden window (the person sees nothing, and it needs a second host bridge); injected input on the main window (it could leave the frame).
 
 ## R9a. The gRPC gateway

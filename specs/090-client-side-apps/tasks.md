@@ -8,17 +8,17 @@ Rules for every task: `CLAUDE.md` applies (never `cargo fmt` the workspace, clip
 
 ## Phase 1: Setup and gates
 
-- [ ] T001 Spike in `webui/app/kit/runtime.ts`: from inside a sandboxed app frame, outline the page with element refs, click, type and press keys on a ref, and report console errors over `postMessage`; record what does not work in `specs/090-client-side-apps/research.md` R9
+- [X] T001 Spike in `webui/app/kit/runtime.ts`: from inside a sandboxed app frame, outline the page with element refs, click, type and press keys on a ref, and report console errors over `postMessage`; record what does not work in `specs/090-client-side-apps/research.md` R9
 - [ ] T002 Spike in `app/browser/`: take a DevTools picture of the main window clipped to a given rectangle, using `browser::page::Tab`'s session code; record per-platform results in research.md R9
 - [ ] T003 [P] Mock up in `specs/090-client-side-apps/mockups/app-screens.html`, both themes: driver picker without readiness; app menu and view without schedules, functions and requirements; the "Testing" bar with Stop; the mark on a page-sent message; the account removal confirmation naming its apps. **Wait for the user's approval**
 - [ ] T004 [P] Mock up side-by-side cards in `specs/090-client-side-apps/mockups/card-grid.html`. **Wait for the user's approval**
 
 ## Phase 2: Foundational (the local apps host)
 
-- [ ] T005 Add `rusqlite` (bundled) and `schemars` to `app/src-tauri/Cargo.toml`, at the versions the root `Cargo.toml` uses; create `app/apps/mod.rs` and declare it in `app/lib.rs`
-- [ ] T006 [P] Copy `core/apps/database.rs`, `database_tests.rs` and `limits.rs` (database and file limits only) to `app/apps/`, replacing core-only imports
-- [ ] T007 [P] Copy `core/apps/assets.rs` to `app/apps/assets.rs`
-- [ ] T008 [P] Copy `core/apps/manifest.rs` and its tests to `app/apps/manifest.rs` without functions, schedules, requirements or page-callable lists; keep migrations append-only and page tool checks through `vizier_core::agents::client::declare::validate`
+- [X] T005 Add `rusqlite` (bundled) and `schemars` to `app/src-tauri/Cargo.toml`, at the versions the root `Cargo.toml` uses; create `app/apps/mod.rs` and declare it in `app/lib.rs`
+- [X] T006 [P] Copy `core/apps/database.rs`, `database_tests.rs` and `limits.rs` (database and file limits only) to `app/apps/`, replacing core-only imports
+- [X] T007 [P] Copy `core/apps/assets.rs` to `app/apps/assets.rs`
+- [X] T008 [P] Copy `core/apps/manifest.rs` and its tests to `app/apps/manifest.rs` without functions, schedules, requirements or page-callable lists; keep migrations append-only and page tool checks through `vizier_core::agents::client::declare::validate`
 - [ ] T009 Write `app/apps/store.rs` per data-model.md: account folders keyed by `Backend::browser_profile_key()`, `app.json`, `versions/<n>.json`, `blobs/<sha256>`, kept files, atomic writes, one lock per app; with unit tests for create, save, rollback, remove and account isolation
 - [ ] T010 Write `app/apps/staged.rs` from `core/apps/staged.rs` over the store (one staged change per app, `stale_base`)
 - [ ] T011 In `crates/vizier-http/src/ui_frame.rs` and `lib.rs`, make the frame document builder and kit reader public; no behaviour change
