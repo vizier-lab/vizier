@@ -104,6 +104,19 @@ While building or fixing an app, the driver opens it, looks at it, clicks and ty
 3. **Given** a test run that adds, changes or deletes data, **When** it ends, **Then** the app's real data and files are unchanged.
 4. **Given** a test run, **When** the person looks at the chat, **Then** they see what the driver is doing, as with the web browser.
 
+### User Story 6 - Pages look like the rest of Vizier (Priority: P3)
+
+Reply pages and apps built from the built-in elements look like the newer Vizier screens: fewer boxes, the same tabs, controls and spacing.
+
+**Why this priority**: It changes looks only, but apps and reply pages share the elements, and the apps work is the time to settle them.
+
+**Independent Test**: Open a page using every built-in element, in both themes, and compare it with the approved [mockup](page-elements.html).
+
+**Acceptance Scenarios**:
+
+1. **Given** an existing page, **When** it is opened after the change, **Then** it takes the new look without being edited and everything on it still works.
+2. **Given** the rest of Vizier's screens, **When** the elements are restyled, **Then** those screens look as they did.
+
 ### Edge Cases
 
 - The window loses the conversation (closed to another account, or the app quit) while an app tool is running: the call fails with a plain reason, and no partial change is saved as a version.
@@ -158,6 +171,12 @@ While building or fixing an app, the driver opens it, looks at it, clicks and ty
 - **FR-026**: A test run MUST be confined to the app's page: it MUST NOT reach Vizier's own screens, other apps, the network or the person's sign-ins.
 - **FR-027**: The person MUST be able to watch a test run from the chat. Pictures MUST be saved to the conversation's files.
 
+**How the built-in elements look**
+
+- **FR-028**: The built-in page elements MUST follow the approved [mockup](page-elements.html), in light and dark: card and stat without boxes; table without box or row lines; chart without box, one series in neutral grey and several in the chart colours; tabs as a segmented control; a filled information callout in place of a dashed one; hand-written buttons and inputs at the same sizes as the elements. Fields, badges, notices and progress bars stay as they are.
+- **FR-029**: The change MUST apply to reply pages and apps alike, and MUST NOT change how other Vizier screens look.
+- **FR-030**: Cards placed side by side MUST still read as separate groups. The mockup shows them only stacked, so this layout MUST be mocked up and approved before it is built.
+
 **What is removed**
 
 - **FR-019**: App schedules, unattended runs, waking an app's conversation, driver requirement checks and per-app usage attribution MUST be removed, with their screens.
@@ -190,6 +209,7 @@ While building or fixing an app, the driver opens it, looks at it, clicks and ty
 
 - Apps do not sync between machines, and there is no export or import. Both are separate features.
 - A driver shared by other people could, through its instructions, read an app's data while the person chats in that app. This is accepted: it is the same trust as using that agent in chat.
+- The element redesign was approved on 2026-12-23. It is independent of where apps live and can be delivered on its own.
 - The screens stay as approved for spec 072, minus those for schedules, functions and requirements. Any other visible change is mocked up first, per `DESIGN.md`.
 - Removing app entries from the published API counts as compatible because no server edition ever served them. Planning must check this against the API lock and the older desktop releases, keeping a harmless "no apps" answer where an older client reads one.
 - There is no automatic move of old apps into the new form.
