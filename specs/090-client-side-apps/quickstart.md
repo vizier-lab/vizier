@@ -14,7 +14,7 @@ The agent is driven with `tools`, a tool name, then the JSON request (`specs/008
 | 6 | app tools from an ordinary conversation | not offered |
 | 7 | stage a change, lock the app, `app_save` | refused |
 
-Also check by hand: server stopped, the page and data still work; switching accounts hides the apps; removing an account warns, then deletes its folder; a test window cannot reach `vizier-asset` or invoke a command; a workspace with old apps opens and its conversations load.
+Also check by hand: server stopped, the page and data still work; switching accounts hides the apps; a test run is visible, can be stopped and leaves the app on the saved version; removing an account warns, then deletes its folder; a test run cannot act outside the app's frame; a workspace with old apps opens and its conversations load.
 
 Engine: `cargo test --workspace`, clippy at zero in both workspaces, `rg -i 'subapp|apps::' crates` shows only the #82 leftovers.
 

@@ -35,9 +35,12 @@ The rail's `apps` section is saved per person on the server today (`/auth/users/
 **Condition**: merge before the next release. This replaces the spec's assumption of keeping a "no apps" answer: no released client reads a versioned server.
 
 ## R9. Test runs
-**Decision**: a hidden window labelled `apptest-<n>`, driven with the browser's existing `Tab`, input and outline code. It loads only its own frame ticket. The kit runtime posts to `parent`, which in a top-level page is itself; a script injected over DevTools answers those messages through a binding, served in Rust from a copy of the app's data and files. `chat.send` and the badge are recorded, not performed. Errors come from the Runtime events already enabled.
-**Security**: `is_agent_window` must cover the new prefix, so the window gets none of the app's commands or schemes beyond its own frame. Network policy is the real page's.
-**Rejected**: driving a hidden frame inside the main window (input could leave the frame and act on Vizier's screens).
+**Decision**: in the open app, no hidden window. The app panel reloads the frame with the staged or saved version over a copy of the data and files, under a "Testing" bar with a Stop button, and restores the person's view afterwards. The driver's actions are messages the host sends into the frame; the kit runtime outlines the page with refs, clicks, types, presses keys, scrolls and reports console errors. `chat.send` and the badge are recorded, not performed.
+**Why**: the person sees what is being built. The runtime lives inside the sandboxed frame, so it cannot act on anything outside it, and no input is injected into Vizier's own window.
+**Pictures**: a capture of the main window clipped to the frame, read only.
+**Limits**: events made by script are not trusted input, so native hover, drag and drop, file pickers and some keyboard defaults will not behave as for a person. A page could report falsely about itself; it is the driver's own code.
+**To check while building**: clipped capture of the main window on each platform.
+**Rejected**: a hidden window (the person sees nothing, and it needs a second host bridge); injected input on the main window (it could leave the frame).
 
 ## R10. Old data
 **Decision**: keep only what stored records need to load: `VizierChannelId::App`, the app usage activity, app notification kinds, `AppScheduled` content, `app_origin`. Remove `ToolCategory::Apps` if nothing stored names it (nothing found in storage or schema). App tables are left untouched. Each leftover gets a #82 entry. `app_edit` leaves `RETIRED_TOOL_NAMES` with the other app tools, since the names are client tools now.

@@ -4,7 +4,7 @@
 
 ## Summary
 
-Move apps out of `vizier-core` and `vizier-http` into the desktop app (`app/src-tauri`). The app keeps each account's apps as folders on disk, answers the window's `/apps` requests itself whatever backend is active, serves app frames from the `vizier-app` scheme, and lets the driver work on an app through client tools declared on that app's chat. The engine loses the `subapp` feature and gains only generic things. The driver can test an app in a hidden window over a copy of its data. The built-in page elements take the approved look. Decisions: [research.md](research.md).
+Move apps out of `vizier-core` and `vizier-http` into the desktop app (`app/src-tauri`). The app keeps each account's apps as folders on disk, answers the window's `/apps` requests itself whatever backend is active, serves app frames from the `vizier-app` scheme, and lets the driver work on an app through client tools declared on that app's chat. The engine loses the `subapp` feature and gains only generic things. The driver can test an app in the person's open app panel, over a copy of its data. The built-in page elements take the approved look. Decisions: [research.md](research.md).
 
 ## Technical Context
 
@@ -51,8 +51,8 @@ app/src-tauri/src/apps/        new: the whole app feature
   routes.rs                    the /apps routes the window calls
   frame.rs                     FrameSource and the frame's policy
   tools/                       the driver's tools: declarations and execution
-  testrun/                     the hidden test window and its page bridge
-app/src-tauri/src/{ipc,shell}.rs, browser/guard.rs
+  testrun.rs                   the copy a test run works on, and clipped pictures
+app/src-tauri/src/{ipc,shell}.rs
 webui/app/{screens/apps,lib/apps,stores/apps.ts,kit}
 crates/vizier-core, crates/vizier-http   removals and three generic changes
 design/src/components          element variants
@@ -62,7 +62,7 @@ design/src/components          element variants
 
 Each ends in a working state with tests passing.
 
-0. **Spike and mockups.** Prove a test window can load an app frame, talk to the kit through the injected bridge and be clicked. Mock up the changed screens (driver picker without readiness, app menu and views without schedules, functions and requirements, account removal wording, the test run's card, the mark on a page-sent message) and side-by-side cards.
+0. **Spike and mockups.** Prove the kit can drive a page from inside its frame and that a picture clipped to the frame can be taken. Mock up the changed screens (driver picker without readiness, app menu and views without schedules, functions and requirements, account removal wording, the test bar over the app, the mark on a page-sent message) and side-by-side cards.
 1. **Local apps host.** Store, database, versions, routes and frames in the app crate; the window uses them for every account. The engine's apps still exist but the desktop no longer turns them on.
 2. **The driver.** Client tools, category rules, client context, guide tool, page tools, conversations, page-sent messages, add to rail, files from the conversation. Raise the tool limit.
 3. **Remove from the engine.** Code, feature flag, routes, API lock, CI entries, tests, docs, `docs/feature-map.md`, #82 entries.
@@ -71,7 +71,7 @@ Each ends in a working state with tests passing.
 
 ## Risks
 
-- **Test window bridge** is unproven; hence the spike. If it fails, User Story 5 is cut back to loading, pictures and errors, and the spec is amended before going on.
+- **Driving from inside the frame** gives no trusted input, so hover, drag and drop and file pickers cannot be tested.
 - **The API lock**: removing routes is only safe while no release has shipped the versioned API. This must merge before the next release, or be reworked to keep stubs.
 - **A person who leaves the app's screen mid-turn** closes the conversation's socket, so later app tool calls fail. This matches the browser and is accepted.
 

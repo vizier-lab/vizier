@@ -28,7 +28,7 @@ At most one: `base_version`, page, assets, manifest, pending details. Saving wri
 `blobs/<sha256>` shared by versions; `files/` kept files with their index; `data.sqlite` changed only through migrations and queries, with the existing limits.
 
 ## Test run
-In memory plus a temporary folder: the version or staged change it shows, a copy of `data.sqlite` and files, collected errors and recorded sends. Removed when closed, when the conversation's socket closes, or when idle.
+In memory plus a temporary folder: the version or staged change it shows, a copy of `data.sqlite` and files, collected errors and recorded sends. Removed when closed or stopped, when the app leaves the screen, or when the conversation's socket closes. The open app shows the saved version again.
 
 ## Lifecycle
 draft → saved (versions) → removed (folder deleted). Removing the account removes its folder after confirmation; signing out keeps it. A missing driver pauses chat only.

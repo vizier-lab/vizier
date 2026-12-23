@@ -10,7 +10,7 @@ Inputs and results are those of spec 072's app tools ([contract](../../072-agent
 ## Test runs, category `app`
 | Name | Does |
 |---|---|
-| `test_open` | open the saved or staged version over a copy of the data |
+| `test_open` | show the saved or staged version in the open app, over a copy of the data |
 | `test_read` | outline of the page with element refs |
 | `test_act` | click, type, press keys, scroll |
 | `test_wait` | wait for text or settling |
@@ -18,7 +18,7 @@ Inputs and results are those of spec 072's app tools ([contract](../../072-agent
 | `test_errors` | console messages, exceptions, failed loads, recorded sends |
 | `test_close` | end the run |
 
-Input shapes follow the matching `browser_*` tools.
+Input shapes follow the matching `browser_*` tools. `unavailable` when the app is not on screen or the person stopped the test.
 
 ## Category `app_page`
 The page tools the current version lists, only while the page is open. At most 32.

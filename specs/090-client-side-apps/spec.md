@@ -99,10 +99,10 @@ While building or fixing an app, the driver opens it, looks at it, clicks and ty
 
 **Acceptance Scenarios**:
 
-1. **Given** staged changes not yet saved, **When** the driver tries the app, **Then** it runs the staged page, and the person's open app is not touched.
+1. **Given** staged changes not yet saved, **When** the driver tries the app, **Then** the person's open app shows the staged page, clearly marked as a test, and returns to the saved version when the test ends.
 2. **Given** a test run, **When** the driver clicks, types, presses keys or scrolls, **Then** the page responds as it would to the person, and the driver can take pictures and read the page and its errors.
 3. **Given** a test run that adds, changes or deletes data, **When** it ends, **Then** the app's real data and files are unchanged.
-4. **Given** a test run, **When** the person looks at the chat, **Then** they see what the driver is doing, as with the web browser.
+4. **Given** a test run, **When** the person looks at the app, **Then** they watch the driver's clicks and typing as they happen, and can stop the test.
 
 ### User Story 6 - Pages look like the rest of Vizier (Priority: P3)
 
@@ -168,8 +168,8 @@ Reply pages and apps built from the built-in elements look like the newer Vizier
 
 - **FR-024**: The driver MUST be able to open a test run of its app, staged changes included, and to see it (pictures and page content), click, type, press keys, scroll, wait and read its errors. This MUST work without the Web browser connection and without any tool outside the desktop app.
 - **FR-025**: A test run MUST use a copy of the app's data and files. Nothing it does MUST change the real ones, send a message to the chat or change the tile's count.
-- **FR-026**: A test run MUST be confined to the app's page: it MUST NOT reach Vizier's own screens, other apps, the network or the person's sign-ins.
-- **FR-027**: The person MUST be able to watch a test run from the chat. Pictures MUST be saved to the conversation's files.
+- **FR-026**: A test run happens in the person's open app and MUST be confined to the app's page: it MUST NOT reach Vizier's own screens, other apps, the network or the person's sign-ins.
+- **FR-027**: While a test runs, the app MUST say so, and the person MUST be able to stop it. Pictures MUST be saved to the conversation's files. With the app not on screen, test tools MUST answer that they are unavailable.
 
 **How the built-in elements look**
 
