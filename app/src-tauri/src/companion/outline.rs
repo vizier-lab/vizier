@@ -52,6 +52,24 @@ pub fn describe(node: &Node) -> String {
     line
 }
 
+/// The active cell of a spreadsheet, such as "E26" or "A1:C3", from its name box. Google Sheets
+/// draws its cells as a picture, so this is all it says of where typing goes.
+pub fn active_cell(nodes: &[Node]) -> Option<String> {
+    let one = |part: &str| {
+        let row = part.trim_start_matches(|c: char| c.is_ascii_uppercase());
+        (1..=3).contains(&(part.len() - row.len()))
+            && (1..=7).contains(&row.len())
+            && !row.starts_with('0')
+            && row.bytes().all(|b| b.is_ascii_digit())
+    };
+    nodes
+        .iter()
+        .filter(|n| !n.password && matches!(n.control.role.as_str(), "edit" | "combobox"))
+        .filter_map(|n| n.value.as_deref().map(str::trim))
+        .find(|v| v.split_once(':').map_or_else(|| one(v), |(from, to)| one(from) && one(to)))
+        .map(Into::into)
+}
+
 /// Whether two reads of the same thing say the same.
 pub fn print(nodes: &[Node]) -> u64 {
     let mut hasher = DefaultHasher::new();
@@ -127,6 +145,23 @@ mod tests {
             "c7 window \"Budget\"\n  c8 button \"View\" (press)\n  c9 edit \"Name\" = \"Ann\" (set_text)\n"
         );
         assert_eq!((out.next, out.refs.len(), out.truncated), (10, 3, false));
+    }
+
+    #[test]
+    fn the_name_box_says_which_cell_is_active() {
+        let cell = |value: &str| {
+            active_cell(&[
+                node(1, 0, "edit", "Address", Some("docs.google.com/A1"), &[]),
+                node(2, 0, "combobox", "Zoom", Some("100%"), &[]),
+                node(3, 0, "edit", "", Some(value), &[]),
+            ])
+        };
+        for yes in ["A1", "E26", "XFD1048576", "A1:C3"] {
+            assert_eq!(cell(yes).as_deref(), Some(yes));
+        }
+        for no in ["", "A", "26", "A0", "a1", "ABCD1", "A1:", "Rent 500", "é1"] {
+            assert_eq!(cell(no), None, "{no}");
+        }
     }
 
     #[test]

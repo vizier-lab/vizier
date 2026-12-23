@@ -153,6 +153,16 @@ fn differs(before: &Node, after: &Node) -> bool {
     before.value != after.value || before.states != after.states || before.control.name != after.control.name
 }
 
+/// A table without the empty cells at the end of its rows. Enter must come right after a value: on
+/// an empty cell Google Sheets starts editing it, and the next row would land there.
+fn rows(text: &str) -> String {
+    let mut lines: Vec<&str> = text.split('\n').collect();
+    let last = lines.pop().unwrap_or_default();
+    let mut out: String = lines.iter().flat_map(|line| [line.trim_end_matches('\t'), "\n"]).collect();
+    out.push_str(last);
+    out
+}
+
 /// How a borrowed step went, and which control had the keyboard as the agent reads it.
 struct Lent {
     word: &'static str,
@@ -160,8 +170,8 @@ struct Lent {
     keyboard_now: Option<String>,
 }
 
-/// What one step presses, moves and types, in order.
-fn events(args: &InputArgs, from: Option<(i32, i32)>, to: Option<(i32, i32)>) -> Result<Vec<Input>, Fail> {
+/// What one step presses, moves and types, in order. `sheet`: it goes into a spreadsheet.
+fn events(args: &InputArgs, from: Option<(i32, i32)>, to: Option<(i32, i32)>, sheet: bool) -> Result<Vec<Input>, Fail> {
     let need = |what: &str| Fail::new("unsupported", format!("bad input: {what} is missing"));
     let there = || from.map(|(x, y)| Input::Move { x, y }).ok_or_else(|| need("a ref, or x and y,"));
     let click = |button| [Input::Button { button, down: true }, Input::Button { button, down: false }];
@@ -213,10 +223,13 @@ fn events(args: &InputArgs, from: Option<(i32, i32)>, to: Option<(i32, i32)>) ->
             let text = args.text.as_deref().ok_or_else(|| need("text"))?.replace("\r\n", "\n");
             // In short pieces, so the person can take over in the middle of a long text.
             // Tabs and line breaks are keys: as characters a spreadsheet keeps them in one cell.
+            let text = if sheet { rows(&text) } else { text };
             for part in text.split_inclusive(['\n', '\t']) {
                 let chars: Vec<char> = part.trim_end_matches(['\n', '\t']).chars().collect();
                 out.extend(chars.chunks(8).map(|c| Input::Text(c.iter().collect())));
                 let key = match part.chars().last() {
+                    // An empty row: Enter would open its cell instead of moving on.
+                    Some('\n') if sheet && part == "\n" => Key::Down,
                     Some('\n') => Key::Enter,
                     Some('\t') => Key::Tab,
                     _ => continue,
@@ -342,6 +355,9 @@ impl Companion {
                 })?;
                 result["outline"] = json!(out.text);
                 result["truncated"] = json!(out.truncated);
+                if let Some(cell) = outline::active_cell(&reading.nodes) {
+                    result["active_cell"] = json!(cell);
+                }
                 if out.refs.len() < 3 {
                     result["note"] = json!("this program says little about itself; ask for the picture");
                 }
@@ -352,27 +368,33 @@ impl Companion {
         }
 
         if args.picture {
-            let picture = self.on_desktop(move |d| d.picture(handle)).await?.map_err(fail)?;
-            let area = picture.area;
-            let (png, width, height) = tokio::task::spawn_blocking(move || encode(picture))
-                .await
-                .map_err(|_| Fail::new("failed", "the picture could not be made"))??;
-            // Stopped or no longer shared meanwhile: the picture is not handed over.
-            self.with(|s| {
-                s.item(&item.id).ok_or_else(|| Fail::new("not_shared", "that window is no longer shared"))?;
-                s.shots.insert(item.id.clone(), Shot { width, height, area });
-                Ok::<_, Fail>(())
-            })??;
-            result["picture"] = json!({ "width": width, "height": height });
-            let name = format!("screen-{}.png", &uuid::Uuid::new_v4().simple().to_string()[..8]);
-            blobs.push(Blob {
-                name,
-                mime: "image/png".into(),
-                base64: base64::engine::general_purpose::STANDARD.encode(png),
-                see: true,
-            });
+            blobs.push(self.show(&item, &mut result).await?);
         }
         Ok(Done { result, blobs })
+    }
+
+    /// Takes a picture of the item for the model to see, and says its size in `result`.
+    async fn show(&self, item: &Item, result: &mut Value) -> Result<Blob, Fail> {
+        let handle = item.handle;
+        let picture = self.on_desktop(move |d| d.picture(handle)).await?.map_err(fail)?;
+        let area = picture.area;
+        let (png, width, height) = tokio::task::spawn_blocking(move || encode(picture))
+            .await
+            .map_err(|_| Fail::new("failed", "the picture could not be made"))??;
+        // Stopped or no longer shared meanwhile: the picture is not handed over.
+        self.with(|s| {
+            s.item(&item.id).ok_or_else(|| Fail::new("not_shared", "that window is no longer shared"))?;
+            s.shots.insert(item.id.clone(), Shot { width, height, area });
+            Ok::<_, Fail>(())
+        })??;
+        result["picture"] = json!({ "width": width, "height": height });
+        let name = format!("screen-{}.png", &uuid::Uuid::new_v4().simple().to_string()[..8]);
+        Ok(Blob {
+            name,
+            mime: "image/png".into(),
+            base64: base64::engine::general_purpose::STANDARD.encode(png),
+            see: true,
+        })
     }
 
     /// The open windows on the shared monitor, front to back.
@@ -536,7 +558,16 @@ impl Companion {
     }
 
     async fn print_of(&self, handle: Handle) -> Result<Option<u64>, Fail> {
-        self.on_desktop(move |d| d.read(handle, None, outline::MAX_READ).ok().map(|r| outline::print(&r.nodes))).await
+        Ok(self.state_of(handle).await?.0)
+    }
+
+    /// How a window reads now, and the active cell when it is a spreadsheet.
+    async fn state_of(&self, handle: Handle) -> Result<(Option<u64>, Option<String>), Fail> {
+        self.on_desktop(move |d| match d.read(handle, None, outline::MAX_READ) {
+            Ok(r) => (Some(outline::print(&r.nodes)), outline::active_cell(&r.nodes)),
+            Err(_) => (None, None),
+        })
+        .await
     }
 
     /// Whether the window reads differently from the last time the agent looked at it.
@@ -735,7 +766,8 @@ impl Companion {
             (Some(x), Some(y)) => Some(self.on_picture(&item, x, y)?),
             _ => None,
         };
-        let events = events(&args, from, to)?;
+        // Says what is missing before anyone is asked.
+        events(&args, from, to, false)?;
         let mac = cfg!(target_os = "macos");
         let harmless = args.harmless.as_deref().is_some_and(|h| !h.trim().is_empty());
         let (asked, on) = match args.action {
@@ -783,7 +815,8 @@ impl Companion {
             }
             window => window,
         };
-        let print = self.print_of(target).await?;
+        let (print, cell) = self.state_of(target).await?;
+        let events = events(&args, from, to, cell.is_some())?;
         self.with(|s| s.borrowed_now = true)?;
         self.changed();
         // The island must not be in the way of a click.
@@ -798,14 +831,26 @@ impl Companion {
         let _ = self.with(|s| s.borrowed_now = false);
         self.changed();
         let outcome = outcome??;
-        let after = self.print_of(target).await?;
+        let (after, cell) = self.state_of(target).await?;
         let mut result = json!({ "input": outcome.word, "changed": print != after });
         for (name, control) in [("typed_into", outcome.typed_into), ("keyboard_now", outcome.keyboard_now)] {
             if let Some(control) = control {
                 result[name] = control.into();
             }
         }
-        Ok(Done { result, blobs: vec![] })
+        let mut blobs = vec![];
+        if let Some(cell) = cell {
+            result["active_cell"] = json!(cell);
+            // The cells often can't be read, so a table is shown as it came out.
+            if args.action == Real::Type && args.text.as_deref().is_some_and(|t| t.contains(['\t', '\n'])) {
+                match self.show(&item, &mut result).await {
+                    Ok(picture) => blobs.push(picture),
+                    // What was typed is typed: the step does not fail for want of a picture.
+                    Err(e) => result["note"] = json!(format!("no picture of the result: {e}")),
+                }
+            }
+        }
+        Ok(Done { result, blobs })
     }
 
     /// One borrowed step, event by event. Everything is put back when `lent` is dropped.

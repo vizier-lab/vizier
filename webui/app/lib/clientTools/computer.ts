@@ -40,7 +40,7 @@ const TOOLS: Declared[] = [
     {
         name: 'look',
         description:
-            'Read a shared window: its text and controls, each control with a ref. Refs are valid until the control changes. Without item: the only shared one, or the list of what is shared when there are several. Prefer reading to pictures; ask for a picture when the text does not tell you enough.',
+            'Read a shared window: its text and controls, each control with a ref. Refs are valid until the control changes. active_cell is the selected cell of a spreadsheet; when the cells themselves are not listed, ask for the picture. Without item: the only shared one, or the list of what is shared when there are several. Prefer reading to pictures; ask for a picture when the text does not tell you enough.',
         input: object({
             item: string('The shared item, such as w1.'),
             within: string('A ref: read only that part of the window.'),
@@ -91,7 +91,7 @@ const TOOLS: Declared[] = [
     {
         name: 'input',
         description:
-            "Borrow the person's own mouse and keyboard for one step, then give them back. A backup: only after computer_act answered cannot_act on that control, or for places in a picture that are no control. It stops at once when the person moves the mouse or presses a key. The result names the control that got the text (typed_into) and the one that has the keyboard now (keyboard_now): in a spreadsheet, check there that the right cell is active before you type more, and stop if it is not.",
+            "Borrow the person's own mouse and keyboard for one step, then give them back. A backup: only after computer_act answered cannot_act on that control, or for places in a picture that are no control. It stops at once when the person moves the mouse or presses a key. The result names the control that got the text (typed_into) and the one that has the keyboard now (keyboard_now). In a spreadsheet it also names the active cell (active_cell), and a typed table comes back with a picture of the sheet. Before you type a table, make sure active_cell is where it starts; afterwards check the picture before you type more or say it worked.",
         input: object(
             {
                 item: string('The shared item, such as w1.'),
@@ -103,7 +103,7 @@ const TOOLS: Declared[] = [
                 to_y: number('drag: where to let go.'),
                 steps: number('scroll: wheel steps down, or up when negative.'),
                 steps_right: number('scroll: wheel steps to the right, or left when negative.'),
-                text: string('type: the text. A tab presses Tab and a line break presses Enter, so rows of a table go to separate cells of a spreadsheet, starting at the active one.'),
+                text: string('type: the text. A tab presses Tab and a line break presses Enter, so rows of a table go to separate cells of a spreadsheet, starting at the active one. End with a line break to finish the last cell.'),
                 keys: string('keys: one combination, such as Ctrl+S or Enter.'),
                 why: string('Why this needs their mouse and keyboard, shown to the person.', 200),
                 harmless: string('For Enter, Delete and line breaks: why the step sends and deletes nothing. Without it the person is asked.', 200),

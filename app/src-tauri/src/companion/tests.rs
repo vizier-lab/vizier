@@ -486,3 +486,43 @@ async fn the_middle_button_and_both_ways_of_scrolling() {
     assert_eq!(s.code("input", step("scroll", json!({}))).await, "unsupported");
     person.abort();
 }
+
+#[tokio::test]
+async fn rows_that_end_in_empty_cells_stay_rows_in_a_spreadsheet() {
+    let s = setup().await;
+    let person = s.person(&[QuestionKind::Control, QuestionKind::Borrow]);
+    let typed = |text: &str| {
+        json!({ "item": "w1", "do": "type", "text": text, "why": "x", "effect": "none", "harmless": "it fills cells" })
+    };
+    let keys = |s: &Setup, from: usize| -> Vec<String> {
+        s.fake.done()[from..]
+            .iter()
+            .filter(|d| !d.contains("down: false"))
+            .map(|d| d.trim_start_matches("input ").trim_end_matches(", down: true }").replace("Key { key: ", ""))
+            .collect()
+    };
+
+    // Anywhere else the text is typed as it is, and no picture is taken unasked.
+    let plain = s.call("input", typed("a\t\n\nb")).await.unwrap();
+    assert_eq!(keys(&s, 0), [r#"Text("a")"#, "Tab", "Enter", "Enter", r#"Text("b")"#]);
+    assert!(plain.blobs.is_empty() && plain.result.get("active_cell").is_none(), "{}", plain.result);
+
+    // Google Sheets: the name box, and cells that are only a picture.
+    let mut name_box = s.fake.state().nodes[&1][0].clone();
+    (name_box.control.id, name_box.control.role, name_box.control.name) = (77, "edit".into(), String::new());
+    name_box.value = Some("E26".into());
+    s.fake.state().nodes.get_mut(&1).unwrap().push(name_box);
+    let from = s.fake.done().len();
+    let sheet = s.call("input", typed("Budget\t\t\nMonth\t\tMay\n\t\n\nTip\t")).await.unwrap();
+    assert_eq!(
+        keys(&s, from),
+        [r#"Text("Budget")"#, "Enter", r#"Text("Month")"#, "Tab", "Tab", r#"Text("May")"#, "Enter", "Down", "Down", r#"Text("Tip")"#, "Tab"]
+    );
+    assert_eq!(sheet.result["active_cell"], "E26");
+    assert!(sheet.blobs.len() == 1 && sheet.blobs[0].see, "the agent sees how the table came out");
+
+    // One value needs no picture, but the agent is still told where it is.
+    let one = s.call("input", typed("500")).await.unwrap();
+    assert!(one.blobs.is_empty() && one.result["active_cell"] == "E26", "{}", one.result);
+    person.abort();
+}
