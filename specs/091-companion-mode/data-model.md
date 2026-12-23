@@ -56,7 +56,3 @@ An outline is a list of controls read from one shared item: `ref`, `role`, `name
 ## Computer connection (engine, stored as other integrations)
 
 Kind `computer_use`; settings `{ "click_and_type": bool, "borrow_input": bool }`, both default true. `borrow_input` has no effect without `click_and_type`. Unknown fields are refused.
-
-## Companion settings (`desktop.json`)
-
-`companion.shortcut`: text such as `Ctrl+Alt+Space`. Absent means the default. An invalid one is refused and the old one kept.

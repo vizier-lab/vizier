@@ -13,11 +13,10 @@ Open the agent's **Connections**, then **Addons**, and add **Computer**. It has 
 
 ## Open the island
 
-- Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd> in any program. Change it under **Settings › Desktop › Companion**.
-- Choose **Companion** in the tray menu.
+- Choose **Companion** in the tray menu, from any program.
 - Press the companion button at the top of a chat. That chat continues in the island.
 
-The shortcut and the tray start a new chat with the agent you used last. Choose another agent from its name in the island.
+The tray starts a new chat with the agent you used last. Choose another agent from its name in the island.
 
 An agent can also ask, in a normal chat of the desktop app, to see a window. Nothing opens until you press **Choose window**.
 

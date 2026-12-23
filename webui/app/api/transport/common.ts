@@ -243,23 +243,12 @@ export type CompanionStatus =
 /** Without a conversation: go on with the open one, or start a new one. */
 export type CompanionWanted = { agent_id?: string | null; topic_id?: string | null }
 
-export type CompanionShortcut = {
-    keys: string
-    working: boolean
-    /** Why it does not work. */
-    reason: string | null
-    /** The system chooses the keys. */
-    by_system: boolean
-}
-
 /** Companion mode: the island over the person's other programs, which only the desktop app has. */
 export interface DesktopCompanion {
     status(): Promise<CompanionStatus>
     onChange(fn: (status: CompanionStatus) => void): Promise<() => void>
     open(wanted: CompanionWanted): Promise<void>
     end(): Promise<void>
-    shortcut(): Promise<CompanionShortcut>
-    setShortcut(keys: string): Promise<CompanionShortcut>
 
     // The island's own page only.
     onOpen(fn: () => void): Promise<() => void>

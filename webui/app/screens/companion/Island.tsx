@@ -17,7 +17,7 @@ import { useDesktop } from '../../stores/desktop'
 import { useSession } from '../../stores/session'
 import { Talk } from './Talk'
 
-/** The agent last talked to here, so that the shortcut brings the same one. */
+/** The agent last talked to here, so that the tray brings the same one. */
 const LAST_AGENT = 'vizier.companion.agent'
 
 function lastAgent(): string | null {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientCallView, Turn } from '../api/frames'
 import type { CompanionAbilities, CompanionQuestion, CompanionStatus } from '../api/transport'
-import { askWords, callWords, closeMeans, comesBack, isInIsland, missingPermissions, openRequest, pressedShortcut, sharedAnswer } from './companion'
+import { askWords, callWords, closeMeans, comesBack, isInIsland, missingPermissions, openRequest, sharedAnswer } from './companion'
 
 const question = (q: Partial<CompanionQuestion>): CompanionQuestion => ({ id: 1, kind: 'sends', action: 'press', on: 'Send', window: 'Mail', text: '', ...q }) as CompanionQuestion
 
@@ -100,16 +100,4 @@ describe('the words of a running call', () => {
     ]
     it('names the window it is about', () => expect(callWords('look', { item: 'w2' }, shared)).toBe('Reading Mail'))
     it('names none when it is not known', () => expect(callWords('look', {}, shared)).toBe('Reading what you share'))
-})
-
-describe('a pressed shortcut', () => {
-    const press = (code: string, held = {}) => pressedShortcut({ code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...held })
-
-    it('waits for a key that is not only held down', () => expect(press('ControlLeft', { ctrlKey: true })).toBeNull())
-
-    it('is written as the shell reads it', () => {
-        expect(press('Space', { ctrlKey: true, altKey: true })).toBe('Ctrl+Alt+Space')
-        expect(press('KeyJ', { metaKey: true, shiftKey: true })).toBe('Shift+Super+J')
-        expect(press('Digit1', { altKey: true })).toBe('Alt+1')
-    })
 })

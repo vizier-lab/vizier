@@ -5,7 +5,6 @@ import { transport, type DesktopSettings } from '../api/transport'
 import { errorCode, errorText, validPort } from '../lib/desktop'
 import { installView } from '../lib/updateInstall'
 import { AccountsSection, CertificatesSection } from '../screens/accounts/AccountsSettings'
-import { ShortcutRow } from '../screens/companion/ShortcutRow'
 import { Section, Sections } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { useDesktop } from '../stores/desktop'
@@ -95,12 +94,6 @@ export default function SettingsDesktop() {
                                     detail="Agents and tasks keep running"
                                     action={<Switch aria-label="Close to tray" checked={settings.close_to_tray} onCheckedChange={(v) => void save({ ...settings, close_to_tray: v })} />}
                                 />
-                            </EntryList>
-                        </Section>
-
-                        <Section title="Companion" description="An agent over your other apps, seeing only what you share.">
-                            <EntryList aria-label="Companion">
-                                <ShortcutRow />
                             </EntryList>
                         </Section>
 

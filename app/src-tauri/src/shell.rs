@@ -774,8 +774,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build());
+        .plugin(tauri_plugin_process::init());
 
     builder = builder.register_asynchronous_uri_scheme_protocol("vizier-asset", |ctx, request, responder| {
         if browser::guard::is_agent_window(ctx.webview_label()) {
@@ -843,8 +842,7 @@ pub fn run() {
         companion::commands::companion_begin, companion::commands::companion_abilities, companion::commands::companion_windows, companion::commands::companion_thumbnail,
         companion::commands::companion_share, companion::commands::companion_unshare, companion::commands::companion_call, companion::commands::companion_answer,
         companion::commands::companion_stop, companion::commands::companion_message, companion::commands::companion_hide, companion::commands::companion_return,
-        companion::commands::companion_size, companion::commands::companion_permission, companion::commands::companion_open_chat, companion::commands::companion_shortcut,
-        companion::commands::companion_shortcut_set
+        companion::commands::companion_size, companion::commands::companion_permission, companion::commands::companion_open_chat
     ]);
     #[cfg(not(debug_assertions))]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
@@ -864,8 +862,7 @@ pub fn run() {
         companion::commands::companion_begin, companion::commands::companion_abilities, companion::commands::companion_windows, companion::commands::companion_thumbnail,
         companion::commands::companion_share, companion::commands::companion_unshare, companion::commands::companion_call, companion::commands::companion_answer,
         companion::commands::companion_stop, companion::commands::companion_message, companion::commands::companion_hide, companion::commands::companion_return,
-        companion::commands::companion_size, companion::commands::companion_permission, companion::commands::companion_open_chat, companion::commands::companion_shortcut,
-        companion::commands::companion_shortcut_set
+        companion::commands::companion_size, companion::commands::companion_permission, companion::commands::companion_open_chat
     ]);
 
     let builder = builder
@@ -918,7 +915,7 @@ pub fn run() {
             let browsers = BrowserManager::new(handle.clone(), engine.clone(), sessions.clone());
             browsers.start_housekeeping();
             app.manage(browsers);
-            companion::commands::setup(&handle, engine.clone(), sessions.clone());
+            companion::commands::setup(&handle, sessions.clone());
             // The engine runs only once This computer is set up (FR-004a); it keeps running while
             // a server account is active (FR-004).
             tauri::async_runtime::spawn(async move {

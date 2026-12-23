@@ -44,7 +44,7 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 - [X] T014 [P] Add `app/src-tauri/capabilities/companion.json` with only events and window dragging, and let the `companion` window call the `browser_*` commands in `app/browser/commands.rs`; test in `app/browser/guard.rs` that agent windows are still refused
 - [X] T015 Write `comp/session.rs`: the session and its states from `data-model.md`, with unit tests for each transition, one session at a time, and ending clearing everything
 - [X] T016 Write `comp/window.rs`: build the island hidden, show it on the monitor in use, show it without activating, resize and hide it
-- [X] T017 Write `comp/shortcut.rs`: the global shortcut through the plugin, the Wayland portal through `ashpd`, and a clear reason when it cannot be set; add `companion.shortcut` to `app/settings.rs`
+- [X] T017 (the shortcut was removed on 2026-12-23, for a separate spec) Write `comp/shortcut.rs`: the global shortcut through the plugin, the Wayland portal through `ashpd`, and a clear reason when it cannot be set; add `companion.shortcut` to `app/settings.rs`
 - [X] T018 Write `comp/commands.rs` with `companion_status`, `companion_open`, `companion_end`, `companion_hide` and `companion_size`, the `companion://changed` event, and which window may call what; register them in both handler lists of `app/shell.rs`
 - [X] T019 End the session on account switch, sign-out, quit and screen lock, in `app/shell.rs` and `comp/session.rs`
 - [X] T020 Add Companion and the green sharing dot to the tray menu and icon in `app/shell.rs`
@@ -54,7 +54,7 @@ Tests are included because the plan asks for them: the rules in Rust are the saf
 - [X] T021 [P] Build the island in `design/src/components/Island/` with stories for every state of the mockup, from the existing Composer, QuestionSet and VoiceRecorder parts
 - [X] T022 Add the companion commands and events to `ui/api/transport/common.ts` and `ui/api/transport/tauri.ts`, and a store in `ui/stores/companion.ts`
 - [X] T023 Add the route `companion` outside `AppShell` in `ui/routes.ts`, with `ui/routes/companion.tsx` and `ui/screens/companion/Island.tsx`: the conversation, composer, activity line, agent picker (agents with Computer on; another agent starts a new conversation), hide, end and Escape
-- [X] T024 Add the shortcut row to `ui/routes/settings-desktop.tsx`
+- [X] T024 (removed with it) Add the shortcut row to `ui/routes/settings-desktop.tsx`
 - [X] T025 [P] Test the island's states in `ui/screens/companion/island.test.ts`: × hides while working and ends otherwise, and a hidden island comes back when the agent finishes or needs the person
 
 **Checkpoint**: The shortcut, tray and Escape work; a person can chat with an agent in the island, and closing it never disturbs the main window's conversations.

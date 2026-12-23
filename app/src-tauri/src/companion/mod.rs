@@ -16,7 +16,6 @@ pub mod tools;
 #[cfg(feature = "shell")]
 pub mod commands;
 #[cfg(feature = "shell")]
-pub mod shortcut;
 #[cfg(feature = "shell")]
 pub mod window;
 

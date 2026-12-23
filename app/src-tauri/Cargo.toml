@@ -22,7 +22,6 @@ shell = [
   "dep:tauri-plugin-deep-link",
   "dep:tauri-plugin-updater",
   "dep:tauri-plugin-process",
-  "dep:tauri-plugin-global-shortcut",
   "dep:cef",
   "dep:pipewire",
 ]
@@ -48,7 +47,6 @@ tauri-plugin-notification = { version = "=3.0.0-alpha.3", optional = true }
 tauri-plugin-deep-link = { version = "=3.0.0-alpha.3", optional = true }
 tauri-plugin-updater = { version = "=3.0.0-alpha.3", optional = true }
 tauri-plugin-process = { version = "=3.0.0-alpha.3", optional = true }
-tauri-plugin-global-shortcut = { version = "=3.0.0-alpha.3", optional = true }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -93,7 +91,7 @@ dispatch2 = "0.3"
 [target."cfg(target_os = \"linux\")".dependencies]
 atspi = { version = "0.30", features = ["proxies", "connection", "tokio"] }
 x11rb = { version = "0.13", features = ["composite", "randr", "shape", "xinput", "xtest"] }
-ashpd = { version = "0.14", default-features = false, features = ["tokio", "screencast", "global_shortcuts"] }
+ashpd = { version = "0.14", default-features = false, features = ["tokio", "screencast"] }
 # A window's picture on Wayland; it needs the system's libpipewire, so only the real app has it.
 pipewire = { version = "0.9", optional = true }
 

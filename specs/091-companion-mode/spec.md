@@ -29,7 +29,7 @@ It belongs to the desktop app only, and works the same with an agent on **This c
 
 ### User Story 1 - Ask about what is on screen (Priority: P1)
 
-A person working in another program presses a shortcut. The island opens, they pick the window they are in, and ask a question about it. The agent looks and answers in the island, and marks the place on screen it is talking about.
+A person working in another program chooses Companion from the tray icon. The island opens, they pick the window they are in, and ask a question about it. The agent looks and answers in the island, and marks the place on screen it is talking about.
 
 **Why this priority**: It is useful by itself, changes nothing on the person's computer, and everything else builds on it.
 
@@ -37,7 +37,7 @@ A person working in another program presses a shortcut. The island opens, they p
 
 **Acceptance Scenarios**:
 
-1. **Given** the desktop app is running, even with its main window closed, **When** the person presses the shortcut or uses the tray icon, **Then** the island opens at the top of the screen, ready to type in.
+1. **Given** the desktop app is running, even with its main window closed, **When** the person uses the tray icon, **Then** the island opens at the top of the screen, ready to type in.
 2. **Given** nothing is shared, **When** the person chooses what to share, **Then** they see their open windows with a picture and name of each and may choose one, several, or the entire screen.
 3. **Given** a shared window, **When** the person asks about it, **Then** the agent can read its text and controls, and take a picture of it, and answers in the island.
 4. **Given** an answer about a place on screen, **When** the agent points, **Then** that place is outlined with a short label, the mark does not block the person's clicks, and the island moves aside if it would cover it.
@@ -73,7 +73,7 @@ The person asks the agent to do the work. It asks once for control, then clicks 
 
 In a chat, the person presses the companion button in the header, or accepts when the agent asks to see a window. The same conversation continues in the island and can be read back in the main app afterwards.
 
-**Why this priority**: It makes the feature findable, and keeps one history. The shortcut already gives a way in without it.
+**Why this priority**: It makes the feature findable, and keeps one history. The tray icon already gives a way in without it.
 
 **Independent Test**: Start a chat, open companion mode from the header, share a window and exchange a message, then end it. The main app shows one conversation with every message and what was looked at and done.
 
@@ -130,7 +130,6 @@ The person records a voice message or starts live voice from the island, and kee
 - The person refuses a system permission, or withdraws it later: the agent is told what it cannot do, and the island shows how to allow it.
 - The system shows its own window picker and does not let the app list windows (some Linux desktops): that picker is used in place of the island's, and the rest is unchanged.
 - There are several monitors: the island opens on the one the person is using, and **Entire screen** means that monitor.
-- The shortcut is already taken by another program: the person is told and can choose another. The tray icon and header button still work.
 - The connection to the server is lost while the agent is working: no further click or key is sent, and the island says so.
 - The person locks the computer, signs out, switches account or quits the app: the companion session ends.
 - The agent's Computer connection is turned off during a session: the session ends.
@@ -145,13 +144,13 @@ The person records a voice message or starts live voice from the island, and kee
 - **FR-002**: An agent MUST be usable in companion mode only when its Computer connection is on. It MUST be off until someone turns it on.
 - **FR-003**: Computer tools MUST be offered only in turns the person starts from the desktop app that holds the companion session. They MUST NOT be available in scheduled tasks, channels, web access, dreams or reflections.
 - **FR-004**: The first release MUST cover Windows, macOS and Linux together, with the same screens, steps and rules on each. No system may get a behaviour that the others are meant to go without.
-- **FR-033**: Where the person's system does not allow something (seeing a window, a shortcut from any program, or clicking and typing in the background), the app MUST say so in plain words before it is needed, and everything else MUST keep working. It MUST NOT get around the limit by breaking FR-013, FR-022 or FR-035.
+- **FR-033**: Where the person's system does not allow something (seeing a window, or clicking and typing in the background), the app MUST say so in plain words before it is needed, and everything else MUST keep working. It MUST NOT get around the limit by breaking FR-013, FR-022 or FR-035.
 - **FR-034**: Where the system needs the person's permission to see the screen or to click and type, the app MUST explain why, take them to the right place to allow it, and go on once it is allowed. It MUST ask for each only when it is first needed.
 
 **Opening, hiding and ending**
 
-- **FR-005**: The person MUST be able to open the island with a shortcut from any program, from the tray icon, and from the companion button in a chat's header. The first two MUST work while the main window is closed.
-- **FR-006**: The shortcut MUST be Ctrl + Alt + Space unless the person changes it in Settings › Desktop.
+- **FR-005**: The person MUST be able to open the island from the tray icon and from the companion button in a chat's header. The tray icon MUST work while the main window is closed.
+- **FR-006**: Withdrawn on 2026-12-23. A shortcut from any program is left to a separate spec that standardizes shortcuts.
 - **FR-007**: The agent MUST be able to ask for companion mode with a reason. Only the person MUST be able to open it, choose what is shared, or allow control.
 - **FR-008**: There MUST be at most one companion session at a time in the app.
 - **FR-009**: While the agent is working, closing the island MUST only hide it, and the work MUST go on. Otherwise closing it, or pressing Escape while it has the keyboard, MUST end companion mode. A hidden island MUST come back when the agent finishes or needs the person, and when the person uses the shortcut or the tray icon.
@@ -206,14 +205,13 @@ The person records a voice message or starts live voice from the island, and kee
 - **Shared item**: a window, or the entire screen of one monitor.
 - **Computer connection**: an agent's switch for companion mode, whether it may click and type, and whether it may ask to borrow the mouse and keyboard.
 - **Mark**: a place in a shared item and its label.
-- **Companion settings**: the shortcut, kept on this computer.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
 - **SC-001**: From another program, a person can open the island, share the window they are in and send a question in under 10 seconds.
-- **SC-002**: The island is ready to type in within 1 second of the shortcut.
+- **SC-002**: The island is ready to type in within 1 second of being opened.
 - **SC-003**: Across all tests of control without borrowing, the person's pointer is moved by the agent 0 times and their window loses the keyboard 0 times. It never borrows without permission.
 - **SC-011**: While borrowing, nothing is sent later than 0.2 seconds after the person moves the mouse or presses a key.
 - **SC-004**: Across all tests, nothing from a window that is not shared, and no password, reaches the agent or the saved conversation.
@@ -230,7 +228,7 @@ The person records a voice message or starts live voice from the island, and kee
 - How many programs accept input without the mouse or keyboard focus is not known yet; no program has been tried. Planning must begin by measuring this on all three systems, and on Linux under both kinds of desktop session (X11 and Wayland). If few do on any of them, control may be delivered after looking and pointing, which stand on their own.
 - Knowing that a step sends or deletes something depends partly on the agent's judgement. Planning must say which steps the app itself can recognise and stop.
 - The maintainer tests macOS and Linux by hand, from builds and a short checklist this feature provides. Windows is tested during development. A result on macOS or Linux counts only once the maintainer has reported it.
-- Many Linux desktops restrict seeing other windows, shortcuts from any program, and input to other programs. There, some steps may only be possible with the person's help, or not at all (FR-033).
+- Many Linux desktops restrict seeing other windows and input to other programs. There, some steps may only be possible with the person's help, or not at all (FR-033).
 - Desktop builds are unsigned today ([#132](https://github.com/vizier-lab/vizier/issues/132)). On macOS this may make the system forget permissions after an update; planning must check whether signing has to come first.
 - Answers take as long as the agent's model does. Matching the speed of a live video assistant is not a goal.
 - Existing voice, client tools, conversations, file storage and connections are reused.

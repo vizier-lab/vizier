@@ -9,7 +9,6 @@
 | `companion_status` | session, shared items, control, permissions, why it is unavailable |
 | `companion_open {agent_id?, topic_id?}` | opens the island; no topic means a new conversation |
 | `companion_end` | ends the session |
-| `companion_shortcut` / `companion_shortcut_set {keys}` | the shortcut and whether it works |
 
 | Command | Does |
 |---|---|
@@ -39,7 +38,7 @@ One implementation per system in `companion/platform/`; nothing outside it asks 
 
 ```rust
 trait Desktop: Send + Sync {
-    fn can(&self) -> Abilities;                 // list, pictures, act, place, shortcut; each with a reason if not
+    fn can(&self) -> Abilities;                 // list, pictures, act, place; each with a reason if not
     fn windows(&self) -> Result<Vec<Window>>;
     fn picture(&self, of: &Handle) -> Result<Picture>;
     fn read(&self, of: &Handle, within: Option<&Control>) -> Result<Vec<Node>>;

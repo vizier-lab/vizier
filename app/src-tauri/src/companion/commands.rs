@@ -6,13 +6,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, State, Webview, image::Image};
 
-use super::{Allowed, Companion, Event, platform::Permission, shortcut, window};
+use super::{Allowed, Companion, Event, platform::Permission, window};
 use crate::{
     browser::{
         Key,
         guard::{ISLAND, is_our_window},
     },
-    engine::Engine,
     sessions::Sessions,
 };
 
@@ -25,7 +24,6 @@ pub struct Wanted {
 
 pub struct Host {
     pub companion: Arc<Companion>,
-    engine: Engine,
     sessions: Arc<Sessions>,
     /// Kept until the island's page asks: it may still be loading.
     wanted: Mutex<Option<Wanted>>,
@@ -36,7 +34,7 @@ type Hosted<'a> = State<'a, Host>;
 /// The tray's id, to put the sharing dot on its icon.
 pub const TRAY: &str = "vizier";
 
-pub fn setup(app: &AppHandle, engine: Engine, sessions: Arc<Sessions>) {
+pub fn setup(app: &AppHandle, sessions: Arc<Sessions>) {
     let h = app.clone();
     let companion = Companion::new(
         super::platform::this_system(),
@@ -51,12 +49,7 @@ pub fn setup(app: &AppHandle, engine: Engine, sessions: Arc<Sessions>) {
         }),
     );
     app.manage(window::Place::default());
-    app.manage(shortcut::Shortcuts::default());
-    let keys = engine.settings().companion.shortcut;
-    app.manage(Host { companion, engine, sessions, wanted: Mutex::default() });
-    // Registering waits for the main thread, which is busy starting.
-    let h = app.clone();
-    std::thread::spawn(move || shortcut::start(&h, keys));
+    app.manage(Host { companion, sessions, wanted: Mutex::default() });
 }
 
 fn status(app: &AppHandle) -> Value {
@@ -117,18 +110,6 @@ pub fn open(app: &AppHandle, wanted: Wanted) {
     }
     let _ = app.emit_to(ISLAND, "companion://open", ());
     announce(app);
-}
-
-/// The shortcut and the tray: brings the island, or puts it away when it is in front.
-pub fn toggle(app: &AppHandle) {
-    let in_front = window::island(app).is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false));
-    if in_front {
-        window::hide(app);
-        announce(app);
-    } else {
-        // A session that is open goes on; the page starts one when there is none.
-        open(app, Wanted::default());
-    }
 }
 
 /// Ends the session and puts the island away. For an account switch, sign-out and quitting too.
@@ -322,20 +303,4 @@ pub async fn companion_open_chat(app: AppHandle, host: Hosted<'_>, webview: Webv
     let part = |s: &str| url::form_urlencoded::byte_serialize(s.as_bytes()).collect::<String>();
     crate::shell::navigate(&app, format!("/{}/chat/{}", part(&key.agent_id), part(&key.topic_id)));
     Ok(())
-}
-
-#[tauri::command]
-pub async fn companion_shortcut(app: AppHandle, webview: Webview) -> Result<Value, String> {
-    from_us(&webview)?;
-    Ok(json!(shortcut::status(&app)))
-}
-
-#[tauri::command]
-pub async fn companion_shortcut_set(keys: String, app: AppHandle, webview: Webview) -> Result<Value, String> {
-    from_us(&webview)?;
-    let h = app.clone();
-    let wanted = keys.clone();
-    tauri::async_runtime::spawn_blocking(move || shortcut::set(&h, &wanted)).await.map_err(|e| e.to_string())??;
-    app.state::<Host>().engine.set_companion_shortcut(keys);
-    Ok(json!(shortcut::status(&app)))
 }

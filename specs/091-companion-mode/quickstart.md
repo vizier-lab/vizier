@@ -32,7 +32,7 @@ Switch **Computer** on for the agent, open the island, share a window. Send `too
 
 Takes about 15 minutes. For each line: works, does not, or what happened instead.
 
-1. The shortcut opens the island over another program, and again with the main window closed.
+1. The tray icon opens the island over another program, and again with the main window closed.
 2. The island stays on top, is not in the taskbar or Dock, and typing goes to it at once.
 3. Share a window. It is outlined, and the tray shows a green dot.
 4. Cover that window with another and ask what is in it. The answer is right, and the picture shows none of the covering window.
@@ -46,7 +46,7 @@ Takes about 15 minutes. For each line: works, does not, or what happened instead
 
 **macOS**: before step 3, both permissions are asked for with a reason, and work once allowed. Say whether a restart was needed. Then build again and say whether they were lost. Also try a window on another Space.
 
-**Linux**: do it once under X11 and once under Wayland if you can. On Wayland also say whether the shortcut can be set, whether the system's picker appears, and what happens at step 5.
+**Linux**: do it once under X11 and once under Wayland if you can. On Wayland also say whether the system's picker appears, and what happens at step 5.
 
 ### Programs
 

@@ -32,7 +32,6 @@ Facts are marked **measured** (run on Windows 11 on 2026-12-23), **read** (sourc
 |---|---|---|---|
 | Read and act | `uiautomation` 0.26 (Apache-2.0) | `objc2-application-services` 0.3 (the AX functions) | `atspi` 0.30 (MIT/Apache, `zbus`, already in the tree through `keyring`) |
 | Pictures | `xcap` 0.11 (Apache-2.0) | `xcap` | X11: `x11rb`. Wayland: `ashpd` 0.14 and `pipewire` |
-| Shortcut | `tauri-plugin-global-shortcut` 3.0.0-alpha.3 | same | X11: same. Wayland: `ashpd` GlobalShortcuts |
 
 - `uiautomation` 0.26 uses `windows` 0.101 and the app uses 0.62 (**read**). The two versions can live side by side, but a value of one cannot be passed to the other. The companion's Windows module uses the re-exported version and shares no types with the rest of the app.
 - `uiautomation` has no call for `AutoSetFocus`. The client is created directly as `CUIAutomation8`, set, and then wrapped (**measured**).
@@ -49,7 +48,6 @@ These are three platform dependencies per system, all behind one trait and only 
 | Read and act | yes | needs Accessibility permission | yes, if the program supports AT-SPI | same |
 | Picture of one window | yes | needs Screen Recording permission | yes; covered parts may be missing without a compositor | through the ScreenCast portal |
 | Where a control is on screen | yes | yes | yes | **no**: programs do not know their position |
-| Shortcut from any program | yes | yes | yes | GlobalShortcuts portal: KDE, Hyprland, GNOME 48 (secondhand) |
 
 - Vizier's own windows always run through X11, XWayland included: the runtime sets `GDK_BACKEND=x11` (**read**). Staying on top and choosing a position therefore should work on Wayland; **unverified**.
 - **On Wayland, pointing is limited**: a mark cannot be placed on a native Wayland window. The island then names the control and where it sits in the window. This is the one place where the experience differs, and it is a limit of the system (FR-033). XWayland programs get marks.
@@ -75,7 +73,7 @@ What must change in `shell.rs`, all **read**:
 - `browser_*` commands refuse every window but `main`. The island is allowed too, so that an agent with both connections keeps its browser.
 - `capabilities/main.json` lists only `main`. The island gets a capability of its own, with only events and window dragging.
 
-The window is built hidden, when the first agent with the connection is known, so that the shortcut only shows it (SC-002).
+The window is built hidden, when the first agent with the connection is known, so that opening it only shows it (SC-002).
 
 ## R6. Outlines, marks and the agent's cursor
 

@@ -83,8 +83,6 @@ const tauriCompanion: DesktopCompanion = {
     onChange: (fn) => listen<Parameters<typeof fn>[0]>('companion://changed', (e) => fn(e.payload)),
     open: (wanted) => invoke('companion_open', { wanted }),
     end: () => invoke('companion_end'),
-    shortcut: () => invoke('companion_shortcut'),
-    setShortcut: (keys) => invoke('companion_shortcut_set', { keys }),
     onOpen: (fn) => listen('companion://open', () => fn()),
     wanted: () => invoke('companion_wanted'),
     begin: (agentId, topicId, agentName) => invoke('companion_begin', { agentId, topicId, agentName }),

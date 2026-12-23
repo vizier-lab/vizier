@@ -33,14 +33,6 @@ impl Default for Updates {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
-pub struct CompanionSettings {
-    /// Such as `Ctrl+Alt+Space`. Absent means the default.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub shortcut: Option<String>,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct DesktopSettings {
@@ -50,7 +42,6 @@ pub struct DesktopSettings {
     pub close_to_tray: bool,
     pub web_access: WebAccess,
     pub updates: Updates,
-    pub companion: CompanionSettings,
     /// The public address people reach this Vizier at (`VizierConfig::base_url`). Nothing reads
     /// it yet; kept for sign-in redirects and push notifications. Applies at the next start.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -67,7 +58,6 @@ impl DesktopSettings {
             close_to_tray: true,
             web_access: WebAccess::default(),
             updates: Updates::default(),
-            companion: CompanionSettings::default(),
             base_url: None,
             extra: serde_json::Map::new(),
         }

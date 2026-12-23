@@ -127,20 +127,3 @@ export const DECLINED_ANSWER = 'I won’t share a window. Carry on without it.'
 /** Whether the island is on this conversation. */
 export const isInIsland = (status: CompanionStatus | null, agentId: string, topicId: string | undefined) =>
     !!status?.open && status.agent_id === agentId && status.topic_id === topicId
-
-/** The keys in the person's words: "Ctrl + Alt + Space". */
-export const keysText = (keys: string) => keys.replace(/\+/g, ' + ')
-
-type Pressed = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>
-
-const HELD_ONLY = /^(Control|Alt|Shift|Meta|OS)(Left|Right)?$/
-
-/**
- * The shortcut that was pressed, as the shell writes it, or null while only keys that are held
- * down are pressed. By the key's place, since Alt changes the letter on many keyboards.
- */
-export function pressedShortcut(e: Pressed): string | null {
-    if (!e.code || HELD_ONLY.test(e.code)) return null
-    const held = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean)
-    return [...held, e.code.replace(/^(Key|Digit)/, '')].join('+')
-}
