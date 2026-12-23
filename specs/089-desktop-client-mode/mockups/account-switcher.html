@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Account switcher</title>
+<style>
+@font-face { font-family: "Schibsted Grotesk Variable"; src: url("../../../design/node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; }
+@font-face { font-family: "JetBrains Mono Variable"; src: url("../../../design/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; }
+:root { --sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif; --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace; --ease: cubic-bezier(.16,1,.3,1); }
+[data-theme=light] { color-scheme: light; --ground:#fff; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --faint:#6e6e78; --muted:#5b5b66; --soft:#3f3f46; --text:#111114; --ink:#111114; --ink-hover:#2e2e33; --live:#059669; --live-text:#046c4e; --failed:#c8371d; --failed-text:#b4321c; --failed-bg:#fdf1ee; --failed-line:#f5c9c0; --wait:#a86a12; --wait-bg:#fbf4e6; --wait-line:#ebd9b0; --rank:#3651c4; --rank-bg:#e6ebfb; --shadow:0 12px 32px -8px rgb(0 0 0 / .22); --dialog:0 20px 48px -12px rgb(0 0 0 / .3); --lift:0 1px 3px rgb(0 0 0 / .08), 0 8px 24px -6px rgb(0 0 0 / .16); }
+[data-theme=dark] { color-scheme: dark; --ground:#0b0b0c; --shell:#070708; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --faint:#8b8b96; --muted:#a0a0aa; --soft:#d6d6dc; --text:#ededef; --ink:#f2f2f5; --ink-hover:#d6d6dc; --live:#10b981; --live-text:#10b981; --failed:#e5654b; --failed-text:#f0a394; --failed-bg:#2a1714; --failed-line:#4a2a26; --wait:#e2b04a; --wait-bg:#2a2213; --wait-line:#4a3d22; --rank:#9db1f5; --rank-bg:#1e2540; --shadow:0 12px 32px -8px rgb(0 0 0 / .6); --dialog:0 20px 48px -12px rgb(0 0 0 / .55); --lift:0 10px 28px -4px rgb(0 0 0 / .7); }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; font: 400 14px/1.45 var(--sans); background: var(--shell); color: var(--text); }
+button, input { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
+:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; } ::selection { background: #047857; color: #fff; } ::placeholder { color: var(--faint); opacity: 1; }
+[hidden] { display: none !important; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Review bar and notes: not part of the design. */
+.review { flex: none; display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; padding: 8px 16px; background: var(--ground); border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+.review > div { display: flex; align-items: center; gap: 6px; }
+.review button { height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--soft); } .review button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.notes { width: 300px; flex: none; padding: 20px; overflow: auto; background: var(--ground); border-left: 1px solid var(--border); font-size: 13px; line-height: 20px; color: var(--soft); } .notes h2 { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text); } .notes ul { margin-bottom: 24px; } .notes li { margin-bottom: 10px; } .notes b { font-weight: 600; color: var(--text); }
+.stage { flex: 1; min-height: 0; display: flex; }
+
+/* Shell, as shipped. */
+.app { flex: 1; min-width: 0; display: flex; background: var(--shell); position: relative; }
+.rail { width: 66px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 0; color: var(--muted); }
+.rail .face-t { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; } .rail .face-t.on { background: var(--raised); }
+.rail .grow { flex: 1; } .rail .ib { width: 34px; height: 34px; }
+.av { position: relative; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--raised); color: var(--soft); flex: none; }
+.av.lg { width: 32px; height: 32px; border-radius: 8px; }
+.railme { position: relative; height: 31px; display: flex; align-items: center; } .railme > button { border-radius: 8px; transition: opacity .12s; } .railme > button:hover { opacity: .8; } .railme > button[aria-expanded=true] { box-shadow: 0 0 0 2px var(--shell), 0 0 0 4px var(--border-hover); }
+.badge-srv { position: absolute; right: -5px; bottom: -5px; width: 16px; height: 16px; border-radius: 5px; display: grid; place-items: center; font: 600 9px/1 var(--sans); background: var(--ink); color: var(--ground); box-shadow: 0 0 0 2px var(--shell); }
+.side { width: 256px; flex: none; display: flex; flex-direction: column; padding: 32px 12px 32px 0; overflow: auto; }
+.agent-h { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 8px; border-radius: 8px; } .agent-h:hover { background: var(--surface); } .agent-h b { display: block; font-size: 14px; font-weight: 600; line-height: 18px; } .agent-h small { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--faint); } .agent-h small i { width: 7px; height: 7px; border-radius: 9px; background: var(--live); }
+.side h3 { font: 500 10.5px/16px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 18px 10px 6px; }
+.side a { display: flex; align-items: center; gap: 10px; height: 31px; flex: none; margin-bottom: 2px; padding: 0 10px; border-radius: 8px; color: var(--muted); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .side a:hover { background: var(--surface); color: var(--soft); } .side a[aria-current] { background: var(--raised); color: var(--text); font-weight: 500; }
+.sigil { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1px; width: 26px; height: 26px; flex: none; } .sigil.lg { width: 34px; height: 34px; } .sigil i { border-radius: 9px; } .sigil i.on { background: var(--ink); }
+.frame { flex: 1; min-width: 0; display: flex; padding: 12px 12px 12px 0; }
+.panel { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--ground); overflow: hidden; position: relative; container-type: inline-size; display: flex; flex-direction: column; }
+.head { position: absolute; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; gap: 12px; height: 76px; padding: 0 12px 0 24px; background: linear-gradient(var(--ground) 72%, transparent); }
+.head h1 { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.body { flex: 1; min-height: 0; overflow: auto; padding-top: 76px; }
+.col { max-width: 768px; margin: 0 auto; padding: 24px 24px 48px; display: flex; flex-direction: column; }
+.msg { margin-bottom: 20px; font-size: 15px; line-height: 24px; } .msg.me { align-self: flex-end; max-width: 480px; padding: 10px 14px; border-radius: 10px; background: var(--surface); } .msg .who { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.ib { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); flex: none; } .ib:hover { background: var(--raised); color: var(--text); } .ib.sm { width: 26px; height: 26px; border-radius: 6px; } .ib.sm svg { width: 14px; height: 14px; }
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border-strong); font-size: 13px; font-weight: 500; white-space: nowrap; flex: none; transition: background .12s, transform .12s; } .b:hover { background: var(--raised); } .b:active { transform: scale(.97); } .b svg { width: 15px; margin-left: -2px; }
+.b.p { background: var(--ink); border-color: var(--ink); color: var(--ground); font-weight: 600; } .b.p:hover { background: var(--ink-hover); } .b.sm { height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12.5px; }
+.tag { display: inline-flex; align-items: center; height: 16px; padding: 0 4px; border-radius: 4px; font: 500 10.5px/1 var(--mono); background: var(--raised); color: var(--muted); } .tag.rank { background: var(--rank-bg); color: var(--rank); }
+.st { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; } .st i { width: 7px; height: 7px; border-radius: 9px; } .st.wait { color: var(--wait); } .st.wait i { background: var(--wait); } .st.bad { color: var(--failed-text); } .st.bad i { background: var(--failed); }
+.mono { font-family: var(--mono); }
+
+/* The account menu: the rail avatar's menu, grown to hold the accounts. */
+.float { position: absolute; z-index: 20; width: 280px; padding: 6px; border: 1px solid var(--border-strong); border-radius: 10px; background: color-mix(in srgb, var(--ground) 80%, transparent); backdrop-filter: blur(16px); box-shadow: var(--shadow); transform-origin: bottom left; animation: pop .2s var(--ease); }
+@keyframes pop { from { opacity: 0; transform: scale(.97) translateX(-4px); } }
+.float .me { display: flex; align-items: center; gap: 10px; padding: 4px 4px 6px 8px; } .float .me .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; } .float .me b { font-size: 13px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.float .lbl { display: flex; align-items: center; padding: 6px 8px 2px; font: 500 10.5px/16px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.acct { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 8px; border-radius: 6px; } .acct:hover { background: var(--raised); } .acct.on { background: var(--raised); } .acct.on:hover { background: var(--pressed); }
+.acct .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .acct .nm { display: flex; font-size: 13px; font-weight: 500; white-space: nowrap; } .acct .nm span { overflow: hidden; text-overflow: ellipsis; } .acct .st { flex: none; } .acct .sub { font-size: 12.5px; line-height: 16px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct .chk { width: 15px; color: var(--text); } .acct.add .mk { border: 1px dashed var(--border-hover); background: none; color: var(--muted); } .acct.add .nm { color: var(--soft); }
+.mk { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; flex: none; background: var(--surface); border: 1px solid var(--border); color: var(--soft); font-size: 13px; font-weight: 600; } .mk svg { width: 16px; }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 8px; border-radius: 6px; font-size: 13px; color: var(--soft); } .mi:hover { background: var(--raised); color: var(--text); } .mi svg { color: var(--muted); } .mi kbd { margin-left: auto; font: 400 11px var(--mono); color: var(--faint); }
+.float hr { border: 0; height: 1px; background: var(--border); margin: 4px 0; }
+
+/* Switching and the disconnected page. */
+.veil { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: var(--ground); animation: fade .14s ease; } @keyframes fade { from { opacity: 0; } }
+.veil > div, .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 9px; background: var(--live); } .dot.wait { background: var(--wait); }
+.empty { flex: 1; justify-content: center; padding: 64px 24px 48px; } .empty > svg { width: 22px; height: 22px; color: var(--faint); } .empty h2 { font-size: 15px; font-weight: 600; } .empty p { max-width: 46ch; font-size: 13px; line-height: 20px; color: var(--muted); margin-bottom: 12px; } .empty .acts { display: flex; gap: 8px; }
+.banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--wait-line); background: var(--wait-bg); } .banner > i { width: 7px; height: 7px; border-radius: 9px; background: var(--wait); flex: none; } .banner div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .banner b { font-size: 12.5px; font-weight: 500; } .banner span { font-size: 13px; color: var(--muted); }
+
+/* Settings › Desktop */
+.sec { display: grid; grid-template-columns: 148px minmax(0,1fr); gap: 8px 32px; padding: 24px 0; border-bottom: 1px solid var(--border); } .sec:first-child { padding-top: 8px; } .sec:last-child { border-bottom: 0; }
+.sec h2 { font-size: 13px; line-height: 20px; font-weight: 600; } .sec header p { margin-top: 4px; font-size: 12.5px; line-height: 18px; color: var(--faint); } .sec > div { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.rows { margin: -10px -8px; } .row { display: flex; align-items: center; gap: 4px; min-height: 42px; padding-right: 8px; border-radius: 8px; } .row:hover { background: var(--surface); }
+.main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 8px; } .main .mk { width: 28px; height: 28px; border-radius: 7px; font-size: 12px; } .main .mk svg { width: 14px; }
+.nm2 { font-size: 13px; font-weight: 500; white-space: nowrap; } .sub2 { flex: 1 1 0; min-width: 0; font: 400 11.5px var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ft { margin-left: auto; flex: none; font-size: 12.5px; color: var(--faint); white-space: nowrap; }
+.dim { opacity: .45; pointer-events: none; }
+.menu { position: fixed; z-index: 30; min-width: 180px; padding: 6px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--ground); box-shadow: var(--shadow); animation: fade .14s ease; } .menu button { display: flex; width: 100%; align-items: center; height: 32px; padding: 0 8px; border-radius: 6px; font-size: 13px; } .menu button:hover { background: var(--raised); } .menu .bad { color: var(--failed-text); } .menu hr { border: 0; height: 1px; background: var(--border); margin: 6px 0; }
+
+/* Dialog */
+.scrim { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--ground) 60%, transparent); animation: fade .16s ease; }
+.dlg { width: 440px; max-width: 100%; max-height: calc(100vh - 32px); overflow: auto; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--ground); box-shadow: var(--dialog); animation: pop2 .2s var(--ease); } @keyframes pop2 { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+.dlg > header { display: flex; align-items: center; gap: 8px; padding: 14px 12px 4px 20px; } .dlg h2 { flex: 1; font-size: 15px; font-weight: 600; }
+.dlg > div { padding: 8px 20px 4px; display: flex; flex-direction: column; gap: 14px; } .dlg > footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 16px 20px 18px; } .dlg > footer .grow { flex: 1; font: 400 11.5px var(--mono); color: var(--faint); }
+.dlg p { font-size: 13px; line-height: 20px; color: var(--muted); } .dlg p b { color: var(--text); font-weight: 600; }
+.fld { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--soft); } .fld input { width: 100%; height: 40px; padding: 0 12px; font-weight: 400; font-size: 14px; color: var(--text); border: 1px solid var(--border-strong); border-radius: 8px; background: var(--ground); outline: none; } .fld input:focus { border-color: var(--live); } .fld input.mono { font: 400 13px var(--mono); } .fld input[readonly] { background: var(--surface); color: var(--muted); }
+.fld small { font-weight: 400; font-size: 12.5px; color: var(--faint); } .fld.err input { border-color: var(--failed); } .fld.err small { color: var(--failed-text); }
+.cert { display: grid; grid-template-columns: 92px 1fr; gap: 6px 12px; padding: 12px 14px; border-radius: 10px; background: var(--surface); font-size: 12.5px; } .cert dt { color: var(--faint); } .cert dd { margin: 0; color: var(--text); overflow-wrap: anywhere; } .cert dd.mono { font-size: 11.5px; line-height: 17px; }
+.notice { display: flex; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--wait-line); background: var(--wait-bg); font-size: 13px; line-height: 19px; color: var(--soft); } .notice svg { color: var(--wait); margin-top: 1px; } .notice.bad { border-color: var(--failed-line); background: var(--failed-bg); } .notice.bad svg { color: var(--failed); }
+.who-srv { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface); } .who-srv .mk { background: var(--ground); } .who-srv b { display: block; font-size: 13px; font-weight: 500; } .who-srv small { font: 400 11.5px var(--mono); color: var(--faint); }
+
+/* Phone */
+.phone.app { flex: none; width: 390px; max-width: 100%; margin: 0 auto; flex-direction: column; overflow: hidden; } .phone .rail, .phone .side { display: none; } .phone .frame { padding: 0; flex: 1; min-height: 0; } .phone .panel { border-radius: 0; border-width: 0; }
+.mtop { display: none; } .phone .mtop { display: flex; align-items: center; gap: 4px; height: 60px; padding: 0 8px; flex: none; background: color-mix(in srgb, var(--ground) 95%, white); box-shadow: var(--lift); z-index: 3; } .phone .mtop .ib { width: 44px; height: 44px; } .phone .mtop .ag { flex: 1; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.phone .head { position: static; height: 52px; padding: 0 16px; background: none; } .phone .body { padding-top: 0; } .phone .col { padding: 8px 16px 32px; }
+.drawer { position: absolute; inset: 0; z-index: 25; display: flex; background: rgb(0 0 0 / .4); animation: fade .16s ease; } .drawer > div { width: 300px; height: 100%; display: flex; flex-direction: column; background: var(--shell); padding: 16px 12px; animation: slide .24s var(--ease); } @keyframes slide { from { transform: translateX(-16px); opacity: 0; } }
+.drawer a { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px; border-radius: 8px; color: var(--muted); } .drawer .grow { flex: 1; }
+.drawer .meRow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 10px; border-radius: 10px; border-top: 1px solid var(--border); } .drawer .meRow:hover { background: var(--surface); }
+.sheet { position: absolute; inset: 0; z-index: 30; display: flex; align-items: flex-end; background: rgb(0 0 0 / .45); animation: fade .16s ease; } .sheet > div { width: 100%; max-height: 85%; overflow: auto; padding: 8px 8px 20px; border-radius: 16px 16px 0 0; border: 1px solid var(--border-strong); border-bottom: 0; background: var(--ground); animation: up .26s var(--ease); } @keyframes up { from { transform: translateY(24px); opacity: 0; } }
+.sheet .grab { width: 36px; height: 4px; border-radius: 9px; background: var(--border-strong); margin: 2px auto 8px; } .sheet .acct { min-height: 56px; } .sheet .mi { height: 44px; }
+
+@container (max-width: 620px) { .sec { grid-template-columns: minmax(0,1fr); gap: 14px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="review">
+  <div data-set="page">Page <button data-v="chat">A chat</button><button data-v="settings">Settings › Desktop</button></div>
+  <div data-set="local">This computer <button data-v="yes">Set up</button><button data-v="no">Never set up</button></div>
+  <div data-set="health">Accounts <button data-v="ok">All fine</button><button data-v="down">home.lan unreachable</button><button data-v="out">Work signed out</button></div>
+  <div data-set="newsrv">New server <button data-v="ok">Fine</button><button data-v="selfsigned">Self-signed</button><button data-v="old">Too old</button><button data-v="none">Nothing there</button></div>
+  <div data-set="win">Window <button data-v="wide">Desktop</button><button data-v="phone">Phone</button></div>
+  <div data-set="theme">Theme <button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+  <div data-set="notes">Notes <button data-v="on">Show</button><button data-v="off">Hide</button></div>
+</div>
+<div class="stage"><div class="app" id="app"></div><aside class="notes" id="notes"></aside></div>
+<div id="dlg"></div>
+
+<script>
+const I = {
+  monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  sliders: '<path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4M12 16h.01"/>',
+  wifioff: '<path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 4.17-2.65M10.66 5c4.01-.36 8.14.9 11.34 3.76M16.85 11.25a10 10 0 0 1 2.22 1.68M5 13a10 10 0 0 1 5.24-2.76M2 2l20 20"/>',
+  msg: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
+};
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${I[n]}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function sigil(seed, cls = '') {
+  let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  let out = '';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const mx = x < 4 ? x : 7 - x; h = (h * 1103515245 + 12345) >>> 0;
+    const on = ((seed.charCodeAt((y * 4 + mx) % seed.length) + y * 7 + mx * 13) % 5) < 2;
+    out += `<i class="${on ? 'on' : ''}"></i>`;
+  }
+  return `<span class="sigil ${cls}">${out}</span>`;
+}
+
+const S = { page: 'chat', local: 'yes', health: 'ok', newsrv: 'ok', win: 'wide', theme: 'dark', notes: 'on', active: 'local', open: false, drawer: false, switching: null, dialog: null, rowMenu: null };
+const ACCOUNTS = [
+  { id: 'local', kind: 'local', label: 'This computer', user: 'Ganesha', role: 'owner', agents: ['Pele', 'Ledger', 'Scout'], chat: 'Plan for the garden beds' },
+  { id: 'work', kind: 'server', label: 'Work', host: 'team.example.com', user: 'ganesha', role: 'member', agents: ['Atlas', 'Triage', 'Docs', 'Release'], chat: 'Q1 release notes draft' },
+  { id: 'home', kind: 'server', label: 'home.lan', host: 'home.lan:8080', user: 'ganesha', role: 'superadmin', agents: ['Hearth', 'Pantry'], chat: 'What to cook this week' },
+];
+const acc = (id) => ACCOUNTS.find((a) => a.id === id);
+const visible = () => ACCOUNTS.filter((a) => a.id !== 'local' || S.local === 'yes');
+const state = (a) => (S.health === 'down' && a.id === 'home') ? 'down' : (S.health === 'out' && a.id === 'work') ? 'out' : 'ok';
+const mark = (a) => a.kind === 'local' ? ic('monitor') : esc(a.label[0].toUpperCase());
+
+function acctRow(a) {
+  const on = a.id === S.active, st = state(a);
+  const fact = on ? ic('check', 'chk') : st === 'down' ? '<span class="st bad"><i></i>Unreachable</span>' : st === 'out' ? '<span class="st wait"><i></i>Signed out</span>' : '';
+  const sub = a.kind === 'local' ? 'Runs on this machine' : `<span class="mono" style="font-size:11.5px">${esc(a.user)}@${esc(a.host)}</span>`;
+  return `<button class="acct ${on ? 'on' : ''}" role="menuitemradio" aria-checked="${on}" data-act="switch" data-id="${a.id}">
+    <span class="mk">${mark(a)}</span>
+    <span class="txt"><span class="nm"><span>${esc(a.label)}</span></span><span class="sub">${sub}</span></span>
+    ${fact}</button>`;
+}
+
+function menuBody() {
+  const a = acc(S.active);
+  return `<div class="me"><span class="av">${esc(a.user[0].toUpperCase())}</span><span class="txt"><b>${esc(a.user)}</b><span class="tag rank">${esc(a.role)}</span></span><button class="ib sm" data-act="close" aria-label="Close">${ic('x')}</button></div>
+    <hr><div class="lbl">Accounts</div>
+    ${visible().map(acctRow).join('')}
+    ${S.local === 'no' ? `<button class="acct add" role="menuitem" data-act="setuplocal"><span class="mk">${ic('monitor')}</span><span class="txt"><span class="nm">Set up This computer</span><span class="sub">Run Vizier on this machine too</span></span></button>` : ''}
+    <hr>
+    <button class="mi" role="menuitem" data-act="add">${ic('plus')}Add an account…</button>
+    <button class="mi" role="menuitem" data-act="manage">${ic('sliders')}Manage accounts</button>
+    ${a.kind === 'server' ? `<hr><button class="mi" role="menuitem" data-act="signout">${ic('logout')}Sign out of ${esc(a.label)}</button>` : ''}`;
+}
+
+function rail(a) {
+  const faces = (state(a) === 'down' ? [] : a.agents).map((n, i) => `<span class="face-t ${i === 0 ? 'on' : ''}" title="${n}">${sigil(a.id + n)}</span>`).join('');
+  return `<nav class="rail">${faces}<span class="grow"></span>
+    <button class="ib" aria-label="Search">${ic('search')}</button>
+    <button class="ib" aria-label="Theme">${ic('sun')}</button>
+    <button class="ib" aria-label="Settings" data-act="manage">${ic('gear')}</button>
+    <div class="railme" id="railme">
+      <button aria-label="${esc(a.user)}, ${esc(a.label)}" aria-haspopup="menu" aria-expanded="${S.open}" data-act="toggle">
+        <span class="av">${esc(a.user[0].toUpperCase())}${a.kind === 'server' ? `<span class="badge-srv">${esc(a.label[0].toUpperCase())}</span>` : ''}</span>
+      </button>
+      ${S.open && S.win === 'wide' ? `<div class="float" role="menu" aria-label="Accounts" style="left:44px;bottom:-4px">${menuBody()}</div>` : ''}
+    </div></nav>`;
+}
+
+function sideChat(a) {
+  if (state(a) === 'down') return `<aside class="side"><h3>${esc(a.label)}</h3><p style="padding:0 10px;font-size:12.5px;color:var(--faint)">Nothing loaded yet.</p></aside>`;
+  const n = a.agents[0];
+  return `<aside class="side">
+    <div class="agent-h">${sigil(a.id + n, 'lg')}<span style="flex:1;min-width:0"><b>${n}</b><small><i></i>Idle</small></span>${ic('chev')}</div>
+    <h3>Activity</h3><a>Artifacts</a><a>Schedule</a><a>Triggers</a>
+    <h3>Sessions</h3><a aria-current="page">${esc(a.chat)}</a><a>Weekly check-in</a><a>Untitled</a>
+  </aside>`;
+}
+function sideSettings() {
+  return `<aside class="side"><h3>Settings</h3><a>General</a><a>Appearance</a><a aria-current="page">Desktop</a><a>People</a><a>Providers</a><a>Usage</a></aside>`;
+}
+
+function chatPage(a) {
+  const n = a.agents[0];
+  return `<div class="head"><h1>${esc(a.chat)}</h1></div><div class="body"><div class="col">
+    <div class="msg me">Can you pick this up where we left off yesterday?</div>
+    <div class="msg"><div class="who">${sigil(a.id + n)}${n}</div>Of course. Here's where things stand, and the two open questions I still need you to answer before I go on.</div>
+    <div class="msg me">Go ahead.</div></div></div>`;
+}
+
+function settingsPage(a) {
+  const rows = visible().map((x) => {
+    const st = state(x);
+    const fact = x.id === S.active ? 'Active' : st === 'down' ? '<span class="st bad"><i></i>Unreachable</span>' : st === 'out' ? '<span class="st wait"><i></i>Signed out</span>' : '';
+    const sub = x.kind === 'local' ? '' : `${esc(x.user)}@${esc(x.host)}`;
+    return `<li class="row"><div class="main"><span class="mk">${mark(x)}</span><span class="nm2">${esc(x.label)}</span><span class="sub2">${sub}</span><span class="ft">${fact}</span></div>
+      <button class="ib sm" aria-label="More for ${esc(x.label)}" data-act="rowmenu" data-id="${x.id}">${ic('more')}</button></li>`;
+  }).join('');
+  const certs = ACCOUNTS.some((x) => x.id === 'home') ? `<ul class="rows"><li class="row"><div class="main"><span class="mk">${ic('lock')}</span><span class="nm2">home.lan:8080</span><span class="sub2">SHA-256 4F:9A:C2:…:7B:E1</span><span class="ft">Trusted 22 Dec</span></div><button class="b sm">Forget</button></li></ul>` : '';
+  const serverOnly = a.kind === 'server';
+  return `<div class="head"><h1>Desktop</h1><button class="b" data-act="add">${ic('plus')}Add an account</button></div><div class="body"><div class="col">
+    <section class="sec"><header><h2>Accounts</h2><p>Switch between them from your avatar on the rail.</p></header><div><ul class="rows">${rows}</ul>
+      ${S.local === 'no' ? `<button class="b sm" style="align-self:flex-start" data-act="setuplocal">${ic('monitor')}Set up This computer</button>` : ''}</div></section>
+    <section class="sec"><header><h2>Certificates</h2><p>Servers whose certificate you chose to trust.</p></header><div>${certs}</div></section>
+    <section class="sec dim"><header><h2>Window</h2><p>As today.</p></header><div><span style="font-size:13px;color:var(--muted)">Close to tray, start at login…</span></div></section>
+    ${serverOnly ? '' : `<section class="sec dim"><header><h2>Web access</h2><p>As today; only for This computer.</p></header><div><span style="font-size:13px;color:var(--muted)">Serve this app to other devices</span></div></section>`}
+  </div></div>`;
+}
+
+function downPage(a) {
+  return `<div class="head"><h1>${esc(a.label)}</h1></div><div class="body"><div class="col">
+    <div class="banner" role="status"><i></i><div><b>Vizier can't reach ${esc(a.host)}</b><span>Replies and new conversations need a connection. Vizier keeps trying.</span></div><button class="b sm">Try again</button></div>
+    <div class="empty">${ic('wifioff')}<h2>Nothing from ${esc(a.label)} yet</h2>
+      <p>This account's chats show here once <span class="mono">${esc(a.host)}</span> answers. Your other accounts are one press away.</p>
+      <div class="acts"><button class="b" data-act="toggle">Switch account</button></div></div></div></div>`;
+}
+
+function render() {
+  document.documentElement.dataset.theme = S.theme;
+  document.querySelectorAll('.review [data-set]').forEach((g) => g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', S[g.dataset.set] === b.dataset.v)));
+  if (S.local === 'no' && S.active === 'local') S.active = 'work';
+  const a = acc(S.active), phone = S.win === 'phone';
+  const app = document.getElementById('app');
+  app.className = 'app' + (phone ? ' phone' : '');
+  const content = state(a) === 'down' && S.page === 'chat' ? downPage(a) : S.page === 'settings' ? settingsPage(a) : chatPage(a);
+  app.innerHTML = `
+    <header class="mtop"><button class="ib" aria-label="Menu" data-act="drawer">${ic('menu')}</button><span class="ag">${state(a) === 'down' ? esc(a.label) : sigil(a.id + a.agents[0]) + a.agents[0]}</span><button class="ib" aria-label="Search">${ic('search')}</button><button class="ib" aria-label="Inbox">${ic('bell')}</button></header>
+    ${rail(a)}${S.page === 'settings' ? sideSettings() : sideChat(a)}
+    <div class="frame"><main class="panel">${content}${S.switching ? `<div class="veil"><div><span class="dot"></span><span style="font-size:13px;color:var(--muted)">Opening ${esc(acc(S.switching).label)}…</span></div></div>` : ''}</main></div>
+    ${phone && S.drawer ? `<div class="drawer" data-act="drawerbg"><div><a>${ic('msg')}Chats</a><a>${ic('search')}Search</a><a>${ic('gear')}Settings</a><span class="grow"></span>
+      <button class="meRow" data-act="toggle"><span class="av lg">${esc(a.user[0].toUpperCase())}${a.kind === 'server' ? `<span class="badge-srv">${esc(a.label[0].toUpperCase())}</span>` : ''}</span><span style="flex:1;min-width:0;text-align:left"><b style="display:block;font-size:14px;font-weight:500">${esc(a.user)}</b><small class="mono" style="font-size:11.5px;color:var(--faint)">${a.kind === 'local' ? 'This computer' : esc(a.host)}</small></span>${ic('chev')}</button></div></div>` : ''}
+    ${phone && S.open ? `<div class="sheet" data-act="sheetbg"><div role="menu" aria-label="Accounts" class="float" style="position:static;width:100%;animation:up .26s var(--ease);backdrop-filter:none;background:var(--ground);border-radius:16px 16px 0 0;box-shadow:none"><div class="grab"></div>${menuBody()}</div></div>` : ''}
+    ${S.rowMenu ? rowMenu() : ''}`;
+  renderDialog();
+  renderNotes();
+}
+
+function rowMenu() {
+  const x = acc(S.rowMenu.id);
+  return `<div class="menu" id="rowmenu" style="left:${S.rowMenu.x - 180}px;top:${S.rowMenu.y + 8}px">
+    ${x.id !== S.active ? `<button data-act="switch" data-id="${x.id}">Switch to it</button>` : ''}
+    <button>Rename…</button>
+    ${x.kind === 'server' ? `<button data-act="signoutid" data-id="${x.id}">Sign out</button><hr><button class="bad">Remove from this app</button>` : ''}</div>`;
+}
+
+/* Dialogs: add an account (address → certificate → sign in), and signing back in to a signed-out account. */
+function renderDialog() {
+  const d = S.dialog, host = document.getElementById('dlg');
+  if (!d) { host.innerHTML = ''; return; }
+  let h = '', body = '', foot = '';
+  if (d.step === 'address') {
+    const err = d.err === 'old' ? 'lab.example.com runs Vizier 0.21; this app needs 0.35 or later. Ask whoever runs that server to update it.' : d.err === 'none' ? 'Nothing that looks like Vizier answered at that address.' : '';
+    h = 'Add an account';
+    body = `<label class="fld ${err ? 'err' : ''}">Server address<input class="mono" id="addr" value="${esc(d.addr || '')}" placeholder="vizier.example.com" autofocus><small>${err || 'The address you open Vizier at in a browser.'}</small></label>
+      <p>You stay on <b>${esc(acc(S.active).label)}</b> until you're signed in.</p>`;
+    foot = `<button class="b" data-act="dclose">Cancel</button><button class="b p" data-act="continue">Continue</button>`;
+  } else if (d.step === 'cert') {
+    h = 'Trust this certificate?';
+    body = `<div class="notice">${ic('shield')}<span><span class="mono">${esc(d.addr)}</span> showed a certificate this computer doesn't trust. That's normal for a server at home or in a lab, and it's also what an impostor looks like.</span></div>
+      <dl class="cert"><dt>Issued to</dt><dd class="mono">${esc(d.addr)}</dd><dt>Issued by</dt><dd>Itself (self-signed)</dd><dt>Valid until</dt><dd>14 Mar 2028</dd><dt>SHA-256</dt><dd class="mono">4F:9A:C2:18:6D:E0:33:A7<br>51:0B:9E:F4:2C:88:D1:6A<br>05:77:3E:B9:C4:12:FA:60<br>9D:28:4B:E3:A1:5C:7B:E1</dd></dl>
+      <p>Trust it only if you know this server. Vizier remembers it and refuses a different certificate later.</p>`;
+    foot = `<button class="b" data-act="dclose">Cancel</button><button class="b p" data-act="trust">Trust and continue</button>`;
+  } else if (d.step === 'signin') {
+    const reauth = d.reauth;
+    h = reauth ? `Sign in to ${esc(acc(reauth).label)}` : 'Sign in';
+    const srv = reauth ? acc(reauth).host : d.addr;
+    body = `<div class="who-srv"><span class="mk">${esc((reauth ? acc(reauth).label : srv)[0].toUpperCase())}</span><span><b>${esc(reauth ? acc(reauth).label : srv)}</b><small>${esc(srv)}</small></span></div>
+      ${reauth ? `<p>Your session on this server ended. Sign in again to open it.</p>` : ''}
+      <label class="fld">Username<input value="${reauth ? esc(acc(reauth).user) : ''}" ${reauth ? 'readonly' : 'autofocus'}></label>
+      <label class="fld">Password<input type="password" ${reauth ? 'autofocus' : ''}></label>`;
+    foot = `<span class="grow">Vizier 0.34 · API 7</span><button class="b" data-act="dclose">Cancel</button><button class="b p" data-act="signin">Sign in</button>`;
+  }
+  host.innerHTML = `<div class="scrim" data-act="scrim"><div class="dlg" role="dialog" aria-modal="true" aria-label="${h}"><header><h2>${h}</h2><button class="ib sm" data-act="dclose" aria-label="Close">${ic('x')}</button></header><div>${body}</div><footer>${foot}</footer></div></div>`;
+  host.querySelector('[autofocus]')?.focus();
+}
+
+function switchTo(id) {
+  S.open = false; S.drawer = false; S.rowMenu = null;
+  if (id === S.active) return render();
+  const a = acc(id);
+  if (state(a) === 'out') { S.dialog = { step: 'signin', reauth: id }; return render(); }
+  S.switching = id; render();
+  setTimeout(() => { S.active = id; S.switching = null; render(); }, id === 'local' ? 180 : 520);
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]');
+  const rv = e.target.closest('.review button');
+  if (rv) { S[rv.parentElement.dataset.set] = rv.dataset.v; S.dialog = null; return render(); }
+  if (S.open && !e.target.closest('.float') && !e.target.closest('[data-act=toggle]')) { S.open = false; if (!t) return render(); }
+  if (S.rowMenu && !e.target.closest('#rowmenu') && !e.target.closest('[data-act=rowmenu]')) { S.rowMenu = null; if (!t) return render(); }
+  if (!t) return;
+  const act = t.dataset.act;
+  if (act === 'toggle') { S.open = !S.open; S.drawer = false; if (S.open) { render(); document.querySelector('.float [aria-checked=true]')?.focus({ preventScroll: true }); return; } }
+  else if (act === 'close') S.open = false;
+  else if (act === 'switch') return switchTo(t.dataset.id);
+  else if (act === 'add') { S.open = false; S.drawer = false; S.dialog = { step: 'address', addr: '' }; }
+  else if (act === 'manage') { S.open = false; S.drawer = false; S.page = 'settings'; }
+  else if (act === 'setuplocal') { S.open = false; S.local = 'yes'; return switchTo('local'); }
+  else if (act === 'signout' || act === 'signoutid') { S.open = false; S.rowMenu = null; S.health = 'out'; const id = t.dataset.id || S.active; if (id === S.active) return switchTo(S.local === 'yes' ? 'local' : ACCOUNTS.find((x) => x.kind === 'server' && x.id !== id).id); }
+  else if (act === 'rowmenu') { const r = t.getBoundingClientRect(); S.rowMenu = S.rowMenu?.id === t.dataset.id ? null : { id: t.dataset.id, x: r.right, y: r.bottom }; }
+  else if (act === 'drawer') S.drawer = true;
+  else if (act === 'drawerbg' && e.target === t) S.drawer = false;
+  else if (act === 'sheetbg' && e.target === t) S.open = false;
+  else if (act === 'dclose' || (act === 'scrim' && e.target === t)) S.dialog = null;
+  else if (act === 'continue') {
+    const addr = (document.getElementById('addr').value || 'lab.example.com').trim();
+    S.dialog = S.newsrv === 'old' ? { step: 'address', addr, err: 'old' } : S.newsrv === 'none' ? { step: 'address', addr, err: 'none' } : S.newsrv === 'selfsigned' ? { step: 'cert', addr } : { step: 'signin', addr };
+  }
+  else if (act === 'trust') S.dialog = { step: 'signin', addr: S.dialog.addr };
+  else if (act === 'signin') {
+    const d = S.dialog; S.dialog = null;
+    if (d.reauth) { S.health = 'ok'; return switchTo(d.reauth); }
+    if (!acc('lab')) ACCOUNTS.push({ id: 'lab', kind: 'server', label: d.addr.split(':')[0], host: d.addr, user: 'ganesha', role: 'admin', agents: ['Bench', 'Probe'], chat: 'New chat' });
+    return switchTo('lab');
+  }
+  render();
+});
+document.addEventListener('keydown', (e) => {
+  const menu = e.target.closest?.('.float');
+  if (menu && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+    const items = [...menu.querySelectorAll('[role^=menuitem]')]; const i = items.indexOf(document.activeElement);
+    const n = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? i + 1 : (i < 0 ? items.length : i) - 1;
+    e.preventDefault(); items[(n + items.length) % items.length].focus(); return;
+  }
+  if (e.key !== 'Escape') return; if (S.dialog) S.dialog = null; else if (S.rowMenu) S.rowMenu = null; else if (S.open) S.open = false; else if (S.drawer) S.drawer = false; else return; render(); });
+
+function renderNotes() {
+  const n = document.getElementById('notes'); n.hidden = S.notes === 'off';
+  n.innerHTML = `<h2>What to look at</h2><ul>
+    <li>Press your <b>avatar at the foot of the rail</b>. It's the same menu as today ("Account"), grown into the switcher: one row per account, the active one marked with a check.</li>
+    <li>Pick another account: the page shows "Opening…" for a moment, then that account's agents and the chat it was last on. No password, no restart. <b>This computer</b> is near-instant because it never stopped running.</li>
+    <li>On a server account the avatar carries a <b>small tile with the account's initial</b>, so you can always tell where you are without opening the menu. This computer has no tile.</li>
+    <li>The top keeps today's menu: who you are on the active account, with the role tag. Below, each account row is a name (renamable, defaults to the host) over <span class="mono">user@host</span> in mono because it's an identifier. Only problems get color: amber <b>Signed out</b>, ember <b>Unreachable</b>.</li>
+    <li><b>Add an account…</b> opens a dialog. Flip "New server" in the bar to see the self-signed, too-old and nothing-there cases. You stay where you are until sign-in succeeds.</li>
+    <li>A signed-out account asks for its password only (username is fixed). An unreachable one still opens, with the disconnected page and "Switch account" one press away.</li>
+    <li><b>Manage accounts</b> goes to Settings › Desktop: the list, with rename, sign out and remove in each row's menu, and the trusted certificates.</li>
+    <li>"Never set up" shows someone who only uses servers: no This computer row, a dashed <b>Set up This computer</b> instead.</li>
+    <li>Phone: the account is the foot of the menu drawer; pressing it opens the same list as a bottom sheet.</li>
+  </ul><h2>Open questions</h2><ul>
+    <li>Keyboard switching (⌃1…⌃9, or a "Switch account" command in omnisearch)?</li>
+    <li>Should the menu group servers by host when one server has two accounts?</li>
+  </ul>`;
+}
+for (const [k, v] of new URLSearchParams(location.search)) {
+  if (k === 'open') S.open = v === '1'; else if (k === 'dialog') S.dialog = v === 'cert' ? { step: 'cert', addr: 'lab.example.com' } : v === 'signin' ? { step: 'signin', addr: 'lab.example.com' } : { step: 'address', addr: '' };
+  else if (k === 'drawer') S.drawer = v === '1'; else if (k in S) S[k] = v;
+}
+render();
+</script>
+</body>
+</html>

@@ -26,6 +26,7 @@ pub const VERIFY_KIND: &str = "ui.verify";
 
 /// What a tab is asked to check.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct VerifyRequest {
     pub request_id: String,
     pub page_id: String,
@@ -169,7 +170,7 @@ impl VerifyResponder {
                 let Ok(request) = envelope.decode::<VerifyRequest>() else { continue };
                 let (tx, rx) = oneshot::channel();
                 lock(&waiting).insert(request.request_id.clone(), tx);
-                if !ask(json!({ "ui_verify": request })) {
+                if !ask(crate::transport::frames::ServerFrame::UiVerify(request.clone()).to_value()) {
                     lock(&waiting).remove(&request.request_id);
                     continue;
                 }

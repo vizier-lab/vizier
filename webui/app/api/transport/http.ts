@@ -47,6 +47,9 @@ export function inboxUrl(token: string): string {
 
 export const http: Transport = {
     authMode: 'http',
+    get origin() {
+        return typeof location === 'undefined' ? '' : location.origin
+    },
     request: (method, path, body, init) => send(method, path, body, init),
     upload: (path, form) => send('POST', path, form),
     fetchFile(path, init) {

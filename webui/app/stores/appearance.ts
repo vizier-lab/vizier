@@ -45,7 +45,7 @@ function readMode(): Mode {
  * after painting. The transport is loaded lazily on the desktop, which is why this waits for it.
  */
 function paintWindow(appearance: Appearance) {
-    if (transport.authMode !== 'desktop') return
+    if (transport.authMode === 'http') return
     const frame = getComputedStyle(document.documentElement).getPropertyValue('--vz-shell').trim()
     void transportReady.then(() => transport.desktop?.theme(appearance, frame)).catch(() => {
         /* a window that cannot be painted keeps its system frame */

@@ -21,6 +21,7 @@ impl Server for ServerRpcs {
             features: build.features,
             version: build.version,
             flavour: build.flavour,
+            api_version: vizier_http::API_VERSION,
         }))
     }
 

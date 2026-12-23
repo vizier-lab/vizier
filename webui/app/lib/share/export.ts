@@ -24,7 +24,7 @@ export async function exportOfflineSnapshot(snapshot: Snapshot): Promise<{ filen
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
     const filename = exportFileName(snapshot.title || 'conversation')
 
-    if (transport.authMode === 'desktop') {
+    if (transport.authMode !== 'http') {
         await transport.saveText(html, filename)
     } else {
         const href = URL.createObjectURL(blob)

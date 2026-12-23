@@ -11,8 +11,11 @@ import { registerServiceWorker } from './lib/pwa/register'
 import { watchForUpdate } from './lib/pwa/update'
 import { PRE_PAINT_SCRIPT, THEME_COLORS } from './lib/themes/apply'
 import { Bootstrap } from './screens/desktop/Bootstrap'
+import { FirstRun } from './screens/desktop/FirstRun'
+import { AccountDialogs } from './screens/accounts/AccountDialogs'
 import { RuntimeBanner } from './screens/desktop/RuntimeBanner'
 import { UpdateBanner } from './screens/desktop/UpdateBanner'
+import { activeAccount, useAccounts } from './stores/accounts'
 import { useAppearance } from './stores/appearance'
 import { useDesktop } from './stores/desktop'
 import { useNotifications } from './stores/notifications'
@@ -55,7 +58,9 @@ export default function App() {
     const navigate = useNavigate()
     const { desktop, ready, state, update, init } = useDesktop()
 
+    const accounts = useAccounts()
     useEffect(() => init(), [init])
+    useEffect(() => accounts.init(), []) // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => useAppearance.getState().init(), [])
 
     // The web app's own updater: the worker waits for the person, so nothing reloads on its own.
@@ -113,11 +118,15 @@ export default function App() {
         )
     }, [update?.version, update?.available]) // eslint-disable-line react-hooks/exhaustive-deps
 
-    if (!ready) return null
-    if (desktop && bootstrapView(state) !== 'app') return <Bootstrap state={state} />
+    if (!ready || (desktop && !accounts.loaded)) return null
+    if (desktop && (accounts.active === null || accounts.firstRun)) return <FirstRun />
+    // The engine's states belong to This computer; a server account's are the session's to show.
+    const onServer = activeAccount(accounts)?.kind === 'server'
+    if (desktop && !onServer && bootstrapView(state) !== 'app') return <Bootstrap state={state} />
     return (
         <>
-            {desktop && <RuntimeBanner />}
+            {desktop && <AccountDialogs />}
+            {desktop && !onServer && <RuntimeBanner />}
             {desktop && <UpdateBanner />}
             <Outlet />
         </>

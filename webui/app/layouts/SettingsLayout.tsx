@@ -64,7 +64,7 @@ export default function SettingsLayout() {
                             ...(admin ? ADMIN : []),
                             ...(can('settings:cleanup') ? [{ value: 'cleanup' as SettingsPage, label: 'Cleanup' }] : []),
                             ...(can('settings:integrations') ? INTEGRATIONS : []),
-                            ...(transport.authMode === 'desktop' ? [{ value: 'desktop' as SettingsPage, label: 'Desktop' }] : []),
+                            ...(transport.authMode !== 'http' ? [{ value: 'desktop' as SettingsPage, label: 'Desktop' }] : []),
                         ]}
                         value={active}
                         onChange={(page) => navigate(`/settings/${page}`)}

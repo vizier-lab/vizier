@@ -59,6 +59,17 @@ anyhow = "1"
 base64 = "0.22"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
+# Client mode: one server account's HTTP and sockets, verified through the system's trust
+# plus a certificate the person chose to trust, and its session kept in the OS credential store.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "stream"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std"] }
+rustls-platform-verifier = "0.7"
+sha2 = "0.10"
+futures-util = "0.3"
+async-trait = "0.1"
+# Pure-Rust Secret Service on Linux (zbus), so no libdbus is needed to build.
+keyring = { version = "3", features = ["apple-native", "windows-native", "async-secret-service", "tokio", "crypto-rust"] }
 
 # The title bar is painted with the app shell's colour (only the window frame needs this).
 [target."cfg(windows)".dependencies]
@@ -70,5 +81,5 @@ ort = { version = "=2.0.0-rc.9", default-features = false, features = ["load-dyn
 
 [dev-dependencies]
 tempfile = "3"
-reqwest = { version = "0.13", features = ["json"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs"] }
 chrono = "0.4"

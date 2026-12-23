@@ -21,7 +21,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) })
 vi.mock('@tauri-apps/plugin-notification', () => ({ sendNotification: vi.fn() }))
 
 import { http } from './http'
-import { tauri } from './tauri'
+import { loadAccounts, tauri } from './tauri'
 
 async function outcome(run: () => Promise<unknown>) {
     try {
@@ -138,5 +138,41 @@ describe('saving a file in the browser', () => {
         answer(502, '<html>bad gateway</html>')
         await expect(http.saveFile('/files/abc', 'notes.txt')).rejects.toMatchObject({ status: 502 })
         expect(click).not.toHaveBeenCalled()
+    })
+})
+
+describe('where Vizier runs', () => {
+    beforeEach(() => invoke.mockReset())
+
+    const view = (kind: 'local' | 'server' | null) => ({
+        active: kind ? 'a' : null,
+        accounts: kind ? [{ id: 'a', kind, label: 'A', host: null, username: null, role: null, status: 'ready', reason: null, capabilities: null }] : [],
+    })
+
+    it('is http in a browser tab', () => {
+        expect(http.authMode).toBe('http')
+    })
+
+    it('is desktop with this computer active, and on a fresh install', async () => {
+        for (const kind of ['local', null] as const) {
+            invoke.mockResolvedValueOnce(view(kind))
+            await loadAccounts()
+            expect(tauri.authMode).toBe('desktop')
+        }
+    })
+
+    it('is desktop-remote with a server account active', async () => {
+        invoke.mockResolvedValueOnce(view('server'))
+        await loadAccounts()
+        expect(tauri.authMode).toBe('desktop-remote')
+    })
+
+    it('keeps the last known mode when the accounts cannot be read', async () => {
+        invoke.mockRejectedValueOnce(new Error('unknown command'))
+        await loadAccounts()
+        expect(tauri.authMode).toBe('desktop-remote')
+        invoke.mockResolvedValueOnce(view('local'))
+        await loadAccounts()
+        expect(tauri.authMode).toBe('desktop')
     })
 })

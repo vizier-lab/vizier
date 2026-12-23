@@ -1,4 +1,4 @@
-import { NavItem, SlideOver, UserMenu } from '@vizier/design'
+import { AccountsMenuSection, NavItem, SlideOver, UserMenu } from '@vizier/design'
 import { useLocation, useNavigate } from 'react-router'
 import { transport } from '../../api/transport'
 import { hasBothVariants, useAppearance } from '../../stores/appearance'
@@ -6,6 +6,8 @@ import { useAgents } from '../../stores/agents'
 import { useNav } from '../../stores/nav'
 import { useNotifications } from '../../stores/notifications'
 import { useSession } from '../../stores/session'
+import { activeAccount, useAccounts } from '../../stores/accounts'
+import { useMenuAccounts } from '../accounts/menuAccounts'
 
 /**
  * The phone's menu: the app, not the agent. Home, Chat, Settings and Theme, and the
@@ -22,6 +24,8 @@ export function MobileNavDrawer() {
     const resetNotifications = useNotifications((s) => s.reset)
     const canSwitch = useAppearance((s) => hasBothVariants(s.paint))
     const toggleMode = useAppearance((s) => s.toggleMode)
+    const menu = useMenuAccounts()
+    const active = useAccounts((s) => activeAccount(s))
 
     // Chat goes back to the agent the person was last on, else the first one there is.
     const chatAgent = lastAgent && agents.some((a) => a.agent_id === lastAgent) ? lastAgent : agents[0]?.agent_id
@@ -39,6 +43,11 @@ export function MobileNavDrawer() {
                 {canSwitch && <NavItem icon="theme" label="Theme" onSelect={toggleMode} />}
             </div>
             <div className="flex-1" />
+            {menu && (
+                <div role="menu" aria-label="Accounts" className="flex flex-col">
+                    <AccountsMenuSection accounts={menu} roomy onDone={() => setOpen(false)} />
+                </div>
+            )}
             {/* The desktop owner is signed in by opening the app: the design's Sign out is hidden. */}
             <div className={transport.authMode === 'desktop' ? 'contents [&_button[aria-label="Sign out"]]:hidden' : 'contents'}>
                 <UserMenu
@@ -46,11 +55,13 @@ export function MobileNavDrawer() {
                     role={user?.role_name}
                     className="-mx-20 -mb-20 px-10"
                     onOpenProfile={() => navigate('/settings/profile')}
+                    accounts={menu ?? undefined}
+                    signOutLabel={active?.kind === 'server' ? `Sign out of ${active.label}` : undefined}
                     onSignOut={() => {
                         setOpen(false)
                         signOut()
                         resetNotifications()
-                        navigate('/login')
+                        if (transport.authMode === 'http') navigate('/login')
                     }}
                 />
             </div>

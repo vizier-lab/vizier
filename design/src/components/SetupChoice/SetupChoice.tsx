@@ -1,7 +1,14 @@
 import { Icon } from "../../icons/Icon";
+import type { IconName } from "../../icons/map";
 import { cx } from "../../lib/cx";
 
-export type SetupChoiceOption<K extends string> = { key: K; title: string; description: string };
+export type SetupChoiceOption<K extends string> = {
+  key: K;
+  title: string;
+  description: string;
+  /** A mark in front of the row, when the choices are places or things rather than ways. */
+  icon?: IconName;
+};
 
 export type SetupChoiceProps<K extends string> = {
   options: SetupChoiceOption<K>[];
@@ -25,8 +32,22 @@ export function SetupChoice<K extends string>({ options, onChoose, label, classN
             i > 0 && "border-t border-border",
           )}
         >
-          <span className="type-ui-strong text-fg">{o.title}</span>
-          <span className="type-small text-muted">{o.description}</span>
+          {o.icon ? (
+            <span className="flex items-start gap-12">
+              <span aria-hidden className="flex size-32 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-soft">
+                <Icon name={o.icon} size={16} />
+              </span>
+              <span className="flex flex-col gap-2">
+                <span className="type-ui-strong text-fg">{o.title}</span>
+                <span className="type-small text-muted">{o.description}</span>
+              </span>
+            </span>
+          ) : (
+            <>
+              <span className="type-ui-strong text-fg">{o.title}</span>
+              <span className="type-small text-muted">{o.description}</span>
+            </>
+          )}
           <Icon name="chevron-right" size={15} tone="muted" className="absolute top-1/2 right-14 -translate-y-1/2" />
         </button>
       ))}

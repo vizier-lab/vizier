@@ -11260,6 +11260,83 @@
         }
       }
     },
+    "/search": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "The words to look for",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "description": "Search this agent only; otherwise every agent the caller can view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "Only these kinds, in pages; repeat for several",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/SearchKind"
+              }
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next` from a previous page of the same words, agent and one kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Results per kind: 3 when every kind is shown together, 25 in pages, 50 at most",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matches grouped by kind, only what the caller can open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_SearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No `q`, an unknown `kind`, a malformed `cursor` or a `limit` out of range"
+          },
+          "403": {
+            "description": "The caller can't view `agent`"
+          }
+        }
+      }
+    },
     "/shares": {
       "get": {
         "tags": [
@@ -13227,12 +13304,17 @@
             "type": "object",
             "description": "What this host offers beyond the usual, and what its build was compiled with.",
             "required": [
+              "api_version",
               "apps",
               "features",
               "version",
               "flavour"
             ],
             "properties": {
+              "api_version": {
+                "$ref": "#/components/schemas/ApiVersion",
+                "description": "The API version: `major` is the `N` of `/api/vN`, `minor` rises with every addition.\nA client built against `M.m` works with any server reporting `M.n` where `n >= m`."
+              },
               "apps": {
                 "type": "boolean",
                 "description": "Agent apps: the desktop app and its web access only."
@@ -16728,6 +16810,44 @@
               },
               "run": {
                 "$ref": "#/components/schemas/TriggerRun"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_SearchResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "groups",
+              "indexing"
+            ],
+            "properties": {
+              "groups": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SearchGroup"
+                }
+              },
+              "indexing": {
+                "type": "boolean",
+                "description": "Older messages are still being made searchable."
               }
             }
           },
@@ -21932,6 +22052,28 @@
           }
         }
       },
+      "ApiVersion": {
+        "type": "object",
+        "description": "The API version a server reports and an app checks before signing in.\n\n`major` is the `N` of `/api/vN` and changes only with an overhaul of the API, the WebUI and\nthe desktop app together. `minor` rises with every addition (a route, a response field, an\noptional request field). Within one major nothing is removed, renamed or retyped, so an app\naccepts any server with its own major and at least the minor it was built against.",
+        "required": [
+          "major",
+          "minor"
+        ],
+        "properties": {
+          "major": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The `N` of `/api/vN`.",
+            "minimum": 0
+          },
+          "minor": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Raised with every addition within the major.",
+            "minimum": 0
+          }
+        }
+      },
       "AppChatRequest": {
         "type": "object",
         "description": "A message the app's page sends to its own chat.",
@@ -22080,6 +22222,169 @@
             "type": "string"
           }
         }
+      },
+      "AppEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The app database changed: the page, a function or the driver wrote to `tables`.",
+            "required": [
+              "app_id",
+              "tables",
+              "event"
+            ],
+            "properties": {
+              "app_id": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "data_changed"
+                ]
+              },
+              "tables": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The app now runs `version`: a save, or a rollback.",
+            "required": [
+              "app_id",
+              "version",
+              "event"
+            ],
+            "properties": {
+              "app_id": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "version_saved"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "app_id",
+              "event"
+            ],
+            "properties": {
+              "app_id": {
+                "type": "string"
+              },
+              "driver": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "driver_changed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "app_id",
+              "event"
+            ],
+            "properties": {
+              "app_id": {
+                "type": "string"
+              },
+              "badge": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "badge_changed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "app_id",
+              "locked",
+              "event"
+            ],
+            "properties": {
+              "app_id": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "lock_changed"
+                ]
+              },
+              "locked": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The owner changed its name, icon or description.",
+            "required": [
+              "app_id",
+              "event"
+            ],
+            "properties": {
+              "app_id": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "details_changed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "app_id",
+              "event"
+            ],
+            "properties": {
+              "app_id": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "removed"
+                ]
+              }
+            }
+          }
+        ]
       },
       "AppFileContent": {
         "type": "object",
@@ -23179,12 +23484,17 @@
         "type": "object",
         "description": "What this host offers beyond the usual, and what its build was compiled with.",
         "required": [
+          "api_version",
           "apps",
           "features",
           "version",
           "flavour"
         ],
         "properties": {
+          "api_version": {
+            "$ref": "#/components/schemas/ApiVersion",
+            "description": "The API version: `major` is the `N` of `/api/vN`, `minor` rises with every addition.\nA client built against `M.m` works with any server reporting `M.n` where `n >= m`."
+          },
           "apps": {
             "type": "boolean",
             "description": "Agent apps: the desktop app and its web access only."
@@ -23730,6 +24040,32 @@
           }
         }
       },
+      "ClientCallFrame": {
+        "type": "object",
+        "description": "One call as the protocol's `client_tool_call` frame carries it.",
+        "required": [
+          "call_id",
+          "name",
+          "category",
+          "tool",
+          "arguments"
+        ],
+        "properties": {
+          "arguments": {},
+          "call_id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          }
+        }
+      },
       "ClientCallOutcome": {
         "oneOf": [
           {
@@ -23854,6 +24190,53 @@
         ],
         "description": "How a client tool call ended, or `Pending` while it is in flight."
       },
+      "ClientError": {
+        "type": "object",
+        "description": "A refusal of something the socket sent.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "call_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client tool call it concerns."
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "question_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first question to blame."
+          },
+          "request_timestamp": {
+            "description": "The refused message's own `timestamp`, so its sender can say it was not sent."
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The rule an invalid answer broke."
+          },
+          "set_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The question set a refused answer was for."
+          }
+        }
+      },
       "ClientEvent": {
         "type": "object",
         "description": "What a client event carries: the text shown as the person's message, data only the\nagent sees, and the client tool call it came from.",
@@ -23883,6 +24266,30 @@
             "type": "string"
           }
         }
+      },
+      "ClientToolCall": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClientCallFrame"
+          },
+          {
+            "type": "object",
+            "required": [
+              "answer"
+            ],
+            "properties": {
+              "answer": {
+                "type": "boolean",
+                "description": "Whether this socket is the one to answer."
+              },
+              "deferred": {
+                "type": "boolean",
+                "description": "The call waited for a client to connect."
+              }
+            }
+          }
+        ],
+        "description": "A client tool call as a socket receives it."
       },
       "ConnectCodeRequest": {
         "type": "object",
@@ -26290,6 +26697,30 @@
           "dummyplug"
         ]
       },
+      "EndReason": {
+        "type": "string",
+        "description": "Why a session ended, or why a frame reports a failure. One list, used for `state.reason` and\nfor `error.kind`, so the client has one vocabulary.",
+        "enum": [
+          "pressed_again",
+          "left_conversation",
+          "page_closed",
+          "permission_withdrawn",
+          "conversation_deleted",
+          "agent_changed",
+          "idle",
+          "connection_lost",
+          "server_restart",
+          "no_device",
+          "no_recognizer",
+          "no_voice",
+          "provider_failed",
+          "unintelligible",
+          "unsupported_audio",
+          "key_revoked",
+          "key_expired",
+          "moved"
+        ]
+      },
       "EntryPricingView": {
         "type": "object",
         "description": "One entry's `pricing` as the API reports it (contracts §4a): the state, the figure when there\nis one, and — for every absence — the label plus a cause-specific reason that carries the way\nout. Computed per request from the entry's current state, never stored (FR-034a.2, FR-034b,\nSC-021). Fields that do not belong to an outcome are omitted, so the three absence shapes stay\ndistinct without a stored column.",
@@ -26999,6 +27430,167 @@
             }
           }
         }
+      },
+      "InboxFrame": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "First frame on every connection: replaces everything the client holds.",
+            "required": [
+              "counts",
+              "latest_id",
+              "setups",
+              "type"
+            ],
+            "properties": {
+              "counts": {
+                "$ref": "#/components/schemas/NotificationCounts"
+              },
+              "latest_id": {
+                "type": "integer",
+                "format": "int64",
+                "description": "The highest notification id this person may see, or `0`."
+              },
+              "setups": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SetupState"
+                }
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "hello"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A row this person may see was created. Always unread.",
+            "required": [
+              "item",
+              "counts",
+              "type"
+            ],
+            "properties": {
+              "counts": {
+                "$ref": "#/components/schemas/NotificationCounts"
+              },
+              "item": {
+                "$ref": "#/components/schemas/NotificationItem"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "notification"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "This person's read state changed on any client. No `id` means mark-all.",
+            "required": [
+              "read",
+              "counts",
+              "type"
+            ],
+            "properties": {
+              "counts": {
+                "$ref": "#/components/schemas/NotificationCounts"
+              },
+              "id": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              },
+              "read": {
+                "type": "boolean"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "read"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One agent's setup changed. `owner_id` is never sent.",
+            "required": [
+              "state",
+              "type"
+            ],
+            "properties": {
+              "state": {
+                "$ref": "#/components/schemas/SetupState"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "setup"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "agent_id",
+              "type"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "setup_cleared"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What the client holds may be out of date: reload the first page and the counts.",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "resync"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One of the person's apps changed its driver or its tile's count.",
+            "required": [
+              "event",
+              "type"
+            ],
+            "properties": {
+              "event": {
+                "$ref": "#/components/schemas/AppEvent"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "app"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "One message to a client. `type` is the discriminator on the wire; a client ignores types it\ndoes not know, so frames can be added later."
       },
       "IndexerConfig": {
         "type": "object",
@@ -28187,6 +28779,157 @@
           }
         }
       },
+      "LiveVoiceControl": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The FR-006 state word. `waiting` is what carries FR-042: it is sent as soon as the turn is\naccepted, before any audio exists, and the client renders it as \"the agent is thinking\".",
+            "required": [
+              "state",
+              "generation",
+              "type"
+            ],
+            "properties": {
+              "generation": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "reason": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EndReason",
+                    "description": "Present only for `ended` / `failed` / `reconnecting`."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "state": {
+                "$ref": "#/components/schemas/SessionState"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "state"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One utterance was heard and its recording kept: the tab draws it as a voice\nmessage straight away, and the `transcript` frame for the same utterance fills in its text.",
+            "required": [
+              "utterance_id",
+              "filename",
+              "url",
+              "type"
+            ],
+            "properties": {
+              "filename": {
+                "type": "string",
+                "description": "The recording's file name and its URL, as a stored voice message carries them."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "heard"
+                ]
+              },
+              "url": {
+                "type": "string"
+              },
+              "utterance_id": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One utterance's outcome. `submitted: false` with empty `text` is the too-short case:\nthe audio stopped and nothing was sent.",
+            "required": [
+              "utterance_id",
+              "text",
+              "submitted",
+              "type"
+            ],
+            "properties": {
+              "submitted": {
+                "type": "boolean"
+              },
+              "text": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "transcript"
+                ]
+              },
+              "utterance_id": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A failure the person must see. A `state` frame always follows, so the state word has one\nsource of truth.",
+            "required": [
+              "kind",
+              "message",
+              "type"
+            ],
+            "properties": {
+              "kind": {
+                "$ref": "#/components/schemas/EndReason"
+              },
+              "message": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "error"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The one report of a socket that fell behind: how many audio frames this episode dropped.\nCarries no generation and changes no state (contract, `stall`).",
+            "required": [
+              "dropped",
+              "type"
+            ],
+            "properties": {
+              "dropped": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "stall"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "A control frame: the only family that may ride the session broadcast.\n\nA handful per turn, which the 1024-event ring never notices, and it is how a second tab on the\nconversation is told a session is active without a per-socket replay log."
+      },
+      "LiveVoiceFrame": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/LiveVoiceSpeech"
+          },
+          {
+            "$ref": "#/components/schemas/LiveVoiceControl"
+          }
+        ],
+        "description": "The body of a `live_voice` frame; `type` tells them apart."
+      },
       "LiveVoiceInput": {
         "type": "object",
         "description": "The live voice block a person may send when saving an agent.\n\nWithout this the session could never be turned on: `into_config` used to hard-code\n`enabled: false`, so every API call was ignored and `agent_detail` reported `live_voice: false`\nno matter what anyone asked for.\n\n`settings` is the same [`LiveVoiceSettings`] the config stores: the call's timings. The\nrecogniser and voice are always the agent's own `stt` / `tts`.",
@@ -28199,6 +28942,49 @@
           },
           "settings": {
             "type": "object"
+          }
+        }
+      },
+      "LiveVoiceSpeech": {
+        "type": "object",
+        "description": "A `live_voice_speech` frame: one segment of the reply, written to the owning socket only.",
+        "required": [
+          "type",
+          "generation",
+          "seq",
+          "sample_rate",
+          "format",
+          "base64",
+          "final"
+        ],
+        "properties": {
+          "base64": {
+            "type": "string"
+          },
+          "final": {
+            "type": "boolean"
+          },
+          "format": {
+            "type": "string"
+          },
+          "generation": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "sample_rate": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "type": {
+            "$ref": "#/components/schemas/SpeechKind",
+            "description": "Always [`SpeechKind::Speech`]. The discriminator is what makes this type unable to pass for\na control frame."
           }
         }
       },
@@ -30870,6 +31656,34 @@
           }
         }
       },
+      "ResolvedClientTool": {
+        "type": "object",
+        "description": "One declared client tool and the name the model sees it by.",
+        "required": [
+          "category",
+          "tool",
+          "category_name",
+          "name",
+          "ends_turn"
+        ],
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "category_name": {
+            "type": "string"
+          },
+          "ends_turn": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          }
+        }
+      },
       "RevisionActor": {
         "oneOf": [
           {
@@ -31479,6 +32293,170 @@
           }
         }
       },
+      "SearchAgent": {
+        "type": "object",
+        "description": "The agent a result belongs to.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchGroup": {
+        "type": "object",
+        "required": [
+          "kind",
+          "total",
+          "results"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SearchKind"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor`, with this one kind, for the next page."
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Every match the caller may open, not only the ones returned.",
+            "minimum": 0
+          }
+        }
+      },
+      "SearchKind": {
+        "type": "string",
+        "enum": [
+          "chats",
+          "messages",
+          "memory",
+          "artifacts",
+          "skills",
+          "functions",
+          "schedules",
+          "triggers",
+          "connections"
+        ]
+      },
+      "SearchResponse": {
+        "type": "object",
+        "required": [
+          "groups",
+          "indexing"
+        ],
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchGroup"
+            }
+          },
+          "indexing": {
+            "type": "boolean",
+            "description": "Older messages are still being made searchable."
+          }
+        }
+      },
+      "SearchResult": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "agent",
+          "target"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/SearchAgent"
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it was last written or changed."
+          },
+          "excerpt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "About a line of its text around the first match, with `…` where it is cut."
+          },
+          "facts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What only this kind has: a message's author, an artifact's size, a schedule's next run,\nwhether a trigger waits for a person, a connection's family."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable within its kind."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SearchKind"
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "description": "Character ranges to show bold: in `excerpt` when there is one, otherwise in `title`."
+          },
+          "target": {
+            "$ref": "#/components/schemas/SearchTarget"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchTarget": {
+        "type": "object",
+        "description": "Where a result opens.",
+        "required": [
+          "route",
+          "params"
+        ],
+        "properties": {
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "route": {
+            "type": "string",
+            "description": "`chat`, `memory`, `artifacts`, `skills`, `functions`, `schedules`, `triggers` or\n`connections`."
+          }
+        }
+      },
       "SecretAction": {
         "type": "string",
         "enum": [
@@ -31664,6 +32642,642 @@
             "description": "`created` or `replaced`."
           }
         }
+      },
+      "SensitiveAsk": {
+        "type": "object",
+        "description": "The sensitive-input dialog: what is asked, and what a person may submit.",
+        "required": [
+          "ask_id",
+          "purpose",
+          "protected",
+          "min_bytes",
+          "max_bytes",
+          "expires_at"
+        ],
+        "properties": {
+          "ask_id": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "min_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "protected": {
+            "type": "boolean"
+          },
+          "purpose": {
+            "type": "string"
+          }
+        }
+      },
+      "ServerFrame": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A detached script changed: launched, made a call, ended or was cancelled.",
+            "required": [
+              "detached_script"
+            ],
+            "properties": {
+              "detached_script": {
+                "$ref": "#/components/schemas/DetachedScriptSnapshot",
+                "description": "A detached script changed: launched, made a call, ended or was cancelled."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A worker of this conversation changed.",
+            "required": [
+              "subagent"
+            ],
+            "properties": {
+              "subagent": {
+                "$ref": "#/components/schemas/SubagentSnapshot",
+                "description": "A worker of this conversation changed."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The full current reaction set of one message.",
+            "required": [
+              "reactions"
+            ],
+            "properties": {
+              "reactions": {
+                "type": "object",
+                "description": "The full current reaction set of one message.",
+                "required": [
+                  "message_uid",
+                  "reactions"
+                ],
+                "properties": {
+                  "message_uid": {
+                    "type": "string"
+                  },
+                  "reactions": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ReactionEntry"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A reaction this socket sent was refused.",
+            "required": [
+              "reaction_error"
+            ],
+            "properties": {
+              "reaction_error": {
+                "type": "object",
+                "description": "A reaction this socket sent was refused.",
+                "required": [
+                  "message_uid",
+                  "message"
+                ],
+                "properties": {
+                  "message": {
+                    "type": "string"
+                  },
+                  "message_uid": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A client tool call. Only the socket with `answer: true` answers it; the others show it.",
+            "required": [
+              "client_tool_call"
+            ],
+            "properties": {
+              "client_tool_call": {
+                "$ref": "#/components/schemas/ClientToolCall",
+                "description": "A client tool call. Only the socket with `answer: true` answers it; the others show it."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A client tool call the turn no longer waits for.",
+            "required": [
+              "client_tool_cancelled"
+            ],
+            "properties": {
+              "client_tool_cancelled": {
+                "type": "object",
+                "description": "A client tool call the turn no longer waits for.",
+                "required": [
+                  "call_id"
+                ],
+                "properties": {
+                  "call_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "How a client tool call ended.",
+            "required": [
+              "client_tool_outcome"
+            ],
+            "properties": {
+              "client_tool_outcome": {
+                "type": "object",
+                "description": "How a client tool call ended.",
+                "required": [
+                  "call_id",
+                  "outcome"
+                ],
+                "properties": {
+                  "call_id": {
+                    "type": "string"
+                  },
+                  "outcome": {
+                    "$ref": "#/components/schemas/ClientCallOutcome"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The final names of the tools this socket declared, before the model runs.",
+            "required": [
+              "client_tools_resolved"
+            ],
+            "properties": {
+              "client_tools_resolved": {
+                "type": "object",
+                "description": "The final names of the tools this socket declared, before the model runs.",
+                "required": [
+                  "protocol",
+                  "tools"
+                ],
+                "properties": {
+                  "protocol": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  },
+                  "tools": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ResolvedClientTool"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A client tool call's newly saved state.",
+            "required": [
+              "client_call_state"
+            ],
+            "properties": {
+              "client_call_state": {
+                "type": "object",
+                "description": "A client tool call's newly saved state.",
+                "required": [
+                  "call_id",
+                  "state"
+                ],
+                "properties": {
+                  "call_id": {
+                    "type": "string"
+                  },
+                  "state": {}
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One step of a running turn, in the shape `GET …/history` returns.",
+            "required": [
+              "history_entry"
+            ],
+            "properties": {
+              "history_entry": {
+                "$ref": "#/components/schemas/SessionHistory",
+                "description": "One step of a running turn, in the shape `GET …/history` returns."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A file saved to the conversation.",
+            "required": [
+              "session_file"
+            ],
+            "properties": {
+              "session_file": {
+                "type": "object",
+                "description": "A file saved to the conversation.",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/SessionFileRecord"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The conversation's generated title.",
+            "required": [
+              "session_title"
+            ],
+            "properties": {
+              "session_title": {
+                "type": "object",
+                "description": "The conversation's generated title.",
+                "required": [
+                  "title"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A question set was answered, declined or withdrawn.",
+            "required": [
+              "question_set"
+            ],
+            "properties": {
+              "question_set": {
+                "type": "object",
+                "description": "A question set was answered, declined or withdrawn.",
+                "required": [
+                  "set_id",
+                  "state"
+                ],
+                "properties": {
+                  "answerer": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "answers": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "$ref": "#/components/schemas/Answer"
+                    }
+                  },
+                  "set_id": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "$ref": "#/components/schemas/QuestionState"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A sensitive-input dialog opening. It carries the ask, never a value.",
+            "required": [
+              "sensitive_ask"
+            ],
+            "properties": {
+              "sensitive_ask": {
+                "$ref": "#/components/schemas/SensitiveAsk",
+                "description": "A sensitive-input dialog opening. It carries the ask, never a value."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A sensitive-input ask closing.",
+            "required": [
+              "sensitive_ask_closed"
+            ],
+            "properties": {
+              "sensitive_ask_closed": {
+                "type": "object",
+                "description": "A sensitive-input ask closing.",
+                "required": [
+                  "ask_id",
+                  "outcome"
+                ],
+                "properties": {
+                  "ask_id": {
+                    "type": "string"
+                  },
+                  "outcome": {
+                    "$ref": "#/components/schemas/AskState"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Live voice: a control frame for every tab, or reply audio for the owning socket.",
+            "required": [
+              "live_voice"
+            ],
+            "properties": {
+              "live_voice": {
+                "$ref": "#/components/schemas/LiveVoiceFrame",
+                "description": "Live voice: a control frame for every tab, or reply audio for the owning socket."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A page version's check finished.",
+            "required": [
+              "ui_page_verified"
+            ],
+            "properties": {
+              "ui_page_verified": {
+                "type": "object",
+                "description": "A page version's check finished.",
+                "required": [
+                  "page_id",
+                  "version",
+                  "verification"
+                ],
+                "properties": {
+                  "page_id": {
+                    "type": "string"
+                  },
+                  "verification": {},
+                  "version": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A page's newly saved state.",
+            "required": [
+              "ui_page_state"
+            ],
+            "properties": {
+              "ui_page_state": {
+                "type": "object",
+                "description": "A page's newly saved state.",
+                "required": [
+                  "page_id",
+                  "state",
+                  "state_seq"
+                ],
+                "properties": {
+                  "page_id": {
+                    "type": "string"
+                  },
+                  "state": {},
+                  "state_seq": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Asks this tab to check a page version and report with `ui_verify_report`.",
+            "required": [
+              "ui_verify"
+            ],
+            "properties": {
+              "ui_verify": {
+                "$ref": "#/components/schemas/VerifyRequest",
+                "description": "Asks this tab to check a page version and report with `ui_verify_report`."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Something this socket sent was refused.",
+            "required": [
+              "client_error"
+            ],
+            "properties": {
+              "client_error": {
+                "$ref": "#/components/schemas/ClientError",
+                "description": "Something this socket sent was refused."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The app of an app conversation: its database changed.",
+            "required": [
+              "app_data_changed"
+            ],
+            "properties": {
+              "app_data_changed": {
+                "type": "object",
+                "description": "The app of an app conversation: its database changed.",
+                "required": [
+                  "app_id",
+                  "tables"
+                ],
+                "properties": {
+                  "app_id": {
+                    "type": "string"
+                  },
+                  "tables": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The app now runs `version`.",
+            "required": [
+              "app_version_saved"
+            ],
+            "properties": {
+              "app_version_saved": {
+                "type": "object",
+                "description": "The app now runs `version`.",
+                "required": [
+                  "app_id",
+                  "version"
+                ],
+                "properties": {
+                  "app_id": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "app_driver_changed"
+            ],
+            "properties": {
+              "app_driver_changed": {
+                "type": "object",
+                "required": [
+                  "app_id"
+                ],
+                "properties": {
+                  "app_id": {
+                    "type": "string"
+                  },
+                  "driver": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "app_badge"
+            ],
+            "properties": {
+              "app_badge": {
+                "type": "object",
+                "required": [
+                  "app_id"
+                ],
+                "properties": {
+                  "app_id": {
+                    "type": "string"
+                  },
+                  "badge": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "app_lock"
+            ],
+            "properties": {
+              "app_lock": {
+                "type": "object",
+                "required": [
+                  "app_id",
+                  "locked"
+                ],
+                "properties": {
+                  "app_id": {
+                    "type": "string"
+                  },
+                  "locked": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The app's name, icon or description changed.",
+            "required": [
+              "app_changed"
+            ],
+            "properties": {
+              "app_changed": {
+                "type": "object",
+                "description": "The app's name, icon or description changed.",
+                "required": [
+                  "app_id"
+                ],
+                "properties": {
+                  "app_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "app_removed"
+            ],
+            "properties": {
+              "app_removed": {
+                "type": "object",
+                "required": [
+                  "app_id"
+                ],
+                "properties": {
+                  "app_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "description": "A named frame: `{ \"<name>\": <body> }`."
       },
       "ServerStatus": {
         "type": "object",
@@ -32095,6 +33709,21 @@
               }
             }
           }
+        ]
+      },
+      "SessionState": {
+        "type": "string",
+        "description": "The FR-006 state word, one for one, so the client never invents a state.",
+        "enum": [
+          "off",
+          "connecting",
+          "listening",
+          "waiting",
+          "speaking",
+          "interrupted",
+          "reconnecting",
+          "ended",
+          "failed"
         ]
       },
       "SetAgentGlobalServer": {
@@ -32738,6 +34367,13 @@
           }
         }
       },
+      "SpeechKind": {
+        "type": "string",
+        "description": "The one value `LiveVoiceSpeech::kind` may take.",
+        "enum": [
+          "speech"
+        ]
+      },
       "SsoSessionState": {
         "type": "string",
         "description": "Where the connection stands, as the settings row renders it (data-model \"the connection\nstate machine\"). Derived from the stored rows on every read, never stored itself.",
@@ -33312,6 +34948,18 @@
             "type": "string"
           }
         }
+      },
+      "TopicFrame": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/VizierResponse",
+            "description": "A turn's reply, or one streamed step of it."
+          },
+          {
+            "$ref": "#/components/schemas/ServerFrame"
+          }
+        ],
+        "description": "One frame on a conversation's socket."
       },
       "TriageConfig": {
         "type": "object",
@@ -34812,6 +36460,34 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "VerifyRequest": {
+        "type": "object",
+        "description": "What a tab is asked to check.",
+        "required": [
+          "request_id",
+          "page_id",
+          "version",
+          "observe_ms"
+        ],
+        "properties": {
+          "observe_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "page_id": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },

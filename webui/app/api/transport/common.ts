@@ -38,7 +38,80 @@ export interface InboxHandle {
     close(): void
 }
 
-export type AuthMode = 'http' | 'desktop'
+/**
+ * Where Vizier runs, as the window sees it: `http` in a browser tab, `desktop` in the app with
+ * the engine on this computer, `desktop-remote` in the app signed in to a server. Whether the
+ * window is the app's is `isDesktop`, a different question.
+ */
+export type AuthMode = 'http' | 'desktop' | 'desktop-remote'
+
+/** An API version: `major` is the `N` of `/api/vN`, `minor` rises with every addition. */
+export type ApiVersion = { major: number; minor: number }
+
+export const formatApiVersion = (v: ApiVersion) => `${v.major}.${v.minor}`
+
+export type AccountStatus = 'ready' | 'starting' | 'signed_out' | 'unreachable' | 'incompatible' | 'certificate_changed' | 'unavailable'
+
+/** One place the app can show: This computer, or a person signed in on a server. */
+export type Account = {
+    id: string
+    kind: 'local' | 'server'
+    label: string
+    /** `team.example.com`, `home.lan:9999`; null for This computer. */
+    host: string | null
+    /** `https://team.example.com`; null for This computer. */
+    base_url: string | null
+    username: string | null
+    role: string | null
+    status: AccountStatus
+    /** A plain sentence for `unavailable` and `incompatible`. */
+    reason: string | null
+    capabilities: { apps: boolean; features: string[]; version: string } | null
+}
+
+export type AccountsView = {
+    /** Null on a fresh install: the first-run choice shows. */
+    active: string | null
+    accounts: Account[]
+}
+
+export type Certificate = { sha256: string; subject: string; issuer: string; self_signed: boolean; not_after: string }
+
+/** What an address answered before any credentials were sent. */
+export type Probe =
+    | { ok: true; base_url: string; version: string; api_version: ApiVersion; insecure_http: boolean; apps: boolean; features: string[] }
+    | {
+          ok: false
+          code: 'unreachable' | 'not_vizier' | 'incompatible_server' | 'certificate_untrusted' | 'certificate_changed'
+          message: string
+          server_version?: string
+          api_version?: ApiVersion
+          required?: ApiVersion
+          certificate?: Certificate
+          old_sha256?: string
+      }
+
+/** A refused account command: `{ code, message, detail? }`. */
+export type AccountError = { code: string; message: string; detail?: unknown }
+
+export interface DesktopAccounts {
+    list(): Promise<AccountsView>
+    probe(address: string): Promise<Probe>
+    /** Signs in, saves the account and makes it active; the window reloads after. */
+    add(a: { baseUrl: string; username: string; password: string; trustSha256?: string; allowInsecureHttp?: boolean }): Promise<Account>
+    signIn(id: string, password: string, trustSha256?: string): Promise<Account>
+    /** Makes `id` active and answers the page it was last on (null when it already was). */
+    switch(id: string): Promise<{ route: string | null }>
+    rememberRoute(route: string): void
+    signOut(id: string): Promise<void>
+    remove(id: string): Promise<void>
+    rename(id: string, label: string): Promise<void>
+    trustForget(id: string): Promise<void>
+    certificates(): Promise<{ id: string; host: string; sha256: string }[]>
+    /** Sets up This computer and makes it active. */
+    setupLocal(): Promise<void>
+    onChange(fn: (view: AccountsView) => void): Promise<() => void>
+}
 
 export type DesktopState = {
     state: 'starting' | 'locked' | 'needs_owner' | 'choose_owner' | 'ready' | 'degraded' | 'failed'
@@ -114,6 +187,9 @@ export interface DesktopBrowser {
 
 export interface DesktopShell {
     browser: DesktopBrowser
+    accounts: DesktopAccounts
+    /** This app's own version, for the first run's status line. */
+    appVersion(): Promise<string>
     state(): Promise<DesktopState>
     onState(fn: (s: DesktopState) => void): Promise<() => void>
     onNavigate(fn: (href: string) => void): Promise<() => void>
@@ -142,7 +218,12 @@ export interface RequestInit2 {
 }
 
 export interface Transport {
-    authMode: AuthMode
+    readonly authMode: AuthMode
+    /**
+     * The origin a link meant for a browser starts with: this page's in a browser, the server's
+     * for a server account in the app, and empty for the app's own engine (it has no public one).
+     */
+    readonly origin: string
     request<T>(method: string, path: string, body?: unknown, init?: RequestInit2): Promise<T>
     upload<T>(path: string, form: FormData): Promise<T>
     fetchFile(path: string, init?: { range?: [number, number]; signal?: AbortSignal }): Promise<Response>

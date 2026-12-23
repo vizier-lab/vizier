@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router'
-import { transport } from '../../api/transport'
+import { isDesktop, transport } from '../../api/transport'
 import { shouldNotifyOs } from '../../lib/desktop'
 import { useAgents } from '../../stores/agents'
 import { useNotifications } from '../../stores/notifications'
@@ -25,7 +25,7 @@ export function NotificationToasts() {
         if (items.length === 0) return
         // The desktop window is hidden or unfocused: tell the OS instead of drawing a toast
         // nobody sees. Selecting the notification opens `href` (or the panel).
-        if (transport.authMode === 'desktop' && shouldNotifyOs(document.visibilityState, document.hasFocus())) {
+        if (isDesktop && shouldNotifyOs(document.visibilityState, document.hasFocus())) {
             const nameFor = (id: string) => agents.find((a) => a.agent_id === id)?.name ?? id
             if (items.length > 1) {
                 void transport.notify({ title: `${items.length} new notifications`, body: items[0]?.text ?? '', href: '/notifications' })

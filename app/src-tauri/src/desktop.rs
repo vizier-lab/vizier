@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{engine::Engine, ipc};
+use crate::{backend::Backend, ipc};
 
 /// `vizier://agents/dp-a/chat` -> `/agents/dp-a/chat`. Anything else is not ours.
 pub fn deep_link_href(url: &str) -> Option<String> {
@@ -84,6 +84,13 @@ impl Navigator {
         s.pending.take()
     }
 
+    /// The window is about to reload: hold `href` until the reloaded page is listening again.
+    pub fn reload(&self, href: String) {
+        let mut s = self.inner.lock().unwrap();
+        s.listening = false;
+        s.pending = Some(href);
+    }
+
     pub fn note_notification(&self) {
         self.inner.lock().unwrap().notified_at = Some(Instant::now());
     }
@@ -114,11 +121,11 @@ pub fn safe_filename(name: &str) -> String {
 }
 
 /// Streams a GET of `/api/v1{path}` to `dest` (the save dialog's choice).
-pub async fn save_file(engine: &Engine, path: &str, dest: &Path) -> Result<(), String> {
+pub async fn save_file(backend: &dyn Backend, path: &str, dest: &Path) -> Result<(), String> {
     // The WebUI's transport sends the path with `/api/v1` already on it; adding it again asked
     // the engine for `/api/v1/api/v1/...`, which is a 404.
     let path = api_path(path);
-    let reply = ipc::asset(engine, "GET", &path, None)
+    let reply = ipc::asset(backend, "GET", &path, None)
         .await
         .map_err(|e| e.message)?;
     if !(200..300).contains(&reply.status) {
@@ -133,11 +140,11 @@ fn api_path(path: &str) -> String {
 }
 
 /// Saves to a temp file for the default app to open; returns where it went.
-pub async fn open_file_path(engine: &Engine, path: &str, filename: &str) -> Result<PathBuf, String> {
+pub async fn open_file_path(backend: &dyn Backend, path: &str, filename: &str) -> Result<PathBuf, String> {
     let dir = std::env::temp_dir().join("vizier");
     tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
     let dest = dir.join(safe_filename(filename));
-    save_file(engine, path, &dest).await?;
+    save_file(backend, path, &dest).await?;
     Ok(dest)
 }
 

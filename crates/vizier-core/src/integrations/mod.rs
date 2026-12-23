@@ -53,6 +53,7 @@ impl IntegrationKinds {
                 #[cfg(feature = "addon-documents")]
                 Arc::new(kinds::office::OfficeKind),
                 Arc::new(kinds::mcp::McpKind),
+                Arc::new(kinds::web_browser::WebBrowserKind),
             ],
             absent: vec![
                 #[cfg(not(feature = "channel-discord"))]
@@ -517,6 +518,10 @@ mod tests {
     async fn every_addon_tool_is_namespaced_by_its_addon() {
         let kinds = IntegrationKinds::builtin();
         for kind in kinds.by_family(Some(IntegrationFamily::Addon)) {
+            // Its tools are client tools the desktop window declares, never the engine's.
+            if kind.id() == kinds::web_browser::ID {
+                continue;
+            }
             let settings: serde_json::Map<String, serde_json::Value> = kind
                 .listing()
                 .fields

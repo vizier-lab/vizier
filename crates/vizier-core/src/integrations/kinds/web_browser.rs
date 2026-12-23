@@ -1,8 +1,10 @@
-//! The "Web browser" addon, which only this app registers. It adds no tools in the engine: the
-//! window declares the browser's client tools for agents that have it switched on.
+//! The "Web browser" addon. It adds no tools here: the desktop app's window declares the browser's
+//! client tools on chat turns for agents that have it switched on, and runs the browser on the
+//! person's own machine, against this computer's engine or a server alike.
 
 use serde_json::Value;
-use vizier_core::{
+
+use crate::{
     integrations::kind::{AgentToolContext, Contribution, IntegrationKind, KindListing},
     schema::{Integration, IntegrationFamily},
 };
@@ -24,7 +26,7 @@ impl IntegrationKind for WebBrowserKind {
     fn listing(&self) -> KindListing {
         KindListing {
             name: "Web browser",
-            description: "Browse web pages while you chat in the desktop app",
+            description: "Browse web pages on your computer while you chat in the desktop app",
             icon: ID,
             fields: vec![],
         }
@@ -49,11 +51,16 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::integrations::IntegrationKinds;
 
     #[test]
-    fn it_is_an_addon_without_settings() {
+    fn it_is_a_built_in_addon_without_settings_or_tools() {
+        let kinds = IntegrationKinds::builtin();
+        let listed = kinds.by_family(Some(IntegrationFamily::Addon));
+        assert!(listed.iter().any(|k| k.id() == ID), "listed on a plain server");
         assert!(WebBrowserKind.listing().fields.is_empty());
         assert!(WebBrowserKind.validate("Web browser", &json!({})).is_ok());
+        assert!(WebBrowserKind.validate("Web browser", &Value::Null).is_ok());
         assert!(WebBrowserKind.validate("Web browser", &json!({"x": 1})).is_err());
         assert_ne!(WebBrowserKind.id(), "browser");
     }

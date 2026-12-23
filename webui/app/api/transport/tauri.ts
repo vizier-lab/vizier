@@ -1,12 +1,18 @@
-// The desktop transport: every call goes to the in-process engine through Tauri commands.
+// The desktop transport: every call goes through Tauri commands to the active account's backend,
+// the engine on this computer or a server the app is signed in to. The window never holds a token.
+import { getVersion } from '@tauri-apps/api/app'
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { sendNotification } from '@tauri-apps/plugin-notification'
+import { backoffDelay, stateAfterFailures } from './websocket'
 import {
     API_BASE,
     relativeToApi,
     settle,
     type BrowserFrame,
+    type AccountsView,
+    type AuthMode,
+    type DesktopAccounts,
     type DesktopBrowser,
     type DesktopShell,
     type DesktopState,
@@ -70,8 +76,150 @@ const tauriBrowser: DesktopBrowser = {
     forgetSignins: (agentId) => invoke('browser_forget_signins', { agentId }),
 }
 
+/** The active account's kind, read before the app renders and kept current by `desktop://accounts`. */
+let accounts: AccountsView = { active: null, accounts: [] }
+
+function modeOf(view: AccountsView): AuthMode {
+    const active = view.accounts.find((a) => a.id === view.active)
+    return active?.kind === 'server' ? 'desktop-remote' : 'desktop'
+}
+
+/** Reads the account list once at start, so `authMode` is right on the first render. */
+export async function loadAccounts(): Promise<void> {
+    try {
+        accounts = await invoke<AccountsView>('desktop_accounts')
+    } catch {
+        /* an older shell without accounts: This computer */
+    }
+    void listen<AccountsView>('desktop://accounts', (e) => {
+        accounts = e.payload
+    })
+    // The shell switched accounts on its own (a local notification answered from a server).
+    void listen<{ route: string | null }>('desktop://reload', (e) => location.replace(e.payload.route || '/'))
+}
+
+export const activeAccounts = (): AccountsView => accounts
+
+const tauriAccounts: DesktopAccounts = {
+    list: () => invoke('desktop_accounts'),
+    probe: (address) => invoke('desktop_account_probe', { address }),
+    add: ({ baseUrl, username, password, trustSha256, allowInsecureHttp }) =>
+        invoke('desktop_account_add', { baseUrl, username, password, trustSha256, allowInsecureHttp }),
+    signIn: (id, password, trustSha256) => invoke('desktop_account_sign_in', { id, password, trustSha256 }),
+    switch: (id) => invoke('desktop_account_switch', { id }),
+    rememberRoute: (route) => void invoke('desktop_account_remember_route', { route }).catch(() => {}),
+    signOut: (id) => invoke('desktop_account_sign_out', { id }),
+    remove: (id) => invoke('desktop_account_remove', { id }),
+    rename: (id, label) => invoke('desktop_account_rename', { id, label }),
+    trustForget: (id) => invoke('desktop_account_trust_forget', { id }),
+    certificates: () => invoke('desktop_account_certificates'),
+    setupLocal: () => invoke('desktop_local_setup'),
+    onChange: (fn) =>
+        listen<AccountsView>('desktop://accounts', (e) => {
+            accounts = e.payload
+            fn(e.payload)
+        }),
+}
+
+/** The frame a server stream sends when its socket drops, so the window opens it again. */
+export const STREAM_CLOSED = '__stream_closed'
+
+type StreamOpts = Pick<TopicOptions, 'onFrame' | 'onState' | 'onOpen'>
+
+/**
+ * One topic or inbox stream through the shell. The engine on this computer drops streams only
+ * when it restarts (`desktop://state` says when it is back); a server's drop at any time, so
+ * those reopen with the browser socket's backoff.
+ */
+function openStream(
+    opts: StreamOpts,
+    openCmd: (frames: Channel<unknown>) => Promise<{ id: number }>,
+    closeCmd: (id: number) => void,
+    sendCmd?: (id: number, frame: unknown) => void,
+) {
+    let id: number | null = null
+    let closed = false
+    let everOpened = false
+    let failures = 0
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let unlisten: (() => void) | null = null
+
+    const retryLater = () => {
+        if (closed || modeOf(accounts) !== 'desktop-remote') return
+        failures += 1
+        opts.onState(stateAfterFailures(failures))
+        timer = setTimeout(() => void open(), backoffDelay(failures))
+    }
+
+    const open = async () => {
+        if (closed) return
+        timer = null
+        opts.onState(everOpened || failures > 0 ? 'reconnecting' : 'connecting')
+        const frames = new Channel<unknown>()
+        frames.onmessage = (frame) => {
+            if ((frame as Record<string, unknown> | null)?.[STREAM_CLOSED]) {
+                id = null
+                retryLater()
+                return
+            }
+            opts.onFrame(frame)
+        }
+        try {
+            const res = await openCmd(frames)
+            if (closed) {
+                closeCmd(res.id)
+                return
+            }
+            id = res.id
+            const reopened = everOpened
+            everOpened = true
+            failures = 0
+            opts.onState('open')
+            opts.onOpen(reopened)
+        } catch {
+            id = null
+            opts.onState('offline')
+            retryLater()
+        }
+    }
+
+    void open()
+    // The engine restarting drops its streams; open again once it is ready.
+    void listen<DesktopState>('desktop://state', (e) => {
+        if (e.payload.state === 'ready' && everOpened && !closed && modeOf(accounts) === 'desktop') {
+            id = null
+            void open()
+        }
+    }).then((un) => (closed ? un() : (unlisten = un)))
+
+    return {
+        get isOpen() {
+            return id !== null
+        },
+        send(frame: unknown) {
+            if (id === null || !sendCmd) return false
+            sendCmd(id, frame)
+            return true
+        },
+        retryNow() {
+            if (timer) clearTimeout(timer)
+            timer = null
+            if (id === null) void open()
+        },
+        close() {
+            closed = true
+            if (timer) clearTimeout(timer)
+            unlisten?.()
+            if (id !== null) closeCmd(id)
+            id = null
+        },
+    }
+}
+
 export const tauriShell: DesktopShell = {
     browser: tauriBrowser,
+    accounts: tauriAccounts,
+    appVersion: () => getVersion(),
     state: () => invoke<DesktopState>('desktop_state'),
     onState: (fn) => listen<DesktopState>('desktop://state', (e) => fn(e.payload)),
     onNavigate: (fn) => listen<{ href: string }>('desktop://navigate', (e) => fn(e.payload.href)),
@@ -100,7 +248,12 @@ export const tauriShell: DesktopShell = {
 }
 
 export const tauri: Transport = {
-    authMode: 'desktop',
+    get authMode() {
+        return modeOf(accounts)
+    },
+    get origin() {
+        return accounts.accounts.find((a) => a.id === accounts.active)?.base_url ?? ''
+    },
     request: (method, path, body, init) =>
         call(method, path, body === undefined ? undefined : encoder.encode(JSON.stringify(body)), body === undefined ? undefined : 'application/json', init?.raw),
     async upload(path, form) {
@@ -122,112 +275,25 @@ export const tauri: Transport = {
     saveText: (text, filename) => invoke('save_text', { text, filename }),
     openFile: (path, filename) => invoke('open_file', { path: `${API_BASE}${path}`, filename }),
     openTopic(t, opts: TopicOptions): TopicHandle {
-        let id: number | null = null
-        let closed = false
-        let everOpened = false
-        let unlisten: (() => void) | null = null
-
-        const open = async () => {
-            if (closed) return
-            opts.onState(everOpened ? 'reconnecting' : 'connecting')
-            const frames = new Channel<unknown>()
-            frames.onmessage = (frame) => opts.onFrame(frame)
-            try {
-                const res = await invoke<{ id: number }>('topic_open', { agentId: t.agentId, channelId: t.channelId, topicId: t.topicId, frames })
-                if (closed) {
-                    void invoke('topic_close', { id: res.id })
-                    return
-                }
-                id = res.id
-                const reopened = everOpened
-                everOpened = true
-                opts.onState('open')
-                opts.onOpen(reopened)
-            } catch {
-                id = null
-                opts.onState('offline')
-            }
-        }
-
-        void open()
-        // The engine restarting drops its topics; open again once it is ready.
-        void listen<DesktopState>('desktop://state', (e) => {
-            if (e.payload.state === 'ready' && everOpened && !closed) {
-                id = null
-                void open()
-            }
-        }).then((un) => (closed ? un() : (unlisten = un)))
-
-        return {
-            get isOpen() {
-                return id !== null
-            },
-            send(frame) {
-                if (id === null) return false
-                void invoke('topic_send', { id, frame })
-                return true
-            },
-            retryNow() {
-                if (id === null) void open()
-            },
-            close() {
-                closed = true
-                unlisten?.()
-                if (id !== null) void invoke('topic_close', { id })
-                id = null
-            },
-        }
+        return openStream(
+            opts,
+            (frames) => invoke<{ id: number }>('topic_open', { agentId: t.agentId, channelId: t.channelId, topicId: t.topicId, frames }),
+            (id) => void invoke('topic_close', { id }),
+            (id, frame) => void invoke('topic_send', { id, frame }),
+        )
     },
     openInbox(opts: InboxOptions): InboxHandle {
-        let id: number | null = null
-        let closed = false
-        let everOpened = false
-        let unlisten: (() => void) | null = null
-
-        const open = async () => {
-            if (closed) return
-            opts.onState(everOpened ? 'reconnecting' : 'connecting')
-            const frames = new Channel<unknown>()
-            frames.onmessage = (frame) => opts.onFrame(frame)
-            try {
-                const res = await invoke<{ id: number }>('inbox_open', { frames })
-                if (closed) {
-                    void invoke('inbox_close', { id: res.id })
-                    return
-                }
-                id = res.id
-                const reopened = everOpened
-                everOpened = true
-                opts.onState('open')
-                opts.onOpen(reopened)
-            } catch {
-                id = null
-                opts.onState('offline')
-            }
-        }
-
-        void open()
-        // The engine restarting drops its streams; open again once it is ready.
-        void listen<DesktopState>('desktop://state', (e) => {
-            if (e.payload.state === 'ready' && everOpened && !closed) {
-                id = null
-                void open()
-            }
-        }).then((un) => (closed ? un() : (unlisten = un)))
-
+        const stream = openStream(
+            opts,
+            (frames) => invoke<{ id: number }>('inbox_open', { frames }),
+            (id) => void invoke('inbox_close', { id }),
+        )
         return {
             get isOpen() {
-                return id !== null
+                return stream.isOpen
             },
-            retryNow() {
-                if (id === null) void open()
-            },
-            close() {
-                closed = true
-                unlisten?.()
-                if (id !== null) void invoke('inbox_close', { id })
-                id = null
-            },
+            retryNow: () => stream.retryNow(),
+            close: () => stream.close(),
         }
     },
     async notify({ title, body, href }) {

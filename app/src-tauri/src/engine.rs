@@ -23,7 +23,6 @@ use vizier_core::{
 use vizier_http::embedded::Dispatcher;
 
 use crate::{
-    browser::addon::{self, WebBrowserKind},
     settings::{DesktopSettings, WebAccess},
     web_access::{self, WebAccessHandle, WebAccessStatus},
 };
@@ -226,8 +225,6 @@ impl Engine {
         let runtime = match VizierRuntime::start(RuntimeOptions {
             config,
             apps: true,
-            // The browser is this app's, so only here is it listed as an addon.
-            addons: vec![Arc::new(WebBrowserKind)],
             // Cleanup is set from Settings here, not from a config file.
             cleanup_source: vizier_core::cleanup::CleanupSource::Stored,
             ..Default::default()
@@ -431,7 +428,7 @@ impl Engine {
         }
         let storage = self.inner.running.lock().await.runtime.as_ref()?.deps().storage.clone();
         let integrations = storage.list_integrations().await.ok()?;
-        Some(integrations.into_iter().filter(|i| i.kind == addon::ID).flat_map(|i| i.agents).collect())
+        Some(integrations.into_iter().filter(|i| i.kind == vizier_core::integrations::kinds::web_browser::ID).flat_map(|i| i.agents).collect())
     }
 
     /// The running engine's storage, for tests that need to set up an older workspace's state.

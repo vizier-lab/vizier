@@ -31,6 +31,7 @@ pub const MAX_AUDIO_FRAME_BASE64: usize = CHUNK_BASE64 + CHUNK_BASE64 / 2;
 
 /// The FR-006 state word, one for one, so the client never invents a state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum SessionState {
     Off,
@@ -69,6 +70,7 @@ impl SessionState {
 /// Why a session ended, or why a frame reports a failure. One list, used for `state.reason` and
 /// for `error.kind`, so the client has one vocabulary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum EndReason {
     PressedAgain,
@@ -129,6 +131,7 @@ impl EndReason {
 /// A handful per turn, which the 1024-event ring never notices, and it is how a second tab on the
 /// conversation is told a session is active without a per-socket replay log.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum LiveVoiceControl {
     /// The FR-006 state word. `waiting` is what carries FR-042: it is sent as soon as the turn is
@@ -171,6 +174,7 @@ impl LiveVoiceControl {
 
 /// A `live_voice_speech` frame: one segment of the reply, written to the owning socket only.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct LiveVoiceSpeech {
     /// Always [`SpeechKind::Speech`]. The discriminator is what makes this type unable to pass for
     /// a control frame.
@@ -187,6 +191,7 @@ pub struct LiveVoiceSpeech {
 
 /// The one value `LiveVoiceSpeech::kind` may take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum SpeechKind {
     #[default]

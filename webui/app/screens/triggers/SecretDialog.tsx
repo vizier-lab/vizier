@@ -6,7 +6,7 @@ import { transport } from '../../api/transport'
  * path alone is true: the host is the one web access answers on.
  */
 export function webhookAddress(path: string): string {
-    return transport.authMode === 'desktop' ? path : `${window.location.origin}${path}`
+    return transport.authMode === 'desktop' ? path : `${transport.origin}${path}`
 }
 
 /** A new webhook secret, shown once. */

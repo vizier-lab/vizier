@@ -28,6 +28,9 @@ import { detailsPath } from '../lib/agentDetails'
 import { useSession } from '../stores/session'
 import { useOmnisearch } from '../stores/omnisearch'
 import { transport } from '../api/transport'
+import { routeRecorder } from '../stores/accounts'
+
+const rememberRoute = routeRecorder((route) => transport.desktop?.accounts.rememberRoute(route))
 import { Omnisearch } from '../screens/search/Omnisearch'
 import { pageHits } from '../screens/search/pages'
 import { useRecordRecent } from '../screens/search/useRecordRecent'
@@ -132,6 +135,10 @@ function Shell() {
     }, [resetNotifications])
     // A reply to the conversation on screen is read on arrival, not toasted.
     useEffect(() => setViewing(pathname), [pathname, setViewing])
+    // The desktop app reopens each account where it was left.
+    useEffect(() => {
+        if (transport.authMode !== 'http') rememberRoute(pathname + location.search)
+    }, [pathname])
     // Choosing a page closes the drawer and the agent switcher.
     useEffect(() => {
         setNavOpen(false)
@@ -178,7 +185,7 @@ function Shell() {
     // Leaving a page by any other way shuts it too.
     useEffect(() => setSearchOpen(false), [pathname, setSearchOpen])
     // A page opened by any route is one of the person's recent places.
-    const visited = pageHits([], { can, desktop: transport.authMode === 'desktop' }, agents.filter((a) => a.agent_id === routeAgent)).find((p) => p.href === pathname)
+    const visited = pageHits([], { can, desktop: transport.authMode !== 'http' }, agents.filter((a) => a.agent_id === routeAgent)).find((p) => p.href === pathname)
     useRecordRecent(visited ? { href: visited.href, title: visited.title, kind: 'page', agentId: visited.agentId, place: visited.place } : null)
 
     // Which screen is showing, rather than which URL: a screen keeps its

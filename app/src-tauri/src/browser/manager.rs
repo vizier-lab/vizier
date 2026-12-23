@@ -15,7 +15,13 @@ use super::{
     Browser, Hold, Key, Registry, Tab, downloads, guard, input, live::Watchers, page, sound,
     tools::{self, Blob, Done, Fail, Go, PageState, TabsAction, WaitFor},
 };
-use crate::{desktop::safe_filename, engine::Engine};
+use crate::{
+    accounts::AccountKind,
+    backend::BrowserAgents,
+    desktop::safe_filename,
+    engine::Engine,
+    sessions::Sessions,
+};
 
 const HOUSEKEEPING: Duration = Duration::from_secs(30);
 /// Profiles of deleted agents are looked for every this many housekeeping rounds.
@@ -28,6 +34,8 @@ const SAME_DOCUMENT: Duration = Duration::from_millis(1500);
 pub struct BrowserManager {
     pub(super) app: AppHandle,
     engine: Engine,
+    /// The active account: its backend names the profiles and says which agents have a browser.
+    sessions: Arc<Sessions>,
     registry: Mutex<Registry>,
     /// One tool call at a time per conversation.
     turns: Mutex<HashMap<Key, Arc<tokio::sync::Mutex<()>>>>,
@@ -38,10 +46,11 @@ pub struct BrowserManager {
 }
 
 impl BrowserManager {
-    pub fn new(app: AppHandle, engine: Engine) -> Arc<Self> {
+    pub fn new(app: AppHandle, engine: Engine, sessions: Arc<Sessions>) -> Arc<Self> {
         Arc::new(Self {
             app,
             engine,
+            sessions,
             registry: Default::default(),
             turns: Default::default(),
             watchers: Default::default(),
@@ -54,7 +63,14 @@ impl BrowserManager {
         self.registry.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Scratch space for the active account's browsers: the workspace's for This computer; the
+    /// app's cache for a server, whose files never touch the workspace.
     fn runtime_dir(&self) -> PathBuf {
+        if self.sessions.active_kind() == Some(AccountKind::Server)
+            && let Ok(cache) = self.app.path().app_cache_dir()
+        {
+            return cache.join("server-runtime");
+        }
         self.engine.settings().workspace.join(".runtime")
     }
 
@@ -79,16 +95,14 @@ impl BrowserManager {
         dirs::home_dir().map(|home| home.join("Library/WebKit").join(identifier).join("WebsiteDataStore"))
     }
 
-    /// A short stable name for this workspace, so two workspaces' agents never share sign-ins.
-    fn workspace_key(&self) -> String {
-        let workspace = &self.engine.settings().workspace;
-        let canonical = std::fs::canonicalize(workspace).unwrap_or_else(|_| workspace.clone());
-        let digest = ring::digest::digest(&ring::digest::SHA256, canonical.to_string_lossy().as_bytes());
-        digest.as_ref()[..6].iter().map(|b| format!("{b:02x}")).collect()
+    /// A short stable name for the active account (a workspace, or a person on a server), so
+    /// two accounts' agents never share sign-ins.
+    fn account_key(&self) -> String {
+        self.sessions.backend().browser_profile_key()
     }
 
     fn profile_dir(&self, agent_id: &str) -> PathBuf {
-        self.profiles_dir().join(profile_name(&self.workspace_key(), agent_id))
+        self.profiles_dir().join(profile_name(&self.account_key(), agent_id))
     }
 
     pub(super) fn downloads_dir(&self, key: &Key) -> PathBuf {
@@ -98,7 +112,10 @@ impl BrowserManager {
     /// Close idle browsers, and drop what is kept for agents that no longer exist.
     pub fn start_housekeeping(self: &Arc<Self>) {
         // Downloads nobody collected before the app closed.
-        let _ = std::fs::remove_dir_all(self.runtime_dir().join("browser-downloads"));
+        let _ = std::fs::remove_dir_all(self.engine.settings().workspace.join(".runtime/browser-downloads"));
+        if let Ok(cache) = self.app.path().app_cache_dir() {
+            let _ = std::fs::remove_dir_all(cache.join("server-runtime"));
+        }
         let manager = self.clone();
         tauri::async_runtime::spawn(async move {
             let mut round = 0u32;
@@ -117,14 +134,18 @@ impl BrowserManager {
         });
     }
 
+    /// Removes the profiles of the active account's agents that are gone or lost the browser.
+    /// Runs only for an account that answered: an unreachable server's profiles are kept.
     async fn sweep_profiles(&self) {
-        let Some(agents) = self.engine.agent_ids().await else { return };
-        let workspace = self.engine.settings().workspace;
-        let webkit_stores = self.webkit_stores();
-        crate::old_signins::remove(&workspace, &agents, webkit_stores.as_deref());
-        // The addon can be removed from web access or by the agent itself, where no window
-        // forgets its sign-ins.
-        let Some(with_browser) = self.engine.browser_agent_ids().await else { return };
+        let backend = self.sessions.backend();
+        let Some(BrowserAgents { all: agents, with_browser }) = backend.browser_agents().await else { return };
+        if self.sessions.active_kind() == Some(AccountKind::Local) {
+            let workspace = self.engine.settings().workspace;
+            let webkit_stores = self.webkit_stores();
+            crate::old_signins::remove(&workspace, &agents, webkit_stores.as_deref());
+        }
+        // The addon can be removed from web access, by the agent itself or on the server, where
+        // no window forgets its sign-ins.
         for agent in agents.iter().filter(|id| !with_browser.contains(id)) {
             if self.profile_dir(agent).exists()
                 && let Err(e) = self.forget_signins(agent).await
@@ -133,7 +154,7 @@ impl BrowserManager {
             }
         }
         let kept: Vec<String> = agents.iter().map(|id| safe_filename(id)).collect();
-        let workspace = self.workspace_key();
+        let workspace = backend.browser_profile_key();
         let Ok(entries) = std::fs::read_dir(self.profiles_dir()) else { return };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();

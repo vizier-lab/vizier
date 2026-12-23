@@ -448,7 +448,7 @@ export function ShareDialog({ open, onClose, agentId, topicId, title, agentName,
                         people: chosen === 'specific' ? people.map((p) => p.user_id) : undefined,
                     },
                     result,
-                    window.location.origin
+                    transport.origin
                 )
                 setCreated(out.link)
                 setAdded((rows) => [
@@ -485,7 +485,7 @@ export function ShareDialog({ open, onClose, agentId, topicId, title, agentName,
         )
     }
 
-    const copyLink = (shareId: string) => copyText(`${window.location.origin}${sharePath(shareId)}`)
+    const copyLink = (shareId: string) => copyText(`${transport.origin}${sharePath(shareId)}`)
 
     const revoke = async (shareId: string) => {
         setRevoking(shareId)

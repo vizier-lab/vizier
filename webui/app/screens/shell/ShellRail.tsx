@@ -22,6 +22,8 @@ import { pendingAgents } from '../../lib/pendingAgents'
 import { useRail } from '../../stores/rail'
 import { newAgentOpen, withNewAgent } from '../agents/NewAgent'
 import { PAGE_PATH, navPageOf, pageOf, type ShellView } from './pages'
+import { useMenuAccounts } from '../accounts/menuAccounts'
+import { activeAccount, useAccounts } from '../../stores/accounts'
 
 /** The narrow strip: Home, a section of agent tiles, a section of app tiles, and at the foot the
  * theme, settings and the person. */
@@ -210,10 +212,9 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                     onSelect: (id, p: RailAgentPage) => navigate(`/${id}${PAGE_PATH[p]}`),
                 }}
                 user={
-                    <UserMenu
+                    <RailUserMenu
                         name={user?.username ?? ''}
                         role={user?.role_name}
-                        collapsed
                         // The desktop owner is signed in by opening the app: there is nothing to sign out of.
                         onSignOut={
                             transport.authMode === 'desktop'
@@ -222,12 +223,28 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                                       signOut()
                                       resetNotifications()
                                       useRail.getState().reset()
-                                      navigate('/login')
+                                      if (transport.authMode === 'http') navigate('/login')
                                   }
                         }
                     />
                 }
             />
         </>
+    )
+}
+
+/** The rail's avatar; in the desktop app it also switches accounts. */
+function RailUserMenu({ name, role, onSignOut }: { name: string; role?: string; onSignOut?: () => void }) {
+    const menu = useMenuAccounts()
+    const active = useAccounts((s) => activeAccount(s))
+    return (
+        <UserMenu
+            name={name}
+            role={role}
+            collapsed
+            accounts={menu ?? undefined}
+            onSignOut={onSignOut}
+            signOutLabel={active?.kind === 'server' ? `Sign out of ${active.label}` : undefined}
+        />
     )
 }

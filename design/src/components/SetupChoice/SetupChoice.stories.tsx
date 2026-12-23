@@ -22,3 +22,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+/** The desktop app's first run: where Vizier runs, each a place with its mark. */
+export const WhereVizierRuns: Story = {
+  args: {
+    label: "Where should your agents run?",
+    options: [
+      { key: "local", icon: "monitor", title: "On this computer", description: "Vizier runs inside this app. Your agents, memory and files stay on this machine." },
+      { key: "server", icon: "server", title: "On a server", description: "Sign in to a Vizier that you, your team or your household already runs." },
+    ],
+  },
+};

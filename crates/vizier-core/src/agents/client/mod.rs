@@ -203,7 +203,8 @@ impl ClientConnections {
 }
 
 /// One call as the protocol's `client_tool_call` frame carries it.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ClientCallFrame {
     pub call_id: String,
     pub name: String,
@@ -215,9 +216,17 @@ pub struct ClientCallFrame {
 impl ClientCallFrame {
     /// The frame, with `answer` saying whether the receiving socket is the one to answer.
     pub fn wire(&self, answer: bool) -> serde_json::Value {
-        let mut call = serde_json::to_value(self).unwrap_or_default();
-        call["answer"] = serde_json::json!(answer);
-        serde_json::json!({ "client_tool_call": call })
+        self.frame(answer, false)
+    }
+
+    /// [`ClientCallFrame::wire`] for a call that waited for a client to connect.
+    pub fn frame(&self, answer: bool, deferred: bool) -> serde_json::Value {
+        crate::transport::frames::ServerFrame::ClientToolCall(crate::transport::frames::ClientToolCall {
+            call: self.clone(),
+            answer,
+            deferred,
+        })
+        .to_value()
     }
 }
 
@@ -400,22 +409,19 @@ impl ClientTools {
 
     /// The `client_tools_resolved` frame.
     pub fn resolved_frame(&self) -> serde_json::Value {
-        let tools: Vec<serde_json::Value> = self
+        use crate::transport::frames::{ResolvedClientTool, ServerFrame};
+        let tools = self
             .entries
             .iter()
-            .map(|entry| {
-                serde_json::json!({
-                    "category": entry.declaration.category(),
-                    "tool": entry.declaration.name,
-                    "category_name": entry.category_name,
-                    "name": entry.name,
-                    "ends_turn": entry.declaration.ends_turn,
-                })
+            .map(|entry| ResolvedClientTool {
+                category: entry.declaration.category().to_string(),
+                tool: entry.declaration.name.clone(),
+                category_name: entry.category_name.clone(),
+                name: entry.name.clone(),
+                ends_turn: entry.declaration.ends_turn,
             })
             .collect();
-        serde_json::json!({
-            "client_tools_resolved": { "protocol": PROTOCOL_VERSION, "tools": tools }
-        })
+        ServerFrame::ClientToolsResolved { protocol: PROTOCOL_VERSION, tools }.to_value()
     }
 
     /// Tell the declaring connection the final names, before the model runs.
@@ -704,9 +710,7 @@ async fn deliver_claimed(
         tool,
         arguments,
     };
-    let mut frame = call.wire(true);
-    frame["client_tool_call"]["deferred"] = serde_json::json!(true);
-    connection.send(frame);
+    connection.send(call.frame(true, true));
 
     let outcome = match tokio::time::timeout(DEFERRED_ANSWER_LIMIT, answer).await {
         Ok(Ok(ClientAnswer::Ok { result, files })) => {

@@ -85,7 +85,7 @@ function Panel({ agentId, mobile, close, onImport }: { agentId?: string; mobile:
     )
     const pages = useMemo(() => {
         if (!words.length && filter !== 'pages') return []
-        const desktop = transport.authMode === 'desktop'
+        const desktop = transport.authMode !== 'http'
         return pageHits(words, { can, desktop }, scoped ? agents.filter((a) => a.agent_id === agentId) : agents)
     }, [words, filter, can, scoped, agents, agentId])
     const commands = useMemo(

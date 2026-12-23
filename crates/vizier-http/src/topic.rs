@@ -18,7 +18,10 @@ use vizier_core::{
     service::ServiceError,
     storage::agent::AgentStorage,
     storage::user::UserStorage,
-    transport::{SessionEvent, SessionFrame, VizierTransport},
+    transport::{
+        SessionEvent, SessionFrame, VizierTransport,
+        frames::{ClientToolCall, LiveVoiceFrame, ServerFrame, TopicFrame},
+    },
 };
 
 use crate::{
@@ -182,29 +185,7 @@ async fn next_app_event(
 
 /// An app event as the socket writes it.
 fn app_frame(event: AppEvent) -> serde_json::Value {
-    match event {
-        AppEvent::DataChanged { app_id, tables } => {
-            serde_json::json!({ "app_data_changed": { "app_id": app_id, "tables": tables } })
-        }
-        AppEvent::VersionSaved { app_id, version } => {
-            serde_json::json!({ "app_version_saved": { "app_id": app_id, "version": version } })
-        }
-        AppEvent::DriverChanged { app_id, driver } => {
-            serde_json::json!({ "app_driver_changed": { "app_id": app_id, "driver": driver } })
-        }
-        AppEvent::BadgeChanged { app_id, badge } => {
-            serde_json::json!({ "app_badge": { "app_id": app_id, "badge": badge } })
-        }
-        AppEvent::LockChanged { app_id, locked } => {
-            serde_json::json!({ "app_lock": { "app_id": app_id, "locked": locked } })
-        }
-        AppEvent::DetailsChanged { app_id } => {
-            serde_json::json!({ "app_changed": { "app_id": app_id } })
-        }
-        AppEvent::Removed { app_id } => {
-            serde_json::json!({ "app_removed": { "app_id": app_id } })
-        }
-    }
+    ServerFrame::from(event).to_value()
 }
 
 impl TopicConnection {
@@ -727,7 +708,7 @@ impl TopicConnection {
     /// Control frames go to this socket straight away (they are also on the broadcast, which is
     /// how the other tabs learn about the session).
     fn send_live_voice(&self, control: vizier_core::live_voice::LiveVoiceControl) {
-        let json = serde_json::json!({ "live_voice": control });
+        let json = ServerFrame::LiveVoice(LiveVoiceFrame::Control(control)).to_value();
         if let Err(e) = self.out.try_send(json) {
             tracing::debug!("live voice control frame not queued: {e}");
         }
@@ -846,9 +827,7 @@ impl TopicConnection {
                         } else if let Ok(reaction_msg) = serde_json::from_value::<WebSocketReactionMessage>(frame.clone().unwrap_or_default()) {
                             let payload = reaction_msg.reaction;
                             if let Err(message) = webui_reaction(&self.storage, &self.transport, &self.session, &payload).await {
-                                let frame = serde_json::json!({
-                                    "reaction_error": { "message_uid": payload.message_uid, "message": message }
-                                });
+                                let frame = ServerFrame::ReactionError { message_uid: payload.message_uid.clone(), message }.to_value();
                                 send_frame(frame).await;
                             }
                         } else if let Ok(request) = serde_json::from_value::<VizierRequest>(frame.clone().unwrap_or_default()) {
@@ -1153,106 +1132,53 @@ impl TopicOutbound {
             event = self.events.recv(), if events_open => {
                 match event {
                     Ok(ev) if ev.session == self.session => {
-                        let json = match ev.frame {
-                            SessionFrame::Response(response) => serde_json::to_value(&response).ok(),
-                            SessionFrame::DetachedScript(script) => {
-                                Some(serde_json::json!({ "detached_script": script }))
+                        let frame = match ev.frame {
+                            SessionFrame::Response(response) => Some(TopicFrame::Response(Box::new(response))),
+                            SessionFrame::DetachedScript(script) => Some(ServerFrame::DetachedScript(script).into()),
+                            SessionFrame::Subagent(worker) => Some(ServerFrame::Subagent(worker).into()),
+                            SessionFrame::Reactions { history_uid, reactions } => {
+                                Some(ServerFrame::Reactions { message_uid: history_uid, reactions }.into())
                             }
-                            SessionFrame::Subagent(worker) => {
-                                Some(serde_json::json!({ "subagent": worker }))
-                            }
-                            SessionFrame::Reactions { history_uid, reactions } => Some(
-                                serde_json::json!({
-                                    "reactions": { "message_uid": history_uid, "reactions": reactions }
-                                })
-                            ),
                             // The declaring socket already has the call itself, sent directly.
                             SessionFrame::ClientToolCall { connection_id, call } => (connection_id
                                 != self.connection.id)
-                                .then(|| call.wire(false)),
-                            SessionFrame::ClientCallOutcome { call_id, outcome } => Some(
-                                serde_json::json!({
-                                    "client_tool_outcome": { "call_id": call_id, "outcome": outcome }
-                                })
-                            ),
+                                .then(|| ServerFrame::ClientToolCall(ClientToolCall { call, answer: false, deferred: false }).into()),
+                            SessionFrame::ClientCallOutcome { call_id, outcome } => {
+                                Some(ServerFrame::ClientToolOutcome { call_id, outcome }.into())
+                            }
                             SessionFrame::ClientCallDeferred { call_id } => {
                                 spawn_delivery(&self.storage, &self.transport, &self.session, &self.connection, Some(vec![call_id]));
                                 None
                             }
-                            SessionFrame::HistoryEntry(entry) => {
-                                Some(serde_json::json!({ "history_entry": entry }))
+                            SessionFrame::HistoryEntry(entry) => Some(ServerFrame::HistoryEntry(entry).into()),
+                            SessionFrame::File(file) => Some(ServerFrame::SessionFile { file }.into()),
+                            SessionFrame::Title { title } => Some(ServerFrame::SessionTitle { title }.into()),
+                            SessionFrame::ClientCallState { call_id, state } => {
+                                Some(ServerFrame::ClientCallState { call_id, state }.into())
                             }
-                            SessionFrame::File(file) => {
-                                Some(serde_json::json!({ "session_file": { "file": file } }))
-                            }
-                            SessionFrame::Title { title } => {
-                                Some(serde_json::json!({ "session_title": { "title": title } }))
-                            }
-                            SessionFrame::ClientCallState { call_id, state } => Some(
-                                serde_json::json!({
-                                    "client_call_state": { "call_id": call_id, "state": state }
-                                })
-                            ),
                             SessionFrame::QuestionSet { set_id, state, answers, answerer } => {
-                                Some(serde_json::json!({
-                                    "question_set": {
-                                        "set_id": set_id,
-                                        "state": state,
-                                        "answers": answers,
-                                        "answerer": answerer,
-                                    }
-                                }))
+                                Some(ServerFrame::QuestionSet { set_id, state, answers, answerer }.into())
                             }
                             // The dialog carries the ask and never a value.
-                            SessionFrame::SensitiveAsk(ask) => Some(serde_json::json!({
-                                "sensitive_ask": {
-                                    "ask_id": ask.ask_id,
-                                    "label": ask.label,
-                                    "purpose": ask.purpose,
-                                    // What a person may submit: the redactor's own bounds, so the
-                                    // dialog can warn before submission, not after.
-                                    "protected": true,
-                                    "min_bytes": vizier_core::questions::limits::MIN_SENSITIVE_VALUE_BYTES,
-                                    "max_bytes": vizier_core::questions::limits::MAX_SENSITIVE_VALUE_BYTES,
-                                    "expires_at": ask.requested_at
-                                        + chrono::Duration::from_std(
-                                            vizier_core::questions::limits::ASK_WAIT
-                                        ).unwrap_or_default(),
-                                }
-                            })),
+                            SessionFrame::SensitiveAsk(ask) => Some(ServerFrame::SensitiveAsk((&ask).into()).into()),
                             SessionFrame::SensitiveAskClosed { ask_id, outcome } => {
-                                Some(serde_json::json!({
-                                    "sensitive_ask_closed": { "ask_id": ask_id, "outcome": outcome }
-                                }))
+                                Some(ServerFrame::SensitiveAskClosed { ask_id, outcome }.into())
                             }
                             // Live voice **control** only (`specs/055-live-voice`, contract
                             // §Delivery path): `state`, `transcript`, `error`, `stall`. Audio is
                             // never here — `live_voice_speech` is written per connection by the
                             // session, and the payload type makes sending it here a compile error.
-                            // The same serialiser serves both lanes, so their field names cannot
-                            // drift (`analysis.md` M15).
-                            SessionFrame::LiveVoice(control) => serde_json::to_value(&control)
-                                .ok()
-                                .map(|control| serde_json::json!({ "live_voice": control })),
+                            SessionFrame::LiveVoice(control) => {
+                                Some(ServerFrame::LiveVoice(LiveVoiceFrame::Control(control)).into())
+                            }
                             SessionFrame::UiPageVerified { page_id, version, verification } => {
-                                Some(serde_json::json!({
-                                    "ui_page_verified": {
-                                        "page_id": page_id,
-                                        "version": version,
-                                        "verification": verification,
-                                    }
-                                }))
+                                Some(ServerFrame::UiPageVerified { page_id, version, verification }.into())
                             }
                             SessionFrame::UiPageState { page_id, state, state_seq } => {
-                                Some(serde_json::json!({
-                                    "ui_page_state": {
-                                        "page_id": page_id,
-                                        "state": state,
-                                        "state_seq": state_seq,
-                                    }
-                                }))
+                                Some(ServerFrame::UiPageState { page_id, state, state_seq }.into())
                             }
                         };
+                        let json = frame.map(|frame| frame.to_value());
                         if let Some(json) = json
                             && self.out.send_async(json).await.is_err() { return; }
                     }

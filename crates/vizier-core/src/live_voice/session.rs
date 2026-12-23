@@ -469,7 +469,8 @@ impl LiveVoiceSession {
     /// closed connection ends the session.
     fn send_speech(&self, frame: LiveVoiceSpeech) -> bool {
         let lane = self.lane.lock().clone();
-        let json = serde_json::json!({ crate::live_voice::FRAME_KEY: frame });
+        use crate::transport::frames::{LiveVoiceFrame, ServerFrame};
+        let json = ServerFrame::LiveVoice(LiveVoiceFrame::Speech(frame)).to_value();
         let sent = lane.send(json);
         if sent {
             // `segment_sent` — the sixth path, and the one `publish()` would have missed.
