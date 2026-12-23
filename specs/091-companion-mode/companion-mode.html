@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup · Computer companion</title>
+<link rel="stylesheet" href="../design/node_modules/@fontsource-variable/schibsted-grotesk/index.css">
+<link rel="stylesheet" href="../design/node_modules/@fontsource-variable/jetbrains-mono/index.css">
+<style>
+:root{--ground:#fff;--shell:#f1f1f3;--panel:#fff;--surface:#f4f4f5;--raised:#e9e9ec;--border:#e4e4e7;--strong:#d4d4d8;--faint:#6e6e78;--muted:#5b5b66;--soft:#3f3f46;--text:#111114;--ink:#111114;--live:#059669;--live-text:#046c4e;--amber:#a86a12;--failed-text:#b4321c;
+--lift:0 1px 3px rgb(0 0 0/.08),0 8px 24px -6px rgb(0 0 0/.16);--pop:0 12px 32px -8px rgb(0 0 0/.35);color-scheme:light}
+:root[data-theme=dark]{--ground:#0b0b0c;--shell:#070708;--panel:#0b0b0c;--surface:#151518;--raised:#1c1c20;--border:#242428;--strong:#303036;--faint:#8b8b96;--muted:#a0a0aa;--soft:#d6d6dc;--text:#ededef;--ink:#f2f2f5;--live:#10b981;--live-text:#10b981;--amber:#e2b04a;--failed-text:#f0a394;
+--lift:0 10px 28px -4px rgb(0 0 0/.7);--pop:0 12px 32px -8px rgb(0 0 0/.55);color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--panel);color:var(--text);font:13px/1.5 'Schibsted Grotesk Variable',ui-sans-serif,system-ui,sans-serif;padding:32px 24px 64px}
+main{max-width:1120px;margin:0 auto}
+h1{font-size:20px;font-weight:600}
+h2{font-size:15px;font-weight:600;margin:48px 0 4px}
+p.lead{color:var(--muted);max-width:70ch;margin-top:4px}
+::selection{background:#047857;color:#fff}
+:focus-visible{outline:2px solid var(--soft);outline-offset:2px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 12px;align-items:center}
+.seg{display:flex;background:var(--surface);border-radius:8px;padding:2px;flex-wrap:wrap}
+.seg button{padding:4px 10px;border-radius:6px;color:var(--muted);transition:background .12s,color .12s}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed=true]{background:var(--raised);color:var(--text);font-weight:500}
+.note{color:var(--faint);font-size:12.5px;margin-top:10px;max-width:90ch}
+.note b{color:var(--soft);font-weight:500}
+
+/* the person's desktop: not Vizier UI, kept deliberately plain */
+.stage{position:relative;height:620px;border-radius:12px;overflow:hidden;border:1px solid var(--strong);background:linear-gradient(160deg,#4d6072,#27313c)}
+.win{position:absolute;left:9%;top:30%;width:74%;height:62%;background:#fbfbfb;color:#222;border-radius:8px;box-shadow:0 20px 50px -12px rgb(0 0 0/.5);font-size:12px;overflow:hidden;transition:outline-color .18s;outline:2px solid transparent;outline-offset:3px}
+/**/.win.shared{outline-color:var(--live)}
+.win header{display:flex;justify-content:space-between;padding:6px 12px;border-bottom:1px solid #ddd;color:#555}
+.ribbon{display:flex;gap:18px;padding:6px 12px;border-bottom:1px solid #ddd;color:#333}
+table{border-collapse:collapse;width:100%}
+td,th{border:1px solid #e1e1e1;padding:4px 10px;text-align:right;font-weight:400;height:25px}
+th{background:#f1f1f1;color:#666;text-align:center}
+th+td{text-align:left}
+td,th{white-space:nowrap}
+.taskbar{position:absolute;left:0;right:0;bottom:0;height:42px;background:rgb(20 24 30/.92);color:#dfe3e8;display:flex;align-items:center;justify-content:center;gap:10px;font-size:11px}
+.app{width:28px;height:28px;border-radius:5px;background:rgb(255 255 255/.12)}
+.tray{position:absolute;right:12px;display:flex;gap:10px;align-items:center}
+.tray .sig{color:#fff}
+
+/* companion: the composer's box, type and controls (design/src/components/Composer) */
+.sig{width:18px;height:18px;flex:none;display:grid;grid-template-columns:repeat(5,1fr);gap:1px}
+.sig i{border-radius:50%;background:currentColor;opacity:.18}
+.sig i.on{opacity:1}
+.tray .sig{color:#fff}
+.island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:540px;max-width:calc(100% - 16px);z-index:5;display:flex;flex-direction:column;gap:10px;padding:14px 14px 12px;border-radius:12px;border:1px solid var(--border);background:color-mix(in srgb,var(--panel) 95%,white);box-shadow:var(--lift);color:var(--text)}
+.island.focus{border-color:var(--live)}
+.island{transition:left .28s cubic-bezier(.16,1,.3,1)}
+.island.mini{width:440px;flex-direction:row;align-items:center;gap:8px;padding:8px 8px 8px 14px}
+.island.mini .grow{margin:0 2px}
+.island.mini .round{width:28px;height:28px;margin:0 4px}
+.line{display:flex;align-items:center;gap:10px;min-height:28px}
+.grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.faint{color:var(--faint)}.muted{color:var(--muted)}
+.field{font-size:14px;line-height:24px;min-height:24px}
+.caret{display:inline-block;width:1px;height:16px;background:var(--live);vertical-align:-3px;animation:blink 1s step-end infinite}
+@keyframes blink{50%{opacity:0}}
+.tools{display:flex;align-items:center;gap:4px}
+.ib{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;flex:none;color:var(--muted)}
+.ib:hover{background:var(--raised);color:var(--text)}
+.ib.on{color:var(--live)}
+svg.i{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.round{width:34px;height:34px;border-radius:999px;background:var(--ink);color:var(--ground);display:grid;place-items:center;flex:none}
+.round svg.i{width:16px;height:16px}
+.round b{width:10px;height:10px;border-radius:4px;background:var(--ground)}
+.ring{width:14px;height:14px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:3;stroke:var(--strong)}
+.ring circle+circle{stroke:var(--muted);stroke-dasharray:14 38}
+.where{font:10.5px 'JetBrains Mono Variable',ui-monospace,monospace;color:var(--faint);margin-right:8px;white-space:nowrap}
+.att{display:inline-flex;align-items:center;gap:6px;height:23px;padding:0 6px;border-radius:6px;background:var(--raised);font-size:12.5px;font-weight:500}
+.att small{font:10.5px 'JetBrains Mono Variable',ui-monospace,monospace;color:var(--faint)}
+.att svg.i{width:13px;height:13px;color:var(--muted)}
+.att .ib{width:16px;height:16px;border-radius:4px}
+.att .ib svg.i{width:12px;height:12px}
+.convo{font-size:12.5px;color:var(--faint);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600}
+.prose{font-size:15px;line-height:24px}
+.btn{height:28px;padding:0 10px;border-radius:6px;border:1px solid var(--strong);font-weight:500;display:inline-flex;align-items:center;gap:6px;flex:none;align-self:flex-start}
+.btn:hover{background:var(--raised)}
+.btn.ink{background:var(--ink);border-color:var(--ink);color:var(--ground);font-weight:600;height:34px;border-radius:8px;padding:0 14px}
+.btn.danger{background:#c8371d;border-color:#c8371d;color:#fff;font-weight:600;height:34px;border-radius:8px;padding:0 14px}
+.btn.tall{height:34px;border-radius:8px;padding:0 14px}
+.btn.ink:disabled{opacity:.4;cursor:default}
+.plain{color:var(--muted);height:34px;padding:0 8px}
+kbd{font:10.5px 'JetBrains Mono Variable',ui-monospace,monospace;color:var(--faint)}
+.ask h4{font-size:15px;font-weight:600}
+.ask p{font-size:12.5px;color:var(--faint)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--live);flex:none}
+.dot.wait{background:var(--amber)}
+.dot.rec{background:#c8371d;animation:blink 1.4s step-end infinite}
+.shine{background:linear-gradient(100deg,var(--muted) 35%,var(--text) 50%,var(--muted) 65%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 2.2s linear infinite}
+@keyframes shine{from{background-position:100% 0}to{background-position:0 0}}
+.wave{display:flex;gap:2px;align-items:center;height:18px;flex:1}
+.wave i{width:2px;background:var(--text);border-radius:2px;animation:w .9s ease-in-out infinite alternate}
+@keyframes w{from{height:3px}to{height:16px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.shine{color:var(--muted);background:none}}
+
+/* marks drawn over the screen */
+.mark{position:absolute;border:2px solid var(--live);border-radius:8px;z-index:3;pointer-events:none}
+.tag{position:absolute;background:#0b0b0c;color:#fff;border-radius:6px;padding:3px 8px;font-size:12px;white-space:nowrap;box-shadow:var(--pop);z-index:4}
+.cursor{position:absolute;z-index:6}
+.cursor svg{width:20px;height:20px;fill:#10b981;stroke:#05251b;stroke-width:1.5}
+
+/* agent picker in the island */
+.pick{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 6px;margin-left:-4px;border-radius:6px;font-size:14px;font-weight:600}
+.pick:hover,.pick[aria-expanded=true]{background:var(--raised)}
+.pick svg.i{color:var(--muted)}
+.menu{position:absolute;top:46px;left:10px;width:240px;padding:4px;border-radius:10px;border:1px solid var(--strong);background:color-mix(in srgb,var(--surface) 80%,transparent);backdrop-filter:blur(16px) saturate(1.4);box-shadow:var(--pop);z-index:7}
+.menu button{display:flex;gap:10px;align-items:center;width:100%;padding:6px 8px;border-radius:6px;font-weight:500;text-align:left}
+.menu button:hover,.menu button[aria-checked=true]{background:var(--raised)}
+.menu p{padding:4px 8px 6px;font-size:12.5px;color:var(--faint)}
+
+/* window picker */
+.wins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.wopt{display:block;text-align:left;padding:6px;border-radius:10px;border:1px solid var(--border);font-size:12.5px;font-weight:500;min-width:0}
+.wopt:hover{background:var(--surface)}
+.wopt[aria-checked=true]{background:var(--raised);border-color:var(--text)}
+.wopt i{display:block;height:64px;border-radius:6px;margin-bottom:6px;background:#fbfbfb;background-image:var(--pic)}
+.wopt span{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.wopt span b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.screen{display:flex;gap:10px;align-items:center;justify-content:flex-start}
+.screen small{color:var(--faint);font-weight:400;font-size:12.5px}
+.stage.all{box-shadow:inset 0 0 0 3px var(--live)}
+.stage.all:after{content:'';position:absolute;inset:0;border:3px solid var(--live);border-radius:12px;pointer-events:none;z-index:8}
+
+/* a conversation in the main window */
+.chat{border:1px solid var(--border);border-radius:16px;background:var(--panel);margin-top:16px;overflow:hidden}
+.chat>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 0 24px}
+.chat>header h3{font-size:17px;font-weight:600}
+.actions{display:flex;gap:8px;padding:4px;border-radius:12px;background:color-mix(in srgb,var(--panel) 95%,white);box-shadow:var(--lift)}
+.actions .ib{position:relative}
+.thread{max-width:640px;margin:0 auto;padding:20px 24px 28px}
+.card{border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-top:10px}
+.card h4{font-size:15px;font-weight:600}
+.card p{color:var(--muted);margin-top:2px}
+.card .acts{display:flex;gap:8px;margin-top:12px}
+.quiet{color:var(--faint);margin-top:10px}
+
+/* the app shell: rail, agent column, page inset */
+.shell{display:flex;background:var(--shell);border:1px solid var(--strong);border-radius:12px;margin-top:12px;min-height:520px}
+.rail{width:56px;flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 0}
+.face{width:36px;height:36px;border-radius:10px;background:var(--surface);display:grid;place-items:center}
+.col{width:220px;flex:none;padding:20px 8px;display:flex;flex-direction:column;gap:2px}
+.agent{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;margin-bottom:12px}
+.agent:hover{background:var(--surface)}
+.agent .t{flex:1;line-height:16px;font-weight:600;font-size:14px}
+.agent .t small{display:block;font-size:12.5px;font-weight:400;color:var(--faint)}
+.nav{display:flex;align-items:center;gap:10px;height:31px;padding:0 10px;border-radius:8px;font-size:14px;color:var(--muted)}
+.nav.cur{background:var(--raised);color:var(--text);font-weight:500}
+.shell .chat{flex:1;min-width:0;margin:12px 12px 12px 0;display:flex;flex-direction:column}
+.shell .thread{width:100%;flex:1}
+.ib.active{color:var(--live);background:var(--raised)}
+.actions{align-items:center}
+
+.actions .btn{align-self:center}
+.banner{display:flex;align-items:center;gap:8px;justify-content:center;color:var(--faint);font-size:12.5px;padding:0 0 12px}
+@media (max-width:760px){.col{display:none}}
+
+/* inside the main app */
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:24px;margin-top:16px}
+.page{border:1px solid var(--border);border-radius:16px;padding:20px 24px;background:var(--panel)}
+.me{margin-left:auto;background:var(--surface);border-radius:10px;padding:10px 14px;font-size:15px;max-width:80%}
+.page .who,.thread .who{margin:20px 0 6px}
+.trail{color:var(--muted);margin:8px 0}
+.say{font-size:15px;line-height:24px}
+.shot{display:inline-flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:6px 12px 6px 6px;margin-top:6px}
+.thumb{width:56px;height:36px;border-radius:5px;background:repeating-linear-gradient(#fbfbfb 0 6px,#ddd 6px 7px)}
+.er{display:flex;align-items:center;gap:12px;min-height:42px}
+.er .n{font-weight:500;width:130px;flex:none}
+.sw{width:30px;height:18px;border-radius:999px;background:var(--ink);position:relative;flex:none}
+.sw:after{content:'';position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--ground)}
+.sec{border-top:1px solid var(--border);padding:16px 0 4px;margin-top:12px}
+.sec h3{font-size:13px;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>Computer companion</h1>
+  <p class="lead">Summon an agent over any window. It looks at what you share, shows you where to click, or does it while you watch. App edition only, on This computer or a server account.</p>
+
+  <div class="bar">
+    <div class="seg" id="state" aria-label="State"></div>
+    <div class="seg" id="theme" aria-label="Theme"></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="win" id="win">
+      <header><span>Budget.xlsx</span><span>— □ ×</span></header>
+      <div class="ribbon"><span>Home</span><span>Insert</span><span>Data</span><span>Review</span><span id="view">View</span></div>
+      <table id="grid"></table>
+    </div>
+    <div id="layer"></div>
+    <div class="taskbar"><span class="app"></span><span class="app"></span><span class="app"></span><span class="app"></span>
+      <span class="tray" id="tray"></span></div>
+  </div>
+  <p class="note">The island is the chat’s message box moved to the top of the screen: the same lifted surface, emerald edge while you write, attachment chip, tool row, and round button that is live voice, Send or Stop. Replies, activity lines and questions look as they do in a conversation. While the agent works it folds to one line with Stop; the chevron opens it to add something. It slides along the top when it would cover what it points at, and the tray shows a green dot for as long as anything is shared.</p>
+
+  <h2>Switching to companion mode</h2>
+  <p class="lead">From another app, press Ctrl + Alt + Space or the tray icon. In a chat, use the button in the header, or accept when the agent asks. Either way you choose the window before anything is seen.</p>
+  <div class="bar"><div class="seg" id="mode" aria-label="Companion mode"></div></div>
+  <div class="shell">
+    <nav class="rail" id="rail" aria-label="Agents"></nav>
+    <div class="col" id="col"></div>
+    <div class="chat">
+      <header><h3>Freezing the header row</h3><div class="actions" id="actions"></div></header>
+      <div class="thread">
+        <div class="me">How do I keep the header row visible in my budget?</div>
+        <div class="who" id="w2">linus</div>
+        <p class="say">It depends on the app you're using. I can point at the right button if I can see it.</p>
+        <div id="request"></div>
+      </div>
+      <div class="banner" id="banner"></div>
+    </div>
+  </div>
+  <p class="note">The button sits next to Share. It lights emerald while companion mode is on, and pressing it again ends the mode.</p>
+
+  <h2>Afterwards, in the main app</h2>
+  <p class="lead">A companion session is an ordinary conversation, so what was looked at and done can be read back.</p>
+  <div class="pair">
+    <div class="page">
+      <div class="me">Fill in the total column</div>
+      <div class="who" id="w1">linus</div>
+      <div class="trail">Looked at Budget.xlsx · typed 14 totals · checked the sum ›</div>
+      <div class="shot"><span class="thumb"></span><span>Budget.xlsx <span class="faint">· after</span></span></div>
+      <p class="say" style="margin-top:10px">All 14 rows have totals. They add up to 48,210, which matches the summary tab.</p>
+    </div>
+    <div class="page">
+      <div style="font-size:17px;font-weight:600">Computer</div>
+      <div class="muted">A connection you switch on per agent, like the web browser.</div>
+      <div class="sec"><h3>For linus</h3>
+        <div class="er"><span class="n">Click and type</span><span class="grow muted">Asks once per session. Off: only looks and points</span><span class="sw"></span></div>
+      </div>
+      <p class="faint" style="font-size:12.5px">Pictures and text it reads are saved with the conversation on work.example.com.</p>
+      <div style="font-size:17px;font-weight:600;margin-top:28px">Settings › Desktop</div>
+      <div class="sec"><h3>Companion</h3>
+        <div class="er"><span class="n">Shortcut</span><span class="grow muted">From any app</span><kbd>Ctrl + Alt + Space</kbd><button class="btn" style="align-self:center">Change</button></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const icon=p=>`<svg class="i" viewBox="0 0 24 24">${p}</svg>`;
+const I={x:'<path d="M18 6 6 18M6 6l12 12"/>',
+ window:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v4M2 8h20M6 4v4"/>',
+ slash:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m9 15 6-6"/>',
+ mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/>',
+ voice:'<path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"/>'};
+const ib=(p,l,c='')=>`<button class="ib ${c}" aria-label="${l}" title="${l}">${icon(p)}</button>`;
+const face=['01110','10101','11111','10001','01110'].join('');
+const sig=()=>`<span class="sig" aria-hidden="true">${[...face].map(c=>`<i class="${c=='1'?'on':''}"></i>`).join('')}</span>`;
+
+const states={choose:'Choosing',ready:'Summoned',listen:'Listening',look:'Looking',point:'Pointing',allow:'Wants control',drive:'In control',ask:'Asks first',yours:'Your turn',done:'Done'};
+let state='ready',open=false,agent='linus',picking=false,asked=true;
+const agents=['linus','edi','Pele'];
+const wins={'Budget.xlsx':'repeating-linear-gradient(transparent 0 9px,#ddd 9px 10px),repeating-linear-gradient(90deg,transparent 0 33px,#ddd 33px 34px)',
+ 'Inbox':'repeating-linear-gradient(transparent 0 12px,#e4e4e4 12px 13px)',
+ 'Terminal':'linear-gradient(#1b1d21,#1b1d21)',
+ 'Design notes':'repeating-linear-gradient(transparent 0 8px,#d8d8d8 8px 10px,transparent 10px 14px)',
+ 'Settings':'linear-gradient(90deg,#ececec 30%,transparent 30%)',
+ 'Calendar':'repeating-linear-gradient(90deg,transparent 0 24px,#e4e4e4 24px 25px),repeating-linear-gradient(transparent 0 15px,#e4e4e4 15px 16px)'};
+const SCREEN='Entire screen';
+let shared=['Budget.xlsx'],sel=[];
+const tick='<svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
+const working={look:'Reading Budget.xlsx',drive:'Typing totals, row 6 of 14'};
+const chev=up=>ib(up?'<path d="m18 15-6-6-6 6"/>':'<path d="m6 9 6 6 6-6"/>',up?'Collapse to one line':'Open the reply','toggle');
+
+const close=ib(I.x,'End companion mode (Esc)'), hide=()=>ib(I.x,'Hide. '+agent+' keeps working');
+const note=t=>`<div class="who">${sig()}<span class="grow">${agent}</span><span class="dot wait"></span><span class="faint" style="font-weight:400;font-size:12.5px">${t}</span>${close}</div>`;
+const msg=()=>field('Message '+agent+' — type / for skills');
+const talk=`<button class="round" aria-label="Start live voice" title="Live voice">${icon(I.voice)}</button>`;
+const stop=`<button class="round" aria-label="Stop" title="Stop"><b></b></button>`;
+const tools=(end,mic='')=>`<div class="tools">${ib(I.window,'Share another window')}${ib(I.slash,'Skills')}${ib(I.mic,mic?'Stop recording':'Record a voice message',mic)}<span class="ib" title="Context used"><svg class="ring" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><circle cx="10" cy="10" r="8"/></svg></span><span class="grow"></span><span class="where">work.example.com</span>${end}</div>`;
+const field=(t,caret)=>`<div class="field faint">${caret?'<span class="caret"></span>':''}${t}</div>`;
+const who=(extra='')=>`<div class="who">${sig()}<span class="grow">${agent}</span>${extra||close}</div>`;
+
+function body(){
+ if(working[state]&&!open)return `${sig()}<span class="grow"><span class="shine">${working[state]}</span></span><button class="round" aria-label="Stop" title="Stop"><b></b></button>${chev(0)}${hide()}`;
+ switch(state){
+  case 'choose':return `<div class="who">${sig()}<span class="grow">What can ${agent} see?</span>${close}</div><div class="wins" role="group" aria-label="Windows">${Object.entries(wins).map(([n,pic])=>`<button class="wopt" role="checkbox" aria-checked="${sel.includes(n)}" data-win="${n}"><i style="--pic:${pic}"></i><span><b>${n}</b>${sel.includes(n)?tick:''}</span></button>`).join('')}</div><button class="wopt screen" role="checkbox" aria-checked="${sel.includes(SCREEN)}" data-win="${SCREEN}">${icon('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>')}<span style="display:block">${SCREEN}<br><small>Includes notifications and anything you open later</small></span></button><div class="tools" style="gap:8px"><button class="btn ink share" ${sel.length?'':'disabled'}>Share</button><button class="btn plain cancel" style="border:0">Cancel</button><span class="grow"></span><span class="faint" style="font-size:12.5px">Minimised windows and Vizier aren't listed</span></div>`;
+  case 'ready':return `<div class="line"><button class="pick" aria-haspopup="menu" aria-expanded="${picking}" title="Change agent">${sig()}${agent}${icon('<path d="m6 9 6 6 6-6"/>')}</button><span class="convo">${agent==='linus'?'Freezing the header row':'New chat'}</span>${picking?`<div class="menu" role="menu">${agents.map(a=>`<button role="menuitemradio" aria-checked="${a===agent}" data-agent="${a}">${sig()}${a}</button>`).join('')}<p>Another agent starts a new chat</p></div>`:''}${close}</div><div class="line" style="flex-wrap:wrap">${shared.map(n=>`<span class="att">${icon(n===SCREEN?'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>':I.window)}${n}<small>${n===SCREEN?'everything on it':'shared'}</small><button class="ib drop" data-drop="${n}" aria-label="Stop sharing ${n}">${icon(I.x)}</button></span>`).join('')||'<span class="faint">Nothing shared yet</span>'}</div>${field('Message '+agent+' — type / for skills',1)}${tools(talk)}`;
+  case 'listen':return `<div class="line" role="status"><span class="dot rec"></span><span class="where" style="color:var(--text);margin:0">0:04</span><span class="wave">${Array.from({length:44},(_,i)=>`<i style="animation-delay:${i%7*-.13}s"></i>`).join('')}</span><button class="btn plain" style="color:var(--failed-text);border:0;align-self:center">Cancel</button>${close}</div><div class="field">Recording · press the mic again to stop</div>${tools(talk,'on')}`;
+  case 'look':return `${who(chev(1)+hide())}<div><span class="shine">Reading Budget.xlsx</span></div>${msg()}${tools(stop)}`;
+  case 'point':return `${who()}<div class="prose">Open <b>View</b>, then <b>Freeze top row</b>. I've marked where to start.</div><button class="btn">Do it for me</button>${msg()}${tools(talk)}`;
+  case 'drive':return `${who(chev(1)+hide())}<div><span class="shine">Typing totals, row 6 of 14</span></div>${msg()}${tools(stop)}`;
+  case 'ask':return `${note('waiting for you')}<div class="ask"><h4>Delete 3 empty rows?</h4><p>Rows 17 to 19 of Budget.xlsx. You can undo with Ctrl + Z.</p></div><div class="tools" style="gap:8px"><button class="btn danger">Delete rows</button><button class="btn tall">Keep them</button></div>`;
+  case 'allow':return `${note('waiting for you')}<div class="ask"><h4>Let ${agent} click and type?</h4><p>Only in what you share, until you end companion mode. It still asks before sending or deleting.</p></div><div class="tools" style="gap:8px"><button class="btn ink">Allow this session</button><button class="btn tall">Just show me</button></div>`;
+  case 'yours':return `${note('needs you')}<div class="ask"><h4>Click View for me</h4><p>Budget.xlsx doesn't take clicks in the background, and I won't use your mouse. I'll go on once it's open.</p></div><div class="tools" style="gap:8px"><button class="btn tall">Skip this step</button><button class="btn plain" style="border:0">Stop</button></div>`;
+  default:return `${who()}<div class="muted">Looked at Budget.xlsx · typed 14 totals · checked the sum ›</div><div class="prose">All 14 rows add up to 48,210, the same as the summary tab.</div><button class="btn">Open in chat</button>${msg()}${tools(talk)}`;
+ }
+}
+function render(){
+ $('layer').innerHTML='';
+ const box=document.createElement('div');
+ box.className='island'+(state==='ready'||state==='listen'?' focus':'')+(working[state]&&!open?' mini':'');box.innerHTML=body();
+ box.onclick=e=>{
+ const w=e.target.closest('[data-win]');
+ if(w){const n=w.dataset.win;sel=sel.includes(n)?sel.filter(x=>x!==n):n===SCREEN?[SCREEN]:[...sel.filter(x=>x!==SCREEN),n];e.stopPropagation();render();return}
+ const d=e.target.closest('[data-drop]');
+ if(d){shared=shared.filter(x=>x!==d.dataset.drop);e.stopPropagation();render();return}
+ if(e.target.closest('.share')){shared=[...sel];goto('ready');return}
+ if(e.target.closest('.cancel')){goto('ready');return}
+ if(e.target.closest('[aria-label="Share another window"]')){sel=[...shared];goto('choose');return}
+ const a=e.target.closest('[data-agent]');if(a){agent=a.dataset.agent;picking=false;render();return}if(e.target.closest('.pick')){e.stopPropagation();picking=!picking;render();return}if(picking){picking=false;render();return}if(e.target.closest('.toggle')){open=!open;render();return}};
+ $('layer').append(box);
+ $('win').classList.toggle('shared',state!=='choose'&&shared.includes('Budget.xlsx'));
+ $('stage').classList.toggle('all',state!=='choose'&&shared.includes(SCREEN));
+ const driving=state==='drive';
+ const totals=[3120,4480,2990,5210,3705,2660,4100,3015,3890,2745,4320,2510,3300,2165];
+ const filled=driving?5:(state==='ask'||state==='done')?14:0;
+ $('grid').innerHTML='<tr><th style="width:34px"></th><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><th>1</th><td><b>Team</b></td><td><b>Q3</b></td><td><b>Q4</b></td><td><b>Total</b></td></tr>'+
+  totals.map((t,i)=>`<tr><th>${i+2}</th><td>${['Design','Engineering','Support','Sales','Ops'][i%5]}</td><td>${Math.floor(t*.47)}</td><td>${t-Math.floor(t*.47)}</td><td>${i<filled?t:''}</td></tr>`).join('');
+ const stage=$('stage').getBoundingClientRect();
+ const at=el=>{const r=el.getBoundingClientRect();return{x:r.left-stage.left,y:r.top-stage.top,w:r.width,h:r.height}};
+ const add=h=>$('layer').insertAdjacentHTML('beforeend',h);
+ if(state==='point'||state==='yours'){const v=at($('view')),w=box.offsetWidth,from=v.x+v.w+110;
+  if(box.offsetTop+box.offsetHeight>v.y-8&&stage.width-from>w+8){box.style.left=from+'px';box.style.transform='none'}
+  add(`<div class="mark" style="left:${v.x-8}px;top:${v.y-4}px;width:${v.w+16}px;height:${v.h+8}px"></div><div class="tag" style="left:${v.x+v.w+16}px;top:${v.y-3}px">Click View</div>`)}
+ if(driving){const c=at($('grid').rows[7].cells[4]);add(`<div class="mark" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;border-radius:3px"></div><div class="cursor" style="left:${c.x+c.w-28}px;top:${c.y+14}px"><svg viewBox="0 0 24 24"><path d="M4 3l16 8-7 2-3 7z"/></svg></div><div class="tag" style="left:${c.x+c.w-8}px;top:${c.y+32}px">${agent}</div>`)}
+ if(driving)add(`<div class="cursor" style="left:30%;top:72%" title="Your cursor"><svg viewBox="0 0 24 24" style="fill:#fff;stroke:#111"><path d="M4 3l16 8-7 2-3 7z"/></svg></div><div class="tag" style="left:calc(30% + 18px);top:calc(72% + 18px)">You</div>`);
+ $('tray').innerHTML=(shared.length&&state!=='choose'?'<span class="dot" title="Sharing"></span>':'')+sig()+'<span>14:32</span>';
+}
+const goto=k=>document.querySelector(`#state [data-k=${k}]`).click();
+const go=()=>{sel=[];shared=[];agent='linus';goto('choose');$('stage').scrollIntoView({behavior:'smooth',block:'center'})};
+let live=false;
+// Lucide square-mouse-pointer
+const pip="<path d=\"M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z\"/><path d=\"M21 11V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6\"/>";
+const link='<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>';
+function toggle(){return `<button class="ib go-t ${live?'active':''}" aria-pressed="${live}" aria-label="Companion mode" title="${live?'End companion mode':'Companion mode (Ctrl + Alt + Space)'}">${icon(pip)}</button>`}
+function chat(){
+ $('rail').innerHTML=`<span class="face">${sig()}</span><span class="face" style="opacity:.5">${sig()}</span><span class="face" style="opacity:.5">${sig()}</span>`;
+ $('col').innerHTML=`<div class="agent">${sig()}<span class="t">linus<small>${live?'Companion on':'Ready'}</small></span>${icon('<path d="m6 9 6 6 6-6"/>')}</div><div class="nav">Artifacts</div><div class="nav">Schedule</div><div class="nav">Triggers</div><div class="nav cur" style="margin-top:16px">Freezing the header row</div><div class="nav">Quarterly totals</div><div class="nav">Reply to Dana</div><span style="flex:1"></span><div class="nav">Connections</div><div class="nav">Usage</div>`;
+ $('actions').innerHTML=ib(link,'Share this conversation')+toggle();
+ $('request').innerHTML=live?'':asked?`<div class="card"><h4>linus wants to see a window</h4><p>So I can point at the setting you're looking for.</p><div class="acts"><button class="btn ink go">Choose window</button><button class="btn plain no" style="border:0">Not now</button></div></div>`:`<div class="quiet">Not shared.</div>`;
+ $('banner').innerHTML=live?`<span class="dot"></span>This conversation is open in the island`:'';
+}
+seg('mode',{off:'Off',on:'On'},()=>live?'on':'off',v=>{live=v==='on';chat()});
+document.addEventListener('click',e=>{
+ if(e.target.closest('.go-t')){if(live){document.querySelector('#mode [data-k=off]').click()}else{document.querySelector('#mode [data-k=on]').click();go()}}
+ else if(e.target.closest('.chat .go'))go();
+ else if(e.target.closest('.chat .no')){asked=false;chat()}
+ else if(picking&&!e.target.closest('.island')){picking=false;render()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&picking){picking=false;render()}});
+function seg(id,items,get,set){
+ const el=$(id);
+ el.innerHTML=Object.entries(items).map(([k,v])=>`<button data-k="${k}">${v}</button>`).join('');
+ const mark=()=>[...el.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===get()));
+ el.onclick=e=>{const b=e.target.closest('button');if(!b)return;set(b.dataset.k);open=false;mark();render()};
+ mark();
+}
+seg('state',states,()=>state,v=>state=v);
+seg('theme',{dark:'Dark',light:'Light'},()=>document.documentElement.dataset.theme,v=>document.documentElement.dataset.theme=v);
+$('w1').insertAdjacentHTML('afterbegin',sig());$('w2').insertAdjacentHTML('afterbegin',sig());chat();
+document.fonts.ready.then(render);addEventListener('resize',render);
+</script>
+</body>
+</html>
