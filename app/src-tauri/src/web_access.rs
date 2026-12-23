@@ -4,7 +4,10 @@
 use std::path::Path;
 
 use serde::Serialize;
-use tokio::{sync::broadcast, task::JoinHandle};
+use tokio::{
+    sync::{broadcast, oneshot},
+    task::JoinHandle,
+};
 use vizier_core::{config::HTTPChannelConfig, runtime::VizierRuntime};
 
 use crate::settings::WebAccess;
@@ -32,12 +35,19 @@ impl WebAccessStatus {
 
 pub struct WebAccessHandle {
     pub url: String,
+    close: oneshot::Sender<()>,
     task: JoinHandle<()>,
 }
 
 impl WebAccessHandle {
-    pub fn stop(self) {
-        self.task.abort();
+    /// Ends every open connection too. The port is free again once this returns.
+    pub async fn stop(self) {
+        let _ = self.close.send(());
+        let _ = self.task.await;
+    }
+
+    pub fn is_serving(&self) -> bool {
+        !self.task.is_finished()
     }
 }
 
@@ -104,11 +114,14 @@ pub fn start(
         .map(drop)
         .map_err(|e| format!("cannot listen on {host}:{}: {e}", wa.port))?;
     let url = format!("http://{}:{}", if wa.allow_network { "0.0.0.0" } else { "127.0.0.1" }, wa.port);
-    let serving = vizier_http::serve(runtime, config);
+    let (close, closed) = oneshot::channel();
+    let serving = vizier_http::serve_until_closed(runtime, config, async move {
+        let _ = closed.await;
+    });
     let task = tokio::spawn(async move {
         if let Err(e) = serving.await {
             let _ = status.send(WebAccessStatus::failed(e.0));
         }
     });
-    Ok(WebAccessHandle { url, task })
+    Ok(WebAccessHandle { url, close, task })
 }

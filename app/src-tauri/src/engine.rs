@@ -374,7 +374,7 @@ impl Engine {
 
     async fn stop(&self, running: &mut Running) {
         if let Some(web) = running.web.take() {
-            web.stop();
+            web.stop().await;
         }
         if let Some(monitor) = running.monitor.take() {
             monitor.abort();
@@ -457,6 +457,7 @@ impl Engine {
         }
         let base_url = vizier_core::config::base_url::normalize(patch.base_url.as_deref().unwrap_or(""))
             .map_err(|e| CommandError::new("invalid_base_url", e))?;
+        let before = self.settings().web_access;
         self.save_settings(|s| {
             s.base_url = base_url;
             s.close_to_tray = patch.close_to_tray;
@@ -464,7 +465,11 @@ impl Engine {
             s.updates = patch.updates;
         });
         let mut running = self.inner.running.lock().await;
-        self.apply_web_access(&mut running).await;
+        // Applying ends every browser's connection, so not for a change of something else.
+        let serving = running.web.as_ref().is_some_and(|web| web.is_serving());
+        if !serving || self.settings().web_access != before {
+            self.apply_web_access(&mut running).await;
+        }
         Ok(self.settings())
     }
 
@@ -474,7 +479,7 @@ impl Engine {
 
     async fn apply_web_access(&self, running: &mut Running) {
         if let Some(web) = running.web.take() {
-            web.stop();
+            web.stop().await;
         }
         let settings = self.settings();
         let status = if settings.web_access.enabled && self.state().is_serving() {
