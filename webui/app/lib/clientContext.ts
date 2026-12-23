@@ -27,9 +27,13 @@ export function withClientExtras(frame: object, topic?: string): object {
     if (!('content' in frame) || (frame as { content: object }).content === null) return frame
     const content = (frame as { content: object }).content
     if ('command' in content) return frame
+    return { ...frame, ...clientExtras(topic) }
+}
+
+/** This client's tools, categories and notes, as a request or a call's sentence carries them. */
+export function clientExtras(topic?: string): object {
     const declared = declaredClientTools(topic)
     return {
-        ...frame,
         // A page of this conversation that froze the tab is told to the agent.
         client_context: topic ? [...CLIENT_CONTEXT, ...topicNotes(topic), ...pausedNotes(topic)].slice(0, MAX_NOTES) : CLIENT_CONTEXT,
         ...(declared.client_tools.length ? declared : {}),

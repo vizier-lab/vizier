@@ -11,10 +11,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import type { CallState } from '@vizier/design'
-import { useConnection } from '../../stores/connection'
+import { clientExtras } from '../../lib/clientContext'
+import { topicKey, useConnection } from '../../stores/connection'
 import { useTurns } from '../../stores/turns'
 import { LiveVoiceClient, type LiveVoiceView, type UtteranceEvent } from '../../lib/liveVoice/session'
 import { WebAudioPlayer } from '../../lib/liveVoice/player'
+import { withClient } from '../../lib/liveVoice/outbox'
 import { startCapture } from '../../lib/liveVoice/capture'
 import { bindLiveVoice, endLiveVoice, followLiveVoiceConnection } from '../../lib/liveVoice/control'
 import { callState } from '../../lib/liveVoice/words'
@@ -81,10 +83,12 @@ const makeClient = (
     player: WebAudioPlayer,
     onView: (view: LiveVoiceView) => void,
     onHeard: () => void,
-    endOfUtteranceMs?: number
-) =>
-    new LiveVoiceClient({
-        send: (frame) => useConnection.getState().send(agentId, topicId, frame),
+    endOfUtteranceMs?: number,
+    before?: () => Promise<boolean>
+) => {
+    const send = (frame: object) => useConnection.getState().send(agentId, topicId, frame)
+    return new LiveVoiceClient({
+        send: before ? withClient(send, { before, extras: () => clientExtras(topicKey(agentId, topicId)) }) : send,
         player,
         openCapture: startCapture,
         onView,
@@ -94,6 +98,7 @@ const makeClient = (
         },
         endOfUtteranceMs,
     })
+}
 
 export type LiveVoiceCall = {
     /** What the pill draws; `null` while there is no call and no ending to show. */
@@ -112,20 +117,36 @@ export function useLiveVoice({
     agentId,
     topicId,
     endOfUtteranceMs,
+    before,
 }: {
     agentId: string
     /** No topic yet (a conversation not opened): no call. */
     topicId: string | undefined
     /** The agent's own hangover, in ms (G1). Absent leaves the spec's default. */
     endOfUtteranceMs?: number
+    /**
+     * Runs before each finished sentence is sent, which then carries this client's tools and notes
+     * as a typed message does. False drops the sentence.
+     */
+    before?: () => Promise<boolean>
 }): LiveVoiceCall {
     const [view, setView] = useState<LiveVoiceView>(OFF)
     const [dismissed, setDismissed] = useState(false)
     const client = useRef<LiveVoiceClient | null>(null)
     // Kept so the waveforms can read what the reply sounds like as it plays.
     const player = useRef<WebAudioPlayer | null>(null)
+    const latest = useRef(before)
+    latest.current = before
     const newClient = (topic: string) =>
-        makeClient(agentId, topic, (player.current ??= new WebAudioPlayer()), setView, onHeard, endOfUtteranceMs)
+        makeClient(
+            agentId,
+            topic,
+            (player.current ??= new WebAudioPlayer()),
+            setView,
+            onHeard,
+            endOfUtteranceMs,
+            before && (async () => latest.current?.() ?? true)
+        )
 
     // How many utterances this call sent: once the call listens again after one, the stored page
     // is read back so the drawn utterance gives way to what the server wrote.

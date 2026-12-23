@@ -73,7 +73,7 @@ Each ends in a working state with tests passing. Phases 1 to 5 end with a commit
 3. **Act, on all three systems** (story 2). Control, send/delete questions, "Your turn", Stop, the agent's cursor.
    Then **borrowing** (research R13) as the last part of the phase, so it is known by then how often it is needed.
 4. **Between chat and island** (story 3). Header button, request card, banner, what the conversation shows afterwards.
-5. **Server accounts and voice** (stories 4 and 5): older servers, saved-where notice, lost connection. Voice is voice messages; live calls stay in the chat ([research R14](research.md)).
+5. **Server accounts and voice** (stories 4 and 5): older servers, saved-where notice, lost connection. Voice is voice messages and live calls ([research R14](research.md)).
 6. **Finish.** Program list filled in, user documentation, architecture note, feature map.
 
 ## Risks

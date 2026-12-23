@@ -66,6 +66,6 @@ A program that runs as administrator on Windows cannot be read or used unless Vi
 
 ## Limits
 
-- Live voice calls stay in the chat. In the island you can record a voice message.
+- During a live voice call, answer the island's questions with a click. What you say while one is open is not sent.
 - A secret an agent asks for is given in the chat, not in the island.
 - The agent works on one step at a time, in one conversation.

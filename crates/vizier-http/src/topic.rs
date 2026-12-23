@@ -348,11 +348,19 @@ impl TopicConnection {
                     });
                     return;
                 }
+                let (tools, notes) = match self.call_client(start.client) {
+                    Ok(said) => said,
+                    Err(message) => {
+                        self.send_live_voice(LiveVoiceControl::Error { kind: EndReason::ProviderFailed, message });
+                        return;
+                    }
+                };
                 if let Some(existing) = sessions.get(&self.session) {
                     if owned(&existing) && !existing.is_stopped() {
                         // Idempotent: the same person pressing start on a reconnected socket
                         // re-binds the lane, which is what keeps the session from going silent.
                         existing.rebind(self.connection.clone());
+                        existing.set_client(tools, notes);
                         existing.set_state(SessionState::Listening);
                         return;
                     }
@@ -442,6 +450,7 @@ impl TopicConnection {
                 session.set_storage(self.storage.clone());
                 session.set_description(description);
                 session.set_sender(self.principal.as_sender());
+                session.set_client(tools, notes);
                 // T110: remember which key opened this call, so revoking or lapsing it can end the
                 // call later. `None` for a person signed in through the WebUI or the desktop app.
                 session.set_key_origin(match &self.principal.method {
@@ -498,6 +507,15 @@ impl TopicConnection {
                 let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
                     return;
                 };
+                if !end.client.is_empty() {
+                    match self.call_client(end.client) {
+                        Ok((tools, notes)) => session.set_client(tools, notes),
+                        Err(message) => {
+                            self.send_live_voice(LiveVoiceControl::Error { kind: EndReason::ProviderFailed, message });
+                            return;
+                        }
+                    }
+                }
                 // The end of the utterance is the interruption (C8, FR-019): the reply stops and
                 // its turn is cancelled only now, because while the person speaks the agent is
                 // meant to keep speaking. A burst too short to be a word cancels nothing
@@ -550,6 +568,28 @@ impl TopicConnection {
                 sessions.remove(&self.session, &session);
             }
         }
+    }
+
+    /// What a call's client says of itself, checked and bound to this socket as a typed message's
+    /// is, or why it is refused. A scoped key declares no tools: it could not answer a call to one.
+    fn call_client(
+        &self,
+        said: vizier_core::live_voice::frame::CallClient,
+    ) -> Result<(Option<vizier_core::agents::client::ClientBinding>, Vec<String>), String> {
+        let scoped = matches!(self.principal.method, vizier_core::auth::AuthMethod::ApiKey { scoped: true, .. });
+        let mut request = VizierRequest {
+            content: VizierRequestContent::Chat(String::new()),
+            client_tools: if scoped { Vec::new() } else { said.client_tools },
+            client_categories: said.client_categories,
+            client_context: said.client_context,
+            ..Default::default()
+        };
+        check_client_context(&mut request)
+            .and_then(|()| bind_client_tools(&mut request, &self.connection, &self.connections))
+            .map_err(|refused| {
+                refused["client_error"]["message"].as_str().unwrap_or("what the client declared was refused").to_string()
+            })?;
+        Ok((request.client, request.client_context))
     }
 
     /// Recognise one closed utterance and, if it said anything, drive a spoken turn.
@@ -1466,6 +1506,71 @@ mod tests {
         serde_json::json!({
             "live_voice_audio": { "utterance_id": "u1", "seq": 0, "base64": "AAAA" }
         })
+    }
+
+    /// One spoken sentence, its end carrying `client`, and the request the agent gets for it.
+    async fn say(socket: &mut Socket, id: &str, client: serde_json::Value) -> VizierRequest {
+        let conn = &socket.conn;
+        conn.handle_inbound(serde_json::json!({ "live_voice_speech_start": { "utterance_id": id } })).await;
+        // 100 ms of silence each: enough of them to count as a sentence.
+        let chunk = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [0u8; 3200]);
+        for seq in 0..5 {
+            conn.handle_inbound(serde_json::json!({
+                "live_voice_audio": { "utterance_id": id, "seq": seq, "base64": chunk }
+            }))
+            .await;
+        }
+        let mut end = serde_json::json!({ "utterance_id": id });
+        end.as_object_mut().unwrap().extend(client.as_object().unwrap().clone());
+        conn.handle_inbound(serde_json::json!({ "live_voice_utterance_end": end })).await;
+        loop {
+            let sent = tokio::time::timeout(WAIT * 10, socket.inbox.recv_request())
+                .await
+                .expect("the turn submits its request")
+                .expect("the inbox is open");
+            // The sentence before is still being answered, so it is cancelled first.
+            if !matches!(sent.request.content, VizierRequestContent::Command(_)) {
+                return sent.request;
+            }
+        }
+    }
+
+    fn a_client(note: &str) -> serde_json::Value {
+        serde_json::json!({
+            "client_tools": [{ "name": "look", "category": "computer", "description": "Look", "input_schema": { "type": "object" } }],
+            "client_categories": [{ "name": "computer", "description": "The screen" }],
+            "client_context": [note],
+        })
+    }
+
+    #[tokio::test]
+    async fn a_spoken_sentence_carries_the_callers_tools_and_notes() {
+        let mut socket = socket(who(vizier_core::auth::AuthMethod::Jwt), "call-tools", None).await;
+        socket.session.set_engines(Arc::new(SilentVoice));
+
+        let first = say(&mut socket, "u-1", a_client("A spreadsheet is shared.")).await;
+        assert!(first.spoken);
+        assert_eq!(first.client_context, ["A spreadsheet is shared."]);
+        let bound = first.client.expect("the call's tools reach the agent");
+        assert_eq!(bound.connection_id, socket.conn.connection.id);
+        assert_eq!(bound.tools[0].name, "look");
+
+        // The newest is what counts, and a sentence that says nothing of its client changes nothing.
+        let second = say(&mut socket, "u-2", a_client("Nothing is shared.")).await;
+        assert_eq!(second.client_context, ["Nothing is shared."]);
+        let third = say(&mut socket, "u-3", serde_json::json!({})).await;
+        assert_eq!(third.client_context, ["Nothing is shared."]);
+        assert!(third.client.is_some());
+    }
+
+    #[tokio::test]
+    async fn a_scoped_keys_call_has_no_tools() {
+        let method = vizier_core::auth::AuthMethod::ApiKey { scoped: true, key_id: None, expires_at: None };
+        let mut socket = socket(who(method), "call-scoped", None).await;
+        socket.session.set_engines(Arc::new(SilentVoice));
+        let request = say(&mut socket, "u-1", a_client("A kiosk.")).await;
+        assert!(request.client.is_none());
+        assert_eq!(request.client_context, ["A kiosk."]);
     }
 
     /// T110/FR-063: a key that has lapsed ends the call it opened, at the next frame, through the

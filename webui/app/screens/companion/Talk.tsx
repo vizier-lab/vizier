@@ -32,8 +32,10 @@ import { topicKey, useConnection } from '../../stores/connection'
 import { useToasts } from '../../stores/toasts'
 import { useTurns } from '../../stores/turns'
 import { Composer } from '../chat/Composer'
+import { LiveCallRow } from '../chat/LiveCallRow'
 import { renderQuestions } from '../chat/Questions'
 import { ReplyMedia } from '../chat/ReplyMedia'
+import { useLiveVoice } from '../chat/useLiveVoice'
 import { Markdown } from '../shared/Markdown'
 import { Asks } from './Asks'
 import { Choose } from './Choose'
@@ -151,18 +153,24 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
 
     // ── Voice ──────────────────────────────────────────────────────────────
 
-    // Voice messages only: a live call's turns carry no client tools, so the agent would see nothing.
-    const [voice, setVoice] = useState<{ stt: boolean; tts: boolean }>()
+    const [voice, setVoice] = useState<{ stt: boolean; tts: boolean; live: boolean }>()
     useEffect(() => {
         let alive = true
         getAgent(agentId).then(
-            (d) => alive && setVoice({ stt: d.stt, tts: d.tts }),
+            (d) => alive && setVoice({ stt: d.stt, tts: d.tts, live: d.live_voice ?? false }),
             () => {}
         )
         return () => {
             alive = false
         }
     }, [agentId])
+
+    const question = status.question
+    const asksSecret = Object.keys(state.asks).length > 0
+    // A sentence interrupts the agent, so nothing said while it waits for a click is sent: the
+    // question would go away unanswered.
+    const call = useLiveVoice({ agentId, topicId, before: async () => !question && !asksSecret && prepare() })
+    const onCall = !!call.state && call.state !== 'ended' && call.state !== 'failed'
 
     // ── A window the agent asked to see ────────────────────────────────────
 
@@ -183,8 +191,6 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
 
     // ── Coming and going ───────────────────────────────────────────────────
 
-    const question = status.question
-    const asksSecret = Object.keys(state.asks).length > 0
     const closing = closeMeans(busy, question)
     const put = useCallback(() => void (closing === 'hide' ? companion.hide() : companion.end()), [closing, companion])
 
@@ -274,7 +280,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                     <IslandHead agent={agent} live title="" className="contents" />
                     <div className="flex min-w-0 flex-1" data-tauri-drag-region>
                         <IslandActivity borrowed={status.borrowed_now} className="pointer-events-none">
-                            {activity}
+                            {onCall ? `On a call · ${activity}` : activity}
                         </IslandActivity>
                     </div>
                     <IslandStop onClick={() => void stop()} />
@@ -394,6 +400,21 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                     sttEnabled={voice?.stt ?? false}
                     ttsEnabled={voice?.tts ?? false}
                     busy={busy}
+                    onTalk={voice?.live && !call.state ? () => void prepare().then((ok) => ok && call.start()) : undefined}
+                    call={
+                        call.state && (
+                            <LiveCallRow
+                                aria-label="Live voice"
+                                role="group"
+                                state={call.state}
+                                elapsedSeconds={call.elapsedSeconds}
+                                reason={call.reason}
+                                onEnd={call.end}
+                                onRestart={() => void prepare().then((ok) => ok && call.start())}
+                                onDismiss={call.dismiss}
+                            />
+                        )
+                    }
                     context={usage ? { used: usage.used, window: usage.window, detail: health?.model?.model } : undefined}
                     disabledReason={health?.state === 'failed' ? `${name} can't answer until it restarts` : connection === 'offline' ? "You're offline" : undefined}
                     beforeTools={
