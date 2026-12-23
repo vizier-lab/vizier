@@ -94,7 +94,7 @@ pub use revision::{
 pub use secret::{AgentSecretEvent, SecretAction};
 pub use sso::{SsoSession, SsoSessionSecret, SsoSessionState};
 pub use session::{
-    APP_CHANNEL_PREFIX, APP_ID_PREFIX, AgentId, DreamStage, DreamStatus, NEW_SESSION_TITLE,
+    APP_CHANNEL_PREFIX, APP_ID_PREFIX, WEBUI_CHANNEL_ID, WEBUI_SIDE_PREFIX, is_webui_channel, AgentId, DreamStage, DreamStatus, NEW_SESSION_TITLE,
     Retention, TOPIC_ID_LEN, TopicId, VizierChannelId, VizierSession, VizierSessionDetail, app_channel_app_id,
 };
 pub use session_file::SessionFileRecord;

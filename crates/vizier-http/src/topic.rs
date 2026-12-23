@@ -785,7 +785,7 @@ impl TopicConnection {
                                     .session
                                     .1
                                     .web_channel_id()
-                                    .is_some_and(|channel| channel == "vizier-webui");
+                                    .is_some_and(|channel| vizier_core::schema::is_webui_channel(&channel));
                                 let supported_kind = matches!(
                                     &request.content,
                                     VizierRequestContent::Chat(_) | VizierRequestContent::AudioChat(..)

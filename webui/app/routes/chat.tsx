@@ -13,7 +13,7 @@ export default function Chat() {
     const { agentId = '', topicId } = useParams()
     const navigate = useNavigate()
     const userId = useSession((s) => s.user?.user_id)
-    // `?channel=app__<id>`: a conversation an app left with this agent.
+    // `?channel=`: an app's conversation opened away from the app.
     const [search] = useSearchParams()
     const outside = outsideApp(search)
 
@@ -45,6 +45,6 @@ export default function Chat() {
 
     const open = useCallback((next: string) => navigate(`/${agentId}/chat/${next}`), [agentId, navigate])
 
-    if (outside && topicId) return <OutsideAppChat agentId={agentId} appId={outside} topicId={topicId} />
+    if (outside && topicId) return <OutsideAppChat agentId={agentId} channel={outside} topicId={topicId} />
     return <ChatView agentId={agentId} topicId={topicId} onNavigate={open} />
 }

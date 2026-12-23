@@ -15,6 +15,9 @@ import { transport } from '../transport'
 /** The channel every WebUI conversation lives on. */
 export const CHANNEL = 'vizier-webui'
 
+/** A side channel: chats a screen keeps for itself, left out of the main conversation list. */
+export const sideChannel = (name: string) => `${CHANNEL}-${name}`
+
 const base = (agentId: string, topicId: string, channel: string = CHANNEL) =>
     `/agents/${agentId}/channel/${encodeURIComponent(channel)}/topic/${encodeURIComponent(topicId)}`
 

@@ -1,25 +1,24 @@
-// A conversation from when apps ran in the engine: the agent's ordinary chat now, on the
-// channel it always had.
+// An app's conversation opened away from its app (a search result, or one from when apps ran
+// in the engine): the ordinary chat, on the channel it was held on, without the app's tools.
 
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router'
-import { appChannel } from '../../api/endpoints/apps'
 import { ChatView } from '../chat/ChatView'
 
 type Props = {
     agentId: string
-    appId: string
+    channel: string
     topicId: string
 }
 
-export function OutsideAppChat({ agentId, appId, topicId }: Props) {
+export function OutsideAppChat({ agentId, channel, topicId }: Props) {
     const navigate = useNavigate()
-    // A new conversation is an ordinary one: nothing more is said on the old channel.
+    // A new conversation is an ordinary one: only the app starts chats on its own channel.
     const open = useCallback((next: string) => navigate(`/${agentId}/chat/${next}`), [agentId, navigate])
     return (
         <ChatView
             agentId={agentId}
-            channel={appChannel(appId)}
+            channel={channel}
             topicId={topicId}
             onNavigate={open}
             chrome={{ meta: 'webui · from an app', unshareable: true }}

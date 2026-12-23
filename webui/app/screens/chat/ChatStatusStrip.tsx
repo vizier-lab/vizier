@@ -165,6 +165,7 @@ export function ChatStatusStrip({
         <FilesPanel
           agentId={agentId}
           topicId={topicId}
+          channel={channel}
           files={files}
           canPromote={canPromote}
           onFilesCleared={onFilesCleared}
@@ -236,6 +237,7 @@ export function ChatStatusStrip({
 function FilesPanel({
   agentId,
   topicId,
+  channel,
   files,
   canPromote,
   onFilesCleared,
@@ -243,6 +245,7 @@ function FilesPanel({
 }: {
   agentId: string
   topicId: string
+  channel: string
   files: SessionFileRecord[]
   canPromote: boolean
   onFilesCleared: () => void
@@ -259,7 +262,7 @@ function FilesPanel({
   const doClear = async () => {
     setClearing(true)
     try {
-      const result = await clearTopicFiles(agentId, 'vizier-webui', topicId)
+      const result = await clearTopicFiles(agentId, channel, topicId)
       toast.success(`Cleared ${result.removed} session files.`)
       setConfirmClear(false)
       onFilesCleared()
@@ -272,7 +275,7 @@ function FilesPanel({
 
   const doPromote = async (filename: string) => {
     try {
-      await promoteTopicFile(agentId, 'vizier-webui', topicId, { filename })
+      await promoteTopicFile(agentId, channel, topicId, { filename })
       toast.success(`Promoted "${filename}" to artifacts.`)
     } catch (e) {
       toast.error("Couldn't promote the file", e instanceof Error ? e.message : undefined)

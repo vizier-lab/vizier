@@ -33,8 +33,8 @@ pub enum ConversationKind {
     /// Consultations another agent sent this one: read-only, listed to people
     /// who may edit this agent. One item per consulting agent; each consultation is a topic.
     Consultation,
-    /// Conversations of the caller's apps with this agent, only the caller's. One
-    /// item per conversation, like the WebUI's.
+    /// Conversations of the caller's apps with this agent, only the caller's: those on a
+    /// WebUI side channel, and the ones apps left behind. One item per conversation.
     App,
 }
 
@@ -53,8 +53,14 @@ pub(crate) fn kind_of(channel: &str, username: &str) -> Option<ConversationKind>
         Some(ConversationKind::Telegram)
     } else if channel.starts_with("whatsapp__") {
         Some(ConversationKind::WhatsApp)
-    } else if !username.is_empty() && channel.starts_with(&format!("http__{username}__")) {
-        Some(ConversationKind::Webui)
+    } else if !username.is_empty()
+        && let Some(client) = channel.strip_prefix(&format!("http__{username}__"))
+    {
+        if client.starts_with(crate::schema::WEBUI_SIDE_PREFIX) {
+            Some(ConversationKind::App)
+        } else {
+            Some(ConversationKind::Webui)
+        }
     } else if !username.is_empty() && channel.starts_with(&format!("app__{username}__")) {
         Some(ConversationKind::App)
     } else {
@@ -256,6 +262,11 @@ pub async fn list_where(
         .filter(|r| !pinned_only || pins.contains(&r.key()))
         .filter_map(|r| Some((kind_of(&r.channel, &who.username)?, r)))
         .filter(|(kind, _)| may_list(s, who, &config, *kind))
+        // Side chats are listed only to who asks for them.
+        .filter(|(kind, r)| {
+            channel == Some(ConversationKind::App)
+                || !(*kind == ConversationKind::App && r.channel.starts_with("http__"))
+        })
         .collect();
 
     let mut counts = ConversationCounts { all: rows.len(), ..Default::default() };
@@ -484,6 +495,8 @@ mod tests {
     fn a_webui_conversation_is_only_its_owners() {
         assert_eq!(kind_of("http__ana__vizier-webui", "ana"), Some(ConversationKind::Webui));
         assert_eq!(kind_of("http__rio__vizier-webui", "ana"), None);
+        assert_eq!(kind_of("http__ana__vizier-webui-ap_1", "ana"), Some(ConversationKind::App));
+        assert_eq!(kind_of("http__rio__vizier-webui-ap_1", "ana"), None);
         assert_eq!(kind_of("http__anabel__x", "ana"), None, "a longer username is not a prefix match");
         assert_eq!(kind_of("http__ana__x", ""), None, "a caller with no name has no WebUI conversations");
         assert_eq!(kind_of("discord__1", "ana"), Some(ConversationKind::Discord));

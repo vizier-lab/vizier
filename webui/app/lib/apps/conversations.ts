@@ -1,4 +1,4 @@
-// The conversations of one app with its driver: ordinary ones, newest first.
+// The conversations of one app with its driver, newest first.
 
 import type { ConversationItem } from '../../api/endpoints/conversations'
 
@@ -13,7 +13,7 @@ export type AppConversation = {
 export function appConversations(items: ConversationItem[], topics: string[], current: string): AppConversation[] {
     const own = new Set(topics)
     const rows: AppConversation[] = items
-        .filter((c) => c.kind === 'webui' && own.has(c.latest_topic))
+        .filter((c) => c.kind === 'app' && own.has(c.latest_topic))
         .map((c) => ({ topic: c.latest_topic, title: c.title, at: c.last_activity }))
     // The one open now is listed even before its first message.
     if (!rows.some((c) => c.topic === current)) rows.unshift({ topic: current, title: '' })

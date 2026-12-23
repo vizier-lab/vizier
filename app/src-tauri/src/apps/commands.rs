@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{backend::Backend, ipc::IpcError};
 
-/// The channel the window's conversations are on.
+/// An app's conversations are on a WebUI side channel of its own, `vizier-webui-<app id>`.
 const CHANNEL: &str = "vizier-webui";
 
 fn failed(e: impl std::fmt::Display) -> IpcError {
@@ -74,10 +74,11 @@ fn segment(text: &str) -> String {
 }
 
 /// The files of the conversation the call comes from.
-async fn uploads(backend: &dyn Backend, agent_id: &str, topic_id: &str) -> Result<Vec<Upload>, IpcError> {
+async fn uploads(backend: &dyn Backend, app_id: &str, agent_id: &str, topic_id: &str) -> Result<Vec<Upload>, IpcError> {
     let path = format!(
-        "/agents/{}/channel/{CHANNEL}/topic/{}/files",
+        "/agents/{}/channel/{CHANNEL}-{}/topic/{}/files",
         segment(agent_id),
+        segment(app_id),
         segment(topic_id)
     );
     let listed = backend.api("GET", &path, None, vec![]).await?;
@@ -117,7 +118,7 @@ pub async fn call(host: &Arc<AppsHost>, backend: &dyn Backend, request: CallRequ
         tool,
         args,
     } = request;
-    let uploads = uploads(backend, &agent_id, &topic_id).await?;
+    let uploads = uploads(backend, &app_id, &agent_id, &topic_id).await?;
     // The newest of the conversation's files with that id or name.
     let wanted = tools::wants(&tool, &args)
         .and_then(|wanted| uploads.iter().rev().find(|u| u.id == wanted || u.name == wanted).cloned());

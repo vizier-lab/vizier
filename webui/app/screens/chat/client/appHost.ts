@@ -1,6 +1,6 @@
 import { API_BASE } from '../../../api/client'
 import { addAppFile, appFileContent, appFiles, appFrameTicket, appQuery, appTestQuery, type AppDetail, type AppFileEntry } from '../../../api/endpoints/apps'
-import { topicFiles } from '../../../api/endpoints/chat'
+import { sideChannel, topicFiles } from '../../../api/endpoints/chat'
 import { transport } from '../../../api/transport'
 import { emitAppData } from '../../../lib/apps/events'
 import { pageTools } from '../../../lib/apps/pageTools'
@@ -14,8 +14,8 @@ const SENDS_PER_MINUTE = 20
 
 type Sendable = { filename: string; content: { local: string } }
 
-const conversationFiles = async (agentId: string, topicId: string) =>
-    (await topicFiles(agentId, topicId, 0, 200)).items ?? []
+const conversationFiles = async (appId: string, agentId: string, topicId: string) =>
+    (await topicFiles(agentId, topicId, 0, 200, sideChannel(appId))).items ?? []
 
 const entryOf = (file: { file_id: string; filename: string; mime_type: string; size: number }): AppFileEntry => ({
     id: file.file_id,
@@ -45,7 +45,7 @@ export function appHost(app: Pick<AppDetail, 'id' | 'name' | 'current_version'>,
     const attachment = async (topic: string, id: string): Promise<Sendable> => {
         const held = waiting.get(id)
         if (held) return held
-        const upload = (await conversationFiles(agentId, topic)).find((f) => f.file_id === id)
+        const upload = (await conversationFiles(app.id, agentId, topic)).find((f) => f.file_id === id)
         if (upload) return { filename: upload.filename, content: { local: `${API_BASE}/files/${upload.file_id}` } }
         const own = await appFileContent(app.id, id)
         await share(asFile(own.name, own.media_type, own.content))
@@ -70,10 +70,10 @@ export function appHost(app: Pick<AppDetail, 'id' | 'name' | 'current_version'>,
         files: async (topic, op, file) => {
             if (op === 'list') {
                 const own = (await appFiles(app.id)) ?? []
-                return [...own, ...(await conversationFiles(agentId, topic)).map(entryOf)]
+                return [...own, ...(await conversationFiles(app.id, agentId, topic)).map(entryOf)]
             }
             if (op === 'keep') {
-                const upload = (await conversationFiles(agentId, topic)).find((f) => f.file_id === file)
+                const upload = (await conversationFiles(app.id, agentId, topic)).find((f) => f.file_id === file)
                 if (!upload) throw new Error('file not found')
                 const bytes = await (await transport.fetchFile(`/files/${upload.file_id}`)).blob()
                 return addAppFile(app.id, upload.filename, await fileToBase64(bytes), 'conversation')

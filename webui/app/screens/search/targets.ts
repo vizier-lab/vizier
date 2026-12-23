@@ -1,4 +1,5 @@
 import { appChannel } from '../../api/endpoints/apps'
+import { sideChannel } from '../../api/endpoints/chat'
 import type { SearchTarget } from '../../api/endpoints/search'
 import { bundleHref, docHref } from '../../lib/memoryTree'
 import { PAGE_PATH } from '../shell/pages'
@@ -48,12 +49,14 @@ function chatHref(base: string, params: Record<string, string>, apps: DrivenApp[
     const query = (first: string) => [first, mark].filter(Boolean).join('&')
     const withQuery = (path: string, first = '') => (query(first) ? `${path}?${query(first)}` : path)
 
-    if (channel.startsWith('http__')) return withQuery(`${base}/chat/${enc(topic)}`)
-    if (channel.startsWith('app__')) {
-        const appId = channel.slice(channel.lastIndexOf('__') + 2)
+    const tail = channel.slice(channel.lastIndexOf('__') + 2)
+    const side = channel.startsWith('http__') && tail.startsWith(sideChannel(''))
+    if (channel.startsWith('http__') && !side) return withQuery(`${base}/chat/${enc(topic)}`)
+    if (side || channel.startsWith('app__')) {
+        const appId = side ? tail.slice(sideChannel('').length) : tail
         const app = apps.find((a) => a.id === appId)
         if (app?.driver?.agent_id === params.agent) return withQuery(`/apps/${enc(appId)}/${enc(topic)}`)
-        return withQuery(`${base}/chat/${enc(topic)}`, `channel=${appChannel(enc(appId))}`)
+        return withQuery(`${base}/chat/${enc(topic)}`, `channel=${side ? sideChannel(enc(appId)) : appChannel(enc(appId))}`)
     }
     return withQuery(`${base}/chat/read`, `channel=${enc(channel)}`)
 }

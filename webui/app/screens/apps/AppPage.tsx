@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo } from 'react'
 import { appFileContent, appFiles, saveAppState, type AppDetail } from '../../api/endpoints/apps'
-import { CHANNEL } from '../../api/endpoints/chat'
+import { sideChannel } from '../../api/endpoints/chat'
 import { showApp, useTestRuns, type TestRun } from '../../lib/apps/testRun'
 import { useNotifications } from '../../stores/notifications'
 import { toast } from '../../stores/toasts'
@@ -40,7 +40,7 @@ export function AppPage({ app, topicId, reloads = 0 }: { app: AppDetail; topicId
             app={host}
             agentId={agentId}
             topicId={topicId}
-            channel={CHANNEL}
+            channel={sideChannel(app.id)}
             pageId={app.id}
             version={version}
             title={app.name}
@@ -67,7 +67,7 @@ function TestedPage({ app, topicId, run }: { app: AppDetail; topicId: string; ru
             app={host}
             agentId={agentId}
             topicId={topicId}
-            channel={CHANNEL}
+            channel={sideChannel(app.id)}
             pageId={app.id}
             version={run.test.version}
             title={app.name}

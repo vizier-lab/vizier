@@ -1,4 +1,5 @@
 import { appChannel } from '../api/endpoints/apps'
+import { sideChannel } from '../api/endpoints/chat'
 import type { ConversationItem } from '../api/endpoints/conversations'
 import { zoned } from './timezone'
 
@@ -25,13 +26,19 @@ export function rowTime(at: string, now: Date = new Date()): string {
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-/** The app of a listed channel (`app__<user>__<app id>`) or a wire one (`app__<app id>`). */
-const appOf = (channel: string) => channel.slice(channel.lastIndexOf('__') + 2)
+/** The wire channel of an app conversation's listed slug: `http__<user>__<side channel>`, or
+ * `app__<user>__<app id>` for one an app left behind. */
+const wireChannel = (listed: string) => {
+    const tail = listed.slice(listed.lastIndexOf('__') + 2)
+    return listed.startsWith('http__') ? tail : appChannel(tail)
+}
 
-/** The app named by a chat address's `?channel=`: only a conversation that left its app has one. */
+const isAppChannel = (channel: string) => channel.startsWith(appChannel('')) || channel.startsWith(sideChannel(''))
+
+/** The app chat named by a chat address's `?channel=`: one opened away from its app. */
 export function outsideApp(search: URLSearchParams): string | null {
     const channel = search.get('channel') ?? ''
-    return channel.startsWith(appChannel('')) ? channel.slice(appChannel('').length) || null : null
+    return isAppChannel(channel) && channel !== appChannel('') && channel !== sideChannel('') ? channel : null
 }
 
 /**
@@ -39,8 +46,8 @@ export function outsideApp(search: URLSearchParams): string | null {
  * its channel, an app's by both.
  */
 export function isCurrentConversation(c: ConversationItem, here: { topic?: string; channel?: string | null }): boolean {
-    if (here.channel?.startsWith(appChannel('')))
-        return c.kind === 'app' && appOf(c.channel) === appOf(here.channel) && c.latest_topic === here.topic
+    if (here.channel && isAppChannel(here.channel))
+        return c.kind === 'app' && wireChannel(c.channel) === here.channel && c.latest_topic === here.topic
     if (here.channel) return c.channel === here.channel
     return c.kind === 'webui' && c.latest_topic === here.topic
 }
@@ -53,9 +60,8 @@ export function isCurrentConversation(c: ConversationItem, here: { topic?: strin
 export function conversationHref(agentId: string, c: ConversationItem): string {
     if (c.kind === 'webui') return `/${agentId}/chat/${encodeURIComponent(c.latest_topic)}`
     if (c.kind === 'app') {
-        const appId = encodeURIComponent(appOf(c.channel))
         const topic = encodeURIComponent(c.latest_topic)
-        return `/${agentId}/chat/${topic}?channel=${appChannel(appId)}`
+        return `/${agentId}/chat/${topic}?channel=${encodeURIComponent(wireChannel(c.channel))}`
     }
     const read = `/${agentId}/chat/read?channel=${encodeURIComponent(c.channel)}`
     return c.kind === 'consultation' ? `${read}&topic=${encodeURIComponent(c.latest_topic)}` : read

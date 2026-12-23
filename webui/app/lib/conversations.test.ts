@@ -53,13 +53,17 @@ describe('conversationHref', () => {
 describe('an app’s conversations', () => {
     const at = new Date(2026, 9, 23, 9, 0)
     const live = item('app__ada__ap_1', 'app', at, 't 1')
+        const side = item('http__ada__vizier-webui-ap_1', 'app', at, 't 1')
+        expect(conversationHref('arc', side)).toBe('/arc/chat/t%201?channel=vizier-webui-ap_1')
+        expect(isCurrentConversation(side, { topic: 't 1', channel: 'vizier-webui-ap_1' })).toBe(true)
 
     it('open in the agent’s chat, on the channel they were held on', () => {
         expect(conversationHref('arc', live)).toBe('/arc/chat/t%201?channel=app__ap_1')
     })
     it('are recognised from the address of one outside its app', () => {
-        expect(outsideApp(new URLSearchParams('channel=app__ap_1'))).toBe('ap_1')
-        for (const search of ['', 'channel=app__', 'channel=discord__1', 'channel=project__p']) expect(outsideApp(new URLSearchParams(search))).toBeNull()
+        expect(outsideApp(new URLSearchParams('channel=app__ap_1'))).toBe('app__ap_1')
+        expect(outsideApp(new URLSearchParams('channel=vizier-webui-ap_1'))).toBe('vizier-webui-ap_1')
+        for (const search of ['', 'channel=app__', 'channel=vizier-webui-', 'channel=vizier-webui', 'channel=discord__1', 'channel=project__p']) expect(outsideApp(new URLSearchParams(search))).toBeNull()
     })
     it('are the one on screen only under their own channel', () => {
         expect(isCurrentConversation(live, { topic: 't 1', channel: 'app__ap_1' })).toBe(true)

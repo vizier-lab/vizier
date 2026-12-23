@@ -4,7 +4,7 @@ import { appConversations } from './conversations'
 
 const item = (topic: string, at: string, title = topic): ConversationItem => ({
     channel: 'http__ana__vizier-webui',
-    kind: 'webui',
+    kind: 'app',
     title,
     place: '',
     topics: 1,

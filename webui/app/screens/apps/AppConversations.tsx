@@ -33,7 +33,7 @@ export function AppConversations({ appId, driver, current, anchor, onSelect, onN
             const held: ConversationItem[] = []
             let cursor: string | undefined
             for (let page = 0; page < MAX_PAGES; page++) {
-                const answer = await listConversations(driver.agent_id, { channel: 'webui', cursor, limit: 100 })
+                const answer = await listConversations(driver.agent_id, { channel: 'app', cursor, limit: 100 })
                 held.push(...answer.items)
                 if (!answer.next) break
                 cursor = answer.next

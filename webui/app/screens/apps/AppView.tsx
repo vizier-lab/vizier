@@ -5,7 +5,7 @@
 import { AppHeader, IconButton, SlideOver, SplitInsets, TestingControl } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import type { AppDetail } from '../../api/endpoints/apps'
-import { CHANNEL } from '../../api/endpoints/chat'
+import { sideChannel } from '../../api/endpoints/chat'
 import { pageTools, toolDefinitions } from '../../lib/apps/pageTools'
 import { transport } from '../../api/transport'
 import { registerClientCategory, registerTopicClientTools } from '../../lib/clientTools'
@@ -51,9 +51,9 @@ export function AppView({ app, topicId, onNavigate }: Props) {
     const driverId = driver?.agent_id
     useEffect(() => {
         if (!driverId) return
-        void useTurns.getState().open(driverId, topicId, CHANNEL)
+        void useTurns.getState().open(driverId, topicId, sideChannel(app.id))
         return () => useTurns.getState().close(driverId, topicId)
-    }, [driverId, topicId])
+    }, [driverId, topicId, app.id])
 
     // While the app is open its conversation is offered the app's tools and the page's own, and
     // told what the app is now. Both are read again whenever the app changes.
@@ -226,7 +226,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 key={`${app.id}:${driver.agent_id}`}
                 held
                 agentId={driver.agent_id}
-                channel={CHANNEL}
+                channel={sideChannel(app.id)}
                 topicId={topicId}
                 onNavigate={onNavigate}
                 chrome={chrome}

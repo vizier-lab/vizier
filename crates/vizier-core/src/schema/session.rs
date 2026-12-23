@@ -16,6 +16,18 @@ pub const NEW_SESSION_TITLE: &str = "New session";
 /// `specs/072-agent-apps` research D2).
 pub const APP_CHANNEL_PREFIX: &str = "app__";
 
+/// The WebUI's own channel.
+pub const WEBUI_CHANNEL_ID: &str = "vizier-webui";
+
+/// The prefix of the WebUI's side channels (`vizier-webui-<name>`): chats a screen keeps for
+/// itself. They behave as WebUI chats but stay out of the main conversation list.
+pub const WEBUI_SIDE_PREFIX: &str = "vizier-webui-";
+
+/// Whether a web channel id is the WebUI's own or one of its side channels.
+pub fn is_webui_channel(channel_id: &str) -> bool {
+    channel_id == WEBUI_CHANNEL_ID || channel_id.starts_with(WEBUI_SIDE_PREFIX)
+}
+
 /// The prefix of every app id.
 pub const APP_ID_PREFIX: &str = "ap_";
 

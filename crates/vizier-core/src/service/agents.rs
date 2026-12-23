@@ -1431,7 +1431,7 @@ pub async fn chat(
         who.clone()
     };
     if let Some(choice) = &body.model_override {
-        if body.channel_id != "vizier-webui" {
+        if !crate::schema::is_webui_channel(&body.channel_id) {
             return Err(ServiceError::Invalid {
                 status: 422,
                 message: "model override is supported only for WebUI chat channels".into(),
