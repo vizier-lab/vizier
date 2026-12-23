@@ -187,6 +187,109 @@ export interface DesktopBrowser {
     forgetSignins(agentId: string): Promise<{ closed: number }>
 }
 
+/** What the system lets companion mode do, or why not. */
+export type CompanionAbility = { state: 'yes' } | { state: 'needs_permission'; which: CompanionPermission; reason: string } | { state: 'no'; reason: string }
+
+export type CompanionPermission = 'accessibility' | 'screen_recording'
+
+export type CompanionAbilities = {
+    read: CompanionAbility
+    pictures: CompanionAbility
+    /** Marks can be put on the screen. */
+    place: CompanionAbility
+    /** The person's own mouse and keyboard can be borrowed. */
+    borrow: CompanionAbility
+    /** The choice of windows can show a small picture of each. */
+    previews: boolean
+}
+
+/** Something that can be shared. Id 0 is the entire screen. */
+export type CompanionChoice = { id: number; title: string; app: string; screen: boolean; shared: boolean }
+
+export type CompanionShared = { id: string; kind: 'window' | 'screen'; title: string; app: string; visible: boolean }
+
+/** What the agent waits for the person to answer. */
+export type CompanionQuestion = {
+    id: number
+    kind: 'control' | 'borrow' | 'sends' | 'deletes' | 'unknown' | 'step'
+    /** The kind of action: press, set_text, keys… */
+    action: string
+    /** What it acts on: the control's name, or the keys. */
+    on: string
+    window: string
+    /** The step, the reason, or the text to be typed. */
+    text: string
+}
+
+export type CompanionStatus =
+    | { open: false; visible: boolean }
+    | {
+          open: true
+          visible: boolean
+          agent_id: string
+          topic_id: string
+          shared: CompanionShared[]
+          control: 'none' | 'allowed' | 'refused'
+          borrowing: 'none' | 'allowed' | 'refused'
+          /** The agent has the person's mouse and keyboard this moment. */
+          borrowed_now: boolean
+          stopped: boolean
+          marks: number
+          question: CompanionQuestion | null
+          click_and_type: boolean
+          borrow_input: boolean
+      }
+
+/** Without a conversation: go on with the open one, or start a new one. */
+export type CompanionWanted = { agent_id?: string | null; topic_id?: string | null }
+
+export type CompanionShortcut = {
+    keys: string
+    working: boolean
+    /** Why it does not work. */
+    reason: string | null
+    /** The system chooses the keys. */
+    by_system: boolean
+}
+
+/** Companion mode: the island over the person's other programs, which only the desktop app has. */
+export interface DesktopCompanion {
+    status(): Promise<CompanionStatus>
+    onChange(fn: (status: CompanionStatus) => void): Promise<() => void>
+    open(wanted: CompanionWanted): Promise<void>
+    end(): Promise<void>
+    shortcut(): Promise<CompanionShortcut>
+    setShortcut(keys: string): Promise<CompanionShortcut>
+
+    // The island's own page only.
+    onOpen(fn: () => void): Promise<() => void>
+    /** What the island was asked to open, once. */
+    wanted(): Promise<CompanionWanted | null>
+    /** False when the agent has no Computer connection. */
+    begin(agentId: string, topicId: string, agentName: string): Promise<boolean>
+    abilities(): Promise<CompanionAbilities>
+    askPermission(which: CompanionPermission): Promise<void>
+    choices(): Promise<CompanionChoice[]>
+    /** A small picture as a data URL. */
+    thumbnail(id: number): Promise<string | null>
+    share(ids: number[]): Promise<void>
+    unshare(id: string): Promise<void>
+    call(key: BrowserKey, tool: string, args: Record<string, unknown>): Promise<BrowserAnswer>
+    answer(question: number, yes: boolean): Promise<boolean>
+    stop(): Promise<void>
+    /**
+     * Before each message: what to tell the agent about the session. Null when it is over.
+     * `wantsControl`: the person asks for the work to be done, after refusing it before.
+     */
+    message(wantsControl: boolean): Promise<string | null>
+    hide(): Promise<void>
+    /** Shows the hidden island again, without taking the keyboard. */
+    comeBack(): Promise<void>
+    size(width: number, height: number): Promise<void>
+    /** Brings the main window to this conversation. */
+    openChat(): Promise<void>
+}
+
 export type AppTools = {
     tools: { name: string; category: string; description: string; input_schema: object }[]
     category: { name: string; description: string }
@@ -200,6 +303,7 @@ export type AppToolAnswer = { result: unknown; files: { name: string; content: s
 
 export interface DesktopShell {
     browser: DesktopBrowser
+    companion: DesktopCompanion
     accounts: DesktopAccounts
     /** This app's own version, for the first run's status line. */
     appVersion(): Promise<string>

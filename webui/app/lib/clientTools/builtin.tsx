@@ -9,12 +9,16 @@
 import { isDesktop } from '../../api/transport'
 import { ClientCallChip } from '../../screens/chat/ClientCalls'
 import { BrowserTurnCard } from '../../screens/chat/client/BrowserTurnCard'
+import { ComputerRequestCard } from '../../screens/chat/client/ComputerRequestCard'
 import { GenerativeUi } from '../../screens/chat/client/GenerativeUi'
 import { InteractivePage } from '../../screens/chat/client/InteractivePage'
 import { useAgents } from '../../stores/agents'
+import { isIsland } from '../../stores/companion'
 import { useTurns } from '../../stores/turns'
 import { registerClientCategory, registerClientTool } from '../clientTools'
-import { BROWSER_CATEGORY, browserTools, loadBrowserAddons } from './browser'
+import { loadAddons } from './addons'
+import { BROWSER_CATEGORY, browserTools } from './browser'
+import { COMPUTER_CATEGORY, computerRequest, recordedComputerTools } from './computer'
 import { INTERFACE_CATEGORY, INTERFACE_TOOLS } from './interface'
 
 registerClientCategory(INTERFACE_CATEGORY)
@@ -28,8 +32,19 @@ for (const tool of browserTools({
     registerClientTool({ ...tool, declare: isDesktop })
 registerClientCategory(BROWSER_CATEGORY)
 
+// The person's own screen. A chat can only ask for it; the island offers the rest on its own
+// conversation (`screens/companion`).
+for (const tool of recordedComputerTools()) registerClientTool(tool)
+registerClientTool(
+    computerRequest({
+        declare: isDesktop && !isIsland,
+        render: (call, ctx) => <ComputerRequestCard call={call} ctx={ctx} />,
+    })
+)
+registerClientCategory(COMPUTER_CATEGORY)
+
 if (isDesktop) {
-    const load = (agents: { agent_id: string }[]) => void loadBrowserAddons(agents.map((a) => a.agent_id))
+    const load = (agents: { agent_id: string }[]) => void loadAddons(agents.map((a) => a.agent_id))
     load(useAgents.getState().agents)
     useAgents.subscribe((state, before) => {
         if (state.agents !== before.agents) load(state.agents)
@@ -37,7 +52,7 @@ if (isDesktop) {
     // An agent may add or remove the addon itself, during a turn.
     useTurns.subscribe((state, before) => {
         for (const [key, topic] of Object.entries(state.topics)) {
-            if (topic.phase === 'idle' && (before.topics[key]?.phase ?? 'idle') !== 'idle') void loadBrowserAddons([key.split('/')[0]])
+            if (topic.phase === 'idle' && (before.topics[key]?.phase ?? 'idle') !== 'idle') void loadAddons([key.split('/')[0]])
         }
     })
 }

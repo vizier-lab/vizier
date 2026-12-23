@@ -75,6 +75,10 @@ type Props = {
     inviting?: boolean
     /** At the right of the line under the box, beside the busy hint: the model picker. */
     footTrailing?: ReactNode
+    /** No box of its own, and its host's tools and words in its row (the companion island). */
+    bare?: boolean
+    beforeTools?: ReactNode
+    beforeSend?: ReactNode
     /** Omit the line under the box (the keys hint and upload status), e.g. in an app's side chat. */
     hideHint?: boolean
 }
@@ -114,6 +118,9 @@ export function Composer({
     inviting,
     footTrailing,
     hideHint,
+    bare,
+    beforeTools,
+    beforeSend,
 }: Props) {
     const mobile = useMobile()
     const [value, setValue] = useState('')
@@ -479,6 +486,9 @@ export function Composer({
             }}
         >
             <LibraryComposer
+                bare={bare}
+                beforeTools={beforeTools}
+                beforeSend={beforeSend}
                 context={context}
                 inviting={inviting}
                 agentName={agentName}

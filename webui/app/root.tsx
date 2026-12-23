@@ -17,6 +17,7 @@ import { RuntimeBanner } from './screens/desktop/RuntimeBanner'
 import { UpdateBanner } from './screens/desktop/UpdateBanner'
 import { activeAccount, useAccounts } from './stores/accounts'
 import { useAppearance } from './stores/appearance'
+import { isIsland, useCompanion } from './stores/companion'
 import { useDesktop } from './stores/desktop'
 import { useNotifications } from './stores/notifications'
 import { toast, useToasts } from './stores/toasts'
@@ -55,11 +56,29 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+    return isIsland ? <IslandApp /> : <MainApp />
+}
+
+/** The companion island's window: the same stores, but none of what belongs to the main window. */
+function IslandApp() {
+    const { ready, init } = useDesktop()
+    const loaded = useAccounts((s) => s.loaded)
+    useEffect(() => {
+        init()
+        useAccounts.getState().init()
+        useCompanion.getState().init()
+        return useAppearance.getState().init()
+    }, [init])
+    return ready && loaded ? <Outlet /> : null
+}
+
+function MainApp() {
     const navigate = useNavigate()
     const { desktop, ready, state, update, init } = useDesktop()
 
     const accounts = useAccounts()
     useEffect(() => init(), [init])
+    useEffect(() => useCompanion.getState().init(), [])
     useEffect(() => accounts.init(), []) // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => useAppearance.getState().init(), [])
 

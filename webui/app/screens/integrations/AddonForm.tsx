@@ -4,7 +4,9 @@ import { ApiError } from '../../api/client'
 import type { IntegrationItem, Kind, KindField } from '../../api/endpoints/integrations'
 import { transport } from '../../api/transport'
 import { WEB_BROWSER_ADDON } from '../../lib/clientTools/browser'
-import { ADDON_TOOLS } from '../../lib/integrations'
+import { ADDON_TOOLS, FIELD_HINTS } from '../../lib/integrations'
+import { COMPUTER_ADDON } from '../../lib/clientTools/computer'
+import { useAccounts, activeAccount } from '../../stores/accounts'
 import { RemoveLink } from './InlineForm'
 
 export type SaveAddon = (kind: Kind, settings: Record<string, unknown>) => Promise<void>
@@ -65,6 +67,10 @@ export function AddonForm({
     const [problem, setProblem] = useState<string>()
     const ready = kind.fields.every((f) => !f.required || String(values[f.key] ?? '').trim() !== '')
     const tools = ADDON_TOOLS[kind.id]
+    const server = useAccounts((s) => {
+        const account = activeAccount(s)
+        return account?.kind === 'server' ? account.label : undefined
+    })
     const signins = kind.id === WEB_BROWSER_ADDON && mode === 'manage' && transport.desktop ? onForgetSignins : undefined
 
     // A secret left blank means "keep the stored one": it is left out of the request.
@@ -101,12 +107,18 @@ export function AddonForm({
                         <AddonField
                             key={f.key}
                             field={f}
+                            hint={FIELD_HINTS[kind.id]?.[f.key]}
                             value={values[f.key]}
                             stored={mode === 'manage' ? item?.settings[f.key] : undefined}
                             onChange={(value) => setValues((s) => ({ ...s, [f.key]: value }))}
                         />
                     ))}
                 </div>
+            )}
+            {kind.id === COMPUTER_ADDON && (
+                <p className="max-w-[60ch] type-small-para text-muted">
+                    Pictures and text it reads are saved with the conversation{server ? ` on ${server}` : ''}.
+                </p>
             )}
             {signins && (
                 <div className="flex flex-col items-start gap-8">
@@ -140,9 +152,9 @@ export function AddonForm({
     )
 }
 
-function AddonField({ field, value, stored, onChange }: { field: KindField; value: unknown; stored: unknown; onChange: (value: unknown) => void }) {
+function AddonField({ field, hint, value, stored, onChange }: { field: KindField; hint?: string; value: unknown; stored: unknown; onChange: (value: unknown) => void }) {
     if (field.type === 'bool') {
-        return <SwitchRow label={field.label} checked={Boolean(value ?? field.default)} onCheckedChange={onChange} />
+        return <SwitchRow label={field.label} helper={hint} checked={Boolean(value ?? field.default)} onCheckedChange={onChange} />
     }
     if (field.type === 'select' && field.options?.length) {
         return (

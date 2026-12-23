@@ -1,5 +1,5 @@
 import { DeleteConversation, type DeleteTarget } from './DeleteConversation'
-import { IconButton } from '@vizier/design'
+import { Banner, IconButton } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { agentState, getAgent } from '../../api/endpoints/agents'
@@ -40,6 +40,8 @@ import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
 import { canManageArtifacts, useAgentAllows } from '../../lib/access'
 import { useTurns } from '../../stores/turns'
+import { useCompanion } from '../../stores/companion'
+import { isInIsland } from '../../lib/companion'
 import { handoff } from '../../stores/handoff'
 import { conversationTitle, UNTITLED } from '../../lib/conversations'
 
@@ -241,6 +243,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         const h = handoff.take(agentId, topicId)
         if (h) send(agentId, topicId, h.text, h.attachments, h.spoken)
     }, [connection, agentId, topicId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    const inIsland = useCompanion((s) => channel === CHANNEL && isInIsland(s.status, agentId, topicId))
 
     // "Back online" shows for a moment after a drop.
     const wasDown = useRef(false)
@@ -493,6 +497,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     >
                     {/* The composer stays max-w-4xl plus its own 28px; the messages are narrower (max-w-3xl), inside it. */}
                     <div className="mx-auto w-full max-w-[calc(var(--container-4xl)+28px)]">
+                    {inIsland && <Banner className="mb-8" tone="working" title="This conversation is open in the island" />}
                     {chrome?.note && <div className="mb-8">{chrome.note}</div>}
                     {/* Pills for what is not finished with, and the panel they open, above the box. */}
                     <ChatStatusStrip

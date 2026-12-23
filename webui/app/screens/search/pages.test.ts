@@ -14,6 +14,7 @@ const NOT_PAGES = [
     '/login',
     '/onboarding',
     '/share/:shareId',
+    '/companion',
     '/connect',
     '/agents/new',
     '/apps/:appId',

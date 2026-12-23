@@ -15,7 +15,9 @@ import { emptyTopic, reduce, type Action, type QueuedMessage, type TopicState } 
 import { modelOverridePayload } from '../lib/modelOverride'
 import { releaseForMessage } from '../lib/browser/handoff'
 import { handleClientCall } from '../lib/clientTools'
+import { isInIsland } from '../lib/companion'
 import { playNotify } from '../lib/sound'
+import { isIsland, useCompanion } from './companion'
 import { topicKey, useConnection } from './connection'
 import { useUiVerify } from './uiVerify'
 import { useSession } from './session'
@@ -302,7 +304,9 @@ export const useTurns = create<TurnStore>()((set, get) => {
                     // An agent's reply arrived (a streamed step or an error is not one).
                     if (frame.kind === 'response') {
                         const content = frame.response.content
-                        if (typeof content === 'object' && ('message' in content || 'audio_reply' in content)) playNotify()
+                        const reply = typeof content === 'object' && ('message' in content || 'audio_reply' in content)
+                        // Open in both windows, it sounds once: in the island.
+                        if (reply && (isIsland || !isInIsland(useCompanion.getState().status, agentId, topicId))) playNotify()
                     }
                     // The agent stored a message this page was drawing as waiting: the wait is over.
                     if (frame.kind === 'history_entry' && frame.entry.content.Request) {

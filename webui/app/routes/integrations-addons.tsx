@@ -11,7 +11,8 @@ import {
 } from '../api/endpoints/integrations'
 import { isDesktop, transport } from '../api/transport'
 import { mayAddAddon, offeredAddons, usePermissions } from '../lib/access'
-import { setBrowserAddon, WEB_BROWSER_ADDON } from '../lib/clientTools/browser'
+import { setAddons } from '../lib/clientTools/addons'
+import { WEB_BROWSER_ADDON } from '../lib/clientTools/browser'
 import { cardState, stateDetail } from '../lib/integrations'
 import { useIntegrationList } from '../lib/useIntegrationList'
 import { AddonDialog, AddonForm } from '../screens/integrations/AddonForm'
@@ -48,9 +49,9 @@ export default function IntegrationsAddons() {
         integrationKinds('addon').then(setKinds, () => setKinds([]))
     }, [])
 
-    // So the next message offers the browser, or stops offering it.
+    // So the next message offers the browser or the computer, or stops offering it.
     useEffect(() => {
-        if (isDesktop && data) setBrowserAddon(agentId, data.items)
+        if (isDesktop && data) setAddons(agentId, data.items)
     }, [agentId, data])
 
     const forgetSignins = async () => {
