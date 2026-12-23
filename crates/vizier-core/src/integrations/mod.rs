@@ -54,6 +54,7 @@ impl IntegrationKinds {
                 Arc::new(kinds::office::OfficeKind),
                 Arc::new(kinds::mcp::McpKind),
                 Arc::new(kinds::web_browser::WebBrowserKind),
+                Arc::new(kinds::computer_use::ComputerUseKind),
             ],
             absent: vec![
                 #[cfg(not(feature = "channel-discord"))]
@@ -519,7 +520,7 @@ mod tests {
         let kinds = IntegrationKinds::builtin();
         for kind in kinds.by_family(Some(IntegrationFamily::Addon)) {
             // Its tools are client tools the desktop window declares, never the engine's.
-            if kind.id() == kinds::web_browser::ID {
+            if [kinds::web_browser::ID, kinds::computer_use::ID].contains(&kind.id()) {
                 continue;
             }
             let settings: serde_json::Map<String, serde_json::Value> = kind

@@ -468,6 +468,10 @@ impl Engine {
         Ok(self.settings())
     }
 
+    pub fn set_companion_shortcut(&self, keys: String) {
+        self.save_settings(|s| s.companion.shortcut = Some(keys));
+    }
+
     async fn apply_web_access(&self, running: &mut Running) {
         if let Some(web) = running.web.take() {
             web.stop();

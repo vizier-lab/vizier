@@ -10,6 +10,14 @@ pub fn is_agent_window(label: &str) -> bool {
     label.starts_with(WINDOW_PREFIX)
 }
 
+/// The windows that show Vizier's own page.
+pub const MAIN: &str = "main";
+pub const ISLAND: &str = "companion";
+
+pub fn is_our_window(label: &str) -> bool {
+    label == MAIN || label == ISLAND
+}
+
 /// The app's own schemes. Windows serves each as `http(s)://<scheme>.localhost`.
 const APP_SCHEMES: [&str; 5] = ["tauri", "ipc", "asset", "vizier-asset", "vizier-app"];
 
@@ -34,6 +42,15 @@ mod tests {
 
     fn allowed(url: &str) -> bool {
         may_navigate(&Url::parse(url).unwrap())
+    }
+
+    #[test]
+    fn only_our_two_windows_are_ours() {
+        assert!(is_our_window(MAIN) && is_our_window(ISLAND));
+        for label in ["browser-1", "browser-companion", "companion-1", "main ", ""] {
+            assert!(!is_our_window(label), "{label}");
+        }
+        assert!(!is_agent_window(ISLAND));
     }
 
     #[test]

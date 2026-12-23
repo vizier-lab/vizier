@@ -23,7 +23,8 @@ use crate::{
     local_inbox::{Announce, LocalInbox},
     sessions::{AccountError, Keychain, Sessions},
     apps::{self, host::AppsHost},
-    browser::{self, manager::BrowserManager},
+    browser::{self, guard::{ISLAND, MAIN}, manager::BrowserManager},
+    companion,
     desktop::{self, Navigator},
     engine::{CommandError, Engine, SettingsPatch},
     ipc::{self, AssetReply, Inboxes, IpcError, Topics},
@@ -78,7 +79,7 @@ fn answer_local_notification(app: &AppHandle) {
         match shell.sessions.switch(LOCAL).await {
             Ok(route) => {
                 shell.nav.reload("/notifications".into());
-                let _ = app.emit("desktop://reload", json!({ "route": route }));
+                let _ = app.emit_to(MAIN, "desktop://reload", json!({ "route": route }));
             }
             Err(e) => tracing::warn!("could not switch to This computer: {}", e.message),
         }
@@ -86,11 +87,11 @@ fn answer_local_notification(app: &AppHandle) {
 }
 
 /// Shows the window and sends the WebUI to `href` (held until it is listening).
-fn navigate(app: &AppHandle, href: String) {
+pub(crate) fn navigate(app: &AppHandle, href: String) {
     focus_main(app);
     let shell = app.state::<Shell>();
     if let Some(href) = shell.nav.request(href) {
-        let _ = app.emit("desktop://navigate", json!({ "href": href }));
+        let _ = app.emit_to(MAIN, "desktop://navigate", json!({ "href": href }));
     }
 }
 
@@ -151,8 +152,9 @@ async fn desktop_take_import(shell: State<'_, Shell>) -> Result<Option<OpenedFil
     Ok(Some(OpenedFile { name, bytes: base64::engine::general_purpose::STANDARD.encode(bytes) }))
 }
 
-/// Browsers belong to the running workspace's agents, so they close with it.
-fn close_browsers(app: &AppHandle) {
+/// Browsers and companion mode belong to the running workspace's agents, so they close with it.
+fn close_agent_windows(app: &AppHandle) {
+    companion::commands::end(app);
     app.state::<Arc<BrowserManager>>().close_all();
 }
 
@@ -161,7 +163,7 @@ async fn quit(app: AppHandle) {
     shell.quitting.store(true, std::sync::atomic::Ordering::SeqCst);
     shell.topics.close_all();
     shell.inboxes.close_all();
-    close_browsers(&app);
+    close_agent_windows(&app);
     shell.engine.shutdown().await;
     app.exit(0);
 }
@@ -304,7 +306,7 @@ async fn desktop_account_probe(address: String, shell: State<'_, Shell>) -> Resu
 fn leave_account(app: &AppHandle, shell: &Shell) {
     shell.topics.close_all();
     shell.inboxes.close_all();
-    close_browsers(app);
+    close_agent_windows(app);
 }
 
 #[tauri::command]
@@ -549,7 +551,7 @@ async fn desktop_open_workspace(path: Option<String>, app: AppHandle, shell: Sta
     let Some(path) = chosen else { return Ok(()) };
     shell.topics.close_all();
     shell.inboxes.close_all();
-    close_browsers(&app);
+    close_agent_windows(&app);
     shell.engine.open_workspace(path).await;
     Ok(())
 }
@@ -558,7 +560,7 @@ async fn desktop_open_workspace(path: Option<String>, app: AppHandle, shell: Sta
 async fn runtime_restart(app: AppHandle, shell: State<'_, Shell>) -> Result<(), ()> {
     shell.topics.close_all();
     shell.inboxes.close_all();
-    close_browsers(&app);
+    close_agent_windows(&app);
     shell.engine.restart().await;
     Ok(())
 }
@@ -578,7 +580,7 @@ async fn desktop_settings_set(patch: SettingsPatch, shell: State<'_, Shell>) -> 
 #[tauri::command]
 fn desktop_ready(app: AppHandle, shell: State<'_, Shell>) {
     if let Some(href) = shell.nav.ready() {
-        let _ = app.emit("desktop://navigate", json!({ "href": href }));
+        let _ = app.emit_to(MAIN, "desktop://navigate", json!({ "href": href }));
     }
 }
 
@@ -688,7 +690,7 @@ async fn update_install(progress: Channel<Value>, app: AppHandle, shell: State<'
     let _ = progress.send(json!({ "stage": "restarting" }));
     shell.topics.close_all();
     shell.inboxes.close_all();
-    close_browsers(&app);
+    close_agent_windows(&app);
     shell.engine.shutdown().await;
     app.restart();
 }
@@ -772,7 +774,8 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init());
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build());
 
     builder = builder.register_asynchronous_uri_scheme_protocol("vizier-asset", |ctx, request, responder| {
         if browser::guard::is_agent_window(ctx.webview_label()) {
@@ -835,7 +838,13 @@ pub fn run() {
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
-        browser::commands::browser_forget_signins, browser::commands::browser_input
+        browser::commands::browser_forget_signins, browser::commands::browser_input,
+        companion::commands::companion_status, companion::commands::companion_open, companion::commands::companion_end, companion::commands::companion_wanted,
+        companion::commands::companion_begin, companion::commands::companion_abilities, companion::commands::companion_windows, companion::commands::companion_thumbnail,
+        companion::commands::companion_share, companion::commands::companion_unshare, companion::commands::companion_call, companion::commands::companion_answer,
+        companion::commands::companion_stop, companion::commands::companion_message, companion::commands::companion_hide, companion::commands::companion_return,
+        companion::commands::companion_size, companion::commands::companion_permission, companion::commands::companion_open_chat, companion::commands::companion_shortcut,
+        companion::commands::companion_shortcut_set
     ]);
     #[cfg(not(debug_assertions))]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
@@ -850,7 +859,13 @@ pub fn run() {
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
-        browser::commands::browser_forget_signins, browser::commands::browser_input
+        browser::commands::browser_forget_signins, browser::commands::browser_input,
+        companion::commands::companion_status, companion::commands::companion_open, companion::commands::companion_end, companion::commands::companion_wanted,
+        companion::commands::companion_begin, companion::commands::companion_abilities, companion::commands::companion_windows, companion::commands::companion_thumbnail,
+        companion::commands::companion_share, companion::commands::companion_unshare, companion::commands::companion_call, companion::commands::companion_answer,
+        companion::commands::companion_stop, companion::commands::companion_message, companion::commands::companion_hide, companion::commands::companion_return,
+        companion::commands::companion_size, companion::commands::companion_permission, companion::commands::companion_open_chat, companion::commands::companion_shortcut,
+        companion::commands::companion_shortcut_set
     ]);
 
     let builder = builder
@@ -903,6 +918,7 @@ pub fn run() {
             let browsers = BrowserManager::new(handle.clone(), engine.clone(), sessions.clone());
             browsers.start_housekeeping();
             app.manage(browsers);
+            companion::commands::setup(&handle, engine.clone(), sessions.clone());
             // The engine runs only once This computer is set up (FR-004a); it keeps running while
             // a server account is active (FR-004).
             tauri::async_runtime::spawn(async move {
@@ -963,15 +979,17 @@ pub fn run() {
             #[cfg(windows)]
             let _ = paint_caption(&window, true, None);
 
-            // Tray: Open / Quit; a left click shows the window.
+            // Tray: Open / Companion / Quit; a left click shows the window.
             let open = MenuItem::with_id(app, "open", "Open Vizier", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &quit_item])?;
-            let mut tray = TrayIconBuilder::new()
+            let companion_item = MenuItem::with_id(app, "companion", "Companion", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open, &companion_item, &quit_item])?;
+            let mut tray = TrayIconBuilder::with_id(companion::commands::TRAY)
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open" => focus_main(app),
+                    "companion" => companion::commands::open(app, Default::default()),
                     "quit" => {
                         let app = app.clone();
                         tauri::async_runtime::spawn(quit(app));
@@ -987,6 +1005,8 @@ pub fn run() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(app)?;
+            // Built ahead, hidden, so that summoning it only has to show it.
+            companion::window::build(&handle)?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -996,6 +1016,14 @@ pub fn run() {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
                     browser::handoff::closed_by_person(&app.state::<Arc<BrowserManager>>(), window.label());
+                }
+                return;
+            }
+            // The island closing must not close the app or the main window's streams either.
+            if window.label() == ISLAND {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    companion::commands::end(app);
                 }
                 return;
             }
@@ -1015,7 +1043,7 @@ pub fn run() {
                     if shell.local_inbox.answered() && shell.sessions.active_kind() == Some(AccountKind::Server) {
                         answer_local_notification(app);
                     } else if let Some(href) = shell.nav.on_focus() {
-                        let _ = app.emit("desktop://navigate", json!({ "href": href }));
+                        let _ = app.emit_to(MAIN, "desktop://navigate", json!({ "href": href }));
                     }
                 }
                 WindowEvent::Destroyed => {

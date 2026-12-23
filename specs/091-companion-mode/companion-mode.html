@@ -90,6 +90,7 @@ svg.i{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .plain{color:var(--muted);height:34px;padding:0 8px}
 kbd{font:10.5px 'JetBrains Mono Variable',ui-monospace,monospace;color:var(--faint)}
 .ask h4{font-size:15px;font-weight:600}
+.perm{display:flex;align-items:center;gap:12px;font-weight:500}.perm small{display:block;font-weight:400;font-size:12.5px;color:var(--faint)}.perm svg.i{color:var(--live)}.perm .btn{align-self:center}
 .ask p{font-size:12.5px;color:var(--faint)}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--live);flex:none}
 .dot.wait{background:var(--amber)}
@@ -235,11 +236,13 @@ kbd{font:10.5px 'JetBrains Mono Variable',ui-monospace,monospace;color:var(--fai
       <div class="muted">A connection you switch on per agent, like the web browser.</div>
       <div class="sec"><h3>For linus</h3>
         <div class="er"><span class="n">Click and type</span><span class="grow muted">Asks once per session. Off: only looks and points</span><span class="sw"></span></div>
+        <div class="er"><span class="n">Borrow your mouse and keyboard</span><span class="grow muted">For programs that ignore background clicks. Asks once per session</span><span class="sw"></span></div>
       </div>
       <p class="faint" style="font-size:12.5px">Pictures and text it reads are saved with the conversation on work.example.com.</p>
       <div style="font-size:17px;font-weight:600;margin-top:28px">Settings › Desktop</div>
       <div class="sec"><h3>Companion</h3>
         <div class="er"><span class="n">Shortcut</span><span class="grow muted">From any app</span><kbd>Ctrl + Alt + Space</kbd><button class="btn" style="align-self:center">Change</button></div>
+        <p style="font-size:12.5px;color:var(--failed-text)">Another app already uses Ctrl + Alt + Space. Choose a different shortcut; the tray icon works meanwhile.</p>
       </div>
     </div>
   </div>
@@ -257,7 +260,7 @@ const ib=(p,l,c='')=>`<button class="ib ${c}" aria-label="${l}" title="${l}">${i
 const face=['01110','10101','11111','10001','01110'].join('');
 const sig=()=>`<span class="sig" aria-hidden="true">${[...face].map(c=>`<i class="${c=='1'?'on':''}"></i>`).join('')}</span>`;
 
-const states={choose:'Choosing',ready:'Summoned',listen:'Listening',look:'Looking',point:'Pointing',allow:'Wants control',drive:'In control',ask:'Asks first',yours:'Your turn',done:'Done'};
+const states={choose:'Choosing',ready:'Summoned',listen:'Listening',look:'Looking',point:'Pointing',allow:'Wants control',drive:'In control',ask:'Asks first',yours:'Your turn',borrow:'Asks to borrow',borrowed:'Borrowing',done:'Done',perm:'Needs permission',unable:'Not possible here',old:'Old server'};
 let state='ready',open=false,agent='linus',picking=false,asked=true;
 const agents=['linus','edi','Pele'];
 const wins={'Budget.xlsx':'repeating-linear-gradient(transparent 0 9px,#ddd 9px 10px),repeating-linear-gradient(90deg,transparent 0 33px,#ddd 33px 34px)',
@@ -269,7 +272,7 @@ const wins={'Budget.xlsx':'repeating-linear-gradient(transparent 0 9px,#ddd 9px 
 const SCREEN='Entire screen';
 let shared=['Budget.xlsx'],sel=[];
 const tick='<svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
-const working={look:'Reading Budget.xlsx',drive:'Typing totals, row 6 of 14'};
+const working={look:'Reading Budget.xlsx',drive:'Typing totals, row 6 of 14',borrowed:'Using your mouse. Move it to take over'};
 const chev=up=>ib(up?'<path d="m18 15-6-6-6 6"/>':'<path d="m6 9 6 6 6-6"/>',up?'Collapse to one line':'Open the reply','toggle');
 
 const close=ib(I.x,'End companion mode (Esc)'), hide=()=>ib(I.x,'Hide. '+agent+' keeps working');
@@ -292,6 +295,11 @@ function body(){
   case 'drive':return `${who(chev(1)+hide())}<div><span class="shine">Typing totals, row 6 of 14</span></div>${msg()}${tools(stop)}`;
   case 'ask':return `${note('waiting for you')}<div class="ask"><h4>Delete 3 empty rows?</h4><p>Rows 17 to 19 of Budget.xlsx. You can undo with Ctrl + Z.</p></div><div class="tools" style="gap:8px"><button class="btn danger">Delete rows</button><button class="btn tall">Keep them</button></div>`;
   case 'allow':return `${note('waiting for you')}<div class="ask"><h4>Let ${agent} click and type?</h4><p>Only in what you share, until you end companion mode. It still asks before sending or deleting.</p></div><div class="tools" style="gap:8px"><button class="btn ink">Allow this session</button><button class="btn tall">Just show me</button></div>`;
+  case 'borrowed':return `${who(chev(1)+hide())}<div class="line"><span class="dot wait"></span><span>Using your mouse and keyboard. Move the mouse or press a key to take over.</span></div>${msg()}${tools(stop)}`;
+  case 'borrow':return `${note('waiting for you')}<div class="ask"><h4>Lend ${agent} your mouse and keyboard?</h4><p>Budget.xlsx ignores clicks made in the background. ${agent} uses yours for a moment at a time and gives them back. Move the mouse or press a key to take over.</p></div><div class="tools" style="gap:8px"><button class="btn ink">Lend this session</button><button class="btn tall">I'll do it myself</button></div>`;
+  case 'perm':return `${who()}<div class="ask"><h4>Vizier needs permission from macOS</h4><p>Turn on Vizier in each place, then come back. macOS may ask you to reopen Vizier.</p></div><div class="perm"><span class="grow">Accessibility<small>Read windows, point, click and type</small></span><button class="btn">Open settings</button></div><div class="perm"><span class="grow">Screen recording<small>See pictures of windows</small></span><span class="faint" style="display:flex;gap:6px;align-items:center">${tick}Allowed</span></div>`;
+  case 'unable':return `${who()}<div class="line" style="flex-wrap:wrap"><span class="att">${icon(I.window)}Budget.xlsx<small>shared</small><button class="ib" aria-label="Stop sharing Budget.xlsx">${icon(I.x)}</button></span></div><div class="faint" style="font-size:12.5px">Wayland doesn't let apps draw marks or borrow the mouse, so ${agent} describes where to click.</div>${msg()}${tools(talk)}`;
+  case 'old':return `${who()}<div class="ask"><h4>work.example.com needs an update</h4><p>Companion mode needs a newer Vizier on the server. Ask whoever runs it to update, or switch to This computer.</p></div>`;
   case 'yours':return `${note('needs you')}<div class="ask"><h4>Click View for me</h4><p>Budget.xlsx doesn't take clicks in the background, and I won't use your mouse. I'll go on once it's open.</p></div><div class="tools" style="gap:8px"><button class="btn tall">Skip this step</button><button class="btn plain" style="border:0">Stop</button></div>`;
   default:return `${who()}<div class="muted">Looked at Budget.xlsx · typed 14 totals · checked the sum ›</div><div class="prose">All 14 rows add up to 48,210, the same as the summary tab.</div><button class="btn">Open in chat</button>${msg()}${tools(talk)}`;
  }
@@ -312,7 +320,7 @@ function render(){
  $('layer').append(box);
  $('win').classList.toggle('shared',state!=='choose'&&shared.includes('Budget.xlsx'));
  $('stage').classList.toggle('all',state!=='choose'&&shared.includes(SCREEN));
- const driving=state==='drive';
+ const driving=state==='drive'||state==='borrowed';
  const totals=[3120,4480,2990,5210,3705,2660,4100,3015,3890,2745,4320,2510,3300,2165];
  const filled=driving?5:(state==='ask'||state==='done')?14:0;
  $('grid').innerHTML='<tr><th style="width:34px"></th><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><th>1</th><td><b>Team</b></td><td><b>Q3</b></td><td><b>Q4</b></td><td><b>Total</b></td></tr>'+
@@ -324,7 +332,7 @@ function render(){
   if(box.offsetTop+box.offsetHeight>v.y-8&&stage.width-from>w+8){box.style.left=from+'px';box.style.transform='none'}
   add(`<div class="mark" style="left:${v.x-8}px;top:${v.y-4}px;width:${v.w+16}px;height:${v.h+8}px"></div><div class="tag" style="left:${v.x+v.w+16}px;top:${v.y-3}px">Click View</div>`)}
  if(driving){const c=at($('grid').rows[7].cells[4]);add(`<div class="mark" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;border-radius:3px"></div><div class="cursor" style="left:${c.x+c.w-28}px;top:${c.y+14}px"><svg viewBox="0 0 24 24"><path d="M4 3l16 8-7 2-3 7z"/></svg></div><div class="tag" style="left:${c.x+c.w-8}px;top:${c.y+32}px">${agent}</div>`)}
- if(driving)add(`<div class="cursor" style="left:30%;top:72%" title="Your cursor"><svg viewBox="0 0 24 24" style="fill:#fff;stroke:#111"><path d="M4 3l16 8-7 2-3 7z"/></svg></div><div class="tag" style="left:calc(30% + 18px);top:calc(72% + 18px)">You</div>`);
+ if(state==='drive')add(`<div class="cursor" style="left:30%;top:72%" title="Your cursor"><svg viewBox="0 0 24 24" style="fill:#fff;stroke:#111"><path d="M4 3l16 8-7 2-3 7z"/></svg></div><div class="tag" style="left:calc(30% + 18px);top:calc(72% + 18px)">You</div>`);
  $('tray').innerHTML=(shared.length&&state!=='choose'?'<span class="dot" title="Sharing"></span>':'')+sig()+'<span>14:32</span>';
 }
 const goto=k=>document.querySelector(`#state [data-k=${k}]`).click();

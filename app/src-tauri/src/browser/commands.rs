@@ -1,5 +1,5 @@
-//! The commands the desktop WebUI drives the browser with. Only the main window may call them;
-//! agent windows are refused before any command runs.
+//! The commands the desktop WebUI drives the browser with. Only the main window and
+//! the companion's island may call them; agent windows are refused before any command runs.
 
 use std::sync::Arc;
 
@@ -10,8 +10,8 @@ use super::{Key, handoff, live, manager::BrowserManager};
 
 type Browsers<'a> = State<'a, Arc<BrowserManager>>;
 
-fn from_main_window(webview: &Webview) -> Result<(), String> {
-    if webview.label() == "main" {
+fn from_our_window(webview: &Webview) -> Result<(), String> {
+    if super::guard::is_our_window(webview.label()) {
         Ok(())
     } else {
         Err("refused".into())
@@ -29,7 +29,7 @@ pub async fn browser_call(
     webview: Webview,
     browsers: Browsers<'_>,
 ) -> Result<Value, String> {
-    from_main_window(&webview)?;
+    from_our_window(&webview)?;
     let key = Key { agent_id, topic_id };
     Ok(match browsers.inner().call(&key, &tool, &args, &call_id).await {
         Ok(done) => json!({ "ok": done.result, "blobs": done.blobs }),
@@ -47,7 +47,7 @@ pub async fn browser_watch(
     webview: Webview,
     browsers: Browsers<'_>,
 ) -> Result<Value, String> {
-    from_main_window(&webview)?;
+    from_our_window(&webview)?;
     let key = Key { agent_id, topic_id };
     let size = width.zip(height).map(|(width, height)| live::Size::new(width, height));
     let watch = browsers
@@ -67,7 +67,7 @@ pub async fn browser_watch_size(
     webview: Webview,
     browsers: Browsers<'_>,
 ) -> Result<(), String> {
-    from_main_window(&webview)?;
+    from_our_window(&webview)?;
     browsers.watchers.resize(&Key { agent_id, topic_id }, watch, live::Size::new(width, height));
     Ok(())
 }
@@ -80,7 +80,7 @@ pub async fn browser_unwatch(
     webview: Webview,
     browsers: Browsers<'_>,
 ) -> Result<(), String> {
-    from_main_window(&webview)?;
+    from_our_window(&webview)?;
     browsers.watchers.end(&Key { agent_id, topic_id }, watch);
     Ok(())
 }
@@ -92,7 +92,7 @@ pub async fn browser_status(
     webview: Webview,
     browsers: Browsers<'_>,
 ) -> Result<Value, String> {
-    from_main_window(&webview)?;
+    from_our_window(&webview)?;
     Ok(browsers.status(&Key { agent_id, topic_id }).await)
 }
 
@@ -103,7 +103,7 @@ pub async fn browser_take_over(
     webview: Webview,
     browsers: Browsers<'_>,
 ) -> Result<Value, String> {
-    from_main_window(&webview)?;
+    from_our_window(&webview)?;
     handoff::take_over(&browsers, &Key { agent_id, topic_id }).map_err(|e| e.to_string())?;
     Ok(json!({ "driving": true }))
 }
@@ -117,7 +117,7 @@ pub async fn browser_input(
     webview: Webview,
     browsers: Browsers<'_>,
 ) -> Result<(), String> {
-    from_main_window(&webview)?;
+    from_our_window(&webview)?;
     let input = super::tools::input(&input).map_err(|e| e.to_string())?;
     browsers
         .person_input(&Key { agent_id, topic_id }, &input)
@@ -133,7 +133,7 @@ pub async fn browser_mute(
     webview: Webview,
     browsers: Browsers<'_>,
 ) -> Result<(), String> {
-    from_main_window(&webview)?;
+    from_our_window(&webview)?;
     browsers.set_muted(&Key { agent_id, topic_id }, muted);
     Ok(())
 }
@@ -145,7 +145,7 @@ pub async fn browser_hand_back(
     webview: Webview,
     browsers: Browsers<'_>,
 ) -> Result<Value, String> {
-    from_main_window(&webview)?;
+    from_our_window(&webview)?;
     Ok(handoff::hand_back(&browsers, &Key { agent_id, topic_id }).await)
 }
 
@@ -156,7 +156,7 @@ pub async fn browser_close(
     webview: Webview,
     browsers: Browsers<'_>,
 ) -> Result<(), String> {
-    from_main_window(&webview)?;
+    from_our_window(&webview)?;
     browsers.close(&Key { agent_id, topic_id });
     Ok(())
 }
@@ -167,7 +167,7 @@ pub async fn browser_forget_signins(
     webview: Webview,
     browsers: Browsers<'_>,
 ) -> Result<Value, String> {
-    from_main_window(&webview)?;
+    from_our_window(&webview)?;
     let closed = browsers.forget_signins(&agent_id).await.map_err(|e| e.message)?;
     Ok(json!({ "closed": closed }))
 }
