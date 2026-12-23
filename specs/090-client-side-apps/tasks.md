@@ -10,8 +10,8 @@ Rules for every task: `CLAUDE.md` applies (never `cargo fmt` the workspace, clip
 
 - [X] T001 Spike in `webui/app/kit/runtime.ts`: from inside a sandboxed app frame, outline the page with element refs, click, type and press keys on a ref, and report console errors over `postMessage`; record what does not work in `specs/090-client-side-apps/research.md` R9
 - [ ] T002 Spike in `app/browser/`: take a DevTools picture of the main window clipped to a given rectangle, using `browser::page::Tab`'s session code; record per-platform results in research.md R9
-- [ ] T003 [P] Mock up in `specs/090-client-side-apps/mockups/app-screens.html`, both themes: driver picker without readiness; app menu and view without schedules, functions and requirements; the "Testing" bar with Stop; the mark on a page-sent message; the account removal confirmation naming its apps. **Wait for the user's approval**
-- [ ] T004 [P] Mock up side-by-side cards in `specs/090-client-side-apps/mockups/card-grid.html`. **Wait for the user's approval**
+- [X] T003 [P] Mock up in `specs/090-client-side-apps/mockups/app-screens.html`, both themes: driver picker without readiness; app menu and view without schedules, functions and requirements; the "Testing" bar with Stop; the mark on a page-sent message; the account removal confirmation naming its apps. Approved 2026-12-23
+- [X] T004 [P] Mock up side-by-side cards in `specs/090-client-side-apps/mockups/card-grid.html`. Approved 2026-12-23
 
 ## Phase 2: Foundational (the local apps host)
 
@@ -94,7 +94,7 @@ Independent of Phases 2 to 7. **Test**: a page with every element, both themes, 
 
 - [ ] T052 [P] [US6] Add the card, stat, table, chart, tabs and callout variants in `design/src/components/` with stories, without changing defaults other screens use
 - [ ] T053 [US6] Use them in `webui/app/kit/elements/index.tsx`; 34px buttons, 40px inputs and 10px images in `webui/app/kit/base.css`
-- [ ] T054 [US6] Build side-by-side cards as approved in T004
+- [ ] T054 [US6] Build side-by-side cards as approved in T004: option A, vertical hairlines between columns, no boxes
 - [ ] T055 [US6] Run `node --test scripts/ui-kit-reference.test.mjs` and `just web-check`; update `crates/vizier-core/assets/ui-kit/` texts if an element's description changed
 
 ## Phase 9: Polish
