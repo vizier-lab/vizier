@@ -81,6 +81,8 @@ type Props = {
     compact?: boolean
     /** Told the width of the list's scroll bar, so what floats over the list can centre on the same column. */
     onScrollbarWidth?: (px: number) => void
+    /** Told whether the list is away from its top, so the header over it can stand out. */
+    onScrolled?: (scrolled: boolean) => void
     loadingOlder: boolean
     onLoadOlder: () => void
     onReact: (uid: string, emoji: string, action: 'added' | 'removed') => void
@@ -154,7 +156,7 @@ function inParts(turn: Turn) {
 const sentByPage = (content: object) =>
     'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
 
-export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: target, onJumped }: Props) {
+export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: target, onJumped }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     // The apps' names, for the mark on a message an app's page sent.
@@ -221,6 +223,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         if (el.firstElementChild) ro.observe(el.firstElementChild)
         return () => ro.disconnect()
     }, [scrollEl, onScrollbarWidth])
+    useEffect(() => onScrolled?.((scrollEl?.scrollTop ?? 0) > 0), [scrollEl, onScrolled])
     const [pinned, setPinned] = useState(true)
     const [unseen, setUnseen] = useState(0)
     const lastCount = useRef(entries.length)
@@ -765,6 +768,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 onKeyDown={release}
                 onScroll={(e) => {
                     const el = e.currentTarget
+                    onScrolled?.(el.scrollTop > 0)
                     setPinned(el.scrollHeight - el.scrollTop - el.clientHeight < 48)
                     measureSoon()
                 }}

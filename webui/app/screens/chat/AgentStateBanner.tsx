@@ -101,5 +101,5 @@ export function AgentStateBanner({ agentName, agentId, health, setup, samples, c
         lines.push(<Banner key="conn" tone="offline" title="Connection lost · reconnecting…" />)
     }
 
-    return lines.length ? <div className="flex flex-col gap-8 px-24 pt-12">{lines}</div> : null
+    return lines.length ? <div className="flex flex-col gap-8 px-24 py-12">{lines}</div> : null
 }

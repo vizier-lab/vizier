@@ -315,7 +315,7 @@ Use the `type-*` utilities (`type-ui-medium`, `type-small`). Tailwind's own font
 
 **The shell.** On a wide screen the rail (66px, one face per agent or app) and the sidebar (256px) sit directly on the shell. The page is a panel inset from its edge by 12px. What a page shows beside itself (a log, one item's details, an app's chat) opens as a second inset on the right, 380px by default, with a handle in the 16px gap. The page narrows for it and stays in use. Nothing slides over a page on a wide screen.
 
-**The page.** The title is plain text in the top left corner; the page's buttons are in a small floating box at the top right. Content scrolls underneath. Together they take 76px.
+**The page.** The title is plain text in the top left corner; the page's buttons are in a small floating box at the top right. Content scrolls underneath. Together they take 56px. At the top of the page nothing marks the header. Once the page scrolls, the header turns solid in the panel's own color, flush with its edges, with the edge shadow below, and the button box melts into it. Never a fade: over a dark picture it reads as smoke.
 
 **The column.** Rows, sections and forms are held to one 768px column, centred (`PageFrame width="column"`). Galleries and calendars get 1024px. The page's gutter is 24px, or 16px on a phone. Every Settings page and agent page uses the same column, so moving between them shifts nothing.
 
@@ -323,9 +323,9 @@ Use the `type-*` utilities (`type-ui-medium`, `type-small`). Tailwind's own font
 
 **Long lists.** A group of more than 12 rows is cut to 10 and ends with "Show all" and the true count. A list longer than 12 gets a search field. A full list has pages of 25.
 
-**Chat.** Messages are in a 768px column and the message box is a little wider. Everything in an agent's turn starts at the left edge of its face, with no indent. Activity lines sit 8px from the text they belong to; messages are 20px apart.
+**Chat.** Messages are in a 768px column and the message box is a little wider. Everything in an agent's turn starts at the left edge of its face, with no indent. Activity lines sit 8px from the text they belong to; messages are 20px apart. The header is the title alone; a second line only says where a conversation from elsewhere comes from.
 
-**Phones.** Below 1024px the rail, the sidebar and the insets go. A header the full width of the screen, flush with its top and set off by the lifted shadow, holds the menu, the agent, search and the bell, with 44px targets. The page's title becomes a plain row under it, rows put their detail on a second line, and side panels become bottom or side sheets. Nothing scrolls sideways.
+**Phones.** Below 1024px the rail, the sidebar and the insets go. A header the full width of the screen, flush with its top, in the panel's own color and set off by the edge shadow, holds the menu, the agent, search and the bell, with 44px targets. The page's title becomes a plain row under it, rows put their detail on a second line, and side panels become bottom or side sheets. Nothing scrolls sideways.
 
 **Spacing.** One Tailwind unit is 1px here, so `p-12` is 12px. Padding, margin and gap use only 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32 and 48; `npm run lint:tokens` checks it.
 
@@ -338,9 +338,11 @@ Use the `type-*` utilities (`type-ui-medium`, `type-small`). Tailwind's own font
 
 ## Elevation & Depth
 
-Depth is mostly tone: the shell is darkest, the page is a step above it, and a hovered row one step off the page. Shadows are for what truly floats. There are two kinds of floating thing.
+Depth is mostly tone: the shell is darkest, the page is a step above it, and a hovered row one step off the page. Shadows are for what truly floats. There are three kinds of floating thing.
 
-**Lifted** (`surface-lifted` + `shadow-lift`) is for controls that stay above the page while it scrolls: the page's button box, save bars, the message box. The phone's header uses it too, though it spans the screen. It is opaque, with no visible border.
+**Lifted** (`surface-lifted` + `shadow-lift`) is for controls that stay above the page while it scrolls: the page's button box, save bars, the message box. It is opaque, with no visible border.
+
+**Edge** (`surface-under-bar`, which has `shadow-edge`) is the page's header while the page is scrolled under it. It is quieter than lifted and fades in over 150ms. The phone's header has it all the time.
 
 **Floating** (`surface-float` + a strong border + `shadow-popover` or `shadow-dialog`) is for what opens and closes: menus, pickers, dialogs. It is the surface color at 80% over a 16px blur.
 
@@ -348,6 +350,7 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 
 ### Shadow Vocabulary
 - **Lift** (light `0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.16)`; dark `0 10px 28px -4px rgb(0 0 0 / 0.7)`): lifted controls.
+- **Edge** (light `0 1px 2px rgb(0 0 0 / 0.05), 0 6px 16px -4px rgb(0 0 0 / 0.09)`; dark a 1px line in the border color and `0 8px 20px -4px rgb(0 0 0 / 0.6)`): a page's header while scrolled.
 - **Popover** (`0 12px 32px -8px rgb(0 0 0 / 0.5)`): menus, pickers, toasts.
 - **Dialog** (`0 20px 48px -12px rgb(0 0 0 / 0.55)`): dialogs, over a 60% scrim of the ground color.
 - **Tuck** (`inset 0 -16px 16px -16px rgb(0 0 0 / 0.3)`): the foot of a panel that goes behind the message box.

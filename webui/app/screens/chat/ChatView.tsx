@@ -64,7 +64,7 @@ export type ChatChrome = {
     /** What an empty conversation opens with, and the line under it. */
     greeting?: string
     greetingMeta?: string
-    /** The header's second line, in place of "webui · topic 1 of 2". */
+    /** The header's second line, such as where a conversation from elsewhere comes from. */
     meta?: string
     /** No sharing: a snapshot reads the agent's own channel, and this one is on another. */
     unshareable?: boolean
@@ -163,13 +163,14 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const composerBox = useRef<HTMLDivElement>(null)
     // The message list's scroll bar narrows its column; the composer below it does not scroll.
     const [scrollbarWidth, setScrollbarWidth] = useState(0)
+    const [scrolled, setScrolled] = useState(false)
     const [composerHeight, setComposerHeight] = useState(120)
     // The composer spans the chat, so its width says when the chat is a narrow panel.
     const [narrow, setNarrow] = useState(false)
     const mobile = useMobile()
     // The header floats over the messages, with any banner under it. An app's chat on a phone is a
     // sheet with a bar of its own, so there the header keeps its row.
-    const [topBox, topHeight] = useHeight(76)
+    const [topBox, topHeight] = useHeight(56)
     const stillTop = mobile && !!header
     useEffect(() => {
         const el = composerBox.current
@@ -350,9 +351,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     })
 
     const failed = health?.state === 'failed'
-    const topicIndex = topics.findIndex((t) => t.topic_id === topicId)
     const title = conversationTitle(
-        state.title || topics[topicIndex]?.title,
+        state.title || topics.find((t) => t.topic_id === topicId)?.title,
         topicId
     )
 
@@ -391,7 +391,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     return (
         <div data-chat-area className="flex min-h-0 flex-1 flex-col">
             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-                <TopOverlay ref={topBox} still={stillTop}>
+                <TopOverlay ref={topBox} scrolled={scrolled} ownShadow={mobile} still={stillTop}>
                     {header ? (
                         header({
                             title,
@@ -404,12 +404,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     <ConversationHeader
                         agentId={agentId}
                         title={title}
-                        meta={
-                            chrome?.meta ??
-                            (topicIndex >= 0
-                                ? `webui · topic ${topicIndex + 1} of ${topics.length}`
-                                : 'webui · new topic')
-                        }
+                        meta={chrome?.meta}
                         current={{ topic: topicId, channel: channelProp }}
                         agentName={agentName}
                         share={
@@ -477,6 +472,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                             bottomInset={composerHeight}
                             compact={narrow}
                             onScrollbarWidth={setScrollbarWidth}
+                            onScrolled={setScrolled}
                             state={state}
                             agent={{ id: agentId, name: agentName, image: agentImage, live: ['live', 'running'].includes(agentState(health)) }}
                             greeting={chrome?.greeting ?? opening}

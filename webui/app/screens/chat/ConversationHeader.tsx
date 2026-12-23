@@ -69,8 +69,8 @@ type Props = {
     share?: ShareTarget
     agentId: string
     title: string
-    /** "webui · topic 3 of 5". */
-    meta: ReactNode
+    /** Where it comes from, when that is not here: a channel, an app, another agent. */
+    meta?: ReactNode
     current?: { topic?: string; channel?: string }
     liveTopics?: string[]
     /** The jobs pill and the panel switch. */

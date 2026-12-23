@@ -4,7 +4,7 @@ import { useMobile } from '../../lib/useMobile'
 import { Link } from 'react-router'
 import { NotificationsBell } from './NotificationsBell'
 import { ConnectionBanner } from './ConnectionBanner'
-import { ScrollUnder, UNDER_BAR } from './TopOverlay'
+import { PageScroller, ScrollUnder } from './TopOverlay'
 
 type Props = Omit<PageHeaderProps, 'children' | 'size'> & {
     children?: ReactNode
@@ -66,12 +66,12 @@ export function PageFrame({ children, width = 'full', fill, back, description, a
             </div>
         )
     const body = (
-        <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${UNDER_BAR}`}>
+        <PageScroller>
             <div className={`mx-auto flex w-full flex-col px-16 py-20 sm:px-24 sm:py-24 ${WIDTHS[width]}`}>
                 {description && <p className="type-ui-para text-muted">{description}</p>}
                 {children}
             </div>
-        </div>
+        </PageScroller>
     )
     // On a phone the bar is a plain row, and the shell says there when the connection is lost.
     if (mobile)

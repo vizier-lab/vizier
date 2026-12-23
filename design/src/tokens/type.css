@@ -248,6 +248,9 @@
   /* Elevation/lift: a page's buttons and the composer over the page. Nothing else marks their edge,
      so a light page gets a close shadow as well as the soft one, and a dark page a deeper one. */
   --vz-shadow-lift: 0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.16);
+  /* Elevation/edge: a page's header while the page is scrolled under it. Quieter than lift; a dark
+     page hides a soft shadow, so it gets a hairline as well. */
+  --vz-shadow-edge: 0 1px 2px rgb(0 0 0 / 0.05), 0 6px 16px -4px rgb(0 0 0 / 0.09);
   /* Elevation/tuck: a back panel's foot, shaded where it goes behind the composer */
   --vz-shadow-tuck: inset 0 -16px 16px -16px rgb(0 0 0 / 0.3);
   /* Elevation/chip: a small pill that sits on the page above the composer */
@@ -257,9 +260,11 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --vz-shadow-lift: 0 10px 28px -4px rgb(0 0 0 / 0.7);
+    --vz-shadow-edge: 0 1px 0 var(--vz-border), 0 8px 20px -4px rgb(0 0 0 / 0.6);
   }
 }
 
 :root[data-theme="dark"] {
   --vz-shadow-lift: 0 10px 28px -4px rgb(0 0 0 / 0.7);
+  --vz-shadow-edge: 0 1px 0 var(--vz-border), 0 8px 20px -4px rgb(0 0 0 / 0.6);
 }

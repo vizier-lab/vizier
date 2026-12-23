@@ -122,7 +122,7 @@ export function Toast({
 
 export type ToastRegionProps = {
   /**
-   * Bottom right by default. `top-right` sits just under the 76px page header, so a toast
+   * Bottom right by default. `top-right` sits just under the 56px page header, so a toast
    * never covers the bell or the page's actions.
    */
   position?: "bottom-right" | "top-right";
@@ -135,7 +135,7 @@ export function ToastRegion({ position = "bottom-right", className, ...rest }: T
       aria-live="polite"
       className={cx(
         "fixed right-24 z-50 flex flex-col gap-10",
-        position === "top-right" ? "top-88" : "bottom-24",
+        position === "top-right" ? "top-88 lg:top-72" : "bottom-24",
         className,
       )}
       {...rest}

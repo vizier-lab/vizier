@@ -11,6 +11,7 @@ import { useRecordRecent } from '../screens/search/useRecordRecent'
 import { useAgents } from '../stores/agents'
 import { assetSrc } from '../lib/fileUrls'
 import { useHeight } from '../lib/useHeight'
+import { useMobile } from '../lib/useMobile'
 import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
 import { TopOverlay } from '../screens/shared/TopOverlay'
 
@@ -116,15 +117,17 @@ export default function ChatRead() {
     }, [agentId, channel, topic, state.entries, loadingOlder])
 
     const [topBox, topHeight] = useHeight(140)
+    const [scrolled, setScrolled] = useState(false)
+    const mobile = useMobile()
     const query = new URLSearchParams(consultation ? { channel, topic } : { channel })
     useRecordRecent(state.entries.length ? { href: `/${agentId}/chat/read?${query}`, title, kind: 'chat', agentId } : null)
 
     return (
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-            <TopOverlay ref={topBox}>
+            <TopOverlay ref={topBox} scrolled={scrolled} ownShadow={mobile}>
                 <ConversationHeader agentId={agentId} title={title} meta={meta} current={{ channel }} />
                 <ConnectionBanner />
-                <div className="px-24 pt-12">
+                <div className="px-24 py-12">
                     <Notice tone="info">
                         {consultation
                             ? `Another agent consulted ${agentName} here. You can read it; only that agent writes in it.`
@@ -139,6 +142,7 @@ export default function ChatRead() {
             ) : (
                 <MessageList
                     topInset={topHeight}
+                    onScrolled={setScrolled}
                     state={state}
                     agent={{ id: agentId, name: agentName, image: assetSrc(agent?.avatar_url) }}
                     hasOlder={!exhausted}

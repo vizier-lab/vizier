@@ -186,6 +186,7 @@
   --shadow-popover: var(--vz-shadow-popover);
   --shadow-dialog: var(--vz-shadow-dialog);
   --shadow-lift: var(--vz-shadow-lift);
+  --shadow-edge: var(--vz-shadow-edge);
   --shadow-tuck: var(--vz-shadow-tuck);
   --shadow-chip: var(--vz-shadow-chip);
 }
@@ -292,17 +293,12 @@
 @utility fade-x {
   mask-image: linear-gradient(90deg, transparent, black 18% 82%, transparent);
 }
-/* The panel colour under a floating header, fading out. Eased, so neither end reads as a line. */
-@utility fade-under-bar {
-  background-image: linear-gradient(
-    var(--color-panel) 0 45%,
-    color-mix(in srgb, var(--color-panel) 92%, transparent) 55%,
-    color-mix(in srgb, var(--color-panel) 74%, transparent) 65%,
-    color-mix(in srgb, var(--color-panel) 48%, transparent) 75%,
-    color-mix(in srgb, var(--color-panel) 22%, transparent) 86%,
-    color-mix(in srgb, var(--color-panel) 6%, transparent) 94%,
-    transparent
-  );
+/* What a page's header stands on once the page has scrolled under it: the panel's own colour, flush
+   with its edges, and a soft shadow below. The clear border is for forced colours, which drop shadows. */
+@utility surface-under-bar {
+  background-color: var(--color-panel);
+  border-bottom: 1px solid transparent;
+  box-shadow: var(--vz-shadow-edge);
 }
 
 @utility fade-bottom {

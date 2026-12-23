@@ -18,7 +18,7 @@ import { useHome } from '../screens/home/useHome'
 import { WaitingList } from '../screens/home/WaitingSection'
 import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
 import { NotificationsBell } from '../screens/shared/NotificationsBell'
-import { ScrollUnder, UNDER_BAR } from '../screens/shared/TopOverlay'
+import { PageScroller, ScrollUnder } from '../screens/shared/TopOverlay'
 import { useAgents } from '../stores/agents'
 import { handoff } from '../stores/handoff'
 import { useNav } from '../stores/nav'
@@ -128,7 +128,7 @@ function StartingPage({ hello }: { hello: string }) {
 
     return (
         <ScrollUnder bar={header}>
-            <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${UNDER_BAR}`}>
+            <PageScroller>
                 <div className="mx-auto flex w-full max-w-760 flex-col gap-32 px-32 pt-24 pb-32 max-sm:px-20">
                     <ActivityPanel onShowAll={() => setShowAll(true)} />
                     <WaitingList waiting={waiting} />
@@ -175,7 +175,7 @@ function StartingPage({ hello }: { hello: string }) {
                         })}
                     </HomeSection>
                 </div>
-            </div>
+            </PageScroller>
             {target && (
                 <div className="relative mx-auto w-full max-w-760 shrink-0 px-24 pb-12">
                     {/* The list fades out behind the box, as the chat's messages do, instead of a hard edge. */}

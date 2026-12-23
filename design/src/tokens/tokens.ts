@@ -159,6 +159,7 @@ export const elevations = [
   { name: "Elevation/popover", utility: "shadow-popover", description: "Menus, pickers, toasts" },
   { name: "Elevation/dialog", utility: "shadow-dialog", description: "Dialogs and confirmations" },
   { name: "Elevation/lift", utility: "shadow-lift", description: "A page's buttons and the composer over the page" },
+  { name: "Elevation/edge", utility: "shadow-edge", description: "A page's header while the page is scrolled under it" },
   { name: "Elevation/tuck", utility: "shadow-tuck", description: "A back panel's foot, behind the composer" },
   { name: "Elevation/chip", utility: "shadow-chip", description: "The status pills above the composer" },
 ] as const;
