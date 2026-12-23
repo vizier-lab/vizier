@@ -70,6 +70,7 @@ Each links to the note that explains it.
 - **Time**: no `Utc::now`/`DateTime<Utc>` in new code (`Timestamp = DateTime<Local>`); text columns sorted as text are written through `time::stored`. [time.md](docs/architecture/time.md)
 - **Storage**: one `SqlStorage` over SQLite and PostgreSQL through the `Dialect` boundary; no parallel PostgreSQL trait impls. PostgreSQL schema changes are ordered files in `storage/sql/postgres/migrations/`. [storage.md](docs/architecture/storage.md)
 - **Apps** live in the desktop app (`app/src-tauri/src/apps/`), never in the engine: an agent reaches them only through client tools, so anything added to the engine for them must serve any client. [apps.md](docs/architecture/apps.md)
+- **Companion mode**: whether an agent may see or do something on the person's screen is decided in `app/src-tauri/src/companion/`, never in the page; only `platform/` knows the system. [companion.md](docs/architecture/companion.md)
 - **Telemetry**: content-bearing span attributes stay behind `capture_content()`; a new `VizierRequest` literal uses `..Default::default()`. Model calls take a `&UsageScope`. [observability.md](docs/architecture/observability.md)
 - **Per-agent isolation**: MCP clients and the shell belong to one agent; no global singletons.
 - **WebUI transport seam**: only `webui/app/api/transport/` may call `fetch`, open a WebSocket, build `/api/v1` URLs or import `@tauri-apps/*` (`boundary.test.ts`). [webui.md](docs/architecture/webui.md)

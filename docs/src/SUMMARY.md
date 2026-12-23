@@ -26,6 +26,7 @@
 - [Using the App with a Server](./app/servers.md)
 - [Web Access](./app/web-access.md)
 - [The agent's browser](./app/browser.md)
+- [Companion mode](./app/companion.md)
 - [Apps](./configuration/apps.md)
 
 # Using Vizier

@@ -428,6 +428,12 @@ A badge is a 16px mono tag for a kind or a role. State is a 7px dot with a word 
 - **Activity** (tools, memory, scripts) is one muted line that opens into its steps, saying what was done in plain words. While it runs, a band of light passes over the words; when it is done it is still.
 - **The message box** is the largest lifted box. Work still running shows as small pills above it.
 
+### The companion island
+A window of its own over other programs (`Island`), so it is the composer's box and nothing around it: 540px wide, `lifted`, the agent's face and name in the first line, the composer without its own box at the foot. While the agent works it is one line (440px): face, what it is doing, Stop.
+- **Nothing floats.** The window is as large as the box, so menus and choices open inside it and it grows; labels of icon buttons are the system's own tooltips.
+- **One thing at a time.** A question, the windows to choose from or a missing permission takes the composer's place. "Waiting for you" is an amber dot at the end of the first line.
+- **Close is ×, once.** It ends companion mode, or hides the island while the agent works.
+
 ### Empty and failed states
 An empty page says what would be there and gives the button that starts it, centred and with no box. A search that finds nothing says so and suggests another word. A failure says what happened, what was kept and what to do next.
 
