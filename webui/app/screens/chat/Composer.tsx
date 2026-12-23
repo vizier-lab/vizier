@@ -2,18 +2,21 @@ import {
     Attachment,
     Composer as LibraryComposer,
     DropZone,
-    Icon,
-    Tooltip,
     VoiceRecorder,
+    type ComposerCompanion,
+    type ComposerOpened,
+    type ComposerWork,
     type MentionMenuItem,
     type SkillMenuItem,
 } from '@vizier/design'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '../../api/client'
 import { entityToken, insertEntityLink } from '../../lib/entityLinks'
 import { useAction } from '../../stores/actions'
 import { isEntitySuggestion, suggestionsFor, useLinkTargets, type EntitySuggestion } from '../../stores/linkTargets'
 import { skillDescription } from '../../lib/skillDescription'
+import { useFileDrop } from '../../lib/useFileDrop'
 import { useMobile } from '../../lib/useMobile'
 import { toast } from '../../stores/toasts'
 import { fileSize, MAX_UPLOAD_BYTES, uploadEach, uploadFile } from '../../lib/upload'
@@ -70,32 +73,24 @@ type Props = {
     onStop: () => void
     /** `/btw <question>`: opens the side chat window, which asks `question` at once. */
     onSideChat?: (question: string) => void
-    /** How full the model's context is: the ring in the tool row. */
+    /** How full the model's context is: the ring beside Send. */
     context?: { used: number; window: number; detail?: string }
     /** A new, empty conversation: the idle box invites a first message. */
     inviting?: boolean
-    /** At the right of the line under the box, beside the busy hint: the model picker. */
-    footTrailing?: ReactNode
     /** No box of its own, and its host's tools and words in its row (the companion island). */
     bare?: boolean
     beforeTools?: ReactNode
+    /** Just left of Send, in the context ring's place: the model picker. */
     beforeSend?: ReactNode
-    /** Omit the line under the box (the keys hint and upload status), e.g. in an app's side chat. */
-    hideHint?: boolean
+    companion?: ComposerCompanion
+    /** Work running behind the conversation, and what is open above the text. */
+    work?: ComposerWork
+    opened?: ComposerOpened | null
 }
 
 let pendingId = 1
 
 /** The library Composer wired to uploads, voice and the slash menu. */
-
-/** Under the composer: what Enter does now. While the agent works, Enter adds to its reply and
- * Ctrl/Cmd+Enter waits for it to finish. Never on a phone, which has no such keys. */
-function KeysHint({ busy }: { busy: boolean }) {
-    const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
-    return busy
-        ? <>Enter to add to this reply · {mac ? '⌘ Enter' : 'Ctrl+Enter'} to send once it's done</>
-        : <>Enter to send · Shift+Enter for a new line</>
-}
 
 /** How many levels the recorder keeps: more than the widest composer has bars (a bar is 4px). */
 const MAX_LEVELS = 400
@@ -117,8 +112,9 @@ export function Composer({
     onSideChat,
     context,
     inviting,
-    footTrailing,
-    hideHint,
+    companion,
+    work,
+    opened,
     bare,
     beforeTools,
     beforeSend,
@@ -135,7 +131,6 @@ export function Composer({
     // The chips taken out while their upload ran: a finished upload isn't sent anyway.
     const removed = useRef(new Set<number>())
     const [skills, setSkills] = useState<SkillMenuItem[]>(BUILTIN)
-    const [dragging, setDragging] = useState(false)
     const [voice, setVoice] = useState<{
         mode: 'recording' | 'recorded'
         elapsed: number
@@ -308,6 +303,10 @@ export function Composer({
             ),
         ])
     }, [])
+
+    // The box is one row, too small to aim at: the whole panel takes the files. The island is small itself.
+    const drop = useFileDrop(box, add, bare)
+    const dropZone = <DropZone look={bare ? 'overlay' : 'cover'} active={drop.over} hint="Files, images and audio" />
 
     /** Takes a chip out of the composer, calling off its upload when one is running. */
     const remove = (id: number) => {
@@ -504,15 +503,6 @@ export function Composer({
         <div
             ref={box}
             className="relative"
-            onDragEnter={(e) => {
-                if (e.dataTransfer.types.includes('Files')) setDragging(true)
-            }}
-            onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node))
-                    setDragging(false)
-            }}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={() => setDragging(false)}
             onPaste={(e) => {
                 const files = Array.from(e.clipboardData.files)
                 if (files.length) add(files)
@@ -549,14 +539,10 @@ export function Composer({
                 }
                 busy={busy}
                 uploading={uploading}
-                hint={
-                    hideHint ? undefined : uploading ? (
-                        'Uploading…'
-                    ) : !mobile && !voice ? (
-                        <KeysHint busy={busy} />
-                    ) : undefined
-                }
-                footTrailing={footTrailing}
+                companion={companion}
+                work={work}
+                opened={opened}
+                phone={mobile}
                 onStop={onStop}
                 disabledReason={disabledReason}
                 placeholder={placeholder}
@@ -577,6 +563,7 @@ export function Composer({
                             elapsed={voice.elapsed}
                             levels={voice.mode === 'recording' ? levels : undefined}
                             onDiscard={discardVoice}
+                            onStop={() => recorder.current?.stop()}
                             playing={playing}
                             progress={progress}
                             onPlayingChange={(p) => {
@@ -587,35 +574,9 @@ export function Composer({
                         />
                     )
                 }
-                overlay={
-                    <DropZone
-                        look="overlay"
-                        active={dragging}
-                        hint="Files, images and audio"
-                        onFiles={(files) => {
-                            setDragging(false)
-                            add(files)
-                        }}
-                    />
-                }
-                afterTools={
-                    // A spoken reply needs the agent's Text-to-Speech: without it, no toggle.
-                    ttsEnabled && (
-                        <Tooltip label="Ask for a spoken reply">
-                            <button
-                                type="button"
-                                aria-label="Ask for a spoken reply"
-                                aria-pressed={spoken}
-                                onClick={() => setSpoken((on) => !on)}
-                                className={`flex size-28 items-center justify-center rounded-sm hover:bg-raised ${
-                                    spoken ? 'text-live hover:text-live' : 'text-muted hover:text-fg'
-                                }`}
-                            >
-                                <Icon name="volume-2" />
-                            </button>
-                        </Tooltip>
-                    )
-                }
+                overlay={bare ? dropZone : undefined}
+                // A spoken reply needs the agent's Text-to-Speech: without it, no choice.
+                spoken={ttsEnabled ? { on: spoken, onChange: setSpoken } : undefined}
                 onTalk={onTalk}
                 call={call}
                 attachments={
@@ -634,6 +595,7 @@ export function Composer({
                     ) : undefined
                 }
             />
+            {!bare && drop.area && createPortal(dropZone, drop.area)}
             <input
                 ref={input}
                 type="file"

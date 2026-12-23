@@ -10,6 +10,8 @@ export type TooltipProps = {
   /** A second, muted line (the context ring: "model · checkpoints automatically"). */
   detail?: ReactNode;
   side?: "top" | "bottom" | "right" | "left";
+  /** Says nothing for now: what the control opens is showing. */
+  quiet?: boolean;
   /** The element it describes; it gets aria-describedby. */
   children: ReactElement<{ "aria-describedby"?: string }>;
 };
@@ -39,7 +41,7 @@ function place(side: NonNullable<TooltipProps["side"]>, r: DOMRect, w: number, h
  * in light mode, dark-on-light in dark mode. Esc hides it. Open, it is drawn on the body with
  * fixed coordinates, so a parent that clips its overflow (a card) never crops it.
  */
-export function Tooltip({ label, shortcut, detail, side = "top", children }: TooltipProps) {
+export function Tooltip({ label, shortcut, detail, side = "top", quiet, children }: TooltipProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
@@ -47,12 +49,12 @@ export function Tooltip({ label, shortcut, detail, side = "top", children }: Too
   const [pos, setPos] = useState<CSSProperties>({ position: "fixed", top: 0, left: 0, visibility: "hidden" });
 
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || quiet) return;
     const a = anchor.current;
     const b = bubble.current;
     if (a && b) setPos(place(side, a.getBoundingClientRect(), b.offsetWidth, b.offsetHeight));
     return () => setPos({ position: "fixed", top: 0, left: 0, visibility: "hidden" });
-  }, [open, side, label, detail, shortcut]);
+  }, [open, quiet, side, label, detail, shortcut]);
 
   return (
     <span
@@ -65,7 +67,7 @@ export function Tooltip({ label, shortcut, detail, side = "top", children }: Too
       onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
     >
       {cloneElement(children, { "aria-describedby": id })}
-      {open ? (
+      {open && !quiet ? (
         createPortal(
           <TooltipBubble
             ref={bubble}

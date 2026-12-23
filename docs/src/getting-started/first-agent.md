@@ -29,7 +29,7 @@ The agent starts immediately. Its page has the pages you will use most: **Memory
 
 ## 3. Talk to it
 
-Type on Home and the message starts a new conversation with the agent named under the box; pick another from there. Afterwards Home lists what is waiting for you (questions an agent asked, secrets it needs, agents that stopped) and your recent conversations with any agent. In an agent's column, **New** starts a conversation too. Type `/` to run a skill, attach files with the paperclip, and use the strip above the composer for what the agent is doing right now (background work, subagents, files).
+Type on Home and the message starts a new conversation with the agent named in the box; pick another from there. Afterwards Home lists what is waiting for you (questions an agent asked, secrets it needs, agents that stopped) and your recent conversations with any agent. In an agent's column, **New** starts a conversation too. Type `/` to run a skill, attach files with the paperclip, and use the strip above the composer for what the agent is doing right now (background work, subagents, files).
 
 ![A new conversation](../images/chat.png)
 

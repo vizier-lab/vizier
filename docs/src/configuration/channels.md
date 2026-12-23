@@ -117,7 +117,7 @@ To line up a separate task instead, so it waits for the current turn to finish a
 
 | Where | How |
 |-------|-----|
-| WebUI (desktop) | **Ctrl+Enter** (**⌘↵** on macOS) instead of Enter. A hint under the composer says so while the agent works. |
+| WebUI (desktop) | **Ctrl+Enter** (**⌘↵** on macOS) instead of Enter. The composer says so while the agent works and you have typed something. |
 | WebUI (any size, including a phone) | `/queue <message>` |
 | Discord | `/queue message:<text>`, or type `/queue <text>` |
 | Telegram | `/queue <text>` |

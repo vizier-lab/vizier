@@ -1,59 +1,67 @@
-import { Icon, Picker, ProviderLogo } from '@vizier/design'
-import { useEffect, useMemo } from 'react'
-import { logoOf } from '../../lib/catalogue'
+import { ContextButton, ContextMeter, Picker } from '@vizier/design'
+import { useEffect, useRef } from 'react'
 import type { ModelOverride } from '../../api/frames'
+import { useMobile } from '../../lib/useMobile'
 import { modelLabel, modelList, useModelChoices } from './modelChoices'
 
 type Props = {
     value: ModelOverride | null
     /** The agent's own model, shown when no override is chosen. */
     defaultModel?: { provider: string; model: string } | null
+    /** How full the conversation's context is; unknown for a model just chosen. */
+    context?: { used: number; window: number }
     onChange: (choice: ModelOverride | null) => void
     onAvailabilityChange?: (available: boolean) => void
 }
 
-// Sized to its text, up to 240px, so a short model name leaves no empty button beside it.
-const triggerClass = 'flex h-24 w-fit min-w-0 max-w-[240px] items-center justify-end gap-6 rounded-md border border-transparent bg-transparent pr-6 pl-8 text-right type-mono-xs text-muted hover:bg-raised hover:text-fg focus-visible:border-live focus-visible:outline-none'
-
-/** One searchable provider/model choice. The provider and complete model id remain separate. */
-export function ModelOverridePicker({ value, defaultModel, onChange, onAvailabilityChange }: Props) {
+/** The context ring, which opens the choice of model for this conversation. */
+export function ModelOverridePicker({ value, defaultModel, context, onChange, onAvailabilityChange }: Props) {
     const models = useModelChoices(value, defaultModel)
-    const { choices, loading, failed, loaded, saved, stale, shownProvider, available } = models
-    const notifyAvailability = useMemo(() => onAvailabilityChange, [onAvailabilityChange])
+    const { choices, loading, failed, loaded, saved, stale, available } = models
+    const mobile = useMobile()
+    // The list hangs from the whole message box, not from the small button in it.
+    const box = useRef<HTMLElement | null>(null)
 
     useEffect(() => {
-        notifyAvailability?.(available)
-    }, [available, notifyAvailability])
+        onAvailabilityChange?.(available)
+    }, [available, onAvailabilityChange])
 
     // A saved choice is named only once the catalogue has confirmed it; until then (and for an
-    // unverified value) the selector reads Agent default rather than naming a model it may not
+    // unverified value) the button reads Agent default rather than naming a model it may not
     // be able to use.
-    const agentModel = defaultModel ? modelLabel(defaultModel) : null
     const shown = value && loaded && saved ? modelLabel(value) : null
-    const triggerText = shown ?? agentModel ?? 'Agent default'
+    const note = failed
+        ? { tone: 'text-failed-text', text: 'Couldn’t load chat models.' }
+        : stale
+          ? { tone: 'text-retrying', text: `${stale.name} is unavailable. Choose another model or Agent default.` }
+          : choices.length === 0 && !loading
+            ? { tone: 'text-faint', text: 'No eligible chat models are available.' }
+            : null
     return (
-        <div className="ml-auto flex min-w-0 max-w-full shrink flex-col items-end gap-4 [&>div]:min-w-0 [&>div]:max-w-full">
+        <span ref={(el) => void (box.current = el?.closest<HTMLElement>('[data-composer-box]') ?? null)} className="inline-flex">
             <Picker
                 {...modelList(models, onChange)}
-                width={480}
+                width={320}
                 align="end"
+                anchor={box}
+                sheet={mobile ? 'Model' : undefined}
+                header={
+                    (context || note) && (
+                        <div className="shrink-0 border-b border-border">
+                            {context && <ContextMeter used={context.used} window={context.window} />}
+                            {note && <p className={`px-14 pb-12 type-small ${context ? '' : 'pt-12'} ${note.tone}`}>{note.text}</p>}
+                        </div>
+                    )
+                }
                 trigger={
-                    <button type="button" aria-label={`Chat model: ${shown ?? 'Agent default'}`} className={triggerClass}>
-                        {shownProvider && <ProviderLogo provider={shownProvider.id} name={shownProvider.name} size="sm" {...logoOf(shownProvider)} />}
-                        <span className="min-w-0 truncate">
-                            {triggerText}
-                        </span>
-                        {stale && <span className="shrink-0 type-small text-retrying">unavailable</span>}
-                        <Icon name="chevron-down" size={12} tone="faint" />
-                    </button>
+                    <ContextButton
+                        aria-label={`Chat model: ${shown ?? 'Agent default'}`}
+                        model={shown ?? (defaultModel ? modelLabel(defaultModel) : 'Agent default')}
+                        context={context}
+                        unavailable={!!stale}
+                    />
                 }
             />
-            {failed ? <span className="type-small text-failed-text">Couldn’t load chat models.</span>
-                : choices.length === 0 && !loading ? <span className="type-small text-faint">No eligible chat models are available.</span>
-                    : null}
-            {stale && (
-                <span className="type-small text-retrying">This saved model is unavailable. Choose another model or Agent default.</span>
-            )}
-        </div>
+        </span>
     )
 }

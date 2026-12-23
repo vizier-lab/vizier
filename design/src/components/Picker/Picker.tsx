@@ -8,12 +8,14 @@ import {
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { Icon } from "../../icons/Icon";
 import { motion } from "motion/react";
 import { cx } from "../../lib/cx";
 import { Presence, popoverMotion } from "../../lib/Motion";
 import { Floating, inFloating } from "../Floating/Floating";
+import { SlideOver } from "../SlideOver/SlideOver";
 import { Skeleton } from "../Skeleton/Skeleton";
 
 export type PickerSection<T> = {
@@ -54,6 +56,8 @@ export type PickerProps<T> = {
   loading?: boolean;
   /** Shown in place of the list when it has no items and nothing is loading: "No conversations yet". */
   empty?: ReactNode;
+  /** Above the search: what the choice is about (how full the model's context is). */
+  header?: ReactNode;
   /** Filter tabs under the search (the conversation picker). */
   filters?: ReactNode;
   sections: PickerSection<T>[];
@@ -76,6 +80,10 @@ export type PickerProps<T> = {
   width?: number;
   /** Which edge of the trigger the popup lines up with. */
   align?: "start" | "end";
+  /** On a phone: opens as a sheet from the bottom with this title, instead of beside its trigger. */
+  sheet?: string;
+  /** What the popup hangs from, when that is not the trigger: the box the trigger is in. */
+  anchor?: RefObject<HTMLElement | null>;
   className?: string;
 };
 
@@ -99,6 +107,7 @@ export function Picker<T>({
   label,
   trigger,
   search,
+  header,
   filters,
   sections,
   getKey,
@@ -118,6 +127,8 @@ export function Picker<T>({
   keepSelection,
   width = 340,
   align = "start",
+  anchor,
+  sheet,
   className,
 }: PickerProps<T>) {
   const id = useId();
@@ -210,14 +221,32 @@ export function Picker<T>({
     else if (top + heights[row] > el.scrollTop + el.clientHeight) el.scrollTop = top + heights[row] - el.clientHeight;
   }, [active, rows, offsets, heights]);
 
-  // Close on a click outside.
+  const field = useRef<HTMLInputElement>(null);
+  const focusField = !!trigger && (search.autoFocus ?? true);
   useEffect(() => {
-    if (!trigger || !open) return;
+    // A finger gets the list first: the keyboard would cover it.
+    if (!open || !focusField || !window.matchMedia?.("(pointer: fine)").matches) return;
+    // The popup is hidden until it has been placed, and a hidden field can't take the focus.
+    const frame = requestAnimationFrame(() => field.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open, focusField]);
+
+  // Close on a click outside, and on Escape wherever the focus is.
+  useEffect(() => {
+    // A sheet is a dialog, which closes itself.
+    if (!trigger || !open || sheet) return;
     const onDown = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node) && !inFloating(e.target)) setOpen(false);
     };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) setOpen(false);
+    };
     document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
   });
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -240,7 +269,8 @@ export function Picker<T>({
   };
 
   // A filling list's height isn't known here, so it draws every row.
-  const viewport = fill ? height : Math.min(height, maxHeight);
+  const filled = fill || !!sheet;
+  const viewport = filled ? height : Math.min(height, maxHeight);
   let first = 0;
   while (first < rows.length - 1 && offsets[first + 1] <= scrollTop) first++;
   let last = first;
@@ -253,20 +283,22 @@ export function Picker<T>({
   const panel = (
     <motion.div
       // The inline panel is page furniture: it does not arrive, so it does not animate.
-      {...(trigger ? popoverMotion : {})}
+      {...(trigger && !sheet ? popoverMotion : {})}
       className={cx(
         "flex flex-col overflow-hidden",
-        fill ? "min-h-0 w-full flex-1" : "rounded-xl border border-border-strong",
-        !fill && (trigger ? "surface-float shadow-popover" : "bg-surface"),
+        filled ? "min-h-0 w-full flex-1" : "rounded-xl border border-border-strong",
+        !filled && (trigger ? "surface-float shadow-popover" : "bg-surface"),
         className,
       )}
-      style={fill ? undefined : { width }}
+      style={filled ? undefined : { width }}
     >
+      {header}
       <label className="flex items-center gap-8 border-b border-border px-14 py-12">
         <Icon name="search" size={15} tone="faint" />
         {search.prefix}
         <input
-          autoFocus={search.autoFocus ?? !!trigger}
+          ref={field}
+          autoFocus={!trigger && search.autoFocus}
           role="combobox"
           aria-expanded
           aria-controls={listId}
@@ -288,8 +320,8 @@ export function Picker<T>({
         role="listbox"
         aria-label={label}
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-        className={cx("relative overflow-y-auto", fill && "min-h-0 flex-1")}
-        style={fill ? undefined : { height: viewport }}
+        className={cx("relative overflow-y-auto", filled && "min-h-0 flex-1")}
+        style={filled ? undefined : { height: viewport }}
       >
         <div style={{ height, position: "relative" }}>
           {rows.slice(from, to).map((r, i) => {
@@ -382,13 +414,19 @@ export function Picker<T>({
         "aria-expanded": open,
         "aria-haspopup": "dialog",
       })}
-      <Presence>
-        {open && (
-          <Floating key="picker" anchor={root} align={align}>
-            {panel}
-          </Floating>
-        )}
-      </Presence>
+      {sheet ? (
+        <SlideOver open={open} side="bottom" title={sheet} onClose={() => setOpen(false)}>
+          <div className="flex h-[60dvh] min-h-0 flex-col">{panel}</div>
+        </SlideOver>
+      ) : (
+        <Presence>
+          {open && (
+            <Floating key="picker" anchor={anchor ?? root} align={align}>
+              {panel}
+            </Floating>
+          )}
+        </Presence>
+      )}
     </div>
   );
 }

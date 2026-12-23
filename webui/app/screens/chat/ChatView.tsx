@@ -26,13 +26,16 @@ import { MessageList } from './MessageList'
 import { useLocation } from 'react-router'
 import { useJump } from './useJump'
 import { useRecordRecent } from '../search/useRecordRecent'
-import { ChatStatusStrip } from './ChatStatusStrip'
+import { useRunningWork } from './useRunningWork'
+import { useCompanionToggle } from './useCompanionToggle'
+import { promoteTopicFile } from '../../api/endpoints/artifacts'
+import { PromotionContext } from '../shared/filePromotion'
 import { OpenWork } from './openWork'
 import { useLiveVoice } from './useLiveVoice'
 import { LiveCallRow } from './LiveCallRow'
 import { ModelOverridePicker } from './ModelOverridePicker'
 import { readModelOverride, writeModelOverride } from '../../lib/modelOverride'
-import type { ModelOverride } from '../../api/frames'
+import type { ModelOverride, SessionFileRecord } from '../../api/frames'
 import { useAction } from '../../stores/actions'
 import { useAgents } from '../../stores/agents'
 import { assetSrc } from '../../lib/fileUrls'
@@ -65,8 +68,6 @@ export type ChatChrome = {
     meta?: string
     /** No sharing: a snapshot reads the agent's own channel, and this one is on another. */
     unshareable?: boolean
-    /** Omit the hint under the composer, e.g. in an app's side chat. */
-    hideHint?: boolean
 }
 
 /** What a custom header knows about the conversation on screen. */
@@ -174,7 +175,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         const el = composerBox.current
         if (!el) return
         const ro = new ResizeObserver(() => {
-            setComposerHeight(el.offsetHeight)
+            // What is open inside the box covers the messages, so it doesn't move them.
+            setComposerHeight(el.offsetHeight - (el.querySelector<HTMLElement>('[data-composer-panel]')?.offsetHeight ?? 0))
             setNarrow(el.offsetWidth > 0 && el.offsetWidth < NARROW_CHAT)
         })
         ro.observe(el)
@@ -274,6 +276,60 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     )
     const sideAsk = useSideAsk(sideChat.open ? sideChat : null, agentId, channel, topicId ?? '')
 
+    const modelName = health?.model?.model
+    // An app's chat lives beside its app, never in the island.
+    const companion = useCompanionToggle(agentId, channelProp ? undefined : topicId)
+    const running = useRunningWork({
+        agentId,
+        topicId: topicId ?? '',
+        scripts,
+        workers,
+        agentName,
+        channel,
+        opened: openedWork,
+        onOpenedClose: closeOpenedWork,
+        aside: sideChat.open
+            ? {
+                  id: sideChat.id,
+                  onClose: closeSideChat,
+                  content: (
+                      <SideChatPanel
+                          agentId={agentId}
+                          agentName={agentName}
+                          agentImage={agentImage}
+                          modelName={modelName}
+                          question={sideChat.question}
+                          turn={sideAsk.turn}
+                          problem={sideAsk.problem}
+                          onRetry={sideAsk.retry}
+                      />
+                  ),
+              }
+            : null,
+    })
+
+    const mayPromote = !!agent && canManageArtifacts(agent) && !!topicId
+    const promotion = useMemo(
+        () =>
+            mayPromote
+                ? {
+                      files: state.files,
+                      promote: (file: SessionFileRecord) =>
+                          promoteTopicFile(agentId, channel, topicId!, { filename: file.filename }).then(
+                              () => {
+                                  toast.success(`Promoted "${file.filename}" to artifacts.`)
+                                  return true
+                              },
+                              (e) => {
+                                  toast.error("Couldn't promote the file", e instanceof Error ? e.message : undefined)
+                                  return false
+                              }
+                          ),
+                  }
+                : null,
+        [mayPromote, state.files, agentId, channel, topicId]
+    )
+
     const lastRequestText = () => {
         for (let i = state.entries.length - 1; i >= 0; i--) {
             const r = state.entries[i].content.Request
@@ -292,7 +348,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
             saveClientState(agentId, topicId ?? '', call.callId, s),
     })
 
-    const modelName = health?.model?.model
     const failed = health?.state === 'failed'
     const topicIndex = topics.findIndex((t) => t.topic_id === topicId)
     const title = conversationTitle(
@@ -411,82 +466,84 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     edge, so the messages' scroll bar sits at the panel's edge, not beside the card. */}
                 <div className="relative flex min-h-0 flex-1">
                 <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-                <OpenWork.Provider value={openWork}>
-                    <MessageList
-                        liveCall={!!call.state && call.state !== 'ended' && call.state !== 'failed'}
-                        liveSpeaking={call.speaking}
-                        topicId={topicId}
-                        topInset={stillTop ? 0 : topHeight}
-                        bottomInset={composerHeight}
-                        compact={narrow}
-                        onScrollbarWidth={setScrollbarWidth}
-                        state={state}
-                        agent={{ id: agentId, name: agentName, image: agentImage, live: ['live', 'running'].includes(agentState(health)) }}
-                        greeting={chrome?.greeting ?? opening}
-                        greetingMeta={chrome?.greetingMeta}
-                        hasOlder={!!meta?.loaded && !meta.exhausted}
-                        loadingOlder={!!meta?.loadingOlder}
-                        onLoadOlder={() => void loadOlder(agentId, topicId ?? '')}
-                        prompts={prompts}
-                        onLoadThrough={(mark) => loadThrough(agentId, topicId ?? '', mark)}
-                        jump={meta?.loaded ? jump : undefined}
-                        onJumped={onJumped}
-                        onReact={(uid, emoji, action) =>
-                            react(agentId, topicId ?? '', uid, emoji, action)
-                        }
-                        clientCalls={(turn: Turn, running) =>
-                            renderClientCalls(turn, running, clientContext)
-                        }
-                        trailCalls={(turns: Turn[], turn: Turn, running) =>
-                            renderTrailCalls(turns, turn, running, clientContext)
-                        }
-                        questions={(turn: Turn) =>
-                            renderQuestions(turn, state.refusals, (answer) =>
-                                answerQuestions(agentId, topicId ?? '', answer)
-                            )
-                        }
-                        pages={(turn: Turn) =>
-                            renderPages(turn, {
-                                agentId,
-                                topicId: topicId ?? '',
-                                channel,
-                                pageStates: state.pageStates,
-                            })
-                        }
-                        error={
-                            (state.error || state.unsent) && (
-                                <div className="flex flex-col gap-8">
-                                    {state.error && (
-                                        <ErrorNotice
-                                            kind={state.error.kind}
-                                            message={state.error.message}
-                                            agentName={agentName}
-                                            agentId={agentId}
-                                            onRetry={() => {
-                                                const text = lastRequestText()
-                                                if (text) send(agentId, topicId ?? '', text)
-                                            }}
-                                            configHref={`/${agentId}/config`}
-                                            providersHref="/settings/providers"
-                                            healthHref={`/${agentId}/config`}
-                                        />
-                                    )}
-                                    {state.unsent && (
-                                        <ErrorNotice
-                                            kind="not_sent"
-                                            message={unsentMessage(state.unsent)}
-                                            agentName={agentName}
-                                            agentId={agentId}
-                                            configHref={`/${agentId}/config`}
-                                            providersHref="/settings/providers"
-                                            healthHref={`/${agentId}/config`}
-                                        />
-                                    )}
-                                </div>
-                            )
-                        }
-                    />
-                </OpenWork.Provider>
+                <PromotionContext.Provider value={promotion}>
+                    <OpenWork.Provider value={openWork}>
+                        <MessageList
+                            liveCall={!!call.state && call.state !== 'ended' && call.state !== 'failed'}
+                            liveSpeaking={call.speaking}
+                            topicId={topicId}
+                            topInset={stillTop ? 0 : topHeight}
+                            bottomInset={composerHeight}
+                            compact={narrow}
+                            onScrollbarWidth={setScrollbarWidth}
+                            state={state}
+                            agent={{ id: agentId, name: agentName, image: agentImage, live: ['live', 'running'].includes(agentState(health)) }}
+                            greeting={chrome?.greeting ?? opening}
+                            greetingMeta={chrome?.greetingMeta}
+                            hasOlder={!!meta?.loaded && !meta.exhausted}
+                            loadingOlder={!!meta?.loadingOlder}
+                            onLoadOlder={() => void loadOlder(agentId, topicId ?? '')}
+                            prompts={prompts}
+                            onLoadThrough={(mark) => loadThrough(agentId, topicId ?? '', mark)}
+                            jump={meta?.loaded ? jump : undefined}
+                            onJumped={onJumped}
+                            onReact={(uid, emoji, action) =>
+                                react(agentId, topicId ?? '', uid, emoji, action)
+                            }
+                            clientCalls={(turn: Turn, running) =>
+                                renderClientCalls(turn, running, clientContext)
+                            }
+                            trailCalls={(turns: Turn[], turn: Turn, running) =>
+                                renderTrailCalls(turns, turn, running, clientContext)
+                            }
+                            questions={(turn: Turn) =>
+                                renderQuestions(turn, state.refusals, (answer) =>
+                                    answerQuestions(agentId, topicId ?? '', answer)
+                                )
+                            }
+                            pages={(turn: Turn) =>
+                                renderPages(turn, {
+                                    agentId,
+                                    topicId: topicId ?? '',
+                                    channel,
+                                    pageStates: state.pageStates,
+                                })
+                            }
+                            error={
+                                (state.error || state.unsent) && (
+                                    <div className="flex flex-col gap-8">
+                                        {state.error && (
+                                            <ErrorNotice
+                                                kind={state.error.kind}
+                                                message={state.error.message}
+                                                agentName={agentName}
+                                                agentId={agentId}
+                                                onRetry={() => {
+                                                    const text = lastRequestText()
+                                                    if (text) send(agentId, topicId ?? '', text)
+                                                }}
+                                                configHref={`/${agentId}/config`}
+                                                providersHref="/settings/providers"
+                                                healthHref={`/${agentId}/config`}
+                                            />
+                                        )}
+                                        {state.unsent && (
+                                            <ErrorNotice
+                                                kind="not_sent"
+                                                message={unsentMessage(state.unsent)}
+                                                agentName={agentName}
+                                                agentId={agentId}
+                                                configHref={`/${agentId}/config`}
+                                                providersHref="/settings/providers"
+                                                healthHref={`/${agentId}/config`}
+                                            />
+                                        )}
+                                    </div>
+                                )
+                            }
+                        />
+                    </OpenWork.Provider>
+                </PromotionContext.Provider>
 
                 {/* The composer floats over the messages: a solid box, over a fade to the page colour so the line below it stays readable. */}
                 <div
@@ -502,49 +559,17 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     {/* The composer stays max-w-4xl plus its own 28px; the messages are narrower (max-w-3xl), inside it. */}
                     <div className="mx-auto w-full max-w-[calc(var(--container-4xl)+28px)]">
                     {chrome?.note && <div className="mb-8">{chrome.note}</div>}
-                    {/* Pills for what is not finished with, and the panel they open, above the box. */}
-                    <ChatStatusStrip
-                        agentId={agentId}
-                        topicId={topicId ?? ''}
-                        scripts={scripts}
-                        workers={workers}
-                        agentName={agentName}
-                        channel={channel}
-                        files={state.files}
-                        canPromote={agent ? canManageArtifacts(agent) : false}
-                        onFilesCleared={() => dispatch(agentId, topicId ?? '', { type: 'files', files: [] })}
-                        opened={openedWork}
-                        onOpenedClose={closeOpenedWork}
-                        sheet={mobile}
-                        aside={
-                            sideChat.open
-                                ? {
-                                      id: sideChat.id,
-                                      pending: sideAsk.pending,
-                                      onClose: closeSideChat,
-                                      content: (
-                                          <SideChatPanel
-                                              agentId={agentId}
-                                              agentName={agentName}
-                                              agentImage={agentImage}
-                                              modelName={modelName}
-                                              question={sideChat.question}
-                                              turn={sideAsk.turn}
-                                              problem={sideAsk.problem}
-                                              onRetry={sideAsk.retry}
-                                          />
-                                      ),
-                                  }
-                                : null
-                        }
-                    />
                     <Composer
                         context={usage ? { used: usage.used, window: usage.window, detail: modelName } : undefined}
                         // Only once the history is in, so an old conversation still loading does not flash it.
                         inviting={!!meta?.loaded && state.entries.length === 0 && state.phase === 'idle'}
-                        footTrailing={
+                        companion={companion}
+                        work={running.work}
+                        opened={running.opened}
+                        beforeSend={
                             canOverrideModel && userId && topicId ? (
                                 <ModelOverridePicker
+                                    context={usage ?? undefined}
                                     defaultModel={health?.model ?? null}
                                     value={modelOverride}
                                     onChange={changeModelOverride}
@@ -572,7 +597,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         sttEnabled={voice?.stt ?? false}
                         ttsEnabled={voice?.tts ?? false}
                         busy={state.phase !== 'idle'}
-                        hideHint={chrome?.hideHint}
                         placeholder={chrome?.placeholder}
                         disabledReason={
                             chrome?.disabledReason

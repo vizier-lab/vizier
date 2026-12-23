@@ -414,7 +414,6 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
             <div hidden={!talking}>
                 <Composer
                     bare
-                    hideHint
                     agentId={agentId}
                     agentName={name}
                     sttEnabled={voice?.stt ?? false}

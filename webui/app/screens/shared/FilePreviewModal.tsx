@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { transport } from '../../api/transport'
 import { downloadFile } from '../../lib/download'
 import { Markdown } from './Markdown'
+import { usePromoteAction } from './filePromotion'
 import { Audio } from './Players'
 
 /** How much of a text file the preview reads. */
@@ -79,6 +80,7 @@ type Props = {
 export function FilePreviewModal({ files, index, onIndex, onClose, total, details, defaultDetailsOpen }: Props) {
     const file = files[index]
     const type = kind(file)
+    const promote = usePromoteAction(file)
     const [loaded, setLoaded] = useState<Loaded | null>(null)
     const [blobUrl, setBlobUrl] = useState<string | null>(null)
     const [failed, setFailed] = useState(false)
@@ -172,6 +174,7 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
             files={files.map((f, i) => ({ name: f.name, current: i === index, onSelect: () => onIndex(i) }))}
             onPrevious={index > 0 ? () => onIndex(index - 1) : undefined}
             onNext={index < files.length - 1 ? () => onIndex(index + 1) : undefined}
+            action={gone ? undefined : promote}
             onDownload={gone ? undefined : () => void download()}
             onOpenInTab={gone ? undefined : () => void transport.openFile(url(file), file.name)}
             onClose={onClose}

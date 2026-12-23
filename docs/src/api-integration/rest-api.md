@@ -462,7 +462,7 @@ Each frame:
 
 ### Server → client: a file was added (`session_file`)
 
-`{ "type": "session_file", "file": SessionFileRecord }` is sent to every connection on a topic when a file is added to it (an upload, or one the agent attached). The WebUI prepends it to the Session files panel. Clients that don't know it ignore it.
+`{ "type": "session_file", "file": SessionFileRecord }` is sent to every connection on a topic when a file is added to it (an upload, or one the agent attached). The WebUI shows it under the work that made it. Clients that don't know it ignore it.
 
 ### Server → client: saved steps (`history_entry`)
 

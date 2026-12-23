@@ -217,7 +217,6 @@ export function AppView({ app, topicId, onNavigate }: Props) {
               : `Ask ${driver?.name} to change this app…`,
         greeting: app.draft ? `New app with ${driver?.name}` : undefined,
         greetingMeta: app.draft ? 'Nothing built yet' : undefined,
-        hideHint: true,
     }
 
     const chat = driver ? (

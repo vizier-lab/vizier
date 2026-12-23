@@ -145,7 +145,7 @@ Three things decide what a person may do on an agent: their **role**, whether th
 An agent can run slow work in the background (a test suite, several page fetches) and keep talking to you meanwhile. When the work ends, its result reaches the agent once, in its next step or as a new turn that wakes it, and the files it produced become files of the conversation.
 
 - Each background script has a time limit (up to an hour, ten minutes by default).
-- A **Background work** pill appears above the chat's message box while something runs, and stays until the agent has the result. Open it to see what each script did. A finished script is in the conversation, where its result arrived, and also raises a notification.
+- The chat's message box says how many things are **running** and keeps the count until the agent has the results. Press it to see what each script did. A finished script is in the conversation, where its result arrived, and also raises a notification.
 - Cancelling from the WebUI is not available yet; ask the agent to cancel.
 - Updating or restarting the agent, or restarting the server, interrupts running scripts, and the agent is told. Deleting the agent or the conversation removes them.
 
@@ -154,7 +154,7 @@ An agent can run slow work in the background (a test suite, several page fetches
 For work with independent parts, an agent can hire **workers**: temporary copies of itself that each take one task, using the agent's tools, memory and permissions. A worker that needs a decision asks the agent (never you), and its answer goes back to the agent, not to a person.
 
 - Workers live as long as the conversation that started them. They keep running if the agent's turn ends or you send `/abort`, and resume after an update or restart.
-- A **Subagents** pill, separate from Background work, counts the workers the agent is not finished with; its ring is hollow while one waits for an answer. Open it to read each worker as a short chat: its task, its steps and what it said. A finished worker is opened from its row in the conversation's activity trail. It is read-only.
+- Workers are in the same **running** list as background work. A still ring in place of the spinner means one waits for an answer. Open a worker to read it as a short chat: its task, its steps and what it said. A finished worker is opened from its row in the conversation's activity trail. It is read-only.
 - Only the main agent hires workers by default. The [`subagents.max_depth`](./main-config.md#subagents) server setting raises the limit.
 
 ## Learning from chats

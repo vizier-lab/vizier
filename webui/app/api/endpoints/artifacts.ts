@@ -110,8 +110,3 @@ export const promoteTopicFile = (
         `/agents/${agentId}/channel/${encodeURIComponent(channelId)}/topic/${encodeURIComponent(topicId)}/files/promote`,
         body
     )
-
-export const clearTopicFiles = (agentId: string, channelId: string, topicId: string) =>
-    api.delete<{ removed: number; bytes: number }>(
-        `/agents/${agentId}/channel/${encodeURIComponent(channelId)}/topic/${encodeURIComponent(topicId)}/files`
-    )

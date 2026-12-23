@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased (slim composer)
+
+- Composer: one row until there is more to write, a square Send, the plus menu, `work`, `opened`, `companion`, `spoken` and `phone`. Removed `hint`, `footTrailing`, `afterTools` and `tokenText`.
+- D62 WorkPanel: what the composer opens above its text. Replaces StatusStrip and StatusPanel.
+- X36 ContextRing: ContextButton, the ring as a picker's trigger, and ContextMeter.
+- X41 Picker: `header`, `anchor` and `sheet`. A popup takes the focus and closes on Escape.
+- X37 FilePreview: `action`, a button in words before the icons.
+- VoiceRecorder: discard leads the row, and `onStop`.
+- X19 DropZone: `look="cover"`, over a whole panel.
+
 ## Unreleased (spec 088, omnisearch)
 
 - X125 SearchDialog: the box search opens in, a full-screen sheet on a phone.

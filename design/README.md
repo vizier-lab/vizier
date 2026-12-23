@@ -177,7 +177,7 @@ To approve, change `tags: ["needs-review"]` to `["approved"]` in the story file 
 | ✅ | D58 | `Components/Chat/CallChip` | approved |
 | ✅ | D60 | `Components/Chat/JobsPill` | approved |
 | ⬜ | D61 | `Weekly report` | needs-review |
-| ✅ | D62 | `Components/Chat/StatusStrip` | approved |
+| ✅ | D62 | `Components/Chat/WorkPanel` | approved |
 | ✅ | D63 | `Components/Surfaces & data/ThemeScope` | approved |
 | ✅ | D64 | `Components/Actions & inputs/ThemeTile` | approved |
 | ✅ | D65 | `Components/Actions & inputs/ColorField` | approved |

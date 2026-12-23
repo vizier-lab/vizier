@@ -14,7 +14,7 @@ Open the agent's **Connections**, then **Addons**, and add **Companion**. It has
 ## Open the island
 
 - Choose **Companion** in the tray menu, from any program.
-- Press the companion button at the top of a chat. That chat continues in the island.
+- Press the companion button (the cursor) in a chat's message box. That chat continues in the island.
 - Press your own keys, from any program: choose them in **Settings › [Shortcuts](../configuration/shortcuts.md)**, under Global.
 - Run **Open Companion** from [search](../configuration/search.md), after `>`.
 

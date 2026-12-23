@@ -1,45 +1,116 @@
-import { renderToString } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+// @vitest-environment happy-dom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../api/client', async (original) => ({ ...(await original<object>()), api: { get: () => Promise.resolve([]) } }))
+
 import { Composer } from './Composer'
 
-/** A chat with an agent that can speak, drawn as the chat draws it. */
-const draw = (hideHint?: boolean) =>
-    renderToString(
-        <Composer
-            agentId="oz"
-            agentName="Archivist"
-            sttEnabled
-            ttsEnabled
-            busy={false}
-            hideHint={hideHint}
-            onSend={() => {}}
-            onSendAudio={() => {}}
-            onCommand={() => {}}
-            onStop={() => {}}
-        />
-    )
+let host: HTMLElement
+let root: Root
+beforeEach(() => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    host = document.body.appendChild(document.createElement('div'))
+    root = createRoot(host)
+})
+afterEach(() => {
+    act(() => root.unmount())
+    host.remove()
+})
 
-describe("the composer's own controls", () => {
-    it('draws the tool row left to right: attach, slash, mic, speaker, then Send', () => {
-        const html = draw()
-        // Document order is the drawn order: the row is one flex line.
-        const at = [
-            'Attach files',
-            'Skills',
-            'Record a voice message',
-            'Ask for a spoken reply',
-            'Send',
-        ].map((label) => html.indexOf(`aria-label="${label}"`))
-        expect(at.every((i) => i > -1)).toBe(true)
-        expect(at).toEqual([...at].sort((a, b) => a - b))
+const draw = async (props: Partial<Parameters<typeof Composer>[0]> = {}) =>
+    act(async () => {
+        root.render(
+            <Composer
+                agentId="oz"
+                agentName="Archivist"
+                sttEnabled
+                ttsEnabled
+                busy={false}
+                onSend={() => {}}
+                onSendAudio={() => {}}
+                onCommand={() => {}}
+                onStop={() => {}}
+                {...props}
+            />
+        )
+    })
+const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`)
+const press = (el: HTMLElement | null) => act(async () => el!.click())
+const menu = () => [...document.querySelectorAll('[role^=menuitem]')].map((i) => i.textContent)
+
+describe('the message box', () => {
+    it('keeps what can be added behind the plus, and no skills there', async () => {
+        await draw()
+        expect(button('Attach files')).toBeNull()
+        await press(button('Add to the message'))
+        expect(menu()).toEqual(['Attach files', 'Record a voice message', 'Ask for a spoken reply'])
     })
 
-    it('leaves the context ring to the deck', () => {
-        expect(draw()).not.toContain('aria-label="Context used"')
+    it('offers only what the agent can do', async () => {
+        await draw({ sttEnabled: false, ttsEnabled: false })
+        await press(button('Add to the message'))
+        expect(menu()).toEqual(['Attach files'])
     })
 
-    it('omits the hint line when the host asks', () => {
-        expect(draw()).toContain('Enter to send')
-        expect(draw(true)).not.toContain('Enter to send')
+    it('shows a spoken reply while it is asked for, and takes it back there', async () => {
+        await draw()
+        await press(button('Add to the message'))
+        await press(document.querySelector<HTMLElement>('[role=menuitemcheckbox]'))
+        await press(button('Spoken reply is on'))
+        expect(button('Spoken reply is on')).toBeNull()
+    })
+
+    it('says what is running, and nothing when nothing is', async () => {
+        await draw()
+        expect(host.textContent).not.toContain('running')
+        const onToggle = vi.fn()
+        await draw({ work: { count: 3, word: 'running', live: true, open: false, onToggle } })
+        await press(button('3 running'))
+        expect(onToggle).toHaveBeenCalledOnce()
+    })
+
+    it('keeps the companion button with the tools before Send, and says when it is on', async () => {
+        const onToggle = vi.fn()
+        await draw({ companion: { on: false, onToggle }, beforeSend: <button aria-label="Model" /> })
+        const labels = [...document.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))
+        expect(labels).toEqual(['Add to the message', 'Companion mode', 'Model', 'Send'])
+        await press(button('Companion mode'))
+        expect(onToggle).toHaveBeenCalledOnce()
+        await draw({ companion: { on: true, onToggle } })
+        expect(button('End companion mode')!.className).toContain('text-live')
+    })
+
+    const drag = (type: string, el: Element, file?: File) =>
+        act(async () => {
+            const e = new Event(type, { bubbles: true, cancelable: true })
+            Object.assign(e, { dataTransfer: { types: ['Files'], files: file ? [file] : [] } })
+            el.dispatchEvent(e)
+        })
+
+    it('takes files dropped anywhere on its panel', async () => {
+        host.setAttribute('data-inset', '')
+        await draw()
+        await drag('dragover', host)
+        expect(host.textContent).toContain('Drop to attach')
+        await drag('drop', host, new File(['x'], 'notes.md'))
+        expect(host.textContent).not.toContain('Drop to attach')
+        expect(host.textContent).toContain('notes.md')
+    })
+
+    it('leaves a picture dragged out of the page alone', async () => {
+        host.setAttribute('data-inset', '')
+        await draw()
+        await drag('dragstart', host)
+        await drag('dragover', host)
+        expect(host.textContent).not.toContain('Drop to attach')
+        await drag('dragend', host)
+    })
+
+    it('is Stop while the agent works and nothing is typed', async () => {
+        await draw({ busy: true })
+        expect(button('Stop')).not.toBeNull()
+        expect(host.querySelector('textarea')!.placeholder).toBe('Add to this reply')
     })
 })

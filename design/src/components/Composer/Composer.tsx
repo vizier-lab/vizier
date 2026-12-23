@@ -1,10 +1,14 @@
-import { useId, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { ContextRing } from "../ContextRing/ContextRing";
 import { CometRing } from "./CometRing";
 import { DotLoader } from "../DotLoader/DotLoader";
 import { useDismiss } from "../../lib/dismiss";
+import { MenuItem } from "../MenuItem/MenuItem";
+import { MoreMenu } from "../MoreMenu/MoreMenu";
+import { Spinner } from "../TrailHead/TrailHead";
+import { ComposerPanel, ComposerSheet } from "./ComposerPanel";
 import { SkillMenu, type SkillMenuItem } from "../SkillMenu/SkillMenu";
 import { MentionMenu, type MentionMenuItem } from "../MentionMenu/MentionMenu";
 import { Presence } from "../../lib/Motion";
@@ -26,6 +30,33 @@ export type ComposerSuggest = {
   footer?: string;
 };
 
+/** The work going on behind the conversation, as a small button in the row. */
+export type ComposerWork = {
+  count: number;
+  /** After the count: "running", "finished". */
+  word: string;
+  /** Something is moving, so a spinner leads it; otherwise a still ring (it waits for an answer, or to be delivered). */
+  live: boolean;
+  /** What the ring means, for assistive tech: "1 waiting for an answer". */
+  note?: string;
+  open: boolean;
+  onToggle: () => void;
+};
+
+/** Companion mode for this conversation: `on` while it is in the island. */
+export type ComposerCompanion = { on: boolean; onToggle: () => void };
+
+/** What is open inside the box: a `WorkPanel`. */
+export type ComposerOpened = {
+  content: ReactNode;
+  /** Its ×, Escape, and a press outside the composer. */
+  onClose: () => void;
+  /** One item of a list is showing: Escape goes back to the list before it closes. */
+  onBack?: () => void;
+  /** Stays through a press outside, for something that closing would lose (`/btw`). */
+  persistent?: boolean;
+};
+
 export type ComposerProps = {
   agentName: string;
   value: string;
@@ -40,10 +71,6 @@ export type ComposerProps = {
   busy?: boolean;
   /** An attachment is on its way: Send waits for it and shows the upload in place of its icon. */
   uploading?: boolean;
-  /** One muted line under the box, e.g. the keys: "Enter to send · Shift+Enter for a new line". */
-  hint?: ReactNode;
-  /** At the right end of the hint's line, shown with or without a hint: a host's quiet control, e.g. the model picker. */
-  footTrailing?: ReactNode;
   onStop?: () => void;
   /** Can't send: the reason replaces the placeholder ("Archivist can't answer until it restarts"). */
   disabledReason?: string;
@@ -59,32 +86,42 @@ export type ComposerProps = {
   voice?: ReactNode;
   /** A live voice call's `CallRow`, above the text: typing stays possible during a call. */
   call?: ReactNode;
-  /** In the tool row after Attach, "/" and the mic: a host's own toggle, e.g. a spoken reply. */
-  afterTools?: ReactNode;
-  /** In the right group, just left of Send: a host's own switch, e.g. a chat's Plan/Build mode. */
+  /** The next message asks for a spoken reply. Left out for an agent that can't speak. */
+  spoken?: { on: boolean; onChange: (on: boolean) => void };
+  /**
+   * Just left of Send: a host's own control, e.g. a `ContextButton` that opens the model picker.
+   * It takes the context ring's place when it draws the context itself.
+   */
   beforeSend?: ReactNode;
+  /** Before the context ring. Left out where there is no companion mode. */
+  companion?: ComposerCompanion;
+  /** Work running behind the conversation. Left out, no button. */
+  work?: ComposerWork;
+  /** What is open above the text; on a `phone`, in a sheet. */
+  opened?: ComposerOpened | null;
+  /** A phone: short words, and what opens is a bottom sheet. */
+  phone?: boolean;
   /**
    * Starts a live voice call. Given, Send shows the voice icon while there is nothing to
    * send, and turns back into Send as soon as there is. Leave it out for an agent with no voice.
    */
   onTalk?: () => void;
-  /** Laid over the input box exactly (a DropZone overlay while files are dragged in). */
+  /** Laid over the input box exactly (a DropZone overlay while files are dragged onto the island). */
   overlay?: ReactNode;
   /** The agent's skills, for the slash menu. */
   skills?: SkillMenuItem[];
   /** The "@" menu, when the host has a token to complete. The composer owns its keys, like the slash menu's. */
   suggest?: ComposerSuggest | null;
-  /** The context meter, at the end of the tool row's left group. */
+  /** The context meter, just left of Send. */
   context?: { used: number; window: number; detail?: string };
-  /** Mobile shows the count as text instead of the ring: "21k / 200k". */
-  tokenText?: string;
-  /** Replaces "Message {agentName} — type / for skills", e.g. in a Workspace topic. */
+  /** Replaces "Message {agentName}, or / for skills", e.g. in an app's chat. */
   placeholder?: string;
-  /** At the start of the tool row, before Attach: a host's own tool, e.g. sharing a window. */
+  /** At the start of a `bare` composer's tool row: a host's own tool, e.g. sharing a window. */
   beforeTools?: ReactNode;
   /**
-   * No box of its own: the host is the box (the companion island). Its menus open under it and take
-   * up room there, since a window as large as its content has no room above.
+   * No box of its own: the host is the box (the companion island). Its text is always over its
+   * tools, which stay in sight, and its menus open under it and take up room there, since a window
+   * as large as its content has no room above.
    */
   bare?: boolean;
   /** Invites a first message: while idle, a comet circles the border (a new, empty conversation). */
@@ -92,11 +129,11 @@ export type ComposerProps = {
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
 
 /**
- * Where a person writes. Attach, "/", voice and the context ring on the
- * left; a host's switch and Send on the right; a host's toggle can end the
- * left group. "/" opens the skill menu. When `inviting`, a comet
- * circles its border at rest. Text entry focuses solid emerald. Enter
- * sends, Shift+Enter breaks the line; while busy, Ctrl/Cmd+Enter queues.
+ * Where a person writes: one row until there is more to write, then the text on top and the tools
+ * under it. The plus holds what can be added, running work is a count that opens inside the box,
+ * and Send is square. "/" opens the skill menu. When `inviting`, a comet circles its border at
+ * rest. Text entry focuses solid emerald. Enter sends, Shift+Enter breaks the line; while busy,
+ * Ctrl/Cmd+Enter queues.
  */
 export function Composer({
   agentName,
@@ -114,8 +151,12 @@ export function Composer({
   recording,
   voice,
   call,
-  afterTools,
+  spoken,
   beforeSend,
+  companion,
+  work,
+  opened,
+  phone,
   beforeTools,
   bare,
   onTalk,
@@ -124,9 +165,6 @@ export function Composer({
   suggest = null,
   placeholder,
   context,
-  tokenText,
-  hint,
-  footTrailing,
   inviting,
   className,
   ...rest
@@ -151,7 +189,21 @@ export function Composer({
   // An upload in flight holds Send back too: the message waits for its files.
   const canSend = !disabled && !uploading && hasContent;
   const showStop = busy && !hasContent;
+  const queueing = !!busy && !disabled && value.trim().length > 0;
   const showTalk = !!onTalk && !busy && !disabled && !hasContent && !uploading;
+
+  const { ref: row, tall: wraps } = useTall(value);
+  const tall = bare || (wraps && !voice);
+
+  // The whole composer, so typing beside what is open doesn't close it.
+  const escape = opened?.onBack ?? opened?.onClose;
+  useDismiss(
+    !!opened && !phone && !menuOpen && !suggestOpen,
+    () => !opened?.persistent && opened?.onClose(),
+    menuRoot,
+    undefined,
+    escape,
+  );
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (suggest && suggestOpen) {
@@ -200,12 +252,17 @@ export function Composer({
   };
 
   const toolButton = "flex size-28 items-center justify-center rounded-sm text-muted hover:bg-raised hover:text-fg disabled:pointer-events-none disabled:opacity-40";
+  // A thumb's size on a phone; the island's window is narrow, but it is not a phone.
+  const touch = !bare && "max-lg:size-44";
+  // Stands a little apart from the tools, so a press meant for them does not send.
+  const sendButton = cx("flex size-34 shrink-0 items-center justify-center rounded-md bg-ink text-ground", !bare && "ml-6", touch);
+  const said = placeholder ?? (busy && !bare ? "Add to this reply" : `Message ${agentName}${skills.length > 0 && !phone ? ", or / for skills" : ""}`);
 
   // Inset, on the composer's top edge; or under a composer without a box.
   const menuPlace = bare ? "mt-8" : "absolute inset-x-24 bottom-full z-20 max-lg:inset-x-12";
 
   return (
-    <div className={cx("flex flex-col gap-10", className)} {...rest}>
+    <div className={className} {...rest}>
       <div ref={menuRoot} className={cx("relative", bare && "flex flex-col-reverse")}>
         {/* Presence, so a menu is seen folding back into the composer as it closes. */}
         <Presence>
@@ -236,19 +293,29 @@ export function Composer({
         )}
         </Presence>
         <div
+          data-composer-box
           className={cx(
-            "group/composer relative flex flex-col gap-10",
-            !bare && "rounded-xl border border-transparent surface-lifted px-14 pt-14 pb-12 shadow-lift",
-            !bare && !disabled && "focus-within:border-live",
+            "group/composer relative flex flex-col",
+            bare ? "gap-10" : "@container rounded-xl border border-transparent surface-lifted shadow-lift",
+            !bare && !disabled && "has-[textarea:focus]:border-live",
           )}
         >
           {/* Hidden on focus, and paused too: its dashes animate on the main thread, which typing shares. */}
           {inviting && !disabled && (
             <CometRing className="transition-opacity duration-(--vz-duration-slow) group-focus-within/composer:opacity-0 group-focus-within/composer:[&_rect]:[animation-play-state:paused]" />
           )}
-          {call}
-          {attachments && <div className="flex flex-wrap gap-6">{attachments}</div>}
-          {voice ?? (
+          {!bare && !phone && <Presence>{opened && <ComposerPanel key="opened">{opened.content}</ComposerPanel>}</Presence>}
+          {call && <div className={cx(!bare && "px-14 pt-12")}>{call}</div>}
+          {attachments && <div className={cx("flex flex-wrap gap-6", !bare && "px-10 pt-10")}>{attachments}</div>}
+          {/* One line of boxes; once the text needs more, it takes a line of its own above them. The
+              field stays the same element, so it keeps the focus and the caret. */}
+          <div ref={row} className={cx("flex items-center", bare ? "flex-wrap gap-x-4 gap-y-10" : "gap-x-2 gap-y-6 p-6 max-lg:p-4", tall && "flex-wrap")}>
+          {!bare && !voice && (
+            <PlusMenu disabled={disabled} onAttach={onAttach} onMic={mic ? onMic : undefined} spoken={spoken} />
+          )}
+          {voice ? (
+            <div className={cx("min-w-0", bare ? "basis-full" : "flex-1 max-lg:[&_button]:size-44")}>{voice}</div>
+          ) : (
             <textarea
               rows={1}
               value={value}
@@ -259,7 +326,7 @@ export function Composer({
                 setSuggestActive(0);
               }}
               onKeyDown={onKeyDown}
-              placeholder={disabledReason ?? (recording ? "" : (placeholder ?? `Message ${agentName} — type / for skills`))}
+              placeholder={disabledReason ?? (recording ? "" : said)}
               aria-label={`Message ${agentName}`}
               role={menuOpen || suggestOpen ? "combobox" : undefined}
               aria-expanded={menuOpen || suggestOpen || undefined}
@@ -267,55 +334,114 @@ export function Composer({
               aria-activedescendant={
                 suggestOpen ? (suggestCount ? `${listId}-${suggestIndex}` : undefined) : menuOpen && matches.length ? `${listId}-${active}` : undefined
               }
-              className="field-sizing-content max-h-240 min-h-24 w-full resize-none bg-transparent type-body text-fg caret-live outline-none placeholder:text-faint disabled:cursor-not-allowed"
+              className={cx(
+                "field-sizing-content max-h-240 min-w-0 resize-none bg-transparent type-body text-fg caret-live outline-none placeholder:text-faint disabled:cursor-not-allowed",
+                tall ? "order-first min-h-24 basis-full" : "flex-1 px-4",
+                !bare && "max-lg:type-touch-field",
+                !bare && tall && "px-8 pt-8",
+              )}
             />
           )}
-          {recording && !voice && <p className="type-body text-fg">Recording · press the mic again to stop</p>}
-          {/* Every tool is a 28px box, 4px apart, so the icons sit on an even 32px rhythm. */}
-          <div className="flex items-center gap-4">
-            {beforeTools}
-            {/* A host that takes no files passes no handler, so there is no button. */}
-            {onAttach && (
-              <button type="button" aria-label="Attach files" onClick={onAttach} disabled={disabled} className={toolButton}>
-                <Icon name="attach" />
-              </button>
+          {recording && !voice && <p className="basis-full type-body text-fg">Recording · press the mic again to stop</p>}
+            {bare && (
+              <>
+                {/* Every tool is a 28px box, 4px apart, so the icons sit on an even 32px rhythm. */}
+                {beforeTools}
+                {/* A host that takes no files passes no handler, so there is no button. */}
+                {onAttach && (
+                  <button type="button" aria-label="Attach files" onClick={onAttach} disabled={disabled} className={toolButton}>
+                    <Icon name="attach" />
+                  </button>
+                )}
+                {skills.length > 0 && (
+                  <button type="button" aria-label="Skills" onClick={() => onValueChange("/")} disabled={disabled} className={toolButton}>
+                    <Icon name="slash" />
+                  </button>
+                )}
+                {mic && (
+                  <button
+                    type="button"
+                    aria-label={recording ? "Stop recording" : "Record a voice message"}
+                    aria-pressed={recording ?? false}
+                    onClick={onMic}
+                    disabled={disabled}
+                    className={cx(toolButton, recording && "text-live hover:text-live")}
+                  >
+                    <Icon name="mic" />
+                  </button>
+                )}
+                {spoken && (
+                  <Tooltip label="Ask for a spoken reply">
+                    <button
+                      type="button"
+                      aria-label="Ask for a spoken reply"
+                      aria-pressed={spoken.on}
+                      onClick={() => spoken.onChange(!spoken.on)}
+                      className={cx(toolButton, spoken.on && "text-live hover:text-live")}
+                    >
+                      <Icon name="volume-2" />
+                    </button>
+                  </Tooltip>
+                )}
+                {context && (
+                  // A 28px box like the tool buttons, so the ring keeps their rhythm.
+                  <span className="flex size-28 shrink-0 items-center justify-center">
+                    <ContextRing used={context.used} window={context.window} detail={context.detail} />
+                  </span>
+                )}
+              </>
             )}
-            {skills.length > 0 && (
-              <button type="button" aria-label="Skills" onClick={() => onValueChange("/")} disabled={disabled} className={toolButton}>
-                <Icon name="slash" />
-              </button>
+            {!bare && !voice && (
+              <>
+                {/* Chosen behind the plus, so it has to show here while it is on. */}
+                {spoken?.on && (
+                  <Tooltip label="The reply will be spoken. Press to turn off">
+                    <button
+                      type="button"
+                      aria-label="Spoken reply is on. Turn off"
+                      onClick={() => spoken.onChange(false)}
+                      className={cx("flex size-34 shrink-0 items-center justify-center rounded-md text-live hover:bg-raised", touch)}
+                    >
+                      <Icon name="volume-2" />
+                    </button>
+                  </Tooltip>
+                )}
+                {work && <WorkButton work={work} />}
+              </>
             )}
-            {mic && (
-              <button
-                type="button"
-                aria-label={recording ? "Stop recording" : "Record a voice message"}
-                aria-pressed={recording ?? false}
-                onClick={onMic}
-                disabled={disabled}
-                className={cx(toolButton, recording && "text-live hover:text-live")}
-              >
-                <Icon name="mic" />
-              </button>
+            {tall && <span className="flex-1" />}
+            {!bare && !voice && companion && (
+              <Tooltip label={companion.on ? "End companion mode" : "Companion mode"}>
+                <button
+                  type="button"
+                  aria-label={companion.on ? "End companion mode" : "Companion mode"}
+                  onClick={companion.onToggle}
+                  className={cx(
+                    "flex size-34 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-raised",
+                    companion.on ? "text-live" : "text-muted hover:text-fg",
+                    touch,
+                  )}
+                >
+                  <Icon name="companion" />
+                </button>
+              </Tooltip>
             )}
-            {afterTools}
-            {tokenText ? (
-              <span className="type-mono-xs text-faint">{tokenText}</span>
-            ) : (
-              context && (
-                // A 28px box like the tool buttons, so the ring keeps their 36px rhythm.
-                <span className="flex size-28 shrink-0 items-center justify-center">
-                  <ContextRing used={context.used} window={context.window} detail={context.detail} />
-                </span>
-              )
-            )}
-            <span className="flex-1" />
-            {beforeSend}
+            {/* On a wide box the key that queues takes the place of the model while there is something to queue. */}
+            {!bare && !voice && queueing && <QueueHint />}
+            <div className={cx("flex shrink-0 items-center", voice && !bare && "hidden", queueing && !bare && "@min-[480px]:hidden")}>
+              {beforeSend ||
+                (!bare && context && (
+                  <span className={cx("flex size-34 items-center justify-center", touch)}>
+                    <ContextRing used={context.used} window={context.window} detail={context.detail} />
+                  </span>
+                ))}
+            </div>
             {showStop ? (
               <button
                 type="button"
                 aria-label="Stop"
                 onClick={onStop}
-                className="flex size-34 items-center justify-center rounded-pill bg-ink text-ground hover:bg-ink-hover active:bg-ink-pressed"
+                className={cx(sendButton, "hover:bg-ink-hover active:bg-ink-pressed")}
               >
                 <span aria-hidden className="size-10 rounded-xs bg-ground" />
               </button>
@@ -325,7 +451,7 @@ export function Composer({
                   type="button"
                   aria-label="Start live voice"
                   onClick={onTalk}
-                  className="flex size-34 items-center justify-center rounded-pill bg-ink text-ground hover:bg-ink-hover active:bg-ink-pressed"
+                  className={cx(sendButton, "hover:bg-ink-hover active:bg-ink-pressed")}
                 >
                   <Icon name="audio-lines" size={16} />
                 </button>
@@ -337,7 +463,8 @@ export function Composer({
                 onClick={() => onSend()}
                 disabled={!canSend}
                 className={cx(
-                  "flex size-34 items-center justify-center rounded-pill bg-ink text-ground enabled:hover:bg-ink-hover enabled:active:bg-ink-pressed",
+                  sendButton,
+                  "enabled:hover:bg-ink-hover enabled:active:bg-ink-pressed",
                   // While an upload runs the button is the upload, so it stays legible.
                   uploading ? "cursor-wait" : "disabled:opacity-40",
                 )}
@@ -349,13 +476,98 @@ export function Composer({
         </div>
         {overlay}
       </div>
-      {(hint || footTrailing) && (
-        // The trailing control keeps its width at the right; the hint takes what is left and wraps.
-        <div className="flex items-center gap-8 px-4">
-          {hint && <p className="min-w-0 flex-1 type-small text-faint">{hint}</p>}
-          {footTrailing && <div className="ml-auto flex min-w-0 shrink items-center justify-end">{footTrailing}</div>}
-        </div>
+      {!bare && phone && opened !== undefined && (
+        <ComposerSheet open={!!opened} onClose={() => opened?.onClose()} onEscape={() => escape?.()}>
+          {opened?.content}
+        </ComposerSheet>
       )}
     </div>
   );
+}
+
+/**
+ * Whether the text needs more than the one row. Under the row it has more room than in it, so going
+ * back is not a matter of measuring: it waits until the text is shorter than when it left the row.
+ */
+function useTall(value: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [tall, setTall] = useState(false);
+  const leftAt = useRef(0);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // Another width is measured afresh.
+  useLayoutEffect(() => {
+    leftAt.current = Infinity;
+    setTall(false);
+  }, [width]);
+  useLayoutEffect(() => {
+    const field = ref.current?.querySelector("textarea");
+    if (tall) {
+      if (value.length < leftAt.current && !value.includes("\n")) setTall(false);
+      return;
+    }
+    if (!field || !value) return;
+    if (value.includes("\n") || field.scrollHeight > parseFloat(getComputedStyle(field).fontSize) * 2) {
+      leftAt.current = value.length;
+      setTall(true);
+    }
+  }, [value, tall, width]);
+  return { ref, tall };
+}
+
+/** What can be added to a message. */
+function PlusMenu({ disabled, onAttach, onMic, spoken }: Pick<ComposerProps, "onAttach" | "onMic" | "spoken"> & { disabled: boolean }) {
+  if (!onAttach && !onMic && !spoken) return null;
+  const item = "max-lg:h-44";
+  return (
+    <MoreMenu label="Add to the message" icon="plus" align="start" disabled={disabled} buttonClassName="max-lg:size-44" menuClassName="w-240">
+      {onAttach && <MenuItem icon="attach" label="Attach files" className={item} onClick={onAttach} />}
+      {onMic && <MenuItem icon="mic" label="Record a voice message" className={item} onClick={onMic} />}
+      {spoken && (
+        <MenuItem
+          icon="volume-2"
+          role="menuitemcheckbox"
+          label="Ask for a spoken reply"
+          selected={spoken.on}
+          className={item}
+          onClick={() => spoken.onChange(!spoken.on)}
+        />
+      )}
+    </MoreMenu>
+  );
+}
+
+function WorkButton({ work }: { work: ComposerWork }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={work.open}
+      aria-label={[`${work.count} ${work.word}`, work.note].filter(Boolean).join(", ")}
+      onClick={work.onToggle}
+      className={cx(
+        "flex h-34 shrink-0 items-center gap-6 rounded-md px-8 type-small whitespace-nowrap hover:bg-raised hover:text-fg max-lg:h-44 max-lg:min-w-44 max-lg:justify-center",
+        work.open ? "bg-raised text-fg" : "text-soft",
+      )}
+    >
+      <span aria-hidden className="flex w-10 justify-center">
+        {work.live ? <Spinner /> : <span className="size-6 rounded-pill inset-ring-[1.5px] inset-ring-muted" />}
+      </span>
+      <span>
+        {work.count}
+        <span className="hidden @min-[480px]:inline"> {work.word}</span>
+      </span>
+    </button>
+  );
+}
+
+/** While the agent works, Enter adds to its reply; this names the key that waits for it instead. */
+function QueueHint() {
+  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  return <span className="hidden shrink-0 px-8 type-small text-faint @min-[480px]:inline">{mac ? "⌘ Enter" : "Ctrl+Enter"} to send after</span>;
 }

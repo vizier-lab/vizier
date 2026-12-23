@@ -13,7 +13,7 @@ export type AgentSwitcherProps = {
   detail?: ReactNode;
   /** The 64px rail: sigil only. */
   collapsed?: boolean;
-  /** Under Home's message box: a quiet line naming who the message goes to. */
+  /** In Home's message box, beside Send: who the message goes to. */
   compact?: boolean;
 } & ButtonHTMLAttributes<HTMLButtonElement>;
 
@@ -29,7 +29,7 @@ export function AgentSwitcher({ agentId, name, state, detail, collapsed, compact
         type={type}
         aria-label={`Agent: ${name}`}
         className={cx(
-          "inline-flex h-28 max-w-220 items-center gap-6 rounded-md pr-8 pl-4 type-small text-muted transition-colors hover:bg-raised hover:text-fg",
+          "inline-flex h-34 max-w-220 items-center gap-6 rounded-md pr-8 pl-4 type-small text-muted transition-colors hover:bg-raised hover:text-fg",
           open && "bg-raised text-fg",
           className,
         )}

@@ -60,6 +60,15 @@
   letter-spacing: 0;
 }
 
+/* What is typed on a phone: below 16px iOS zooms the page into the field */
+@utility type-touch-field {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: 0;
+}
+
 /* Multi-line body text */
 @utility type-body-para {
   font-family: var(--font-sans);

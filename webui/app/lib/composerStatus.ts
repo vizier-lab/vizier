@@ -1,10 +1,7 @@
-// What the pills above the composer count: work that is not finished with yet. Work is finished
-// with once it ended and its agent has the outcome; until then it stays on its pill.
+// What the message box counts as running: work that is not finished with yet. Work is finished
+// with once it ended and its agent has the outcome; until then it is counted.
 
 import type { DetachedScriptSnapshot, SubagentSnapshot } from '../api/frames'
-
-export type PillState = 'running' | 'starting' | 'asking' | 'waiting'
-export type Pill = { count: number; state?: PillState }
 
 /** Running, or ended with an outcome still to be delivered. A cancelled script delivers nothing. */
 export const scriptPending = (s: DetachedScriptSnapshot) =>
@@ -17,67 +14,37 @@ export const workerPending = (w: SubagentSnapshot) =>
     w.state === 'asking' ||
     (!w.handed_over && (w.state !== 'stopped' || w.stop_reason === 'consultee_deleted'))
 
-export function scriptPill(scripts: DetachedScriptSnapshot[]): Pill {
-    const pending = scripts.filter(scriptPending)
-    const running = pending.filter((s) => s.state === 'running')
-    if (pending.length === 0) return { count: 0 }
-    if (running.length === 0) return { count: pending.length, state: 'waiting' }
-    // "Starting" until one of them has called something.
-    return { count: pending.length, state: running.every((s) => s.tool_call_count === 0) ? 'starting' : 'running' }
+export type WorkSummary = {
+    count: number
+    word: 'running' | 'finished'
+    /** Something is moving and nothing waits for an answer. */
+    live: boolean
+    note?: string
 }
 
-export function workerPill(workers: SubagentSnapshot[]): Pill {
-    const pending = workers.filter(workerPending)
-    if (pending.length === 0) return { count: 0 }
-    const state = pending.some((w) => w.state === 'asking')
-        ? 'asking'
-        : pending.some((w) => w.state === 'running')
-          ? 'running'
-          : 'waiting'
-    return { count: pending.length, state }
+/** The count in the message box: what runs, or, once nothing does, what is still to be delivered. */
+export function workSummary(scripts: DetachedScriptSnapshot[], workers: SubagentSnapshot[]): WorkSummary | null {
+    const asking = workers.filter((w) => w.state === 'asking').length
+    const running = asking + workers.filter((w) => w.state === 'running').length + scripts.filter((s) => s.state === 'running').length
+    if (running > 0)
+        return { count: running, word: 'running', live: asking === 0, note: asking ? `${asking} waiting for an answer` : undefined }
+    const finished = scripts.filter(scriptPending).length + workers.filter(workerPending).length
+    return finished > 0 ? { count: finished, word: 'finished', live: false, note: 'not delivered yet' } : null
 }
 
-const line = (parts: [number, string][]) =>
-    parts
-        .filter(([n]) => n > 0)
-        .map(([n, word]) => `${n} ${word}`)
-        .join(' · ')
+export type Work = { kind: 'script'; id: string; script: DetachedScriptSnapshot } | { kind: 'worker'; id: string; worker: SubagentSnapshot }
 
-/** "2 running · 1 to deliver". */
-export function scriptsMeta(scripts: DetachedScriptSnapshot[]): string {
-    const pending = scripts.filter(scriptPending)
-    const running = pending.filter((s) => s.state === 'running').length
-    return line([
-        [running, 'running'],
-        [pending.length - running, 'to deliver'],
-    ])
-}
-
-/** "1 asking · 1 running · 1 to deliver". */
-export function workersMeta(workers: SubagentSnapshot[]): string {
-    const pending = workers.filter(workerPending)
-    const asking = pending.filter((w) => w.state === 'asking').length
-    const running = pending.filter((w) => w.state === 'running').length
-    return line([
-        [asking, 'asking'],
-        [running, 'running'],
-        [pending.length - asking - running, 'to deliver'],
-    ])
-}
-
-/** Running first, then the rest; each in the order they were started, so a row never jumps
- * while its work goes on. */
-export function listScripts(scripts: DetachedScriptSnapshot[]): DetachedScriptSnapshot[] {
-    const rank = (s: DetachedScriptSnapshot) => (s.state === 'running' ? 0 : 1)
-    return [...scripts].sort((a, b) => rank(a) - rank(b) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
-}
-
-/** Asking first, then running, then the rest; each in the order hired. */
-export function listWorkers(workers: SubagentSnapshot[]): SubagentSnapshot[] {
-    const rank = (w: SubagentSnapshot) => (w.state === 'asking' ? 0 : w.state === 'running' ? 1 : 2)
-    return [...workers].sort(
-        (a, b) => rank(a) - rank(b) || a.started_at.localeCompare(b.started_at) || a.position - b.position || a.id.localeCompare(b.id)
-    )
+/** Scripts, subagents and consultations as one list: asking first, then running, then the rest; each
+ * in the order started, so a row never jumps while its work goes on. */
+export function listWork(scripts: DetachedScriptSnapshot[], workers: SubagentSnapshot[]): Work[] {
+    const state = (w: Work) => (w.kind === 'script' ? w.script.state : w.worker.state)
+    const started = (w: Work) => (w.kind === 'script' ? w.script.created_at : w.worker.started_at)
+    const position = (w: Work) => (w.kind === 'script' ? 0 : w.worker.position)
+    const rank = (w: Work) => (state(w) === 'asking' ? 0 : state(w) === 'running' ? 1 : 2)
+    return [
+        ...scripts.map((script): Work => ({ kind: 'script', id: script.id, script })),
+        ...workers.map((worker): Work => ({ kind: 'worker', id: worker.id, worker })),
+    ].sort((a, b) => rank(a) - rank(b) || started(a).localeCompare(started(b)) || position(a) - position(b) || a.id.localeCompare(b.id))
 }
 
 /** The words after a row: nothing while it simply runs, or once it is finished with. */

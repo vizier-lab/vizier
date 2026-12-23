@@ -99,7 +99,7 @@ export function SplitInsets({
     onSideWidthChange(fit(next));
   };
 
-  const panel = "flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-panel";
+  const panel = "relative flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-panel";
   return (
     // While dragging, nothing inside may take the pointer or select text: a frame would swallow it.
     <div ref={frame} className={cx("flex min-h-0 min-w-0 flex-1", dragging && "cursor-col-resize select-none [&_iframe]:pointer-events-none")}>

@@ -18,7 +18,7 @@ the source conversation, deleting it, or deleting the agent therefore cannot aff
 
 ## Promoting and replacing
 
-- An agent promotes a file itself, or you use the chat side panel's **Promote** action (you need the artifact **manage** permission).
+- An agent promotes a file itself, or you open the file in the chat and press **Promote** at the top of its preview (you need the artifact **manage** permission).
 - A name is unique per agent and case-sensitive. Promoting a duplicate name is refused with a
   message pointing to replacement.
 - Replacing an artifact keeps its id and name, increments the version and
@@ -42,10 +42,11 @@ name, permanent). It sends a file with its reply in one of two ways:
 
 ## Clearing session files and deletion
 
-There is **no automatic garbage collection, retention period or background collector** in this
-release. Session files are removed only by:
+Session files are removed only by:
 
-- the chat side panel's **Clear session files** action (`DELETE …/files`);
+- the **Files** cleanup, off until it is turned on in **Settings › Cleanup** or the
+  [configuration](./main-config.md);
+- `DELETE …/files` in the API;
 - `/clear-files` on Discord, `/clear_files` on Telegram and WhatsApp, all two-step: request, then `confirm`
   within 60 seconds;
 - deleting the conversation (`DELETE …/topic/{topic_id}`);

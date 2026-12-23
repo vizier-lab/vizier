@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { TooltipBubble } from "../Tooltip/Tooltip";
-import { ContextRing } from "./ContextRing";
+import { ContextButton, ContextMeter, ContextRing } from "./ContextRing";
 
 const meta = {
   title: "Components/Chat/ContextRing",
@@ -37,3 +37,17 @@ export const Hover: Story = {
     </div>
   ),
 };
+
+/** As the button that opens the model picker: known, not known yet, and with a model that is gone. */
+export const AsButton: Story = {
+  render: () => (
+    <div className="flex items-center gap-16">
+      <ContextButton model="deepseek/deepseek-v4.1-flash" context={{ used: 71000, window: 200000 }} />
+      <ContextButton model="claude-sonnet-5-6" />
+      <ContextButton model="stale/model" unavailable />
+    </div>
+  ),
+};
+
+/** The top of the model picker. */
+export const Meter: Story = { render: () => <ContextMeter used={71000} window={200000} className="w-320" /> };

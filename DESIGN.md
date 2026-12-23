@@ -350,7 +350,6 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 - **Lift** (light `0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.16)`; dark `0 10px 28px -4px rgb(0 0 0 / 0.7)`): lifted controls.
 - **Popover** (`0 12px 32px -8px rgb(0 0 0 / 0.5)`): menus, pickers, toasts.
 - **Dialog** (`0 20px 48px -12px rgb(0 0 0 / 0.55)`): dialogs, over a 60% scrim of the ground color.
-- **Chip** (`0 2px 6px -1px rgb(0 0 0 / 0.3)`): status pills above the message box.
 - **Tuck** (`inset 0 -16px 16px -16px rgb(0 0 0 / 0.3)`): the foot of a panel that goes behind the message box.
 
 ### Named Rules
@@ -360,7 +359,7 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 
 ## Shapes
 
-Corners are gently rounded and grow with the thing they belong to: 4px for tags, 6px for small buttons and segments, 8px for buttons, fields and rows, 10px for menus, messages and files, 12px for dialogs and lifted boxes, 16px for the page panel. Full pills are for dots, switches, counts and the round Send button.
+Corners are gently rounded and grow with the thing they belong to: 4px for tags, 6px for small buttons and segments, 8px for buttons, fields and rows, 10px for menus, messages and files, 12px for dialogs and lifted boxes, 16px for the page panel. Full pills are for dots, switches and counts.
 
 Lines are 1px hairlines. A dashed line means a place to add something or something not settled yet: an empty slot, a queued message. Icons are Lucide outlines with a 1.7 stroke, at 13 to 17px, called by Vizier's own names (`memory`, `dreams`, `send`).
 
@@ -426,7 +425,10 @@ A badge is a 16px mono tag for a kind or a role. State is a 7px dot with a word 
 - **The person's message** sits at the right in a surface box up to 480px wide. The **agent's reply** is plain prose on the page, under its face and name.
 - **An agent's questions** are a card: a 15px title, each question's prompt at 14px medium with its help under it, choices as full-width rows that fill when chosen (Yes/No is a pair of them), and Submit, a plain Dismiss and a faint count of what is left. Once answered it becomes a short record, each question muted beside its answer; dismissed or withdrawn, one quiet line. A value that must stay secret is asked in a dialog that says who asks and why, and that it goes to that run only.
 - **Activity** (tools, memory, scripts) is one muted line that opens into its steps, saying what was done in plain words. While it runs, a band of light passes over the words; when it is done it is still.
-- **The message box** is the largest lifted box. Work still running shows as small pills above it.
+- **The message box** is the largest lifted box, and one row until there is more to write; then the text takes the top and the tools the row under it. The row holds a plus (files, voice), the running work, the companion button (live-colored while the chat is in the island), the context ring that opens the model picker, and a square Send, a little apart from the rest. Nothing sits above or under the box.
+- **Files are dropped anywhere on the panel**, not on the box: the whole inset says "Drop to attach" while they are over it.
+- **Running work** is one count in that row, led by the activity spinner, or by a still ring while something waits. It opens inside the box, which grows upward over the messages; a side question opens the same way.
+- **On a phone** what the box opens (running work, the model picker) is a sheet from the bottom, as every other list is.
 
 ### The companion island
 A window of its own over other programs (`Island`), so it is the composer's box and nothing around it: 540px wide, `lifted`, the agent's face and name in the first line, the composer without its own box at the foot. It keeps that shape while the agent works: what the person said (steering too, dashed until the agent has read it), the chat's own activity trail, and Stop in Send's place. While the agent has the mouse and keyboard, a line with an amber dot under the trail says how to take them back.

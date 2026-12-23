@@ -196,7 +196,7 @@ function StartingPage({ hello }: { hello: string }) {
                         onSendAudio={() => {}}
                         onCommand={() => {}}
                         onStop={() => {}}
-                        footTrailing={!solo && <AgentChoice value={target.agent_id} onChange={setTo} />}
+                        beforeSend={!solo && <AgentChoice value={target.agent_id} onChange={setTo} />}
                     />
                 </div>
             )}

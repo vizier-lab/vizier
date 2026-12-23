@@ -83,7 +83,7 @@ import {
   SlidersHorizontal,
   SmilePlus,
   Square,
-  SquareMousePointer,
+  MousePointer2,
   SquareTerminal,
   Table,
   Trash2,
@@ -320,7 +320,7 @@ export const icons = {
   "volume-x": VolumeX,
   "undo": Undo2,
   // Companion mode: the chat header's button
-  "companion": SquareMousePointer,
+  "companion": MousePointer2,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
@@ -478,7 +478,7 @@ export const lucideNames: Record<IconName, string> = {
   "flag": "flag",
   "volume-x": "volume-x",
   "undo": "undo-2",
-  "companion": "square-mouse-pointer",
+  "companion": "mouse-pointer-2",
 };
 
 export const iconNames = Object.keys(icons) as IconName[];

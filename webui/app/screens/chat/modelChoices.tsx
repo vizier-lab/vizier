@@ -1,4 +1,4 @@
-import { HighlightMatch, ProviderLogo, type PickerProps, type PickerSection } from '@vizier/design'
+import { HighlightMatch, Icon, ProviderLogo, type PickerProps, type PickerSection } from '@vizier/design'
 import { useEffect, useMemo, useState } from 'react'
 import { type ModelSummary, type ProviderSummary } from '../../api/endpoints/catalogue'
 import { loadModels, loadProviders, logoOf } from '../../lib/catalogue'
@@ -70,12 +70,12 @@ export function useModelChoices(value: ModelOverride | null, defaultModel: Agent
     const selectedProvider = providers?.find((provider) => provider.id === value?.provider)
     const shownProvider = value ? selectedProvider : providers?.find((provider) => provider.id === defaultModel?.provider)
     const available = value === null || !loaded || (!!saved && !failed)
-    return { query, setQuery, choices, sections, loading, failed, loaded, saved, stale, shownProvider, available }
+    return { value, defaultModel, query, setQuery, choices, sections, loading, failed, loaded, saved, stale, shownProvider, available }
 }
 
 /** The list of models as a Picker shows it, for a picker that opens from a button and for one in place. */
 export function modelList(
-    { query, setQuery, choices, sections, loading, failed }: ReturnType<typeof useModelChoices>,
+    { value, defaultModel, query, setQuery, choices, sections, loading, failed }: ReturnType<typeof useModelChoices>,
     onChange: (choice: ModelOverride | null) => void
 ): Pick<PickerProps<ModelChoice>, 'label' | 'itemHeight' | 'search' | 'sections' | 'getKey' | 'loading' | 'empty' | 'onSelect' | 'renderItem'> {
     return {
@@ -91,13 +91,20 @@ export function modelList(
             setQuery('')
             onChange(choice.isDefault ? null : { provider: choice.provider, model: choice.model })
         },
-        renderItem: (choice, { query, active }) => <ModelChoiceRow choice={choice} query={query} active={active} />,
+        renderItem: (choice, { query, active }) => <ModelChoiceRow choice={choice} query={query} active={active} current={choice.isDefault ? !value : modelLabel(choice) === (value && modelLabel(value))} own={defaultModel ? modelLabel(defaultModel) : undefined} />,
     }
 }
 
-function ModelChoiceRow({ choice, query, active }: { choice: ModelChoice; query: string; active: boolean }) {
+/** `own` is the agent's own model, which Agent default stands for. */
+function ModelChoiceRow({ choice, query, active, current, own }: { choice: ModelChoice; query: string; active: boolean; current: boolean; own?: string }) {
     return choice.isDefault ? (
-        <span className="type-ui text-fg">Agent default</span>
+        <div className="flex min-w-0 flex-1 items-center gap-10">
+            <div className="flex min-w-0 flex-1 flex-col">
+                <span className="type-ui text-fg">Agent default</span>
+                {own && <span className="truncate type-small text-faint">{own}</span>}
+            </div>
+            {current && <Icon name="check" size={14} className="shrink-0" />}
+        </div>
     ) : (
         <div className={`flex min-w-0 flex-1 items-center gap-10 ${choice.unavailable && !active ? 'opacity-50' : ''}`}>
             <ProviderLogo provider={choice.provider} name={choice.providerInfo?.name ?? choice.provider} size="sm" {...logoOf(choice.providerInfo)} />
@@ -106,6 +113,7 @@ function ModelChoiceRow({ choice, query, active }: { choice: ModelChoice; query:
                 <span className="truncate type-small text-faint">{choice.name}</span>
             </div>
             {choice.unavailable && <span className="shrink-0 type-small text-retrying">unavailable</span>}
+            {current && <Icon name="check" size={14} className="shrink-0" />}
         </div>
     )
 }

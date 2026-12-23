@@ -201,3 +201,11 @@ export const FittedNote: Story = {
     </Modal>
   ),
 };
+
+/** A conversation's file, which can be kept as one of the agent's artifacts. */
+export const Promote: Story = { args: { details: undefined, action: <Button>Promote</Button> } };
+
+export const PromoteOnAPhone: Story = {
+  args: { details: undefined, action: <Button>Promote</Button> },
+  decorators: [(Story) => <div className="h-640 w-375 overflow-hidden rounded-xl border border-border">{Story()}</div>],
+};

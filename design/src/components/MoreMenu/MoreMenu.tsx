@@ -15,11 +15,16 @@ export type MoreMenuProps = {
   icon?: IconButtonProps["icon"];
   /** A filter is narrowing the list: the button shows as on. */
   selected?: boolean;
+  /** Which edge of the button the menu lines up with. */
+  align?: "start" | "end";
+  disabled?: boolean;
   className?: string;
+  buttonClassName?: string;
+  menuClassName?: string;
 };
 
 /** The "…" beside a row, on a card or in a page's header: the actions that are not worth a button. */
-export function MoreMenu({ label, children, size = "md", icon = "more", selected, className }: MoreMenuProps) {
+export function MoreMenu({ label, children, size = "md", icon = "more", selected, align = "end", disabled, className, buttonClassName, menuClassName = "w-200" }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const popup = useRef<HTMLDivElement>(null);
@@ -37,12 +42,12 @@ export function MoreMenu({ label, children, size = "md", icon = "more", selected
 
   return (
     <span ref={anchor} className={cx("inline-flex shrink-0", className)}>
-      <IconButton variant="ghost" size={size} icon={icon} selected={selected || undefined} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
+      <IconButton variant="ghost" size={size} icon={icon} selected={selected || undefined} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} disabled={disabled} className={buttonClassName} onClick={() => setOpen(!open)} />
       {open && (
-        <Floating ref={popup} anchor={anchor} align="end">
+        <Floating ref={popup} anchor={anchor} align={align}>
           <Menu
             aria-label={label}
-            className="w-200"
+            className={menuClassName}
             onKeyDown={(e) => {
               if (e.key === "Tab") return close();
               if (e.key !== "Escape") return;

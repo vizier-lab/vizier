@@ -1,4 +1,4 @@
-import { AgentName, Sigil, StatusPanel, WorkAsked, WorkFace, WorkRow } from '@vizier/design'
+import { AgentName, Sigil, WorkAsked, WorkFace, WorkPanel, WorkRow } from '@vizier/design'
 import { useEffect, useMemo, useState } from 'react'
 import type {
     ChatMessage,
@@ -10,7 +10,7 @@ import type {
 } from '../../api/frames'
 import { detachedScript, subagent, subagentHistory } from '../../api/endpoints/chat'
 import { detachedReport, scriptElapsed } from '../../lib/detached'
-import { listScripts, listWorkers, scriptStatus, workerPending, workerStatus } from '../../lib/composerStatus'
+import { scriptStatus, workerPending, workerStatus, type Work } from '../../lib/composerStatus'
 import { replyText, requestText } from '../../lib/messages'
 import { stopReasonText, workerElapsed } from '../../lib/subagents'
 import { blockDurationMs, groupHistory, turnEvents } from '../../lib/trail'
@@ -102,28 +102,6 @@ function ScriptRow({ source, script, now, onOpen }: { source: WorkSource; script
     )
 }
 
-export function ScriptList({
-    source,
-    scripts,
-    now,
-    onOpen,
-}: {
-    source: WorkSource
-    scripts: DetachedScriptSnapshot[]
-    now: number
-    onOpen: (id: string) => void
-}) {
-    return (
-        <ul className="flex flex-col gap-2">
-            {listScripts(scripts).map((s) => (
-                <li key={s.id}>
-                    <ScriptRow source={source} script={s} now={now} onOpen={() => onOpen(s.id)} />
-                </li>
-            ))}
-        </ul>
-    )
-}
-
 /** One script as opening its step in the chat shows it. No cancel control: only the agent cancels. */
 export function ScriptPanel({
     source,
@@ -148,7 +126,7 @@ export function ScriptPanel({
                 ? `Delivered to ${source.agentName}`
                 : `Finished, waiting to be delivered to ${source.agentName}`
     return (
-        <StatusPanel title={script.intent} meta={scriptElapsed(script, now)} onBack={onBack} onClose={onClose}>
+        <WorkPanel title={script.intent} meta={scriptElapsed(script, now)} onBack={onBack} onClose={onClose}>
             <div className="flex flex-col gap-8 py-4">
                 {detail ? (
                     <RunTools agentId={source.agentId}>
@@ -160,7 +138,7 @@ export function ScriptPanel({
                 <span className="type-mono-xs text-faint">{script.id}</span>
                 {note && <p className="type-small text-faint">{note}</p>}
             </div>
-        </StatusPanel>
+        </WorkPanel>
     )
 }
 
@@ -187,22 +165,17 @@ function WorkerRow({ source, worker, now, onOpen }: { source: WorkSource; worker
     )
 }
 
-export function WorkerList({
-    source,
-    workers,
-    now,
-    onOpen,
-}: {
-    source: WorkSource
-    workers: SubagentSnapshot[]
-    now: number
-    onOpen: (id: string) => void
-}) {
+/** Everything running behind the conversation, whatever kind of work it is. */
+export function WorkList({ source, work, now, onOpen }: { source: WorkSource; work: Work[]; now: number; onOpen: (id: string) => void }) {
     return (
         <ul className="flex flex-col gap-2">
-            {listWorkers(workers).map((w) => (
+            {work.map((w) => (
                 <li key={w.id}>
-                    <WorkerRow source={source} worker={w} now={now} onOpen={() => onOpen(w.id)} />
+                    {w.kind === 'script' ? (
+                        <ScriptRow source={source} script={w.script} now={now} onOpen={() => onOpen(w.id)} />
+                    ) : (
+                        <WorkerRow source={source} worker={w.worker} now={now} onOpen={() => onOpen(w.id)} />
+                    )}
                 </li>
             ))}
         </ul>
@@ -303,7 +276,7 @@ export function WorkerPanel({
     const asked = turns?.some((t) => questionsOf(turnEvents(t)).includes(worker?.question ?? ''))
 
     return (
-        <StatusPanel
+        <WorkPanel
             title={name ?? worker?.task ?? (kind === 'consultation' ? 'Consultation' : 'Subagent')}
             label={nameText}
             face={face}
@@ -341,6 +314,6 @@ export function WorkerPanel({
                     <p className="type-small text-faint">Finished, waiting to be delivered to {agentName}</p>
                 )}
             </div>
-        </StatusPanel>
+        </WorkPanel>
     )
 }

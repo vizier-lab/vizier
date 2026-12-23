@@ -26,7 +26,7 @@ The consultation runs in a conversation of the consulted agent's own, one per co
 
 ## In the WebUI
 
-- **The asking chat** gets a **Consultations** pill above the message box, beside Subagents: how many are not finished with, with a hollow ring while one is asking. Its panel lists them, each led by the consulted agent; opening one shows the exchange as a chat. A finished one is opened from its row in the conversation's activity trail. It is read-only.
+- **The asking chat** counts consultations in the message box's **running** list, with a still ring while one is asking. Each is led by the consulted agent; opening one shows the exchange as a chat. A finished one is opened from its row in the conversation's activity trail. It is read-only.
 - **The consulted agent's conversations** list "⇄ Asked by <agent>" to people who may **edit** that agent. It opens read-only.
 - **Usage** shows a consultation's model calls under the consulted agent, as **Consultations**.
 

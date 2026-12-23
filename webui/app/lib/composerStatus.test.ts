@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { DetachedScriptSnapshot, SubagentSnapshot } from '../api/frames'
 import {
-    listWorkers,
+    listWork,
     namedWorkers,
     scriptPending,
-    scriptPill,
     scriptStatus,
-    scriptsMeta,
     workerPending,
-    workerPill,
     workerStatus,
-    workersMeta,
+    workSummary,
 } from './composerStatus'
 
 const script = (over: Partial<DetachedScriptSnapshot> = {}): DetachedScriptSnapshot => ({
@@ -47,7 +44,7 @@ const worker = (id: string, over: Partial<SubagentSnapshot> = {}): SubagentSnaps
     ...over,
 })
 
-describe('what stays on a pill', () => {
+describe('what is still counted', () => {
     it('keeps a finished script until it is delivered, and drops a cancelled one at once', () => {
         expect(scriptPending(script({ state: 'succeeded' }))).toBe(true)
         expect(scriptPending(script({ state: 'succeeded', delivered: true }))).toBe(false)
@@ -66,35 +63,35 @@ describe('what stays on a pill', () => {
     })
 })
 
-describe('the pills', () => {
-    it('says starting until a running script has called something', () => {
-        expect(scriptPill([script({ tool_call_count: 0 })])).toEqual({ count: 1, state: 'starting' })
-        expect(scriptPill([script()])).toEqual({ count: 1, state: 'running' })
+describe('the count in the message box', () => {
+    it('counts scripts and workers together while they run', () => {
+        expect(workSummary([script()], [worker('s_1'), worker('c_1')])).toEqual({ count: 3, word: 'running', live: true, note: undefined })
     })
 
-    it('counts the undelivered with the running, and waits when only they are left', () => {
-        expect(scriptPill([script(), script({ id: 'd_2', state: 'succeeded' })])).toEqual({ count: 2, state: 'running' })
-        expect(scriptPill([script({ state: 'succeeded' })])).toEqual({ count: 1, state: 'waiting' })
-        expect(scriptPill([script({ state: 'succeeded', delivered: true })])).toEqual({ count: 0 })
+    it('stands still while one waits for an answer', () => {
+        expect(workSummary([script()], [worker('s_1', { state: 'asking' })])).toEqual({
+            count: 2,
+            word: 'running',
+            live: false,
+            note: '1 waiting for an answer',
+        })
     })
 
-    it('says asking before running', () => {
-        const workers = [worker('s_1'), worker('s_2', { state: 'asking' })]
-        expect(workerPill(workers)).toEqual({ count: 2, state: 'asking' })
+    it('leaves the finished out until only they are left, and says nothing once they are delivered', () => {
+        const done = script({ id: 'd_2', state: 'succeeded' })
+        expect(workSummary([script(), done], [])?.count).toBe(1)
+        expect(workSummary([done], [])).toEqual({ count: 1, word: 'finished', live: false, note: 'not delivered yet' })
+        expect(workSummary([{ ...done, delivered: true }], [])).toBeNull()
     })
 })
 
-describe('the panels', () => {
-    it('names what is left', () => {
-        expect(scriptsMeta([script(), script({ id: 'd_2' }), script({ id: 'd_3', state: 'failed' })])).toBe(
-            '2 running · 1 to deliver'
+describe('the list', () => {
+    it('puts the asking first, then what runs, then the rest, whatever kind they are', () => {
+        const listed = listWork(
+            [script({ id: 'd_run' }), script({ id: 'd_done', state: 'succeeded' })],
+            [worker('s_done', { state: 'answered' }), worker('s_run'), worker('s_ask', { state: 'asking' })]
         )
-        expect(workersMeta([worker('s_1'), worker('s_2', { state: 'asking' })])).toBe('1 asking · 1 running')
-    })
-
-    it('lists the asking first, then the running, then the rest', () => {
-        const listed = listWorkers([worker('s_done', { state: 'answered' }), worker('s_run'), worker('s_ask', { state: 'asking' })])
-        expect(listed.map((w) => w.id)).toEqual(['s_ask', 's_run', 's_done'])
+        expect(listed.map((w) => w.id)).toEqual(['s_ask', 'd_run', 's_run', 'd_done', 's_done'])
     })
 
     it('words a row by what it waits on', () => {
