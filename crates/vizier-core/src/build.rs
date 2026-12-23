@@ -52,9 +52,8 @@ pub const HOST_FEATURES: &[Feature] = &[
     Feature { flag: "bus-vizier", name: "bus/vizier", enabled: false, default: true },
 ];
 
-/// Flags that are not capabilities: umbrellas over other flags, build plumbing, and `subapp`
-/// (reported as `apps`).
-pub const NOT_CAPABILITIES: &[&str] = &["default", "full", "utoipa", "subapp", "role-all"];
+/// Flags that are not capabilities: umbrellas over other flags, and build plumbing.
+pub const NOT_CAPABILITIES: &[&str] = &["default", "full", "utoipa", "role-all"];
 
 static HOST: OnceLock<Vec<&'static str>> = OnceLock::new();
 

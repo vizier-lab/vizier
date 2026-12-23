@@ -75,6 +75,8 @@ export type ChatHeaderContext = {
     busy: boolean
     /** No messages yet. */
     empty: boolean
+    /** Asks, then deletes the conversation on screen. */
+    remove: () => void
 }
 
 export type ChatViewProps = {
@@ -332,6 +334,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                             topics,
                             busy: state.phase !== 'idle',
                             empty: state.entries.length === 0 && state.phase === 'idle',
+                            remove: () => topicId && setDeleting({ topic: topicId, title }),
                         })
                     ) : (
                     <ConversationHeader

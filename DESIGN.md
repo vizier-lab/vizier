@@ -356,7 +356,7 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 ### Named Rules
 **The Earned Shadow Rule.** A shadow means "this is above the page". Rows, sections, cards and fields never have one; the one exception is a delivered file.
 
-**The Small Box Rule.** A floating box is as wide as the buttons in it. Full-width bars, and ruled headers or footers across a page, are not used; the phone's header is the one full-width bar, and it has no rule either. A single button on its own, such as the bell, gets no box.
+**The Small Box Rule.** A floating box is as wide as the buttons in it. Full-width bars, and ruled headers or footers across a page, are not used; the phone's header is the one full-width bar, and it has no rule either. A single button on its own, such as the bell, gets no box. An app is the exception: it draws its own screen to the edges, so nothing may float over it. Its buttons sit in a quiet 40px row above it, in the panel's color, with the name in muted type and no rule.
 
 ## Shapes
 

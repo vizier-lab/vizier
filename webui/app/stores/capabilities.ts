@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { getCapabilities } from '../api/endpoints/utils'
+import { isDesktop } from '../api/transport'
 
 type CapabilitiesStore = {
-    /** Whether this instance has apps. `false` until the server says otherwise. */
+    /** Whether this window has apps: they live on the computer the desktop app runs on. */
     apps: boolean
     /**
      * The capability names this build has (`channel/discord`, `addon/docker`). `null` means the
@@ -21,7 +22,7 @@ type CapabilitiesStore = {
 export const hasCapability = (features: string[] | null, name: string) => features === null || features.includes(name)
 
 export const useCapabilities = create<CapabilitiesStore>()((set, get) => ({
-    apps: false,
+    apps: isDesktop,
     features: null,
     apiVersion: null,
     loaded: false,
@@ -29,10 +30,10 @@ export const useCapabilities = create<CapabilitiesStore>()((set, get) => ({
         try {
             const capabilities = await getCapabilities()
             const features = Array.isArray(capabilities?.features) ? capabilities.features : null
-            set({ apps: !!capabilities?.apps, features, apiVersion: capabilities?.api_version ?? null, loaded: true })
+            set({ features, apiVersion: capabilities?.api_version ?? null, loaded: true })
         } catch {
-            // A server from before this route has no apps, and every build feature it ever had.
-            set({ apps: false, features: null, apiVersion: null, loaded: true })
+            // A server from before this route has every build feature it ever had.
+            set({ features: null, apiVersion: null, loaded: true })
         }
     },
     has: (name) => hasCapability(get().features, name),

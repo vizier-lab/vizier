@@ -18,7 +18,7 @@ A virtual Cargo workspace (`default-members = ["crates/vizier"]`); every version
 |---|---|
 | `crates/vizier-derive` | derive macros |
 | `crates/vizier-schema` | the Fleet bus contract (subjects, envelopes, `Bus` traits, `InProcess`). A leaf: depends on no workspace crate |
-| `crates/vizier-core` | the engine: agents, tools, storage, providers, scheduler, `VizierRuntime`, Discord/Telegram readers. No web framework or CLI. Feature flags: `channel-discord channel-telegram channel-whatsapp provider-media addon-docker addon-documents addon-searxng utoipa telemetry subapp` (`full` = all) |
+| `crates/vizier-core` | the engine: agents, tools, storage, providers, scheduler, `VizierRuntime`, Discord/Telegram readers. No web framework or CLI. Feature flags: `channel-discord channel-telegram channel-whatsapp provider-media addon-docker addon-documents addon-searxng utoipa telemetry` (`full` = all) |
 | `crates/vizier-fleet` | Fleet roles (skeletons); roles never import each other |
 | `crates/vizier-bus-nats`, `crates/vizier-bus-vizier` | the networked bus backends: NATS, and vizier's own (served by `--role bus`/`master`). Each depends only on `vizier-schema` |
 | `crates/vizier-http` | axum REST/WebSocket, auth, OpenAPI, the embedded WebUI |
@@ -69,7 +69,7 @@ Each links to the note that explains it.
 - **Platform senders** come only from `platform_links::sender::resolve` + `stamp`; key per-person limits on `PlatformPerson::key()`, never the label. [integrations.md](docs/architecture/integrations.md)
 - **Time**: no `Utc::now`/`DateTime<Utc>` in new code (`Timestamp = DateTime<Local>`); text columns sorted as text are written through `time::stored`. [time.md](docs/architecture/time.md)
 - **Storage**: one `SqlStorage` over SQLite and PostgreSQL through the `Dialect` boundary; no parallel PostgreSQL trait impls. PostgreSQL schema changes are ordered files in `storage/sql/postgres/migrations/`. [storage.md](docs/architecture/storage.md)
-- **Apps** exist only with the `subapp` feature and the desktop host: shared code asks `apps::enabled(deps)` before reading anything of apps. [apps.md](docs/architecture/apps.md)
+- **Apps** live in the desktop app (`app/src-tauri/src/apps/`), never in the engine: an agent reaches them only through client tools, so anything added to the engine for them must serve any client. [apps.md](docs/architecture/apps.md)
 - **Telemetry**: content-bearing span attributes stay behind `capture_content()`; a new `VizierRequest` literal uses `..Default::default()`. Model calls take a `&UsageScope`. [observability.md](docs/architecture/observability.md)
 - **Per-agent isolation**: MCP clients and the shell belong to one agent; no global singletons.
 - **WebUI transport seam**: only `webui/app/api/transport/` may call `fetch`, open a WebSocket, build `/api/v1` URLs or import `@tauri-apps/*` (`boundary.test.ts`). [webui.md](docs/architecture/webui.md)
@@ -101,5 +101,5 @@ Every UI change is designed and reviewed before UI code is written.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information for the current feature, read
-`specs/089-desktop-client-mode/plan.md`.
+`specs/090-client-side-apps/plan.md`.
 <!-- SPECKIT END -->

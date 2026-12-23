@@ -23,3 +23,5 @@ type Story = StoryObj<typeof meta>;
 
 /** The Usage summary strip. */
 export const Default: Story = {};
+
+export const Plain: Story = { args: { variant: "plain" } };

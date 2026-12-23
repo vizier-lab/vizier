@@ -1,6 +1,6 @@
 //! Per-turn tool sources (`specs/061-agent-custom-tools` research R1,
 //! contracts/turn-tool-source.md): the tools a script can call in one turn beyond the
-//! router's own — the person's client tools, the agent's custom tools and an app's tools. Each source reads what it needs from the [`ToolContext`] and offers nothing when the
+//! router's own — the person's client tools, the agent's custom tools. Each source reads what it needs from the [`ToolContext`] and offers nothing when the
 //! turn has none, so the catalogue, the category lines, the docs and dispatch iterate one
 //! list instead of special-casing each kind.
 
@@ -56,14 +56,11 @@ pub trait TurnToolSource: Send + Sync {
     ) -> Result<VizierResponse>;
 }
 
-/// Every source, in catalogue and category-line order: client, custom, and the app's in a build
-/// that carries apps.
+/// Every source, in catalogue and category-line order: client, then custom.
 pub fn sources() -> Vec<&'static dyn TurnToolSource> {
     vec![
         &crate::agents::client::ClientSource,
         &crate::custom_tools::catalogue::CustomSource,
-        #[cfg(feature = "subapp")]
-        &crate::apps::source::AppSource,
     ]
 }
 

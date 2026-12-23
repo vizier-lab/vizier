@@ -1,6 +1,6 @@
 # Arranging the Rail
 
-The rail is the narrow strip at the left: your agents in one section and, when the instance has apps, your apps in another. You choose the order, and you can put tiles of the same kind together in a folder. Both are saved to your account, so they are the same on every device and browser you sign in from.
+The rail is the narrow strip at the left: your agents in one section and, in the desktop app, your [apps](./apps.md) in another. You choose the order, and you can put tiles of the same kind together in a folder. Your agents' order and folders are saved to your account, so they are the same on every device and browser you sign in from; your apps' are saved on the computer that holds the apps.
 
 ## Put things in order
 

@@ -19,7 +19,6 @@ mod agent_memory;
 mod agent_secrets;
 mod agent_tasks;
 mod agents;
-mod apps;
 mod auth;
 mod blob;
 mod catalogue;
@@ -150,15 +149,6 @@ impl Api {
         Ok(())
     }
 
-    /// Refuses every app call where apps are off, before asking who calls, as REST's app routes do.
-    pub(crate) fn apps_on(&self) -> Result<(), Status> {
-        match vizier_core::apps::enabled(&self.deps) {
-            true => Ok(()),
-            false => Err(crate::status::status(&ServiceError::NotFound(
-                "not found".into(),
-            ))),
-        }
-    }
 
     /// The caller of an operation that needs one, and the request's message.
     pub(crate) async fn caller<T>(
@@ -372,9 +362,6 @@ pub fn add_all(
         .add_service(limited!(agents_server::AgentsServer::new(
             agents::AgentsRpcs(api.clone())
         )))
-        .add_service(limited!(apps_server::AppsServer::new(apps::AppsRpcs(
-            api.clone()
-        ))))
         .add_service(limited!(auth_server::AuthServer::new(auth::AuthRpcs(
             api.clone()
         ))))

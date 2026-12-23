@@ -70,7 +70,7 @@ fn a_good_cluster_config_passes_for_every_role() {
 #[test]
 fn all_is_never_refused() {
     let bad = VizierConfig::with_workspace(std::env::temp_dir());
-    let input = ValidateInput { env: EnvView::default(), known_bus_kinds: &[], apps_requested: true, ..Default::default() };
+    let input = ValidateInput { env: EnvView::default(), known_bus_kinds: &[], ..Default::default() };
     assert_eq!(validate(&bad, ServerRoleSet::all(), &input), Ok(()));
 }
 
@@ -129,13 +129,6 @@ fn the_encryption_key_must_come_from_the_environment() {
     assert_eq!(validate(&good(), worker(), &no_key), Ok(()));
 }
 
-#[test]
-fn apps_are_refused() {
-    let mut with_apps = input();
-    with_apps.apps_requested = true;
-    let p = only(validate(&good(), worker(), &with_apps), codes::APPS_UNSUPPORTED);
-    assert_eq!(p.message, "apps: agent apps are desktop-only");
-}
 
 #[test]
 fn grpc_without_auth_needs_act_as_and_a_loopback_address() {
@@ -162,7 +155,7 @@ fn every_problem_is_reported_together() {
     config.fleet = Some(FleetConfig::default());
     let grpc_config = &mut config.fleet.as_mut().unwrap().grpc;
     grpc_config.auth = GrpcAuth::None;
-    let input = ValidateInput { env: EnvView::default(), known_bus_kinds: KINDS, apps_requested: true, ..Default::default() };
+    let input = ValidateInput { env: EnvView::default(), known_bus_kinds: KINDS, ..Default::default() };
     let roles = grpc().with(ServerRole::Worker);
     assert_eq!(
         codes_of(validate(&config, roles, &input)),
@@ -171,7 +164,6 @@ fn every_problem_is_reported_together() {
             codes::BLOBS_NOT_SHARED,
             codes::BUS_MISSING,
             codes::ENCRYPTION_KEY_MISSING,
-            codes::APPS_UNSUPPORTED,
             codes::GRPC_ACT_AS_MISSING,
             codes::GRPC_OPEN_BIND,
         ]
@@ -231,7 +223,7 @@ fn no_message_carries_a_credential() {
         ..Default::default()
     });
     config.fleet.as_mut().unwrap().grpc.auth = GrpcAuth::None;
-    let input = ValidateInput { env: EnvView::default(), known_bus_kinds: KINDS, apps_requested: true, ..Default::default() };
+    let input = ValidateInput { env: EnvView::default(), known_bus_kinds: KINDS, ..Default::default() };
 
     let mut messages: Vec<String> = Vec::new();
     for role in ServerRole::ALL {

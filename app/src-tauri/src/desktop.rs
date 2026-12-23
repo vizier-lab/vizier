@@ -200,42 +200,17 @@ pub mod parity {
     mod capture {
         use std::{
             path::{Path, PathBuf},
-            sync::{Arc, OnceLock},
             time::Duration,
         };
 
         use base64::Engine as _;
         use serde_json::json;
         use tauri::WebviewWindow;
-        use tauri_runtime_cef::{DevToolsProtocol, WebviewCefExt, allocate_devtools_message_id};
-
         use super::{ROUTES, THEMES, file_name, platform};
-        use crate::browser::cdp::Cdp;
+        use crate::browser::{cdp::Cdp, page::window_session};
 
         /// Long enough for a screen's first data to come in and its entrance to finish.
         const SETTLE: Duration = Duration::from_millis(2500);
-
-        /// The window's own session; the window has one observer, so it is made once.
-        fn session(window: &WebviewWindow) -> Result<Arc<Cdp>, String> {
-            static SESSION: OnceLock<Arc<Cdp>> = OnceLock::new();
-            if let Some(cdp) = SESSION.get() {
-                return Ok(cdp.clone());
-            }
-            let wire = window.clone();
-            let cdp = Cdp::new(
-                Arc::new(move |bytes: Vec<u8>| wire.send_dev_tools_message(&bytes).map_err(|e| e.to_string())),
-                Arc::new(|| allocate_devtools_message_id().ok()),
-            );
-            let observed = cdp.clone();
-            window
-                .on_dev_tools_protocol(move |protocol| {
-                    if let DevToolsProtocol::Message(raw) = protocol {
-                        observed.deliver(&raw);
-                    }
-                })
-                .map_err(|e| e.to_string())?;
-            Ok(SESSION.get_or_init(|| cdp).clone())
-        }
 
         async fn eval(cdp: &Cdp, expression: &str) -> Result<serde_json::Value, String> {
             let answer = cdp
@@ -250,7 +225,7 @@ pub mod parity {
         pub async fn capture(window: &WebviewWindow, workspace: &Path, agent: &str) -> Result<PathBuf, String> {
             let dir = workspace.join(".runtime").join("parity").join(platform());
             tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
-            let cdp = session(window)?;
+            let cdp = window_session(window).map_err(|e| e.message)?;
             let origin = eval(&cdp, "location.origin").await?;
             let origin = origin.as_str().ok_or("the window has no origin")?.to_string();
             let kept = eval(&cdp, "localStorage.getItem('vizier.theme')").await?;

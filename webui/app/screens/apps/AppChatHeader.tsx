@@ -1,6 +1,6 @@
 // The top of an app's chat (spec 072 frames I and J): the conversation's name, which opens the
 // app's list, over the agent driving the app, which opens the driver picker; then a new
-// conversation and the bell. A draft has nothing to list yet, so it shows only its driver.
+// conversation and the bell. A draft with nothing to switch to shows only its driver.
 
 import { Icon, IconButton, PageBar, Sigil } from '@vizier/design'
 import { nanoid } from 'nanoid'
@@ -8,19 +8,20 @@ import { useRef, useState } from 'react'
 import type { AppDriver } from '../../api/endpoints/apps'
 import { assetSrc } from '../../lib/fileUrls'
 import { useAgents } from '../../stores/agents'
+import { useApps } from '../../stores/apps'
 import { NotificationsBell } from '../shared/NotificationsBell'
 import { AppConversations } from './AppConversations'
 import { AppDrivers } from './AppDrivers'
 
 type Props = {
     appId: string
-    appName: string
     driver: AppDriver
-    /** How many things the app needs that the driver lacks. */
-    missing: number
     draft: boolean
     topicId: string
     title: string
+    /** Nothing said in this conversation yet, so there is nothing to leave or delete. */
+    empty: boolean
+    onDelete: () => void
     onNavigate: (topicId: string) => void
     /** A phone's bar already carries the bell. */
     bell?: boolean
@@ -28,12 +29,12 @@ type Props = {
 
 export function AppChatHeader({
     appId,
-    appName,
     driver,
-    missing,
     draft,
     topicId,
     title,
+    empty,
+    onDelete,
     onNavigate,
     bell = true,
 }: Props) {
@@ -42,6 +43,10 @@ export function AppChatHeader({
     const anchor = useRef<HTMLDivElement>(null)
     const driverLine = useRef<HTMLDivElement>(null)
     const image = useAgents((s) => assetSrc(s.agents.find((a) => a.agent_id === driver.agent_id)?.avatar_url))
+    const others = useApps((s) =>
+        s.details[appId]?.conversations.topics.some((t) => t.agent_id === driver.agent_id && t.topic_id !== topicId)
+    )
+    const listed = !draft || !empty || !!others
     const fresh = () => onNavigate(nanoid(10))
 
     return (
@@ -49,15 +54,16 @@ export function AppChatHeader({
             <PageBar
                 className="sm:px-16"
                 actions={
-                    (!draft || bell) && (
+                    (listed || bell) && (
                         <>
-                            {!draft && <IconButton variant="ghost" icon="plus" aria-label="New conversation" onClick={fresh} />}
+                            {!empty && <IconButton variant="ghost" icon="trash" aria-label="Delete conversation" onClick={onDelete} />}
+                            {listed && <IconButton variant="ghost" icon="plus" aria-label="New conversation" onClick={fresh} />}
                             {bell && <NotificationsBell />}
                         </>
                     )
                 }
             >
-                {draft ? (
+                {!listed ? (
                     <div className="flex min-w-0 flex-1">
                         <div ref={driverLine} className="min-w-0">
                             <button
@@ -101,14 +107,13 @@ export function AppChatHeader({
                             >
                                 <Sigil size="xs" agentId={driver.agent_id} image={image} />
                                 <span className="truncate type-mono-xs text-faint">{driver.name}</span>
-                                {missing > 0 && <span className="shrink-0 type-mono-xs text-retrying">missing {missing}</span>}
                                 <Icon name="chevron-down" size={12} tone="muted" />
                             </button>
                         </div>
                     </div>
                 )}
                 {choosing && (
-                    <AppDrivers appId={appId} appName={appName} anchor={driverLine} onClose={() => setChoosing(false)} />
+                    <AppDrivers appId={appId} anchor={driverLine} onClose={() => setChoosing(false)} />
                 )}
                 {open && (
                     <AppConversations

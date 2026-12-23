@@ -54,31 +54,25 @@ async fn the_rail_is_saved_per_person_and_refuses_what_is_malformed() {
     assert_eq!(send(&router, "GET", None, None).await.0, 401);
     assert_eq!(send(&router, "PUT", None, Some(json!({"agents": []}))).await.0, 401);
 
-    // Agents only, then apps only: the section left out is kept.
     let agents = json!([
         {"type": "tile", "id": "shen"},
         {"type": "folder", "id": "f_1", "tiles": ["nancy", "orion"]}
     ]);
     let (status, body) = send(&router, "PUT", alice_token, Some(json!({"agents": agents}))).await;
     assert_eq!(status, 200, "{body}");
-    assert_eq!(body["data"]["arrangement"]["agents"], agents, "{body}");
-    assert_eq!(body["data"]["arrangement"]["apps"], json!([]), "{body}");
-    let apps = json!([{"type": "tile", "id": "notes"}]);
-    let (_, body) = send(&router, "PUT", alice_token, Some(json!({"apps": apps}))).await;
-    assert_eq!(body["data"]["arrangement"]["agents"], agents, "{body}");
-    assert_eq!(body["data"]["arrangement"]["apps"], apps, "{body}");
+    assert_eq!(body["data"]["arrangement"], json!({"agents": agents}), "{body}");
     let (_, body) = send(&router, "GET", alice_token, None).await;
-    assert_eq!(body["data"]["arrangement"]["apps"], apps, "{body}");
+    assert_eq!(body["data"]["arrangement"]["agents"], agents, "{body}");
 
     // The same body twice leaves the same arrangement.
-    let (_, again) = send(&router, "PUT", alice_token, Some(json!({"apps": apps}))).await;
-    assert_eq!(again["data"]["arrangement"]["apps"], apps);
+    let (_, again) = send(&router, "PUT", alice_token, Some(json!({"agents": agents}))).await;
+    assert_eq!(again["data"]["arrangement"]["agents"], agents);
 
     // Bob never sees alice's.
     let (_, body) = send(&router, "GET", bob_token, None).await;
     assert!(body["data"]["arrangement"].is_null(), "{body}");
 
-    // A body naming no section.
+    // A body with nothing to save.
     let (status, body) = send(&router, "PUT", alice_token, Some(json!({}))).await;
     assert_eq!(status, 422, "{body}");
     assert_eq!(body["code"], "rail_empty_update", "{body}");
@@ -100,10 +94,9 @@ async fn the_rail_is_saved_per_person_and_refuses_what_is_malformed() {
     let (_, body) = send(&router, "GET", alice_token, None).await;
     assert_eq!(body["data"]["arrangement"]["agents"], agents, "nothing malformed was stored: {body}");
 
-    // An empty section is valid and empties it.
+    // An empty list is valid and empties it.
     let (_, body) = send(&router, "PUT", alice_token, Some(json!({"agents": []}))).await;
     assert_eq!(body["data"]["arrangement"]["agents"], json!([]));
-    assert_eq!(body["data"]["arrangement"]["apps"], apps);
 
     runtime.shutdown().await.unwrap();
 }

@@ -19,6 +19,8 @@ export type ChartProps = {
   height?: number;
   /** Makes each bar, point column or slice a button; receives the datum pressed. */
   onPress?: (datum: ChartDatum) => void;
+  /** One series in neutral grey with its values over the bars, since colour is kept for state. */
+  quiet?: boolean;
   /** Names the chart for screen readers; the data is also offered as a table. */
   title?: ReactNode;
 } & Omit<HTMLAttributes<HTMLElement>, "title">;
@@ -65,7 +67,7 @@ function slicePath(from: number, to: number) {
 }
 
 /** Bar, line, area and pie charts for a small set of values, with a text alternative. */
-export function Chart({ kind, data, legend, height = 200, onPress, title, className, ...rest }: ChartProps) {
+export function Chart({ kind, data, legend, height = 200, onPress, quiet, title, className, ...rest }: ChartProps) {
   const { categories, series, at, max } = shape(data);
   const named = series.filter(Boolean);
   const showLegend = legend ?? (kind === "pie" || named.length > 1);
@@ -74,6 +76,7 @@ export function Chart({ kind, data, legend, height = 200, onPress, title, classN
       ? categories.map((label, i) => ({ label, colour: colourOf(i) }))
       : series.map((s, i) => ({ label: s || "Value", colour: colourOf(i) }));
   const scale = (v: number) => (max > 0 ? Math.max(0, v) / max : 0);
+  const neutral = !!quiet && kind !== "pie" && series.length === 1;
 
   const plot = (() => {
     if (kind === "pie") {
@@ -99,7 +102,7 @@ export function Chart({ kind, data, legend, height = 200, onPress, title, classN
 
     if (kind === "bar") {
       return (
-        <div className="flex items-end gap-8" style={{ height }}>
+        <div className={cx("flex items-end gap-8", neutral && "mt-20 border-b border-border")} style={{ height }}>
           {categories.map((label) => (
             <div key={label} className="flex h-full min-w-0 flex-1 items-end justify-center gap-2">
               {series.map((s, si) => {
@@ -107,9 +110,15 @@ export function Chart({ kind, data, legend, height = 200, onPress, title, classN
                 if (!d) return null;
                 const bar = (
                   <span
-                    className={cx("block w-full rounded-t-xs", BG[colourOf(si)], onPress && "cursor-pointer transition-opacity hover:opacity-80")}
+                    className={cx(
+                      "relative block w-full rounded-t-xs",
+                      neutral ? "bg-border-hover transition-colors hover:bg-ink" : cx(BG[colourOf(si)], onPress && "transition-opacity hover:opacity-80"),
+                      onPress && "cursor-pointer",
+                    )}
                     style={{ height: `${scale(d.value) * 100}%` }}
-                  />
+                  >
+                    {neutral && <span aria-hidden className="absolute inset-x-0 -top-20 text-center type-mono-xs text-faint">{d.value}</span>}
+                  </span>
                 );
                 return onPress ? (
                   <button key={s} type="button" aria-label={`${label}${s ? `, ${s}` : ""}: ${d.value}`} onClick={() => onPress(d)} className="flex h-full min-w-0 flex-1 items-end">
@@ -143,8 +152,8 @@ export function Chart({ kind, data, legend, height = 200, onPress, title, classN
             const line = pts.map(([px, py]) => `${px},${py}`).join(" ");
             return (
               <g key={s}>
-                {kind === "area" && <polygon points={`${pts[0][0]},100 ${line} ${pts[pts.length - 1][0]},100`} className={cx(FILL[colourOf(si)], "opacity-20")} />}
-                <polyline points={line} fill="none" strokeWidth={2} strokeLinejoin="round" className={STROKE[colourOf(si)]} style={{ vectorEffect: "non-scaling-stroke" }} />
+                {kind === "area" && <polygon points={`${pts[0][0]},100 ${line} ${pts[pts.length - 1][0]},100`} className={cx(neutral ? "fill-border-hover" : FILL[colourOf(si)], "opacity-20")} />}
+                <polyline points={line} fill="none" strokeWidth={2} strokeLinejoin="round" className={neutral ? "stroke-border-hover" : STROKE[colourOf(si)]} style={{ vectorEffect: "non-scaling-stroke" }} />
               </g>
             );
           })}

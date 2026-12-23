@@ -7,7 +7,11 @@
 // prompts — and never stores it with the request, so it is a fact about now rather than a
 // message the person typed.
 import { declaredClientTools } from './clientTools'
+import { topicNotes } from './topicNotes'
 import { pausedNotes } from './uiPage/mounting'
+
+/** The server keeps this many notes, and clips each. */
+const MAX_NOTES = 8
 
 /** At most `CLIENT_CONTEXT_MAX_ENTRIES` notes of `CLIENT_CONTEXT_MAX_BYTES` bytes each. */
 export const CLIENT_CONTEXT: string[] = [
@@ -27,7 +31,7 @@ export function withClientExtras(frame: object, topic?: string): object {
     return {
         ...frame,
         // A page of this conversation that froze the tab is told to the agent.
-        client_context: topic ? [...CLIENT_CONTEXT, ...pausedNotes(topic)] : CLIENT_CONTEXT,
+        client_context: topic ? [...CLIENT_CONTEXT, ...topicNotes(topic), ...pausedNotes(topic)].slice(0, MAX_NOTES) : CLIENT_CONTEXT,
         ...(declared.client_tools.length ? declared : {}),
     }
 }

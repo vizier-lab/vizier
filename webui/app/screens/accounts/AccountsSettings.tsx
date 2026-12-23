@@ -25,6 +25,11 @@ export function AccountsSection() {
     const [renaming, setRenaming] = useState<Account | null>(null)
     const [label, setLabel] = useState('')
     const [removing, setRemoving] = useState<Account | null>(null)
+    const [doomed, setDoomed] = useState<string[]>([])
+    useEffect(() => {
+        setDoomed([])
+        if (removing) void shell.apps(removing.id).then(setDoomed, () => {})
+    }, [removing]) // eslint-disable-line react-hooks/exhaustive-deps
     const hasLocal = accounts.some((a) => a.kind === 'local')
 
     return (
@@ -109,9 +114,11 @@ export function AccountsSection() {
                 message={
                     removing?.kind === 'local'
                         ? 'This app stops showing Vizier on this computer. Its workspace, agents and files stay on disk, and you can set it up again.'
-                        : 'This app forgets the account and its sign-in. Nothing on the server changes.'
+                        : `This app forgets the account and its sign-in. Nothing on the server changes.${
+                              doomed.length ? ` Its apps on this computer are deleted with their data: ${doomed.join(', ')}.` : ''
+                          }`
                 }
-                confirmLabel="Remove"
+                confirmLabel={doomed.length ? 'Remove account and apps' : 'Remove'}
                 onCancel={() => setRemoving(null)}
                 onConfirm={() => {
                     const a = removing!

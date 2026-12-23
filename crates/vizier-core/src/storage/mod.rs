@@ -50,7 +50,6 @@ use crate::{
 };
 
 pub mod agent;
-pub mod app;
 pub mod artifact;
 pub mod detached_script;
 pub mod subagent;
@@ -180,7 +179,6 @@ where
         + whatsapp::WhatsAppStorage
         + share::ShareStorage
         + cleanup::CleanupStorage
-        + app::AppStorage
         + QuestionStorage
         + SensitiveAskStorage
         + FenceStorage,
@@ -663,17 +661,16 @@ impl agent_change::AgentChangeStorage for VizierStorage {
 
 #[async_trait::async_trait]
 impl rail::RailStorage for VizierStorage {
-    async fn get_rail(&self, user_id: &str) -> Result<Option<rail::RailArrangement>> {
+    async fn get_rail(&self, user_id: &str) -> Result<Option<rail::StoredRail>> {
         self.0.get_rail(user_id).await
     }
 
     async fn update_rail(
         &self,
         user_id: &str,
-        agents: Option<Vec<rail::RailEntry>>,
-        apps: Option<Vec<rail::RailEntry>>,
-    ) -> Result<rail::RailArrangement> {
-        self.0.update_rail(user_id, agents, apps).await
+        agents: Vec<rail::RailEntry>,
+    ) -> Result<rail::StoredRail> {
+        self.0.update_rail(user_id, agents).await
     }
 }
 

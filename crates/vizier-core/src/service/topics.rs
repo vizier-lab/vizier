@@ -153,14 +153,6 @@ async fn authorize_app_channel(
     app_id: &str,
 ) -> Result<(), ServiceError> {
     let missing = || ServiceError::NotFound("app not found".into());
-    #[cfg(feature = "subapp")]
-    if s.deps().apps.is_some() {
-        use crate::storage::app::AppStorage;
-        return match s.deps().storage.get_app(app_id).await.map_err(internal)? {
-            Some(app) if app.owner_user_id != who.user_id => Err(missing()),
-            _ => Ok(()),
-        };
-    }
     let _ = (s, who, app_id);
     Err(missing())
 }

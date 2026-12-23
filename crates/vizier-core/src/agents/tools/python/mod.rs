@@ -364,7 +364,6 @@ mod tests {
             asker: Default::default(),
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             dream_sources: vec![],
-            app: None,
             detached: false,
             parent_detached_id: None,
             custom: Default::default(),

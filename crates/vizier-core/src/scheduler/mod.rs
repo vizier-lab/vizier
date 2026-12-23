@@ -141,8 +141,6 @@ impl VizierScheduler {
                     if let Err(e) = self.dream_scheduler.tick().await {
                         tracing::error!("Dream scheduler error: {}", e);
                     }
-                    // The apps' schedules; each run is its own task.
-                    crate::apps::tick(&self.deps, crate::time::now()).await;
                     // Old conversations and files; a run is its own task.
                     crate::cleanup::tick(&self.deps).await;
                     // Notification retention: once a day from this tick.

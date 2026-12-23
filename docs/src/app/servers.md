@@ -48,6 +48,6 @@ Rename, sign out of or remove an account in **Settings → Desktop → Accounts*
 Your agents, memory and files live on the server, so the app shows only what the server offers. On a server account:
 
 - There's no workspace picker, owner setup or web access: those belong to the Vizier on this computer.
-- Apps appear only if the server has them.
+- [Apps](../configuration/apps.md) work here too; they are kept on this computer, not on the server.
 - **Connections** are the server's. The **Web browser** connection still runs its browser on your computer, with your own sign-ins, kept apart for each server and person.
 - Links you share or copy (shared conversations, webhook addresses) use the server's address.

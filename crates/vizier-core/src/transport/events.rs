@@ -21,14 +21,13 @@ use tokio::sync::{broadcast, mpsc};
 use vizier_schema::{Bus, Envelope, Subject, SubjectPattern};
 
 use super::{InboxEvent, SessionEvent};
-use crate::{apps::events::AppEvent, schema::IntegrationChanged, skill::source::SkillChanged};
+use crate::{schema::IntegrationChanged, skill::source::SkillChanged};
 
 pub const KIND_SESSION_EVENT: &str = "session_event";
 /// Several events of one session, in order: the token deltas held for a batch.
 pub const KIND_SESSION_EVENTS: &str = "session_events";
 pub const KIND_INTEGRATION_CHANGED: &str = "integration_changed";
 pub const KIND_INBOX_EVENT: &str = "inbox_event";
-pub const KIND_APP_EVENT: &str = "app_event";
 pub const KIND_SKILL_CHANGED: &str = "skill_changed";
 
 /// How long token deltas wait for company before going to the other nodes.
@@ -43,7 +42,6 @@ pub(super) enum Outgoing {
     Session(SessionEvent),
     Integration(IntegrationChanged),
     Inbox(InboxEvent),
-    App(AppEvent),
     Skill(SkillChanged),
 }
 
@@ -53,11 +51,10 @@ pub(super) fn start(
     session_tx: broadcast::Sender<SessionEvent>,
     integration_tx: broadcast::Sender<IntegrationChanged>,
     inbox_tx: broadcast::Sender<InboxEvent>,
-    app_tx: broadcast::Sender<AppEvent>,
     skill_tx: broadcast::Sender<SkillChanged>,
 ) -> mpsc::UnboundedSender<Outgoing> {
     let (outbox, rx) = mpsc::unbounded_channel();
-    tokio::spawn(pump(bus, rx, Locals { session_tx, integration_tx, inbox_tx, app_tx, skill_tx }));
+    tokio::spawn(pump(bus, rx, Locals { session_tx, integration_tx, inbox_tx, skill_tx }));
     outbox
 }
 
@@ -66,23 +63,21 @@ struct Locals {
     session_tx: broadcast::Sender<SessionEvent>,
     integration_tx: broadcast::Sender<IntegrationChanged>,
     inbox_tx: broadcast::Sender<InboxEvent>,
-    app_tx: broadcast::Sender<AppEvent>,
     skill_tx: broadcast::Sender<SkillChanged>,
 }
 
 async fn pump(bus: Bus, mut outbox: mpsc::UnboundedReceiver<Outgoing>, locals: Locals) {
-    let Locals { session_tx, integration_tx, inbox_tx, app_tx, skill_tx } = locals;
+    let Locals { session_tx, integration_tx, inbox_tx, skill_tx } = locals;
     let sessions = bus.messaging.subscribe(SubjectPattern::parse("session.>").expect("a valid pattern")).await;
     let integrations = bus.messaging.subscribe(SubjectPattern::from(&Subject::integration_changed())).await;
     let inboxes = bus.messaging.subscribe(SubjectPattern::from(&Subject::inbox_events())).await;
-    let apps = bus.messaging.subscribe(SubjectPattern::parse("app.>").expect("a valid pattern")).await;
     let skills = bus.messaging.subscribe(SubjectPattern::from(&Subject::skill_changed())).await;
-    let (mut sessions, mut integrations, mut inboxes, mut apps, mut skills) = match (sessions, integrations, inboxes, apps, skills) {
-        (Ok(s), Ok(i), Ok(b), Ok(a), Ok(k)) => (s, i, b, a, k),
-        (s, i, b, a, k) => {
+    let (mut sessions, mut integrations, mut inboxes, mut skills) = match (sessions, integrations, inboxes, skills) {
+        (Ok(s), Ok(i), Ok(b), Ok(k)) => (s, i, b, k),
+        (s, i, b, k) => {
             tracing::error!(
                 "could not subscribe to events on the bus: {:?}",
-                s.err().or(i.err()).or(b.err()).or(a.err()).or(k.err())
+                s.err().or(i.err()).or(b.err()).or(k.err())
             );
             // Nothing can come back, so deliver what is published here straight to the subscribers.
             while let Some(out) = outbox.recv().await {
@@ -95,9 +90,6 @@ async fn pump(bus: Bus, mut outbox: mpsc::UnboundedReceiver<Outgoing>, locals: L
                     }
                     Outgoing::Inbox(ev) => {
                         let _ = inbox_tx.send(ev);
-                    }
-                    Outgoing::App(ev) => {
-                        let _ = app_tx.send(ev);
                     }
                     Outgoing::Skill(ev) => {
                         let _ = skill_tx.send(ev);
@@ -132,18 +124,7 @@ async fn pump(bus: Bus, mut outbox: mpsc::UnboundedReceiver<Outgoing>, locals: L
                     }
                     Outgoing::Integration(ev) => publish_integration(&bus, &integration_tx, ev).await,
                     Outgoing::Inbox(ev) => publish_inbox(&bus, &inbox_tx, ev).await,
-                    Outgoing::App(ev) => publish_app(&bus, &app_tx, ev).await,
                     Outgoing::Skill(ev) => publish_skill(&bus, &skill_tx, ev).await,
-                }
-            }
-            Some((_, envelope)) = apps.recv() => {
-                match envelope.decode::<AppEvent>() {
-                    Ok(ev) => { let _ = app_tx.send(ev); }
-                    Err(e) => tracing::warn!("dropping an undecodable app event: {e}"),
-                }
-                let lost = apps.lagged();
-                if lost > 0 {
-                    tracing::warn!(lost, "the app event pump fell behind and dropped events");
                 }
             }
             Some((_, envelope)) = inboxes.recv() => {
@@ -272,21 +253,6 @@ async fn publish_inbox(bus: &Bus, local: &broadcast::Sender<InboxEvent>, ev: Inb
     }
 }
 
-async fn publish_app(bus: &Bus, local: &broadcast::Sender<AppEvent>, ev: AppEvent) {
-    let subject = Subject::app_events(ev.app_id());
-    match Envelope::json(KIND_APP_EVENT, &ev) {
-        Ok(envelope) => {
-            if let Err(e) = bus.messaging.publish(&subject, envelope).await {
-                tracing::warn!("could not publish an app event, delivering it locally: {e}");
-                let _ = local.send(ev);
-            }
-        }
-        Err(e) => {
-            tracing::warn!("an app event cannot go on the bus ({e}); delivering it locally");
-            let _ = local.send(ev);
-        }
-    }
-}
 
 async fn publish_integration(bus: &Bus, local: &broadcast::Sender<IntegrationChanged>, ev: IntegrationChanged) {
     match Envelope::json(KIND_INTEGRATION_CHANGED, &ev) {
@@ -524,19 +490,6 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn an_app_event_reaches_every_subscriber_through_the_bus() {
-        let transport = VizierTransport::new();
-        let mut a = transport.subscribe_app_events();
-        let mut b = transport.subscribe_app_events();
-        let event = crate::apps::events::AppEvent::VersionSaved { app_id: "ap_1".into(), version: 2 };
-        transport.publish_app_event(event.clone());
-        for rx in [&mut a, &mut b] {
-            let got = tokio::time::timeout(Duration::from_secs(5), rx.recv()).await.unwrap().unwrap();
-            assert_eq!(got, event);
-            assert!(rx.try_recv().is_err(), "an event was delivered twice");
-        }
-    }
 
     fn delta(id: &str, text: &str) -> SessionEvent {
         SessionEvent {

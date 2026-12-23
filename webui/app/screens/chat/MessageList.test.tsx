@@ -5,7 +5,7 @@ import type { ChatMessage, VizierAttachment } from '../../api/frames'
 import { emptyTopic } from '../../lib/frames'
 import { MessageList } from './MessageList'
 
-vi.mock('../../api/transport', () => ({ transport: { authMode: 'http' } }))
+vi.mock('../../api/transport', () => ({ isDesktop: false, transport: { authMode: 'http' } }))
 
 const session = { agent_id: 'oz', channel: 'vizier-webui', topic: 't' }
 

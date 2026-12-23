@@ -1,11 +1,9 @@
-// The driver picker, from the agent's name at the top of an app's chat (spec 072 frames D and T):
-// every agent the person may use, held against what the app needs.
+// The driver picker, from the agent's name at the top of an app's chat: every agent the person
+// may use.
 
 import { DriverPicker, Floating, Sigil, Skeleton, useDismiss } from '@vizier/design'
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { useNavigate } from 'react-router'
-import { appDrivers } from '../../api/endpoints/apps'
-import { functionsOff, missingLines, needLabels, requirementLabel, setUpPath, type DriverOption } from '../../lib/apps/drivers'
+import { appDrivers, type AppDriverOption } from '../../api/endpoints/apps'
 import { assetSrc } from '../../lib/fileUrls'
 import { useAgents } from '../../stores/agents'
 import { useApps } from '../../stores/apps'
@@ -13,20 +11,17 @@ import { toast } from '../../stores/toasts'
 
 type Props = {
     appId: string
-    appName: string
     /** The driver's name at the top of the chat. */
     anchor: RefObject<HTMLElement | null>
     onClose: () => void
 }
 
-export function AppDrivers({ appId, appName, anchor, onClose }: Props) {
+export function AppDrivers({ appId, anchor, onClose }: Props) {
     const panel = useRef<HTMLDivElement>(null)
-    const navigate = useNavigate()
     const agents = useAgents((s) => s.agents)
     const setDriver = useApps((s) => s.setDriver)
-    const [options, setOptions] = useState<DriverOption[] | null>(null)
+    const [options, setOptions] = useState<AppDriverOption[] | null>(null)
     const [failed, setFailed] = useState<string | null>(null)
-    const [expanded, setExpanded] = useState<string | null>(null)
     const [busy, setBusy] = useState<string | null>(null)
     useDismiss(true, onClose, panel, anchor)
 
@@ -78,18 +73,8 @@ export function AppDrivers({ appId, appName, anchor, onClose }: Props) {
                     </div>
                 ) : (
                     <DriverPicker
-                        appName={appName}
-                        needs={needLabels(options)}
-                        expanded={expanded}
-                        onExpand={setExpanded}
                         busy={busy}
                         onUse={use}
-                        onSetUp={(agentId) => {
-                            const option = options.find((o) => o.agent_id === agentId)
-                            if (!option) return
-                            onClose()
-                            navigate(setUpPath(agentId, option.report))
-                        }}
                         choices={options.map((option) => ({
                             id: option.agent_id,
                             name: option.name,
@@ -101,9 +86,6 @@ export function AppDrivers({ appId, appName, anchor, onClose }: Props) {
                                 />
                             ),
                             current: option.current,
-                            missing: missingLines(option.report),
-                            met: (option.report.met ?? []).map(requirementLabel),
-                            functionsOff: functionsOff(option.report),
                         }))}
                     />
                 )}

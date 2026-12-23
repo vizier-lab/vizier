@@ -12,3 +12,8 @@ export const getRail = () => api.get<RailResponse>('/auth/users/me/rail')
 
 /** Replace the sections named; a section left out keeps what is stored. */
 export const putRail = (update: RailUpdate) => api.put<{ arrangement: RailArrangement }>('/auth/users/me/rail', update)
+
+/** How the apps are arranged, kept with them on this computer. */
+export const getAppRail = () => api.get<RailEntry[] | null>('/apps/rail')
+
+export const putAppRail = (entries: RailEntry[]) => api.put<RailEntry[]>('/apps/rail', entries)

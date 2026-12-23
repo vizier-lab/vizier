@@ -18,7 +18,6 @@ include = [
   "/assets/catalogue/**/*",
   "/assets/media-prices.json",
   "/assets/ui-kit/**/*",
-  "/assets/app-kit/**/*",
   "/templates/**/*",
   "/examples/**/*",
 ]
@@ -42,9 +41,7 @@ addon-searxng = []
 addon-metavizier = []
 utoipa = ["dep:utoipa"]
 telemetry = ["dep:opentelemetry", "dep:tracing-opentelemetry"]
-# Agent apps (specs/072-agent-apps). They run only when the host also sets `RuntimeOptions.apps`.
-subapp = ["rusqlite/hooks", "rusqlite/limits"]
-full = ["channel-discord", "channel-telegram", "channel-whatsapp", "provider-media", "addon-docker", "addon-documents", "addon-searxng", "addon-metavizier", "utoipa", "telemetry", "subapp"]
+full = ["channel-discord", "channel-telegram", "channel-whatsapp", "provider-media", "addon-docker", "addon-documents", "addon-searxng", "addon-metavizier", "utoipa", "telemetry"]
 
 [dependencies]
 vizier-derive.workspace = true

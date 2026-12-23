@@ -60,7 +60,7 @@ const option = z.union([z.string().max(200), z.object({ value: z.string().max(20
 export const ELEMENTS: readonly ElementSpec[] = [
     {
         name: 'vz-card',
-        description: 'A bordered panel with an optional title, holding any HTML.',
+        description: 'A titled section, holding any HTML; side by side in a row or grid, hairlines part them.',
         attributes: {
             title: { type: 'string', description: 'heading of the card' },
             subtitle: { type: 'string', description: 'one line under the title' },

@@ -24,7 +24,7 @@ use crate::{
         agent_change::AgentChange,
     },
     storage::{
-        VizierStorage, agent::AgentStorage, app::AppStorage, history::HistoryStorage,
+        VizierStorage, agent::AgentStorage, history::HistoryStorage,
         notification::NotificationStorage, task_run::TaskRunStorage, user::UserStorage,
     },
     transport::{InboxEvent, VizierTransport},
@@ -260,7 +260,7 @@ impl Notifications {
             NotificationCategory::BackgroundWork,
             tone,
             summary,
-            self.href_of(origin).await,
+            conversation_href(origin),
             script.finished_at.unwrap_or_else(crate::time::now),
         );
         draft.source_session = Some(origin.clone());
@@ -332,25 +332,6 @@ impl Notifications {
         .await;
     }
 
-    /// Where a row about a conversation leads. One whose app was removed opens as an ordinary
-    /// chat with its agent.
-    async fn href_of(&self, session: &VizierSession) -> String {
-        // A conversation of a removed app, or of an agent that drives the app no longer, opens
-        // in that agent's chat.
-        if let (Some(app_id), Some(topic)) = (session.1.app_id(), &session.2)
-            && match self.storage.get_app(app_id).await {
-                Ok(app) => app.is_none_or(|app| app.driver_agent_id.as_deref() != Some(&session.0)),
-                Err(_) => false,
-            }
-        {
-            return format!(
-                "/{}/chat/{topic}?channel={APP_CHANNEL_PREFIX}{app_id}",
-                session.0
-            );
-        }
-        conversation_href(session)
-    }
-
     /// A WebUI conversation's reply, addressed to the person whose conversation it is: the
     /// session's channel carries their username, which resolves to the id read state uses.
     /// Discord and Telegram conversations never notify: only a WebUI conversation has a
@@ -374,7 +355,7 @@ impl Notifications {
         let Some(audience) = audience else {
             return;
         };
-        let href = self.href_of(session).await;
+        let href = conversation_href(session);
         let mut draft = draft(
             format!("chat:{history_uid}"),
             &session.0,
@@ -396,29 +377,6 @@ impl Notifications {
         self.record(draft).await;
     }
 
-    /// The owner of an app whose driver was deleted is told, once per deletion.
-    pub async fn app_driver_lost(
-        &self,
-        app_id: &str,
-        app_name: &str,
-        owner_user_id: &str,
-        agent_id: &str,
-        agent_name: &str,
-        at: Timestamp,
-    ) {
-        let mut row = draft(
-            format!("app_driver_lost:{app_id}:{agent_id}:{}", at.timestamp_millis()),
-            agent_id,
-            NotificationCategory::AppDriverLost,
-            NotificationTone::Failed,
-            text::app_driver_lost(app_name, agent_name),
-            format!("/apps/{app_id}"),
-            at,
-        );
-        row.audience_user_id = Some(owner_user_id.to_string());
-        self.record(row).await;
-    }
-
     /// An agent changed somebody's agent for another person: the owner is told. Nobody is told of
     /// a change they asked for themselves.
     pub async fn agent_changed(&self, change: &AgentChange) {
@@ -435,30 +393,6 @@ impl Notifications {
             change.at,
         );
         row.audience_user_id = Some(owner.to_string());
-        self.record(row).await;
-    }
-
-    /// A schedule of an app started failing: the owner is told once per episode.
-    pub async fn app_schedule_failed(
-        &self,
-        app: &crate::storage::app::AppRecord,
-        schedule: &str,
-        episode: &str,
-        driver: &str,
-        reason: &str,
-        at: Timestamp,
-    ) {
-        let reason: String = reason.chars().take(120).collect();
-        let mut row = draft(
-            format!("app_schedule_failed:{}:{schedule}:{episode}", app.id),
-            driver,
-            NotificationCategory::AppScheduleFailed,
-            NotificationTone::Failed,
-            text::app_schedule_failed(&app.name, schedule, &reason),
-            format!("/apps/{}", app.id),
-            at,
-        );
-        row.audience_user_id = Some(app.owner_user_id.clone());
         self.record(row).await;
     }
 

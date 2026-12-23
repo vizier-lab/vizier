@@ -15,25 +15,25 @@ pub enum RailEntry {
     Folder { id: String, tiles: Vec<String> },
 }
 
-/// The rail's two sections, each top to bottom.
+/// The stored rail, each section top to bottom.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
-pub struct RailArrangement {
+pub struct StoredRail {
     pub agents: Vec<RailEntry>,
+    /// Apps are arranged on the person's computer now; what was saved here is left alone.
+    #[serde(default)]
     pub apps: Vec<RailEntry>,
 }
 
 #[async_trait::async_trait]
 pub trait RailStorage {
     /// What the person saved, or `None` if they never did.
-    async fn get_rail(&self, user_id: &str) -> Result<Option<RailArrangement>>;
+    async fn get_rail(&self, user_id: &str) -> Result<Option<StoredRail>>;
 
-    /// Replace the sections given and keep the others, in one transaction. Returns what is now
-    /// stored. The caller has already checked the entries.
+    /// Replace the agents section, in one transaction. Returns what is now stored. The caller
+    /// has already checked the entries.
     async fn update_rail(
         &self,
         user_id: &str,
-        agents: Option<Vec<RailEntry>>,
-        apps: Option<Vec<RailEntry>>,
-    ) -> Result<RailArrangement>;
+        agents: Vec<RailEntry>,
+    ) -> Result<StoredRail>;
 }

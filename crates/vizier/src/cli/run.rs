@@ -347,7 +347,6 @@ pub fn run(args: RunArgs) -> Result<()> {
             bus_token_file: std::env::var("VIZIER_BUS_TOKEN_FILE").is_ok_and(|v| !v.trim().is_empty()),
         },
         known_bus_kinds: &kinds,
-        apps_requested: false,
         serves_bus: roles.bus,
         // `--role` refuses all with the bus before this point.
         all_with_bus: false,

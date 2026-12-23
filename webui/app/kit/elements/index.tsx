@@ -8,16 +8,15 @@ import {
     Card,
     Chart,
     Checkbox,
+    FilterTabs,
     Notice,
     ProgressBar,
     Select,
     Slider,
     StatGroup,
     Switch,
-    Tab,
     Table,
     TableRow,
-    TabList,
     TextField,
     Textarea,
 } from '@vizier/design'
@@ -40,7 +39,13 @@ const BADGE = { default: 'neutral', accent: 'rank', ok: 'live', warn: 'retrying'
 // Layout and text ------------------------------------------------------------------------------
 
 defineElement(spec('vz-card'), ({ values, body }) => (
-    <Card level={3} title={str(values.title)} description={str(values.subtitle)} tone={values.tone === 'error' ? 'danger' : 'default'}>
+    <Card
+        variant={values.tone === 'error' ? 'panel' : 'section'}
+        level={3}
+        title={str(values.title)}
+        description={str(values.subtitle)}
+        tone={values.tone === 'error' ? 'danger' : 'default'}
+    >
         {body}
     </Card>
 ))
@@ -57,7 +62,11 @@ defineElement(spec('vz-callout'), ({ values, body }) => {
                 {body}
             </Notice>
         )
-    return <Hint title={title}>{body}</Hint>
+    return (
+        <Hint filled title={title}>
+            {body}
+        </Hint>
+    )
 })
 
 function Tabs({ element, values, body, emit }: RenderContext) {
@@ -71,20 +80,16 @@ function Tabs({ element, values, body, emit }: RenderContext) {
     })
     return (
         <div className="flex min-w-0 flex-col gap-12">
-            <TabList aria-label={str(values.label) ?? 'Sections'}>
-                {labels.map((label) => (
-                    <Tab
-                        key={label}
-                        selected={label === value}
-                        onClick={() => {
-                            setValue(label)
-                            emit('change', { value: label })
-                        }}
-                    >
-                        {label}
-                    </Tab>
-                ))}
-            </TabList>
+            <FilterTabs
+                className="max-w-full self-start overflow-x-auto"
+                aria-label={str(values.label) ?? 'Sections'}
+                options={labels.map((label) => ({ value: label, label }))}
+                value={value}
+                onChange={(label) => {
+                    setValue(label)
+                    emit('change', { value: label })
+                }}
+            />
             {body}
         </div>
     )
@@ -96,6 +101,7 @@ defineElement(spec('vz-tabs'), (ctx) => <Tabs {...ctx} />)
 defineElement(spec('vz-stat'), ({ values }) =>
     values.value === undefined ? null : (
         <StatGroup
+            variant="plain"
             stats={[
                 {
                     label: str(values.label) ?? '',
@@ -117,6 +123,7 @@ defineElement(spec('vz-table'), ({ values, emit }) => {
     if (columns.length === 0) return null
     return (
         <Table
+            plain
             label={str(values.label) ?? 'Table'}
             columns={columns.map((c) => ({ label: c.label, align: c.align === 'end' ? 'end' : 'start' }))}
             footer={rows.length > limit ? <p className="px-16 py-8 type-small text-faint">Showing {limit} of {rows.length} rows</p> : undefined}
@@ -136,6 +143,7 @@ defineElement(spec('vz-table'), ({ values, emit }) => {
 defineElement(spec('vz-chart'), ({ values, emit }) =>
     values.kind === undefined || values.data === undefined ? null : (
         <Chart
+            quiet
             kind={values.kind as 'bar' | 'line' | 'area' | 'pie'}
             data={values.data as { label: string; value: number; series?: string }[]}
             legend={typeof values.legend === 'boolean' ? values.legend : undefined}
@@ -306,7 +314,7 @@ function Image({ values: v, emit }: RenderContext) {
             alt={str(v.alt) ?? ''}
             width={num(v.width)}
             height={num(v.height)}
-            className="max-w-full rounded-md border border-border"
+            className="max-w-full rounded-lg border border-border"
             onLoad={() => emit('load', {})}
         />
     )

@@ -4,12 +4,22 @@
 import { Dialog, IconPicker, TextField, type IconName } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { uiPageSource, getUiPage } from '../../api/endpoints/chat'
 import { iconChoices } from '../../lib/apps/details'
-import { useApps } from '../../stores/apps'
+import { useApps, type PageRef } from '../../stores/apps'
 import { toast } from '../../stores/toasts'
 
 /** The server's limit on an app's name. */
 const MAX_NAME = 60
+
+/** The page as it is now: its source and saved state, read from the account that holds it. */
+async function readPage({ agent_id, channel_id, topic_id, page_id, version }: PageRef) {
+    const [html, page] = await Promise.all([
+        uiPageSource(agent_id, topic_id, page_id, version, channel_id),
+        getUiPage(agent_id, topic_id, page_id, channel_id),
+    ])
+    return { agent_id, html, state: page.state }
+}
 
 export function NameApp() {
     const naming = useApps((s) => s.naming)
@@ -41,8 +51,10 @@ export function NameApp() {
         const details = { name: name.trim(), ...(icon ? { icon } : {}) }
         const apps = useApps.getState()
         const made = page
-            ? apps.addFromPage({ ...page, ...details }).then((app) => toast.success(`${app.name} is on your rail`))
-            : apps.create(details).then((app) => navigate(`/apps/${app.id}/${app.conversations.last_topic}`))
+            ? readPage(page)
+                  .then((read) => apps.addFromPage({ ...read, ...details }))
+                  .then((app) => toast.success(`${app.name} is on your rail`))
+            : apps.create(details).then((app) => navigate(`/apps/${app.id}`))
         made.then(close)
             .catch((e: unknown) =>
                 toast.error(page ? "Couldn't add it to your rail" : "Couldn't start a new app", e instanceof Error ? e.message : undefined)

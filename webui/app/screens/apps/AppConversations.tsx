@@ -1,10 +1,11 @@
-// The conversation list at the top of an app's chat (spec 072 frame K): this app's conversations
-// with its current driver, the ones its schedules post into, and a new one.
+// The conversation list at the top of an app's chat: this app's conversations with its current
+// driver, and a new one.
 
 import { Floating, Menu, MenuDivider, MenuItem, useDismiss } from '@vizier/design'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { listConversations, type ConversationItem } from '../../api/endpoints/conversations'
 import { appConversations, type AppConversation } from '../../lib/apps/conversations'
+import { useApps } from '../../stores/apps'
 import { conversationTitle, sidebarTime } from '../../lib/conversations'
 
 /** An agent's app conversations are few; this only bounds a runaway list. */
@@ -32,7 +33,7 @@ export function AppConversations({ appId, driver, current, anchor, onSelect, onN
             const held: ConversationItem[] = []
             let cursor: string | undefined
             for (let page = 0; page < MAX_PAGES; page++) {
-                const answer = await listConversations(driver.agent_id, { channel: 'app', cursor, limit: 100 })
+                const answer = await listConversations(driver.agent_id, { channel: 'webui', cursor, limit: 100 })
                 held.push(...answer.items)
                 if (!answer.next) break
                 cursor = answer.next
@@ -50,15 +51,19 @@ export function AppConversations({ appId, driver, current, anchor, onSelect, onN
         return () => cancelAnimationFrame(frame)
     }, [])
 
-    const { own, scheduled } = appConversations(items, appId, current)
-    const row = (c: AppConversation, scheduledRow: boolean) => (
+    const held = useApps((s) => s.details[appId]?.conversations.topics)
+    const rows = appConversations(
+        items,
+        (held ?? []).filter((t) => t.agent_id === driver.agent_id).map((t) => t.topic_id),
+        current
+    )
+    const row = (c: AppConversation) => (
         <MenuItem
             key={c.topic}
             role="menuitemradio"
             className="h-36!"
-            icon={scheduledRow ? 'history' : undefined}
             selected={c.topic === current}
-            label={scheduledRow ? c.title : conversationTitle(c.title, c.topic)}
+            label={conversationTitle(c.title, c.topic)}
             meta={c.at ? sidebarTime(c.at) : 'now'}
             onClick={() => {
                 onClose()
@@ -77,9 +82,7 @@ export function AppConversations({ appId, driver, current, anchor, onSelect, onN
                 }}
             >
                 <span className="px-8 py-6 type-small text-faint">Conversations with {driver.name}</span>
-                {own.map((c) => row(c, false))}
-                {scheduled.length > 0 && <span className="px-8 pt-10 pb-6 type-small text-faint">From schedules</span>}
-                {scheduled.map((c) => row(c, true))}
+                {rows.map(row)}
                 {failed && (
                     <span role="alert" className="px-8 py-6 type-small text-failed-text">
                         Couldn&apos;t load the other conversations

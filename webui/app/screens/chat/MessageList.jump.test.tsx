@@ -8,7 +8,7 @@ import { emptyTopic } from '../../lib/frames'
 import type { HistoryPoint } from '../../lib/prompts'
 import { MessageList } from './MessageList'
 
-vi.mock('../../api/transport', () => ({ transport: { authMode: 'http' } }))
+vi.mock('../../api/transport', () => ({ isDesktop: false, transport: { authMode: 'http' } }))
 // Link targets are resolved over the network; a reply with no links never needs them.
 vi.mock('../../stores/linkTargets', () => ({ useLinkTargets: (pick: (s: unknown) => unknown) => pick({ loaded: {}, refresh: () => Promise.resolve(), resolve: () => Promise.resolve({}) }) }))
 

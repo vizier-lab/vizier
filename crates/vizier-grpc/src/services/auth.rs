@@ -232,10 +232,9 @@ impl Auth for AuthRpcs {
     ) -> Result<Response<proto::UpdateRailResponse>, Status> {
         let (user, message) = self.0.caller(request, "update_rail").await?;
         let mut update: RailUpdate = input(&message, &[])?;
-        // REST leaves out the section it does not save, which proto cannot: it sends it empty.
+        // REST leaves out a section it does not save, which proto cannot: it sends it empty.
         // So over gRPC an empty section is one not sent (the docs say so).
         update.agents = update.agents.filter(|a| !a.is_empty());
-        update.apps = update.apps.filter(|a| !a.is_empty());
         serve(async { vizier_core::service::rail::update(&self.0.svc, &user, update).await }).await
     }
 }

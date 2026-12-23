@@ -1,4 +1,4 @@
-//! The signed-in person's rail arrangement: the order of their agent and app tiles and their
+//! The signed-in person's rail arrangement: the order of their agent tiles and their
 //! folders. It always acts on the caller's own row; no id of another person is ever accepted.
 
 use std::collections::HashSet;
@@ -8,13 +8,26 @@ use serde::{Deserialize, Serialize};
 use crate::{
     auth::Principal,
     service::{ServiceError, Services, users::fail},
-    storage::rail::{RailArrangement, RailEntry, RailStorage},
+    storage::rail::{RailEntry, RailStorage, StoredRail},
 };
 
 /// Entries in one section, and tiles in one folder.
 const MAX_ENTRIES: usize = 1000;
 /// The whole saved document, as JSON.
 const MAX_BYTES: usize = 256 * 1024;
+
+/// The rail, top to bottom.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct RailArrangement {
+    pub agents: Vec<RailEntry>,
+}
+
+impl From<StoredRail> for RailArrangement {
+    fn from(stored: StoredRail) -> Self {
+        Self { agents: stored.agents }
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -23,12 +36,11 @@ pub struct RailResponse {
     pub arrangement: Option<RailArrangement>,
 }
 
-/// The sections to replace. A section left out keeps what is stored.
+/// The sections to replace.
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct RailUpdate {
     pub agents: Option<Vec<RailEntry>>,
-    pub apps: Option<Vec<RailEntry>>,
 }
 
 fn invalid(message: impl Into<String>) -> ServiceError {
@@ -86,20 +98,17 @@ fn check_section(name: &str, entries: &[RailEntry]) -> Result<(), ServiceError> 
 
 /// What a body asks for, checked before anything is stored.
 pub fn validate(update: &RailUpdate) -> Result<(), ServiceError> {
-    if update.agents.is_none() && update.apps.is_none() {
+    if update.agents.is_none() {
         return Err(ServiceError::Invalid {
             status: 422,
-            message: "Name the agents or the apps section to save.".into(),
+            message: "Name the agents section to save.".into(),
             code: Some("rail_empty_update".into()),
         });
     }
     if let Some(agents) = &update.agents {
         check_section("agents", agents)?;
     }
-    if let Some(apps) = &update.apps {
-        check_section("apps", apps)?;
-    }
-    let size = serde_json::to_vec(&(&update.agents, &update.apps)).map_or(0, |bytes| bytes.len());
+    let size = serde_json::to_vec(&update.agents).map_or(0, |bytes| bytes.len());
     if size > MAX_BYTES {
         return Err(invalid("The rail is too large."));
     }
@@ -113,7 +122,7 @@ pub async fn get(services: &Services, principal: &Principal) -> Result<RailRespo
         .get_rail(&principal.user_id)
         .await
         .map_err(|e| fail("Failed to read the rail", e))?;
-    Ok(RailResponse { arrangement })
+    Ok(RailResponse { arrangement: arrangement.map(Into::into) })
 }
 
 pub async fn update(
@@ -125,10 +134,10 @@ pub async fn update(
     let arrangement = services
         .deps()
         .storage
-        .update_rail(&principal.user_id, body.agents, body.apps)
+        .update_rail(&principal.user_id, body.agents.unwrap_or_default())
         .await
         .map_err(|e| fail("Failed to save the rail", e))?;
-    Ok(RailResponse { arrangement: Some(arrangement) })
+    Ok(RailResponse { arrangement: Some(arrangement.into()) })
 }
 
 #[cfg(test)]
@@ -144,7 +153,7 @@ mod tests {
     }
 
     fn agents(entries: Vec<RailEntry>) -> RailUpdate {
-        RailUpdate { agents: Some(entries), apps: None }
+        RailUpdate { agents: Some(entries) }
     }
 
     fn refused(update: &RailUpdate) -> (String, String) {
@@ -156,7 +165,7 @@ mod tests {
 
     #[test]
     fn a_body_naming_no_section_is_refused() {
-        assert_eq!(refused(&RailUpdate { agents: None, apps: None }).0, "rail_empty_update");
+        assert_eq!(refused(&RailUpdate { agents: None }).0, "rail_empty_update");
     }
 
     #[test]
@@ -211,13 +220,8 @@ mod tests {
                 tiles: (0..500).map(|i| format!("{f}-{i}-{}", "x".repeat(120))).collect(),
             })
             .collect();
-        let (_, message) = refused(&RailUpdate { agents: Some(wide), apps: None });
+        let (_, message) = refused(&RailUpdate { agents: Some(wide) });
         assert_eq!(message, "The rail is too large.");
     }
 
-    #[test]
-    fn the_same_tile_in_agents_and_apps_is_fine() {
-        let update = RailUpdate { agents: Some(vec![tile("x")]), apps: Some(vec![tile("x")]) };
-        assert!(validate(&update).is_ok());
-    }
 }

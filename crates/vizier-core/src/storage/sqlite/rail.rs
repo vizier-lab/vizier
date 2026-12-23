@@ -4,7 +4,7 @@
 use anyhow::{Context, Result};
 
 use crate::storage::{
-    rail::{RailArrangement, RailEntry, RailStorage},
+    rail::{StoredRail, RailEntry, RailStorage},
     sql::{self, OptionalExtension, params},
     sqlite::SqlStorage,
 };
@@ -22,7 +22,7 @@ pub(crate) fn init_rail_schema(conn: &rusqlite::Connection) -> Result<()> {
     Ok(())
 }
 
-fn read(conn: &sql::Connection, user_id: &str) -> Result<Option<RailArrangement>> {
+fn read(conn: &sql::Connection, user_id: &str) -> Result<Option<StoredRail>> {
     let body: Option<String> = conn
         .query_row(
             "SELECT body FROM rail_arrangement WHERE user_id = ?1",
@@ -36,7 +36,7 @@ fn read(conn: &sql::Connection, user_id: &str) -> Result<Option<RailArrangement>
 
 #[async_trait::async_trait]
 impl RailStorage for SqlStorage {
-    async fn get_rail(&self, user_id: &str) -> Result<Option<RailArrangement>> {
+    async fn get_rail(&self, user_id: &str) -> Result<Option<StoredRail>> {
         let conn = self.conn.lock()?;
         read(&conn, user_id)
     }
@@ -44,18 +44,12 @@ impl RailStorage for SqlStorage {
     async fn update_rail(
         &self,
         user_id: &str,
-        agents: Option<Vec<RailEntry>>,
-        apps: Option<Vec<RailEntry>>,
-    ) -> Result<RailArrangement> {
+        agents: Vec<RailEntry>,
+    ) -> Result<StoredRail> {
         let conn = self.conn.lock()?;
         let tx = conn.transaction()?;
         let mut rail = read(&tx, user_id)?.unwrap_or_default();
-        if let Some(agents) = agents {
-            rail.agents = agents;
-        }
-        if let Some(apps) = apps {
-            rail.apps = apps;
-        }
+        rail.agents = agents;
         tx.execute(
             "INSERT INTO rail_arrangement (user_id, body, updated_at) VALUES (?1, ?2, ?3) \
              ON CONFLICT(user_id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at",

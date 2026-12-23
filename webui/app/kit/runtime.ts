@@ -8,6 +8,7 @@
 //
 // Messages are `{ vz: 1, type, ... }` both ways; see PROTOCOL below.
 
+import { makeDriver } from './drive'
 import { failedLoad, folderWorker, frameFolder } from './loads'
 import { makeWorker } from './worker'
 
@@ -27,13 +28,13 @@ type Boot = {
     version: number
     state: unknown
     /** Present only in an app's frame. */
-    app?: { id: string; abilities: string[]; conversation: string }
+    app?: { id: string; abilities: string[]; conversation: string; test?: boolean }
 }
 
 /** What every page may use. */
 export const PAGE_ABILITIES = ['state', 'send', 'files', 'worker'] as const
 /** What an app's frame may use besides, when the server offers it. */
-export const APP_ABILITIES = ['db', 'fn', 'chat', 'conversation', 'tools'] as const
+export const APP_ABILITIES = ['db', 'chat', 'conversation', 'tools'] as const
 
 declare global {
     interface Window {
@@ -150,6 +151,7 @@ function install() {
             post(type, { id, ...body }, transfer)
         })
 
+    let driver: ReturnType<typeof makeDriver> | undefined
     const toolHandlers = new Map<string, (input: unknown) => unknown>()
     const announceTools = () => post('tools.ready', { names: [...toolHandlers.keys()] })
 
@@ -188,6 +190,17 @@ function install() {
                 new Promise((resolve) => resolve(handler(data.input))).then(
                     (value) => post('tool.result', { id, ok: true, value: value === undefined ? null : value }),
                     (e: unknown) => post('tool.result', { id, ok: false, error: e instanceof Error ? e.message : String(e) })
+                )
+                break
+            }
+            // A test run only: the host has the page read and pressed for the driver.
+            case 'drive': {
+                if (!app?.test) break
+                driver ??= makeDriver()
+                const id = data.id as number
+                driver.perform(String(data.action), (data.args as Record<string, unknown>) ?? {}).then(
+                    (value) => post('drive.result', { id, ok: true, value }),
+                    (e: unknown) => post('drive.result', { id, ok: false, error: e instanceof Error ? e.message : String(e) })
                 )
                 break
             }
@@ -262,11 +275,6 @@ function install() {
               },
           })
         : undefined
-    const fn = offered.has('fn')
-        ? Object.freeze({
-              call: (name: string, input?: unknown) => ask('fn.call', { name: String(name), input: input ?? {} }),
-          })
-        : undefined
     const openConversation = offered.has('conversation')
         ? Object.freeze({
               get id() {
@@ -302,7 +310,6 @@ function install() {
         worker: makeWorker,
         // Left out of a page in a reply, which sees exactly what it always did.
         ...(db ? { db } : {}),
-        ...(fn ? { fn } : {}),
         ...(chat ? { chat } : {}),
         ...(tools ? { tools } : {}),
         ...(openConversation ? { conversation: openConversation } : {}),

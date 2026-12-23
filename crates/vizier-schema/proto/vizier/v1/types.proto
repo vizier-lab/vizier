@@ -187,27 +187,6 @@ message ApiVersion {
   uint32 minor = 2;
 }
 
-// Where the app's conversations are: listed and opened through the topic routes of the
-// driver, with this channel id.
-message AppConversationsRef {
-  string channel_id = 1;
-  string last_topic = 2;
-}
-
-message AppDriver {
-  string agent_id = 1;
-  string name = 2;
-}
-
-message AppStatus {
-  enum Enum {
-    APP_STATUS_UNSPECIFIED = 0;
-    ready = 1;
-    no_driver = 2;
-    missing = 3;
-  }
-}
-
 message ArtifactEventAction {
   enum Enum {
     ARTIFACT_EVENT_ACTION_UNSPECIFIED = 0;
@@ -493,21 +472,18 @@ message ConversationItem {
   // The channel slug. A WebUI or app conversation is the one topic `latest_topic` of its
   // channel.
   string channel = 1;
-  // An app conversation this agent held while it drove the app, which another agent (or
-  // none) drives now: it opens as an ordinary chat with this agent.
-  optional bool former = 2;
   ConversationKind.Enum kind = 3;
   string last_activity = 4;
   // The WebUI topic to open, or a Discord or Telegram conversation's newest; empty without topics.
   string latest_topic = 5;
   // Under the title: "topic 3 of 5", or the server a Discord channel is in.
   string place = 6;
-  // An app conversation whose app was removed: it opens as an ordinary chat with its agent.
-  optional bool removed = 7;
   string title = 8;
   uint64 topics = 9;
   // The caller pinned it to the top of this agent's list. Only theirs: nobody else sees it.
   optional bool pinned = 10;
+  reserved 2, 7;
+  reserved "former", "removed";
 }
 
 message ConversationKind {
@@ -921,21 +897,6 @@ message FileForm {
   }
 }
 
-message Fix {
-  string agent_id = 1;
-  FixKind.Enum kind = 2;
-}
-
-// Where a missing requirement is set up.
-message FixKind {
-  enum Enum {
-    FIX_KIND_UNSPECIFIED = 0;
-    integrations = 1;
-    secrets = 2;
-    model = 3;
-  }
-}
-
 // Which kind of build this is.
 message Flavour {
   enum Enum {
@@ -944,23 +905,6 @@ message Flavour {
     default = 2;
     custom = 3;
   }
-}
-
-// Who drove an app that has no driver now.
-message FormerDriver {
-  // The agent was deleted; otherwise the owner may no longer use it.
-  bool deleted = 1;
-  string name = 2;
-}
-
-// Something the app needs that its driver lacks.
-message Gap {
-  Fix fix = 1;
-  // The app's functions that are off until it is met.
-  repeated string functions = 2;
-  string reason = 3;
-  // `secret:CAL_TOKEN`, `tool:google_calendar_list_events`, `model:vision`, …
-  string requirement = 4;
 }
 
 message GrantState {
@@ -1582,10 +1526,11 @@ message ProviderOrigin {
   }
 }
 
-// The rail's two sections, each top to bottom.
+// The rail, top to bottom.
 message RailArrangement {
   repeated RailEntry agents = 1;
-  repeated RailEntry apps = 2;
+  reserved 2;
+  reserved "apps";
 }
 
 // One place in a rail section: a tile, or a folder of tiles of the same kind.
@@ -1624,14 +1569,6 @@ message RefreshStatus {
   bool in_progress = 3;
   optional string last_error = 4;
   string ttl = 5;
-}
-
-// Whether an agent can drive all of an app.
-message Report {
-  repeated Gap gaps = 1;
-  // The requirements the agent does meet, by the same keys as the gaps'.
-  repeated string met = 2;
-  bool ready = 3;
 }
 
 // Who wanted a task to exist.
@@ -1676,28 +1613,11 @@ message ScheduleDefinition {
   string title = 5;
 }
 
-// A streak of failures not yet followed by a success.
-message ScheduleEpisode {
-  uint64 failures = 1;
-  string last_reason = 2;
-  // When its first failure started, in epoch milliseconds.
-  int64 since = 3;
-}
-
 message ScheduleRequest {
   // Which variant this is: `Cron`, `OneTime`.
   string type = 1;
   optional string expression = 2;
   optional string datetime = 3;
-}
-
-// One run of a schedule, as the owner and the driver see it.
-message ScheduleRun {
-  optional string reason = 1;
-  // Epoch milliseconds.
-  int64 started_at = 2;
-  // `running`, `ok`, `failed` or `skipped`.
-  string state = 3;
 }
 
 message ScheduleSpec {

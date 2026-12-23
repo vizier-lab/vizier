@@ -1,4 +1,5 @@
 import { EmptyState } from '@vizier/design'
+import { nanoid } from 'nanoid'
 import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { AppView } from '../screens/apps/AppView'
@@ -19,34 +20,34 @@ export default function AppRoute() {
         if (apps) void load(appId)
     }, [apps, appId, load])
 
-    // No conversation in the address: the app reopens where it was left.
+    // No conversation in the address: the app reopens where it was left, else on a new one.
     const lastTopic = app?.conversations.last_topic
     useEffect(() => {
-        if (!topicId && lastTopic) navigate(`/apps/${appId}/${lastTopic}`, { replace: true })
+        if (!topicId && lastTopic !== undefined) navigate(`/apps/${appId}/${lastTopic || nanoid(10)}`, { replace: true })
     }, [appId, topicId, lastTopic, navigate])
 
     const loaded = !!app
     useEffect(() => {
         const held = useApps.getState().details[appId]
-        if (!loaded || !topicId || held?.conversations.last_topic === topicId) return
+        if (!loaded || !topicId || !held?.driver || held.conversations.last_topic === topicId) return
         void useApps
             .getState()
-            .update(appId, { last_topic: topicId })
+            .update(appId, { last_topic: topicId, agent_id: held?.driver?.agent_id })
             .catch(() => {
                 /* the app reopens on the one before: nothing to say */
             })
     }, [appId, topicId, loaded])
 
-    // Another driver, chosen here or anywhere: the app moves to its new conversation, and the
-    // old one stays with the agent it was held with.
+    // Another driver, chosen here or anywhere: the app moves to that agent's conversation, and
+    // the old one stays with the agent it was held with.
     const driverId = app ? (app.driver?.agent_id ?? null) : undefined
     const seen = useRef<{ appId: string; driver: string | null }>(null)
     useEffect(() => {
-        if (driverId === undefined || !lastTopic) return
+        if (driverId === undefined) return
         const before = seen.current
         seen.current = { appId, driver: driverId }
         if (before && before.appId === appId && before.driver !== driverId)
-            navigate(`/apps/${appId}/${lastTopic}`, { replace: true })
+            navigate(`/apps/${appId}/${lastTopic || nanoid(10)}`, { replace: true })
     }, [appId, driverId, lastTopic, navigate])
 
     const open = useCallback((next: string) => navigate(`/apps/${appId}/${next}`), [appId, navigate])

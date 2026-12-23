@@ -1422,310 +1422,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/apps": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_apps"];
-        put?: never;
-        post: operations["create_app"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/from-page": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["create_app_from_page"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_app"];
-        put?: never;
-        post?: never;
-        delete: operations["delete_app"];
-        options?: never;
-        head?: never;
-        patch: operations["update_app"];
-        trace?: never;
-    };
-    "/apps/{app_id}/chat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["send_app_chat"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/current": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["set_app_version"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/db/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["download_app_database"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/db/query": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["query_app_database"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/db/tables": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_app_tables"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/driver": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["set_app_driver"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/drivers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_app_drivers"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_app_files"];
-        put?: never;
-        post: operations["add_app_file"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/files/{file_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_app_file"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/files/{file_id}/keep": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["keep_app_file"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/files/{file_id}/share": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["share_app_file"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/frame-ticket": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_app_frame_ticket"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/functions/{name}/call": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["call_app_function"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/removed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_removed_app"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/schedules": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_app_schedules"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/apps/{app_id}/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_app_versions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/api-keys": {
         parameters: {
             query?: never;
@@ -3035,108 +2731,6 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
-        APIResponse_AppChatSent: {
-            data?: {
-                topic: string;
-            };
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
-        APIResponse_AppDetail: {
-            data?: components["schemas"]["AppSummary"] & {
-                /** @description What the page may use through `window.vizier`. */
-                abilities: string[];
-                conversations: components["schemas"]["AppConversationsRef"];
-                /** Format: int32 */
-                current_version: number;
-                /**
-                 * Format: int64
-                 * @description The size of the app's database file.
-                 */
-                database_bytes: number;
-                description: string;
-                former_driver?: components["schemas"]["FormerDriver"] | null;
-                /** Format: int32 */
-                latest_version: number;
-                /** Format: int64 */
-                locked_at?: number | null;
-                /** @description The running version's manifest. */
-                manifest: unknown;
-                report: components["schemas"]["Report"];
-            };
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
-        APIResponse_AppFileContent: {
-            /** @description A file with its bytes, in base64. */
-            data?: {
-                content: string;
-                media_type: string;
-                name: string;
-            };
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
-        APIResponse_AppFileEntry: {
-            /** @description A file of the app, or an upload of the open conversation, as the page sees it. */
-            data?: {
-                id: string;
-                media_type: string;
-                name: string;
-                /** @description `app`, or `conversation`. */
-                scope: string;
-                /** Format: int64 */
-                size: number;
-            };
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
-        APIResponse_AppFunctionResult: {
-            /** @description How a call from the app's page ended. Everything short of an output says why. */
-            data?: {
-                output: unknown;
-                /** @enum {string} */
-                status: "ok";
-            } | {
-                reason: string;
-                /** @enum {string} */
-                status: "not_callable";
-            } | {
-                reason: string;
-                /** @enum {string} */
-                status: "unavailable";
-            } | {
-                reason: string;
-                /** @enum {string} */
-                status: "no_driver";
-            } | {
-                reason: string;
-                /** @enum {string} */
-                status: "rate_limited";
-            } | {
-                reason: string;
-                /** @enum {string} */
-                status: "error";
-            };
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
-        APIResponse_AppQueryResponse: {
-            data?: {
-                /** Format: int64 */
-                changes?: number | null;
-                columns: string[];
-                rows: unknown[][];
-            };
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
         APIResponse_Artifact: {
             /** @description A permanent, agent-owned file. */
             data?: {
@@ -3238,8 +2832,6 @@ export interface components {
                  *     A client built against `M.m` works with any server reporting `M.n` where `n >= m`.
                  */
                 api_version: components["schemas"]["ApiVersion"];
-                /** @description Agent apps: the desktop app and its web access only. */
-                apps: boolean;
                 /**
                  * @description The capability names this build has, sorted: a Cargo flag with its first `-` made `/`
                  *     (`channel/discord`, `addon/docker`, `role/worker`).
@@ -4154,15 +3746,6 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
-        APIResponse_RemovedAppSummary: {
-            /** @description A removed app, as its conversations name it. */
-            data?: {
-                name: string;
-            };
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
         APIResponse_RoleList: {
             /** @description The role list, with the same fallback rule as [`AccountList`]. */
             data?: {
@@ -4620,63 +4203,6 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
-        APIResponse_Vec_AppFileEntry: {
-            data?: {
-                id: string;
-                media_type: string;
-                name: string;
-                /** @description `app`, or `conversation`. */
-                scope: string;
-                /** Format: int64 */
-                size: number;
-            }[];
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
-        APIResponse_Vec_AppSummary: {
-            data?: {
-                /** Format: int64 */
-                badge?: number | null;
-                /**
-                 * Format: int64
-                 * @description Epoch milliseconds.
-                 */
-                created_at: number;
-                draft: boolean;
-                driver?: components["schemas"]["AppDriver"] | null;
-                icon?: string | null;
-                id: string;
-                locked: boolean;
-                name: string;
-                status: components["schemas"]["AppStatus"];
-                /** Format: int64 */
-                updated_at: number;
-            }[];
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
-        APIResponse_Vec_AppVersionSummary: {
-            data?: {
-                /** Format: int32 */
-                base_version?: number | null;
-                /** Format: int64 */
-                created_at: number;
-                /** @description The version the app runs. */
-                current: boolean;
-                /** @description `driver:{agent}` or `page:{page}`. */
-                origin: string;
-                /** Format: int64 */
-                size: number;
-                verification: unknown;
-                /** Format: int32 */
-                version: number;
-            }[];
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
         APIResponse_Vec_BundleSummary: {
             data?: {
                 concept_count: number;
@@ -4763,18 +4289,6 @@ export interface components {
                 stage: components["schemas"]["DreamStage"];
                 /** Format: date-time */
                 timestamp: string;
-            }[];
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
-        APIResponse_Vec_DriverOption: {
-            data?: {
-                agent_id: string;
-                /** @description It drives the app now. */
-                current: boolean;
-                name: string;
-                report: components["schemas"]["Report"];
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -5094,25 +4608,6 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
-        APIResponse_Vec_ScheduleSummary: {
-            data?: {
-                /** @description Five-field cron, in local time. */
-                cron: string;
-                episode?: components["schemas"]["ScheduleEpisode"] | null;
-                /** @description `run` or `ask`. */
-                kind: string;
-                name: string;
-                /** Format: int64 */
-                next_due_at?: number | null;
-                /** @description Newest first. */
-                runs: components["schemas"]["ScheduleRun"][];
-                /** @description The function it calls, or what it asks. */
-                target: string;
-            }[];
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
         APIResponse_Vec_SessionHistory: {
             data?: {
                 content: components["schemas"]["SessionHistoryContent"];
@@ -5174,16 +4669,6 @@ export interface components {
                 /** Format: date-time */
                 updated_at: string;
             })[];
-            message?: string | null;
-            /** Format: int32 */
-            status: number;
-        };
-        APIResponse_Vec_TableInfo: {
-            data?: {
-                name: string;
-                /** Format: int64 */
-                rows: number;
-            }[];
             message?: string | null;
             /** Format: int32 */
             status: number;
@@ -5671,217 +5156,17 @@ export interface components {
              */
             minor: number;
         };
-        /** @description A message the app's page sends to its own chat. */
-        AppChatRequest: {
-            /** @description Files to attach: uploads of the conversation, or files of the app. */
-            files?: string[];
-            /**
-             * Format: int64
-             * @description When the person pressed or typed what sends it, in epoch milliseconds.
-             */
-            gesture_at_ms: number;
-            text: string;
-            /** @description The conversation; the app's open one when left out. */
-            topic?: string | null;
-        };
-        AppChatSent: {
-            topic: string;
-        };
-        /**
-         * @description Where the app's conversations are: listed and opened through the topic routes of the
-         *     driver, with this channel id.
-         */
-        AppConversationsRef: {
-            channel_id: string;
-            last_topic: string;
-        };
-        AppDetail: components["schemas"]["AppSummary"] & {
-            /** @description What the page may use through `window.vizier`. */
-            abilities: string[];
-            conversations: components["schemas"]["AppConversationsRef"];
-            /** Format: int32 */
-            current_version: number;
-            /**
-             * Format: int64
-             * @description The size of the app's database file.
-             */
-            database_bytes: number;
-            description: string;
-            former_driver?: components["schemas"]["FormerDriver"] | null;
-            /** Format: int32 */
-            latest_version: number;
-            /** Format: int64 */
-            locked_at?: number | null;
-            /** @description The running version's manifest. */
-            manifest: unknown;
-            report: components["schemas"]["Report"];
-        };
-        AppDriver: {
-            agent_id: string;
-            name: string;
-        };
-        AppEvent: {
-            app_id: string;
-            /** @enum {string} */
-            event: "data_changed";
-            tables: string[];
-        } | {
-            app_id: string;
-            /** @enum {string} */
-            event: "version_saved";
-            /** Format: int32 */
-            version: number;
-        } | {
-            app_id: string;
-            driver?: string | null;
-            /** @enum {string} */
-            event: "driver_changed";
-        } | {
-            app_id: string;
-            /** Format: int64 */
-            badge?: number | null;
-            /** @enum {string} */
-            event: "badge_changed";
-        } | {
-            app_id: string;
-            /** @enum {string} */
-            event: "lock_changed";
-            locked: boolean;
-        } | {
-            app_id: string;
-            /** @enum {string} */
-            event: "details_changed";
-        } | {
-            app_id: string;
-            /** @enum {string} */
-            event: "removed";
-        };
-        /** @description A file with its bytes, in base64. */
-        AppFileContent: {
-            content: string;
-            media_type: string;
-            name: string;
-        };
-        /** @description A file of the app, or an upload of the open conversation, as the page sees it. */
-        AppFileEntry: {
-            id: string;
-            media_type: string;
-            name: string;
-            /** @description `app`, or `conversation`. */
-            scope: string;
-            /** Format: int64 */
-            size: number;
-        };
-        AppFileUpload: {
-            /** @description The bytes, in base64. */
-            content: string;
-            name: string;
-            /** @description `app` (the default) keeps it with the app; `conversation` adds it to a conversation. */
-            to?: string | null;
-            topic?: string | null;
-        };
-        /** @description A page drawn in a conversation, to put on the rail. */
-        AppFromPageRequest: {
-            agent_id: string;
-            channel_id: string;
-            /** @description A line-icon name; without one the app shows its name's first letter. */
-            icon?: string | null;
-            /** @description What the person calls the app. */
-            name?: string;
-            page_id: string;
-            topic_id: string;
-            /** Format: int32 */
-            version: number;
-        };
-        AppFunctionRequest: {
-            /** @description The function's arguments. */
-            input?: unknown;
-        };
-        /** @description How a call from the app's page ended. Everything short of an output says why. */
-        AppFunctionResult: {
-            output: unknown;
-            /** @enum {string} */
-            status: "ok";
-        } | {
-            reason: string;
-            /** @enum {string} */
-            status: "not_callable";
-        } | {
-            reason: string;
-            /** @enum {string} */
-            status: "unavailable";
-        } | {
-            reason: string;
-            /** @enum {string} */
-            status: "no_driver";
-        } | {
-            reason: string;
-            /** @enum {string} */
-            status: "rate_limited";
-        } | {
-            reason: string;
-            /** @enum {string} */
-            status: "error";
-        };
         /** @description Which app's page, at which version, sent a message. */
         AppOrigin: {
             app_id: string;
             /** Format: int32 */
             version: number;
         };
-        AppQueryRequest: {
-            /** @description `read` (the default) or `write`. */
-            mode?: string | null;
-            params?: unknown[];
-            sql: string;
-        };
-        AppQueryResponse: {
-            /** Format: int64 */
-            changes?: number | null;
-            columns: string[];
-            rows: unknown[][];
-        };
         /** @description What an app's `ask` schedule asks. */
         AppScheduledAsk: {
             instruction: string;
             /** @description The schedule's name. */
             schedule: string;
-        };
-        /** @enum {string} */
-        AppStatus: "ready" | "no_driver" | "missing";
-        /** @description An app on the rail. */
-        AppSummary: {
-            /** Format: int64 */
-            badge?: number | null;
-            /**
-             * Format: int64
-             * @description Epoch milliseconds.
-             */
-            created_at: number;
-            draft: boolean;
-            driver?: components["schemas"]["AppDriver"] | null;
-            icon?: string | null;
-            id: string;
-            locked: boolean;
-            name: string;
-            status: components["schemas"]["AppStatus"];
-            /** Format: int64 */
-            updated_at: number;
-        };
-        AppVersionSummary: {
-            /** Format: int32 */
-            base_version?: number | null;
-            /** Format: int64 */
-            created_at: number;
-            /** @description The version the app runs. */
-            current: boolean;
-            /** @description `driver:{agent}` or `page:{page}`. */
-            origin: string;
-            /** Format: int64 */
-            size: number;
-            verification: unknown;
-            /** Format: int32 */
-            version: number;
         };
         ApproveRequest: {
             /** @description The triage model, when the trigger has triage: `[provider, model]`. */
@@ -6082,8 +5367,6 @@ export interface components {
              *     A client built against `M.m` works with any server reporting `M.n` where `n >= m`.
              */
             api_version: components["schemas"]["ApiVersion"];
-            /** @description Agent apps: the desktop app and its web access only. */
-            apps: boolean;
             /**
              * @description The capability names this build has, sorted: a Cargo flag with its first `-` made `/`
              *     (`channel/discord`, `addon/docker`, `role/worker`).
@@ -6418,11 +5701,6 @@ export interface components {
              *     channel.
              */
             channel: string;
-            /**
-             * @description An app conversation this agent held while it drove the app, which another agent (or
-             *     none) drives now: it opens as an ordinary chat with this agent.
-             */
-            former?: boolean;
             kind: components["schemas"]["ConversationKind"];
             /** Format: date-time */
             last_activity: string;
@@ -6432,8 +5710,6 @@ export interface components {
             pinned?: boolean;
             /** @description Under the title: "topic 3 of 5", or the server a Discord channel is in. */
             place: string;
-            /** @description An app conversation whose app was removed: it opens as an ordinary chat with its agent. */
-            removed?: boolean;
             title: string;
             /** Format: int64 */
             topics: number;
@@ -6601,14 +5877,6 @@ export interface components {
             id: string;
             key: string;
             name: string;
-        };
-        CreateAppRequest: {
-            /** @description The agent to drive it; the person's most recently used one by default. */
-            driver?: string | null;
-            /** @description A line-icon name; without one the app shows its name's first letter. */
-            icon?: string | null;
-            /** @description What the person calls it. */
-            name?: string;
         };
         CreateGlobalServer: {
             /** @description What it is for, at most 200 characters. Shown to everyone who can connect an agent. */
@@ -7001,14 +6269,6 @@ export interface components {
             /** @description Journal entries waiting for a dream. */
             unreviewed: number;
         };
-        /** @description An agent the owner may make the driver, held against what the app needs. */
-        DriverOption: {
-            agent_id: string;
-            /** @description It drives the app now. */
-            current: boolean;
-            name: string;
-            report: components["schemas"]["Report"];
-        };
         /** @description A person's edit (`PUT /agents/{id}/custom-tools/{tool}`). */
         EditCustomToolRequest: {
             category?: string | null;
@@ -7134,35 +6394,11 @@ export interface components {
         };
         /** @enum {string} */
         FileForm: "archive" | "vizierfile" | "folder";
-        Fix: {
-            agent_id: string;
-            kind: components["schemas"]["FixKind"];
-        };
-        /**
-         * @description Where a missing requirement is set up.
-         * @enum {string}
-         */
-        FixKind: "integrations" | "secrets" | "model";
         /**
          * @description Which kind of build this is.
          * @enum {string}
          */
         Flavour: "full" | "default" | "custom";
-        /** @description Who drove an app that has no driver now. */
-        FormerDriver: {
-            /** @description The agent was deleted; otherwise the owner may no longer use it. */
-            deleted: boolean;
-            name: string;
-        };
-        /** @description Something the app needs that its driver lacks. */
-        Gap: {
-            fix: components["schemas"]["Fix"];
-            /** @description The app's functions that are off until it is met. */
-            functions?: string[];
-            reason: string;
-            /** @description `secret:CAL_TOKEN`, `tool:google_calendar_list_events`, `model:vision`, … */
-            requirement: string;
-        };
         GetTasksQuery: {
             is_active?: boolean | null;
         };
@@ -7309,10 +6545,6 @@ export interface components {
         } | {
             /** @enum {string} */
             type: "resync";
-        } | {
-            event: components["schemas"]["AppEvent"];
-            /** @enum {string} */
-            type: "app";
         };
         IndexerConfig: {
             kind?: components["schemas"]["IndexerKind"];
@@ -8394,10 +7626,9 @@ export interface components {
          * @enum {string}
          */
         QuestionType: "text" | "choice" | "multi_choice" | "confirm";
-        /** @description The rail's two sections, each top to bottom. */
+        /** @description The rail, top to bottom. */
         RailArrangement: {
             agents: components["schemas"]["RailEntry"][];
-            apps: components["schemas"]["RailEntry"][];
         };
         /** @description One place in a rail section: a tile, or a folder of tiles of the same kind. */
         RailEntry: {
@@ -8413,10 +7644,9 @@ export interface components {
         RailResponse: {
             arrangement?: components["schemas"]["RailArrangement"] | null;
         };
-        /** @description The sections to replace. A section left out keeps what is stored. */
+        /** @description The sections to replace. */
         RailUpdate: {
             agents?: components["schemas"]["RailEntry"][] | null;
-            apps?: components["schemas"]["RailEntry"][] | null;
         };
         /**
          * @description How agents are ordered when there are more rows than the grid shows.
@@ -8478,19 +7708,8 @@ export interface components {
             last_error?: string | null;
             ttl: string;
         };
-        /** @description A removed app, as its conversations name it. */
-        RemovedAppSummary: {
-            name: string;
-        };
         RenameTopicRequest: {
             title: string;
-        };
-        /** @description Whether an agent can drive all of an app. */
-        Report: {
-            gaps: components["schemas"]["Gap"][];
-            /** @description The requirements the agent does meet, by the same keys as the gaps'. */
-            met?: string[];
-            ready: boolean;
         };
         /**
          * @description Who wanted a task to exist.
@@ -8663,16 +7882,6 @@ export interface components {
             slug: string;
             title: string;
         };
-        /** @description A streak of failures not yet followed by a success. */
-        ScheduleEpisode: {
-            failures: number;
-            last_reason: string;
-            /**
-             * Format: int64
-             * @description When its first failure started, in epoch milliseconds.
-             */
-            since: number;
-        };
         ScheduleRequest: {
             expression: string;
             /** @enum {string} */
@@ -8683,37 +7892,12 @@ export interface components {
             /** @enum {string} */
             type: "OneTime";
         };
-        /** @description One run of a schedule, as the owner and the driver see it. */
-        ScheduleRun: {
-            reason?: string | null;
-            /**
-             * Format: int64
-             * @description Epoch milliseconds.
-             */
-            started_at: number;
-            /** @description `running`, `ok`, `failed` or `skipped`. */
-            state: string;
-        };
         ScheduleSpec: {
             /** @description A cron expression, in the install's local time. */
             cron: string;
         } | {
             /** @description Once, at this RFC 3339 time. */
             at: string;
-        };
-        ScheduleSummary: {
-            /** @description Five-field cron, in local time. */
-            cron: string;
-            episode?: components["schemas"]["ScheduleEpisode"] | null;
-            /** @description `run` or `ask`. */
-            kind: string;
-            name: string;
-            /** Format: int64 */
-            next_due_at?: number | null;
-            /** @description Newest first. */
-            runs: components["schemas"]["ScheduleRun"][];
-            /** @description The function it calls, or what it asks. */
-            target: string;
         };
         /** @description The agent a result belongs to. */
         SearchAgent: {
@@ -8934,44 +8118,6 @@ export interface components {
         } | {
             /** @description Something this socket sent was refused. */
             client_error: components["schemas"]["ClientError"];
-        } | {
-            /** @description The app of an app conversation: its database changed. */
-            app_data_changed: {
-                app_id: string;
-                tables: string[];
-            };
-        } | {
-            /** @description The app now runs `version`. */
-            app_version_saved: {
-                app_id: string;
-                /** Format: int32 */
-                version: number;
-            };
-        } | {
-            app_driver_changed: {
-                app_id: string;
-                driver?: string | null;
-            };
-        } | {
-            app_badge: {
-                app_id: string;
-                /** Format: int64 */
-                badge?: number | null;
-            };
-        } | {
-            app_lock: {
-                app_id: string;
-                locked: boolean;
-            };
-        } | {
-            /** @description The app's name, icon or description changed. */
-            app_changed: {
-                app_id: string;
-            };
-        } | {
-            app_removed: {
-                app_id: string;
-            };
         };
         /** @description What the sign-in page needs before anyone has signed in. */
         ServerStatus: {
@@ -9114,14 +8260,6 @@ export interface components {
         SessionState: "off" | "connecting" | "listening" | "waiting" | "speaking" | "interrupted" | "reconnecting" | "ended" | "failed";
         SetAgentGlobalServer: {
             connected: boolean;
-        };
-        SetAppDriverRequest: {
-            /** @description The agent to drive the app, or `null` for none. */
-            agent_id?: string | null;
-        };
-        SetAppVersionRequest: {
-            /** Format: int32 */
-            version: number;
         };
         SetCustomToolEnabledRequest: {
             enabled: boolean;
@@ -9399,12 +8537,6 @@ export interface components {
             /** @description The worker's conversation topic, where its full history stays. */
             topic: string;
             truncated: boolean;
-        };
-        /** @description A table of the app database and how many rows it holds. */
-        TableInfo: {
-            name: string;
-            /** Format: int64 */
-            rows: number;
         };
         TaskResponse: {
             instruction: string;
@@ -9771,15 +8903,6 @@ export interface components {
             platform: components["schemas"]["ChannelPlatform"];
             platform_user_id?: string | null;
             platform_username?: string | null;
-        };
-        UpdateAppRequest: {
-            description?: string | null;
-            /** @description A line-icon name; empty takes the icon away, so the app shows its name's first letter. */
-            icon?: string | null;
-            /** @description The conversation the app reopens on. */
-            last_topic?: string | null;
-            locked?: boolean | null;
-            name?: string | null;
         };
         UpdateCoreRequest: {
             /**
@@ -15132,677 +14255,6 @@ export interface operations {
             };
         };
     };
-    list_apps: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The caller's apps, oldest first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_Vec_AppSummary"];
-                };
-            };
-        };
-    };
-    create_app: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateAppRequest"];
-            };
-        };
-        responses: {
-            /** @description A new draft app */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppDetail"];
-                };
-            };
-        };
-    };
-    create_app_from_page: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AppFromPageRequest"];
-            };
-        };
-        responses: {
-            /** @description An app whose first version is the page */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppDetail"];
-                };
-            };
-            /** @description Not the caller's conversation, or no such page or version */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_String"];
-                };
-            };
-        };
-    };
-    get_app: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID, e.g. ap_3f9K… */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The app */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppDetail"];
-                };
-            };
-            /** @description Not found, or another person's */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_String"];
-                };
-            };
-        };
-    };
-    delete_app: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_String"];
-                };
-            };
-        };
-    };
-    update_app: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateAppRequest"];
-            };
-        };
-        responses: {
-            /** @description The app as changed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppDetail"];
-                };
-            };
-            /** @description `draft_cannot_lock` */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_String"];
-                };
-            };
-        };
-    };
-    send_app_chat: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AppChatRequest"];
-            };
-        };
-        responses: {
-            /** @description Sent, as the caller's message */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppChatSent"];
-                };
-            };
-            /** @description `no_driver` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_String"];
-                };
-            };
-            /** @description `no_gesture` */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_String"];
-                };
-            };
-            /** @description Too many messages */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_String"];
-                };
-            };
-        };
-    };
-    set_app_version: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetAppVersionRequest"];
-            };
-        };
-        responses: {
-            /** @description The app running that version; its data is untouched */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppDetail"];
-                };
-            };
-        };
-    };
-    download_app_database: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A consistent copy of the database */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/vnd.sqlite3": unknown;
-                };
-            };
-        };
-    };
-    query_app_database: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AppQueryRequest"];
-            };
-        };
-        responses: {
-            /** @description The rows, and for a write the rows changed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppQueryResponse"];
-                };
-            };
-            /** @description `refused`, `error`, `too_large` or `timeout` */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_String"];
-                };
-            };
-        };
-    };
-    list_app_tables: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The app's tables with their row counts */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_Vec_TableInfo"];
-                };
-            };
-        };
-    };
-    set_app_driver: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetAppDriverRequest"];
-            };
-        };
-        responses: {
-            /** @description The app, with a new conversation */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppDetail"];
-                };
-            };
-            /** @description The caller may not use that agent */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_String"];
-                };
-            };
-        };
-    };
-    list_app_drivers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Every agent the caller may make the driver, each with what it lacks */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_Vec_DriverOption"];
-                };
-            };
-        };
-    };
-    list_app_files: {
-        parameters: {
-            query?: {
-                /** @description Conversation */
-                topic?: string;
-            };
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The app's files, then the conversation's uploads */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_Vec_AppFileEntry"];
-                };
-            };
-        };
-    };
-    add_app_file: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AppFileUpload"];
-            };
-        };
-        responses: {
-            /** @description The file as kept */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppFileEntry"];
-                };
-            };
-            /** @description `too_large` or `empty` */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_String"];
-                };
-            };
-        };
-    };
-    get_app_file: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-                /** @description App file ID */
-                file_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The file with its bytes in base64 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppFileContent"];
-                };
-            };
-        };
-    };
-    keep_app_file: {
-        parameters: {
-            query?: {
-                /** @description Conversation */
-                topic?: string;
-            };
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-                /** @description Upload ID */
-                file_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The app's copy of the upload */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppFileEntry"];
-                };
-            };
-        };
-    };
-    share_app_file: {
-        parameters: {
-            query?: {
-                /** @description Conversation */
-                topic?: string;
-            };
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-                /** @description App file ID */
-                file_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The conversation's copy of the file */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppFileEntry"];
-                };
-            };
-        };
-    };
-    get_app_frame_ticket: {
-        parameters: {
-            query?: {
-                /** @description The running version by default */
-                version?: number;
-            };
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Where to load a frame of the app from */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_UiFrameTicket"];
-                };
-            };
-        };
-    };
-    call_app_function: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-                /** @description Function name */
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AppFunctionRequest"];
-            };
-        };
-        responses: {
-            /** @description The output, or why there is none */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_AppFunctionResult"];
-                };
-            };
-        };
-    };
-    get_removed_app: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description What the removed app was called */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_RemovedAppSummary"];
-                };
-            };
-            /** @description Not a removed app of the caller's */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_String"];
-                };
-            };
-        };
-    };
-    list_app_schedules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The app's schedules with their last runs */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_Vec_ScheduleSummary"];
-                };
-            };
-        };
-    };
-    list_app_versions: {
-        parameters: {
-            query?: {
-                /** @description Only versions below this one */
-                before?: number;
-                /** @description At most 100 */
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                /** @description App ID */
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Versions, newest first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIResponse_Vec_AppVersionSummary"];
-                };
-            };
-        };
-    };
     list_api_keys: {
         parameters: {
             query?: never;
@@ -18673,7 +17125,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What this host offers and what its build was compiled with. Public: it holds nothing sensitive, and the sign-in page may read it. The WebUI shows app surfaces only when `apps` is true, and hides what needs a capability absent from `features` */
+            /** @description What this host offers and what its build was compiled with. Public: it holds nothing sensitive, and the sign-in page may read it. The WebUI hides what needs a capability absent from `features` */
             200: {
                 headers: {
                     [name: string]: unknown;

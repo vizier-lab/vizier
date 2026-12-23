@@ -39,6 +39,7 @@ export type FrameMessage =
     | { type: 'appFiles'; id: number; op: 'list' | 'keep' | 'share'; file: string }
     | { type: 'toolsReady'; names: string[] }
     | { type: 'toolResult'; id: number; ok: boolean; value: unknown; error: string }
+    | { type: 'driveResult'; id: number; ok: boolean; value: unknown; error: string }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const KINDS = new Set<Problem['kind']>(['error', 'rejection', 'console', 'blocked', 'kit', 'unresponsive', 'load'])
@@ -83,6 +84,10 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
         case 'tool.result':
             return typeof data.id === 'number'
                 ? { type: 'toolResult', id: data.id, ok: data.ok === true, value: data.value ?? null, error: clip(data.error) }
+                : null
+        case 'drive.result':
+            return typeof data.id === 'number'
+                ? { type: 'driveResult', id: data.id, ok: data.ok === true, value: data.value ?? null, error: clip(data.error) }
                 : null
         // A message to the app's chat. The host decides whether the person asked for it.
         case 'chat.send':

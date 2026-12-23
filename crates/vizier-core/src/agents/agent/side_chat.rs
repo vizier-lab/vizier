@@ -44,12 +44,10 @@ impl VizierAgent {
         history: Vec<SessionHistory>,
         handover: Option<String>,
     ) -> Result<VizierResponse> {
-        // The one snapshot this answer uses, system prompt and tool list alike (G2). A side chat
-        // beside an app conversation inherits the app section, but it is tool-less.
+        // The one snapshot this answer uses, system prompt and tool list alike (G2).
         let snapshot = self.current_tools().await;
-        let app = crate::apps::turn_context(&self.deps, &session).await;
         let mut messages = self
-            .prepare_system_prompts(&snapshot.categories, &session, app.as_deref())
+            .prepare_system_prompts(&snapshot.categories, &session)
             .await;
         if let Some(handover) = handover {
             messages.push(checkpoint_context(handover));

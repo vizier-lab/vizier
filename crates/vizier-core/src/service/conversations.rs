@@ -12,7 +12,6 @@ use crate::{
     auth::Principal,
     storage::{
         agent::AgentStorage,
-        app::AppStorage,
         conversation_pin::ConversationPinStorage,
         session::{ConversationRow, SessionStorage, conversation_key, is_per_topic},
     },
@@ -37,11 +36,6 @@ pub enum ConversationKind {
     /// Conversations of the caller's apps with this agent, only the caller's. One
     /// item per conversation, like the WebUI's.
     App,
-}
-
-/// The app of one of `username`'s app channel slugs.
-fn app_id<'a>(channel: &'a str, username: &str) -> Option<&'a str> {
-    channel.strip_prefix(&format!("app__{username}__"))
 }
 
 /// Which kind of conversation a channel slug is, and whether the person may open it: a WebUI
@@ -82,13 +76,6 @@ pub struct ConversationItem {
     pub last_activity: DateTime<Local>,
     /// The WebUI topic to open, or a Discord or Telegram conversation's newest; empty without topics.
     pub latest_topic: String,
-    /// An app conversation whose app was removed: it opens as an ordinary chat with its agent.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub removed: bool,
-    /// An app conversation this agent held while it drove the app, which another agent (or
-    /// none) drives now: it opens as an ordinary chat with this agent.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub former: bool,
     /// The caller pinned it to the top of this agent's list. Only theirs: nobody else sees it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
@@ -148,8 +135,8 @@ pub(crate) fn may_list(
             allows(who, config, AgentAction::ReadPlatformChats)
         }
         ConversationKind::Consultation => allows(who, config, AgentAction::EditConfig),
-        // Without apps (the server) their conversations have nowhere to open.
-        ConversationKind::App => crate::apps::enabled(s.deps()),
+        // Conversations once held beside an app open as ordinary ones.
+        ConversationKind::App => true,
     }
 }
 
@@ -313,39 +300,10 @@ pub async fn list_where(
         }
     }
 
-    // The apps' names, for "App: <name>", whether each is still there, and whether this agent
-    // still drives it.
-    let mut apps: std::collections::HashMap<String, (Option<String>, bool, bool)> =
-        Default::default();
-    for r in &page {
-        let Some(id) = app_id(&r.channel, &who.username) else {
-            continue;
-        };
-        if apps.contains_key(id) {
-            continue;
-        }
-        let found = match storage.get_app(id).await {
-            Ok(Some(app)) => {
-                let former = app.driver_agent_id.as_deref() != Some(agent_id);
-                (Some(app.name), false, former)
-            }
-            Ok(None) => {
-                let name = storage.removed_app(id).await.ok().flatten().map(|app| app.name);
-                (name, true, false)
-            }
-            // A read that failed says nothing about the app.
-            Err(_) => (None, false, false),
-        };
-        apps.insert(id.to_string(), found);
-    }
-
     let items = page
         .iter()
         .filter_map(|r| {
             let kind = kind_of(&r.channel, &who.username)?;
-            let app = app_id(&r.channel, &who.username).and_then(|id| apps.get(id));
-            let removed = app.is_some_and(|(_, removed, _)| *removed);
-            let former = app.is_some_and(|(_, _, former)| *former);
             let (title, place) = match kind {
                 ConversationKind::Webui => (
                     r.title.clone().filter(|t| !t.is_empty()).unwrap_or_else(|| "Untitled".into()),
@@ -364,18 +322,10 @@ pub async fn list_where(
                     };
                     (format!("Asked by {name}"), place)
                 }
-                ConversationKind::App => {
-                    let name = app.and_then(|(name, _, _)| name.as_deref());
-                    (
-                        r.title.clone().filter(|t| !t.is_empty()).unwrap_or_else(|| "Untitled".into()),
-                        match (name, removed) {
-                            (Some(name), false) => format!("App: {name}"),
-                            (Some(name), true) => format!("App: {name} (removed)"),
-                            (None, true) => "App (removed)".into(),
-                            (None, false) => "App".into(),
-                        },
-                    )
-                }
+                ConversationKind::App => (
+                    r.title.clone().filter(|t| !t.is_empty()).unwrap_or_else(|| "Untitled".into()),
+                    "App".into(),
+                ),
             };
             Some(ConversationItem {
                 channel: r.channel.clone(),
@@ -385,8 +335,6 @@ pub async fn list_where(
                 topics: r.topics,
                 last_activity: r.last_activity,
                 latest_topic: r.latest_topic.clone(),
-                removed,
-                former,
                 pinned: pins.contains(&r.key()),
             })
         })
@@ -546,7 +494,6 @@ mod tests {
         assert_eq!(kind_of("workspace__w1", "ana"), None);
         assert_eq!(kind_of("app__ana__ap_1", "ana"), Some(ConversationKind::App));
         assert_eq!(kind_of("app__rio__ap_1", "ana"), None);
-        assert_eq!(app_id("app__ana__ap_1", "ana"), Some("ap_1"));
     }
 
     #[test]

@@ -17,7 +17,7 @@ Everything is on until you turn it off. Beside each switch is how many agents ha
 Turning something off:
 
 - stops it for every agent from its next turn. A turn that is already running finishes with what it started with. Bots on a chat app disconnect within a few seconds;
-- also stops what runs without a person: scheduled tasks, dreams, triggers and apps do not get it either;
+- also stops what runs without a person: scheduled tasks, dreams and triggers do not get it either;
 - **keeps every agent's setup**. Turn it on again and each agent has what it had. An agent that had it switched off itself stays off;
 - means nobody can add it to an agent, or change it there. It can still be switched off or removed on the agent, where it shows as **Turned off by an admin**.
 

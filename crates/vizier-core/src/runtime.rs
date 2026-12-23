@@ -159,10 +159,6 @@ pub struct RuntimeOptions {
     /// The channel readers' gate, when it is not [`Self::gate`]: a node that is both a control
     /// standby and a channels node reads its bots whether or not it leads. `None` uses `gate`.
     pub reader_gate: Option<Arc<dyn Gate>>,
-    /// Whether this host offers agent apps. Only the desktop app sets
-    /// it; the server never does. It is ignored without the `subapp` feature, and with it the
-    /// storage backend must be SQLite.
-    pub apps: bool,
     /// Integration kinds only this host has, listed and installed like the built-in ones.
     pub addons: Vec<Arc<dyn IntegrationKind>>,
     /// The bus requests, commands and events travel on. `None` is a fresh in-process bus: one
@@ -213,7 +209,6 @@ impl std::fmt::Debug for RuntimeOptions {
                 "reader_gate",
                 &self.reader_gate.as_ref().map_or("the gate", |_| "from the host"),
             )
-            .field("apps", &self.apps)
             .field("addons", &self.addons.iter().map(|kind| kind.id()).collect::<Vec<_>>())
             .field("bus", &self.bus.as_ref().map_or("in-process", |_| "from the host"))
             .field("key_policy", &self.key_policy)
@@ -309,7 +304,6 @@ impl VizierRuntime {
             roles,
             gate,
             reader_gate,
-            apps,
             addons,
             bus,
             key_policy,
@@ -329,12 +323,6 @@ impl VizierRuntime {
                 "the runtime needs an explicit workspace (config.workspace is empty)".into(),
             ));
         }
-        #[cfg(feature = "subapp")]
-        if apps && matches!(config.storage, crate::config::storage::StorageConfig::Postgres(_)) {
-            return Err(VizierError("apps need the SQLite backend".into()));
-        }
-        #[cfg(not(feature = "subapp"))]
-        let _ = apps;
         let lock = if share_workspace {
             None
         } else {
@@ -351,12 +339,6 @@ impl VizierRuntime {
             deps.learning.quiet_period = quiet_period;
         }
         deps.cleanup_source = cleanup_source;
-        // The apps service exists only when the host asked for it, and everything that offers an
-        // app surface looks for it.
-        #[cfg(feature = "subapp")]
-        if apps {
-            deps.enable_apps().await.map_err(err)?;
-        }
         let gate: Arc<dyn Gate> = gate.unwrap_or_else(|| Arc::new(AlwaysYes));
         // Triage and trigger runs start only where control is held.
         deps.triggers.set_gate(gate.clone());

@@ -22,7 +22,6 @@ use crate::{
                 context::{context_md, context_md_with, with_context},
                 identity::identity_md,
                 init_workspace,
-                app::{app_md, app_state_md},
                 reactions::reaction_digest,
                 sandbox::sandbox_md,
                 scheduled_run::scheduled_run_md,
@@ -251,11 +250,6 @@ impl VizierAgent {
         Ok(layer)
     }
 
-    /// What an app's function, called with no turn, needs from its driver.
-    #[cfg(feature = "subapp")]
-    pub(crate) fn dependencies(&self) -> &VizierDependencies {
-        &self.deps
-    }
 
     pub(crate) fn config(&self) -> &AgentConfig {
         &self.config
@@ -265,51 +259,7 @@ impl VizierAgent {
         &self.agent_id
     }
 
-    #[cfg(feature = "subapp")]
-    pub(crate) fn tool_timeout(&self) -> std::time::Duration {
-        *self.config.tools.timeout
-    }
 
-    /// The context of an app function that no turn calls: nobody to ask, no tab, no history,
-    /// and the app it works on. `router` is of the tools the call runs with.
-    #[cfg(feature = "subapp")]
-    pub(crate) async fn app_call_context(
-        &self,
-        session: VizierSession,
-        app: Arc<crate::apps::AppTurnContext>,
-        router: &crate::agents::tools::ToolRouter,
-    ) -> ToolContext {
-        let categories = self
-            .deps
-            .custom_tools
-            .turn_categories(&session.0, router)
-            .await;
-        ToolContext {
-            session,
-            pending_attachments: Arc::new(Mutex::new(vec![])),
-            hooks: None,
-            background_depth: 0,
-            subagent_depth: 0,
-            consultation_chain: vec![],
-            loaded_images: Default::default(),
-            deadline: None,
-            client: None,
-            questions: crate::questions::QuestionsHandle::new(self.deps.questions.clone()),
-            interactive: false,
-            asker: Default::default(),
-            secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
-            dream_sources: vec![],
-            detached: false,
-            parent_detached_id: None,
-            direct_message: None,
-            custom: crate::custom_tools::CustomTurn {
-                tools: Some(self.deps.custom_tools.clone()),
-                categories: Arc::new(categories),
-                ..Default::default()
-            },
-            app: Some(app),
-        }
-    }
 
     /// Publish what the agent can call, for the gateway to check a person's edits and an app's
     /// requirements against without asking a turn.
@@ -334,7 +284,7 @@ impl VizierAgent {
         }
     }
 
-    /// The tools to start work with: a turn, a check, an app's function. `refresh_integrations`
+    /// The tools to start work with: a turn or a check. `refresh_integrations`
     /// follows the event a change publishes, which work can outrun and a cluster can lose, so
     /// this compares the install's revision first. Something turned off never reaches work that
     /// starts after it. Without an answer the work runs on the built-in tools alone; what was
@@ -423,7 +373,6 @@ impl VizierAgent {
                 tools: Some(self.deps.custom_tools.clone()),
                 ..Default::default()
             },
-            app: None,
         };
         let limits = crate::sandbox::SandboxLimits { timeout, tools_enabled: true };
         let input = serde_json::json!({ "state": check.state });
@@ -630,7 +579,6 @@ impl VizierAgent {
         &self,
         categories: &[CategorySummary],
         session: &VizierSession,
-        app: Option<&crate::apps::AppTurnContext>,
     ) -> Vec<Message> {
         init_workspace(self.workspace.clone());
 
@@ -645,7 +593,6 @@ impl VizierAgent {
             sandbox: sandbox_md(categories, &self.config.tools.timeout.to_string()),
             owner: self.owner_block().await,
             identity: self.identity_block().await,
-            app: app.map(app_md),
             documents: self.config.documents.clone(),
             consulting: self.consulting_agent(session).await,
         };
@@ -730,8 +677,6 @@ impl VizierAgent {
             vizier.channel.id = tracing::field::Empty,
             vizier.topic = session.2.as_deref(),
             vizier.http.user = tracing::field::Empty,
-            vizier.app.id = tracing::field::Empty,
-            vizier.app.version = tracing::field::Empty,
             vizier.task.slug = tracing::field::Empty,
             vizier.trigger.slug = tracing::field::Empty,
             vizier.inter_agent.participants = tracing::field::Empty,
@@ -929,12 +874,6 @@ impl VizierAgent {
         // The one snapshot this turn uses, system prompt and every tool call alike (G2).
         let tools = self.current_tools().await;
 
-        // The app of an app conversation this agent drives, resolved once per turn.
-        let app = crate::apps::turn_context(&self.deps, &session).await;
-        if let Some(app) = &app {
-            let span = tracing::Span::current();
-            span.record("vizier.app.version", app.app.current_version);
-        }
         // Whether anybody can answer this turn, decided from the request kind and the
         // conversation before anything is offered. It is
         // built before the client tools because naming them reads the turn's catalogue, and the
@@ -955,7 +894,6 @@ impl VizierAgent {
             asker: crate::agents::asker::Asker::from_request(&req),
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
-            app: app.clone(),
             detached: false,
             // A sub-agent turn a detached script started: a script it detaches records that
             // script as its parent.
@@ -1022,7 +960,6 @@ impl VizierAgent {
             .prepare_system_prompts(
                 &turn_categories(&tools.categories, &tools.router, &ctx),
                 &session,
-                app.as_deref(),
             )
             .await;
 
@@ -1123,8 +1060,6 @@ impl VizierAgent {
             session.clone(),
             crate::agents::steps::entries_for(&progress).len(),
         );
-        // Volatile facts of an app ride next to the request.
-        let app_state = ctx.app.as_deref().map(app_state_md);
         // What this client says it can render goes first in the block: the block is the head
         // of the user message, so that is the first content after the system prompts.
         // Nothing about it is stored — see `VizierRequest`.
@@ -1134,7 +1069,6 @@ impl VizierAgent {
             &skills,
             invoked.as_ref().map(|invoked| &invoked.skill),
             digest.as_deref(),
-            app_state.as_deref(),
             spoken_note,
         );
         // The woken framing rides the context block too: that block is a separate
@@ -2042,7 +1976,6 @@ impl VizierAgent {
             self.prepare_system_prompts(
                 &turn_categories(&tools.categories, &tools.router, ctx),
                 &ctx.session,
-                ctx.app.as_deref(),
             )
             .await,
         );
@@ -2276,7 +2209,6 @@ impl VizierAgent {
             deadline: None,
             dream_sources,
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
-            app: None,
             detached: false,
             parent_detached_id: None,
             custom: crate::custom_tools::CustomTurn {
@@ -2291,7 +2223,6 @@ impl VizierAgent {
             .prepare_system_prompts(
                 &turn_categories(&snapshot.categories, &snapshot.router, &ctx),
                 &ctx.session,
-                None,
             )
             .await;
 
@@ -3015,7 +2946,6 @@ fn record_channel(span: &tracing::Span, channel: &crate::schema::VizierChannelId
         }
         VizierChannelId::App(user, id) => {
             span.record("vizier.http.user", user.as_str());
-            span.record("vizier.app.id", id.as_str());
             span.record("vizier.channel.id", id.as_str());
             "app"
         }
@@ -3423,8 +3353,6 @@ struct PromptParts {
     sandbox: String,
     owner: Option<String>,
     identity: String,
-    /// An app conversation's section; `None` otherwise.
-    app: Option<String>,
     documents: Vec<String>,
     /// A consultation's consulting agent, `(name, id)`; `None` otherwise.
     consulting: Option<(String, String)>,
@@ -3444,7 +3372,6 @@ fn system_prompt_layout(parts: PromptParts, session: &VizierSession) -> Vec<Stri
         sandbox,
         owner,
         identity,
-        app,
         documents,
         consulting,
     } = parts;
@@ -3469,7 +3396,6 @@ fn system_prompt_layout(parts: PromptParts, session: &VizierSession) -> Vec<Stri
     ];
     res.extend(owner);
     res.push(identity);
-    res.extend(app);
     res.extend(documents);
     // Appended last, after the identity block and documents, so the cacheable boot/identity
     // prefix stays byte-identical to an interactive turn's.
@@ -3502,7 +3428,6 @@ mod system_prompt_layout_tests {
             sandbox: "SANDBOX".into(),
             owner: Some("OWNER".into()),
             identity: "IDENTITY".into(),
-            app: Some("APP".into()),
             documents: vec!["DOC".into()],
             consulting: None,
         }
@@ -3516,7 +3441,7 @@ mod system_prompt_layout_tests {
     fn a_main_turn_keeps_its_layout() {
         let got = system_prompt_layout(parts(), &session(VizierChannelId::HTTP("u".into(), "c".into())));
         assert!(got[0].starts_with("# BOOT.md"));
-        assert_eq!(&got[1..], &["SANDBOX", "PERSONA", "OWNER", "IDENTITY", "APP", "DOC"]);
+        assert_eq!(&got[1..], &["SANDBOX", "PERSONA", "OWNER", "IDENTITY", "DOC"]);
     }
 
     #[test]
@@ -3537,9 +3462,9 @@ mod system_prompt_layout_tests {
         p.consulting = Some(("Support".into(), "support".into()));
         let got = system_prompt_layout(p, &session(VizierChannelId::Consultation("support".into())));
         assert!(got[0].starts_with("# BOOT.md"), "its own doctrine, not a worker's");
-        assert_eq!(&got[1..7], &["SANDBOX", "PERSONA", "OWNER", "IDENTITY", "APP", "DOC"]);
-        assert_eq!(got.len(), 8);
-        assert!(got[7].starts_with("# CONSULTATION") && got[7].contains("Support (support)"));
+        assert_eq!(&got[1..6], &["SANDBOX", "PERSONA", "OWNER", "IDENTITY", "DOC"]);
+        assert_eq!(got.len(), 7);
+        assert!(got[6].starts_with("# CONSULTATION") && got[6].contains("Support (support)"));
     }
 
     #[test]

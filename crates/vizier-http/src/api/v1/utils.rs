@@ -23,8 +23,6 @@ pub struct Capabilities {
     /// The API version: `major` is the `N` of `/api/vN`, `minor` rises with every addition.
     /// A client built against `M.m` works with any server reporting `M.n` where `n >= m`.
     pub api_version: crate::ApiVersion,
-    /// Agent apps: the desktop app and its web access only.
-    pub apps: bool,
     /// The capability names this build has, sorted: a Cargo flag with its first `-` made `/`
     /// (`channel/discord`, `addon/docker`, `role/worker`).
     pub features: Vec<String>,
@@ -40,7 +38,7 @@ pub struct Capabilities {
     operation_id = "get_capabilities",
     path = "/utils/capabilities",
     responses(
-        (status = 200, description = "What this host offers and what its build was compiled with. Public: it holds nothing sensitive, and the sign-in page may read it. The WebUI shows app surfaces only when `apps` is true, and hides what needs a capability absent from `features`", body = APIResponse<Capabilities>)
+        (status = 200, description = "What this host offers and what its build was compiled with. Public: it holds nothing sensitive, and the sign-in page may read it. The WebUI hides what needs a capability absent from `features`", body = APIResponse<Capabilities>)
     )
 )]
 pub async fn capabilities(State(state): State<HTTPState>) -> (StatusCode, axum::Json<APIResponse<Capabilities>>) {
@@ -49,7 +47,6 @@ pub async fn capabilities(State(state): State<HTTPState>) -> (StatusCode, axum::
         StatusCode::OK,
         Capabilities {
             api_version: crate::API_VERSION,
-            apps: state.deps.apps.is_some(),
             features: build.features,
             version: build.version,
             flavour: build.flavour,

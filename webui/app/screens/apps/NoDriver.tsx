@@ -48,7 +48,7 @@ export function NoDriver({ app, bell = true }: Props) {
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-10 overflow-y-auto px-32 text-center">
                 <span aria-hidden className="size-8 shrink-0 rounded-full bg-retrying" />
                 <h2 className="m-0 type-heading text-fg">{app.name} has no driver</h2>
-                <p className="m-0 max-w-320 type-small text-muted">{noDriverMessage(app.former_driver, app.manifest)}</p>
+                <p className="m-0 max-w-320 type-small text-muted">{noDriverMessage}</p>
                 <Button variant="primary" onClick={() => setChoosing(true)}>
                     Choose a driver
                 </Button>
@@ -63,7 +63,7 @@ export function NoDriver({ app, bell = true }: Props) {
                     disabledReason="Choose a driver to chat"
                 />
             </div>
-            {choosing && <AppDrivers appId={app.id} appName={app.name} anchor={anchor} onClose={() => setChoosing(false)} />}
+            {choosing && <AppDrivers appId={app.id} anchor={anchor} onClose={() => setChoosing(false)} />}
         </div>
     )
 }

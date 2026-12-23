@@ -625,14 +625,6 @@ impl AgentHost {
             }
         }
         match cmd {
-            AgentCommand::AppFunction { agent_id, call, resp } => {
-                let agent = self.current(&agent_id);
-                let apps = self.deps.clone();
-                // Off the command loop: a function may run as long as a tool may.
-                tokio::spawn(async move {
-                    let _ = resp.send(crate::apps::run_function(&apps, agent, call).await);
-                });
-            }
             AgentCommand::Create {
                 agent_id,
                 config,
@@ -1019,13 +1011,6 @@ impl AgentHost {
             }
         }
 
-        // The apps it drives outlive it: read them, and its name, while they are
-        // still its.
-        let driven = crate::apps::driven_by(&self.deps, agent_id).await;
-        let name = match self.deps.storage.get_agent(agent_id).await {
-            Ok(Some(config)) => config.name,
-            _ => agent_id.to_string(),
-        };
         if let Err(e) = self.deps.storage.delete_agent(agent_id).await {
             // Nothing was deleted (one transaction): bring the agent back up as it was.
             tracing::error!(agent_id, "failed to delete agent: {e}");
@@ -1039,7 +1024,6 @@ impl AgentHost {
             }
             return AgentCommandResult::Error(format!("failed to delete agent: {}", e));
         }
-        crate::apps::driver_lost(&self.deps, driven, agent_id, &name).await;
         self.deps.session_files.delete_blobs(&files).await;
         self.deps.artifacts.delete_agent_files(agent_id).await;
         self.deps.ui_pages.delete_agent_blobs(agent_id).await;

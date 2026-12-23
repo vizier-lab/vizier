@@ -13,8 +13,6 @@
 //! With `VIZIER_DEV_DUMMYPLUG=<url>` (the dummyplug server, e.g. `http://127.0.0.1:9998/v1`) it also points the `dummyplug` provider
 //! there and, once the first person has signed up, gives them an agent `plug` on it with no memory
 //! embedding, so no model is downloaded. `VIZIER_DEV_LIVE_VOICE=1` also switches live voice on for it.
-//! `VIZIER_DEV_APPS=1` turns agent apps on, as the desktop app does, and adds a
-//! second dummyplug agent `scout`, so an app has a driver to switch to.
 
 use vizier_core::{
     config::VizierConfig,
@@ -34,18 +32,17 @@ async fn serve_until_stopped() {
         http.jwt_secret = "dev-serve-secret".into();
     }
     let http = http.clone();
-    let apps = std::env::var("VIZIER_DEV_APPS").is_ok_and(|v| v == "1");
-    let runtime = VizierRuntime::start(RuntimeOptions { config, apps, ..Default::default() }).await.unwrap();
+    let runtime = VizierRuntime::start(RuntimeOptions { config, ..Default::default() }).await.unwrap();
     if let Ok(url) = std::env::var("VIZIER_DEV_DUMMYPLUG") {
-        seed_dummyplug(&runtime, url, apps).await;
+        seed_dummyplug(&runtime, url).await;
     }
     eprintln!("dev server on http://127.0.0.1:{port}");
     vizier_http::serve(&runtime, http).await.unwrap();
 }
 
-/// The `dummyplug` provider at `url`, and an agent `plug` (with apps, `scout` too) for the first
+/// The `dummyplug` provider at `url`, and an agent `plug` for the first
 /// person once there is one.
-async fn seed_dummyplug(runtime: &VizierRuntime, url: String, apps: bool) {
+async fn seed_dummyplug(runtime: &VizierRuntime, url: String) {
     use vizier_core::{
         config::provider::ProviderId,
         schema::{
@@ -65,11 +62,7 @@ async fn seed_dummyplug(runtime: &VizierRuntime, url: String, apps: bool) {
     let storage = deps.storage.clone();
     let transport = runtime.transport().clone();
     tokio::spawn(async move {
-        let agents: &[(&str, &str)] = if apps {
-            &[("plug", "Plug"), ("scout", "Scout")]
-        } else {
-            &[("plug", "Plug")]
-        };
+        let agents = [("plug", "Plug")];
         loop {
             if let Some(owner) = storage.list_users().await.ok().and_then(|users| users.into_iter().next()) {
                 for (id, name) in agents {

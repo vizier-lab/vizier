@@ -12,6 +12,7 @@ import { uiFrameTicket } from '../../../api/endpoints/chat'
 import { onAppData } from '../../../lib/apps/events'
 import { transport } from '../../../api/transport'
 import type { PageTools } from '../../../lib/apps/pageTools'
+import type { TestRun } from '../../../lib/apps/testRun'
 import { SendGate, StateCoalescer, UNRESPONSIVE_MS, parseFrameMessage, themeTokens, toFrame, type Problem } from '../../../lib/uiPage/host'
 import { BEATS_TO_CLEAR, clearMounting, markMounting } from '../../../lib/uiPage/mounting'
 import { useAppearanceKey } from '../../../lib/useDark'
@@ -28,14 +29,14 @@ export type AppHost = {
     ticket: (version: number) => Promise<{ path: string }>
     /** One query of the app's database, under the server's page limits. */
     query: (sql: string, params: unknown[], mode: 'read' | 'write') => Promise<unknown>
-    /** Run a function of the app; a refusal rejects with why, as `code`. */
-    call: (name: string, input: unknown) => Promise<unknown>
     /** Send a message to the app's open conversation, the person having acted at `gestureAt`. */
     send: (topic: string, text: string, files: string[], gestureAt: number) => Promise<unknown>
     upload: (topic: string, name: string, bytes: ArrayBuffer) => Promise<unknown>
     files: (topic: string, op: 'list' | 'keep' | 'share', file: string) => Promise<unknown>
     /** Where the driver's calls to the page's tools meet the frame. */
     tools: PageTools
+    /** Set for a test run's frame: the driver reads and presses the page through it. */
+    test?: TestRun
 }
 
 export type SandboxedPageProps = {
@@ -165,6 +166,7 @@ export function SandboxedPage(props: SandboxedPageProps) {
                     // The ticket was cut before the person moved on, if they did.
                     if (latest.current.app) post('conversation', { id: latest.current.topicId })
                     latest.current.onReady?.()
+                    latest.current.app?.test?.ready()
                     return
                 case 'heartbeat':
                     lastBeat.current = Date.now()
@@ -175,6 +177,7 @@ export function SandboxedPage(props: SandboxedPageProps) {
                     return
                 case 'problem':
                     latest.current.onProblem?.(message.problem)
+                    latest.current.app?.test?.problem(message.problem)
                     return
                 case 'state.set':
                     coalescer.push(message.value)
@@ -212,29 +215,6 @@ export function SandboxedPage(props: SandboxedPageProps) {
                     )
                     return
                 }
-                case 'fn': {
-                    const host = latest.current.app
-                    if (!host) {
-                        post('reply', { id: message.id, ok: false, error: 'not_available' })
-                        return
-                    }
-                    // A version being checked must not run anything: a function may change data.
-                    if (latest.current.mode === 'verify') {
-                        post('reply', { id: message.id, ok: true, value: null })
-                        return
-                    }
-                    host.call(message.name, message.input).then(
-                        (value) => post('reply', { id: message.id, ok: true, value }),
-                        (e: unknown) =>
-                            post('reply', {
-                                id: message.id,
-                                ok: false,
-                                error: e instanceof Error ? e.message : String(e),
-                                status: (e as { code?: string })?.code,
-                            })
-                    )
-                    return
-                }
                 case 'toolsReady':
                     if (latest.current.mode !== 'verify') latest.current.app?.tools.ready(message.names)
                     return
@@ -243,6 +223,9 @@ export function SandboxedPage(props: SandboxedPageProps) {
                         message.id,
                         message.ok ? { ok: true, value: message.value } : { ok: false, error: message.error }
                     )
+                    return
+                case 'driveResult':
+                    latest.current.app?.test?.result(message.id, message)
                     return
                 case 'chat':
                 case 'upload':
@@ -276,7 +259,8 @@ export function SandboxedPage(props: SandboxedPageProps) {
                         // The person's own press or key, as for a message from a page in a reply.
                         const now = Date.now()
                         const focused = document.activeElement === frameRef.current
-                        const refused = gate.current.check(now, focused)
+                        // A test run only records, and its presses are not the person's.
+                        const refused = host.test ? null : gate.current.check(now, focused)
                         if (refused || !message.text) {
                             const status = refused === 'no_interaction' ? 'no_gesture' : (refused ?? 'empty')
                             post('reply', { id: message.id, ok: false, error: status, status })
@@ -307,6 +291,10 @@ export function SandboxedPage(props: SandboxedPageProps) {
             latest.current.mode === 'verify'
                 ? undefined
                 : latest.current.app?.tools.attach((call) => post('tool.call', call))
+        const detachDrive = latest.current.app?.test?.attach(
+            (body) => post('drive', body),
+            () => frameRef.current
+        )
         // Silence after the page said it runs is a hang: its main thread is stuck. Only
         // while it is on screen in a visible tab (or being checked): a browser throttles the
         // timers of a frame out of view, which would read as a hang.
@@ -324,6 +312,7 @@ export function SandboxedPage(props: SandboxedPageProps) {
         return () => {
             window.removeEventListener('message', onMessage)
             detachTools?.()
+            detachDrive?.()
             clearInterval(watchdog)
             coalescer.dispose()
         }

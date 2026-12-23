@@ -7,6 +7,7 @@
 //! split on its `### ` headings, and are offered exactly where `ui_render` is. A name that is not
 //! there is data in the result (`unknown`, `did_you_mean`), never an error.
 
+use crate::ui_pages::{ELEMENTS, EXAMPLES};
 use std::sync::LazyLock;
 
 use schemars::JsonSchema;
@@ -18,8 +19,6 @@ use crate::{
     sandbox::docs::did_you_mean,
 };
 
-const ELEMENTS: &str = include_str!("../../../assets/ui-kit/ELEMENTS.md");
-const EXAMPLES: &str = include_str!("../../../assets/ui-kit/EXAMPLES.md");
 
 /// `(name, section)` for every `### \`<name>\`` or `### \`<vz-x>\`` heading, in file order.
 fn sections(markdown: &str) -> Vec<(String, String)> {
@@ -172,7 +171,7 @@ impl VizierTool for UiDescribeElements {
     }
 
     fn available(&self, ctx: &ToolContext) -> bool {
-        ui_pages::kit_offered(ctx)
+        ui_pages::offered(ctx)
     }
 
     fn description(&self) -> String {
@@ -202,7 +201,7 @@ impl VizierTool for UiExamples {
     }
 
     fn available(&self, ctx: &ToolContext) -> bool {
-        ui_pages::kit_offered(ctx)
+        ui_pages::offered(ctx)
     }
 
     fn description(&self) -> String {

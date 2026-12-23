@@ -77,9 +77,6 @@ pub struct VizierDependencies {
     pub ui_pages: crate::ui_pages::UiPages,
     /// Agent IDs an import is creating right now on this install.
     pub agent_imports: crate::agent_file::Imports,
-    /// Agent apps, only when the host turned them on (the desktop app).
-    #[cfg(feature = "subapp")]
-    pub apps: Option<crate::apps::Apps>,
     /// Every background delivery source (detached scripts, subagent workers), claimed together
     /// at the three delivery sites.
     pub deliveries: crate::agents::delivery::Deliveries,
@@ -423,8 +420,6 @@ impl VizierDependencies {
             custom_tools,
             ui_pages,
             agent_imports: Default::default(),
-            #[cfg(feature = "subapp")]
-            apps: None,
             config: Arc::new(config.clone()),
             learning: crate::learning::run::NodeLearning::new(&config.reflection),
             cleanup_source: crate::cleanup::CleanupSource::default(),
@@ -482,22 +477,6 @@ impl VizierDependencies {
         Ok(deps)
     }
 
-    /// Turn agent apps on: build the service and finish
-    /// what the last process left. Called once at startup, only by an apps-enabled host.
-    #[cfg(feature = "subapp")]
-    pub async fn enable_apps(&mut self) -> Result<()> {
-        let apps = crate::apps::Apps::new(
-            self.storage.clone(),
-            self.blobs.clone(),
-            self.transport.clone(),
-            std::path::PathBuf::from(&self.config.workspace),
-        );
-        if let Err(e) = apps.recover().await {
-            tracing::warn!("could not tidy up apps from the last run: {e:#}");
-        }
-        self.apps = Some(apps);
-        Ok(())
-    }
 
     /// the addons redesign: shell, fetch and http_client were per-agent switches; they are addons now. Give
     /// every agent that had one the matching addon once, carrying its shell directory and

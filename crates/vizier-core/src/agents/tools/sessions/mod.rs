@@ -28,15 +28,14 @@ use crate::schema::{
     AgentId, VizierChannelId, VizierRequest, VizierRequestContent, VizierResponseContent,
     VizierSession,
 };
-use crate::storage::{app::AppStorage, session::SessionStorage, user::UserStorage, VizierStorage};
+use crate::storage::{session::SessionStorage, user::UserStorage, VizierStorage};
 use crate::transport::VizierTransport;
 
 /// The name the caller's own conversation goes by.
 const CURRENT: &str = "current";
 
 /// Whether a conversation on this channel may be woken: a WebUI conversation,
-/// a Discord channel or a Telegram chat, or an app's conversation (spec 072,
-/// only by the app's driver: [`app_refusal`]).
+/// a Discord channel or a Telegram chat.
 ///
 /// Everything the system's own machinery owns — a scheduled run's, a subagent worker's, a
 /// consultation's, a dream cycle's — is not. A foreign turn in one of those breaks the
@@ -48,13 +47,12 @@ pub fn is_wakeable(channel: &VizierChannelId) -> bool {
             | VizierChannelId::TelegramChannel(_)
             | VizierChannelId::WhatsApp(_)
             | VizierChannelId::HTTP(..)
-            | VizierChannelId::App(..)
     )
 }
 
 /// Whether a channel has conversations of its own inside it, which a reference names by topic.
 fn has_topics(channel: &VizierChannelId) -> bool {
-    matches!(channel, VizierChannelId::HTTP(..) | VizierChannelId::App(..))
+    matches!(channel, VizierChannelId::HTTP(..))
 }
 
 /// The channel a reference names, if it names one that may be woken.
@@ -86,13 +84,6 @@ fn wakeable_channel(slug: &str) -> Result<VizierChannelId, access::Refusal> {
         .filter(|(user, channel)| !user.is_empty() && !channel.is_empty())
     {
         VizierChannelId::HTTP(user.to_string(), channel.to_string())
-    } else if let Some((user, id)) = slug
-        .strip_prefix(crate::schema::APP_CHANNEL_PREFIX)
-        // The app id holds no `__`, so the split is at the last one.
-        .and_then(|rest| rest.rsplit_once("__"))
-        .filter(|(user, id)| !user.is_empty() && id.starts_with(crate::schema::APP_ID_PREFIX))
-    {
-        VizierChannelId::App(user.to_string(), id.to_string())
     } else {
         return Err(match machinery_kind(slug) {
             Some(what) => access::Refusal::NotWakeable(what.to_string()),
@@ -123,6 +114,8 @@ fn machinery_kind(slug: &str) -> Option<&'static str> {
         Some("a delegation's conversation")
     } else if slug.starts_with("workspace__") {
         Some("a Workspace's conversation, which no longer exists")
+    } else if slug.starts_with("app__") {
+        Some("an app's conversation from before apps moved to the person's computer")
     } else if slug.starts_with("project__") {
         Some("a project chat, which no longer exists")
     } else {
@@ -134,41 +127,9 @@ fn machinery_kind(slug: &str) -> Option<&'static str> {
 /// need one, and the ones that do not never have one.
 fn topic_for(channel: &VizierChannelId, topic_id: Option<String>) -> Option<String> {
     match channel {
-        VizierChannelId::HTTP(..) | VizierChannelId::App(..) => topic_id,
+        VizierChannelId::HTTP(..) => topic_id,
         _ => None,
     }
-}
-
-/// Why `agent` may not wake this app conversation: only the app's current driver may, and only
-/// in a conversation of the app's owner.
-async fn app_refusal(
-    storage: &VizierStorage,
-    apps: bool,
-    agent: &str,
-    channel: &VizierChannelId,
-) -> crate::Result<Option<access::Refusal>> {
-    let VizierChannelId::App(username, app_id) = channel else {
-        return Ok(None);
-    };
-    let refuse = |why: &str| Some(access::Refusal::NotWakeable(why.to_string()));
-    if !apps {
-        return Ok(refuse("an app's conversation, and there are no apps here"));
-    }
-    let app = storage
-        .get_app(app_id)
-        .await
-        .map_err(|e| VizierError(format!("could not read the app: {e}")))?;
-    let Some(app) = app.filter(|app| app.driver_agent_id.as_deref() == Some(agent)) else {
-        return Ok(refuse("an app's conversation, which only the app's driver may wake"));
-    };
-    let owner = storage
-        .get_user(username)
-        .await
-        .map_err(|e| VizierError(format!("could not read the app's owner: {e}")))?;
-    Ok(match owner {
-        Some(owner) if owner.user_id == app.owner_user_id => None,
-        _ => refuse("an app's conversation of somebody else"),
-    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -178,8 +139,6 @@ async fn app_refusal(
 pub struct ListSessions {
     pub storage: Arc<VizierStorage>,
     pub agent_id: AgentId,
-    /// Whether this host offers apps; without them none of their conversations show.
-    pub apps: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
@@ -247,16 +206,6 @@ impl VizierTool for ListSessions {
             .await
             .map_err(|e| VizierError(format!("could not list the conversations: {e}")))?;
 
-        // The apps this agent drives: their conversations are listed under the app's name.
-        let mut driven: std::collections::HashMap<String, String> = Default::default();
-        if self.apps {
-            let apps = self
-                .storage
-                .list_apps_for_driver(&self.agent_id)
-                .await
-                .map_err(|e| VizierError(format!("could not list the apps: {e}")))?;
-            driven.extend(apps.into_iter().map(|app| (app.id, app.name)));
-        }
         let wanted_channel = args.channel.as_deref().map(str::trim);
         let wanted_query = args
             .query
@@ -271,13 +220,6 @@ impl VizierTool for ListSessions {
             // FR-015) and this person's own.
             .filter(|row| is_wakeable(&row.channel))
             .filter(|row| access::belongs_to_person(&row.channel, &who.principal.username))
-            .filter(|row| row.channel.app_id().is_none_or(|id| driven.contains_key(id)))
-            .map(|mut row| {
-                if let Some(name) = row.channel.app_id().and_then(|id| driven.get(id)) {
-                    row.title = format!("{name} · {}", row.title);
-                }
-                row
-            })
             .filter(|row| match wanted_channel {
                 Some(slug) => row.channel.to_slug() == slug,
                 None => true,
@@ -306,8 +248,6 @@ pub struct WakeSession {
     pub storage: Arc<VizierStorage>,
     pub agent_id: AgentId,
     pub transport: VizierTransport,
-    /// Whether this host offers apps; without them none of their conversations wake.
-    pub apps: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
@@ -380,11 +320,6 @@ impl VizierTool for WakeSession {
         if !access::belongs_to_person(&session.1, &who.principal.username) {
             let owner = session.1.web_user().unwrap_or_default().to_string();
             return Ok(access::Refusal::OtherPerson(owner).to_json());
-        }
-        if let Some(refusal) =
-            app_refusal(&self.storage, self.apps, &self.agent_id, &session.1).await?
-        {
-            return Ok(refusal.to_json());
         }
 
         // The hop limit: the same constant the background work uses, and the only

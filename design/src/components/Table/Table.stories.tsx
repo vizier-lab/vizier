@@ -134,3 +134,13 @@ export const Sortable: Story = {
     );
   },
 };
+
+/** On a page an agent made: no box, rows that fill on hover. */
+export const Plain: Story = {
+  render: () => (
+    <Table label="Habits" plain columns={[{ label: "Habit" }, { label: "Streak", align: "end" }]}>
+      <TableRow cells={["Read 20 pages", "12"]} endAligned={[1]} />
+      <TableRow cells={["Walk", "5"]} endAligned={[1]} />
+    </Table>
+  ),
+};

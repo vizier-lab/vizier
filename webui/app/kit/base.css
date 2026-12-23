@@ -120,8 +120,7 @@
 :where(:not(pre) > code, kbd) {
     padding: 1px var(--vz-space-4);
     border-radius: var(--vz-radius-xs);
-    background: var(--vz-surface);
-    border: 1px solid var(--vz-border);
+    background: var(--vz-raised);
 }
 :where(pre) {
     padding: var(--vz-space-12);
@@ -135,6 +134,7 @@
 }
 :where(img, video) {
     height: auto;
+    border-radius: var(--vz-radius-lg);
 }
 
 /* Controls ----------------------------------------------------------------------------------- */
@@ -148,11 +148,11 @@
     align-items: center;
     justify-content: center;
     gap: var(--vz-space-6);
-    min-height: 32px;
-    padding: 0 var(--vz-space-12);
+    min-height: 34px;
+    padding: 0 var(--vz-space-14);
     border: 1px solid var(--vz-border-strong);
     border-radius: var(--vz-radius-md);
-    background: var(--vz-surface);
+    background: transparent;
     color: var(--vz-text);
     font-size: 13px;
     font-weight: 500;
@@ -161,6 +161,7 @@
 }
 :where(button, input[type='button'], input[type='submit'], input[type='reset']):hover {
     border-color: var(--vz-border-hover);
+    background: var(--vz-raised);
 }
 :where(button, input[type='button'], input[type='submit'], input[type='reset']):active {
     background: var(--vz-pressed);
@@ -169,6 +170,7 @@
     border-color: var(--vz-ink);
     background: var(--vz-ink);
     color: var(--vz-ground);
+    font-weight: 600;
 }
 :where(button[type='submit'], input[type='submit'], button.primary):hover {
     background: var(--vz-ink-hover);
@@ -178,8 +180,8 @@
     cursor: not-allowed;
 }
 :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset']), select, textarea) {
-    min-height: 32px;
-    padding: var(--vz-space-6) var(--vz-space-10);
+    min-height: 40px;
+    padding: var(--vz-space-8) var(--vz-space-12);
     border: 1px solid var(--vz-border-strong);
     border-radius: var(--vz-radius-md);
     background: var(--vz-ground);
@@ -278,6 +280,42 @@
     background: var(--vz-panel);
 }
 }
+}
+
+/* The elements themselves, as the page places them. */
+:where(vz-card, vz-table, vz-chart, vz-tabs, vz-progress) {
+    display: block;
+}
+:where(vz-stat) {
+    display: inline-block;
+    vertical-align: top;
+    margin-right: var(--vz-space-48);
+}
+:where(.vz-grid, .vz-row, .vz-stack) > :where(vz-stat) {
+    margin-right: 0;
+}
+:where(vz-card + vz-card) {
+    margin-top: var(--vz-space-8);
+    padding-top: var(--vz-space-20);
+    border-top: 1px solid var(--vz-border);
+}
+
+/* Cards side by side are parted by hairlines: each draws one above and one to its left, halfway
+ * into the gap, and the container clips the ones on its outer edges. */
+:where(.vz-grid, .vz-row):has(> vz-card) {
+    align-items: stretch;
+    gap: var(--vz-space-32) var(--vz-space-48);
+    overflow: clip;
+    overflow-clip-margin: var(--vz-space-6);
+}
+:where(.vz-grid, .vz-row) > :where(vz-card) {
+    margin: calc(-1 * var(--vz-space-16)) 0 0 calc(-1 * var(--vz-space-24));
+    padding: var(--vz-space-16) 0 0 var(--vz-space-24);
+    border-top: 1px solid var(--vz-border);
+    border-left: 1px solid var(--vz-border);
+}
+:where(.vz-row) > :where(vz-card) {
+    flex: 1 1 12rem;
 }
 
 /* Elements that have not upgraded yet take no space and do not flash. */

@@ -66,6 +66,10 @@ tokio-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std"] }
 rustls-platform-verifier = "0.7"
 sha2 = "0.10"
+# Each app keeps its data in a SQLite database of its own.
+rusqlite = { version = "0.40", features = ["bundled", "hooks", "limits"] }
+schemars = "1.2.1"
+mime_guess = "2.0.5"
 futures-util = "0.3"
 async-trait = "0.1"
 # Pure-Rust Secret Service on Linux (zbus), so no libdbus is needed to build.

@@ -14,13 +14,14 @@ import {
     type AppUpdate,
     type NewApp,
 } from '../api/endpoints/apps'
-import { emitAppData, type AppEvent } from '../lib/apps/events'
+import { transport } from '../api/transport'
+import { emitAppData } from '../lib/apps/events'
 
-/** How often the rail's list is read again while the tab is visible. */
-const REFRESH_MS = 15_000
+/** A page drawn in a conversation: enough to read its source when the app is named. */
+export type PageRef = { agent_id: string; channel_id: string; topic_id: string; page_id: string; version: number }
 
 /** What a new app is named from: nothing, or a page drawn in a chat, with its title. */
-export type Naming = { title: string; page?: Omit<AppFromPage, 'name' | 'icon'> }
+export type Naming = { title: string; page?: PageRef }
 
 type AppsStore = {
     /** The person's apps, oldest first. Kept on a failed read rather than blanked. */
@@ -29,9 +30,6 @@ type AppsStore = {
     details: Record<string, AppDetail>
     /** Apps that could not be read, with why: not found, or another person's. */
     missing: Record<string, string>
-    /** Each app page's state as last saved from a tab, by app id (`vizier.state`). */
-    pageStates: Record<string, { state: unknown; seq: number }>
-    onPageState: (appId: string, state: unknown, seq: number) => void
     /** The new app being named, while its dialog is open. */
     naming: Naming | null
     name: (naming: Naming | null) => void
@@ -44,9 +42,9 @@ type AppsStore = {
     setDriver: (appId: string, agentId: string | null) => Promise<AppDetail>
     /** Delete the app for good. The caller leaves its page. */
     remove: (appId: string) => Promise<void>
-    /** Something the server pushed about an app. */
-    onEvent: (event: AppEvent) => void
-    /** Polls while the tab is visible; returns a stop function. */
+    /** An app was removed, here or in another view of it. */
+    gone: (appId: string) => void
+    /** Reads the apps and follows their changes; returns a stop function. */
     start: () => () => void
 }
 
@@ -81,16 +79,10 @@ export const useApps = create<AppsStore>()((set, get) => {
         })
         return detail
     }
-    const patch = (appId: string, change: Partial<AppSummary>) =>
-        set((cur) => ({
-            apps: cur.apps.map((a) => (a.id === appId ? { ...a, ...change } : a)),
-            details: cur.details[appId] ? { ...cur.details, [appId]: { ...cur.details[appId], ...change } } : cur.details,
-        }))
     const forget = (appId: string) =>
         set((cur) => {
             const { [appId]: _gone, ...details } = cur.details
-            const { [appId]: _state, ...pageStates } = cur.pageStates
-            return { apps: cur.apps.filter((a) => a.id !== appId), details, pageStates }
+            return { apps: cur.apps.filter((a) => a.id !== appId), details }
         })
 
     return {
@@ -98,16 +90,8 @@ export const useApps = create<AppsStore>()((set, get) => {
         loaded: false,
         details: {},
         missing: {},
-        pageStates: {},
         naming: null,
         name: (naming) => set({ naming }),
-
-        onPageState: (appId, state, seq) =>
-            set((cur) => {
-                const held = cur.pageStates[appId]
-                if (held && held.seq >= seq) return cur
-                return { pageStates: { ...cur.pageStates, [appId]: { state, seq } } }
-            }),
 
         refresh: async () => {
             try {
@@ -143,38 +127,30 @@ export const useApps = create<AppsStore>()((set, get) => {
             }
         },
 
-        onEvent: (event) => {
-            switch (event.type) {
-                case 'data':
-                    emitAppData(event.appId, event.tables)
-                    return
-                case 'badge':
-                    patch(event.appId, { badge: event.badge })
-                    return
-                case 'lock':
-                    patch(event.appId, { locked: event.locked })
-                    return
-                // A new version can rename the app, and a new driver changes what it can do.
-                case 'version':
-                case 'driver':
-                case 'changed':
-                    void get().load(event.appId)
-                    return
-                case 'removed':
-                    // This tab's own removal is handled where it was asked for.
-                    if (removing.has(event.appId)) return
-                    forget(event.appId)
-                    set((cur) => ({ missing: { ...cur.missing, [event.appId]: 'removed' } }))
-                    return
-            }
+        gone: (appId) => {
+            // This tab's own removal is handled where it was asked for.
+            if (removing.has(appId)) return
+            forget(appId)
+            set((cur) => ({ missing: { ...cur.missing, [appId]: 'removed' } }))
         },
 
         start: () => {
             void get().refresh()
-            const timer = window.setInterval(() => {
-                if (!document.hidden) void get().refresh()
-            }, REFRESH_MS)
-            return () => window.clearInterval(timer)
+            let stopped = false
+            let unlisten: (() => void) | undefined
+            void transport.desktop
+                ?.onAppsChanged(({ app_id: appId, what }) => {
+                    if (what === 'removed') return get().gone(appId)
+                    if (what === 'data') return emitAppData(appId, [])
+                    if (what === 'state') return
+                    if (get().details[appId]) void get().load(appId)
+                    void get().refresh()
+                })
+                .then((un) => (stopped ? un() : (unlisten = un)))
+            return () => {
+                stopped = true
+                unlisten?.()
+            }
         },
     }
 })

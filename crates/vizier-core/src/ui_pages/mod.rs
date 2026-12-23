@@ -5,6 +5,10 @@
 //! store under `ui-pages/{agent}/{page}/{sha256}.html` and its metadata through [`UiPageStorage`], and
 //! (in `verify`) checks a new version in an open tab when there is one.
 
+/// The elements a page is drawn with, and worked examples of them.
+pub const ELEMENTS: &str = include_str!("../../assets/ui-kit/ELEMENTS.md");
+pub const EXAMPLES: &str = include_str!("../../assets/ui-kit/EXAMPLES.md");
+
 pub mod edits;
 pub mod frame_source;
 pub mod limits;

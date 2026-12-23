@@ -1,7 +1,11 @@
 import { CallChip } from '@vizier/design'
 import type { ReactNode } from 'react'
 import type { ClientCallView, Turn } from '../../api/frames'
+import { PAGE_TOOL_CATEGORY } from '../../lib/apps/pageTools'
 import { findClientTool, visibleClientCalls, type ClientCallContext } from '../../lib/clientTools'
+
+/** An app's tools are registered only while the app is open, and the trail already lists their calls. */
+const TRAIL_ONLY = new Set(['app', PAGE_TOOL_CATEGORY])
 
 /** A call this WebUI has no renderer for (another client's, or an extension that is gone). */
 export function ClientCallChip({ call }: { call: ClientCallView }) {
@@ -18,6 +22,7 @@ export function renderClientCalls(
     // A tool this client provides but draws nothing for (a lookup like ui_components) leaves no
     // trace in the reply; only a call this client has no registration for gets a chip.
     const calls = visibleClientCalls(turn.clientCalls, running).filter((call) => {
+        if (TRAIL_ONLY.has(call.category)) return false
         const registration = findClientTool(call.category, call.tool)
         return !registration || (registration.render && registration.placement !== 'trail')
     })
