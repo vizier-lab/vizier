@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { motion } from 'motion/react'
 import { Presence } from '@vizier/design'
 import type { ChatMessage, SessionFileRecord, Turn } from '../../api/frames'
-import type { TopicState } from '../../lib/frames'
+import { canSendNow, type TopicState } from '../../lib/frames'
 import {
     isBackgroundReport,
     isDetachedDelivery,
@@ -84,6 +84,8 @@ type Props = {
     loadingOlder: boolean
     onLoadOlder: () => void
     onReact: (uid: string, emoji: string, action: 'added' | 'removed') => void
+    /** Send a queued message into the turn in progress, by the time it was sent at. */
+    onSendNow?: (sentAt: string | undefined) => void
     /** The notice under the last reply when the turn ended in an error. */
     error?: ReactNode
     /** Client tool calls a turn made, drawn inside its reply. */
@@ -152,7 +154,7 @@ function inParts(turn: Turn) {
 const sentByPage = (content: object) =>
     'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
 
-export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: target, onJumped }: Props) {
+export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: target, onJumped }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     // The apps' names, for the mark on a message an app's page sent.
@@ -601,7 +603,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 key={`q-${q.id}`}
                 data-prompt-uid={waitingUid(q.id)}
                 className="scroll-mt-24"
-                queued={{ agentName: agent.name, mode: q.queue ? 'queue' : 'steer' }}
+                queued={{ mode: q.queue ? 'queue' : 'steer', failed: q.nowFailed, onSendNow: onSendNow && canSendNow(q) ? () => onSendNow(q.sentAt) : undefined }}
                 seed={me?.username}
                 attachments={q.attachments?.length ? <ReplyMedia attachments={q.attachments} /> : undefined}
             >

@@ -88,6 +88,42 @@ impl std::fmt::Debug for SteerInbox {
     }
 }
 
+/// Moves the queued message the client named `client_timestamp` into the running turn, as if it
+/// had been sent without `queue`. False when it is not waiting any more, or can only run as a turn
+/// of its own (a skill invocation).
+///
+/// It also goes ahead of the messages still queued, so it is next even if the turn ends before
+/// another round boundary; handovers and messages already steering keep their place.
+pub fn send_now(queue: &SessionQueue, client_timestamp: &str, session: &VizierSession) -> bool {
+    let mut queue = lock(queue);
+    let Some(at) = queue.iter().position(|item| {
+        item.mode == Mode::Queue
+            && item.request.queue
+            && item.request.client_timestamp.as_deref() == Some(client_timestamp)
+    }) else {
+        return false;
+    };
+    let item = &mut queue[at];
+    item.request.queue = false;
+    item.mode = mode(&item.request, session);
+    if item.mode == Mode::Queue {
+        item.request.queue = true;
+        return false;
+    }
+    let Some(item) = queue.remove(at) else {
+        return false;
+    };
+    let front = queue
+        .iter()
+        .position(|other| {
+            other.mode == Mode::Queue
+                && !matches!(other.request.content, VizierRequestContent::Command(_))
+        })
+        .unwrap_or(queue.len());
+    queue.insert(front, item);
+    true
+}
+
 /// Whether a request sent while its session is busy steers the running turn.
 /// Only a person's typed message in a conversation with people on it steers; the person can opt
 /// out with `queue`, and commands, skill invocations, voice messages, client events, answers,
@@ -256,6 +292,37 @@ mod tests {
         let left: Vec<_> = lock(&inbox.0).drain(..).collect();
         assert_eq!(texts(&left), ["q1", "q2"]);
         assert!(inbox.take().is_empty());
+    }
+
+    #[test]
+    fn send_now_moves_one_queued_message_into_the_turn() {
+        let named = |text: &str, name: &str| {
+            let mut item = queued(text, Mode::Queue);
+            item.request.queue = true;
+            item.request.client_timestamp = Some(name.into());
+            item
+        };
+        let mut handover = queued("", Mode::Queue);
+        handover.request.content = VizierRequestContent::Command("checkpoint".into());
+        let queue: SessionQueue = Arc::new(Mutex::new(VecDeque::from([
+            handover,
+            queued("s1", Mode::Steer),
+            named("q1", "t1"),
+            named("q2", "t2"),
+            named("/release-notes v2", "t3"),
+        ])));
+
+        assert!(send_now(&queue, "t2", &web()));
+        assert!(!send_now(&queue, "t2", &web()), "it is steering already");
+        assert!(!send_now(&queue, "gone", &web()));
+        assert!(!send_now(&queue, "t3", &web()), "a skill starts its own turn");
+        assert_eq!(
+            texts(lock(&queue).make_contiguous())[1..],
+            ["s1", "q2", "q1", "/release-notes v2"],
+            "behind the handover, ahead of what is still queued"
+        );
+        assert!(lock(&queue)[4].request.queue, "a refused one is left as it was");
+        assert_eq!(texts(&SteerInbox(queue).take()), ["s1", "q2"]);
     }
 
     #[test]

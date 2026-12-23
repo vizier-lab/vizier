@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatMessage, Frame, WebSocketResponse } from '../api/frames'
-import { emptyTopic, reduce, sentToQueue, storedText, type Action, type TopicState } from './frames'
+import { canSendNow, emptyTopic, reduce, sentToQueue, storedText, type Action, type TopicState } from './frames'
 import { groupHistory, openTurn, turnEvents } from './trail'
 
 const session = { agent_id: 'plug', channel: 'webui', topic: 't' }
@@ -47,7 +47,7 @@ describe('turn state machine', () => {
             ['flagged', true],
             ['/queue later please', true],
         ])
-        s = run(s, { type: 'sent', request: { chat: 'later please' }, timestamp: '2030-01-01T00:00:00Z' })
+        s = run(s, { type: 'sent', request: { content: { chat: 'later please' }, timestamp: '2030-01-01T00:00:00Z' } })
         expect(s.queued.map((q) => q.text)).toEqual(['steer me', 'flagged'])
     })
 
@@ -70,7 +70,58 @@ describe('turn state machine', () => {
         // Nothing here sends it: the turn ending is not a trigger, and `nextQueued` is gone.
         s = run(s, response({ message: { content: 'ok' } }, { history_uid: 'a' }))
         expect(s.queued.map((q) => q.text)).toEqual(['second'])
-        s = run(s, { type: 'sent', request: { chat: 'second' }, timestamp: '2026-10-23T10:00:05Z' })
+        s = run(s, { type: 'sent', request: { content: { chat: 'second' }, timestamp: '2026-10-23T10:00:05Z' } })
+        expect(s.queued).toEqual([])
+    })
+
+    // Two sent within moments: the second steers the turn while the first still waits for its own.
+    it('clears the message that was stored, not the one sent beside it', () => {
+        const busy = run(start(), { type: 'send', id: '1', text: 'first' }, response('thinking_start'))
+        const both = run(
+            busy,
+            { type: 'send', id: '2', text: 'later', queue: true, now: '2026-10-23T10:00:05Z' },
+            { type: 'send', id: '3', text: 'now', now: '2026-10-23T10:00:06Z' }
+        )
+        const stored = { Request: { timestamp: '2026-10-23T10:00:06Z', user: 'me', content: { chat: 'now' } } }
+        const told = run(both, { type: 'sent', request: { content: { chat: 'now' }, timestamp: '2026-10-23T10:00:06Z' } })
+        expect(told.queued.map((q) => q.text)).toEqual(['later'])
+        const read = run(both, { type: 'history', entries: [entry('r-now', stored)] })
+        expect(read.queued.map((q) => q.text)).toEqual(['later'])
+    })
+
+    // The same words twice: the time each was sent at tells them apart.
+    it('clears the one the stored request names', () => {
+        let s = run(start(), { type: 'send', id: '1', text: 'first' }, response('thinking_start'))
+        s = run(s, { type: 'send', id: '2', text: 'yes', now: 't2' }, { type: 'send', id: '3', text: 'yes', now: 't3' })
+        s = run(s, { type: 'sent', request: { content: { chat: 'yes' }, client_timestamp: 't3' } })
+        expect(s.queued.map((q) => q.id)).toEqual(['2'])
+    })
+
+    it('sends a queued message now, and leaves it queued when that did not work', () => {
+        let s = run(start(), { type: 'send', id: '1', text: 'first' }, response('thinking_start'))
+        s = run(s, { type: 'send', id: '2', text: 'later', queue: true, now: 't2' }, { type: 'send', id: '3', text: 'now', queue: true, now: 't3' })
+        const flags = () => s.queued.map((q) => [q.text, !!q.queue, !!q.nowFailed])
+        s = run(s, { type: 'send_now', sentAt: 't3' })
+        expect(flags()).toEqual([['later', true, false], ['now', false, false]])
+        // The server's refusal names the message: it goes back to waiting, not out of the thread.
+        s = run(s, frame({ kind: 'client', frame: { client_error: { code: 'send_now_failed', message: 'no', request_timestamp: 't3' } } }))
+        expect(flags()).toEqual([['later', true, false], ['now', true, true]])
+    })
+
+    it('offers to send now only what can join a turn', () => {
+        const q = (text: string, extra = {}) => canSendNow({ id: '1', text, queue: true, sentAt: 't', ...extra })
+        expect(q('check the logs')).toBe(true)
+        expect(q('/queue check the logs')).toBe(true)
+        expect(q('/release-notes v2')).toBe(false)
+        expect(q('/queue /release-notes v2')).toBe(false)
+        expect(q('steering already', { queue: false })).toBe(false)
+    })
+
+    // A click in a page is stored as an event, not as the words drawn for it.
+    it('clears a waiting message stored in another form by its time', () => {
+        let s = run(start(), { type: 'send', id: '1', text: 'first' }, response('thinking_start'))
+        s = run(s, { type: 'send', id: '2', text: 'Approve', now: '2026-10-23T10:00:05Z' })
+        s = run(s, { type: 'sent', request: { content: { client_event: { text: 'Approve' } } as never, timestamp: '2026-10-23T10:00:05Z' } })
         expect(s.queued).toEqual([])
     })
 

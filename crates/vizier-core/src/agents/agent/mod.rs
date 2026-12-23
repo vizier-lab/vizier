@@ -990,14 +990,15 @@ impl VizierAgent {
             None => {
                 let mut saved = req.clone();
                 saved.attachments = shown_attachments;
-                if matches!(
-                    saved.content,
-                    VizierRequestContent::AudioChat(..) | VizierRequestContent::DetachedDelivery(_)
-                ) {
-                    // The voice message and its transcript are ready now; whoever watches the
-                    // session shouldn't wait for the turn to end to see them. A delivery that
-                    // woke the agent has no page that sent it, so it is pushed too,
-                    // or its card would appear only on a reload.
+                if matches!(saved.content, VizierRequestContent::SilentRead(_)) {
+                    // Not pushed: a page takes a request for a turn at work, and this one may
+                    // end without a reply to say it is over.
+                    self.save_history_or_log(&session, SessionHistoryContent::Request(saved))
+                        .await
+                } else {
+                    // Pushed as it is saved: a page draws a queued message as waiting until it
+                    // is told the message was stored, and a delivery or another tab's message
+                    // has nothing else to show it before the turn ends.
                     crate::agents::steps::record_step(
                         &self.storage,
                         &self.transport,
@@ -1005,9 +1006,6 @@ impl VizierAgent {
                         SessionHistoryContent::Request(saved),
                     )
                     .await
-                } else {
-                    self.save_history_or_log(&session, SessionHistoryContent::Request(saved))
-                        .await
                 }
             }
         };

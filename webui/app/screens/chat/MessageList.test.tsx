@@ -30,6 +30,35 @@ const draw = (entries: ChatMessage[]) => {
     )
 }
 
+describe('a message waiting for the agent', () => {
+    const waiting = (text: string, queue: boolean) =>
+        renderToString(
+            <MessageList
+                state={{ ...emptyTopic(session), phase: 'working', queued: [{ id: '1', text, queue, sentAt: 't1' }] }}
+                agent={{ id: 'oz', name: 'Oz' }}
+                hasOlder={false}
+                loadingOlder={false}
+                onLoadOlder={() => {}}
+                onReact={() => {}}
+                onSendNow={() => {}}
+            />
+        )
+
+    it('can be sent now while it is queued behind the turn', () => {
+        expect(waiting('later', true)).toContain('Send now')
+        expect(waiting('later', true)).not.toContain('Waiting for the agent')
+    })
+
+    it('says it is waiting once the turn will read it', () => {
+        expect(waiting('soon', false)).toContain('Waiting for the agent')
+        expect(waiting('soon', false)).not.toContain('Send now')
+    })
+
+    it('has nothing to press when it is a skill', () => {
+        expect(waiting('/release-notes v2', true)).not.toContain('Send now')
+    })
+})
+
 describe('the divider a reset leaves behind', () => {
     it('draws a checkpoint and says whether it handed anything over', () => {
         expect(draw([entry('cp', { Checkpoint: 'the handover' })])).toContain('Checkpoint · handed over')

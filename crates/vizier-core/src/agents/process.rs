@@ -212,6 +212,20 @@ pub async fn agent_process(
                     }
                 }
 
+                // A queued message sent now: it joins the running turn. One that has already
+                // been read, or whose turn has ended, is where the person wanted it.
+                if let VizierRequestContent::Command(cmd) = &request.content
+                    && cmd == crate::schema::SEND_NOW
+                {
+                    let moved = request.client_timestamp.as_deref().is_some_and(|name| {
+                        session_queues
+                            .get(&session)
+                            .is_some_and(|queue| steer::send_now(queue, name, &session))
+                    });
+                    tracing::debug!(agent_id = %agent_id, moved, "a queued message was sent now");
+                    continue;
+                }
+
                 // `/queue <message>` on any channel: the
                 // command becomes the `queue` flag, so everything downstream sees only the message.
                 // A bare `/queue` is answered here and runs nothing.

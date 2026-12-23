@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { AttachmentStrip } from "../AttachmentStrip/AttachmentStrip";
 import { FileCard } from "../FileCard/FileCard";
@@ -63,12 +64,26 @@ export const Mentioned: Story = {
   },
 };
 
-/** Sent while a turn runs: waits, outlined. */
 /** Sent while the agent works: it goes into the turn in progress at the agent's next step. */
-export const Queued: Story = { args: { children: "Also check the retry path", queued: { agentName: "Archivist" } } };
+export const Queued: Story = { args: { children: "Also check the retry path", queued: {} } };
 
-/** Sent with Ctrl+Enter (or `/queue`) while the agent works: it runs as a new turn after this one. */
-export const QueuedAsNewTurn: Story = { args: { children: "Then draft the release notes", queued: { agentName: "Archivist", mode: "queue" } } };
+/** Sent with Ctrl+Enter (or `/queue`) while the agent works: it runs as a new turn after this one, unless it is sent now. */
+export const QueuedAsNewTurn: Story = {
+  render: function Render(args) {
+    const [mode, setMode] = useState<"queue" | "steer">("queue");
+    return (
+      <UserMessage {...args} queued={{ mode, onSendNow: () => setMode("steer") }}>
+        Then draft the release notes
+      </UserMessage>
+    );
+  },
+};
+
+/** Sending it now did not reach the agent: it is still queued. */
+export const SendNowDidNotWork: Story = { args: { children: "Then draft the release notes", queued: { mode: "queue", onSendNow: () => {}, failed: true } } };
+
+/** A queued skill has to start its own turn, so there is nothing to press. */
+export const QueuedSkill: Story = { args: { children: "v2.4", skill: "release-notes", queued: { mode: "queue" } } };
 
 /** A Discord or Telegram conversation: who is connected to a Vizier user, and who is not. */
 export const PlatformSenders: Story = {

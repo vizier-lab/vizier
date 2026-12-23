@@ -311,6 +311,9 @@ A client event appears as a `Request` entry whose `content` is `{ "client_event"
 | S → C | `client_tool_outcome` | §4 |
 | C → S | request with `content.client_event` | §5 |
 | C ↔ S | `client_call_state` | §6 |
+| C → S | `send_now` | below |
+
+`{ "send_now": { "request_timestamp": "…" } }` moves a message sent with `queue: true` into the turn in progress; the agent reads it at its next step. `request_timestamp` is the `timestamp` the client gave that message, which the stored request repeats as `client_timestamp`. There is no answer: the message's `history_entry` says it was read. A message that has already been read, or that can only start its own turn (a `/skill`), is left as it is.
 
 ### Question frames
 
@@ -357,8 +360,9 @@ Every refusal goes to the sending connection only. When what was refused is a re
 | `rate_limited` | Too many client events in the conversation (§5), or state saves for a call (§6) |
 | `not_found` | State for a call that is not a client tool call in this conversation (§6) |
 | `state_too_large` | State over 64 KB (§6) |
+| `send_now_failed` | The agent could not be told to read the message named by `request_timestamp` now; it is still queued |
 | `state_not_saved` | The server could not store the state; try again (§6) |
-| `invalid_frame` | A `client_tool_result` or `client_call_state` without a `call_id`, or an answer with neither `ok` nor `error` |
+| `invalid_frame` | A `client_tool_result` or `client_call_state` without a `call_id`, a `send_now` without a `request_timestamp`, or an answer with neither `ok` nor `error` |
 
 ## 9. Versioning
 
@@ -367,6 +371,7 @@ This is version 1. `client_tools_resolved.protocol` carries it. Within version 1
 ### Changelog
 
 - Optional `files` on a `client_tool_result`, and the `invalid_file` code (version 1).
+- Optional `send_now` frame, its `send_now_failed` code, and `client_timestamp` on a stored request (version 1).
 - Optional `request_timestamp` on a `client_error` that refuses a request, and the `not_sent` code when the server could not take the request in (version 1).
 - Optional `client_context` on a request: what the client says it can render, shown to that turn and never stored with it (version 1).
 - Optional `ends_turn` on tool declarations and in `client_tools_resolved` (version 1).

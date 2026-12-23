@@ -356,6 +356,10 @@ pub struct ModelOverride {
     pub model: String,
 }
 
+/// The command that moves a queued message into the turn in progress, named by the request's
+/// `client_timestamp`. An instruction about the present, like an abort: never journaled or saved.
+pub const SEND_NOW: &str = "send_now";
+
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Default)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct VizierRequest {
@@ -415,6 +419,14 @@ pub struct VizierRequest {
     /// choice survives a restart. Ignored while the agent is idle.
     #[serde(default, skip_serializing_if = "is_false")]
     pub queue: bool,
+    /// The time the client itself gave this message, exactly as it wrote it: `timestamp` is the
+    /// server's. It is the client's name for the message, in a refusal and in `send_now`, and
+    /// rides the stored request so the page can tell which message was stored. On a
+    /// [`SEND_NOW`] command it names the message to send. Set on receipt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    #[cfg_attr(feature = "utoipa", schema(ignore))]
+    pub client_timestamp: Option<String>,
     /// Engine-only: this request was read by a turn already running, at a round boundary.
     /// Set only by the boundary's save; cleared from client
     /// input on receipt and before a request is queued. A `mid_turn` request never opens a turn.
@@ -529,7 +541,7 @@ impl VizierRequest {
         if matches!(self.content, VizierRequestContent::DetachedDelivery(_)) {
             return false;
         }
-        if matches!(&self.content, VizierRequestContent::Command(cmd) if cmd == "abort" || cmd == "dream")
+        if matches!(&self.content, VizierRequestContent::Command(cmd) if cmd == "abort" || cmd == "dream" || cmd == SEND_NOW)
         {
             return false;
         }
@@ -997,6 +1009,7 @@ mod tests {
         assert!(req(VizierRequestContent::Chat("hi".into())).is_durable(&session));
         assert!(req(VizierRequestContent::Command("checkpoint".into())).is_durable(&session));
         assert!(!req(VizierRequestContent::Command("abort".into())).is_durable(&session));
+        assert!(!req(VizierRequestContent::Command(SEND_NOW.into())).is_durable(&session));
         assert!(!req(VizierRequestContent::Command("dream".into())).is_durable(&session));
         let dream = VizierSession(
             "a".into(),

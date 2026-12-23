@@ -227,6 +227,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const connection = useConnection((s) => s.state[key]) ?? 'connecting'
     const {
         send,
+        sendNow,
         sendAudio,
         command,
         loadOlder,
@@ -487,6 +488,11 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                             onLoadThrough={(mark) => loadThrough(agentId, topicId ?? '', mark)}
                             jump={meta?.loaded ? jump : undefined}
                             onJumped={onJumped}
+                            onSendNow={(sentAt) => {
+                                sendNow(agentId, topicId ?? '', sentAt)
+                                // The button goes: back to typing, but without raising a phone's keyboard.
+                                if (!narrow) composerBox.current?.querySelector('textarea')?.focus()
+                            }}
                             onReact={(uid, emoji, action) =>
                                 react(agentId, topicId ?? '', uid, emoji, action)
                             }

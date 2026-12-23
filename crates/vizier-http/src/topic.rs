@@ -43,6 +43,8 @@ fn stamp_on_receipt(request: &mut vizier_core::schema::VizierRequest, principal:
     request.sender = Some(principal.as_sender());
     request.background_depth = 0;
     request.timestamp = vizier_core::time::now();
+    // Set by the caller from the frame itself, never read out of it.
+    request.client_timestamp = None;
     // Only a running turn's round boundary marks a message as read mid-turn.
     request.mid_turn = false;
     // Only a consultation request carries a chain of consulting agents.
@@ -783,6 +785,26 @@ impl TopicConnection {
                             if let Err(error) = saved {
                                 send_frame(error).await;
                             }
+                        } else if let Some(payload) = client_frame("send_now") {
+                            // The queued message this names joins the turn in progress. Nothing is
+                            // answered: the message being stored is what the page waits for.
+                            let Some(name) = payload.get("request_timestamp").and_then(|v| v.as_str()) else {
+                                send_frame(client_error("invalid_frame", None, "send_now needs a request_timestamp")).await;
+                                return;
+                            };
+                            let request = VizierRequest {
+                                timestamp: vizier_core::time::now(),
+                                user: self.principal.username.clone(),
+                                content: VizierRequestContent::Command(vizier_core::schema::SEND_NOW.into()),
+                                client_timestamp: Some(name.to_string()),
+                                ..Default::default()
+                            };
+                            if let Err(err) = self.transport.send_request(self.session.clone(), request, None).await {
+                                tracing::error!("failed to send a queued message now: {err}");
+                                let mut error = client_error("send_now_failed", None, "the message could not be sent now");
+                                error["client_error"]["request_timestamp"] = name.into();
+                                send_frame(error).await;
+                            }
                         } else if let Some(payload) = client_frame("client_tool_result") {
                             if let Err(error) = client_tool_result(self.services.deps(), &self.session, &self.connection, payload).await {
                                 send_frame(error).await;
@@ -809,6 +831,7 @@ impl TopicConnection {
                             // A person's message starts a fresh chain; the depth is never
                             // the client's to set.
                             stamp_on_receipt(&mut request, &self.principal);
+                            request.client_timestamp = sent_at.as_str().map(str::to_string);
                             let Some(channel_id) = self.session.1.web_channel_id() else {
                                 if request.model_override.is_some() {
                                     refuse(client_error(
@@ -1227,6 +1250,7 @@ mod tests {
         request.mid_turn = true;
         request.spoken = true;
         request.verified = Some(true);
+        request.client_timestamp = Some("the client's word".into());
 
         let before = vizier_core::time::now();
         request.sender = Some(vizier_core::schema::RequestSender { user_id: "mallory".into(), limited: false });
@@ -1242,6 +1266,7 @@ mod tests {
             !request.mid_turn,
             "only the engine marks a message as read mid-turn"
         );
+        assert_eq!(request.client_timestamp, None, "read off the frame by the caller");
         assert!(!request.spoken, "only a live voice session marks a message as spoken");
         assert_eq!(request.verified, None, "only a platform reader marks a sender verified");
     }

@@ -22,7 +22,7 @@ import { computerCan, islandTools, type RequestState } from '../../lib/clientToo
 import { callWords, closeMeans, comesBack, openRequest, sharedAnswer, shortModel, turnWords } from '../../lib/companion'
 import { conversationTitle, UNTITLED } from '../../lib/conversations'
 import { rewriteEntityLinks } from '../../lib/entityLinks'
-import { emptyTopic } from '../../lib/frames'
+import { canSendNow, emptyTopic } from '../../lib/frames'
 import { replyAttachments, replyError, replySpoken } from '../../lib/messages'
 import { readModelOverride, writeModelOverride } from '../../lib/modelOverride'
 import { useAgentAllows } from '../../lib/access'
@@ -95,7 +95,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     const health = useAgents((s) => s.health[agentId])
     const notice = useToasts((s) => s.items[s.items.length - 1])
     const dismissNotice = useToasts((s) => s.dismiss)
-    const { open, close, send, sendAudio, command, clientEvent, saveClientState, answerQuestions } = useTurns.getState()
+    const { open, close, send, sendNow, sendAudio, command, clientEvent, saveClientState, answerQuestions } = useTurns.getState()
 
     const [opened, setOpened] = useState<Opened | null>(null)
     const [abilities, setAbilities] = useState<CompanionAbilities | null>(null)
@@ -147,6 +147,10 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
         },
         [companion, key]
     )
+    const sendQueuedNow = (sentAt: string | undefined) => {
+        sendNow(agentId, topicId, sentAt)
+        root.current?.querySelector('textarea')?.focus()
+    }
     const say = async (text: string, attachments?: VizierAttachment[], spoken?: boolean, queue?: boolean, wantsControl?: boolean) => {
         if (await prepare(wantsControl)) send(agentId, topicId, text, attachments, spoken, override, queue)
     }
@@ -373,7 +377,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                     {starting && talking && <Trail trail={[]} live agentName={name} agentId={agentId} />}
                     {talking &&
                         state.queued.map((q) => (
-                            <IslandSaid key={q.id} waiting={q.queue ? 'Queued · runs after this turn' : 'Waiting for the agent'}>
+                            <IslandSaid key={q.id} waiting={{ mode: q.queue ? 'queue' : 'steer', failed: q.nowFailed, onSendNow: canSendNow(q) ? () => sendQueuedNow(q.sentAt) : undefined }}>
                                 {q.text.trim() || 'Attached files'}
                             </IslandSaid>
                         ))}

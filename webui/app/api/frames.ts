@@ -309,6 +309,8 @@ export interface VizierRequestMessage {
   attachments?: VizierAttachment[]
   // Run as a new turn after the running one instead of steering it: Ctrl/Cmd+Enter.
   queue?: boolean
+  // Set by the server only: the time this client gave the message, which names it.
+  client_timestamp?: string
   // Set by the server only: the running turn read this message at a round boundary.
   mid_turn?: boolean
   // Set by the server only: said in a live voice call.

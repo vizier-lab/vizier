@@ -172,6 +172,30 @@ describe('a message sent from here', () => {
     })
 })
 
+describe('a queued message sent now', () => {
+    const queued = () => useTurns.getState().topics[`oz/${topic}`]!.queued[0]
+    const press = () => useTurns.getState().sendNow('oz', topic, queued().sentAt)
+
+    it('is named by the time it was sent at', async () => {
+        server(true, [first])
+        await open()
+        useTurns.getState().send('oz', topic, 'later', undefined, false, null, true)
+        const named = (socket.mock.lastCall![2] as { timestamp: string }).timestamp
+        press()
+        expect(socket.mock.lastCall![2]).toEqual({ send_now: { request_timestamp: named } })
+        expect(queued().queue).toBe(false)
+    })
+
+    it('stays queued and says so when the connection is down', async () => {
+        server(true, [first])
+        await open()
+        useTurns.getState().send('oz', topic, 'later', undefined, false, null, true)
+        socket.mockReturnValueOnce(false)
+        press()
+        expect(queued()).toMatchObject({ queue: true, nowFailed: true })
+    })
+})
+
 describe('a conversation left while the agent is busy', () => {
     const frames = () => connect.mock.lastCall![2].onFrame as (raw: unknown) => void
     const reply = () =>

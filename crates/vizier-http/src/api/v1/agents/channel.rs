@@ -869,6 +869,7 @@ pub(crate) fn answer_turn(received: &mut VizierRequest, prepared: VizierRequest)
         client: received.client.take(),
         client_context: std::mem::take(&mut received.client_context),
         sender: received.sender.take(),
+        client_timestamp: received.client_timestamp.take(),
         ..prepared
     }
 }

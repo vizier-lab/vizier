@@ -82,7 +82,7 @@ pub use request::{
     AppOrigin,
     AppScheduledAsk,
     AttachmentResolver, ClientEvent, ModelOverride, NoopAttachmentResolver, PlatformMessageId,
-    ReactionAction, ReactionEntry, RequestSender, SideChat, SideChatTurn, VizierAttachment,
+    ReactionAction, ReactionEntry, RequestSender, SEND_NOW, SideChat, SideChatTurn, VizierAttachment,
     VizierAttachmentContent, VizierRequest, VizierRequestContent, attachments_note,
 };
 pub use response::{ErrorKind, VizierResponse, VizierResponseContent, VizierResponseStats};

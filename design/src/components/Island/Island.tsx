@@ -5,6 +5,7 @@ import type { IconName } from "../../icons/map";
 import { cx } from "../../lib/cx";
 import { AgentName } from "../AgentName/AgentName";
 import { Button } from "../Button/Button";
+import { SendNowFailed, WaitingNote } from "../SendNow/SendNow";
 
 /** An agent as the island draws it. */
 export type IslandAgent = { agentId: string; name: string; imageSrc?: string };
@@ -140,11 +141,11 @@ export function IslandBorrowed() {
   );
 }
 
-/** What the person said, above the answer to it. `waiting`: sent while the agent works and not read yet, with when it will be. */
-export function IslandSaid({ waiting, children }: { waiting?: ReactNode; children: ReactNode }) {
+/** What the person said, above the answer to it. `waiting`: sent while the agent works and not read yet, as on a chat's `UserMessage`. */
+export function IslandSaid({ waiting, children }: { waiting?: { mode?: "steer" | "queue"; onSendNow?: () => void; failed?: boolean }; children: ReactNode }) {
   return (
     <div className="flex max-w-[80%] shrink-0 flex-col items-end gap-4 self-end">
-      {waiting && <span className="type-small text-faint">{waiting}</span>}
+      {waiting && <WaitingNote mode={waiting.mode} onSendNow={waiting.onSendNow} labelClassName="type-small text-faint" buttonClassName="-mr-8" />}
       <p
         className={cx(
           "line-clamp-3 max-w-full rounded-lg px-10 py-6 type-ui-para whitespace-pre-wrap [overflow-wrap:anywhere]",
@@ -153,6 +154,7 @@ export function IslandSaid({ waiting, children }: { waiting?: ReactNode; childre
       >
         {children}
       </p>
+      {waiting?.failed && <SendNowFailed />}
     </div>
   );
 }

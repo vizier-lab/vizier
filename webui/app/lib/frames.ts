@@ -40,7 +40,12 @@ export interface QueuedMessage {
     sentAt?: string
     /** Sent to run as a new turn (Ctrl/Cmd+Enter or `/queue`) rather than into the turn in progress. */
     queue?: boolean
+    /** Sending it now did not reach the agent: it is still queued. */
+    nowFailed?: boolean
 }
+
+/** Whether a waiting message can be moved into the turn in progress. A skill has to start a turn of its own. */
+export const canSendNow = (q: QueuedMessage) => !!q.queue && !q.spoken && !!q.sentAt && !/^\s*\/[a-z]/i.test(storedText(q.text))
 
 /** The text the server stores for a message sent as typed: `/queue` is read as the queue flag and
  * removed on receipt, so that is what a waiting row is matched against. */
@@ -108,7 +113,9 @@ export type Action =
     | { type: 'unadopt'; id: string }
     | { type: 'dequeue' }
     /** The server stored a request this page was drawing as waiting. */
-    | { type: 'sent'; request: VizierRequestContent; timestamp?: string }
+    | { type: 'sent'; request: StoredRequest }
+    /** A queued message was sent now, or (`failed`) could not be. */
+    | { type: 'send_now'; sentAt?: string; failed?: boolean }
     /** What was still waiting when the conversation was left; `held` are the entries it had then. */
     | { type: 'waiting'; queued: QueuedMessage[]; held: ReadonlySet<string> }
     | { type: 'abort'; now?: string }
@@ -393,6 +400,9 @@ export function reduce(state: TopicState, action: Action): TopicState {
                     return { ...state, asks: withoutKey(state.asks, frame.askId) }
                 case 'client': {
                     const f = frame.frame
+                    if ('client_error' in f && f.client_error.code === 'send_now_failed') {
+                        return reduce(state, { type: 'send_now', sentAt: f.client_error.request_timestamp, failed: true })
+                    }
                     if ('client_error' in f && f.client_error.request_timestamp) return refusedMessage(state, f.client_error)
                     // The ask is gone on the server (answered elsewhere, timed out): so is its dialog.
                     if ('client_error' in f && f.client_error.code === 'sensitive_ask_not_open' && f.client_error.call_id) {
@@ -523,26 +533,21 @@ export function reduce(state: TopicState, action: Action): TopicState {
 
         case 'sent': {
             // The server stored a message that was waiting: it is history now, not a wait.
-            const at = state.queued.findIndex(
-                (q) => JSON.stringify({ chat: storedText(q.text) }) === JSON.stringify(action.request) || stampedNear(q.sentAt, action.timestamp)
-            )
+            const at = state.queued.findIndex((q) => isRequestOf(action.request, q))
             return at < 0 ? state : { ...state, queued: state.queued.filter((_, i) => i !== at) }
         }
 
+        case 'send_now':
+            return {
+                ...state,
+                queued: state.queued.map((q) => (q.sentAt === action.sentAt ? { ...q, queue: !!action.failed, nowFailed: !!action.failed } : q)),
+            }
+
         case 'waiting': {
             // One the agent stored while the person was away is among the entries new since then.
-            // The older ones are left out: the same words said before are not this message. A
-            // typed message is known by its words alone, since the one sent a moment before it
-            // arrives here as new too.
+            // The older ones are left out: the same words said before are not this message.
             const since = state.entries.filter((e) => !action.held.has(e.uid))
-            const still = action.queued.filter(
-                (q) =>
-                    !since.some((s) => {
-                        const content = s.content.Request?.content
-                        const typed = typeof content === 'object' && 'chat' in content
-                        return storesQueued(s, q) && (!typed || content.chat === storedText(q.text))
-                    })
-            )
+            const still = action.queued.filter((q) => !since.some((s) => storesQueued(s, q)))
             return { ...state, queued: [...still, ...state.queued] }
         }
 
@@ -587,14 +592,24 @@ const STAND_IN_WINDOW_MS = 2_000
 const stampedNear = (a?: string, b?: string) =>
     Math.abs(Date.parse(a ?? '') - Date.parse(b ?? '')) < STAND_IN_WINDOW_MS
 
+/** What tells one stored request from another. */
+type StoredRequest = { content: VizierRequestContent; timestamp?: string; client_timestamp?: string }
+
+/**
+ * Whether a stored request is the message drawn as waiting: it carries the time this page gave it.
+ * One stored without that time is known by its words when it was typed, since another can be sent
+ * within moments of it, and by when it was made when it is stored in another form (a voice
+ * message, a page's event).
+ */
+const isRequestOf = ({ content, timestamp, client_timestamp }: StoredRequest, q: QueuedMessage) => {
+    if (client_timestamp && q.sentAt) return client_timestamp === q.sentAt
+    return typeof content === 'object' && 'chat' in content ? content.chat === storedText(q.text) : stampedNear(timestamp, q.sentAt)
+}
+
 /** Whether a stored entry is the request of a message drawn as waiting. */
 const storesQueued = (entry: ChatMessage, q: QueuedMessage) => {
     const request = entry.content.Request
-    return (
-        !!request &&
-        (JSON.stringify(request.content) === JSON.stringify({ chat: storedText(q.text) }) ||
-            stampedNear(request.timestamp, q.sentAt))
-    )
+    return !!request && isRequestOf(request, q)
 }
 
 /**

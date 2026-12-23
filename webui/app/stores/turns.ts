@@ -54,6 +54,8 @@ type TurnStore = {
         /** Run as a new turn after the one in progress instead of steering it. */
         queue?: boolean
     ) => void
+    /** Moves a queued message into the turn in progress: the agent reads it at its next step. */
+    sendNow: (agentId: string, topicId: string, sentAt: string | undefined) => void
     sendAudio: (agentId: string, topicId: string, attachment: object, modelOverride?: ModelOverride | null) => void
     /** A person's turn from a client tool's drawing (`sourceCallId`) or from an agent page (`page`, spec 063). */
     clientEvent: (agentId: string, topicId: string, text: string, data?: unknown, sourceCallId?: string, page?: { page_id: string; version: number }, attachments?: object[]) => void
@@ -310,11 +312,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
                     }
                     // The agent stored a message this page was drawing as waiting: the wait is over.
                     if (frame.kind === 'history_entry' && frame.entry.content.Request) {
-                        dispatch(agentId, topicId, {
-                            type: 'sent',
-                            request: frame.entry.content.Request.content,
-                            timestamp: frame.entry.content.Request.timestamp,
-                        })
+                        dispatch(agentId, topicId, { type: 'sent', request: frame.entry.content.Request })
                     }
                     // A call for a tool this client declared: run it here and answer on this socket.
                     if (frame.kind === 'client' && 'client_tool_call' in frame.frame && frame.frame.client_tool_call.answer) {
@@ -378,6 +376,11 @@ export const useTurns = create<TurnStore>()((set, get) => {
             const frame = { ...request({ chat: text }, attachments, spoken, modelOverride), ...(queue ? { queue: true } : {}) }
             const sent = useConnection.getState().send(agentId, topicId, frame)
             if (sent) dispatch(agentId, topicId, { type: 'send', id, text, attachments: attachments as never, spoken, now: frame.timestamp, queue })
+        },
+
+        sendNow: (agentId, topicId, sentAt) => {
+            const sent = useConnection.getState().send(agentId, topicId, { send_now: { request_timestamp: sentAt } })
+            dispatch(agentId, topicId, { type: 'send_now', sentAt, failed: !sent })
         },
 
         sendAudio: (agentId, topicId, attachment, modelOverride) => {

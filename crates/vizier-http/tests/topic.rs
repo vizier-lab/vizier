@@ -179,6 +179,30 @@ async fn a_turn_looks_the_same_over_the_socket_and_the_dispatcher() {
     assert!(finished(&other_frames), "the second connection missed the turn");
     assert_eq!(kinds(&desktop_frames), kinds(&other_frames));
 
+    // A queued message sent now is read by the turn in progress, and stored under the time the
+    // client gave it.
+    let slow = json!({ "tool": "execute_python", "arguments": { "intent": "wait", "code": "1" }, "delay_ms": 2500 });
+    topic.handle_inbound(request(&slow.to_string())).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let name = "2020-01-01T00:00:00Z";
+    let mut queued = request("lorem now");
+    queued["timestamp"] = name.into();
+    queued["queue"] = true.into();
+    topic.handle_inbound(queued).await;
+    topic.handle_inbound(json!({ "send_now": { "request_timestamp": name } })).await;
+    let read = tokio::time::timeout(Duration::from_secs(30), async {
+        while let Ok(frame) = rx.recv_async().await {
+            let stored = &frame["history_entry"]["content"]["Request"];
+            if stored["client_timestamp"] == name {
+                return stored.clone();
+            }
+        }
+        Value::Null
+    })
+    .await
+    .expect("the queued message is stored");
+    assert_eq!(read["mid_turn"], true, "{read}");
+
     // Over the WebSocket, on a fresh topic.
     let url = format!("ws://127.0.0.1:{port}/api/v1/agents/plug/channel/app/topic/t-socket/chat?token={jwt}");
     let mut socket = None;

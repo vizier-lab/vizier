@@ -1444,6 +1444,7 @@ async fn a_queued_message_runs_as_its_own_turn() {
     };
     let transport = runtime.transport();
     let session = web_session("queue");
+    let mut events = transport.subscribe_session_events();
 
     let first = send_message(transport, &session, &slow_tool(1500), false).await;
     tokio::time::sleep(Duration::from_millis(500)).await;
@@ -1465,6 +1466,28 @@ async fn a_queued_message_runs_as_its_own_turn() {
         matches!(ending(by_flag).await, Ending::Reply(_)),
         "its own turn"
     );
+
+    // A page draws each one as waiting until it is told the message was stored.
+    let mut pushed = vec![];
+    loop {
+        match events.try_recv() {
+            Ok(event) => {
+                if let vizier_core::transport::SessionFrame::HistoryEntry(entry) = event.frame {
+                    pushed.push(entry);
+                }
+            }
+            Err(tokio::sync::broadcast::error::TryRecvError::Lagged(_)) => continue,
+            Err(_) => break,
+        }
+    }
+    let pushed = chat_texts(&pushed);
+    for text in ["lorem please", "flagged"] {
+        assert_eq!(
+            pushed.iter().filter(|(t, ..)| t == text).count(),
+            1,
+            "{text:?} was saved but not pushed to the page once: {pushed:?}"
+        );
+    }
 
     let history = history_of(&runtime, &session).await;
     assert!(read_mid_turn(&history).is_empty(), "{history:#?}");
@@ -1490,6 +1513,57 @@ async fn a_queued_message_runs_as_its_own_turn() {
         "a bare /queue saves nothing"
     );
     assert_eq!(journal_rows(&runtime).await, 0);
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// A queued message sent now is read by the running turn; the one queued before it still runs
+/// after.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_queued_message_sent_now_joins_the_turn() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else {
+        return;
+    };
+    let transport = runtime.transport();
+    let session = web_session("send-now");
+    let queue = async |text: &str, name: &str| {
+        let (tx, rx) = transport.reply_channel().await.unwrap();
+        let request = VizierRequest {
+            timestamp: vizier_core::time::now(),
+            user: "tester".into(),
+            content: VizierRequestContent::Chat(text.into()),
+            queue: true,
+            client_timestamp: Some(name.into()),
+            ..Default::default()
+        };
+        transport.send_request(session.clone(), request, Some(tx)).await.unwrap();
+        rx
+    };
+
+    let first = send_message(transport, &session, &slow_tool(2500), false).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let later = queue("lorem later", "t1").await;
+    let now = queue("lorem now", "t2").await;
+    let send_now = VizierRequest {
+        timestamp: vizier_core::time::now(),
+        content: VizierRequestContent::Command(vizier_core::schema::SEND_NOW.into()),
+        client_timestamp: Some("t2".into()),
+        ..Default::default()
+    };
+    transport.send_request(session.clone(), send_now, None).await.unwrap();
+
+    assert!(matches!(ending(first).await, Ending::Reply(_)));
+    assert_eq!(ending(now).await, Ending::Steered);
+    assert!(matches!(ending(later).await, Ending::Reply(_)), "its own turn");
+    let history = history_of(&runtime, &session).await;
+    assert_eq!(read_mid_turn(&history), ["lorem now"], "{history:#?}");
+    assert!(chat_texts(&history).contains(&("lorem later".into(), false, true)));
+    assert!(
+        !history.iter().any(|h| matches!(h.content, SessionHistoryContent::Command(_))),
+        "the command itself is not part of the conversation"
+    );
+    // The last turn's row goes just after its reply.
+    eventually(10, || async { journal_rows(&runtime).await == 0 }).await;
 
     runtime.shutdown().await.unwrap();
 }

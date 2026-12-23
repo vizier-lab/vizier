@@ -3,6 +3,7 @@ import { cx } from "../../lib/cx";
 import { Avatar } from "../Avatar/Avatar";
 import { Icon } from "../../icons/Icon";
 import { iconNames, type IconName } from "../../icons/map";
+import { SendNowFailed, WaitingNote } from "../SendNow/SendNow";
 import { SkillChip } from "../SkillChip/SkillChip";
 
 export type UserMessageProps = {
@@ -26,19 +27,16 @@ export type UserMessageProps = {
   /** Files under the text: an AttachmentStrip with `onSurface`. */
   attachments?: ReactNode;
   /**
-   * Sent while the agent works: outlined, with what happens to it. `steer` (the default) goes into
-   * the turn in progress at its next step; `queue` runs as a new turn after it.
+   * Sent while the agent works: outlined until it is read. `steer` (the default) goes into the
+   * turn in progress at its next step, and says so; `queue` runs as a new turn after it, unless
+   * `onSendNow` moves it into this one. `failed` says that did not work.
    */
-  queued?: { agentName: string; mode?: "steer" | "queue" };
+  queued?: { mode?: "steer" | "queue"; onSendNow?: () => void; failed?: boolean };
   /** Right is the signed-in person (the default). Left is someone else in a Workspace, with the avatar first. */
   side?: "right" | "left";
   /** It names the signed-in person: a lapis edge on the bubble. */
   mentioned?: boolean;
 } & HTMLAttributes<HTMLDivElement>;
-
-function queuedLabel(queued: NonNullable<UserMessageProps["queued"]>) {
-  return queued.mode === "queue" ? "Queued · runs after this turn" : "Waiting for the agent";
-}
 
 /** A person's message, right-aligned: a meta row (time, name, avatar) above its container. */
 export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill, from, attachments, queued, side = "right", mentioned, className, children, ...rest }: UserMessageProps) {
@@ -63,7 +61,11 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
           </>
         ) : (
           <>
-            <span className="type-mono-xs text-faint">{queued ? queuedLabel(queued) : time}</span>
+            {queued ? (
+              <WaitingNote mode={queued.mode} onSendNow={queued.onSendNow} labelClassName="type-mono-xs text-faint" buttonClassName="-mr-6" />
+            ) : (
+              <span className="type-mono-xs text-faint">{time}</span>
+            )}
             {tag}
             <span className="type-body-strong text-fg">{name}</span>
           </>
@@ -81,6 +83,7 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
         <div className={cx("type-prose min-w-0 max-w-full", queued ? "text-muted" : "text-fg")}>{children}</div>
         {attachments && <div className="mt-2 flex max-w-full min-w-0 flex-col gap-6">{attachments}</div>}
       </div>
+      {queued?.failed && <SendNowFailed />}
       {from && (
         <span className="flex max-w-full items-center gap-6 type-mono-xs text-rank-text">
           <Icon name={iconNames.includes(from.icon as IconName) ? (from.icon as IconName) : "app-window"} size={11} />
