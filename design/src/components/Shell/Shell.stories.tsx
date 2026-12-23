@@ -184,6 +184,7 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
       settingsHref="#settings"
       settingsActive={view === "settings"}
       onSearch={() => {}}
+      shortcuts={{ search: "Ctrl K", settings: "Ctrl ," }}
       sidebarToggle={view === "agent" ? { collapsed, onToggle: () => setCollapsed((c) => !c), shortcut: "Ctrl B" } : undefined}
       onToggleTheme={() => {}}
       agentMenu={{ activePage: "memory", onNew: () => {}, onSelect: () => {} }}

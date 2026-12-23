@@ -119,6 +119,8 @@ export type RailProps = {
   settingsActive?: boolean;
   /** Opens search; omit it where there is nothing to search. */
   onSearch?: () => void;
+  /** The keys for the buttons at the foot, for their tooltips, e.g. "Ctrl K". */
+  shortcuts?: { search?: string; theme?: string; settings?: string };
   /** Search is open. */
   searchActive?: boolean;
   /** Shuts or opens the column beside the rail; omit it on pages that have no column to shut. */
@@ -233,10 +235,8 @@ function RailLink({ label, href, active, marker, small, children, className, onC
   );
 }
 
-/** The keys that open search on this machine. */
-function searchShortcut() {
-  return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
-}
+/** "Search · Ctrl K", or only the name while no keys are set for it. */
+const withKeys = (name: string, keys?: string) => (keys ? `${name} · ${keys}` : name);
 
 function RailButton({ icon, label, tip, active, href, onSelect, expanded, controls }: {
   icon: IconName;
@@ -309,6 +309,7 @@ export function Rail({
   settingsHref,
   settingsActive,
   onSearch,
+  shortcuts,
   searchActive,
   sidebarToggle,
   onToggleTheme,
@@ -823,19 +824,19 @@ export function Rail({
         ) : null}
       </div>
       <div className="flex flex-col items-center">
-        {onSearch && <RailButton icon="search" label="Search" tip={`Search · ${searchShortcut()}`} active={searchActive} onSelect={onSearch} />}
+        {onSearch && <RailButton icon="search" label="Search" tip={withKeys("Search", shortcuts?.search)} active={searchActive} onSelect={onSearch} />}
         {sidebarToggle && (
           <RailButton
             icon={sidebarToggle.collapsed ? "sidebar-expand" : "sidebar-collapse"}
             label={sidebarToggle.collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            tip={`${sidebarToggle.collapsed ? "Expand sidebar" : "Collapse sidebar"}${sidebarToggle.shortcut ? ` · ${sidebarToggle.shortcut}` : ""}`}
+            tip={withKeys(sidebarToggle.collapsed ? "Expand sidebar" : "Collapse sidebar", sidebarToggle.shortcut)}
             onSelect={sidebarToggle.onToggle}
             expanded={!sidebarToggle.collapsed}
             controls={SHELL_SIDEBAR_ID}
           />
         )}
-        {onToggleTheme &&<RailButton icon="theme" label="Theme" onSelect={onToggleTheme} />}
-        <RailButton icon="settings" label="Settings" href={settingsHref} active={settingsActive} />
+        {onToggleTheme && <RailButton icon="theme" label="Theme" tip={withKeys("Theme", shortcuts?.theme)} onSelect={onToggleTheme} />}
+        <RailButton icon="settings" label="Settings" tip={withKeys("Settings", shortcuts?.settings)} href={settingsHref} active={settingsActive} />
       </div>
       <span aria-hidden className="-my-4 h-px w-22 bg-border" />
       {user}

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SearchResponse } from '../../api/endpoints/search'
 import { useAgents } from '../../stores/agents'
 import { useOmnisearch } from '../../stores/omnisearch'
+import { useAppActions } from '../../layouts/useAppActions'
 import { Omnisearch } from './Omnisearch'
 
 const search = vi.hoisted(() => vi.fn())
@@ -46,6 +47,12 @@ function Address() {
     return null
 }
 
+/** The shell's part: what can be run from here. */
+function Actions() {
+    useAppActions({ agentId: 'pele', view: 'agent', mobile: false })
+    return null
+}
+
 const text = () => host.textContent ?? ''
 const field = () => host.querySelector('input[type="text"], input:not([type])') as HTMLInputElement
 const wait = (ms = 200) => act(() => new Promise<void>((done) => setTimeout(done, ms)))
@@ -75,6 +82,7 @@ beforeEach(async () => {
         useOmnisearch.getState().setOpen(true)
         root.render(
             <MemoryRouter initialEntries={['/pele/chat/now']}>
+                <Actions />
                 <Omnisearch agentId="pele" />
                 <Address />
             </MemoryRouter>
@@ -136,5 +144,17 @@ describe('the search box', () => {
         press('Enter')
         await wait(20)
         expect(address).toMatch(/^\/pele\/chat\/[\w-]{10}$/)
+    })
+    it('shows a command’s keys, and asks which agent where it needs one', async () => {
+        await type('>new chat')
+        expect(text()).toContain('Ctrl Shift O')
+        press('ArrowDown')
+        press('Enter')
+        await wait(20)
+        expect(useOmnisearch.getState()).toMatchObject({ open: true, picking: 'chat' })
+        expect(field().placeholder).toBe('Choose an agent')
+        expect(field().value).toBe('')
+        press('Backspace')
+        expect(field().placeholder).toBe('Search in Pele')
     })
 })

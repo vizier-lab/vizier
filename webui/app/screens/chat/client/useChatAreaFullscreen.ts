@@ -41,7 +41,11 @@ export function useChatAreaFullscreen(ref: RefObject<Element | null>) {
     useEffect(() => {
         if (!fullscreen) return
         const onResize = () => setArea(measureChatArea(ref.current))
-        const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setArea(null)
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return
+            e.preventDefault()
+            setArea(null)
+        }
         window.addEventListener('resize', onResize)
         window.addEventListener('keydown', onKey)
         // The chat area also changes size without the window doing so (the sidebar collapsing).

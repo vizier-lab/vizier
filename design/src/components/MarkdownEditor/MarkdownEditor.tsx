@@ -21,8 +21,6 @@ export type MarkdownEditorProps = {
   outline?: boolean;
   placeholder?: string;
   readOnly?: boolean;
-  /** Ctrl or Cmd + S. */
-  onSaveShortcut?: () => void;
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
 
 const EXTENSIONS = [
@@ -103,9 +101,7 @@ export function MarkdownEditor({
   outline,
   placeholder,
   readOnly,
-  onSaveShortcut,
   className,
-  onKeyDown,
   ...rest
 }: MarkdownEditorProps) {
   const [modeState, setModeState] = useState<EditorMode>("split");
@@ -218,13 +214,6 @@ export function MarkdownEditor({
   return (
     <div
       className={cx("flex min-h-0 flex-col overflow-hidden rounded-xl border border-border-strong bg-ground", className)}
-      onKeyDown={(e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && onSaveShortcut) {
-          e.preventDefault();
-          onSaveShortcut();
-        }
-        onKeyDown?.(e);
-      }}
       {...rest}
     >
       <EditorToolbar

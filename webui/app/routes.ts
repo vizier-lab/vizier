@@ -67,6 +67,7 @@ export default [
                 route('settings/profile', 'routes/settings-profile.tsx'),
                 route('settings/appearance', 'routes/settings-appearance.tsx'),
                 route('settings/appearance/:schemeId', 'routes/settings-appearance-edit.tsx'),
+                route('settings/shortcuts', 'routes/settings-shortcuts.tsx'),
                 route('settings/password', 'routes/redirect-password.tsx'),
                 route('settings/desktop', 'routes/settings-desktop.tsx'),
                 route('settings/cleanup', 'routes/settings-cleanup.tsx'),

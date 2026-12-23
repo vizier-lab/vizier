@@ -18,6 +18,7 @@ import { detailsPath } from '../../lib/agentDetails'
 import { conversationHref } from '../../lib/conversations'
 import { assetSrc } from '../../lib/fileUrls'
 import { useMobile } from '../../lib/useMobile'
+import { useAction } from '../../stores/actions'
 import { useAgents } from '../../stores/agents'
 import { useNav } from '../../stores/nav'
 import { useOmnisearch } from '../../stores/omnisearch'
@@ -110,6 +111,7 @@ export function ConversationHeader({
     const shareTrigger = useRef<HTMLElement | null>(null)
     const canShare = !!share && canShareConversations(share.agent)
     const existing = useLiveShares(agentId, share?.topicId, canShare)
+    useAction('share', canShare && !share.empty && { title: 'Share conversation…', run: () => setSharing(true) })
     const shareButton = canShare ? (
         <>
             {share.empty ? (

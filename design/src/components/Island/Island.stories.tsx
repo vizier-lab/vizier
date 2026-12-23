@@ -8,9 +8,11 @@ import { AgentReply } from "../AgentReply/AgentReply";
 import { Button } from "../Button/Button";
 import { Composer } from "../Composer/Composer";
 import { ConversationRow } from "../ConversationRow/ConversationRow";
+import { ListItem } from "../ListItem/ListItem";
 import { Menu } from "../Menu/Menu";
 import { MenuItem } from "../MenuItem/MenuItem";
 import { Picker } from "../Picker/Picker";
+import { Sigil } from "../../brand/Sigil/Sigil";
 import {
   Island,
   IslandAsk,
@@ -305,6 +307,29 @@ export const Asks: Story = {
       </div>
     );
   },
+};
+
+/** Opened from the tray or its shortcut with no chat open: the agents that can be asked. */
+export const WhichAgent: Story = {
+  render: () => (
+    <Island>
+      <div className="flex items-center gap-8">
+        <h2 className="min-w-0 flex-1 truncate type-body-strong">Open Companion with</h2>
+        {close}
+      </div>
+      <IslandList>
+        <Picker<string>
+          fill
+          label="Agents"
+          search={{ placeholder: "Pick an agent", value: "", onChange: noop }}
+          sections={[{ items: ["linus", "pele", "gutenberg"] }]}
+          getKey={(a) => a}
+          renderItem={(a) => <ListItem shape="bare" className="w-full" leading={<Sigil agentId={a} size="xs" />} title={a} />}
+          onSelect={noop}
+        />
+      </IslandList>
+    </Island>
+  ),
 };
 
 /** In a chat, before companion mode is on. */

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Agent } from '../../api/endpoints/agents'
-import { commandList } from './commands'
+import type { ActionId } from '../../lib/shortcuts/actions'
+import type { Offer } from '../../stores/actions'
+import { commandGroups } from './commands'
 import { agentHits } from './localSources'
 import { ranges, suggest } from './match'
 import { pageHits } from './pages'
@@ -68,15 +70,25 @@ describe('pages', () => {
 })
 
 describe('commands', () => {
-    const base = { words: [] as string[], agents: [pele, linus], can: () => true, canSwitchTheme: true }
+    const offers: Partial<Record<ActionId, Offer>> = {
+        stop: { run: () => {} },
+        'new-chat': { title: 'New chat with Pele', run: () => {} },
+        'open-companion': { detail: 'pick an agent', run: () => {} },
+        'switch-theme': { run: () => {} },
+        // Shortcuts only, never commands.
+        search: { run: () => {} },
+        save: { run: () => {} },
+    }
+    const listed = (words: string[], from = offers) => commandGroups(words, (id) => from[id], 'Pele').map((g) => `${g.label}: ${g.commands.map((c) => c.title).join(', ')}`)
 
-    it('offers the current agent its own, and only with an agent', () => {
-        expect(commandList({ ...base, current: pele }).map((c) => c.id)).toEqual(['new-chat', 'new-chat-with', 'new-schedule', 'create-agent', 'import-agent', 'create-api-key', 'switch-theme'])
-        expect(commandList(base).map((c) => c.id)).not.toContain('new-chat')
+    it('groups what is offered now, the nearest first', () => {
+        expect(listed([])).toEqual(['This conversation: Stop the reply', 'Pele: New chat with Pele', 'Vizier: Open Companion, Switch theme'])
+        expect(listed([], { 'switch-theme': offers['switch-theme'] })).toEqual(['Vizier: Switch theme'])
     })
 
-    it('leaves out what the role does not allow', () => {
-        expect(commandList({ ...base, current: linus, can: () => false, canSwitchTheme: false }).map((c) => c.id)).toEqual(['new-chat', 'new-chat-with'])
+    it('is narrowed by the words, the hint beside a name included', () => {
+        expect(listed(['pick'])).toEqual(['Vizier: Open Companion'])
+        expect(listed(['nothing'])).toEqual([])
     })
 })
 

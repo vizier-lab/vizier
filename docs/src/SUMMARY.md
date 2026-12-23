@@ -60,6 +60,7 @@
 - [Color Themes](./configuration/themes.md)
 - [Arranging the Rail](./configuration/rail.md)
 - [Search](./configuration/search.md)
+- [Shortcuts](./configuration/shortcuts.md)
 
 # API Integration
 

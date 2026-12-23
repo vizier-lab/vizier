@@ -146,6 +146,8 @@ import {
   Sprout,
   GraduationCap,
   Hand,
+  Flag,
+  Keyboard,
   type LucideIcon,
 } from "lucide-react";
 
@@ -311,6 +313,9 @@ export const icons = {
   "audio-lines": AudioLines,
   // The browser card: give control back to the agent
   "hand": Hand,
+  // The Shortcuts page, and "Start a checkpoint" among the commands
+  "keyboard": Keyboard,
+  "flag": Flag,
   // The browser card's sound, and giving the browser back
   "volume-x": VolumeX,
   "undo": Undo2,
@@ -469,6 +474,8 @@ export const lucideNames: Record<IconName, string> = {
   "graduation-cap": "graduation-cap",
   "audio-lines": "audio-lines",
   "hand": "hand",
+  "keyboard": "keyboard",
+  "flag": "flag",
   "volume-x": "volume-x",
   "undo": "undo-2",
   "companion": "square-mouse-pointer",

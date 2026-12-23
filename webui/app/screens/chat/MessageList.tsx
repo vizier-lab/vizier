@@ -38,6 +38,7 @@ import { isWaiting } from '../../lib/browser/cards'
 import { usePrices } from '../../lib/prices'
 import { blockDurationMs, groupHistory, lastBlockOf, orderTurnsBySent, outcomeDurationMs } from '../../lib/trail'
 import { shownSender } from '../../lib/connect'
+import { useAction } from '../../stores/actions'
 import { useApps } from '../../stores/apps'
 import { useSession } from '../../stores/session'
 import { Markdown } from '../shared/Markdown'
@@ -727,22 +728,17 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         onJumped?.()
     }, [target, entries, pinned, hasOlder, loadingOlder, onLoadOlder, onLoadThrough, onJumped])
 
-    // Alt+↑/↓ step to the previous or next prompt from anywhere but a text field.
-    useEffect(() => {
-        if (!showRuler) return
-        const onKey = (e: KeyboardEvent) => {
-            if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
-            const t = e.target as HTMLElement | null
-            if (t && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return
-            e.preventDefault()
-            // Up from inside a long reply goes to the top of the prompt it answers first.
-            const top = tops.current.get(index[current]?.uid ?? '')
-            const inside = top !== undefined && top < -8
-            jump(e.key === 'ArrowUp' ? (inside ? current : current - 1) : current + 1)
+    useAction(
+        'previous-prompt',
+        showRuler && {
+            run: () => {
+                // From inside a long reply, first the top of the prompt it answers.
+                const top = tops.current.get(index[current]?.uid ?? '')
+                jump(top !== undefined && top < -8 ? current : current - 1)
+            },
         }
-        window.addEventListener('keydown', onKey)
-        return () => window.removeEventListener('keydown', onKey)
-    }, [showRuler, index, current, jump])
+    )
+    useAction('next-prompt', showRuler && { run: () => jump(current + 1) })
 
     const describe = useCallback(
         (i: number) => {

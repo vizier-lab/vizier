@@ -18,6 +18,7 @@ import { useApps } from '../../stores/apps'
 import { useCapabilities } from '../../stores/capabilities'
 import { useNav } from '../../stores/nav'
 import { useOmnisearch } from '../../stores/omnisearch'
+import { useKeys } from '../../stores/shortcuts'
 import { pendingAgents } from '../../lib/pendingAgents'
 import { useRail } from '../../stores/rail'
 import { newAgentOpen, withNewAgent } from '../agents/NewAgent'
@@ -44,6 +45,10 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const setSearching = useOmnisearch((s) => s.setOpen)
     const sidebarCollapsed = useNav((s) => s.sidebarCollapsed)
     const toggleSidebar = useNav((s) => s.toggleSidebar)
+    const sidebarKeys = useKeys('toggle-sidebar')
+    const searchKeys = useKeys('search')
+    const themeKeys = useKeys('switch-theme')
+    const settingsKeys = useKeys('open-settings')
     const apps = useApps((s) => s.apps)
     const nameApp = useApps((s) => s.name)
     // A page being added: the rail shows where it would land.
@@ -196,10 +201,11 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 settingsActive={view === 'settings'}
                 onSearch={() => setSearching(true)}
                 searchActive={searching}
+                shortcuts={{ search: searchKeys, theme: themeKeys, settings: settingsKeys }}
                 // Only an agent's column shuts.
                 sidebarToggle={
                     view === 'agent'
-                        ? { collapsed: sidebarCollapsed, onToggle: toggleSidebar, shortcut: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘B' : 'Ctrl B' }
+                        ? { collapsed: sidebarCollapsed, onToggle: toggleSidebar, shortcut: sidebarKeys }
                         : undefined
                 }
                 onToggleTheme={canSwitch ? toggleMode : undefined}

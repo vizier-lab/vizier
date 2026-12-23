@@ -39,6 +39,7 @@ import { SideInsetContext, useSideInset } from '../lib/sideInset'
 import { setInstanceZone } from '../lib/timezone'
 import { faceProfiles } from '../lib/faces'
 import { ToastRegion } from './ToastRegion'
+import { useAppActions } from './useAppActions'
 
 /**
  * Every sigil in the app draws the profile its owner chose, whichever screen it is on. They read it
@@ -89,7 +90,6 @@ function Shell() {
     }, [mobile])
     const setNavOpen = useNav((s) => s.setOpen)
     const sidebarCollapsed = useNav((s) => s.sidebarCollapsed)
-    const toggleSidebar = useNav((s) => s.toggleSidebar)
     const sideWidth = useNav((s) => s.sideWidth)
     const setSideWidth = useNav((s) => s.setSideWidth)
     const inset = useSideInset()
@@ -156,32 +156,8 @@ function Shell() {
     useEffect(() => {
         if (routeAgent) setLastAgent(routeAgent)
     }, [routeAgent, setLastAgent])
-    // Ctrl B (or ⌘B) shuts the agent column. A rich text editor keeps the key for bold.
-    useEffect(() => {
-        if (mobile || view !== 'agent') return
-        const on = (e: KeyboardEvent) => {
-            if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'b') return
-            if (e.defaultPrevented || (e.target as HTMLElement | null)?.isContentEditable) return
-            e.preventDefault()
-            toggleSidebar()
-        }
-        window.addEventListener('keydown', on)
-        return () => window.removeEventListener('keydown', on)
-    }, [mobile, view, toggleSidebar])
-
-    // Ctrl K (or ⌘K) opens search from anywhere, and shuts it; another dialog keeps the keys.
+    useAppActions({ agentId: routeAgent, view, mobile })
     const setSearchOpen = useOmnisearch((s) => s.setOpen)
-    useEffect(() => {
-        const on = (e: KeyboardEvent) => {
-            if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k' || e.defaultPrevented) return
-            const open = useOmnisearch.getState().open
-            if (!open && document.querySelector('dialog:modal')) return
-            e.preventDefault()
-            setSearchOpen(!open)
-        }
-        window.addEventListener('keydown', on)
-        return () => window.removeEventListener('keydown', on)
-    }, [setSearchOpen])
     // Leaving a page by any other way shuts it too.
     useEffect(() => setSearchOpen(false), [pathname, setSearchOpen])
     // A page opened by any route is one of the person's recent places.

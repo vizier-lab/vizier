@@ -33,6 +33,7 @@ import { LiveCallRow } from './LiveCallRow'
 import { ModelOverridePicker } from './ModelOverridePicker'
 import { readModelOverride, writeModelOverride } from '../../lib/modelOverride'
 import type { ModelOverride } from '../../api/frames'
+import { useAction } from '../../stores/actions'
 import { useAgents } from '../../stores/agents'
 import { assetSrc } from '../../lib/fileUrls'
 import { topicKey, useConnection } from '../../stores/connection'
@@ -41,6 +42,7 @@ import { toast } from '../../stores/toasts'
 import { canManageArtifacts, useAgentAllows } from '../../lib/access'
 import { useTurns } from '../../stores/turns'
 import { handoff } from '../../stores/handoff'
+import { usePin } from './usePin'
 import { conversationTitle, UNTITLED } from '../../lib/conversations'
 
 const EMPTY = emptyTopic()
@@ -318,6 +320,12 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
             onClick={() => setDeleting({ topic: topicId, title })}
         />
     ) : null
+
+    useAction('stop', !!topicId && state.phase !== 'idle' && { run: () => command(agentId, topicId, 'abort') })
+    useAction('delete-chat', !!topicId && { title: 'Delete conversation…', run: () => setDeleting({ topic: topicId, title }) })
+    // Only what the agent's own list shows can be pinned: not an app's chat, nor one nothing was said in.
+    const pin = usePin(agentId, !header && !channelProp && state.entries.length > 0 ? topicId : undefined)
+    useAction('pin', !header && !channelProp && !!topicId && state.entries.length > 0 && { title: pin.pinned ? 'Unpin conversation' : 'Pin conversation', run: () => void pin.toggle() })
 
     // The same fresh topic the picker's "New conversation" opens, one click from the header.
     const newConversation = (

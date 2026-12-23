@@ -9,6 +9,7 @@ import { useSession } from '../stores/session'
 const ACCOUNT: { value: SettingsPage; label: string }[] = [
     { value: 'profile', label: 'Profile' },
     { value: 'appearance', label: 'Appearance' },
+    { value: 'shortcuts', label: 'Shortcuts' },
     { value: 'api-keys', label: 'API keys' },
     { value: 'agent-changes', label: 'Agent changes' },
 ]

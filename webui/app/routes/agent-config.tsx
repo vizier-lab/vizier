@@ -12,6 +12,7 @@ import { configChanged, faceChanged, fromDetail, problems, toInput } from '../li
 import { AgentSettings, foldOf, sectionForTab, sectionOf } from '../screens/agents/settings/AgentSettings'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageFrame } from '../screens/shared/PageFrame'
+import { useAction } from '../stores/actions'
 import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
 
@@ -243,7 +244,10 @@ function unavailableNote(grants: string[] | undefined): string | undefined {
 
 /** Export…: the dialog loads its counts when it opens, and the download starts once the file is made. */
 function Export({ agentId, name }: { agentId: string; name: string }) {
-    const [open, setOpen] = useState(false)
+    // `?export=1`: asked for from another page.
+    const [params] = useSearchParams()
+    const [open, setOpen] = useState(params.get('export') === '1')
+    useAction('export-agent', { title: `Export ${name}…`, run: () => setOpen(true) })
     const [summary, setSummary] = useState<ExportSummary>()
     const [packing, setPacking] = useState(false)
 

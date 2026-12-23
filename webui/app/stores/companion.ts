@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { transport, transportReady, type CompanionStatus } from '../api/transport'
+import { transport, transportReady, type CompanionStatus, type DesktopCompanion } from '../api/transport'
 import { errorText } from '../lib/desktop'
 import { isInIsland } from '../lib/companion'
 import { toast } from './toasts'
@@ -15,11 +15,23 @@ type CompanionStore = {
     status: CompanionStatus | null
     /** Starts listening to the shell; idempotent. */
     init: () => void
+    /** Opens the island on a conversation, or brings it to the front there. */
+    open: (agentId: string, topicId: string) => Promise<void>
     /** Opens the island on a conversation, or ends companion mode where it is open already. */
     toggle: (agentId: string, topicId: string) => Promise<void>
 }
 
 let started = false
+
+async function attempt(what: (companion: DesktopCompanion) => Promise<void>) {
+    const companion = transport.desktop?.companion
+    if (!companion) return
+    try {
+        await what(companion)
+    } catch (e) {
+        toast.error('Companion mode didn’t open', errorText(e, 'Something went wrong.'))
+    }
+}
 
 export const useCompanion = create<CompanionStore>()((set, get) => ({
     status: null,
@@ -37,16 +49,9 @@ export const useCompanion = create<CompanionStore>()((set, get) => ({
             }
         })
     },
-    toggle: async (agentId, topicId) => {
-        const companion = transport.desktop?.companion
-        if (!companion) return
-        try {
-            if (isInIsland(get().status, agentId, topicId)) await companion.end()
-            else await companion.open({ agent_id: agentId, topic_id: topicId })
-        } catch (e) {
-            toast.error('Companion mode didn’t open', errorText(e, 'Something went wrong.'))
-        }
-    },
+    open: (agentId, topicId) => attempt((companion) => companion.open({ agent_id: agentId, topic_id: topicId })),
+    toggle: (agentId, topicId) =>
+        isInIsland(get().status, agentId, topicId) ? attempt((companion) => companion.end()) : get().open(agentId, topicId),
 }))
 
 /** The page of the conversation in the island, which the person reads there. */

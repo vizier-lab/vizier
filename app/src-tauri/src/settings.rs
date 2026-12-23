@@ -46,6 +46,9 @@ pub struct DesktopSettings {
     /// it yet; kept for sign-in redirects and push notifications. Applies at the next start.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
+    /// The keys that open the companion from any program, as the WebUI writes them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub companion_shortcut: Option<String>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
@@ -59,6 +62,7 @@ impl DesktopSettings {
             web_access: WebAccess::default(),
             updates: Updates::default(),
             base_url: None,
+            companion_shortcut: None,
             extra: serde_json::Map::new(),
         }
     }

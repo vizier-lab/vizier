@@ -27,8 +27,10 @@ import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { DeleteAction, PageEmpty, Section, Sections, useGo } from '../shared/Entries'
 import { Markdown } from '../shared/Markdown'
 import { PageFrame } from '../shared/PageFrame'
+import { useAction } from '../../stores/actions'
 import { useAgents } from '../../stores/agents'
 import { clearDraft, pendingDraft, saveDraft } from '../../stores/drafts'
+import { useKeys } from '../../stores/shortcuts'
 import { toast } from '../../stores/toasts'
 import { useRecordRecent } from '../search/useRecordRecent'
 import { useAgentAllows } from '../../lib/access'
@@ -405,6 +407,8 @@ function EditDoc({ agentId, bundle, path }: DocProps) {
             setSaving(false)
         }
     }
+    useAction('save', { run: () => void save() })
+    const saveKeys = useKeys('save')
 
     return (
         <PageFrame
@@ -417,7 +421,7 @@ function EditDoc({ agentId, bundle, path }: DocProps) {
                     <Button onClick={() => (clearDraft(key), navigate(back))}>
                         {dirty ? 'Discard' : 'Cancel'}
                     </Button>
-                    <Button variant="primary" loading={saving} disabled={!dirty} shortcut="Ctrl S" onClick={() => void save()}>
+                    <Button variant="primary" loading={saving} disabled={!dirty} shortcut={saveKeys} onClick={() => void save()}>
                         Save
                     </Button>
                 </>
@@ -440,7 +444,7 @@ function EditDoc({ agentId, bundle, path }: DocProps) {
                 {doc === null ? (
                     <Skeleton lines={14} className="min-h-0 flex-1" />
                 ) : (
-                    <MarkdownEditor look="compact" mode={mobile ? 'markdown' : undefined} value={text} onChange={edit} onSaveShortcut={() => void save()} className="min-h-[420px] flex-1" />
+                    <MarkdownEditor look="compact" mode={mobile ? 'markdown' : undefined} value={text} onChange={edit} className="min-h-[420px] flex-1" />
                 )}
                 <p className="type-small text-faint">Link another document with [[bundle/document]].</p>
             </div>

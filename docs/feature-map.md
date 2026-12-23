@@ -29,7 +29,7 @@ Path prefixes used below:
 |---|---|---|---|---|
 | Memory bundles, revisions & embeddings | `core/service/memory.rs`, `core/storage/memory.rs`, `core/storage/memory_bundle.rs`, `core/storage/sqlite/memory.rs`, `core/storage/sqlite/memory_revision.rs`, `core/embedding/`, `core/indexer/` | `http/api/v1/agents/memory.rs`, `http/api/v1/agents/link_targets.rs`, `http/api/v1/embedding.rs` | `ui/memory.tsx` | `arch/storage.md` |
 | Dream cycle & learning journal | `core/learning/`, `core/scheduler/dream/`, `core/service/learning.rs`, `core/service/dream.rs`, `core/storage/learning.rs`, `core/storage/dream_journal.rs` | `http/api/v1/agents/learning.rs`, `http/api/v1/agents/dream.rs` | `ui/agent-learning.tsx` | `arch/scheduler.md` |
-| Omnisearch | `core/service/search/` | `http/api/v1/search.rs` | `ui/home.tsx` | `specs/088-omnisearch/` |
+| Omnisearch | `core/service/search/` | `http/api/v1/search.rs` | `webui/app/screens/search/`, `webui/app/stores/omnisearch.ts` | `specs/088-omnisearch/` |
 
 ## Tools, Sandbox & Extensibility
 
@@ -53,6 +53,7 @@ Path prefixes used below:
 | Shared conversations | `core/service/conversations.rs` | `http/api/v1/shares.rs` | `ui/share.tsx`, `ui/settings-shares.tsx` | `arch/tools.md` |
 | Notifications & inbox | `core/notifications/`, `core/storage/sqlite/notification.rs` | `http/inbox.rs`, `http/api/v1/notifications.rs` | `ui/home.tsx` | `arch/notifications.md` |
 | Themes & appearance | — | — | `ui/settings-appearance.tsx`, `ui/settings-appearance-edit.tsx` | `arch/webui.md` |
+| Shortcuts & commands | — | — | `ui/settings-shortcuts.tsx`, `webui/app/lib/shortcuts/`, `webui/app/stores/{shortcuts,actions}.ts`, `webui/app/layouts/useAppActions.ts`, `design/src/components/ShortcutRow/` | `app/shortcut.rs` (global), `arch/webui.md` |
 
 ## Autonomy & Automation
 

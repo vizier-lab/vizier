@@ -1,6 +1,6 @@
 # Search
 
-One box finds anything you can open. Press **Ctrl K** (**⌘K** on a Mac), or the search button on the rail above the theme switch; on a phone it is in the top bar.
+One box finds anything you can open. Press **Ctrl K** (**⌘K** on a Mac), or the search button on the rail above the theme switch; on a phone it is in the top bar. The keys can be changed in [Settings › Shortcuts](./shortcuts.md).
 
 Opened inside an agent, it searches that agent. Press **Backspace** on the empty field to search every agent you can use. From Home or Settings it already does.
 
@@ -29,11 +29,21 @@ You only ever see what you could open yourself. On a shared agent that is what y
 |---|---|
 | ↑ ↓, Enter | choose and open |
 | Tab, Shift+Tab | narrow to chats, memory, artifacts or pages |
-| `>` | commands: new chat, new schedule, create or import an agent, new API key, switch theme |
+| `>` | commands, see below |
 | Backspace on an empty field | leave commands, or search every agent |
 | Esc | close |
 
 With nothing typed it lists where you have been lately, then your agents. That list is kept in your browser and cleared when you sign out.
+
+## Commands
+
+After `>` the list is what you can do from where you are, with its [shortcut](./shortcuts.md) where it has one:
+
+- **This conversation**, with a chat open: stop the reply, pin, share, ask a side question, start a checkpoint, delete.
+- **The open agent**: a new chat, schedule, trigger or skill, and export.
+- **Vizier**: a new chat with another agent, create or import an agent, hide the sidebar, mark notifications as read, switch theme, create an API key; in the desktop app also a new app and Companion.
+
+What your role or your access to the agent doesn't allow is left out. Deleting still asks first.
 
 ## After an upgrade
 

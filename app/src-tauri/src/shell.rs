@@ -29,6 +29,7 @@ use crate::{
     engine::{CommandError, Engine, SettingsPatch},
     ipc::{self, AssetReply, Inboxes, IpcError, Topics},
     settings::DesktopSettings,
+    shortcut,
 };
 
 struct Shell {
@@ -774,7 +775,8 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init());
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build());
 
     builder = builder.register_asynchronous_uri_scheme_protocol("vizier-asset", |ctx, request, responder| {
         if browser::guard::is_agent_window(ctx.webview_label()) {
@@ -832,7 +834,7 @@ pub fn run() {
         desktop_local_setup, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
-        desktop_settings_set, desktop_ready, desktop_take_import, save_file, save_text, open_file, notify, update_check,
+        desktop_settings_set, shortcut::host::desktop_shortcut_get, shortcut::host::desktop_shortcut_set, desktop_ready, desktop_take_import, save_file, save_text, open_file, notify, update_check,
         update_install, runtime_debug_stop_scheduler, desktop_parity_capture,
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
@@ -852,7 +854,7 @@ pub fn run() {
         desktop_local_setup, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
-        desktop_settings_set, desktop_ready, desktop_take_import, save_file, save_text, open_file, notify, update_check,
+        desktop_settings_set, shortcut::host::desktop_shortcut_get, shortcut::host::desktop_shortcut_set, desktop_ready, desktop_take_import, save_file, save_text, open_file, notify, update_check,
         update_install,
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
@@ -916,6 +918,7 @@ pub fn run() {
             browsers.start_housekeeping();
             app.manage(browsers);
             companion::commands::setup(&handle, sessions.clone());
+            shortcut::setup(&handle, engine.clone(), sessions.clone());
             // The engine runs only once This computer is set up (FR-004a); it keeps running while
             // a server account is active (FR-004).
             tauri::async_runtime::spawn(async move {
@@ -986,7 +989,7 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open" => focus_main(app),
-                    "companion" => companion::commands::open(app, Default::default()),
+                    "companion" => shortcut::open_companion(app),
                     "quit" => {
                         let app = app.clone();
                         tauri::async_runtime::spawn(quit(app));

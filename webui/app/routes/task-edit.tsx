@@ -12,6 +12,7 @@ import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 import { wallClockString, zoned } from '../lib/timezone'
 import { useAgentAllows } from '../lib/access'
+import { useAction } from '../stores/actions'
 import { useAgents } from '../stores/agents'
 
 const dateTime = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -90,6 +91,8 @@ function TaskEditForm() {
         }
     }
 
+    useAction('save', { run: () => void submit() })
+
     const words = kind === 'cron' ? describeCron(cron.trim()) : null
     const runs = words ? `Runs ${words.charAt(0).toLowerCase()}${words.slice(1)}.` : kind === 'one_time' && at ? `Runs once, ${dateTime.format(at)}.` : ''
     return (
@@ -109,7 +112,7 @@ function TaskEditForm() {
                             <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus={creating} />
                             <div className="flex flex-col gap-6">
                                 <span className="type-ui-medium text-fg">Instruction</span>
-                                <MarkdownEditor look="compact" mode={mobile ? 'markdown' : undefined} value={instruction} onChange={setInstruction} onSaveShortcut={() => void submit()} className="min-h-260" />
+                                <MarkdownEditor look="compact" mode={mobile ? 'markdown' : undefined} value={instruction} onChange={setInstruction} className="min-h-260" />
                             </div>
                         </Section>
                         <Section title="When">

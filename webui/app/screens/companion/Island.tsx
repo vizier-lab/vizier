@@ -1,6 +1,7 @@
-import { Island, IslandAsk, IslandHead, IslandTool, SigilProfilesProvider } from '@vizier/design'
+import { Island, IslandAsk, IslandHead, IslandList, IslandTool, ListItem, Picker, Sigil, SigilProfilesProvider } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Agent } from '../../api/endpoints/agents'
 import { integrationKinds } from '../../api/endpoints/integrations'
 import { getInstanceZone } from '../../api/endpoints/timezone'
 import { isDesktop, transport, type DesktopCompanion } from '../../api/transport'
@@ -17,7 +18,7 @@ import { useDesktop } from '../../stores/desktop'
 import { useSession } from '../../stores/session'
 import { Talk } from './Talk'
 
-/** The agent last talked to here, so that the tray brings the same one. */
+/** The agent last talked to here, offered first the next time. */
 const LAST_AGENT = 'vizier.companion.agent'
 
 function lastAgent(): string | null {
@@ -155,7 +156,8 @@ function Opened({ companion, serverName }: { companion: DesktopCompanion; server
     const addons = useAddons((s) => s.byAgent)
     const status = useCompanion((s) => s.status)
     const [conversation, setConversation] = useState<Conversation | null>(null)
-    const [problem, setProblem] = useState<'old_server' | 'no_agent' | null>(null)
+    const [problem, setProblem] = useState<'which' | 'old_server' | 'no_agent' | null>(null)
+    const [asked, setAsked] = useState(0)
     const able = useMemo(() => agents.filter((a) => addons[a.agent_id]?.has(COMPUTER_ADDON)), [agents, addons])
 
     const begin = useCallback(
@@ -184,10 +186,14 @@ function Opened({ companion, serverName }: { companion: DesktopCompanion; server
         if (wanted.agent_id && wanted.topic_id && (await begin(wanted.agent_id, wanted.topic_id))) return
         await loadAddons(ids)
         const on = ids.filter((id) => useAddons.getState().byAgent[id]?.has(COMPUTER_ADDON))
-        const last = lastAgent()
-        const agentId = on.find((id) => id === last) ?? on[0]
-        if (!wanted.agent_id && agentId && (await begin(agentId, nanoid(10)))) return
+        // With one agent there is nothing to ask.
+        if (on.length === 1 && on[0] !== wanted.agent_id && (await begin(on[0], nanoid(10)))) return
         setConversation(null)
+        if (on.length > 1) {
+            // Summoned again it is a new question: nothing typed, the last agent first.
+            setAsked((n) => n + 1)
+            return setProblem('which')
+        }
         const kinds = await integrationKinds('addon').catch(() => null)
         setProblem(kinds && !kinds.some((k) => k.id === COMPUTER_ADDON) ? 'old_server' : 'no_agent')
     }, [companion, begin])
@@ -222,6 +228,7 @@ function Opened({ companion, serverName }: { companion: DesktopCompanion; server
                 In Vizier, open an agent, go to Connections, then Addons, and add Companion.
             </Said>
         )
+    if (problem === 'which') return <Which key={asked} companion={companion} agents={able} onAgent={(agentId) => void begin(agentId, nanoid(10))} />
     const agent = conversation && agents.find((a) => a.agent_id === conversation.agentId)
     if (!conversation || !status?.open) return <Blank companion={companion} />
     return (
@@ -236,6 +243,42 @@ function Opened({ companion, serverName }: { companion: DesktopCompanion; server
             onAgent={(agentId) => void begin(agentId, nanoid(10))}
             onTopic={(topicId = nanoid(10)) => void begin(conversation.agentId, topicId)}
         />
+    )
+}
+
+/** Opened without a conversation: whose is it? */
+function Which({ companion, agents, onAgent }: { companion: DesktopCompanion; agents: Agent[]; onAgent: (agentId: string) => void }) {
+    const box = useMeasured(companion)
+    const [query, setQuery] = useState('')
+    const [last] = useState(lastAgent)
+    const sorted = [...agents].sort((a, b) => Number(b.agent_id === last) - Number(a.agent_id === last))
+    const found = sorted.filter((a) => a.name.toLowerCase().includes(query.trim().toLowerCase()))
+    useEffect(() => {
+        const key = (e: KeyboardEvent) => e.key === 'Escape' && void companion.end()
+        window.addEventListener('keydown', key)
+        return () => window.removeEventListener('keydown', key)
+    }, [companion])
+    return (
+        <Island ref={box} windowed>
+            <div className="flex items-center gap-8" data-tauri-drag-region>
+                <h2 className="pointer-events-none min-w-0 flex-1 truncate type-body-strong">Open Companion with</h2>
+                <IslandTool icon="close" label="Close (Esc)" onClick={() => void companion.end()} />
+            </div>
+            <IslandList>
+                <Picker<Agent>
+                    fill
+                    label="Agents"
+                    search={{ placeholder: 'Pick an agent', value: query, onChange: setQuery, autoFocus: true }}
+                    sections={[{ items: found }]}
+                    getKey={(a) => a.agent_id}
+                    renderItem={(a) => (
+                        <ListItem shape="bare" className="w-full" leading={<Sigil agentId={a.agent_id} size="xs" image={assetSrc(a.avatar_url)} />} title={a.name} />
+                    )}
+                    onSelect={(a) => onAgent(a.agent_id)}
+                    empty="No agent matched. Try another word."
+                />
+            </IslandList>
+        </Island>
     )
 }
 

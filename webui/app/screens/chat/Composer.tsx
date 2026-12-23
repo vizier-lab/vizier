@@ -11,6 +11,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../../api/client'
 import { entityToken, insertEntityLink } from '../../lib/entityLinks'
+import { useAction } from '../../stores/actions'
 import { isEntitySuggestion, suggestionsFor, useLinkTargets, type EntitySuggestion } from '../../stores/linkTargets'
 import { skillDescription } from '../../lib/skillDescription'
 import { useMobile } from '../../lib/useMobile'
@@ -254,6 +255,35 @@ export function Composer({
         }
     }, [agentId, readsSkills])
 
+    // The commands that put a slash command in the box. A side question is asked with what is typed
+    // already; a checkpoint takes no words, so a draft steps aside until it has run or is cleared.
+    const box = useRef<HTMLDivElement>(null)
+    const aside = useRef('')
+    const change = (next: string) => {
+        setValue(next || aside.current)
+        if (!next) aside.current = ''
+    }
+    const put = (text: string) => {
+        setValue(text)
+        requestAnimationFrame(() => {
+            const field = box.current?.querySelector('textarea')
+            field?.focus()
+            field?.setSelectionRange(field.value.length, field.value.length)
+        })
+    }
+    const typing = !disabledReason && !voice
+    useAction('side-question', typing && !!onSideChat && { detail: '/btw', run: () => put(/^\/btw\b/.test(value) ? value : `/btw ${value}`) })
+    useAction(
+        'checkpoint',
+        typing && {
+            detail: '/checkpoint',
+            run: () => {
+                if (value.trim() !== '/checkpoint') aside.current = value
+                put('/checkpoint')
+            },
+        }
+    )
+
     const add = useCallback((files: File[]) => {
         const tooBig = files.filter((file) => file.size > MAX_UPLOAD_BYTES)
         if (tooBig.length) {
@@ -300,7 +330,7 @@ export function Composer({
             const question = btw[1]?.trim()
             if (!question) return
             onSideChat?.(question)
-            setValue('')
+            change('')
             return
         }
         // Enter in the slash menu completes the name and calls this with what was typed so far:
@@ -316,7 +346,7 @@ export function Composer({
             'abort' | 'checkpoint' | 'lobotomy' | undefined
         if (command) {
             onCommand(command)
-            setValue('')
+            change('')
             return
         }
         const ready = pending.filter((p) => p.state === 'ready')
@@ -367,7 +397,9 @@ export function Composer({
             }
             onSend(text, uploaded, spoken, queue)
             // Only the text that was sent is cleared: what was typed meanwhile stays.
-            setValue((current) => (current === typed ? '' : current))
+            const draft = aside.current
+            aside.current = ''
+            setValue((current) => (current === typed ? draft : current))
             if (failed.length) {
                 toast.error(
                     failed.length === 1
@@ -470,6 +502,7 @@ export function Composer({
 
     return (
         <div
+            ref={box}
             className="relative"
             onDragEnter={(e) => {
                 if (e.dataTransfer.types.includes('Files')) setDragging(true)
@@ -510,7 +543,7 @@ export function Composer({
                           : null
                 }
                 value={value}
-                onValueChange={setValue}
+                onValueChange={change}
                 onSend={(options) =>
                     void (voice ? sendVoice() : send(options?.queue))
                 }

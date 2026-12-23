@@ -240,7 +240,7 @@ export type CompanionStatus =
           borrow_input: boolean
       }
 
-/** Without a conversation: go on with the open one, or start a new one. */
+/** Without a conversation: go on with the open one, or ask which agent for a new one. */
 export type CompanionWanted = { agent_id?: string | null; topic_id?: string | null }
 
 /** Companion mode: the island over the person's other programs, which only the desktop app has. */
@@ -279,6 +279,19 @@ export interface DesktopCompanion {
     openChat(): Promise<void>
 }
 
+/** The keys that open the companion from any program, as in `lib/shortcuts/keys`. */
+export type GlobalShortcut = {
+    keys: string | null
+    /** Why they don't work: another program has them, or this system lets no app have any. */
+    problem: 'taken' | 'unsupported' | null
+}
+
+export interface DesktopShortcut {
+    get(): Promise<GlobalShortcut>
+    /** Null for none. Saved even where they don't work, which the answer says. */
+    set(keys: string | null): Promise<GlobalShortcut>
+}
+
 export type AppTools = {
     tools: { name: string; category: string; description: string; input_schema: object }[]
     category: { name: string; description: string }
@@ -293,6 +306,7 @@ export type AppToolAnswer = { result: unknown; files: { name: string; content: s
 export interface DesktopShell {
     browser: DesktopBrowser
     companion: DesktopCompanion
+    shortcut: DesktopShortcut
     accounts: DesktopAccounts
     /** This app's own version, for the first run's status line. */
     appVersion(): Promise<string>

@@ -1,33 +1,26 @@
 import type { IconName } from '@vizier/design'
-import type { Agent } from '../../api/endpoints/agents'
-import { allows, canManageTasks } from '../../lib/access'
+import { ACTIONS, type Action, type ActionId } from '../../lib/shortcuts/actions'
+import type { Offer } from '../../stores/actions'
 import { matchesAll } from './match'
 
-export type CommandId = 'new-chat' | 'new-chat-with' | 'new-schedule' | 'create-agent' | 'import-agent' | 'create-api-key' | 'switch-theme'
+export type Command = { id: ActionId; title: string; detail?: string; icon: IconName; run: () => void }
 
-export type Command = { id: CommandId; title: string; icon: IconName }
+/** The chat first, then its agent, then the rest: the nearest things on top. */
+const ORDER: Action['group'][][] = [['chat'], ['agent'], ['vizier', 'global']]
 
 /**
- * What can be run from the search, narrowed by the words: only what the role allows, and the
- * current agent's own commands only where there is one.
+ * What can be run from the search now, grouped and narrowed by the words. Only what some screen
+ * offers is here, so what the role or the page doesn't allow is simply left out.
  */
-export function commandList(options: {
-    words: string[]
-    /** The agent search was opened in. */
-    current?: Agent
-    agents: Agent[]
-    can: (permission: string) => boolean
-    canSwitchTheme: boolean
-}): Command[] {
-    const { words, current, agents, can, canSwitchTheme } = options
-    const offered: (Command | false | undefined)[] = [
-        current && allows(current, 'chat') && { id: 'new-chat', title: `New chat with ${current.name}`, icon: 'chat-plus' },
-        agents.some((a) => allows(a, 'chat')) && { id: 'new-chat-with', title: 'New chat with…', icon: 'chat-plus' },
-        current && canManageTasks(current) && { id: 'new-schedule', title: `New schedule for ${current.name}`, icon: 'calendar' },
-        can('agents:create') && { id: 'create-agent', title: 'Create agent', icon: 'plus' },
-        can('agents:create') && { id: 'import-agent', title: 'Import agent', icon: 'upload' },
-        can('settings:api_keys') && { id: 'create-api-key', title: 'Create API key', icon: 'key' },
-        canSwitchTheme && { id: 'switch-theme', title: 'Switch theme', icon: 'theme' },
-    ]
-    return offered.filter((c): c is Command => !!c && matchesAll(words, c.title))
+export function commandGroups(words: string[], offer: (id: ActionId) => Offer | undefined, agentName?: string): { label: string; commands: Command[] }[] {
+    const labels = ['This conversation', agentName ?? 'This agent', 'Vizier']
+    return ORDER.map((groups, i) => ({
+        label: labels[i],
+        commands: ACTIONS.flatMap((action): Command[] => {
+            const now = action.icon && groups.includes(action.group) ? offer(action.id) : undefined
+            if (!now || !action.icon) return []
+            const command = { id: action.id, title: now.title ?? action.title, detail: now.detail, icon: action.icon, run: now.run }
+            return matchesAll(words, command.title, command.detail) ? [command] : []
+        }),
+    })).filter((g) => g.commands.length)
 }

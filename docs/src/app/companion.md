@@ -15,8 +15,10 @@ Open the agent's **Connections**, then **Addons**, and add **Companion**. It has
 
 - Choose **Companion** in the tray menu, from any program.
 - Press the companion button at the top of a chat. That chat continues in the island.
+- Press your own keys, from any program: choose them in **Settings › [Shortcuts](../configuration/shortcuts.md)**, under Global.
+- Run **Open Companion** from [search](../configuration/search.md), after `>`.
 
-The tray starts a new chat with the agent you used last.
+With a chat open in Vizier, the tray and the keys continue that chat. Otherwise you are asked which agent, and a new chat starts.
 
 First choose what the agent can see: one window, several, or the entire screen. The message box appears once something is shared. If the last shared window closes, the island asks again.
 

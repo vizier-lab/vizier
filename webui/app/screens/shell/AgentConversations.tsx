@@ -10,6 +10,7 @@ import { conversationHref, conversationTitle, sidebarSections, sidebarTime } fro
 import { unreadAt } from '../../lib/notifications'
 import { useNotifications } from '../../stores/notifications'
 import { topicKey } from '../../stores/connection'
+import { useConversationList } from '../../stores/conversationList'
 import { useTurns } from '../../stores/turns'
 import { SESSIONS_STEP, useSessions } from './useSessions'
 
@@ -23,9 +24,10 @@ export function AgentConversations({ agentId }: { agentId: string }) {
     const [search] = useSearchParams()
     const [shown, setShown] = useState(SESSIONS_STEP)
     const [sessionQuery, setSessionQuery] = useState('')
-    // The conversation being deleted, while its confirmation is open; and a bump that makes the list look again.
+    // The conversation being deleted, while its confirmation is open; and a count that makes the list look again.
     const [deleting, setDeleting] = useState<DeleteTarget | null>(null)
-    const [listVersion, setListVersion] = useState(0)
+    const listVersion = useConversationList((s) => s.version)
+    const listChanged = useConversationList((s) => s.changed)
     // The server searches; it is asked once typing pauses.
     const [sessionSearch, setSessionSearch] = useState('')
     useEffect(() => {
@@ -95,7 +97,7 @@ export function AgentConversations({ agentId }: { agentId: string }) {
                     if (!c) return
                     try {
                         await pinConversation(agentId, c, pin)
-                        setListVersion((v) => v + 1)
+                        listChanged()
                     } catch (e) {
                         toast.error(pin ? "Couldn't pin the conversation" : "Couldn't unpin the conversation", e instanceof Error ? e.message : undefined)
                     }
@@ -105,7 +107,7 @@ export function AgentConversations({ agentId }: { agentId: string }) {
                     if (!c) return
                     try {
                         await renameTopic(agentId, c.latest_topic, title)
-                        setListVersion((v) => v + 1)
+                        listChanged()
                     } catch (e) {
                         toast.error("Couldn't rename the conversation", e instanceof Error ? e.message : undefined)
                     }
@@ -123,7 +125,7 @@ export function AgentConversations({ agentId }: { agentId: string }) {
                 target={deleting}
                 onClose={() => setDeleting(null)}
                 onDeleted={(topic) => {
-                    setListVersion((v) => v + 1)
+                    listChanged()
                     if (topicId && decodeURIComponent(topicId) === topic) navigate(`/${agentId}/chat/${nanoid(10)}`)
                 }}
             />

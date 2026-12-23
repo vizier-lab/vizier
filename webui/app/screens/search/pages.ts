@@ -24,6 +24,7 @@ const installConnections = ({ can }: Who) => can('settings:integrations')
 export const SETTINGS_PAGES: SettingsEntry[] = [
     { path: '/settings/profile', title: 'Profile', icon: 'user', keywords: 'account username name password sign in' },
     { path: '/settings/appearance', title: 'Appearance', icon: 'theme', keywords: 'theme dark light colors font' },
+    { path: '/settings/shortcuts', title: 'Shortcuts', icon: 'keyboard', keywords: 'keyboard keys hotkeys keybindings' },
     { path: '/settings/api-keys', title: 'API keys', icon: 'key', keywords: 'api key token access' },
     { path: '/settings/agent-changes', title: 'Agent changes', icon: 'history', keywords: 'history log audit' },
     { path: '/settings/shares', title: 'Shared conversations', icon: 'link', keywords: 'share link public', allowed: ({ can }) => can('agents:share_conversations') },

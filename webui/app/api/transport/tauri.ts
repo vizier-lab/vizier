@@ -246,6 +246,10 @@ function openStream(
 export const tauriShell: DesktopShell = {
     browser: tauriBrowser,
     companion: tauriCompanion,
+    shortcut: {
+        get: () => invoke('desktop_shortcut_get'),
+        set: (keys) => invoke('desktop_shortcut_set', { keys }),
+    },
     accounts: tauriAccounts,
     appVersion: () => getVersion(),
     state: () => invoke<DesktopState>('desktop_state'),

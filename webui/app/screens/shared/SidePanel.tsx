@@ -1,6 +1,7 @@
 import { InsetPanel, SlideOver } from '@vizier/design'
 import { useContext, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { somethingOpen } from '../../lib/overlay'
 import { SideInsetContext, type SideInset } from '../../lib/sideInset'
 
 type Props = {
@@ -21,9 +22,6 @@ export function SidePanel({ open, ...panel }: Props) {
     if (!slot) return <SlideOver open={open} {...panel} />
     return open ? <Beside slot={slot} {...panel} /> : null
 }
-
-/** Anything open over the page, which Escape closes before the panel. */
-const OVER = 'dialog[open], [role=dialog], [role=menu], [role=listbox], [data-floating]'
 
 function Beside({ slot, title, onClose, footer, children }: Omit<Props, 'open'> & { slot: SideInset }) {
     const { host, claim, release } = slot
@@ -52,7 +50,10 @@ function Beside({ slot, title, onClose, footer, children }: Omit<Props, 'open'> 
     useEffect(() => {
         // Seen on the way down, while what Escape is meant for is still open.
         const key = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && !document.querySelector(OVER)) close.current()
+            if (e.key !== 'Escape' || somethingOpen()) return
+            // Used up here: the reply behind the panel goes on.
+            e.preventDefault()
+            close.current()
         }
         document.addEventListener('keydown', key, true)
         return () => document.removeEventListener('keydown', key, true)

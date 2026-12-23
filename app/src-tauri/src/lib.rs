@@ -13,6 +13,7 @@ pub mod local_inbox;
 pub mod old_signins;
 pub mod sessions;
 pub mod settings;
+pub mod shortcut;
 pub mod web_access;
 
 #[cfg(feature = "shell")]

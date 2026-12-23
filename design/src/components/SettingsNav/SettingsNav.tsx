@@ -4,7 +4,7 @@ import { cx } from "../../lib/cx";
 import { NavItem } from "../NavItem/NavItem";
 import { NavSection } from "../NavSection/NavSection";
 
-export type SettingsPage = "profile" | "appearance" | "api-keys" | "agent-changes" | "providers" | "users" | "roles" | "cleanup" | "channels" | "addons" | "mcp";
+export type SettingsPage = "profile" | "appearance" | "shortcuts" | "api-keys" | "agent-changes" | "providers" | "users" | "roles" | "cleanup" | "channels" | "addons" | "mcp";
 
 const GROUPS: { label: string; pages: { page: SettingsPage; label: string; icon: IconName }[] }[] = [
   {
@@ -12,6 +12,7 @@ const GROUPS: { label: string; pages: { page: SettingsPage; label: string; icon:
     pages: [
       { page: "profile", label: "Profile", icon: "user" },
       { page: "appearance", label: "Appearance", icon: "theme" },
+      { page: "shortcuts", label: "Shortcuts", icon: "keyboard" },
       { page: "api-keys", label: "API keys", icon: "key" },
       { page: "agent-changes", label: "Agent changes", icon: "history" },
     ],

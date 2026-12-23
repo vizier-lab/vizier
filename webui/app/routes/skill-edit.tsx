@@ -6,7 +6,9 @@ import { createSkill, getSkill, updateSkill, type Skill } from '../api/endpoints
 import { absoluteTime } from '../lib/format'
 import { slugOf } from '../lib/tasks'
 import { PageFrame } from '../screens/shared/PageFrame'
+import { useAction } from '../stores/actions'
 import { clearDraft, pendingDraft, saveDraft } from '../stores/drafts'
+import { useKeys } from '../stores/shortcuts'
 import { toast } from '../stores/toasts'
 import { useAgentAllows } from '../lib/access'
 import { useAgents } from '../stores/agents'
@@ -111,6 +113,9 @@ function SkillEditForm() {
         }
     }
 
+    useAction('save', { run: () => void save() })
+    const saveKeys = useKeys('save')
+
     const discard = () => {
         clearDraft(draftKey)
         setForm(base)
@@ -131,7 +136,7 @@ function SkillEditForm() {
                     <Button onClick={() => (dirty ? discard() : navigate(back))}>
                         {dirty ? 'Discard' : 'Cancel'}
                     </Button>
-                    <Button variant="primary" loading={saving} disabled={!canSave} shortcut="Ctrl S" onClick={() => void save()}>
+                    <Button variant="primary" loading={saving} disabled={!canSave} shortcut={saveKeys} onClick={() => void save()}>
                         Save
                     </Button>
                 </>
@@ -169,7 +174,7 @@ function SkillEditForm() {
                     <TextField label="Description" value={form.description} onChange={(e) => change({ description: e.target.value })} helper="One line: when the agent should reach for it." />
                 </div>
                 <KeywordInput label="Keywords" value={form.keywords} onChange={(keywords) => change({ keywords })} placeholder="Add a keyword" />
-                <MarkdownEditor look="full" outline value={form.content} onChange={(content) => change({ content })} onSaveShortcut={() => void save()} className="min-h-[480px] flex-1" />
+                <MarkdownEditor look="full" outline value={form.content} onChange={(content) => change({ content })} className="min-h-[480px] flex-1" />
             </div>
 
             <Dialog

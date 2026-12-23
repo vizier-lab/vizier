@@ -178,6 +178,10 @@ impl Engine {
         }
     }
 
+    pub fn set_companion_shortcut(&self, keys: Option<String>) {
+        self.save_settings(|s| s.companion_shortcut = keys);
+    }
+
     /// The dispatcher once the engine is serving; every `api`/`topic`/asset call goes here.
     pub async fn dispatcher(&self) -> Option<Arc<Dispatcher>> {
         if !self.state().is_serving() {

@@ -15,7 +15,8 @@ use crate::{
     sessions::Sessions,
 };
 
-/// What the island is asked to open. Without a conversation it starts a new one.
+/// What the island is asked to open. Without a conversation it goes on with the open one, or asks which
+/// agent for a new one.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Wanted {
     pub agent_id: Option<String>,
@@ -110,6 +111,11 @@ pub fn open(app: &AppHandle, wanted: Wanted) {
     }
     let _ = app.emit_to(ISLAND, "companion://open", ());
     announce(app);
+}
+
+/// Whether an agent is in the island now, hidden or not.
+pub fn is_open(app: &AppHandle) -> bool {
+    app.state::<Host>().companion.status()["open"] == json!(true)
 }
 
 /// Ends the session and puts the island away. For an account switch, sign-out and quitting too.

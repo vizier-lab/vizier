@@ -3,6 +3,7 @@ import type { SearchKind, SearchResult } from '../../api/endpoints/search'
 import { sidebarTime } from '../../lib/conversations'
 import { assetSrc } from '../../lib/fileUrls'
 import { bytes } from '../../lib/format'
+import type { ActionId } from '../../lib/shortcuts/actions'
 import { ranges } from './match'
 import type { RecentKind } from './recent'
 import type { Row } from './results'
@@ -42,6 +43,8 @@ export type RowContext = {
     scoped: boolean
     /** Each agent's picture, for rows of every agent. */
     images: Record<string, string | undefined>
+    /** A command's keys, where there is a keyboard to press them on. */
+    keys?: (id: ActionId) => string | undefined
 }
 
 /** What only this kind shows at the row's end. */
@@ -88,7 +91,7 @@ function Line({ text, words, marks, extra }: { text: string; words: string[]; ma
 }
 
 export function RowView({ row, context }: { row: Row; context: RowContext }) {
-    const { words, scoped, images } = context
+    const { words, scoped, images, keys } = context
     const face = (id: string) => <Sigil agentId={id} size="xs" image={assetSrc(images[id])} />
     const item = { shape: 'bare', className: 'w-full' } as const
 
@@ -138,7 +141,9 @@ export function RowView({ row, context }: { row: Row; context: RowContext }) {
             return <ListItem {...item} leading={icon(kind.icon)} title={<Line text={place.title} words={[]} extra={kind.label ?? place.place} />} meta={sidebarTime(place.at)} />
         }
         case 'command':
-            return <ListItem {...item} leading={icon(row.command.icon)} title={<Line text={row.command.title} words={words} />} />
+            return (
+                <ListItem {...item} leading={icon(row.command.icon)} title={<Line text={row.command.title} words={words} extra={row.command.detail} />} meta={keys?.(row.command.id)} />
+            )
         case 'more':
             return <ListItem {...item} leading={icon('chevron-right')} title={<span className="text-muted">Show all {row.total}</span>} />
     }
