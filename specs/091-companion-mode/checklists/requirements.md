@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,5 +31,5 @@
 
 ## Notes
 
-- FR-004 is open: which operating systems the first release covers.
+- FR-004 answered 2026-12-23: Windows, macOS and Linux together. FR-033 and FR-034 cover what a system does not allow.
 - "Client tools" and "engine" appear only in Assumptions, as dependencies.

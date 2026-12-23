@@ -123,6 +123,8 @@ The person records a voice message or starts live voice from the island, and kee
 - A program shows little or no readable text, such as a game or a drawing: the agent works from a picture instead.
 - A program runs with administrator rights, or blocks being captured: the agent says it cannot see or use it.
 - Vizier's own windows, the island included, are not offered for sharing and do not appear in what the agent sees when the entire screen is shared.
+- The person refuses a system permission, or withdraws it later: the agent is told what it cannot do, and the island shows how to allow it.
+- The system shows its own window picker and does not let the app list windows (some Linux desktops): that picker is used in place of the island's, and the rest is unchanged.
 - There are several monitors: the island opens on the one the person is using, and **Entire screen** means that monitor.
 - The shortcut is already taken by another program: the person is told and can choose another. The tray icon and header button still work.
 - The connection to the server is lost while the agent is working: no further click or key is sent, and the island says so.
@@ -138,7 +140,9 @@ The person records a voice message or starts live voice from the island, and kee
 - **FR-001**: Companion mode MUST be offered only in the desktop app, for This computer and for server accounts alike. Where a server does not support it, the app MUST say that the server needs an update.
 - **FR-002**: An agent MUST be usable in companion mode only when its Computer connection is on. It MUST be off until someone turns it on.
 - **FR-003**: Computer tools MUST be offered only in turns the person starts from the desktop app that holds the companion session. They MUST NOT be available in scheduled tasks, channels, web access, dreams or reflections.
-- **FR-004**: Companion mode MUST work on [NEEDS CLARIFICATION: which operating systems must the first release cover: Windows only, or Windows, macOS and Linux together?].
+- **FR-004**: The first release MUST cover Windows, macOS and Linux together, with the same screens, steps and rules on each. No system may get a behaviour that the others are meant to go without.
+- **FR-033**: Where the person's system does not allow something (seeing a window, a shortcut from any program, or clicking and typing in the background), the app MUST say so in plain words before it is needed, and everything else MUST keep working. It MUST NOT get around the limit by breaking FR-013 or FR-022.
+- **FR-034**: Where the system needs the person's permission to see the screen or to click and type, the app MUST explain why, take them to the right place to allow it, and go on once it is allowed. It MUST ask for each only when it is first needed.
 
 **Opening, hiding and ending**
 
@@ -207,15 +211,18 @@ The person records a voice message or starts live voice from the island, and kee
 - **SC-004**: Across all tests, nothing from a window that is not shared, and no password, reaches the agent or the saved conversation.
 - **SC-005**: After Stop, no click or key is sent later than half a second.
 - **SC-006**: 100% of tested steps that send or delete something are asked about first.
-- **SC-007**: In a list of ten everyday programs agreed during planning, the agent can read and point in at least nine. For each, it is known and documented whether it can also click and type.
+- **SC-007**: In a list of ten everyday programs agreed during planning, the agent can read and point in at least nine. For each, it is known and documented whether it can also click and type. This holds on each of the three systems, with a list for each.
 - **SC-008**: Every scenario of stories 1 to 3 gives the same result on This computer and on a server account.
 - **SC-009**: A companion session can be read back in full in the main app, with no step missing.
+- **SC-010**: The tests of stories 1 to 3 pass on Windows, macOS and Linux. Every step that a system does not allow is listed in the user documentation.
 
 ## Assumptions
 
 - "Companion mode" is the working name and may change before release.
-- How many programs accept input without the mouse or keyboard focus is not known yet; no program has been tried. Planning must begin by measuring this. If few do, control may be delivered after looking and pointing, which stand on their own.
+- How many programs accept input without the mouse or keyboard focus is not known yet; no program has been tried. Planning must begin by measuring this on all three systems, and on Linux under both kinds of desktop session (X11 and Wayland). If few do on any of them, control may be delivered after looking and pointing, which stand on their own.
 - Knowing that a step sends or deletes something depends partly on the agent's judgement. Planning must say which steps the app itself can recognise and stop.
+- Many Linux desktops restrict seeing other windows, shortcuts from any program, and input to other programs. There, some steps may only be possible with the person's help, or not at all (FR-033).
+- Desktop builds are unsigned today ([#132](https://github.com/vizier-lab/vizier/issues/132)). On macOS this may make the system forget permissions after an update; planning must check whether signing has to come first.
 - Answers take as long as the agent's model does. Matching the speed of a live video assistant is not a goal.
 - Existing voice, client tools, conversations, file storage and connections are reused.
 - The Computer connection is new to the engine, so a server must be updated before its accounts can use companion mode.
