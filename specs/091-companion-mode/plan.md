@@ -4,7 +4,7 @@
 
 ## Summary
 
-A second window of the desktop app, the island, shows the same WebUI chat at the top of the screen and offers the agent `computer_*` client tools for what the person shares. A new module in the app crate, `companion/`, holds the session, enforces the rules and reaches the system through one trait with an implementation for Windows, macOS and Linux. The agent acts on named controls through the accessibility interfaces, which leaves the person's mouse and keyboard alone. Where a program does not allow that, it may borrow them, with a permission asked once per session. The engine gains only the Computer connection. Decisions: [research.md](research.md).
+A second window of the desktop app, the island, shows the same WebUI chat at the top of the screen and offers the agent `computer_*` client tools for what the person shares. A new module in the app crate, `companion/`, holds the session, enforces the rules and reaches the system through one trait with an implementation for Windows, macOS and Linux. The agent acts on named controls through the accessibility interfaces, which leaves the person's mouse and keyboard alone. Where a program does not allow that, it may borrow them, with a permission asked once per session. The engine gains only the Companion connection. Decisions: [research.md](research.md).
 
 ## Technical Context
 
@@ -68,7 +68,7 @@ docs/src/app/companion.md, docs/architecture/companion.md, docs/feature-map.md
 Each ends in a working state with tests passing. Phases 1 to 5 end with a commit the maintainer can build and check on macOS and Linux; the next phase does not wait for that, but fixes from it come first.
 
 0. **Prove the risky parts, and mock up the rest.** On Windows: the island stays on top, off the taskbar, and comes back without taking focus; the small overlay windows let clicks through; ten everyday programs are measured for reading and acting; a borrowed step stops when the person moves the mouse or types, and puts everything back. For macOS and Linux: a small test program, built from the same code, that prints what the system allows, for the maintainer to run. Mock up the missing states. *Decision point*: if few programs can be acted in, story 2 ships after story 1.
-1. **Island and session.** Window, tray, conversation, voice, and the `shell.rs` changes in [research R5](research.md). The Computer connection. Nothing is seen yet.
+1. **Island and session.** Window, tray, conversation, voice, and the `shell.rs` changes in [research R5](research.md). The Companion connection. Nothing is seen yet.
 2. **See and point, on all three systems** (story 1). Trait, three implementations, picker, outlines, marks, permissions.
 3. **Act, on all three systems** (story 2). Control, send/delete questions, "Your turn", Stop, the agent's cursor.
    Then **borrowing** (research R13) as the last part of the phase, so it is known by then how often it is needed.

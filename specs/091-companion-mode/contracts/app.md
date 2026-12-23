@@ -13,7 +13,7 @@
 | Command | Does |
 |---|---|
 | `companion_wanted` | what the island was asked to open, once |
-| `companion_begin {agent_id, topic_id, agent_name}` | starts the session; `false` when the agent has no Computer connection |
+| `companion_begin {agent_id, topic_id, agent_name}` | starts the session; `false` when the agent has no Companion connection |
 | `companion_abilities` | what this system allows, each with a reason if not |
 | `companion_windows` / `companion_thumbnail {id}` | the windows to choose from; a small picture of one |
 | `companion_share {ids}` / `companion_unshare {id}` | changes what is shared |

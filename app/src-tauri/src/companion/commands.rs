@@ -155,7 +155,7 @@ pub async fn companion_wanted(host: Hosted<'_>, webview: Webview) -> Result<Opti
     Ok(host.wanted.lock().map_err(|e| e.to_string())?.take())
 }
 
-/// Starts the session on a conversation. `false` when the agent has no Computer connection.
+/// Starts the session on a conversation. `false` when the agent has no Companion connection.
 #[tauri::command]
 pub async fn companion_begin(
     agent_id: String,

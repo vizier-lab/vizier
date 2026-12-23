@@ -219,7 +219,7 @@ function Opened({ companion, serverName }: { companion: DesktopCompanion; server
     if (problem === 'no_agent')
         return (
             <Said companion={companion} title="No agent can see your computer yet">
-                In Vizier, open an agent, go to Connections, then Addons, and add Computer.
+                In Vizier, open an agent, go to Connections, then Addons, and add Companion.
             </Said>
         )
     const agent = conversation && agents.find((a) => a.agent_id === conversation.agentId)

@@ -105,7 +105,7 @@ The window is built hidden, when the first agent with the connection is known, s
 
 A client tool may take up to 600 seconds (`MAX_TIMEOUT_SECS`, **read**). Permission, send/delete questions and "Your turn" wait inside the call for up to 10 minutes. After that the answer is `waiting`, and the agent ends its turn. "Your turn" goes on by itself when the marked control or its window changes.
 
-## R11. The Computer connection
+## R11. The Companion connection
 
 **Decision**: A built-in addon kind `computer_use` in `integrations/kinds/`, like `web_browser`, with one setting, `click_and_type` (on unless switched off). Its client tools use the category `computer`; an addon id may not be the same as a category.
 

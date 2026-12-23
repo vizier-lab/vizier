@@ -23,7 +23,7 @@ It belongs to the desktop app only, and works the same with an agent on **This c
 - **Shared**: the windows, or the entire screen, the person has chosen to let the agent see.
 - **Control**: permission for the agent to click and type in what is shared, without using the person's mouse or keyboard.
 - **Borrowing**: the backup, in which the agent uses the person's real mouse and keyboard for a step. It has a permission of its own.
-- **Computer connection**: the per-agent switch that allows companion mode, shown under Connections like Web browser.
+- **Companion connection**: the per-agent switch that allows companion mode, shown under Connections like Web browser.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -33,7 +33,7 @@ A person working in another program chooses Companion from the tray icon. The is
 
 **Why this priority**: It is useful by itself, changes nothing on the person's computer, and everything else builds on it.
 
-**Independent Test**: With the offline test model and an agent with Computer switched on, open the island over another program, share its window, and ask where a setting is. The answer appears in the island and the setting is marked. Another open window, not shared, never reaches the agent.
+**Independent Test**: With the offline test model and an agent with Companion switched on, open the island over another program, share its window, and ask where a setting is. The answer appears in the island and the setting is marked. Another open window, not shared, never reaches the agent.
 
 **Acceptance Scenarios**:
 
@@ -79,10 +79,10 @@ In a chat, the person presses the companion button in the header, or accepts whe
 
 **Acceptance Scenarios**:
 
-1. **Given** a chat with an agent that has Computer switched on, **When** the person presses the companion button beside Share, **Then** that conversation opens in the island at the choice of what to share.
+1. **Given** a chat with an agent that has Companion switched on, **When** the person presses the companion button beside Share, **Then** that conversation opens in the island at the choice of what to share.
 2. **Given** a chat, **When** the agent asks to see a window, **Then** a card gives its reason with **Choose window** and **Not now**. Nothing is shared until the person has chosen.
-3. **Given** companion mode is on, **When** the person looks at the conversation in the main app, **Then** the button is lit and a line says the conversation is open in the island. Pressing the button again ends companion mode.
-4. **Given** the island is open, **When** the person picks another agent, **Then** a new conversation starts with it, listing only agents with Computer switched on. What was shared and any control do not carry over.
+3. **Given** companion mode is on, **When** the person looks at the conversation in the main app, **Then** the companion button is shown as selected. Pressing the button again ends companion mode.
+4. **Given** the island is open, **When** the person picks another agent, **Then** a new conversation starts with it, listing only agents with Companion switched on. What was shared and any control do not carry over.
 5. **Given** a finished companion session, **When** the person opens the conversation, **Then** it shows what was looked at, what was done, and the pictures taken.
 
 ---
@@ -98,8 +98,8 @@ A person signed in to their team's server uses companion mode with an agent that
 **Acceptance Scenarios**:
 
 1. **Given** a server account, **When** the person uses companion mode, **Then** seeing, pointing and control behave as on This computer, and the island names the server.
-2. **Given** a server account, **When** the person turns Computer on, **Then** they are told that what the agent reads and the pictures it takes are saved with the conversation on that server.
-3. **Given** a server that does not support the Computer connection yet, **When** the person looks for companion mode, **Then** it is unavailable and the reason is that the server needs an update.
+2. **Given** a server account, **When** the person turns Companion on, **Then** they are told that what the agent reads and the pictures it takes are saved with the conversation on that server.
+3. **Given** a server that does not support the Companion connection yet, **When** the person looks for companion mode, **Then** it is unavailable and the reason is that the server needs an update.
 
 ---
 
@@ -132,7 +132,7 @@ The person records a voice message or starts live voice from the island, and kee
 - There are several monitors: the island opens on the one the person is using, and **Entire screen** means that monitor.
 - The connection to the server is lost while the agent is working: no further click or key is sent, and the island says so.
 - The person locks the computer, signs out, switches account or quits the app: the companion session ends.
-- The agent's Computer connection is turned off during a session: the session ends.
+- The agent's Companion connection is turned off during a session: the session ends.
 
 ## Requirements *(mandatory)*
 
@@ -141,7 +141,7 @@ The person records a voice message or starts live voice from the island, and kee
 **Where it is available**
 
 - **FR-001**: Companion mode MUST be offered only in the desktop app, for This computer and for server accounts alike. Where a server does not support it, the app MUST say that the server needs an update.
-- **FR-002**: An agent MUST be usable in companion mode only when its Computer connection is on. It MUST be off until someone turns it on.
+- **FR-002**: An agent MUST be usable in companion mode only when its Companion connection is on. It MUST be off until someone turns it on.
 - **FR-003**: Computer tools MUST be offered only in turns the person starts from the desktop app that holds the companion session. They MUST NOT be available in scheduled tasks, channels, web access, dreams or reflections.
 - **FR-004**: The first release MUST cover Windows, macOS and Linux together, with the same screens, steps and rules on each. No system may get a behaviour that the others are meant to go without.
 - **FR-033**: Where the person's system does not allow something (seeing a window, or clicking and typing in the background), the app MUST say so in plain words before it is needed, and everything else MUST keep working. It MUST NOT get around the limit by breaking FR-013, FR-022 or FR-035.
@@ -179,7 +179,7 @@ The person records a voice message or starts live voice from the island, and kee
 - **FR-023**: Where a program does not accept input under FR-022, and borrowing is refused, switched off or not possible, the agent MUST point and ask the person to do the step, and MUST go on when it is done. The person MUST be able to skip the step or stop.
 - **FR-024**: Before each click or key, it MUST be checked that the target is still shared and is still what the agent last saw. Otherwise nothing is sent and the agent is told.
 - **FR-025**: Stop MUST be in reach in the island for as long as the agent works. It MUST end the work without ending companion mode or withdrawing control.
-- **FR-026**: The person MUST be able to turn off clicking and typing for an agent in its Computer connection, leaving it to look and point only. Borrowing MUST have a switch of its own there.
+- **FR-026**: The person MUST be able to turn off clicking and typing for an agent in its Companion connection, leaving it to look and point only. Borrowing MUST have a switch of its own there.
 - **FR-035**: The agent MAY borrow the person's mouse and keyboard only for a step that failed without them. Permission MUST be asked separately from control, once per companion session, and MUST end with the session.
 - **FR-036**: While borrowing, the island MUST say so. Any mouse movement or key from the person MUST stop it at once. Afterwards the pointer and the front window MUST be put back.
 - **FR-037**: Borrowed input MUST go only to a shared window: a click only where that window is the one under the pointer, and a key only while it has the keyboard. Otherwise nothing is sent. FR-015, FR-021 and FR-025 apply unchanged.
@@ -189,7 +189,7 @@ The person records a voice message or starts live voice from the island, and kee
 - **FR-027**: A companion session MUST be an ordinary conversation of the account, with the same messages, skills, questions and voice as in chat. Opening the island from a chat MUST continue that chat, and opening it any other way MUST start a new one. From the island the person MUST be able to start a new conversation, switch to another one with the same agent and choose the model of this conversation, but not while the agent works. What is shared and allowed MUST stay with the same agent and MUST NOT pass to another agent or account.
 - **FR-028**: The conversation MUST record what was looked at and done, and keep the pictures taken with its files.
 - **FR-029**: The record MUST NOT include text the agent was prevented from reading, such as passwords.
-- **FR-030**: The Computer connection MUST say where text and pictures are saved, naming the server on a server account.
+- **FR-030**: The Companion connection MUST say where text and pictures are saved, naming the server on a server account.
 
 **How it looks**
 
@@ -203,7 +203,7 @@ The person records a voice message or starts live voice from the island, and kee
 
 - **Companion session**: its conversation, agent and account, what is shared, and whether control and borrowing are allowed. It exists only while companion mode is on.
 - **Shared item**: a window, or the entire screen of one monitor.
-- **Computer connection**: an agent's switch for companion mode, whether it may click and type, and whether it may ask to borrow the mouse and keyboard.
+- **Companion connection**: an agent's switch for companion mode, whether it may click and type, and whether it may ask to borrow the mouse and keyboard.
 - **Mark**: a place in a shared item and its label.
 
 ## Success Criteria *(mandatory)*
@@ -232,7 +232,7 @@ The person records a voice message or starts live voice from the island, and kee
 - Desktop builds are unsigned today ([#132](https://github.com/vizier-lab/vizier/issues/132)). On macOS this may make the system forget permissions after an update; planning must check whether signing has to come first.
 - Answers take as long as the agent's model does. Matching the speed of a live video assistant is not a goal.
 - Existing voice, client tools, conversations, file storage and connections are reused.
-- The Computer connection is new to the engine, so a server must be updated before its accounts can use companion mode.
+- The Companion connection is new to the engine, so a server must be updated before its accounts can use companion mode.
 - Screens not drawn in the mockup are mocked up and approved before they are built, per `DESIGN.md`.
 
 ### Out of scope

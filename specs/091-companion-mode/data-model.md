@@ -53,6 +53,6 @@ An outline is a list of controls read from one shared item: `ref`, `role`, `name
 
 `item`, `ref`, `label` (at most 60 characters). At most 5 at a time. Removed when its control is gone, its item is no longer shared, the agent marks something else, or the session ends.
 
-## Computer connection (engine, stored as other integrations)
+## Companion connection (engine, stored as other integrations)
 
 Kind `computer_use`; settings `{ "click_and_type": bool, "borrow_input": bool }`, both default true. `borrow_input` has no effect without `click_and_type`. Unknown fields are refused.

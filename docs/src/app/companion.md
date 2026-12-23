@@ -6,7 +6,7 @@ Companion mode is part of the desktop app on Windows, macOS and Linux. It works 
 
 ## Add it to an agent
 
-Open the agent's **Connections**, then **Addons**, and add **Computer**. It has two switches:
+Open the agent's **Connections**, then **Addons**, and add **Companion**. It has two switches:
 
 - **Click and type**: off, the agent only looks and points.
 - **Borrow your mouse and keyboard**: for programs that ignore clicks made in the background.

@@ -33,7 +33,7 @@ use crate::{
 use platform::{Desktop, Handle, Piece, Rect, Window};
 use session::{Answer, Consent, Session};
 
-/// The agent's Computer connection.
+/// The agent's Companion connection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Allowed {
     pub click_and_type: bool,
@@ -43,7 +43,7 @@ pub struct Allowed {
 impl Allowed {
     pub const NOTHING: Self = Self { click_and_type: false, borrow_input: false };
 
-    /// `None` when the agent has no Computer connection switched on. An error when the account
+    /// `None` when the agent has no Companion connection switched on. An error when the account
     /// can't be asked right now, which says nothing about the agent.
     pub async fn of(backend: &dyn Backend, agent_id: &str) -> Result<Option<Self>, String> {
         let agent: String = url::form_urlencoded::byte_serialize(agent_id.as_bytes()).collect();

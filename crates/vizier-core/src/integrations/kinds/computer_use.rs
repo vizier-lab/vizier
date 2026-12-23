@@ -1,4 +1,4 @@
-//! The "Computer" addon. Like the web browser it adds no tools here: the desktop app's companion
+//! The "Companion" addon. Like the web browser it adds no tools here: the desktop app's companion
 //! island declares them on its own conversation, and runs them on the person's own computer.
 
 use serde_json::{Value, json};
@@ -27,7 +27,7 @@ impl IntegrationKind for ComputerUseKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "Computer",
+            name: "Companion",
             description: "See the windows you share, show you where to look, and click and type for you, in the desktop app's companion mode",
             icon: ID,
             fields: vec![
@@ -45,7 +45,7 @@ impl IntegrationKind for ComputerUseKind {
         };
         for (key, value) in map {
             if !SWITCHES.contains(&key.as_str()) {
-                return Err(format!("the Computer addon has no setting called {key}"));
+                return Err(format!("the Companion addon has no setting called {key}"));
             }
             if !value.is_boolean() {
                 return Err(format!("{key} is on or off"));
@@ -72,10 +72,10 @@ mod tests {
         let fields = ComputerUseKind.listing().fields;
         assert_eq!(fields.iter().map(|f| f.key).collect::<Vec<_>>(), SWITCHES);
         for good in [Value::Null, json!({}), json!({ "click_and_type": false, "borrow_input": true })] {
-            assert!(ComputerUseKind.validate("Computer", &good).is_ok(), "{good}");
+            assert!(ComputerUseKind.validate("Companion", &good).is_ok(), "{good}");
         }
         for bad in [json!([]), json!({ "x": true }), json!({ "click_and_type": "yes" })] {
-            assert!(ComputerUseKind.validate("Computer", &bad).is_err(), "{bad}");
+            assert!(ComputerUseKind.validate("Companion", &bad).is_err(), "{bad}");
         }
         assert_ne!(ID, "computer");
     }

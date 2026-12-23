@@ -254,7 +254,7 @@ export interface DesktopCompanion {
     onOpen(fn: () => void): Promise<() => void>
     /** What the island was asked to open, once. */
     wanted(): Promise<CompanionWanted | null>
-    /** False when the agent has no Computer connection. */
+    /** False when the agent has no Companion connection. */
     begin(agentId: string, topicId: string, agentName: string): Promise<boolean>
     abilities(): Promise<CompanionAbilities>
     askPermission(which: CompanionPermission): Promise<void>

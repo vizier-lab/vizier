@@ -35,7 +35,7 @@ describe('what an agent is offered', () => {
         expect(recordedComputerTools().every((t) => t.declare === false)).toBe(true)
     })
 
-    it('lets a chat ask only for an agent with the Computer connection', () => {
+    it('lets a chat ask only for an agent with the Companion connection', () => {
         const request = computerRequest({})
         setAddons('linus', [{ kind: 'computer_use', enabled: true }])
         setAddons('ada', [{ kind: 'computer_use', enabled: false }])
