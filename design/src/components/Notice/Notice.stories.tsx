@@ -70,3 +70,14 @@ export const ChatError: Story = {
     ),
   },
 };
+
+/** A provider's raw answer has no spaces to break at. */
+export const LongError: Story = {
+  args: {
+    marker: "dot",
+    title: "Scribe couldn't answer",
+    children: 'HTTP 402 Payment Required: {"error":{"reason":"in_flight_budget_exhausted","limit_source":"openrouter_in_flight_budget","headers":{"Retry-After":"120"}}}',
+    actions: <TextLink>Retry</TextLink>,
+  },
+  decorators: [(Story) => <div className="w-320">{Story()}</div>],
+};

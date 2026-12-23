@@ -34,7 +34,7 @@ export function Notice({ tone = "info", title, actions, compact, icon, marker = 
     return (
       <div role={tone === "failed" ? "alert" : "status"} className={cx("flex items-center gap-8", className)} {...rest}>
         <Icon name={icon ?? t.icon} size={14} tone={t.tone} />
-        <span className={cx("min-w-0 flex-1 type-mono-sm", t.title)}>{children}</span>
+        <span className={cx("min-w-0 flex-1 type-mono-sm wrap-anywhere", t.title)}>{children}</span>
         {actions && <span className="flex shrink-0 items-center gap-14">{actions}</span>}
       </div>
     );
@@ -52,7 +52,7 @@ export function Notice({ tone = "info", title, actions, compact, icon, marker = 
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         {title && <p className={cx("type-ui-strong", t.title)}>{title}</p>}
-        {children && <div className="type-small-para text-muted">{children}</div>}
+        {children && <div className="type-small-para wrap-anywhere text-muted">{children}</div>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-14">{actions}</div>}
     </div>
