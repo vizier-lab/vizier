@@ -10,6 +10,8 @@ Everything here lives in memory in the desktop app, apart from the last two.
 | `account_key` | the account it belongs to; a switch ends the session |
 | `shared` | list of shared items; empty at the start |
 | `control` | `none`, `allowed` or `refused` |
+| `borrowing` | `none`, `allowed` or `refused`; separate from `control` |
+| `borrowed_now` | true while a borrowed step runs; shown in the island |
 | `state` | see below |
 | `halted` | set by Stop; checked right before every action |
 
@@ -23,7 +25,7 @@ At most one exists (FR-008). Ending it drops all fields.
 ```
 
 - Hiding is not a state: it is whether the window is shown.
-- Stop: `working` or `waiting` to `ready`; `control` and `shared` stay (FR-025).
+- Stop: `working` or `waiting` to `ready`; `control`, `borrowing` and `shared` stay (FR-025). The person taking over ends only the borrowed step.
 - Choosing another agent ends the session and opens a new one (story 3, scenario 4).
 - `control` goes from `none` to `allowed` or `refused` by the person only. After **Just show me**, `refused` lasts until the session ends or the person asks for the work to be done.
 
@@ -53,7 +55,7 @@ An outline is a list of controls read from one shared item: `ref`, `role`, `name
 
 ## Computer connection (engine, stored as other integrations)
 
-Kind `computer_use`; settings `{ "click_and_type": bool }`, default true. Unknown fields are refused.
+Kind `computer_use`; settings `{ "click_and_type": bool, "borrow_input": bool }`, both default true. `borrow_input` has no effect without `click_and_type`. Unknown fields are refused.
 
 ## Companion settings (`desktop.json`)
 

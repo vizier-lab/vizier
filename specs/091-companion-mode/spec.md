@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Something like OpenAI's Skydive for the desktop app: summon an agent over any window in a small island at the top of the screen. It sees only what the person shares, points at things, and can click and type with its own cursor without taking the person's mouse. It reads the screen as text where it can, not only as pictures. Works on This computer and on server accounts. The island matches the chat's message box."
+**Input**: User description: "Something like OpenAI's Skydive for the desktop app: summon an agent over any window in a small island at the top of the screen. It sees only what the person shares, points at things, and can click and type with its own cursor without taking the person's mouse. Where a program does not allow that, it may use the person's mouse and keyboard as a backup, after asking once per session. It reads the screen as text where it can, not only as pictures. Works on This computer and on server accounts. The island matches the chat's message box."
 
 ## Overview
 
@@ -21,7 +21,8 @@ It belongs to the desktop app only, and works the same with an agent on **This c
 - **Island**: the small window at the top of the screen that holds the conversation in companion mode.
 - **Companion session**: from opening the island until the person ends companion mode. Hiding the island does not end it.
 - **Shared**: the windows, or the entire screen, the person has chosen to let the agent see.
-- **Control**: permission for the agent to click and type in what is shared.
+- **Control**: permission for the agent to click and type in what is shared, without using the person's mouse or keyboard.
+- **Borrowing**: the backup, in which the agent uses the person's real mouse and keyboard for a step. It has a permission of its own.
 - **Computer connection**: the per-agent switch that allows companion mode, shown under Connections like Web browser.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -60,8 +61,11 @@ The person asks the agent to do the work. It asks once for control, then clicks 
 3. **Given** the agent is working, **When** the person uses their mouse or keyboard elsewhere, **Then** their pointer does not move by itself, their window keeps the keyboard, and the agent's cursor is shown separately with its name.
 4. **Given** control is allowed, **When** the next step would send or delete something, **Then** the agent stops and asks about that step, naming what would be sent or deleted.
 5. **Given** the agent is working, **When** the person presses Stop, **Then** no further click or key is sent.
-6. **Given** a program that does not accept input in the background, **When** the agent reaches such a step, **Then** it marks the place, asks the person to do that step, and goes on once it is done. It never uses the person's mouse instead.
-7. **Given** the person chose **Just show me**, **When** the task goes on, **Then** the agent only points and explains.
+6. **Given** a program that does not accept input in the background, **When** the agent reaches such a step for the first time in a session, **Then** it asks to borrow the mouse and keyboard, separately from control.
+7. **Given** borrowing is allowed, **When** the agent borrows, **Then** the island says so for as long as it lasts, and afterwards the pointer and the front window are back where they were.
+8. **Given** the agent is borrowing, **When** the person moves the mouse or presses a key, **Then** the agent stops at once and they have control back.
+9. **Given** the person refused, or the system does not allow borrowing, **When** the agent reaches such a step, **Then** it marks the place, asks the person to do that step, and goes on once it is done.
+10. **Given** the person chose **Just show me**, **When** the task goes on, **Then** the agent only points and explains.
 
 ---
 
@@ -141,7 +145,7 @@ The person records a voice message or starts live voice from the island, and kee
 - **FR-002**: An agent MUST be usable in companion mode only when its Computer connection is on. It MUST be off until someone turns it on.
 - **FR-003**: Computer tools MUST be offered only in turns the person starts from the desktop app that holds the companion session. They MUST NOT be available in scheduled tasks, channels, web access, dreams or reflections.
 - **FR-004**: The first release MUST cover Windows, macOS and Linux together, with the same screens, steps and rules on each. No system may get a behaviour that the others are meant to go without.
-- **FR-033**: Where the person's system does not allow something (seeing a window, a shortcut from any program, or clicking and typing in the background), the app MUST say so in plain words before it is needed, and everything else MUST keep working. It MUST NOT get around the limit by breaking FR-013 or FR-022.
+- **FR-033**: Where the person's system does not allow something (seeing a window, a shortcut from any program, or clicking and typing in the background), the app MUST say so in plain words before it is needed, and everything else MUST keep working. It MUST NOT get around the limit by breaking FR-013, FR-022 or FR-035.
 - **FR-034**: Where the system needs the person's permission to see the screen or to click and type, the app MUST explain why, take them to the right place to allow it, and go on once it is allowed. It MUST ask for each only when it is first needed.
 
 **Opening, hiding and ending**
@@ -172,11 +176,14 @@ The person records a voice message or starts live voice from the island, and kee
 
 - **FR-020**: The agent MUST NOT click or type until the person allows it. Permission MUST be asked once per companion session, MUST cover only what is shared, and MUST last until the session ends.
 - **FR-021**: With control allowed, the agent MUST still ask before each step that sends or deletes something.
-- **FR-022**: The agent MUST NOT move the person's pointer, take the keyboard from the window they are using, or bring a window to the front. Its own cursor MUST be drawn separately, with its name.
-- **FR-023**: Where a program does not accept input under FR-022, the agent MUST point and ask the person to do the step, and MUST go on when it is done. The person MUST be able to skip the step or stop.
+- **FR-022**: Except while borrowing (FR-035), the agent MUST NOT move the person's pointer, take the keyboard from the window they are using, or bring a window to the front. Its own cursor MUST be drawn separately, with its name.
+- **FR-023**: Where a program does not accept input under FR-022, and borrowing is refused, switched off or not possible, the agent MUST point and ask the person to do the step, and MUST go on when it is done. The person MUST be able to skip the step or stop.
 - **FR-024**: Before each click or key, it MUST be checked that the target is still shared and is still what the agent last saw. Otherwise nothing is sent and the agent is told.
 - **FR-025**: Stop MUST be in reach in the island for as long as the agent works. It MUST end the work without ending companion mode or withdrawing control.
-- **FR-026**: The person MUST be able to turn off clicking and typing for an agent in its Computer connection, leaving it to look and point only.
+- **FR-026**: The person MUST be able to turn off clicking and typing for an agent in its Computer connection, leaving it to look and point only. Borrowing MUST have a switch of its own there.
+- **FR-035**: The agent MAY borrow the person's mouse and keyboard only for a step that failed without them. Permission MUST be asked separately from control, once per companion session, and MUST end with the session.
+- **FR-036**: While borrowing, the island MUST say so. Any mouse movement or key from the person MUST stop it at once. Afterwards the pointer and the front window MUST be put back.
+- **FR-037**: Borrowed input MUST go only to a shared window: a click only where that window is the one under the pointer, and a key only while it has the keyboard. Otherwise nothing is sent. FR-015, FR-021 and FR-025 apply unchanged.
 
 **The conversation**
 
@@ -195,9 +202,9 @@ The person records a voice message or starts live voice from the island, and kee
 
 ### Key Entities
 
-- **Companion session**: its conversation, agent and account, what is shared, and whether control is allowed. It exists only while companion mode is on.
+- **Companion session**: its conversation, agent and account, what is shared, and whether control and borrowing are allowed. It exists only while companion mode is on.
 - **Shared item**: a window, or the entire screen of one monitor.
-- **Computer connection**: an agent's switch for companion mode, and whether it may click and type.
+- **Computer connection**: an agent's switch for companion mode, whether it may click and type, and whether it may ask to borrow the mouse and keyboard.
 - **Mark**: a place in a shared item and its label.
 - **Companion settings**: the shortcut, kept on this computer.
 
@@ -207,7 +214,8 @@ The person records a voice message or starts live voice from the island, and kee
 
 - **SC-001**: From another program, a person can open the island, share the window they are in and send a question in under 10 seconds.
 - **SC-002**: The island is ready to type in within 1 second of the shortcut.
-- **SC-003**: Across all tests of control, the person's pointer is moved by the agent 0 times and their window loses the keyboard 0 times.
+- **SC-003**: Across all tests of control without borrowing, the person's pointer is moved by the agent 0 times and their window loses the keyboard 0 times. It never borrows without permission.
+- **SC-011**: While borrowing, nothing is sent later than 0.2 seconds after the person moves the mouse or presses a key.
 - **SC-004**: Across all tests, nothing from a window that is not shared, and no password, reaches the agent or the saved conversation.
 - **SC-005**: After Stop, no click or key is sent later than half a second.
 - **SC-006**: 100% of tested steps that send or delete something are asked about first.

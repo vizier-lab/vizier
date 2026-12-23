@@ -4,7 +4,7 @@
 
 `just app-test`, `just web-check`, `cargo test --workspace`, and clippy at zero in both workspaces.
 
-- **Rules, with the `Fake` desktop**: every row of the error table in [contracts/tools.md](contracts/tools.md); no action before control; Stop during a queue of actions; send/delete asked by either check; passwords never in an outline; ending clears everything.
+- **Rules, with the `Fake` desktop**: every row of the error table in [contracts/tools.md](contracts/tools.md); no action before control; Stop during a queue of actions; send/delete asked by either check; no borrowing before its own permission, none after a refusal, and nothing held down after a stop; passwords never in an outline; ending clears everything.
 - **Windows only, `app/src-tauri/tests/companion_windows.rs`**: starts a small test window and a second one in front. Sets text, toggles and presses in the one behind, while the pointer and front window are sampled. Any change fails the test. Runs only with `COMPANION_DESKTOP=1`, because it needs a real desktop.
 
 ## With a `dummyplug` agent
@@ -20,9 +20,11 @@ Switch **Computer** on for the agent, open the island, share a window. Send `too
 | 5 | `computer_act` with `"effect": "deletes"` | a question for that step; **Keep** gives `declined` |
 | 6 | `computer_act` with `"effect": "none"` on a button named Delete | still asked |
 | 7 | `computer_ask_step`, then do the step | `done` without pressing anything in the island |
-| 8 | `context` | names what is shared |
-| 9 | `computer_look` from the main window, a channel or a task | not offered |
-| 10 | end the session, open the conversation | all calls and pictures are there |
+| 8 | `computer_input` after `cannot_act`, twice | the borrowing question once; the notice in the island; pointer and front window back afterwards |
+| 9 | `computer_input` on a control that `computer_act` was never tried on | refused |
+| 10 | `context` | names what is shared |
+| 11 | `computer_look` from the main window, a channel or a task | not offered |
+| 12 | end the session, open the conversation | all calls and pictures are there |
 
 ## By hand, on every system
 
@@ -37,9 +39,10 @@ Takes about 15 minutes. For each line: works, does not, or what happened instead
 5. Ask where a button is. The mark is on it, follows the window when it moves, and lets a click through.
 6. Allow control and ask for text to be filled in, while you type in another program. Your typing is not interrupted, your pointer does not jump, no window comes forward.
 7. Press Stop during it. Nothing more happens.
+   Then ask for something that needs a keyboard shortcut, allow borrowing, and move the mouse during it. It stops at once. Let the next one finish: your pointer and window are back where they were.
 8. Share the entire screen. Vizier itself is not in the picture.
 9. Hide the island during work. It comes back when done, without taking the keyboard.
-10. Try each program on the list below: can it be read, pointed in, and acted in?
+10. Try each program on the list below: can it be read, pointed in, acted in, and does it need borrowing?
 
 **macOS**: before step 3, both permissions are asked for with a reason, and work once allowed. Say whether a restart was needed. Then build again and say whether they were lost. Also try a window on another Space.
 

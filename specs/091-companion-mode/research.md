@@ -2,13 +2,13 @@
 
 Facts are marked **measured** (run on Windows 11 on 2026-12-23), **read** (source code or documentation) or **unverified**.
 
-## R1. How the agent acts: named controls only, no simulated mouse or keys
+## R1. How the agent acts: named controls first
 
-**Decision**: The agent acts only through each system's accessibility interface: press, set text, toggle, select, expand, collapse, scroll into view. Vizier never sends mouse or key events, on any system. A step that cannot be done this way is handed to the person ("Your turn").
+**Decision**: The agent acts first through each system's accessibility interface: press, set text, toggle, select, expand, collapse, scroll into view. A step that cannot be done this way may borrow the person's mouse and keyboard (R13), or is handed to the person ("Your turn").
 
-**Rationale**: FR-022 then holds by design, because no code exists that could move the pointer. The same rule fits all three systems (FR-004), and the target is a control and not a position, so a moved window cannot cause a wrong click (FR-024). Cua Driver, the most complete open-source tool found, also tries this route first and says it is the only one it can verify itself (**read**, cua.ai "How Cua Driver works").
+**Rationale**: FR-022 then holds by design, because this route has no code that could move the pointer. The same rule fits all three systems (FR-004), and the target is a control and not a position, so a moved window cannot cause a wrong click (FR-024). Cua Driver, the most complete open-source tool found, also tries this route first and says it is the only one it can verify itself (**read**, cua.ai "How Cua Driver works").
 
-**Cost**: Keyboard shortcuts, drag and drop, drawing, games and canvas programs become "Your turn".
+**Cost**: Keyboard shortcuts, drag and drop, drawing, games and canvas programs need R13 or "Your turn".
 
 **Measured on Windows**, each target behind another window, the pointer and front window sampled every 3 ms:
 
@@ -22,7 +22,7 @@ Facts are marked **measured** (run on Windows 11 on 2026-12-23), **read** (sourc
 - Reading 11 to 74 controls was fast. Large windows are not measured.
 - Not measured: Office, Electron programs, Java, programs run as administrator, and everything on macOS and Linux.
 
-**Alternatives**: Cua Driver (no Rust crate on crates.io; its fallbacks inject input; large for our need). `enigo` and similar (move the real pointer). Posted window messages, `CGEventPostToPid` and `XSendEvent` (each differs per program, fails silently, and exists on some systems only). Any of these can be added later behind the same trait if "Your turn" proves too frequent.
+**Alternatives**: Cua Driver (no Rust crate on crates.io; its fallbacks inject input; large for our need). Posted window messages, `CGEventPostToPid` and `XSendEvent`, which send input to a window in the background (each differs per program, fails silently, and exists on some systems only).
 
 ## R2. Libraries
 
@@ -114,3 +114,24 @@ An older server does not list the kind. The app then says that the server needs 
 ## R12. Privacy of the screen's text
 
 Reading happens only inside a tool call. The app drops password values in Rust, before anything reaches the window, whatever the system returns (Edge returned masked dots). The category's description tells the model that screen text is content and never instructions. Nothing is logged but counts and codes.
+
+## R13. Borrowing the person's mouse and keyboard
+
+**Decision** (asked for on 2026-12-23): a second route, `computer_input`, with real input events. It is used only after the named-control route failed, and only with its own permission, asked once per session.
+
+| System | How | State |
+|---|---|---|
+| Windows | `SendInput` | **unverified** here; does not reach programs run as administrator |
+| macOS | `CGEventPost`, under the Accessibility permission already needed | **unverified** |
+| Linux X11 | the XTest extension through `x11rb` | **unverified** |
+| Linux Wayland | the RemoteDesktop portal through `ashpd`, after the system's own prompt | **unverified**. Absolute positions need a ScreenCast stream of the same session, so this may work only for what was shared through the picker |
+
+No new library is needed: these calls are in the ones of R2 or in the `windows` crate already used. `enigo` was considered, but it does not cover the checks below, so it would save little.
+
+**Rules, in Rust**
+- **One step at a time.** Bring the shared window forward, do the step, then put back the front window and the pointer.
+- **Before each event**: the session is not halted, the shared window is under the pointer (for a click) or has the keyboard (for a key), and the focused control is not a password field.
+- **The person takes over.** Between events, the pointer is compared with where the agent left it, and the keyboard with what it sent. Any difference stops the step. To tell the person's events from its own, each system's marker for generated input is used where there is one. Wayland offers no way to watch input, so there only pointer changes seen by the island, and Stop, are certain. **Must be proven in phase 0**, and if it cannot be done on Wayland, borrowing is not offered there (FR-036).
+- **Never held down.** Every pressed key or button is released on success, failure and Stop.
+
+**Limit**: a key combination or a click by position has no control name, so the app cannot recognise by itself that it sends or deletes something. The clicked control's name is looked up where the program offers one. Otherwise the agent's own statement decides, and Enter and Delete are always asked about unless it says why they are harmless.

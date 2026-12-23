@@ -15,7 +15,7 @@
 | `companion_windows` | the windows to choose from, with small pictures, and the monitor |
 | `companion_share {items}` / `companion_unshare {id}` | changes what is shared |
 | `companion_call {tool, args, call_id}` | runs one tool: `{ok, blobs}` or `{error}`, as `browser_call` |
-| `companion_answer {question, answer}` | the person's answer to control, send/delete, or a step |
+| `companion_answer {question, answer}` | the person's answer to control, borrowing, send/delete, or a step |
 | `companion_stop` | stops the work; returns once no action can follow |
 | `companion_hide` / `companion_size {height}` | the island's window |
 | `companion_permission {which}` | opens the system's page for it |
@@ -25,7 +25,7 @@ The rules are checked in Rust, inside `companion_call`. The island only shows qu
 ## Events
 
 - `companion://changed`: the status, to both windows.
-- `companion://question`: `{id, kind: control | sends | deletes | step, text, control}`, to the island.
+- `companion://question`: `{id, kind: control | borrow | sends | deletes | step, text, control}`, to the island.
 
 ## The platform trait
 
@@ -39,7 +39,14 @@ trait Desktop: Send + Sync {
     fn read(&self, of: &Handle, within: Option<&Control>) -> Result<Vec<Node>>;
     fn act(&self, on: &Control, action: Action) -> Result<()>;
     fn place(&self, of: &Control) -> Option<Rect>;
+    fn borrow(&self, of: &Handle) -> Result<Box<dyn Borrowed>>;
+}
+
+// Dropping it releases every key and button and puts the pointer and front window back.
+trait Borrowed {
+    fn send(&mut self, input: Input) -> Result<()>;   // refuses when another window would get it
+    fn person_acted(&mut self) -> bool;
 }
 ```
 
-`act` takes no position and no key, on purpose. A `Fake` implementation is used by the tests.
+`act` takes no position and no key, on purpose: only `borrow` can move the pointer, and `rules.rs` is the only place that calls it. A `Fake` implementation is used by the tests.
