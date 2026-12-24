@@ -46,7 +46,7 @@ pub fn strip_secrets(paths: Option<&[String]>, settings: &Value) -> (Value, Vec<
     (out, needs)
 }
 
-fn has_value(value: &Value) -> bool {
+pub fn has_value(value: &Value) -> bool {
     match value {
         Value::Null => false,
         Value::String(s) => !s.is_empty(),

@@ -13,6 +13,12 @@ pub fn vectors() -> Vec<Vector> {
         v("GET", "/agents/agent-a/export?parts=memories", None),
         v("GET", "/agents/agent-b/export", None),
         v("GET", "/agents/agent-a/export?parts=nonsense", None),
+        v("POST", "/agents/agent-a/export", Some(json!({}))),
+        v("POST", "/agents/agent-a/export", Some(json!({ "parts": ["memories"], "settings": true }))),
+        v("POST", "/agents/agent-a/export", Some(json!({ "parts": ["nonsense"] }))),
+        v("POST", "/agents/agent-a/export", Some(json!({ "schedules": ["lost"] }))),
+        v("POST", "/agents/agent-b/export", Some(json!({}))),
+        v("POST", "/agents/missing/export", Some(json!({}))),
         v("POST", "/agents/import/inspect", Some(json!({}))),
         // The form's fields with no file: refused as having none, or before that for want of the
         // permission to create agents.

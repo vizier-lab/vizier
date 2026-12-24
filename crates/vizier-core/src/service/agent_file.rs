@@ -8,7 +8,7 @@ use crate::access::{AgentAction, perm};
 use crate::agent_file::archive::ArchiveWriter;
 use crate::agent_file::import::{Decided, Stage, Staged};
 use crate::agent_file::inspect::Limits;
-use crate::agent_file::{ExportChoice, ExportSummary, ImportChoices, ImportPlan, IntegrationChoice, Part, RequirementState, SecretChoice};
+use crate::agent_file::{ExportChoice, ExportItem, ExportSelection, ExportSummary, ImportChoices, ImportPlan, IntegrationChoice, Part, Pick, RequirementState, SecretChoice};
 use crate::auth::Principal;
 
 /// A finished export, in a temp file removed when this is dropped.
@@ -37,23 +37,58 @@ async fn exportable(s: &Services, who: &Principal, agent_id: &str) -> Result<cra
 }
 
 pub async fn summary(s: &Services, who: &Principal, agent_id: &str) -> Result<ExportSummary, ServiceError> {
-    exportable(s, who, agent_id).await?;
+    let config = exportable(s, who, agent_id).await?;
     let deps = s.deps();
     let parts = crate::agent_file::export::sizes(deps, agent_id).await.map_err(internal)?;
-    let schedules = crate::storage::task::TaskStorage::get_task_list(
-        deps.storage.as_ref(),
-        Some(agent_id.to_string()),
-        None,
-    )
-    .await
-    .map_err(internal)?
-    .len() as u64;
-    let triggers = crate::storage::trigger::TriggerStorage::list_triggers(deps.storage.as_ref(), Some(agent_id))
+    let mut schedule_items: Vec<ExportItem> =
+        crate::storage::task::TaskStorage::get_task_list(deps.storage.as_ref(), Some(agent_id.to_string()), None)
+            .await
+            .map_err(internal)?
+            .into_iter()
+            .map(|task| ExportItem {
+                schedule: Some(crate::agent_file::export::spec_of(&task.schedule)),
+                id: task.slug,
+                name: task.title,
+                enabled: task.is_active,
+                kind: None,
+                family: None,
+            })
+            .collect();
+    schedule_items.sort_by(by_name);
+    let mut trigger_items: Vec<ExportItem> =
+        crate::storage::trigger::TriggerStorage::list_triggers(deps.storage.as_ref(), Some(agent_id))
+            .await
+            .map_err(internal)?
+            .into_iter()
+            .map(|trigger| ExportItem {
+                id: trigger.slug,
+                name: trigger.title,
+                enabled: trigger.is_active,
+                kind: Some(trigger.kind),
+                family: None,
+                schedule: None,
+            })
+            .collect();
+    trigger_items.sort_by(by_name);
+    let mut integration_items: Vec<ExportItem> =
+        crate::storage::integration::IntegrationStorage::list_agent_integrations(deps.storage.as_ref(), agent_id)
+            .await
+            .map_err(internal)?
+            .into_iter()
+            .map(|integration| ExportItem {
+                id: integration.id,
+                name: integration.name,
+                enabled: integration.enabled,
+                kind: Some(integration.kind),
+                family: Some(integration.family),
+                schedule: None,
+            })
+            .collect();
+    integration_items.sort_by(|a, b| a.family.map(|f| f as u8).cmp(&b.family.map(|f| f as u8)).then_with(|| by_name(a, b)));
+    let everything = ExportChoice { settings: Some(true), schedules: Pick::All, triggers: Pick::All, ..Default::default() };
+    let definition_bytes = crate::agent_file::export::vizierfile(deps, agent_id, &config, &everything)
         .await
-        .map_err(internal)?
-        .len() as u64;
-    let integrations = crate::storage::integration::IntegrationStorage::list_agent_integrations(deps.storage.as_ref(), agent_id)
-        .await
+        .and_then(|file| file.to_yaml())
         .map_err(internal)?
         .len() as u64;
     let secrets = crate::storage::secret::SecretStorage::list_agent_secrets(deps.storage.as_ref(), agent_id)
@@ -66,13 +101,40 @@ pub async fn summary(s: &Services, who: &Principal, agent_id: &str) -> Result<Ex
         .map_err(internal)?;
     Ok(ExportSummary {
         parts,
-        schedules,
-        triggers,
-        integrations,
+        schedules: schedule_items.len() as u64,
+        triggers: trigger_items.len() as u64,
+        integrations: integration_items.len() as u64,
         secrets,
         history_allowed: allowed,
         history_reason: (!allowed).then(|| "role_share_conversations".to_string()),
         other_authors,
+        definition_bytes,
+        integration_items,
+        schedule_items,
+        trigger_items,
+    })
+}
+
+fn by_name(a: &ExportItem, b: &ExportItem) -> std::cmp::Ordering {
+    (a.name.to_lowercase(), &a.id).cmp(&(b.name.to_lowercase(), &b.id))
+}
+
+/// The Vizierfile an export starts from; a picked item that is gone is refused by name.
+async fn definition_file(
+    s: &Services,
+    agent_id: &str,
+    config: &crate::schema::AgentConfig,
+    choice: &ExportChoice,
+) -> Result<crate::agent_file::vizierfile::Vizierfile, ServiceError> {
+    crate::agent_file::export::vizierfile(s.deps(), agent_id, config, choice).await.map_err(|e| {
+        match e.downcast_ref::<crate::agent_file::ItemsGone>() {
+            Some(gone) => ServiceError::Conflict {
+                message: format!("Nothing was exported: {gone}"),
+                code: Some("export_items_gone".into()),
+                data: Some(serde_json::json!({ "items": gone.0 })),
+            },
+            None => internal(e),
+        }
     })
 }
 
@@ -89,18 +151,16 @@ pub async fn export(
         ));
     }
     let deps = s.deps();
+    let definition = definition_file(s, agent_id, &config, choice).await?;
+    let archive = choice.is_archive(definition.requires.integrations.len());
+    let file_name = crate::agent_file::file_name(agent_id, &config.name, archive);
     let file = tempfile::NamedTempFile::new().map_err(internal)?;
-    let file_name = choice.file_name(agent_id, &config.name);
-    if choice.parts.is_empty() {
-        let text = crate::agent_file::export::vizierfile(deps, agent_id, &config, choice)
-            .await
-            .and_then(|f| f.to_yaml())
-            .map_err(internal)?;
-        std::fs::write(file.path(), text).map_err(internal)?;
+    if !archive {
+        std::fs::write(file.path(), definition.to_yaml().map_err(internal)?).map_err(internal)?;
         return Ok(Exported { file_name, content_type: "application/yaml", file, parts: Default::default() });
     }
     let writer = ArchiveWriter::zip(file.reopen().map_err(internal)?);
-    let manifest = crate::agent_file::export::write_archive(deps, agent_id, &config, choice, writer)
+    let manifest = crate::agent_file::export::write_archive(deps, agent_id, &definition, choice, writer)
         .await
         .map_err(internal)?;
     Ok(Exported { file_name, content_type: "application/zip", file, parts: manifest.parts })
@@ -120,8 +180,9 @@ pub async fn export_unpacked(
             "Your role doesn't let you share this agent's conversations, so chat history can't be exported".into(),
         ));
     }
+    let definition = definition_file(s, agent_id, &config, choice).await?;
     let writer = ArchiveWriter::folder(dir).map_err(|e| ServiceError::invalid(e.to_string()))?;
-    crate::agent_file::export::write_archive(s.deps(), agent_id, &config, choice, writer)
+    crate::agent_file::export::write_archive(s.deps(), agent_id, &definition, choice, writer)
         .await
         .map_err(internal)
 }
@@ -197,9 +258,8 @@ fn decide(
         };
         let keys: std::collections::BTreeMap<String, String> =
             keys.iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| (k.clone(), v.clone())).collect();
-        if let RequirementState::NeedsKey { needs } = crate::agent_file::inspect::integration_state(deps, requirement)
-            && let Some(missing) = needs.iter().find(|path| !keys.contains_key(*path))
-        {
+        let settings = crate::agent_file::import::integration_settings(requirement, changes, &keys);
+        if let Some(missing) = crate::agent_file::inspect::still_missing(deps, requirement, &settings).first() {
             if requirement.needed {
                 return Err(refused(
                     "requirement_unmet",
@@ -209,7 +269,12 @@ fn decide(
             }
             continue;
         }
-        let settings = crate::agent_file::import::integration_settings(requirement, changes, &keys);
+        // Asked before anything is written, so what the kind won't take is answered on its row.
+        if let Some(kind) = deps.integration_kinds.get(&requirement.kind)
+            && let Err(reason) = kind.validate(&requirement.name, &settings)
+        {
+            return Err(refused("invalid", field, format!("{}: {reason}", requirement.name)));
+        }
         decided.integrations.push((requirement.clone(), settings));
     }
 
@@ -406,15 +471,31 @@ fn internal(e: impl std::fmt::Display) -> ServiceError {
 /// An export's choice as a request names it: comma-separated parts, and `1` for schedules or
 /// triggers. Shared by REST's query string and gRPC's fields, so both refuse alike.
 pub fn export_choice(parts: Option<&str>, schedules: Option<&str>, triggers: Option<&str>) -> Result<ExportChoice, ServiceError> {
-    let mut chosen = Vec::new();
-    for name in parts.unwrap_or("").split(',').filter(|p| !p.trim().is_empty()) {
+    let parts = chosen_parts(parts.unwrap_or("").split(',').filter(|p| !p.trim().is_empty()))?;
+    let on = |flag: Option<&str>| matches!(flag, Some("1" | "true" | "yes"));
+    Ok(ExportChoice { parts, schedules: on(schedules).into(), triggers: on(triggers).into(), ..Default::default() })
+}
+
+fn chosen_parts<'a>(names: impl Iterator<Item = &'a str>) -> Result<Vec<Part>, ServiceError> {
+    let mut parts = Vec::new();
+    for name in names {
         let part = Part::parse(name).ok_or_else(|| ServiceError::invalid(format!("unknown part '{name}'")))?;
-        if !chosen.contains(&part) {
-            chosen.push(part);
+        if !parts.contains(&part) {
+            parts.push(part);
         }
     }
-    let on = |flag: Option<&str>| matches!(flag, Some("1" | "true" | "yes"));
-    Ok(ExportChoice { parts: chosen, schedules: on(schedules), triggers: on(triggers) })
+    Ok(parts)
+}
+
+/// An export's choice as a request lists it, item by item.
+pub fn export_selection(selection: ExportSelection) -> Result<ExportChoice, ServiceError> {
+    Ok(ExportChoice {
+        parts: chosen_parts(selection.parts.iter().map(String::as_str))?,
+        settings: Some(selection.settings),
+        integrations: Pick::only(selection.integrations),
+        schedules: Pick::only(selection.schedules),
+        triggers: Pick::only(selection.triggers),
+    })
 }
 
 /// An import's choices as sent beside the file: JSON, and required for a create.
@@ -438,9 +519,9 @@ pub async fn answer_import_command(
         if let Some(id) = &command.options.id {
             plan.agent.agent_id = id.clone();
         }
-        let choices = command_choices(&plan, &command.options)?;
+        let choices = command_choices(s.deps(), &plan, &command.options)?;
         if command.dry_run {
-            let missing = command_missing(&plan, &choices);
+            let missing = command_missing(s.deps(), &plan, &choices);
             plan.agent = choices.agent;
             let preview = crate::agent_file::ImportPreview { plan: serde_json::to_value(&plan).map_err(internal)?, missing };
             return serde_json::to_string(&preview).map_err(internal);
@@ -466,7 +547,11 @@ pub async fn answer_import_command(
 }
 
 /// The command's options over the file's plan, as the import page would send them.
-fn command_choices(plan: &ImportPlan, options: &crate::agent_file::ImportOptions) -> Result<ImportChoices, ServiceError> {
+fn command_choices(
+    deps: &crate::dependencies::VizierDependencies,
+    plan: &ImportPlan,
+    options: &crate::agent_file::ImportOptions,
+) -> Result<ImportChoices, ServiceError> {
     let mut agent = plan.agent.clone();
     if let Some(name) = &options.name {
         agent.name = name.clone();
@@ -479,6 +564,14 @@ fn command_choices(plan: &ImportPlan, options: &crate::agent_file::ImportOptions
     }
     let dropped = |name: &str| options.drop.iter().any(|d| d == name);
     let on = |slug: &str, active: bool| active && !options.off.iter().any(|o| o == slug);
+    let kept = |r: &crate::agent_file::PlannedIntegration| {
+        let name = &r.requirement.name;
+        if dropped(name) {
+            return Ok((name.clone(), IntegrationChoice::Removed));
+        }
+        let given = options.keys.get(name).cloned().unwrap_or_default();
+        Ok::<_, ServiceError>((name.clone(), entered(deps, &r.requirement, given)?))
+    };
     Ok(ImportChoices {
         agent,
         parts: plan.parts.iter().filter(|(p, size)| size.count > 0 && !options.skip_parts.contains(p)).map(|(p, _)| *p).collect(),
@@ -487,16 +580,8 @@ fn command_choices(plan: &ImportPlan, options: &crate::agent_file::ImportOptions
         integrations: plan
             .integrations
             .iter()
-            .map(|r| {
-                let name = &r.requirement.name;
-                let choice = if dropped(name) {
-                    IntegrationChoice::Removed
-                } else {
-                    IntegrationChoice::Keep { keys: options.keys.get(name).cloned().unwrap_or_default(), settings: None }
-                };
-                (name.clone(), choice)
-            })
-            .collect(),
+            .map(kept)
+            .collect::<Result<_, _>>()?,
         secrets: plan
             .secrets
             .iter()
@@ -512,19 +597,71 @@ fn command_choices(plan: &ImportPlan, options: &crate::agent_file::ImportOptions
     })
 }
 
+/// What the command line gave for one integration, as its kind holds each: text as it is, the
+/// rest read as JSON. A name the kind doesn't have, or a value that doesn't fit, is refused.
+fn entered(
+    deps: &crate::dependencies::VizierDependencies,
+    requirement: &crate::agent_file::vizierfile::IntegrationRequirement,
+    given: std::collections::BTreeMap<String, String>,
+) -> Result<IntegrationChoice, ServiceError> {
+    use crate::integrations::kind::FieldType;
+    use serde_json::Value;
+    let Some(kind) = deps.integration_kinds.get(&requirement.kind) else {
+        return Ok(IntegrationChoice::Keep { keys: given, settings: None });
+    };
+    let fields = kind.listing().fields;
+    let (mut keys, mut settings) = (std::collections::BTreeMap::new(), serde_json::Map::new());
+    for (path, value) in given {
+        let refuse = |why: &str| ServiceError::invalid(format!("--integration {}.{path}: {why}", requirement.name));
+        let (key, inside) = path.split_once('.').map_or((path.as_str(), None), |(key, name)| (key, Some(name)));
+        let field = fields.iter().find(|f| f.key == key).ok_or_else(|| refuse(&format!("it has no setting '{key}'")))?;
+        if (field.field_type == FieldType::SecretMap) != inside.is_some_and(|name| !name.is_empty()) {
+            return Err(refuse(if inside.is_some() { "that setting has no names in it" } else { "name the one to set, as KEY.NAME" }));
+        }
+        let read = || serde_json::from_str::<Value>(&value).ok();
+        let typed = match field.field_type {
+            FieldType::Secret | FieldType::SecretMap | FieldType::String | FieldType::Code => None,
+            FieldType::Select => {
+                if !field.options.contains(&value.as_str()) {
+                    return Err(refuse(&format!("it is one of {}", field.options.join(", "))));
+                }
+                None
+            }
+            FieldType::Bool => Some(read().filter(Value::is_boolean).ok_or_else(|| refuse("it is true or false"))?),
+            FieldType::Number => {
+                Some(read().filter(|v| v.is_i64() || v.is_u64()).ok_or_else(|| refuse("it is a whole number"))?)
+            }
+            FieldType::StringList => Some(
+                read()
+                    .filter(|v| v.as_array().is_some_and(|list| list.iter().all(Value::is_string)))
+                    .ok_or_else(|| refuse(r#"it is a list, as ["one", "two"]"#))?,
+            ),
+        };
+        match typed {
+            Some(typed) => {
+                settings.insert(key.to_string(), typed);
+            }
+            None => {
+                keys.insert(path, value);
+            }
+        }
+    }
+    Ok(IntegrationChoice::Keep { keys, settings: (!settings.is_empty()).then_some(Value::Object(settings)) })
+}
+
 /// Everything a dry run would be refused for, by name: `model`, `<integration>.<path>`, `<secret>`.
-fn command_missing(plan: &ImportPlan, choices: &ImportChoices) -> Vec<String> {
+fn command_missing(deps: &crate::dependencies::VizierDependencies, plan: &ImportPlan, choices: &ImportChoices) -> Vec<String> {
     let mut missing = Vec::new();
     if plan.model.state_is_unconnected() && choices.agent.provider == plan.agent.provider {
         missing.push("model".to_string());
     }
     for r in &plan.integrations {
         let name = &r.requirement.name;
-        let Some(IntegrationChoice::Keep { keys, .. }) = choices.integrations.get(name) else { continue };
-        if let RequirementState::NeedsKey { needs } = &r.state
-            && r.requirement.needed
-        {
-            missing.extend(needs.iter().filter(|p| keys.get(*p).is_none_or(|v| v.is_empty())).map(|p| format!("{name}.{p}")));
+        let Some(IntegrationChoice::Keep { keys, settings }) = choices.integrations.get(name) else { continue };
+        if r.requirement.needed {
+            let settings = crate::agent_file::import::integration_settings(&r.requirement, settings.as_ref(), keys);
+            let needs = crate::agent_file::inspect::still_missing(deps, &r.requirement, &settings);
+            missing.extend(needs.into_iter().map(|path| format!("{name}.{path}")));
         }
     }
     for r in &plan.secrets {

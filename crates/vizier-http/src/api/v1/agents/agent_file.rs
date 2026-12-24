@@ -2,7 +2,7 @@
 //! handlers only read the request and write the answer.
 
 use axum::{
-    Extension,
+    Extension, Json,
     body::Body,
     extract::{Path, Query, State},
     http::header,
@@ -18,7 +18,7 @@ use crate::{
     state::HTTPState,
 };
 use axum_extra::extract::{Multipart, multipart::MultipartRejection};
-use vizier_core::agent_file::{ExportChoice, ExportSummary, ImportChoices, ImportPlan, Part};
+use vizier_core::agent_file::{ExportChoice, ExportSelection, ExportSummary, ImportChoices, ImportPlan, Part};
 use vizier_core::service::{ServiceError, agent_file as service};
 
 /// What to put in the file.
@@ -88,8 +88,43 @@ pub async fn export(
         Ok(choice) => choice,
         Err(e) => return failure(e, None),
     };
-    let exported = match service::export(&svc(&state), &user, &agent_id, &choice).await {
+    send(service::export(&svc(&state), &user, &agent_id, &choice).await).await
+}
+
+#[utoipa::path(
+    post,
+    tag = "agents",
+    operation_id = "agent_export_selected",
+    path = "/agents/{agent_id}/export",
+    params(("agent_id" = String, Path, description = "Agent ID")),
+    request_body = ExportSelection,
+    responses(
+        (status = 200, description = "The file: a `.vz` (application/zip) when it holds a part or an integration's settings, a Vizierfile (application/yaml) otherwise", content_type = "application/zip"),
+        (status = 400, description = "An unknown part"),
+        (status = 403, description = "Not the owner or a manager of every agent, or chat history without the permission to share conversations"),
+        (status = 404, description = "No such agent"),
+        (status = 409, description = "`export_items_gone`: the agent no longer has some of the listed items, named in `items`. No file is made")
+    )
+)]
+pub async fn export_selected(
+    Path(agent_id): Path<String>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    Json(selection): Json<ExportSelection>,
+) -> Response {
+    let choice = match service::export_selection(selection) {
+        Ok(choice) => choice,
+        Err(e) => return failure(e, None),
+    };
+    send(service::export(&svc(&state), &user, &agent_id, &choice).await).await
+}
+
+/// The finished file as a download, or why there is none.
+async fn send(exported: Result<service::Exported, ServiceError>) -> Response {
+    let exported = match exported {
         Ok(exported) => exported,
+        // Which items are gone is read with its code.
+        Err(e @ ServiceError::Conflict { .. }) => return refuse(e),
         Err(e) => return failure(e, None),
     };
     // The temp file goes when the last chunk is read: the stream owns it.
@@ -250,7 +285,7 @@ pub async fn import(
     }
 }
 
-/// The whole envelope: an import's refusals carry a `code` and a `field` the page reads.
+/// The whole envelope: a refusal carries a `code` and what it is about, which the page reads.
 fn refuse(e: ServiceError) -> Response {
     crate::error::ApiError(e).into_response()
 }

@@ -115,6 +115,38 @@ async fn an_exported_agent_is_imported_over_http() {
     assert_eq!(imported.owner_id.as_deref(), Some(alice.user_id.as_str()));
     assert_eq!(imported.system_prompt.as_deref(), Some("You are Pele."));
 
+    // Item by item, in a body. Nothing listed makes a Vizierfile of the agent alone.
+    let bearer = |token: &str| format!("Bearer {token}");
+    let post = |token: String, body: Value| {
+        let router = router.clone();
+        async move { call_json(&router, "POST", "/api/v1/agents/pele/export", Some(&token), Some(body)).await }
+    };
+    let res = router
+        .clone()
+        .oneshot(
+            Request::post("/api/v1/agents/pele/export")
+                .header("authorization", bearer(&alice_token))
+                .header("content-type", "application/json")
+                .body(Body::from("{}"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), 200);
+    assert!(res.headers()["content-disposition"].to_str().unwrap().contains("Pele.Vizierfile"), "{:?}", res.headers());
+    let (status, _) = post(bearer(&alice_token), json!({ "parts": ["memories"], "settings": true })).await;
+    assert_eq!(status, 200);
+    let (status, body) = post(bearer(&alice_token), json!({ "parts": ["nonsense"] })).await;
+    assert_eq!(status, 400, "{body}");
+    let (status, body) = post(bearer(&alice_token), json!({ "schedules": ["lost"], "integrations": ["int-9"] })).await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(body["code"], "export_items_gone", "{body}");
+    assert_eq!(body["data"]["items"], json!([{ "what": "integration", "id": "int-9" }, { "what": "schedule", "id": "lost" }]), "{body}");
+    let (status, body) = post(bearer(&carol_token), json!({})).await;
+    assert_eq!(status, 403, "{body}");
+    let (status, _) = call_json(&router, "POST", "/api/v1/agents/nobody/export", Some(&bearer(&alice_token)), Some(json!({}))).await;
+    assert_eq!(status, 404);
+
     let mut taken = plan["agent"].clone();
     taken["agent_id"] = json!("pele");
     let (status, body) = send(&router, "/api/v1/agents/import", &alice_token, Some(form(&file, Some(&json!({ "agent": taken }))))).await;

@@ -10,7 +10,7 @@ use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 
 use crate::dependencies::VizierDependencies;
-use crate::integrations::kind::{FieldType, KindListing};
+use crate::integrations::kind::{FieldType, IntegrationKind, KindListing};
 use crate::schema::{AgentConfig, Artifact, ArtifactCursor, ArtifactFilters, TaskSchedule};
 use crate::service::agents::{CreateAgentRequest, CreateAgentTools, LiveVoiceInput};
 use crate::skill::scopes::SkillScope;
@@ -27,7 +27,7 @@ use super::vizierfile::{
     FunctionDefinition, IntegrationRequirement, ModelRequirement, Requirements, ScheduleDefinition,
     ScheduleSpec, SecretRequirement, SkillDefinition, TriggerDefinition, Vizierfile,
 };
-use super::{ExportChoice, FORMAT, Part, PartSize, VIZIER_VERSION};
+use super::{ExportChoice, FORMAT, GoneItem, ItemsGone, Part, PartSize, VIZIER_VERSION};
 
 /// One line of `journal/entries.jsonl`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -121,7 +121,15 @@ fn travels(url: &str) -> bool {
         || ((url.starts_with("https://") || url.starts_with("http://")) && !url.contains("/api/v1/"))
 }
 
-/// The Vizierfile for `agent_id`, with schedules and triggers when chosen.
+/// The settings a kind can't do without, less what the server makes up itself.
+pub fn required_settings(kind: &dyn IntegrationKind, settings: &serde_json::Value) -> Vec<String> {
+    let listing = kind.listing();
+    let generated = |path: &str| listing.fields.iter().any(|f| f.generated && f.key == path);
+    kind.missing(settings).into_iter().filter(|path| !generated(path)).collect()
+}
+
+/// The Vizierfile for `agent_id`, with the integrations, schedules and triggers picked. Fails
+/// with [`ItemsGone`] when one of them isn't there, so no file quietly lacks something.
 pub async fn vizierfile(
     deps: &VizierDependencies,
     agent_id: &str,
@@ -136,14 +144,27 @@ pub async fn vizierfile(
         .map(|tool| FunctionDefinition { definition: tool.current.definition, enabled: tool.enabled })
         .collect();
 
+    let mut gone = Vec::new();
+    let mut note_gone = |what: &'static str, ids: Vec<String>| gone.extend(ids.into_iter().map(|id| GoneItem { what, id }));
+
     let mut integrations = Vec::new();
     let mut taken = BTreeSet::new();
-    for integration in deps.storage.list_agent_integrations(agent_id).await? {
+    let held = deps.storage.list_agent_integrations(agent_id).await?;
+    note_gone("integration", choice.integrations.gone(held.iter().map(|i| i.id.as_str())));
+    for integration in held.into_iter().filter(|i| choice.integrations.takes(&i.id)) {
         let paths = deps
             .integration_kinds
             .get(&integration.kind)
             .map(|kind| secret_paths(&kind.listing()).into_iter().map(|(p, _)| p).collect::<Vec<_>>());
-        let (settings, needs) = strip_secrets(paths.as_deref(), &integration.settings);
+        let (settings, needs) = if choice.with_settings() {
+            strip_secrets(paths.as_deref(), &integration.settings)
+        } else {
+            // Named only: what the kind always needs is asked for, and nothing of how it is set
+            // up here is said, not even the names in its maps.
+            let empty = serde_json::json!({});
+            let needs = deps.integration_kinds.get(&integration.kind).map(|kind| required_settings(kind.as_ref(), &empty));
+            (empty, needs.unwrap_or_default())
+        };
         integrations.push(IntegrationRequirement {
             name: unique(&mut taken, &integration.name),
             kind: integration.kind,
@@ -176,8 +197,10 @@ pub async fn vizierfile(
         })
         .collect();
 
-    let schedules = if choice.schedules {
+    let schedules = if !choice.schedules.is_none() {
         let mut tasks = deps.storage.get_task_list(Some(agent_id.to_string()), None).await?;
+        note_gone("schedule", choice.schedules.gone(tasks.iter().map(|t| t.slug.as_str())));
+        tasks.retain(|t| choice.schedules.takes(&t.slug));
         tasks.sort_by(|a, b| a.slug.cmp(&b.slug));
         Some(
             tasks
@@ -186,10 +209,7 @@ pub async fn vizierfile(
                     slug: task.slug,
                     title: task.title,
                     instruction: task.instruction,
-                    schedule: match task.schedule {
-                        TaskSchedule::CronTask(cron) => ScheduleSpec::Cron(cron),
-                        TaskSchedule::OneTimeTask(at) => ScheduleSpec::At(at.to_rfc3339()),
-                    },
+                    schedule: spec_of(&task.schedule),
                     active: task.is_active,
                 })
                 .collect(),
@@ -198,8 +218,10 @@ pub async fn vizierfile(
         None
     };
 
-    let triggers = if choice.triggers {
+    let triggers = if !choice.triggers.is_none() {
         let mut list = deps.storage.list_triggers(Some(agent_id)).await?;
+        note_gone("trigger", choice.triggers.gone(list.iter().map(|t| t.slug.as_str())));
+        list.retain(|t| choice.triggers.takes(&t.slug));
         list.sort_by(|a, b| a.slug.cmp(&b.slug));
         Some(
             list.into_iter()
@@ -228,6 +250,9 @@ pub async fn vizierfile(
         None
     };
 
+    if !gone.is_empty() {
+        return Err(ItemsGone(gone).into());
+    }
     Ok(Vizierfile {
         format: FORMAT,
         vizier_version: VIZIER_VERSION.to_string(),
@@ -242,6 +267,13 @@ pub async fn vizierfile(
         schedules,
         triggers,
     })
+}
+
+pub fn spec_of(schedule: &TaskSchedule) -> ScheduleSpec {
+    match schedule {
+        TaskSchedule::CronTask(cron) => ScheduleSpec::Cron(cron.clone()),
+        TaskSchedule::OneTimeTask(at) => ScheduleSpec::At(at.to_rfc3339()),
+    }
 }
 
 /// `name`, or `name-2`, `name-3`… when another requirement already took it.
@@ -305,15 +337,14 @@ fn collect_text(root: &std::path::Path, dir: &std::path::Path, files: &mut BTree
     }
 }
 
-/// Writes the whole archive: the Vizierfile, then each chosen part, then the manifest.
+/// Writes the whole archive: `file`, then each chosen part, then the manifest.
 pub async fn write_archive(
     deps: &VizierDependencies,
     agent_id: &str,
-    config: &AgentConfig,
+    file: &Vizierfile,
     choice: &ExportChoice,
     mut writer: ArchiveWriter,
 ) -> Result<Manifest> {
-    let file = vizierfile(deps, agent_id, config, choice).await?;
     writer.add(VIZIERFILE, file.to_yaml()?.as_bytes(), None)?;
     for part in Part::ALL {
         if !choice.has(part) {
@@ -326,7 +357,7 @@ pub async fn write_archive(
             Part::History => super::history::write(deps, agent_id, &mut writer).await?,
         }
     }
-    writer.finish(&config.name)
+    writer.finish(&file.agent.name)
 }
 
 /// Each bundle through the memory export (one markdown file per document, frontmatter kept),
@@ -432,10 +463,10 @@ async fn write_artifacts(deps: &VizierDependencies, agent_id: &str, writer: &mut
     Ok(())
 }
 
-/// What each part would hold, for the Export dialog.
+/// What each part would hold, for the Export page.
 pub async fn sizes(deps: &VizierDependencies, agent_id: &str) -> Result<BTreeMap<Part, PartSize>> {
     let mut parts = BTreeMap::new();
-    let docs = deps.storage.get_all_agent_memory(agent_id.to_string(), None).await?;
+    let docs = deps.storage.memory_documents(agent_id).await?;
     parts.insert(
         Part::Memories,
         PartSize { count: docs.len() as u64, bytes: docs.iter().map(|m| m.content.len() as u64).sum() },

@@ -771,7 +771,7 @@ export interface paths {
         };
         get: operations["agent_export"];
         put?: never;
-        post?: never;
+        post: operations["agent_export_selected"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3246,12 +3246,19 @@ export interface components {
             status: number;
         };
         APIResponse_ExportSummary: {
-            /** @description What the Export dialog shows before anything is packed. */
+            /** @description What the Export page shows before anything is packed. */
             data?: {
+                /**
+                 * Format: int64
+                 * @description The size of the Vizierfile with every item in it: at most what the definition takes.
+                 */
+                definition_bytes: number;
                 /** @description Whether the caller may include chat history. */
                 history_allowed: boolean;
                 /** @description Why not, when they may not: `role_share_conversations`. */
                 history_reason?: string | null;
+                /** @description By family, then name. */
+                integration_items: components["schemas"]["ExportItem"][];
                 /**
                  * Format: int64
                  * @description How many integrations and secrets the file names as requirements.
@@ -3266,6 +3273,8 @@ export interface components {
                 parts: {
                     [key: string]: components["schemas"]["PartSize"];
                 };
+                /** @description By title. */
+                schedule_items: components["schemas"]["ExportItem"][];
                 /**
                  * Format: int64
                  * @description How many schedules the agent has.
@@ -3273,6 +3282,8 @@ export interface components {
                 schedules: number;
                 /** Format: int64 */
                 secrets: number;
+                /** @description By title. */
+                trigger_items: components["schemas"]["ExportItem"][];
                 /**
                  * Format: int64
                  * @description How many triggers the agent has.
@@ -6335,12 +6346,58 @@ export interface components {
          * @enum {string}
          */
         EventStatus: "triage_pending" | "unimportant" | "waiting" | "handled" | "ignored" | "dropped" | "refused" | "failed";
-        /** @description What the Export dialog shows before anything is packed. */
+        /** @description One integration, schedule or trigger an export can include. Never its settings. */
+        ExportItem: {
+            enabled: boolean;
+            family?: components["schemas"]["IntegrationFamily"] | null;
+            /** @description An integration's id, or a slug. */
+            id: string;
+            /** @description An integration's or a trigger's kind. */
+            kind?: string | null;
+            name: string;
+            schedule?: components["schemas"]["ScheduleSpec"] | null;
+        };
+        /** @description What to export, item by item. Whatever isn't listed stays out. */
+        ExportSelection: {
+            /**
+             * @description The integrations to include, by id.
+             * @default []
+             */
+            integrations: string[];
+            /**
+             * @description `memories`, `journal`, `artifacts`, `history`.
+             * @default []
+             */
+            parts: string[];
+            /**
+             * @description The schedules to include, by slug, each with its on or off.
+             * @default []
+             */
+            schedules: string[];
+            /**
+             * @description Whether integrations go with their ordinary settings. Keys never do.
+             * @default false
+             */
+            settings: boolean;
+            /**
+             * @description The triggers to include, by slug, each with its on or off.
+             * @default []
+             */
+            triggers: string[];
+        };
+        /** @description What the Export page shows before anything is packed. */
         ExportSummary: {
+            /**
+             * Format: int64
+             * @description The size of the Vizierfile with every item in it: at most what the definition takes.
+             */
+            definition_bytes: number;
             /** @description Whether the caller may include chat history. */
             history_allowed: boolean;
             /** @description Why not, when they may not: `role_share_conversations`. */
             history_reason?: string | null;
+            /** @description By family, then name. */
+            integration_items: components["schemas"]["ExportItem"][];
             /**
              * Format: int64
              * @description How many integrations and secrets the file names as requirements.
@@ -6355,6 +6412,8 @@ export interface components {
             parts: {
                 [key: string]: components["schemas"]["PartSize"];
             };
+            /** @description By title. */
+            schedule_items: components["schemas"]["ExportItem"][];
             /**
              * Format: int64
              * @description How many schedules the agent has.
@@ -6362,6 +6421,8 @@ export interface components {
             schedules: number;
             /** Format: int64 */
             secrets: number;
+            /** @description By title. */
+            trigger_items: components["schemas"]["ExportItem"][];
             /**
              * Format: int64
              * @description How many triggers the agent has.
@@ -11888,6 +11949,61 @@ export interface operations {
             };
             /** @description No such agent */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    agent_export_selected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportSelection"];
+            };
+        };
+        responses: {
+            /** @description The file: a `.vz` (application/zip) when it holds a part or an integration's settings, a Vizierfile (application/yaml) otherwise */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description An unknown part */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not the owner or a manager of every agent, or chat history without the permission to share conversations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such agent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `export_items_gone`: the agent no longer has some of the listed items, named in `items`. No file is made */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

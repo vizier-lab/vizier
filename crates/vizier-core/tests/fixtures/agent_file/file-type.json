@@ -1,0 +1,13 @@
+[
+  { "parts": ["memories"], "settings": true, "connections": 2, "archive": true },
+  { "parts": ["memories"], "settings": true, "connections": 0, "archive": true },
+  { "parts": ["memories"], "settings": false, "connections": 2, "archive": true },
+  { "parts": ["memories"], "settings": null, "connections": 2, "archive": true },
+  { "parts": ["memories", "journal", "artifacts", "history"], "settings": false, "connections": 0, "archive": true },
+  { "parts": [], "settings": true, "connections": 1, "archive": true },
+  { "parts": [], "settings": true, "connections": 0, "archive": false },
+  { "parts": [], "settings": false, "connections": 2, "archive": false },
+  { "parts": [], "settings": false, "connections": 0, "archive": false },
+  { "parts": [], "settings": null, "connections": 2, "archive": false },
+  { "parts": [], "settings": null, "connections": 0, "archive": false }
+]

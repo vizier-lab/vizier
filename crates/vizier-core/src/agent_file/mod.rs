@@ -15,7 +15,7 @@ pub mod manifest;
 pub mod strip;
 pub mod vizierfile;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -81,19 +81,104 @@ pub struct PartSize {
     pub bytes: u64,
 }
 
-/// What an export puts in the file.
+/// Which of a group's items an export takes: all, none, or the ones named. `true`, `false` or a
+/// list when written down.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(from = "PickRepr", into = "PickRepr")]
+pub enum Pick {
+    All,
+    #[default]
+    None,
+    Only(BTreeSet<String>),
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum PickRepr {
+    Flag(bool),
+    Only(BTreeSet<String>),
+}
+
+impl From<PickRepr> for Pick {
+    fn from(repr: PickRepr) -> Self {
+        match repr {
+            PickRepr::Flag(true) => Pick::All,
+            PickRepr::Flag(false) => Pick::None,
+            PickRepr::Only(ids) => Pick::only(ids),
+        }
+    }
+}
+
+impl From<Pick> for PickRepr {
+    fn from(pick: Pick) -> Self {
+        match pick {
+            Pick::All => PickRepr::Flag(true),
+            Pick::None => PickRepr::Flag(false),
+            Pick::Only(ids) => PickRepr::Only(ids),
+        }
+    }
+}
+
+impl From<bool> for Pick {
+    fn from(all: bool) -> Self {
+        if all { Pick::All } else { Pick::None }
+    }
+}
+
+impl Pick {
+    pub fn only(ids: impl IntoIterator<Item = impl Into<String>>) -> Pick {
+        let ids: BTreeSet<String> = ids.into_iter().map(Into::into).collect();
+        if ids.is_empty() { Pick::None } else { Pick::Only(ids) }
+    }
+
+    pub fn is_none(&self) -> bool {
+        matches!(self, Pick::None)
+    }
+
+    pub fn takes(&self, id: &str) -> bool {
+        match self {
+            Pick::All => true,
+            Pick::None => false,
+            Pick::Only(ids) => ids.contains(id),
+        }
+    }
+
+    /// The named ids that aren't among `present`.
+    pub fn gone<'a>(&self, present: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+        let Pick::Only(ids) = self else { return vec![] };
+        let present: BTreeSet<&str> = present.into_iter().collect();
+        ids.iter().filter(|id| !present.contains(id.as_str())).cloned().collect()
+    }
+}
+
+/// What an export puts in the file, besides the agent's own definition.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExportChoice {
-    /// The parts to include. None means a Vizierfile alone.
     #[serde(default)]
     pub parts: Vec<Part>,
-    /// Include schedules, each with its on or off.
+    /// Whether integrations go with their ordinary settings. Left out, they do in a file with
+    /// parts and don't in a Vizierfile.
     #[serde(default)]
-    pub schedules: bool,
-    /// Include triggers, each with its on or off.
+    pub settings: Option<bool>,
+    /// By integration id.
+    #[serde(default = "all")]
+    pub integrations: Pick,
+    /// By slug. Each keeps its on or off.
     #[serde(default)]
-    pub triggers: bool,
+    pub schedules: Pick,
+    /// By slug. Each keeps its on or off.
+    #[serde(default)]
+    pub triggers: Pick,
+}
+
+fn all() -> Pick {
+    Pick::All
+}
+
+impl Default for ExportChoice {
+    fn default() -> Self {
+        Self { parts: vec![], settings: None, integrations: Pick::All, schedules: Pick::None, triggers: Pick::None }
+    }
 }
 
 impl ExportChoice {
@@ -101,22 +186,86 @@ impl ExportChoice {
         self.parts.contains(&part)
     }
 
-    /// The name the file is saved under: `<id>.vz` with parts, `<Name>.Vizierfile` without.
-    pub fn file_name(&self, agent_id: &str, name: &str) -> String {
-        if self.parts.is_empty() {
-            let clean: String = name
-                .chars()
-                .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
-                .collect();
-            let clean = clean.trim_matches('-');
-            format!("{}.Vizierfile", if clean.is_empty() { agent_id } else { clean })
-        } else {
-            format!("{agent_id}.vz")
-        }
+    pub fn with_settings(&self) -> bool {
+        self.settings.unwrap_or(!self.parts.is_empty())
+    }
+
+    /// Whether the file is a `.vz`: it holds a part, or settings of the `integrations` in it.
+    /// Nobody is asked for a type; anything else is a Vizierfile.
+    pub fn is_archive(&self, integrations: usize) -> bool {
+        !self.parts.is_empty() || (self.with_settings() && integrations > 0)
     }
 }
 
-/// What the Export dialog shows before anything is packed.
+/// The name an export is saved under: `<id>.vz`, or `<Name>.Vizierfile`.
+pub fn file_name(agent_id: &str, name: &str, archive: bool) -> String {
+    if archive {
+        return format!("{agent_id}.vz");
+    }
+    let clean: String =
+        name.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
+    let clean = clean.trim_matches('-');
+    format!("{}.Vizierfile", if clean.is_empty() { agent_id } else { clean })
+}
+
+/// What to export, item by item. Whatever isn't listed stays out.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(default)]
+pub struct ExportSelection {
+    /// `memories`, `journal`, `artifacts`, `history`.
+    pub parts: Vec<String>,
+    /// Whether integrations go with their ordinary settings. Keys never do.
+    pub settings: bool,
+    /// The integrations to include, by id.
+    pub integrations: Vec<String>,
+    /// The schedules to include, by slug, each with its on or off.
+    pub schedules: Vec<String>,
+    /// The triggers to include, by slug, each with its on or off.
+    pub triggers: Vec<String>,
+}
+
+/// An item picked for an export that the agent no longer has.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GoneItem {
+    /// `integration`, `schedule` or `trigger`.
+    pub what: &'static str,
+    pub id: String,
+}
+
+/// An export that names items the agent no longer has. No file is made.
+#[derive(Debug)]
+pub struct ItemsGone(pub Vec<GoneItem>);
+
+impl std::fmt::Display for ItemsGone {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let names: Vec<String> = self.0.iter().map(|g| format!("{} '{}'", g.what, g.id)).collect();
+        write!(f, "the agent no longer has the {}", names.join(", the "))
+    }
+}
+
+impl std::error::Error for ItemsGone {}
+
+/// One integration, schedule or trigger an export can include. Never its settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct ExportItem {
+    /// An integration's id, or a slug.
+    pub id: String,
+    pub name: String,
+    pub enabled: bool,
+    /// An integration's or a trigger's kind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Integrations only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub family: Option<crate::schema::IntegrationFamily>,
+    /// Schedules only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<vizierfile::ScheduleSpec>,
+}
+
+/// What the Export page shows before anything is packed.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ExportSummary {
@@ -136,6 +285,14 @@ pub struct ExportSummary {
     pub history_reason: Option<String>,
     /// How many people other than the caller wrote in the agent's chats.
     pub other_authors: u64,
+    /// The size of the Vizierfile with every item in it: at most what the definition takes.
+    pub definition_bytes: u64,
+    /// By family, then name.
+    pub integration_items: Vec<ExportItem>,
+    /// By title.
+    pub schedule_items: Vec<ExportItem>,
+    /// By title.
+    pub trigger_items: Vec<ExportItem>,
 }
 
 /// What a file holds, shown at the top of the import page.
@@ -167,7 +324,7 @@ pub enum FileForm {
 #[serde(rename_all = "snake_case", tag = "state")]
 pub enum RequirementState {
     Met,
-    /// An integration whose keys must be given, named by their paths in its settings. Sent as
+    /// An integration whose keys or required settings must be given, named by their paths. Sent as
     /// `missing`, apart from the requirement's own `needs` beside it.
     NeedsKey {
         #[serde(rename = "missing")]
@@ -339,7 +496,7 @@ pub struct ImportOptions {
     /// `provider/model`, in place of the file's.
     #[serde(default)]
     pub model: Option<String>,
-    /// Keys by integration name, then by path in its settings.
+    /// Keys and other settings by integration name, then by path in its settings.
     #[serde(default)]
     pub keys: BTreeMap<String, BTreeMap<String, String>>,
     /// Secret values by name.
@@ -380,4 +537,50 @@ impl std::fmt::Debug for ImportOptions {
 pub struct ImportPreview {
     pub plan: serde_json::Value,
     pub missing: Vec<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pick_is_a_flag_or_a_list() {
+        let read = |json: &str| serde_json::from_str::<Pick>(json).unwrap();
+        assert_eq!(read("true"), Pick::All);
+        assert_eq!(read("false"), Pick::None);
+        assert_eq!(read("[]"), Pick::None);
+        assert_eq!(read(r#"["b","a","b"]"#), Pick::only(["a", "b"]));
+        for pick in [Pick::All, Pick::None, Pick::only(["a"])] {
+            assert_eq!(read(&serde_json::to_string(&pick).unwrap()), pick);
+        }
+        assert_eq!(Pick::only(["a", "b"]).gone(["b", "c"]), vec!["a".to_string()]);
+        assert!(Pick::All.gone(["b"]).is_empty());
+    }
+
+    #[test]
+    fn a_choice_from_an_older_command_line_still_reads() {
+        let choice: ExportChoice = serde_json::from_str(r#"{"parts":["memories"],"schedules":true,"triggers":false}"#).unwrap();
+        assert_eq!(choice, ExportChoice { parts: vec![Part::Memories], schedules: Pick::All, ..Default::default() });
+        assert_eq!(choice.integrations, Pick::All);
+    }
+
+    #[test]
+    fn the_file_type_follows_from_what_is_in_it() {
+        #[derive(Deserialize)]
+        struct Row {
+            parts: Vec<Part>,
+            settings: Option<bool>,
+            connections: usize,
+            archive: bool,
+        }
+        let rows: Vec<Row> = serde_json::from_str(include_str!("../../tests/fixtures/agent_file/file-type.json")).unwrap();
+        assert!(!rows.is_empty());
+        for row in rows {
+            let choice = ExportChoice { parts: row.parts, settings: row.settings, ..Default::default() };
+            assert_eq!(choice.is_archive(row.connections), row.archive, "{choice:?} with {}", row.connections);
+        }
+        assert_eq!(file_name("aria", "Aria B!", true), "aria.vz");
+        assert_eq!(file_name("aria", "Aria B!", false), "Aria-B.Vizierfile");
+        assert_eq!(file_name("aria", "!", false), "aria.Vizierfile");
+    }
 }

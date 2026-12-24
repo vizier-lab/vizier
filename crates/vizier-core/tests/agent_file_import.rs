@@ -172,7 +172,7 @@ async fn pele(runtime: &VizierRuntime) {
 }
 
 async fn exported(runtime: &VizierRuntime) -> tempfile::NamedTempFile {
-    let choice = ExportChoice { parts: vec![Part::Memories, Part::Journal, Part::Artifacts], schedules: true, triggers: false };
+    let choice = ExportChoice { parts: vec![Part::Memories, Part::Journal, Part::Artifacts], schedules: true.into(), ..Default::default() };
     agent_file::export(&runtime.services(), &person(OWNER, &[]), "pele", &choice).await.unwrap().file
 }
 
@@ -252,7 +252,7 @@ async fn a_failed_import_leaves_nothing_behind() {
     // without its manifest, whose journal has a line that isn't an entry.
     let folder = tempfile::tempdir().unwrap();
     let unpacked = folder.path().join("pele");
-    let choice = ExportChoice { parts: vec![Part::Memories, Part::Journal, Part::Artifacts], schedules: true, triggers: false };
+    let choice = ExportChoice { parts: vec![Part::Memories, Part::Journal, Part::Artifacts], schedules: true.into(), ..Default::default() };
     agent_file::export_unpacked(&from.services(), &person(OWNER, &[]), "pele", &choice, &unpacked).await.unwrap();
     std::fs::remove_file(unpacked.join("manifest.json")).unwrap();
     std::fs::create_dir_all(unpacked.join("journal")).unwrap();
@@ -411,7 +411,7 @@ async fn a_role_that_cant_give_everything_imports_what_it_can() {
         })
         .await
         .unwrap();
-    let choice = ExportChoice { parts: vec![Part::Memories], schedules: true, triggers: true };
+    let choice = ExportChoice { parts: vec![Part::Memories], schedules: true.into(), triggers: true.into(), ..Default::default() };
     let file = agent_file::export(&from.services(), &person(OWNER, &[]), "pele", &choice).await.unwrap().file;
 
     let (to, _b) = install().await;
@@ -473,7 +473,7 @@ async fn conversations_come_along_as_the_importers_chats() {
         .unwrap();
 
     let owner = person(OWNER, &[vizier_core::access::perm::SHARE_CONVERSATIONS]);
-    let choice = ExportChoice { parts: vec![Part::History], schedules: false, triggers: false };
+    let choice = ExportChoice { parts: vec![Part::History], ..Default::default() };
     let file = agent_file::export(&from.services(), &owner, "pele", &choice).await.unwrap().file;
 
     let (to, _b) = install().await;
@@ -624,4 +624,194 @@ async fn an_integration_comes_with_the_key_the_importer_gives() {
     assert_eq!(brave.settings["safesearch"], false, "the file's settings");
     assert_eq!(brave.settings["api_key"], "BSA-new-key", "the importer's key, never the old one");
     assert_eq!(to.deps().storage.get_agent_secret("pele", "OPENWEATHER_KEY").await.unwrap().as_deref(), Some("k-987654321"));
+}
+
+
+fn connection(kind: &str, name: &str, settings: serde_json::Value) -> vizier_core::schema::Integration {
+    let now = vizier_core::time::now();
+    vizier_core::schema::Integration {
+        id: format!("int-{name}"),
+        kind: kind.into(),
+        family: match kind {
+            "mcp" => vizier_core::schema::IntegrationFamily::Mcp,
+            _ => vizier_core::schema::IntegrationFamily::Addon,
+        },
+        name: name.into(),
+        settings,
+        enabled: true,
+        creator: None,
+        agents: vec![],
+        created_at: now,
+        updated_at: now,
+        global: false,
+    }
+}
+
+fn keep(keys: &[(&str, &str)], settings: Option<serde_json::Value>) -> vizier_core::agent_file::IntegrationChoice {
+    vizier_core::agent_file::IntegrationChoice::Keep { keys: keys.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), settings }
+}
+
+fn refused_on(result: Result<impl std::fmt::Debug, ServiceError>) -> (String, String) {
+    match result {
+        Err(ServiceError::Unprocessable { code, data, .. }) => (code, data["field"].as_str().unwrap_or_default().to_string()),
+        other => panic!("expected a refusal on a field, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_connection_named_only_is_set_up_by_the_importer() {
+    use vizier_core::storage::integration::IntegrationStorage;
+    let (from, _a) = install().await;
+    pele(&from).await;
+    let github = connection("mcp", "github", serde_json::json!({ "transport": "local", "command": "npx", "env": { "TOKEN": "k" } }));
+    from.deps().storage.save_integration(&github, Some("pele"), &[]).await.unwrap();
+    let file = agent_file::export(&from.services(), &person(OWNER, &[]), "pele", &ExportChoice::default()).await.unwrap().file;
+
+    let (to, _b) = install().await;
+    let s = to.services();
+    let who = importer();
+    let plan = agent_file::inspect(&s, &who, file.path()).await.unwrap();
+    let planned = &plan.integrations[0];
+    assert_eq!(planned.requirement.settings, serde_json::json!({}));
+    assert_eq!(planned.requirement.needs, vec!["command".to_string()]);
+
+    let with = |choice| {
+        let mut chosen = choices(&plan);
+        chosen.integrations.insert("github".into(), choice);
+        chosen
+    };
+    let unmet = |path: &str| ("requirement_unmet".to_string(), format!("requirements.github.{path}"));
+    let import = |choice| agent_file::import(&s, &who, file.path(), with(choice));
+    assert_eq!(refused_on(import(keep(&[], None)).await), unmet("command"));
+    // What is asked for follows what has been chosen: an HTTP server has an address, no command.
+    let http = serde_json::json!({ "transport": "http" });
+    assert_eq!(refused_on(import(keep(&[], Some(http))).await), unmet("uri"));
+    // A value the kind won't take is refused on its connection, before anything is written.
+    let odd = serde_json::json!({ "transport": "pigeon", "command": "npx" });
+    assert_eq!(refused_on(import(keep(&[], Some(odd))).await), ("invalid".to_string(), "requirements.github".to_string()));
+    assert_nothing_of(&to, "pele").await;
+
+    let remote = serde_json::json!({ "transport": "http", "uri": "https://mcp.example.com/" });
+    import(keep(&[("headers.X-Key", "new")], Some(remote))).await.unwrap();
+    let made = to.deps().storage.list_agent_integrations("pele").await.unwrap();
+    assert_eq!(made.len(), 1);
+    assert_eq!(made[0].settings["uri"], "https://mcp.example.com/");
+    assert_eq!(made[0].settings["headers"]["X-Key"], "new");
+}
+
+#[tokio::test]
+async fn an_unfinished_connection_is_asked_for_what_it_lacks() {
+    use vizier_core::agent_file::RequirementState;
+    use vizier_core::storage::integration::IntegrationStorage;
+    let (from, _a) = install().await;
+    pele(&from).await;
+    let unfinished = connection("mcp", "unfinished", serde_json::json!({ "transport": "local" }));
+    from.deps().storage.save_integration(&unfinished, Some("pele"), &[]).await.unwrap();
+    let file = exported(&from).await;
+
+    let (to, _b) = install().await;
+    let plan = agent_file::inspect(&to.services(), &importer(), file.path()).await.unwrap();
+    let state = &plan.integrations[0].state;
+    assert!(matches!(state, RequirementState::NeedsKey { needs } if needs == &["command".to_string()]), "{state:?}");
+}
+
+/// `before-picks.*` were written by the last version whose Vizierfile carried settings.
+#[tokio::test]
+async fn files_from_before_picks_still_import() {
+    use vizier_core::agent_file::RequirementState;
+    use vizier_core::storage::integration::IntegrationStorage;
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/agent_file");
+    for name in ["before-picks.Vizierfile", "before-picks.vz"] {
+        let (to, _b) = install().await;
+        let s = to.services();
+        let who = importer();
+        let plan = agent_file::inspect(&s, &who, &fixtures.join(name)).await.unwrap();
+        let mut chosen = choices(&plan);
+        for planned in &plan.integrations {
+            let needs = match &planned.state {
+                RequirementState::NeedsKey { needs } => needs.clone(),
+                _ => vec![],
+            };
+            assert_eq!(needs, planned.requirement.needs, "{name}: only its keys are asked for");
+            let keys: Vec<(&str, &str)> = needs.iter().map(|path| (path.as_str(), "123456:new-key")).collect();
+            chosen.integrations.insert(planned.requirement.name.clone(), keep(&keys, None));
+        }
+        agent_file::import(&s, &who, &fixtures.join(name), chosen).await.unwrap();
+        let made = to.deps().storage.list_agent_integrations("pele").await.unwrap();
+        // Telegram is one of them, and only comes along where this build has it.
+        assert_eq!(made.len(), if cfg!(feature = "channel-telegram") { 4 } else { 3 }, "{name}");
+        let github = made.iter().find(|i| i.name == "github").unwrap();
+        assert_eq!(github.settings["command"], "npx", "{name}: the settings in the file are used");
+        assert_eq!(github.settings["env"]["GITHUB_TOKEN"], "123456:new-key");
+    }
+}
+
+#[tokio::test]
+async fn the_command_line_sets_any_field_of_a_connection() {
+    use vizier_core::agent_file::{ImportOptions, ImportPreview};
+    use vizier_core::schema::{AgentImportCommand, CommandResponse};
+    use vizier_core::storage::{integration::IntegrationStorage, user::UserStorage};
+    let (from, _a) = install().await;
+    pele(&from).await;
+    for made in [
+        connection("mcp", "github", serde_json::json!({ "command": "npx" })),
+        connection("brave_search", "brave", serde_json::json!({ "api_key": "k", "safesearch": true })),
+    ] {
+        from.deps().storage.save_integration(&made, Some("pele"), &[]).await.unwrap();
+    }
+    let file = agent_file::export(&from.services(), &person(OWNER, &[]), "pele", &ExportChoice::default()).await.unwrap().file;
+
+    let (to, _b) = install().await;
+    let s = to.services();
+    let storage = &to.deps().storage;
+    let role = storage
+        .create_role("maker", [perm_create(), "agents:functions", "agents:secrets", "agents:integrations"].map(String::from).to_vec(), false)
+        .await
+        .unwrap();
+    storage.create_user("ops", "", &role.role_id).await.unwrap();
+    let run = |dry_run: bool, given: &[(&str, &str, &str)]| {
+        let mut options = ImportOptions::default();
+        options.secrets.insert("OPENWEATHER_KEY".into(), "k-1".into());
+        for (name, path, value) in given {
+            options.keys.entry(name.to_string()).or_default().insert(path.to_string(), value.to_string());
+        }
+        let command = AgentImportCommand { path: file.path().to_path_buf(), options, dry_run, as_user: Some("ops".into()) };
+        agent_file::answer_import_command(&s, command)
+    };
+
+    let CommandResponse::Ok(json) = run(true, &[]).await else { panic!("the dry run was refused") };
+    let mut missing = serde_json::from_str::<ImportPreview>(&json).unwrap().missing;
+    missing.sort();
+    assert_eq!(missing, ["brave.api_key", "github.command"]);
+
+    for (name, path, value, why) in [
+        ("github", "comand", "npx", "no setting 'comand'"),
+        ("github", "args", "-y", "it is a list"),
+        ("github", "env", "x", "name the one to set"),
+        ("github", "command.x", "x", "no names in it"),
+        ("github", "transport", "pigeon", "it is one of"),
+        ("brave", "safesearch", "maybe", "true or false"),
+    ] {
+        match run(true, &[(name, path, value)]).await {
+            CommandResponse::Error(e) => {
+                assert!(e.contains(&format!("{name}.{path}")) && e.contains(why), "{e}");
+            }
+            _ => panic!("{name}.{path}={value} was taken"),
+        }
+    }
+
+    let given = [
+        ("github", "command", "npx"),
+        ("github", "args", r#"["-y","server-github"]"#),
+        ("github", "env.GITHUB_TOKEN", "t"),
+        ("brave", "api_key", "123"),
+        ("brave", "safesearch", "false"),
+    ];
+    assert!(matches!(run(false, &given).await, CommandResponse::Ok(_)));
+    let made = storage.list_agent_integrations("pele").await.unwrap();
+    let of = |name: &str| &made.iter().find(|i| i.name == name).unwrap().settings;
+    assert_eq!(of("github")["args"], serde_json::json!(["-y", "server-github"]));
+    assert_eq!(of("github")["env"]["GITHUB_TOKEN"], "t");
+    assert_eq!(of("brave")["api_key"], "123", "text stays text");
+    assert_eq!(of("brave")["safesearch"], false);
 }
