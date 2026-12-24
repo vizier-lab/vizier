@@ -156,7 +156,7 @@ export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = tr
 
             <SettingsSection id={SECTIONS.model} title="Model">
                 <ModelSection form={f} errors={errors} set={set} open={open} onOpen={toggle} />
-                {modelNote && <p className="type-small text-faint">{modelNote}</p>}
+                {modelNote && <div className="type-small text-faint empty:hidden">{modelNote}</div>}
             </SettingsSection>
 
             <SettingsSection id={SECTIONS.abilities} title="What it can do" description="It always remembers, can keep a schedule and learns skills.">

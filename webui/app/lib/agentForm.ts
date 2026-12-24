@@ -7,6 +7,8 @@ import { effortLabel, type Effort } from './effort'
 export const ACTIVITIES = ['learning', 'scheduled', 'triggers'] as const
 export type ActivityKey = (typeof ACTIVITIES)[number]
 
+export const ACTIVITY_LABEL: Record<ActivityKey, string> = { learning: 'Learning', scheduled: 'Scheduled tasks', triggers: 'Triggers' }
+
 /** An empty provider and model follow the chat's; an empty effort follows the chat's too, or is the model's own default when the model is another one. */
 export type ActivityForm = { provider: string; model: string; effort: Effort | '' }
 

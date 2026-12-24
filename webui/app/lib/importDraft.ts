@@ -1,7 +1,7 @@
 import { ApiError } from '../api/client'
 import type { AgentDetail, AgentInput } from '../api/endpoints/agents'
 import type { ExportPart, ImportChoices, ImportPlan, IntegrationChoice, SecretChoice } from '../api/endpoints/agentFile'
-import { emptyForm, fromDetail, toInput } from './agentForm'
+import { ACTIVITY_LABEL, emptyForm, fromDetail, toInput, type AgentForm } from './agentForm'
 import { newDraft, type AgentDraft } from './agentDraft'
 
 /** The file picked from the rail's + and what inspecting it answered. */
@@ -73,6 +73,18 @@ export function draftOf(plan: ImportPlan): AgentDraft {
         idEdited: true,
         addons: [],
     }
+}
+
+/** What to know about the file's models before creating: which ones have no provider here. A row leaves once its model was changed. */
+export function modelNotes(plan: ImportPlan, form: AgentForm): string[] {
+    const notes: string[] = []
+    if (plan.model.state === 'provider_not_connected' && form.provider === plan.agent.provider)
+        notes.push(`From the file. ${plan.agent.provider} isn’t connected here.`)
+    for (const note of plan.notes) {
+        if (note.kind !== 'activity_not_connected' || form.activities[note.activity].provider !== note.provider) continue
+        notes.push(`${ACTIVITY_LABEL[note.activity]} uses ${note.model}, but ${note.provider} isn’t connected here. Until it is, that work fails.`)
+    }
+    return notes
 }
 
 /** Every part the file holds, which the page starts with all on. */

@@ -205,7 +205,7 @@ export function IslandModel({ name, level, unavailable, disabled, onClick }: { n
     <button
       type="button"
       title="Model for this chat"
-      aria-label={`Model: ${name}${unavailable ? ", unavailable" : ""}. Change`}
+      aria-label={`Model: ${name}${level ? `, ${level} thinking effort` : ""}${unavailable ? ", unavailable" : ""}. Change`}
       disabled={disabled}
       onClick={onClick}
       className="mr-8 flex h-24 max-w-[200px] min-w-0 items-center gap-6 rounded-md pr-6 pl-8 type-mono-xs text-muted hover:bg-raised hover:text-fg disabled:pointer-events-none"

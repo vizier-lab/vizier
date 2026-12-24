@@ -1,6 +1,6 @@
 import { Select, SettingsFold } from '@vizier/design'
 import { useState } from 'react'
-import { ACTIVITIES, activitySummary, type ActivityForm, type ActivityKey, type AgentForm } from '../../../lib/agentForm'
+import { ACTIVITIES, ACTIVITY_LABEL, activitySummary, type ActivityForm, type ActivityKey, type AgentForm } from '../../../lib/agentForm'
 import { useModelInfo } from '../../../lib/catalogue'
 import { effortLabel, fitEffort } from '../../../lib/effort'
 import { ModelSelect } from '../ModelSelect'
@@ -14,13 +14,11 @@ type Props = {
     onOpen: (key: string, open: boolean) => void
 }
 
-const ABOUT: Record<ActivityKey, { label: string; help: string }> = {
-    learning: {
-        label: 'Learning',
-        help: 'With a model or an effort of its own, it reads each chat again at full price instead of reusing what the chat already paid for.',
-    },
-    scheduled: { label: 'Scheduled tasks', help: 'Used by every task run, and by replies inside that run.' },
-    triggers: { label: 'Triggers', help: 'Used by every run a trigger starts, and by replies inside that run.' },
+const ABOUT: Record<ActivityKey, string> = {
+    learning:
+        'With a model or an effort of its own, it reads each chat again at full price instead of reusing what the chat already paid for.',
+    scheduled: 'Used by every task run, and by replies inside that run.',
+    triggers: 'Used by every run a trigger starts, and by replies inside that run.',
 }
 
 /** The model and the thinking effort of the work that isn't a chat; each follows the chat until changed. */
@@ -65,7 +63,7 @@ function Activity({ name, form, error, onChange, open, onOpen }: ActivityProps) 
     const info = useModelInfo(own ? setting.provider : form.provider, own ? setting.model : form.model)
     const chatEffort = fitEffort(form.effort || null, info?.caps.effort ?? [])
     return (
-        <SettingsFold label={ABOUT[name].label} summary={activitySummary(setting, own ? info?.name : undefined)} open={open} onOpenChange={onOpen}>
+        <SettingsFold label={ACTIVITY_LABEL[name]} summary={activitySummary(setting, own ? info?.name : undefined)} open={open} onOpenChange={onOpen}>
             <div className="grid grid-cols-1 gap-14 sm:grid-cols-2">
                 <Select
                     label="Model"
@@ -88,7 +86,7 @@ function Activity({ name, form, error, onChange, open, onOpen }: ActivityProps) 
             </div>
             {own && <ModelSelect compact provider={setting.provider} model={setting.model} onChange={(c) => onChange({ provider: c.provider, model: c.model })} />}
             {error && <p className="type-small text-failed-text">{error}</p>}
-            <p className="max-w-[60ch] type-small text-faint">{ABOUT[name].help}</p>
+            <p className="max-w-[60ch] type-small text-faint">{ABOUT[name]}</p>
         </SettingsFold>
     )
 }
