@@ -48,10 +48,10 @@ Sources without the field: the built-in `chatgpt` provider borrows the `openai` 
 
 **Rationale**: OpenRouter requires the blocks back unchanged in tool loops; today only `reasoning_content` is echoed. Anthropic, Bedrock, Gemini and Responses already replay theirs.
 
-**Across turns**: reasoning is never written to history, and that stays so. Two routes care:
+**Across turns**: reasoning text is saved (R13), but signatures and encrypted items are not. Two routes care:
 
 - **Anthropic budget mode** (and Bedrock's): with thinking on, an assistant message in the current tool loop must start with its thinking block. A turn resumed from history has none, so the dialect leaves `thinking` out of a request whose current tool loop has a tool-calling assistant message without one. Adaptive models have no such rule.
-- **DeepSeek**: its docs say a request with `tools` must carry the `reasoning_content` of every earlier turn, or it gets a 400. Thinking is on there by default, so this would already affect Vizier's second turn today, without an effort choice. Check it live first, at Model default: if it is refused, send an empty `reasoning_content` on earlier assistant messages that have none, and check that this is accepted. If it isn't, stop and ask: saving reasoning is a storage change outside this feature.
+- **DeepSeek and others that take `reasoning_content`**: its docs say a request with `tools` must carry the `reasoning_content` of every earlier turn, or it gets a 400. See R14.
 
 ## R7. Which activity a turn is
 
@@ -81,7 +81,48 @@ Reflections use the chat model and its full tool list so that they reuse the cac
 
 **Decision**: the agent's `context_window` and `max_tokens` apply only when the resolved provider and model equal the chat ones. Today every override and the dream model get them.
 
-## R12. Sources
+## R13. Saving reasoning and showing it
+
+**Today**: `AssistantPart::Reasoning` lives only in memory (`messages_to_history_entries` drops it). The thoughts in the trail come from the `think` tool, whose call is saved like any other.
+
+**Decision**: a new history entry, `Reasoning { text, provider, model }`, one per completion that returned non-blank text, written before that completion's narration and tool calls, and before the reply for the last one. It goes through `record_step`, so it is saved and pushed as a `history_entry` frame like every step, and the WebUI builds the live and the reloaded trail from the same data. `groupHistory` turns it into the existing `thought` event, so the trail looks as it does now and needs no mockup.
+
+**Not saved**: signatures, redacted blocks, encrypted items. They are only useful for sending back, which R14 rules out for those providers.
+
+**Old clients and downgrades**: the WebUI skips an entry kind it doesn't know, and storage skips a row it can't parse. No table change.
+
+**Kept out**: `searchable_text` returns nothing for it; the share table lists it as `never`, counted under `removals.reasoning`; notifications and the agent's history lookup don't read it, and a reflection's model gets it only under R14's rule. Channels get no new `Thinking` response: reasoning can be very long, and `/thinking` would start flooding chats.
+
+**Alternatives**: storing it as a `think` tool call (would be sent back to the model as a call it never made); putting it on the reply (loses its place among the steps).
+
+## R14. Sending saved reasoning back
+
+**Decision**: only for a model the catalogue marks `interleaved: { field: "reasoning_content" }` on the Chat Completions dialect, and only entries written by the same provider and model. Both catalogue trims keep `interleaved`. `history_entries_to_messages` leaves reasoning out by default; callers that send history to a model pass what that model takes back, so nothing changes for the others, token estimates included.
+
+**Rationale**: on 2026-12-25 models.dev marked 1,792 model entries that way, DeepSeek's four among them, so no list is kept by hand.
+
+**Messages with none** (older conversations, another model's turns): DeepSeek may refuse them. Check live. If it does, send an empty `reasoning_content` on those messages. If that is refused too, stop and ask.
+
+**Claude, never across turns**: recent Claude models tie each thinking block to the exact system prompt, tools and messages before it, and refuse a changed one with a 400. Vizier rebuilds its prompt and prunes old tool output between turns, so saved blocks would fail. Leaving them out is allowed and is what happens today. OpenAI, Gemini and OpenRouter ask for reasoning inside a tool loop, not across turns.
+
+## R15. Asking for readable reasoning
+
+| Route | Returned today | Asked for |
+|---|---|---|
+| Anthropic adaptive, Bedrock Claude | empty text on current models | `display: "summarized"` on the `thinking` we send for an effort. At Model default, `thinking: {type: "adaptive", display: "summarized"}` only when the catalogue lists effort levels and no switch, since such a model always thinks |
+| Anthropic budget | a summary | nothing |
+| OpenAI Responses | nothing | `reasoning.summary: "auto"` for reasoning models |
+| Gemini | nothing | `thinkingConfig.includeThoughts: true` for reasoning models |
+| Chat Completions | `reasoning_content`, or `reasoning` (OpenRouter and others), which is not read today | nothing; read both |
+| Ollama | `thinking`, when on | nothing |
+
+**Limit**: Opus 5, Sonnet 5 and Haiku 5.5 think by default and also have a switch, which makes them look the same in the catalogue as Opus 4.7 and 4.8, which don't think unless asked. All of them are left alone at Model default, so they show no thoughts until a level is chosen. Telling them apart would need a list kept by hand.
+
+**Refusals**: OpenAI may require a verified organization for summaries. The retry of R5 covers this field too: a 400 that names it is retried without the summary first, and only then without effort, each remembered on its own.
+
+**Cost**: Claude bills thinking the same whether it is shown or not.
+
+## Sources
 
 - [models.dev data](https://models.dev/api.json)
 - [Anthropic effort](https://platform.claude.com/docs/en/build-with-claude/effort)
@@ -92,4 +133,4 @@ Reflections use the chat model and its full tool list so that they reuse the cac
 - [Groq](https://console.groq.com/docs/reasoning), [Mistral](https://docs.mistral.ai/capabilities/reasoning), [xAI](https://docs.x.ai/docs/guides/reasoning)
 - [Ollama thinking](https://docs.ollama.com/capabilities/thinking)
 
-**Unverified, check live during implementation**: Gemini's `thinkingConfig` field casing (its page redirected away); xAI's Chat Completions field name (only Responses and SDK forms documented).
+**Unverified, check live during implementation**: Gemini's `thinkingConfig` field casing (its page redirected to a different API's); xAI's Chat Completions field name (only Responses and SDK forms documented); Gemini's `includeThoughts`, and whether a non-reasoning Gemini model refuses it; what OpenAI answers an unverified organization that asks for a summary.

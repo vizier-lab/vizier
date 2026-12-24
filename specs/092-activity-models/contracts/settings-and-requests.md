@@ -28,6 +28,16 @@
 
 - `effort_override` obeys every rule `model_override` does: WebUI chat and audio chat only, `agents:model_override` (or a share that grants it), same error codes (`model_override_unsupported`, `model_override_forbidden`). Live voice carries neither.
 
+## History
+
+A topic's history and the `history_entry` frame gain an entry kind:
+
+```json
+{ "Reasoning": { "text": "…", "provider": "deepseek", "model": "deepseek-v4-pro" } }
+```
+
+It comes before the `AssistantMessage`, `ToolCall` or `Response` it led to. Clients skip kinds they don't know. The `thinking` frame is unchanged: it carries only thoughts written with the `think` tool.
+
 ## Generated contracts
 
 The additions raise `API_VERSION`'s minor (as `tests/api_lock.rs` asks) and are pinned in `api.lock.json`, the gRPC proto files with `field-numbers.lock`, and `public-api.txt`. Nothing is removed from the REST or gRPC contracts. `AgentConfig` loses `dream_provider` and `dream_model` in the Rust API.

@@ -1,6 +1,6 @@
 # Contract: what is sent for an effort
 
-Nothing is added when effort is Model default, so requests are byte-for-byte what they are today (Ollama keeps `think: false`).
+No effort is added at Model default (Ollama keeps `think: false`). The one addition there is the request for readable reasoning, below.
 
 | Route | A level | Off | On | Offered when |
 |---|---|---|---|---|
@@ -16,10 +16,25 @@ Nothing is added when effort is Model default, so requests are byte-for-byte wha
 | Ollama | `think: "<level>"` | `think: false` | `think: true` | `/api/show` values |
 | Azure chat, OpenAI reasoning models | nothing | | | never (R5) |
 
+## Readable reasoning
+
+| Route | Added |
+|---|---|
+| Anthropic adaptive, Bedrock Claude | `display: "summarized"` inside `thinking`; at Model default only for a model with effort levels and no switch, with `type: "adaptive"` |
+| OpenAI Responses | `reasoning.summary: "auto"`, reasoning models |
+| Gemini | `generationConfig.thinkingConfig.includeThoughts: true`, reasoning models |
+| others | nothing |
+
+Read back from Chat Completions: `reasoning_content`, else `reasoning`.
+
+**Sent back on later turns**: `reasoning_content` on earlier assistant messages, for models marked `interleaved.field = reasoning_content`, from the same provider and model. Nothing for any other route.
+
+## Notes
+
 Other Chat Completions providers offer effort values only; their on/off switch is not offered until its field is verified.
 
 A model with both a switch and levels offers Off and the levels, not On. Gemini has no switch in the catalogue: its Off comes only from a budget whose `min` is 0.
 
-A 400 whose body names a field above is retried once without it; if that succeeds, the provider and model offer nothing until restart (research R5).
+A 400 whose body names a field above is retried without it: first without the readable-reasoning field if that is the one named, then without effort. What succeeded is remembered for the provider and model until restart (research R5, R15).
 
 **Budget rows, resumed turns**: `thinking` is left out when the current tool loop holds a tool-calling assistant message without its thinking block (research R6).

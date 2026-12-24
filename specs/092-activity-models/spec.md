@@ -1,4 +1,4 @@
-# Feature Specification: Per-Activity Models and Thinking Effort
+# Feature Specification: Per-Activity Models, Thinking Effort and Saved Reasoning
 
 **Feature Branch**: `092-activity-models`
 
@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "A user should be able to define the model for chat, learning (learning and dreaming combined), schedule and trigger individually, though by default they use the same model as chat. Also introduce thinking effort, so a user can set not only a model but its thinking effort in settings, and override it in the composer."
+**Input**: User description: "A user should be able to define the model for chat, learning (learning and dreaming combined), schedule and trigger individually, though by default they use the same model as chat. Also introduce thinking effort, so a user can set not only a model but its thinking effort in settings, and override it in the composer." Added later: "reasoning should be saved and shown as thought in activity trail."
 
 **Mockups**: [agent settings](mockups/models-and-effort.html), [composer model picker](mockups/composer-picker.html)
 
@@ -89,6 +89,25 @@ Agents configured before the feature keep working with no edits, including those
 2. **Given** an agent exported before the feature, **When** it is imported, **Then** its dream model arrives as its Learning model.
 3. **Given** an agent with no dream model, **When** the install is upgraded, **Then** every activity follows Chat.
 
+---
+
+### User Story 5 - See what the model was thinking (Priority: P2)
+
+A person opens a turn's activity and reads the model's own reasoning beside its tool calls, while the turn runs and after they come back later.
+
+**Why this priority**: Without it, more effort only looks like a slower and more expensive reply. It builds on the activity trail that already exists.
+
+**Independent Test**: Ask a reasoning model something that takes a tool, open the activity, reload the page, and find the same thoughts in the same places.
+
+**Acceptance Scenarios**:
+
+1. **Given** a model that returns readable reasoning, **When** a step of a turn finishes, **Then** its reasoning appears in the activity trail as a thought, before the text or tool calls it led to.
+2. **Given** that turn, **When** the person reloads or opens the conversation later, **Then** the same thoughts are there in the same order.
+3. **Given** a reply that used no tool, **When** the model reasoned first, **Then** the reply still has an activity trail with that thought.
+4. **Given** a shared conversation or its preview, **When** it is made with the activity trail on, **Then** the model's reasoning is left out and counted among what was removed.
+5. **Given** a provider that requires earlier reasoning back, **When** the conversation continues, **Then** the next turn works.
+6. **Given** a side question, **When** it is answered, **Then** nothing of its reasoning is saved.
+
 ### Edge Cases
 
 - **A saved level the model does not offer** (after a model change, or an agent-wide level on an overridden model): the nearest lower level the model offers is used, or its lowest when none is lower. The screen says so, and the saved choice is kept.
@@ -98,6 +117,9 @@ Agents configured before the feature keep working with no edits, including those
 - **A long chat with a smaller overridden or activity model**: the point where a fresh context starts follows the model doing that run.
 - **Effort changed while a turn is running**: the running turn keeps its effort; the next turn uses the new one.
 - **A provider that rejects effort together with tools**: the run does not fail because of the effort choice; effort is left out and, once that has been seen, the settings say it is not available on that model.
+- **A model that only thinks when asked, left at Model default**: it isn't switched on just to have something to show. Some Claude models think by default but return no readable text; at Model default their trail has no thoughts, and any chosen level brings them.
+- **The model changes in the middle of a conversation**: the earlier model's reasoning stays visible and is not sent to the new one.
+- **A turn is stopped or resumed**: the reasoning of the steps already finished stays.
 - **An imported agent whose activity uses a provider that isn't connected here**: the import goes through and says which activity needs the provider. Only the chat model's provider is required.
 
 ## Requirements *(mandatory)*
@@ -118,7 +140,7 @@ Agents configured before the feature keep working with no edits, including those
 **Thinking effort**
 
 - **FR-009**: The levels offered MUST come from what is known about each model, without a hand-kept list for each new model.
-- **FR-010**: Model default MUST send no effort choice, preserving behaviour from before the feature on every provider.
+- **FR-010**: Model default MUST send no effort choice, and MUST NOT change whether or how much a model thinks. Asking a provider to return the reasoning in readable form (FR-024) is not an effort choice.
 - **FR-011**: A chosen level MUST be honoured on every supported provider where the model accepts it, including models that take only on/off or a thinking allowance.
 - **FR-012**: An unsupported level MUST be replaced as described under Edge Cases, visibly where a person can see the run's settings, and MUST NOT make a run fail.
 
@@ -138,10 +160,19 @@ Agents configured before the feature keep working with no edits, including those
 - **FR-021**: New agents MUST need only a chat model; other activities follow Chat until set.
 - **FR-022**: User documentation MUST explain the four activities, inheritance, effort levels and that reflections now follow the former dream model.
 
+**Saved reasoning**
+
+- **FR-023**: The model's own reasoning MUST be saved with the step it belongs to, wherever a turn's steps are saved today, and shown in the activity trail as a thought, live and after a reload. Thoughts an agent writes with its thinking tool keep working and look the same.
+- **FR-024**: Where a provider returns readable reasoning only on request, it MUST be requested, unless that could change how the model thinks. A provider that refuses the request MUST NOT make the run fail. Reasoning that comes back empty or hidden is not shown.
+- **FR-025**: Saved reasoning MUST be sent back only to the model that wrote it, and only where its provider requires reasoning from earlier turns.
+- **FR-026**: Saved reasoning MUST stay out of shared conversations, search, notifications and an agent's own history lookup.
+- **FR-027**: Channel connections MUST NOT start posting the model's reasoning; their thinking switch keeps today's meaning.
+
 ### Key Entities
 
 - **Activity setting**: for one agent and one activity, an optional model (provider and model) and an optional effort. Chat always has a model.
 - **Model effort options**: what a model accepts: a list of levels, on/off, a thinking allowance, or nothing known.
+- **Reasoning entry**: a saved step of a turn: the reasoning text and the model that wrote it.
 - **Conversation override**: one person's model and/or effort choice for one conversation.
 
 ## Success Criteria *(mandatory)*
@@ -153,6 +184,7 @@ Agents configured before the feature keep working with no edits, including those
 - **SC-003**: Every run's recorded model matches the model chosen for its activity or conversation.
 - **SC-004**: No run fails because of an effort choice the model or provider does not accept.
 - **SC-005**: A person can change effort for a conversation in two actions from the message box.
+- **SC-006**: For every model that returns readable reasoning, a turn's thoughts are the same after a reload as they were live.
 
 ## Assumptions
 
@@ -160,4 +192,7 @@ Agents configured before the feature keep working with no edits, including those
 - The effort levels offered are those the model catalogue publishes; the app adds no levels of its own.
 - For models that take a thinking allowance and no named levels, Low, Medium and High map to fixed allowances chosen during planning.
 - Which providers accept effort together with tools is verified during planning.
+- What is shown is what the provider returns: a summary from some, the full text from others, nothing from a few. The app doesn't write summaries of its own.
+- Reasoning appears when a step finishes, not word by word, like the rest of the trail.
+- Conversations from before the feature have no saved reasoning and none is added.
 - The existing "Most steps in one turn" setting is unrelated and keeps its meaning.

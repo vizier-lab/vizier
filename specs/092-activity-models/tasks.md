@@ -1,4 +1,4 @@
-# Tasks: Per-Activity Models and Thinking Effort
+# Tasks: Per-Activity Models, Thinking Effort and Saved Reasoning
 
 **Input**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
 
@@ -15,13 +15,13 @@
 
 ## Phase 1: Setup (catalogue data)
 
-- [ ] T001 [P] Add `"reasoning_options"` to `MODEL_FIELDS` in `scripts/catalogue_update.py`, then run it to regenerate `crates/vizier-core/assets/catalogue/`. Regenerating also brings in upstream price and model changes: commit the seed on its own, and fix tests that pin a price or a model there (`cargo test -p vizier-core catalogue`).
-- [ ] T002 [P] Add `"reasoning_options"` to the `MODEL` list in `trim()` in `core/catalogue/refresh.rs`, extend `trim_keeps_only_the_listed_fields`, and bump `SCHEMA` to 2 in `core/catalogue/cache.rs` so older cached catalogues are ignored.
+- [ ] T001 [P] Add `"reasoning_options"` and `"interleaved"` to `MODEL_FIELDS` in `scripts/catalogue_update.py`, then run it to regenerate `crates/vizier-core/assets/catalogue/`. Regenerating also brings in upstream price and model changes: commit the seed on its own, and fix tests that pin a price or a model there (`cargo test -p vizier-core catalogue`).
+- [ ] T002 [P] Add `"reasoning_options"` and `"interleaved"` to the `MODEL` list in `trim()` in `core/catalogue/refresh.rs`, extend `trim_keeps_only_the_listed_fields`, and bump `SCHEMA` to 2 in `core/catalogue/cache.rs` so older cached catalogues are ignored.
 
 ## Phase 2: Foundational (blocks every story)
 
 - [ ] T003 Create `core/llm/effort.rs` with `Effort` (`off|on|minimal|low|medium|high|xhigh|max`, serde lowercase, `JsonSchema`, `ToSchema` behind `utoipa`; its `///` text is shown to people and models) and `ReasoningOption` (`Effort{values}`, `Toggle`, `BudgetTokens{min,max}`; catalogue `none` reads as `off`, `default` and unknown values or types are dropped, never an error). Register the module in `core/llm/mod.rs`.
-- [ ] T004 Parse `reasoning_options` in `core/catalogue/data.rs` (`RawModel` → a field on `Capabilities`, `#[serde(default)]`), and carry it through `catalogue/aggregate.rs` merging. Test with a fixture holding all three option types and an empty list.
+- [ ] T004 Parse `reasoning_options` and `interleaved` (`true` or `{field}`) in `core/catalogue/data.rs` (`RawModel` → fields on `Capabilities`, `#[serde(default)]`), and carry it through `catalogue/aggregate.rs` merging. Test with a fixture holding all three option types and an empty list.
 - [ ] T005 In `core/llm/effort.rs` add `replace(requested, offered) -> Option<Effort>` (research R2: nearest lower, else lowest; `off` without a switch → lowest level; `on` with levels only → None; a level on a switch-only model → `on`; `on` is never in an offer that has levels; nothing offered → None) with a table test.
 
 **Checkpoint**: effort types and catalogue data exist; nothing sends anything yet.
@@ -38,7 +38,7 @@
 - [ ] T007 [US1] In `core/llm/resolve.rs` add `effort: Option<Effort>` to `ModelOverrides` and `reasoning: Option<ReasoningRequest>` to `ResolvedModel`; fill it in the catalogue, Bedrock (both providers) and builtin paths. `chatgpt` borrows the `openai` entry with the same model id; `dummyplug` offers `low|medium|high` (a model id ending `-plain`: none), sent as `reasoning_effort` like any Chat Completions provider; `llama-cpp` and custom providers offer none. Put the effective effort on `ModelInfo` (`core/agents/agent/model/mod.rs`).
 - [ ] T008 [P] [US1] Serialize `reasoning` in `core/llm/dialect/anthropic.rs` and `bedrock.rs` (`additionalModelRequestFields` for Bedrock), with encode tests proving a request without it is unchanged. In budget mode leave `thinking` out when the current tool loop has a tool-calling assistant message without its thinking block, as after a resume (research R6), with a test.
 - [ ] T009 [P] [US1] Serialize it in `core/llm/dialect/openai_responses.rs` and `gemini.rs` (`generationConfig.thinkingConfig`, keeping `maxOutputTokens`), with encode tests.
-- [ ] T010 [P] [US1] Serialize it in `core/llm/dialect/openai_chat.rs` (`reasoning_effort`, OpenRouter `reasoning`, DeepSeek/Z.ai `thinking`). Also keep a response's `reasoning_details` in the reasoning part's `provider_data` and send it back on that assistant message. Encode and decode tests.
+- [ ] T010 [P] [US1] Serialize it in `core/llm/dialect/openai_chat.rs` (`reasoning_effort`, OpenRouter `reasoning`, DeepSeek/Z.ai `thinking`). Read the reasoning text from `reasoning_content`, else `reasoning`. Also keep a response's `reasoning_details` in the reasoning part's `provider_data` and send it back on that assistant message. Encode and decode tests.
 - [ ] T011 [P] [US1] In `core/llm/dialect/ollama.rs` send `think` from `reasoning`, keeping `false` when absent; read `thinking.values` from the `/api/show` response alongside the context length, and use it for Ollama support in `core/llm/resolve.rs`.
 - [ ] T012 [US1] In `core/llm/model.rs`, when a 400 body names the reasoning field that was sent, retry once with `reasoning` removed and `tracing::warn!`. When the retry succeeds, remember the provider and model in memory (shared through the dependencies, not a global) so `support()` offers nothing for them: later calls send no effort and T014's list shows none (research R5). Test the retry, the second call and the emptied offer with the mock transport in `core/llm/transport_tests.rs`.
 
@@ -46,7 +46,7 @@
 
 - [ ] T013 [US1] Add `effort: Option<Effort>` to `AgentConfig` (`core/schema/agent.rs`; fix every struct literal the compiler reports), pass it into `ModelOverrides` in `core/agents/agent/model/mod.rs::build`, and add it to create/read in `core/service/agents.rs` and patch (`null` clears) in `core/service/agent_patch.rs`.
 - [ ] T014 [US1] Add `effort: Vec<Effort>` to `ModelCaps` in `core/service/catalogue.rs`, computed by `support()` for every model source (catalogue, builtin, server-listed, typed). For local Ollama, read `/api/show` for the listed models concurrently with a short timeout.
-- [ ] T015 [US1] Add the `which-model` message to the `dummyplug` submodule's `src/protocol.mjs` (with a test in its `test/`), replying `model=<model> effort=<reasoning_effort|default>` from the request body, and document it in `specs/008-dummyplug-provider/contracts/dummyplug-protocol.md`. Run `git submodule update --init dummyplug` first, work on a `092-activity-models` branch there, and move the submodule pin in this repository. (`core/agents/agent/model/dummyplug.rs` is used only by its own unit tests; leave it.)
+- [ ] T015 [US1] Add the `which-model`, `reason` and `what-reasoning` messages of [quickstart.md](quickstart.md) to the `dummyplug` submodule's `src/protocol.mjs` (with a test in its `test/`), reading `model`, `reasoning_effort` and earlier `reasoning_content` from the request body, and document them in `specs/008-dummyplug-provider/contracts/dummyplug-protocol.md`. Run `git submodule update --init dummyplug` first, work on a `092-activity-models` branch there, and move the submodule pin in this repository. (`core/agents/agent/model/dummyplug.rs` is used only by its own unit tests; leave it.)
 - [ ] T016 [US1] Add quickstart steps 1–2 to `crates/vizier-core/tests/dummyplug_e2e.rs`.
 - [ ] T017 [P] [US1] Add `effort` to the agent's own management tool in `core/agents/tools/metavizier/agents.rs` and to agent export/import in `core/agent_file/`.
 
@@ -126,17 +126,42 @@ Ships with Phase 4. Its conversion and old input names are done there, right aft
 - [ ] T046 [US3] Rebuild the list in `webui/app/screens/chat/modelChoices.tsx` and `ModelOverridePicker.tsx` per [the mockup](mockups/composer-picker.html): `ContextMeter` on top, search, a rail of provider logos (hidden with one provider; opens on the provider in use), one-line rows with the model's name, `EffortControl` as the footer (levels of the chosen model, else the agent's). Search covers every provider and names it on each result. Show the model id where two models of a provider share a name, and in the row's tooltip. The "Agent default" row goes: the agent's own model carries that label, is listed even when the catalogue lacks it, and choosing it clears the model override but keeps a chosen effort. Reset clears both. The picker stays open after a model is chosen, so its effort can be set. Wire `ChatView.tsx`; offered only when the person may override. Extend `ModelOverridePicker.test.tsx`.
 - [ ] T047 [US3] Give companion mode's model list the same rail, rows and `EffortControl` in `webui/app/screens/companion/Lists.tsx` and `Talk.tsx`, opening in place as its other lists do.
 
-## Phase 7: Polish
+## Phase 7: User Story 5 - See what the model was thinking (P2)
 
-- [ ] T048 [P] Update `docs/src/configuration/agents.md` (effort, activities, remove the dream fields, keep `thinking_depth` distinct, say that reflections now follow the former dream model, and that a Learning model or effort different from chat reads each chat again at full price) and `providers.md`.
-- [ ] T049 [P] Update `docs/architecture/providers.md` (where effort is decided, the retry, the cache schema) and `docs/feature-map.md` (`llm/effort.rs`, `OtherActivities.tsx`, `EffortControl`).
-- [ ] T050 Run `cargo test --workspace`, `cargo clippy --workspace --all-targets` (zero warnings, also in `app/`), `just web-check`, and `cargo test -p vizier-core --no-default-features`. Also `cargo test -p vizier --no-default-features --features <role>` for `role-worker`, `role-gateway-http` and `role-gateway-grpc`, or label the PR `full-ci`, which builds every flag and role alone.
-- [ ] T051 Walk every step of `quickstart.md` on a running build, including step 10 in both themes and at 390px.
-- [ ] T052 With keys the user provides, run the live checks in `quickstart.md`; confirm Gemini's and xAI's field names and correct `llm/effort.rs` and `contracts/provider-wire.md` if wrong. If DeepSeek refuses a second turn, follow research R6. Report any provider not checked.
+**Goal**: the model's own reasoning is saved with each step and shown as a thought in the activity trail.
+
+**Independent test**: quickstart steps 10–12.
+
+Needs Phases 1–3 only.
+
+### Engine
+
+- [ ] T048 [US5] With a DeepSeek key from the user, run two tool-using turns at Model default on a build without this phase and record whether the second is refused (research R14). If it is, tell the user: it is a bug in released versions that may deserve its own fix. Without a key, say it was not checked and go on.
+- [ ] T049 [US5] In `core/schema/history.rs` add `SessionHistoryContent::Reasoning { text, provider, model }`. `messages_to_history_entries` takes the model that wrote the messages and emits one entry per assistant message with non-blank reasoning text, first, joining several parts with a blank line; `searchable_text` stays `None`; `history_entries_to_messages` leaves it out unless told what the model takes back. Fix every exhaustive match (`content_type_discriminant`, `core/storage/fs/history.rs`, `core/learning/`, `core/agents/tools/history.rs`, `core/notifications/`), leaving reasoning out of each reader. Replace the "never persisted" comments here and in `core/llm/types.rs`. Tests: order, joining, blank and redacted parts, replay with it off gives the same messages as without the entry.
+- [ ] T050 [US5] Record it in `core/agents/steps.rs` (`entries_for` and `StepRecorder` know the turn's provider and model, and `recorded` still counts entries one to one, also after a resume) and `core/agents/agent/mod.rs`: with each tool round, and for the closing completion just before its `Response`, including a turn ended by a tool, a wrap-up reply and a failed turn. Side chats save nothing (`records_session_activity`; extend `btw_tests`). Channels get no new response.
+- [ ] T051 [US5] In `core/llm/resolve.rs` put on `ResolvedModel` whether the model takes `reasoning_content` back (`interleaved.field` on the Chat Completions dialect, and `dummyplug`). Pass it with the provider and model to `history_entries_to_messages` wherever history is sent to a model: `chat_turn` (history and resumed steps), `reflect.rs`, `side_chat.rs` and the handover in `core/agents/process.rs`. `openai_chat.rs` already writes `reasoning_content`. Test that a different model, and every other dialect, gets none.
+- [ ] T052 [US5] Ask for readable reasoning per the table in [contracts/provider-wire.md](contracts/provider-wire.md): decide it in `core/llm/effort.rs`, serialize it in `core/llm/dialect/{anthropic,bedrock,openai_responses,gemini}.rs`, and extend T012's retry so a 400 naming that field drops it before effort, remembered separately. Tests per row, including that a Claude model with a switch is sent no `thinking` at Model default.
+- [ ] T053 [US5] Add quickstart steps 10–12 to `crates/vizier-core/tests/dummyplug_e2e.rs` (search and side chat included; the share part is covered in T055).
+
+### UI
+
+- [ ] T054 [US5] Refresh the contracts and regenerate the API types; add `Reasoning` to `ChatMessage` in `webui/app/api/frames.ts` and map it to the `thought` event in `historyEvent` (`webui/app/lib/trail.ts`), so live and reloaded trails match and a reply without tools gets a trail. In `webui/app/screens/chat/Trail.tsx` draw a thought's text with the chat's own prose renderer, since providers return Markdown. Check chat, the subagent panel, task runs and the companion's trail. Tests in `trail.test.ts`, including a reasoning-only turn and one stopped after its reasoning.
+- [ ] T055 [P] [US5] Add `Reasoning: 'never'` to `HISTORY_KINDS` in `webui/app/lib/share/kinds.ts` and count it in `removals.reasoning` in `serialize.ts`; extend the share fixture and tests with the trail on and off.
+
+**Checkpoint**: a turn's thoughts are the same live and after a reload.
+
+## Phase 8: Polish
+
+- [ ] T056 [P] Update `docs/src/configuration/agents.md` (effort, activities, remove the dream fields, keep `thinking_depth` distinct, say that reflections now follow the former dream model, and that a Learning model or effort different from chat reads each chat again at full price) and `providers.md`; `docs/src/configuration/sharing.md` (the model's reasoning is never shared); `docs/src/api-integration/rest-api.md` (the `Reasoning` entry and frame, and that `thinking` carries the `think` tool's thoughts).
+- [ ] T057 [P] Update `docs/architecture/providers.md` (where effort is decided, the retry, the cache schema, readable reasoning and which models get it back), `agents.md` (the `Reasoning` step) and `docs/feature-map.md` (`llm/effort.rs`, `OtherActivities.tsx`, `EffortControl`, saved reasoning).
+- [ ] T058 Run `cargo test --workspace`, `cargo clippy --workspace --all-targets` (zero warnings, also in `app/`), `just web-check`, and `cargo test -p vizier-core --no-default-features`. Also `cargo test -p vizier --no-default-features --features <role>` for `role-worker`, `role-gateway-http` and `role-gateway-grpc`, or label the PR `full-ci`, which builds every flag and role alone.
+- [ ] T059 Walk every step of `quickstart.md` on a running build, including step 13 in both themes and at 390px.
+- [ ] T060 With keys the user provides, run the live checks in `quickstart.md`; confirm Gemini's (`includeThoughts` too) and xAI's field names and correct `llm/effort.rs` and `contracts/provider-wire.md` if wrong. If DeepSeek refuses a turn whose history lacks reasoning, follow research R14. Report any provider not checked.
 
 ## Dependencies
 
-- Phase 1 → Phase 2 → US1 → US2 → US4 (same release as US2) → US3 → Polish.
+- Phase 1 → Phase 2 → US1 → US2 → US4 (same release as US2) → US3 → US5 → Polish.
+- US5 needs only US1 and can come right after it.
 - US3 needs US1 and T029 (`RunChoice` on `ToolContext`).
 - Within US1: T006 → T007 → T008–T012 → T013–T017 → T018 → T019.
 
@@ -144,8 +169,8 @@ Ships with Phase 4. Its conversion and old input names are done there, right aft
 
 - T001 with T002.
 - T008, T009, T010, T011 (one dialect file each).
-- T017 alongside T015/T016; T043 and T044 alongside T042; T048 with T049.
+- T017 alongside T015/T016; T043 and T044 alongside T042; T056 with T057.
 
 ## Implementation strategy
 
-**MVP**: Phases 1–3 (T001–T019): effort on the chat model, shippable alone. Then US2 with US4 together, then US3. Commit after each task or small group with a conventional commit message.
+**MVP**: Phases 1–3 (T001–T019): effort on the chat model, shippable alone. Then US2 with US4 together, then US3, then US5. Commit after each task or small group with a conventional commit message.

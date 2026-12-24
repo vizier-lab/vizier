@@ -38,11 +38,19 @@ A model that cannot be built fails the run with a message naming the activity an
 
 ## Model effort support (from the catalogue, not stored per agent)
 
+`interleaved`: `true | {field: "reasoning_content" | "reasoning_details"}`, which says how a model takes reasoning back (R14).
+
 `reasoning_options[]`: `{type: effort, values[]} | {type: toggle} | {type: budget_tokens, min?, max?}`. With both a switch and levels, the offer is `off` plus the levels (R2). A provider and model that refused effort offer nothing until restart (R5).
 
 ## VizierRequest
 
 New optional `effort_override: Effort`, beside `model_override`. Either may be present alone.
+
+## Reasoning history entry
+
+`SessionHistoryContent::Reasoning { text, provider, model }`. At most one per completion, never blank, placed before that completion's narration, tool calls or reply. Kind column: `Reasoning`. No table change; an older binary skips the row.
+
+In memory, `AssistantPart::Reasoning` is rebuilt from it only for a model that takes `reasoning_content` back, and only when provider and model match.
 
 ## Subagent row
 
