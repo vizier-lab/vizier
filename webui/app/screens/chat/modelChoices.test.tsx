@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { EffortControl, PickerSection } from '@vizier/design'
+import { Picker, type EffortControl, type PickerSection } from '@vizier/design'
 import { act, type ComponentProps, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -28,6 +28,11 @@ let root: Root
 let models: ModelChoices
 const onChange = vi.fn<(choice: ChatChoice | null) => void>()
 
+function Opened() {
+    models = useModelChoices(null, own)
+    return <Picker {...list()} />
+}
+
 function Probe({ value, agent }: { value: ChatChoice | null; agent: AgentModel }) {
     models = useModelChoices(value, agent)
     return null
@@ -55,6 +60,19 @@ describe('the list of models for a conversation', () => {
         expect(list().rail?.value).toBe('acme')
         expect(items().map((c) => c.model)).toEqual(['house', 'fast'])
         expect(list().selectedKey).toBe('acme/house')
+    })
+
+    it('moves to another provider where scrolling into view returns a promise, as browsers now do', async () => {
+        const before = Element.prototype.scrollIntoView
+        Element.prototype.scrollIntoView = (() => Promise.resolve()) as unknown as typeof before
+        const host = document.body.appendChild(document.createElement('div'))
+        const opened = createRoot(host)
+        await act(async () => opened.render(<Opened />))
+        for (const name of ['Zed', 'Acme']) await act(async () => host.querySelector<HTMLElement>(`[aria-label="${name}"]`)!.click())
+        expect(host.querySelector('[aria-label="Acme"]')?.getAttribute('aria-selected')).toBe('true')
+        await act(async () => opened.unmount())
+        host.remove()
+        Element.prototype.scrollIntoView = before
     })
 
     it('has no rail with a single provider', async () => {

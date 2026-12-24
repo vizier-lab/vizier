@@ -474,7 +474,10 @@ function Rail({ label, items, value, onChange, listId, height }: PickerRail & { 
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const chosen = items.findIndex((item) => item.id === value);
   // The one in use is in view when the list opens.
-  useEffect(() => buttons.current[chosen]?.scrollIntoView?.({ block: "nearest" }), [chosen]);
+  useEffect(() => {
+    // In braces: newer browsers return a promise here, which React would call as the cleanup.
+    buttons.current[chosen]?.scrollIntoView?.({ block: "nearest" });
+  }, [chosen]);
   const onKeyDown = (e: KeyboardEvent, i: number) => {
     const last = items.length - 1;
     const to = { ArrowDown: Math.min(last, i + 1), ArrowUp: Math.max(0, i - 1), Home: 0, End: last }[e.key];
