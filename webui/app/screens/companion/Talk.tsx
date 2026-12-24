@@ -133,15 +133,15 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                 useToasts.getState().push({ tone: 'error', title: 'Not sent.', message: 'There is no connection.' })
                 return false
             }
-            let note: string | null
+            let notes: string[] | null
             try {
-                note = await companion.message(wantsControl)
+                notes = await companion.message(wantsControl)
             } catch {
                 return lost()
             }
             // The agent has no Companion connection any more, so the shell ended companion mode.
-            if (note === null) return false
-            setTopicNotes(key, [note])
+            if (notes === null) return false
+            setTopicNotes(key, notes)
             setCutOff(false)
             return (await connected(key)) || lost()
         },

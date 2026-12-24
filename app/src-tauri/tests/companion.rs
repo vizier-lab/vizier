@@ -56,7 +56,7 @@ impl Island<'_> {
             };
             request["client_tools"] = ["look", "point", "act", "input"].map(tool).into();
             request["client_categories"] = json!([{ "name": "computer", "description": "The person's screen" }]);
-            request["client_context"] = json!([self.companion.note().await]);
+            request["client_context"] = json!(self.companion.notes().await);
         }
         let start = self.frames.lock().unwrap().len();
         self.topics.send(self.topic, request).await;

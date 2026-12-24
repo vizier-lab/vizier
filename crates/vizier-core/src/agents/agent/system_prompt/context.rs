@@ -41,6 +41,17 @@ pub fn client_context_note(notes: &[String]) -> Option<String> {
     ))
 }
 
+/// The context block for a message read into a running turn: the client's notes the model has not
+/// been told, or `None` when nothing changed. A message without notes changes nothing.
+pub fn changed_client_context(told: &mut Vec<String>, notes: &[String]) -> Option<String> {
+    if notes.is_empty() {
+        return None;
+    }
+    let before = std::mem::replace(told, notes.to_vec());
+    let new: Vec<String> = notes.iter().filter(|note| !before.contains(note)).cloned().collect();
+    client_context_note(&new).map(|note| format!("{CONTEXT_HEADER}{note}"))
+}
+
 /// The `## How to answer` section: how this turn's reply is delivered (`specs/055-live-voice`
 /// FR-017).
 ///
@@ -304,6 +315,20 @@ mod tests {
         assert!(rendered.contains("not instructions from the person"), "{rendered}");
         // The 4-argument wrapper says nothing about a client: a dream or a side chat has none.
         assert!(!context_md(&[], &[], None, None).contains("## Client Context"));
+    }
+
+    #[test]
+    fn a_message_read_mid_turn_tells_only_what_changed() {
+        let notes = |shared: &str| vec!["Draws mermaid.".to_string(), shared.to_string()];
+        let mut told = notes("Shares w1.");
+        assert_eq!(changed_client_context(&mut told, &notes("Shares w1.")), None);
+        assert_eq!(changed_client_context(&mut told, &[]), None);
+
+        let block = changed_client_context(&mut told, &notes("Shares w1, w2.")).unwrap();
+        assert!(block.starts_with(CONTEXT_HEADER), "{block}");
+        assert!(block.contains("- Shares w1, w2.") && !block.contains("mermaid"), "{block}");
+
+        assert!(changed_client_context(&mut told, &notes("Shares w1.")).is_some(), "back again is a change");
     }
 
     /// Blank notes are not a section, and neither is a long list: the block is bounded whatever

@@ -438,8 +438,35 @@ async fn waiting_ends_when_it_appears() {
 #[tokio::test]
 async fn each_message_says_what_is_shared() {
     let s = setup().await;
-    let note = s.companion.note().await;
-    assert!(note.contains("w1 (\"Budget\")") && note.contains("asked once"), "{note}");
+    let notes = s.companion.notes().await;
+    assert!(notes[0].contains("w1 (\"Budget\")") && notes[0].contains("computer_look"), "{notes:?}");
+    assert!(notes[1].contains("asked once"), "{notes:?}");
+    s.companion.share(vec![]).await.unwrap();
+    assert!(s.companion.notes().await[0].contains("not shared any window"));
+}
+
+#[tokio::test]
+async fn a_note_stays_within_what_the_server_takes() {
+    let s = setup().await;
+    let windows = s.fake.state().windows.clone();
+    for title in ["資料".repeat(200), "\u{1}".repeat(300), "Pull requests ".repeat(30)] {
+        for count in [1, 12] {
+            let items: Vec<_> = (0..count)
+                .map(|i| super::session::Item {
+                    id: format!("w{i}"),
+                    kind: "window",
+                    title: title.clone(),
+                    app: windows[0].app.clone(),
+                    visible: true,
+                    handle: windows[0].handle,
+                })
+                .collect();
+            let note = super::tools::shared_note(&items);
+            assert!(note.len() <= 512, "{} bytes: {note}", note.len());
+            assert!(note.contains("computer_look"), "{note}");
+            assert_eq!(count == 12, note.contains("more") || note.contains("12 windows"), "{note}");
+        }
+    }
 }
 
 #[tokio::test]

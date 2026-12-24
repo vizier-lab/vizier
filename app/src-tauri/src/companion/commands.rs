@@ -252,9 +252,9 @@ pub async fn companion_stop(host: Hosted<'_>, webview: Webview) -> Result<(), St
     tauri::async_runtime::spawn_blocking(move || companion.stop()).await.map_err(|e| e.to_string())
 }
 
-/// The person sends a message. Reads the connection again and gives the note that goes with it.
+/// The person sends a message. Reads the connection again and gives the notes that go with it.
 #[tauri::command]
-pub async fn companion_message(wants_control: bool, app: AppHandle, host: Hosted<'_>, webview: Webview) -> Result<Option<String>, String> {
+pub async fn companion_message(wants_control: bool, app: AppHandle, host: Hosted<'_>, webview: Webview) -> Result<Option<Vec<String>>, String> {
     from_island(&webview)?;
     let Some(key) = host.companion.key() else { return Ok(None) };
     let Some(allowed) = Allowed::of(&*host.sessions.backend(), &key.agent_id).await? else {
@@ -266,7 +266,7 @@ pub async fn companion_message(wants_control: bool, app: AppHandle, host: Hosted
         host.companion.ask_control_again();
     }
     host.companion.resume();
-    Ok(Some(host.companion.note().await))
+    Ok(Some(host.companion.notes().await))
 }
 
 #[tauri::command]

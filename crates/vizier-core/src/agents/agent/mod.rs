@@ -19,7 +19,7 @@ use crate::{
             model::{VizierModel, usage::UsageScope},
             system_prompt::{
                 boot::boot_md,
-                context::{context_md, context_md_with, with_context},
+                context::{changed_client_context, context_md, context_md_with, with_context},
                 identity::identity_md,
                 init_workspace,
                 reactions::reaction_digest,
@@ -1089,6 +1089,7 @@ impl VizierAgent {
                 Some(&mut recorder),
                 progress,
                 steer.as_ref(),
+                req.client_context.clone(),
             )
             .await;
 
@@ -1212,6 +1213,7 @@ impl VizierAgent {
             None,
             vec![],
             None,
+            vec![],
         )
         .await
     }
@@ -1313,6 +1315,7 @@ impl VizierAgent {
         inbox: &crate::agents::steer::SteerInbox,
         session: &VizierSession,
         asker: &crate::agents::asker::Asker,
+        client_told: &mut Vec<String>,
     ) -> Vec<Part> {
         let taken = inbox.take();
         if taken.is_empty() {
@@ -1370,6 +1373,7 @@ impl VizierAgent {
                         },
                     ),
                 });
+            parts.extend(changed_client_context(client_told, &request.client_context).map(Part::Text));
             parts.push(Part::Text(text.clone()));
             if let Some(item) = taken[steered.index].take()
                 && let Some(tx) = item.response_tx
@@ -1404,6 +1408,8 @@ impl VizierAgent {
         mut steps: Option<&mut StepRecorder>,
         progress: Vec<Message>,
         steer: Option<&crate::agents::steer::SteerInbox>,
+        // What the client said about itself, as the model was last told.
+        mut client_told: Vec<String>,
     ) -> std::result::Result<
         (
             String,
@@ -1786,7 +1792,7 @@ impl VizierAgent {
                 arrived.push(Part::Text(text));
             }
             if let Some(inbox) = steer {
-                arrived.extend(self.read_steered(inbox, &ctx.session, &ctx.asker).await);
+                arrived.extend(self.read_steered(inbox, &ctx.session, &ctx.asker, &mut client_told).await);
             }
             let delivery = (!arrived.is_empty()).then_some(Message::User(arrived));
 

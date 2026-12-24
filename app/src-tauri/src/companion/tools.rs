@@ -19,6 +19,10 @@ use crate::browser::tools::{Blob, Done, Fail, input};
 pub const PATIENCE: Duration = Duration::from_secs(9 * 60 + 50);
 /// The longest side of a picture the model gets.
 const PICTURE_SIDE: u32 = 1568;
+/// The server refuses a message with a longer note (`CLIENT_CONTEXT_MAX_BYTES`).
+const MAX_NOTE: usize = 512;
+/// How much of a window's title a note gives.
+const NOTE_TITLE: usize = 80;
 
 #[derive(Debug, Default, Deserialize)]
 struct LookArgs {
@@ -916,30 +920,57 @@ impl Companion {
         })
     }
 
-    /// What each message from the island tells the agent about the session.
-    pub async fn note(&self) -> String {
+    /// What each message from the island tells the agent about the session: what is shared, and
+    /// what it may do there. Two notes, because each has its own limit.
+    pub async fn notes(&self) -> Vec<String> {
         let can = self.on_desktop(|d| d.can()).await.ok();
         self.with(|s| {
-            let shared = match s.shared.as_slice() {
-                [] => "The person has not shared any window with you yet.".to_string(),
-                items => format!(
-                    "The person shares with you: {}.",
-                    items.iter().map(|i| format!("{} ({:?})", i.id, i.title)).collect::<Vec<_>>().join(", ")
-                ),
-            };
             let word = |c: Consent| match c {
                 Consent::None => "will be asked once",
                 Consent::Allowed => "allowed",
                 Consent::Refused => "refused; point and explain instead",
             };
             let marks = can.as_ref().is_none_or(|c| c.place == Ability::Yes);
-            format!(
-                "The person talks to you from the companion island, over their other windows; keep replies short. {shared} Clicking and typing: {}. Borrowing their mouse and keyboard: {}. Marks on the screen: {}.",
+            let may = format!(
+                "Clicking and typing in what they share: {}. Borrowing their mouse and keyboard: {}. Marks on the screen: {}.",
                 word(s.control),
                 word(s.borrowing),
                 if marks { "possible" } else { "not possible on this system; describe the place" }
-            )
+            );
+            vec![shared_note(&s.shared), may]
         })
-        .unwrap_or_else(|e| e.message)
+        .unwrap_or_else(|e| vec![e.message])
     }
+}
+
+/// What the person shares, within [`MAX_NOTE`]: titles are cut, and windows that do not fit are
+/// counted. Worded as facts, since that is how the engine introduces a client's notes.
+pub(super) fn shared_note(items: &[Item]) -> String {
+    const FROM: &str = "The person talks to you from the companion island, over their other windows; keep replies short.";
+    const MEANS: &str = "\"This\", \"here\" and \"this page\" mean what they share, and you see it only by reading it with computer_look.";
+    if items.is_empty() {
+        return format!("{FROM} They have not shared any window with you yet.");
+    }
+    let say = |named: &[String]| {
+        let more = match items.len() - named.len() {
+            0 => String::new(),
+            n if named.is_empty() => format!("{n} windows"),
+            n => format!(" and {n} more"),
+        };
+        format!("{FROM} They share with you now: {}{more}. {MEANS}", named.join(", "))
+    };
+    let mut named = vec![];
+    for item in items {
+        let mut title = item.title.clone();
+        if title.len() > NOTE_TITLE {
+            title.truncate(title.floor_char_boundary(NOTE_TITLE));
+            title.push('…');
+        }
+        named.push(format!("{} ({title:?})", item.id));
+        if say(&named).len() > MAX_NOTE {
+            named.pop();
+            break;
+        }
+    }
+    say(&named)
 }

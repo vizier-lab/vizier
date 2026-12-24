@@ -270,7 +270,7 @@ export interface DesktopCompanion {
      * Before each message: what to tell the agent about the session. Null when it is over.
      * `wantsControl`: the person asks for the work to be done, after refusing it before.
      */
-    message(wantsControl: boolean): Promise<string | null>
+    message(wantsControl: boolean): Promise<string[] | null>
     hide(): Promise<void>
     /** Shows the hidden island again, without taking the keyboard. */
     comeBack(): Promise<void>
