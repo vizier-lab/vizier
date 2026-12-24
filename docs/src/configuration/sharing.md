@@ -34,7 +34,7 @@ A link nobody may open, a revoked link and a link that never existed all look th
 
 Regardless of the trail switch, removal happens in the person's browser **before** upload and is stored that way, so reading the raw data finds nothing:
 
-- Recalled memory passages and internal reasoning.
+- Recalled memory passages and the model's reasoning, even the thoughts the activity trail shows you.
 - The values of stored secrets or sensitive inputs.
 - Text shaped like a credential (API keys, tokens and similar), replaced with `[removed: <kind>]` in messages, tool arguments and tool results.
 - Directory parts of absolute server paths.
