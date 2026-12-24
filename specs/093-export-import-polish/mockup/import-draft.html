@@ -1,0 +1,56 @@
+<!doctype html><meta charset="utf-8"><title>Import in steps</title><style>
+.m{color-scheme:light dark;--g:light-dark(#fff,#0b0b0c);--s:light-dark(#f4f4f5,#151518);--r:light-dark(#e9e9ec,#1c1c20);--b:light-dark(#e4e4e7,#242428);--bs:light-dark(#d4d4d8,#303036);--t:light-dark(#111114,#ededef);--mu:light-dark(#5b5b66,#a0a0aa);--f:light-dark(#6e6e78,#8b8b96);--ink:light-dark(#111114,#f2f2f5);font:13px/1.4 "Schibsted Grotesk",ui-sans-serif,system-ui,sans-serif;color:var(--t);background:var(--g);border:1px solid var(--b);border-radius:16px;padding:18px 24px 20px;display:flex;flex-direction:column}
+.m *{box-sizing:border-box;margin:0}.m button,.m input{font:inherit;color:inherit;background:none;border:0;text-align:left;padding:0}.m button{cursor:pointer}.m :focus-visible{outline:2px solid var(--t);outline-offset:2px}
+h2{font-size:17px;font-weight:600;padding-bottom:12px}
+.sec{border-bottom:1px solid var(--b);padding:24px 0;display:grid;grid-template-columns:148px minmax(0,1fr);gap:14px 32px}.sec:last-of-type{border:0}
+.nm strong{display:block;font-weight:600}.nm span,.note{color:var(--f);font-size:12.5px}
+.ct{margin:-10px -8px;min-width:0}
+.m .row{display:flex;align-items:center;gap:12px;min-height:42px;padding:0 8px;border-radius:8px;width:100%}.row:hover{background:var(--s)}
+.n{font-weight:500;white-space:nowrap}.offn{color:var(--f)}.d{color:var(--mu);font-size:12.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.c{color:var(--f);font-size:12.5px;white-space:nowrap}
+.sw{width:30px;height:18px;border-radius:9px;background:var(--bs)!important;position:relative;flex:none}.sw::after{content:"";position:absolute;width:14px;height:14px;border-radius:7px;background:var(--g);top:2px;left:2px}.sw.on{background:var(--ink)!important}.sw.on::after{left:14px}
+.in{padding:8px 0 16px 16px}.tools{display:flex;gap:8px;padding:0 8px 6px;align-items:center;flex-wrap:wrap}
+.srch{flex:1;min-width:150px;display:flex;background:var(--s);border-radius:8px;padding:0 12px;height:34px;align-items:center;color:var(--f)}.srch input{flex:1;min-width:0;color:var(--t);outline:0}
+.m .btn{border:1px solid var(--bs);border-radius:8px;height:34px;padding:0 14px;font-weight:500;white-space:nowrap}.m .pri{background:var(--ink);border-color:var(--ink);color:var(--g);font-weight:600}
+.m .sm{height:28px;border-radius:6px;padding:0 10px}
+.foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:8px;color:var(--mu);font-size:12.5px}.m .lnk{color:var(--mu);font-size:12.5px;padding:10px 8px}
+.save{align-self:flex-end;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:12px;background:light-dark(#fff,#151518);box-shadow:0 1px 3px #0002,0 8px 24px -6px #0005;color:var(--mu);font-size:12.5px}
+code{font:12px ui-monospace,monospace;color:var(--t)}
+@media(max-width:620px){.sec{grid-template-columns:1fr}.m{padding:16px}}
+
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 20px;align-items:center;padding-bottom:10px}.top h2{padding:0}
+ol{list-style:none;display:flex;flex-wrap:wrap;gap:6px 14px;padding:0}.m .st{display:flex;align-items:center;gap:8px;color:var(--f)}.st i{font:500 11px ui-monospace,monospace;width:22px;height:22px;border-radius:11px;display:grid;place-items:center;border:1px solid var(--bs)}
+.st.done{color:var(--t)}.st.done i{background:var(--r);border-color:var(--r)}.st.cur{color:var(--t);font-weight:500}.st.cur i{background:var(--ink);border-color:var(--ink);color:var(--g)}
+.am{color:light-dark(#a86a12,#e2b04a)}
+.up{padding:56px 0;max-width:420px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:8px}.up div.l{display:flex;justify-content:space-between;font-weight:500}.bar{height:6px;border-radius:9px;background:var(--bs);overflow:hidden}.bar i{display:block;height:100%;background:light-dark(#059669,#10b981);border-radius:9px}
+.mono{font:11px ui-monospace,monospace;color:var(--f)}
+.fld{display:flex;flex-direction:column;gap:6px;padding:6px 8px;max-width:420px}.fld span{font-weight:500}.m .fld input{height:40px;border:1px solid var(--bs);border-radius:8px;padding:0 12px}.fld small{color:var(--f);font-size:12.5px}
+</style>
+<div class="m"><div class="top"><h2>Import Aria</h2><ol id="steps"></ol></div><div id="body"></div><div class="save" id="bar"></div></div>
+<script>
+const $=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+let at=2,open='Discord',ready=false
+const S=['Upload','Choose','Set up','Review'],on={}
+const sw=(n,def)=>{const v=on[n]??def,b=E('button','sw'+(v?' on':''));b.setAttribute('role','switch');b.setAttribute('aria-checked',v);b.setAttribute('aria-label',n);b.onclick=()=>{on[n]=!v;draw()};return b}
+const pick=(n,d,def=true)=>{const r=E('div','row');r.append(E('span','n'+((on[n]??def)?'':' offn'),n),E('span','d',d),sw(n,def));return r}
+const fold=(n,d,c,am,body)=>{const b=E('button','row'),o=open==n;b.setAttribute('aria-expanded',o);b.append(E('span','n',n),E('span','d',d),E('span','c'+(am?' am':''),c),E('span','c',o?'⌄':'›'));b.onclick=()=>{open=o?'':n;draw()};const w=[b];if(o){const x=E('div','in');x.append(...body());w.push(x)}return w}
+const fld=(l,h,t='text')=>()=>{const f=E('label','fld'),i=E('input');i.type=t;f.append(E('span','',l),i,E('small','',h));return f}
+const say=t=>()=>[E('p','lnk',t)]
+const sec=(t,d,rows)=>{const s=E('div','sec'),n=E('div','nm'),c=E('div','ct');n.append(E('strong','',t),E('span','',d));c.append(...rows.flat());s.append(n,c);return s}
+const list=a=>()=>a.map(x=>pick(...x))
+const V=[
+()=>{const u=E('div','up'),l=E('div','l'),b=E('div','bar'),i=E('i');i.style.width='42%';l.append(E('span','','Uploading aria.vz'),E('span','mono','42%'));b.append(i);u.append(l,b,E('span','mono','38 MB of 91 MB'));return[u]},
+()=>[sec('Memory and files','Switch off what you’d rather leave behind.',[pick('Memories','42 documents'),pick('Learning journal','18 entries'),pick('Artifacts','7 files, 88 MB')]),
+ sec('Connections','What you keep here is set up next.',[fold('Channels','','All 2',0,list([['Discord','Community'],['Telegram','Personal']])),fold('Addons','','All 18',0,list([['Web search','Addon'],['Documents','Addon'],['Weather','Addon']])),fold('MCP servers','','All 3',0,list([['github','stdio'],['linear','http'],['postgres','stdio']]))]),
+ sec('Automation','On or off as exported.',[fold('Schedules','','2 of 2 on',0,list([['Morning brief','Daily 08:00'],['Standup notes','Weekdays 09:30']])),fold('Triggers','','None on',0,list([['New issue','Webhook, gets a new address',false]]))])],
+()=>[sec('Model','Aria used anthropic.',[fold('Model','From the file','Provider not connected',1,say('Choose a model from a connected provider.'))]),
+ sec('Connections','Keys are never in the file.',[fold('Discord','Channel','Needs a token',1,()=>[fld('Bot token','Kept on this install only.','password')()]),fold('github','MCP server','Needs a key',1,()=>[fld('GITHUB_TOKEN','Kept on this install only.','password')()]),fold('21 ready','Nothing needed','',0,say('Each opens to change its settings.'))]),
+ sec('Secrets','Only their names are in the file.',[fold('INVOICE_API_KEY','For send_invoice','Needs a value',1,()=>[fld('Value','Kept in Aria’s secrets.','password')()])])],
+()=>[sec('Agent','From the file. Open one to change it.',[fold('Identity','Aria, aria','',0,say('Name, ID, face and description.')),fold('Prompt','1,240 words','',0,say('The system prompt.')),fold('Abilities','6 on','',0,say('The same settings as New agent.'))]),
+ sec('Comes with it','',[pick('Memories','42 documents')].slice(1).concat([fold('Memory and files','88 MB','3 parts',0,say('Memories, learning journal, artifacts.')),fold('Connections','','23',0,say('2 channels, 18 addons, 3 MCP servers.')),fold('Schedules and triggers','','2',0,say('Morning brief, Standup notes.'))]))]]
+const M=['Nothing is created until the end.','','3 things left to set up. Aria can’t start without them.','Belongs to you, shared with nobody.'],N=['Continue','Continue','Continue','Create agent']
+function draw(){
+ $('steps').replaceChildren(...S.map((n,i)=>{const l=E('li'),b=E('button','st'+(i<at?' done':i==at?' cur':''));if(i==at)b.setAttribute('aria-current','step');b.append(E('i','',i<at?'✓':i+1),E('span','',n));b.onclick=()=>go(i);l.append(b);return l}))
+ $('body').replaceChildren(...V[at]());const b=E('button','btn',at?'Back':'Cancel'),n=E('button','btn pri',N[at]);b.onclick=()=>go(Math.max(0,at-1));n.onclick=()=>go(Math.min(3,at+1));$('bar').replaceChildren(E('span','',M[at]),b,n)}
+function go(i){at=i;open=i==2?'Discord':'';draw()}
+draw()
+</script>
