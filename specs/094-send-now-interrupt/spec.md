@@ -42,9 +42,10 @@ A message sent to run after the turn shows the same "Send now" button, and one p
 ### Edge Cases
 
 - The step ends just as the button is pressed: the message is read normally and nothing is cut off.
-- The agent is writing its reply when the button is pressed: the writing stops, what was already shown stays in the record, and the turn continues with the message.
-- Several messages are waiting: the pressed one and every earlier plain message are read together, in the order sent. Messages still queued behind the turn stay queued.
-- A step waits on the person (a question or an approval): the question is closed as unanswered and the message is read.
+- The agent is thinking or composing when the button is pressed: that attempt is discarded (none of it was shown) and the agent starts it again with the message.
+- Several messages are waiting: the pressed one and every plain message are read together, in the order sent. Messages still queued behind the turn stay queued.
+- The cut-off step had just asked the person a question: the question is withdrawn.
+- A step running outside this machine's reach (a container, a connected server) may finish on its own; the agent stops waiting for it.
 - A step that already changed something (a half-written file, a sent message) is not undone.
 - The connection is down or the request is refused: the message stays waiting, an error says it could not be sent now, and the button can be pressed again.
 - The turn ends before the request arrives: the message runs as its own turn.
