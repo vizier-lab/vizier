@@ -32,5 +32,5 @@ Per [contracts/provider-wire.md](contracts/provider-wire.md), **two consecutive 
 
 Also:
 - DeepSeek first of all: two tool-using turns at Model default on the build before this feature, to see whether it already refuses missing reasoning. Then the same on this build, and one more turn in a conversation started on the old build (research R14).
-- Thoughts show in the trail and survive a reload on each provider above; Opus 5.6 also at Model default. With an OpenAI key from an unverified organization, if there is one: the turn works without thoughts.
+- Thoughts show in the trail and survive a reload on each provider above; Opus 5.6 also at Model default. On Opus 5.6, a turn with several tool calls: its notes between them show as thoughts (research R15). With an OpenAI key from an unverified organization, if there is one: the turn works without thoughts.
 - Haiku 4.5 at High: restart Vizier in the middle of a tool-using turn and let it resume → no 400.

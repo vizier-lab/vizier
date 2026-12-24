@@ -118,6 +118,11 @@ Reflections use the chat model and its full tool list so that they reuse the cac
 
 **Limit**: Opus 5, Sonnet 5 and Haiku 5.5 think by default and also have a switch, which makes them look the same in the catalogue as Opus 4.7 and 4.8, which don't think unless asked. All of them are left alone at Model default, so they show no thoughts until a level is chosen. Telling them apart would need a list kept by hand.
 
+**Limit, notes between tool calls**: on Fable 5 and later, Opus 5.5 and 5.6, and Sonnet 5.5 and 5.6, most text the model writes to the person between tool calls comes back as a `thinking` block, not a `text` block (short remarks on Sonnet 5.5 stay text). It is empty by default, so Vizier likely loses it today. Two settings return it:
+
+- `display: "summarized"`: notes and reasoning, with no documented way to tell them apart. **Chosen**: it is the one that shows reasoning, and it needs no beta header. The notes are saved as `Reasoning` and shown as thoughts, so fewer `AssistantMessage` entries from these models is expected, not a bug.
+- `display: "updates"` (beta `thinking-display-updates-2026-08-18`): only the notes, which could then be mid-turn messages, but no reasoning. Rejected for that. Worth another look if the API starts marking which blocks are notes.
+
 **Refusals**: OpenAI may require a verified organization for summaries. The retry of R5 covers this field too: a 400 that names it is retried without the summary first, and only then without effort, each remembered on its own.
 
 **Cost**: Claude bills thinking the same whether it is shown or not.
@@ -126,6 +131,7 @@ Reflections use the chat model and its full tool list so that they reuse the cac
 
 - [models.dev data](https://models.dev/api.json)
 - [Anthropic effort](https://platform.claude.com/docs/en/build-with-claude/effort)
+- Anthropic model migration guide (progress updates between tool calls, `thinking.display`), read from the copy bundled with Claude Code's `claude-api` skill
 - [Bedrock adaptive thinking](https://docs.aws.amazon.com/bedrock/latest/userguide/claude-messages-adaptive-thinking.html)
 - [Azure reasoning models](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/reasoning)
 - [OpenRouter reasoning](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)

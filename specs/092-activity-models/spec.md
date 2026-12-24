@@ -118,6 +118,7 @@ A person opens a turn's activity and reads the model's own reasoning beside its 
 - **Effort changed while a turn is running**: the running turn keeps its effort; the next turn uses the new one.
 - **A provider that rejects effort together with tools**: the run does not fail because of the effort choice; effort is left out and, once that has been seen, the settings say it is not available on that model.
 - **A model that only thinks when asked, left at Model default**: it isn't switched on just to have something to show. Some Claude models think by default but return no readable text; at Model default their trail has no thoughts, and any chosen level brings them.
+- **A model that returns its short notes to the person as reasoning**: newer Claude models do this with most of what they write between tool calls. The notes show as thoughts, not as messages, so they stay out of shared conversations and channels like other reasoning.
 - **The model changes in the middle of a conversation**: the earlier model's reasoning stays visible and is not sent to the new one.
 - **A turn is stopped or resumed**: the reasoning of the steps already finished stays.
 - **An imported agent whose activity uses a provider that isn't connected here**: the import goes through and says which activity needs the provider. Only the chat model's provider is required.
