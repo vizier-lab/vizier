@@ -69,6 +69,9 @@ function StepCost({ callId }: { callId?: string }) {
 }
 import type { WorkerUpdate } from '../../lib/subagents'
 
+/** A thought on one line, without the Markdown marks providers write their reasoning with. */
+const plainLine = (text: string) => text.replace(/[*#`]+/g, '').trim()
+
 /** Past this many steps a trail shows its newest and folds the rest behind a toggle. */
 const VISIBLE = 8
 
@@ -317,7 +320,13 @@ function Event({ event, live }: { event: TrailEvent; live: boolean }) {
     const tools = useContext(Tools)
     switch (event.kind) {
         case 'thought':
-            return <Thought>{event.text}</Thought>
+            return (
+                <Thought preview={plainLine(event.text)}>
+                    <Markdown size="document" tone="muted">
+                        {event.text}
+                    </Markdown>
+                </Thought>
+            )
         case 'tool':
             return (
                 <TrailCall

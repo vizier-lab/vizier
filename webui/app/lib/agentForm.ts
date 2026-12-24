@@ -1,6 +1,14 @@
 import { randomSlot, type AgentProfile } from '@vizier/design'
-import type { AgentDetail, AgentInput } from '../api/endpoints/agents'
+import type { ActivitySetting, AgentDetail, AgentInput } from '../api/endpoints/agents'
 import type { ModelSummary } from '../api/endpoints/catalogue'
+import { effortLabel, type Effort } from './effort'
+
+/** Work other than chats that can have a model and a thinking effort of its own. */
+export const ACTIVITIES = ['learning', 'scheduled', 'triggers'] as const
+export type ActivityKey = (typeof ACTIVITIES)[number]
+
+/** An empty provider and model follow the chat's; an empty effort follows the chat's too, or is the model's own default when the model is another one. */
+export type ActivityForm = { provider: string; model: string; effort: Effort | '' }
 
 /** What the New agent wizard and Config edit: one flat object, converted to the request on save. */
 export type AgentForm = {
@@ -9,6 +17,9 @@ export type AgentForm = {
     description: string
     provider: string
     model: string
+    /** How hard it thinks in chats; empty leaves it to the model. */
+    effort: Effort | ''
+    activities: Record<ActivityKey, ActivityForm>
     systemPrompt: string
     /** The face: a new agent is created with it, and Config saves it with its own call (`faceChanged`), never in the config body. */
     profile: AgentProfile
@@ -25,8 +36,6 @@ export type AgentForm = {
     reflectionEnabled: boolean
     dreamEnabled: boolean
     dreamSchedule: string
-    dreamProvider: string
-    dreamModel: string
     /** 0 to 100 (%). */
     silentReadPercent: string
     embeddingProvider: string
@@ -177,12 +186,16 @@ export function configChanged(a: AgentForm, b: AgentForm) {
 /** A form for a new agent: every one opens with its own random color, so a row of new agents isn't a row of plain ones. */
 export const newAgentForm = (): AgentForm => ({ ...emptyForm(), profile: { color: randomSlot() } })
 
+const SAME_AS_CHAT: ActivityForm = { provider: '', model: '', effort: '' }
+
 export const emptyForm = (): AgentForm => ({
     agentId: '',
     name: '',
     description: '',
     provider: '',
     model: '',
+    effort: '',
+    activities: { learning: SAME_AS_CHAT, scheduled: SAME_AS_CHAT, triggers: SAME_AS_CHAT },
     systemPrompt: '',
     profile: {},
     avatarUrl: '',
@@ -196,8 +209,6 @@ export const emptyForm = (): AgentForm => ({
     reflectionEnabled: true,
     dreamEnabled: false,
     dreamSchedule: '0 3 * * *',
-    dreamProvider: '',
-    dreamModel: '',
     silentReadPercent: '0',
     embeddingProvider: 'local',
     embeddingModel: '',
@@ -281,6 +292,10 @@ export function problems(f: AgentForm, step: 'config' | 'models' | 'prompt' | 'a
     if (step === 'models' || step === 'all') {
         if (!f.provider) out.provider = 'Choose a provider.'
         if (!f.model.trim()) out.model = 'Choose a model.'
+        for (const key of ACTIVITIES) {
+            const { provider, model } = f.activities[key]
+            if (provider && !model.trim()) out[`activity:${key}`] = 'Choose a model, or use the same as chat.'
+        }
         for (const key of ['contextWindow', 'maxTokens'] as const) {
             if (f[key].trim() !== '' && (num(f[key]) ?? -1) <= 0) out[key] = 'A positive number, or empty.'
         }
@@ -311,6 +326,12 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
         description: f.description.trim() || null,
         provider: f.provider,
         model: f.model.trim(),
+        effort: f.effort || null,
+        activities: {
+            learning: toSetting(f.activities.learning),
+            scheduled: toSetting(f.activities.scheduled),
+            triggers: toSetting(f.activities.triggers),
+        },
         system_prompt: f.systemPrompt.trim() ? f.systemPrompt : null,
         thinking_depth: num(f.thinkingDepth) ?? 100,
         checkpoint_threshold: (num(f.checkpointPercent) ?? 80) / 100,
@@ -320,10 +341,6 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
         reflection_enabled: f.reflectionEnabled,
         dream_enabled: f.dreamEnabled,
         dream_schedule: f.dreamEnabled ? f.dreamSchedule.trim() || null : (base?.dream_schedule ?? null),
-        // The dream model is kept even while dreams are off, so choosing one in Models sticks. One
-        // that is the language model is sent as none, so it keeps following it when that changes.
-        dream_provider: ownDreamModel(f) ? f.dreamProvider || null : null,
-        dream_model: ownDreamModel(f) ? f.dreamModel || null : null,
         // The picture and the profile are not part of saving a config: the stored ones stay, so a form
         // opened before a change of face can never put the old one back.
         ...(base
@@ -371,12 +388,25 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
     }
 }
 
-/**
- * True when the dream cycle has a model of its own. The form defaults it to the language model, and
- * that pair is sent as "none" so it keeps following the language model instead of freezing on it.
- */
-export function ownDreamModel(f: AgentForm): boolean {
-    return f.dreamProvider !== f.provider || f.dreamModel !== f.model
+/** Every field is sent, so one that was cleared is cleared on the server too. */
+const toSetting = (a: ActivityForm): ActivitySetting => ({
+    provider: a.provider || null,
+    model: a.model.trim() || null,
+    effort: a.effort || null,
+})
+
+const fromSetting = (a?: ActivitySetting | null): ActivityForm => ({
+    provider: a?.provider ?? '',
+    model: a?.model ?? '',
+    effort: a?.effort ?? '',
+})
+
+/** An activity's row in a few words: "Same as chat", "Chat’s model, Low", "Claude Haiku 5.5". */
+export function activitySummary(a: ActivityForm, modelName?: string): string {
+    const own = a.provider || a.model
+    if (!own && !a.effort) return 'Same as chat'
+    const model = own ? modelName || a.model || 'No model chosen' : 'Chat’s model'
+    return a.effort ? `${model}, ${effortLabel(a.effort)}` : model
 }
 
 const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback)
@@ -389,6 +419,12 @@ export function fromDetail(d: AgentDetail): AgentForm {
         description: d.description ?? '',
         provider: d.provider,
         model: d.model,
+        effort: d.effort ?? '',
+        activities: {
+            learning: fromSetting(d.activities?.learning),
+            scheduled: fromSetting(d.activities?.scheduled),
+            triggers: fromSetting(d.activities?.triggers),
+        },
         systemPrompt: d.system_prompt ?? '',
         profile: d.profile ?? {},
         avatarUrl: d.avatar_url ?? '',
@@ -401,8 +437,6 @@ export function fromDetail(d: AgentDetail): AgentForm {
         reflectionEnabled: d.reflection_enabled,
         dreamEnabled: d.dream_enabled,
         dreamSchedule: d.dream_schedule ?? emptyForm().dreamSchedule,
-        dreamProvider: d.dream_provider ?? '',
-        dreamModel: d.dream_model ?? '',
         silentReadPercent: String(Math.round(d.silent_read_initiative_chance * 100)),
         embeddingProvider: d.embedding?.provider ?? 'local',
         embeddingModel: d.embedding?.model ?? '',

@@ -224,6 +224,7 @@ describe('serializeEntries: Response bodies that belong to the activity trail', 
     const entries = [
         person('e1', 'hi'),
         resp('e2', { thinking: 'REASONING-SEED-77' }),
+        { ...person('e2', ''), uid: 'e2b', content: { Reasoning: { text: 'REASONING-SEED-78', provider: 'p', model: 'm' } } } as ChatMessage,
         resp('e3', { tool_choice: { name: 'shell_exec', args: { cmd: 'echo TOOLARG-SEED-88' } } }),
         resp('e4', { tool_response: { response: 'TOOLRESULT-SEED-99' } }),
         resp('e5', { message: { content: 'done' } }),
@@ -233,7 +234,7 @@ describe('serializeEntries: Response bodies that belong to the activity trail', 
     it('trail off: no tool call, tool result or reasoning text reaches the snapshot', async () => {
         const { snapshot } = await serializeEntries(entries, { ...opts, includeTrail: false })
         const text = JSON.stringify(snapshot)
-        for (const seed of ['REASONING-SEED-77', 'TOOLARG-SEED-88', 'TOOLRESULT-SEED-99', 'shell_exec']) expect(text).not.toContain(seed)
+        for (const seed of ['REASONING-SEED-77', 'REASONING-SEED-78', 'TOOLARG-SEED-88', 'TOOLRESULT-SEED-99', 'shell_exec']) expect(text).not.toContain(seed)
         expect(snapshot.turns.some((t) => t.trail)).toBe(false)
         expect(text).toContain('done')
     })
@@ -241,7 +242,7 @@ describe('serializeEntries: Response bodies that belong to the activity trail', 
     it('trail on: the tool use appears but reasoning still never does', async () => {
         const { snapshot } = await serializeEntries(entries, { ...opts, includeTrail: true })
         const text = JSON.stringify(snapshot)
-        expect(text).not.toContain('REASONING-SEED-77')
+        expect(text).not.toContain('REASONING-SEED')
         expect(text).toContain('TOOLRESULT-SEED-99')
     })
 })

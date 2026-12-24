@@ -48,6 +48,7 @@ describe('Config as one page', () => {
         expect(foldOf('ttsSpeed')).toBe('voice')
         expect(foldOf('dreamSchedule')).toBe('dream')
         expect(foldOf('embeddingModel')).toBe('advanced')
+        expect(foldOf('activity:scheduled')).toBe('activity:scheduled')
         expect(foldOf('name')).toBeUndefined()
     })
 
@@ -55,6 +56,7 @@ describe('Config as one page', () => {
         const html = page()
         for (const row of ['Listen and speak', 'Draw pictures', 'Learn from each chat', 'Tidy its memory in dreams', 'Change its own connections']) expect(html).toContain(row)
         expect(html).toContain('Web, documents, commands and more are addons')
+        for (const row of ['Thinking effort', 'Other activities', 'Learning', 'Scheduled tasks', 'Triggers', 'Same as chat']) expect(html).toContain(row)
         // The old Models tab, with its one-choice indexer menu, is gone.
         expect(html).not.toContain('Indexer')
         expect(html).not.toContain('Memory index')

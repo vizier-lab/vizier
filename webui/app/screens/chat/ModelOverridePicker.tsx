@@ -1,23 +1,23 @@
 import { ContextButton, ContextMeter, Picker } from '@vizier/design'
 import { useEffect, useRef } from 'react'
-import type { ModelOverride } from '../../api/frames'
+import type { ChatChoice } from '../../lib/modelOverride'
 import { useMobile } from '../../lib/useMobile'
-import { modelLabel, modelList, useModelChoices } from './modelChoices'
+import { levelInForce, modelLabel, modelList, useModelChoices, type AgentModel } from './modelChoices'
 
 type Props = {
-    value: ModelOverride | null
-    /** The agent's own model, shown when no override is chosen. */
-    defaultModel?: { provider: string; model: string } | null
+    value: ChatChoice | null
+    /** The agent's own model and thinking effort, used until something else is chosen. */
+    defaultModel?: AgentModel
     /** How full the conversation's context is; unknown for a model just chosen. */
     context?: { used: number; window: number }
-    onChange: (choice: ModelOverride | null) => void
+    onChange: (choice: ChatChoice | null) => void
     onAvailabilityChange?: (available: boolean) => void
 }
 
-/** The context ring, which opens the choice of model for this conversation. */
+/** The context ring, which opens the choice of model and thinking effort for this conversation. */
 export function ModelOverridePicker({ value, defaultModel, context, onChange, onAvailabilityChange }: Props) {
     const models = useModelChoices(value, defaultModel)
-    const { choices, loading, failed, loaded, saved, stale, available } = models
+    const { choices, loading, failed, loaded, saved, stale, available, reset } = models
     const mobile = useMobile()
     // The list hangs from the whole message box, not from the small button in it.
     const box = useRef<HTMLElement | null>(null)
@@ -29,19 +29,22 @@ export function ModelOverridePicker({ value, defaultModel, context, onChange, on
     // A saved choice is named only once the catalogue has confirmed it; until then (and for an
     // unverified value) the button reads Agent default rather than naming a model it may not
     // be able to use.
-    const shown = value && loaded && saved ? modelLabel(value) : null
+    const shown = value?.model && loaded && saved ? modelLabel(value.model) : null
     const note = failed
         ? { tone: 'text-failed-text', text: 'Couldn’t load chat models.' }
         : stale
-          ? { tone: 'text-retrying', text: `${stale.name} is unavailable. Choose another model or Agent default.` }
+          ? { tone: 'text-retrying', text: `${stale} is unavailable. Choose another model.` }
           : choices.length === 0 && !loading
             ? { tone: 'text-faint', text: 'No eligible chat models are available.' }
             : null
     return (
         <span ref={(el) => void (box.current = el?.closest<HTMLElement>('[data-composer-box]') ?? null)} className="inline-flex">
             <Picker
-                {...modelList(models, onChange)}
-                width={320}
+                {...modelList(models, onChange, mobile)}
+                // It opens on the provider in use, whatever was looked at last time.
+                onOpenChange={(open) => !open && reset()}
+                width={400}
+                maxHeight={252}
                 align="end"
                 anchor={box}
                 sheet={mobile ? 'Model' : undefined}
@@ -59,6 +62,7 @@ export function ModelOverridePicker({ value, defaultModel, context, onChange, on
                         model={shown ?? (defaultModel ? modelLabel(defaultModel) : 'Agent default')}
                         context={context}
                         unavailable={!!stale}
+                        level={levelInForce(models)}
                     />
                 }
             />

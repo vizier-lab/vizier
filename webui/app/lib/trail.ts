@@ -78,6 +78,10 @@ function push(trail: TrailEvent[], event: TrailEvent): void {
  */
 function historyEvent(entry: ChatMessage): TrailEvent | null {
   const { content } = entry
+  if (content.Reasoning) {
+    const { text } = content.Reasoning
+    return text.trim() ? { kind: 'thought', id: entry.uid, text } : null
+  }
   const call = content.ToolCall
   if (!call) return null
 

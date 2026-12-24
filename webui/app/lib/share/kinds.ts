@@ -15,6 +15,7 @@ export const HISTORY_KINDS: Record<string, Disposition> = {
     ToolResult: 'trail-on',
     QuestionSet: 'trail-off',
     UiPage: 'trail-off',
+    Reasoning: 'never',
     SensitiveAsk: 'never',
     Recall: 'never',
     Checkpoint: 'never',

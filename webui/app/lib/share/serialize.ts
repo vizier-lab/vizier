@@ -177,6 +177,7 @@ export async function serializeEntries(allEntries: readonly ChatMessage[], opts:
         // Counted removals first: they happen whether or not the trail is on.
         if (kind === 'Recall') counts.recall++
         if (kind === 'SensitiveAsk') counts.credentials++
+        if (kind === 'Reasoning') counts.reasoning++
         if (kind === 'Response' && typeof entry.content.Response?.content === 'object' && entry.content.Response.content && 'thinking' in entry.content.Response.content) counts.reasoning++
 
         if (!included(disposition, includeTrail)) {

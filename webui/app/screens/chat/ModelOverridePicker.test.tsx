@@ -45,7 +45,7 @@ afterEach(() => vi.clearAllMocks())
 
 describe('ModelOverridePicker', () => {
     it('renders exactly one control, labelled Agent default before a choice is verified', () => {
-        const html = renderToString(<ModelOverridePicker value={{ provider: 'opencode', model: 'deepseek/deepseek-flash' }} onChange={() => {}} />)
+        const html = renderToString(<ModelOverridePicker value={{ model: { provider: 'opencode', model: 'deepseek/deepseek-flash' } }} onChange={() => {}} />)
         expect(html.match(/aria-haspopup=\"dialog\"/g)).toHaveLength(1)
         expect(html).toContain('Chat model: Agent default')
     })
@@ -53,7 +53,7 @@ describe('ModelOverridePicker', () => {
     it('shows the default until the catalogue has settled the saved choice', () => {
         // The catalogue loads in an effect, which a server render never runs: on the first paint
         // the selector must not name a model it has not verified yet.
-        const html = renderToString(<ModelOverridePicker value={{ provider: 'opencode', model: 'stale/model' }} onChange={() => {}} />)
+        const html = renderToString(<ModelOverridePicker value={{ model: { provider: 'opencode', model: 'stale/model' } }} onChange={() => {}} />)
         expect(html).toContain('Chat model: Agent default')
     })
 

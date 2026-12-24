@@ -73,6 +73,7 @@ function make(seed: number) {
         entries.push(e({ Request: { timestamp: 'x', user: 'u', content: { chat: `hello ${sprinkle()} and ${sprinkle()}` } } }))
         entries.push(e({ Recall: { origin: 'auto', passages: [{ text: marker('RECALL') }] } }))
         entries.push(e({ Response: { timestamp: 'x', content: { thinking: marker('THINK') } } }))
+        entries.push(e({ Reasoning: { text: marker('REASON'), provider: 'p', model: 'm' } }))
         entries.push(e({ SensitiveAsk: { ask_id: 'a', purpose: marker('ASK'), state: 'answered' } }))
         entries.push(e({ ToolCall: { call_id: `c${i}`, name: 'shell_exec', arguments: { command: `run ${sprinkle()}`, env: { note: sprinkle() } } } }))
         entries.push(e({ ToolResult: { call_id: `c${i}`, content: `out ${sprinkle()}\n${sprinkle()}` } }))
