@@ -27,7 +27,7 @@ Path prefixes used below:
 
 | Feature | Core | HTTP | WebUI | CLI / Arch |
 |---|---|---|---|---|
-| Memory bundles, revisions & embeddings | `core/service/memory.rs`, `core/storage/memory.rs`, `core/storage/memory_bundle.rs`, `core/storage/sqlite/memory.rs`, `core/storage/sqlite/memory_revision.rs`, `core/embedding/`, `core/indexer/` | `http/api/v1/agents/memory.rs`, `http/api/v1/agents/link_targets.rs`, `http/api/v1/embedding.rs` | `ui/memory.tsx` | `arch/storage.md` |
+| Memory bundles, revisions & embeddings | `core/service/memory.rs`, `core/storage/memory.rs`, `core/storage/memory_bundle.rs`, `core/storage/sqlite/memory.rs`, `core/storage/sqlite/memory_revision.rs`, `core/embedding/`, `core/local_models.rs`, `core/indexer/` | `http/api/v1/agents/memory.rs`, `http/api/v1/agents/link_targets.rs`, `http/api/v1/embedding.rs` | `ui/memory.tsx` | `arch/storage.md` |
 | Dream cycle & learning journal | `core/learning/`, `core/scheduler/dream/`, `core/service/learning.rs`, `core/service/dream.rs`, `core/storage/learning.rs`, `core/storage/dream_journal.rs` | `http/api/v1/agents/learning.rs`, `http/api/v1/agents/dream.rs` | `ui/agent-learning.tsx` | `arch/scheduler.md` |
 | Omnisearch | `core/service/search/` | `http/api/v1/search.rs` | `webui/app/screens/search/`, `webui/app/stores/omnisearch.ts` | `specs/088-omnisearch/` |
 
@@ -49,7 +49,7 @@ Path prefixes used below:
 |---|---|---|---|---|
 | Chat, topics & conversations | `core/service/topics.rs`, `core/service/conversations.rs`, `core/storage/history.rs`, `core/storage/turn.rs`, `core/storage/conversation_pin.rs` | `http/topic.rs`, `http/api/v1/agents/conversations.rs`, `http/api/v1/rail.rs` | `ui/chat.tsx`, `ui/chat-read.tsx`, `ui/home.tsx` | `arch/webui.md`, `arch/sessions.md` |
 | Connections (Channels, MCP, Addons) | `core/integrations/`, `core/channels/`, `core/platform_links/` | `http/api/v1/integrations.rs`, `http/api/v1/install_integrations.rs`, `http/api/v1/connections.rs`, `http/api/v1/agents/integrations.rs`, `http/api/v1/agents/channel.rs`, `http/api/v1/agents/global_servers.rs` | `ui/integrations-channels.tsx`, `ui/integrations-mcp.tsx`, `ui/integrations-addons.tsx`, `ui/settings-channels.tsx`, `ui/settings-mcp.tsx`, `ui/connect.tsx` | `arch/integrations.md` |
-| Live voice, TTS & STT | `core/live_voice/`, `core/tts/`, `core/stt/` | `http/topic.rs` | `ui/chat.tsx` | `arch/live-voice.md` |
+| Live voice, TTS & STT | `core/live_voice/`, `core/tts/`, `core/stt/`, `core/local_models.rs` | `http/topic.rs` | `ui/chat.tsx` | `arch/live-voice.md` |
 | Shared conversations | `core/service/conversations.rs` | `http/api/v1/shares.rs` | `ui/share.tsx`, `ui/settings-shares.tsx` | `arch/tools.md` |
 | Notifications & inbox | `core/notifications/`, `core/storage/sqlite/notification.rs` | `http/inbox.rs`, `http/api/v1/notifications.rs` | `ui/home.tsx` | `arch/notifications.md` |
 | Themes & appearance | — | — | `ui/settings-appearance.tsx`, `ui/settings-appearance-edit.tsx` | `arch/webui.md` |

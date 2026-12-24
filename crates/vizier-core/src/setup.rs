@@ -171,8 +171,32 @@ pub struct SetupBoard {
     /// Where live setup changes are announced, once the transport exists.
     inbox: Arc<RwLock<Option<crate::transport::VizierTransport>>>,
     feed: Arc<std::sync::Mutex<Feed>>,
-    /// One lock per model on disk, see [`SetupBoard::model_lock`].
-    model_locks: Arc<std::sync::Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>>,
+    /// One lock per model on disk, see [`SetupBoard::lock_model`].
+    model_locks: Arc<std::sync::Mutex<HashMap<PathBuf, ModelLock>>>,
+}
+
+#[derive(Clone, Default)]
+struct ModelLock {
+    lock: Arc<tokio::sync::Mutex<()>>,
+    /// The agent that took the lock last, whose download the others are waiting for.
+    holder: Arc<std::sync::Mutex<String>>,
+}
+
+/// Another agent's download shown on this one while it waits, taken down when the wait ends or
+/// is given up.
+struct FollowedDownload<'a> {
+    board: &'a SetupBoard,
+    agent_id: &'a str,
+    kind: DownloadKind,
+    shown: bool,
+}
+
+impl Drop for FollowedDownload<'_> {
+    fn drop(&mut self) {
+        if self.shown {
+            self.board.download_finished(self.agent_id, self.kind);
+        }
+    }
 }
 
 fn upsert(downloads: &mut Vec<DownloadStatus>, kind: DownloadKind) -> &mut DownloadStatus {
@@ -474,10 +498,65 @@ impl SetupBoard {
 
     /// The lock to hold while `path` is checked for and downloaded. Agents build at the same
     /// time and share their local models, so without it two of them would write one `.part`
-    /// file; the one that waits finds the model already there.
-    pub(crate) fn model_lock(&self, path: &Path) -> Arc<tokio::sync::Mutex<()>> {
-        let mut locks = self.model_locks.lock().unwrap_or_else(|p| p.into_inner());
-        locks.entry(path.to_path_buf()).or_default().clone()
+    /// file; the one that waits finds the model already there, and shows the running download as
+    /// its own until then. It does not count as a download of the waiting agent.
+    pub(crate) async fn lock_model(
+        &self,
+        path: &Path,
+        agent_id: &str,
+        kind: DownloadKind,
+    ) -> tokio::sync::OwnedMutexGuard<()> {
+        let ModelLock { lock, holder } = {
+            let mut locks = self.model_locks.lock().unwrap_or_else(|p| p.into_inner());
+            locks.entry(path.to_path_buf()).or_default().clone()
+        };
+        let mut followed = FollowedDownload {
+            board: self,
+            agent_id,
+            kind,
+            shown: false,
+        };
+        let acquire = lock.lock_owned();
+        tokio::pin!(acquire);
+        loop {
+            tokio::select! {
+                biased;
+                guard = &mut acquire => {
+                    *holder.lock().unwrap_or_else(|p| p.into_inner()) = agent_id.to_string();
+                    return guard;
+                }
+                _ = tokio::time::sleep(PROGRESS_INTERVAL) => {
+                    let from = holder.lock().unwrap_or_else(|p| p.into_inner()).clone();
+                    // An agent waiting for itself (a call during its build) already shows it.
+                    if from != agent_id && self.follow_download(&from, agent_id, kind) {
+                        followed.shown = true;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Copy the download of `kind` that `from` is running onto `agent_id`. `false` when there
+    /// is none.
+    fn follow_download(&self, from: &str, agent_id: &str, kind: DownloadKind) -> bool {
+        let found = self.with(|map| {
+            let download = map
+                .get(from)?
+                .downloads
+                .iter()
+                .find(|d| d.kind == kind && d.error.is_none())?
+                .clone();
+            let entry = map.entry(agent_id.to_string()).or_default();
+            entry.phase = SetupPhase::Downloading;
+            entry.message = download.label.clone();
+            entry.terminal_at = None;
+            *upsert(&mut entry.downloads, kind) = download;
+            Some(())
+        });
+        if found.is_some() {
+            self.publish_progress(agent_id);
+        }
+        found.is_some()
     }
 
     /// Stream `url` into `dest`, reporting progress on this board. The file is written to a
@@ -726,6 +805,44 @@ mod tests {
         assert!(matches!(next(&mut rx).await, InboxEvent::SetupCleared { agent_id } if agent_id == "a"));
         board.download_finished("a", DownloadKind::Embedding);
         assert!(drain(&mut rx).await.is_empty(), "cleared announced twice");
+    }
+
+    #[tokio::test]
+    async fn waiting_for_another_agents_download_shows_it() {
+        let board = SetupBoard::default();
+        let path = Path::new("model");
+        let kind = DownloadKind::Embedding;
+        let downloading = board.lock_model(path, "a", kind).await;
+        board.download_started("a", kind, "bge");
+        board.download_progress("a", kind, 5, 10, "downloading");
+
+        let _build = board.build_started("b", "Bee", None, "Building");
+        let mut waiting = Box::pin(board.lock_model(path, "b", kind));
+        assert!(tokio::time::timeout(PROGRESS_INTERVAL * 2, &mut waiting).await.is_err());
+        let of = |id: &str| board.snapshot().into_iter().find(|s| s.agent_id == id).unwrap();
+        assert_eq!(of("b").phase, SetupPhase::Downloading);
+        assert_eq!(of("b").downloads, of("a").downloads);
+
+        drop(downloading);
+        waiting.await;
+        assert!(of("b").downloads.is_empty());
+        assert_eq!(of("a").downloads.len(), 1, "the download itself is untouched");
+        assert_eq!(board.download_epoch("b"), 0, "it downloaded nothing itself");
+    }
+
+    #[tokio::test]
+    async fn giving_up_the_wait_takes_the_shown_download_down() {
+        let board = SetupBoard::default();
+        let path = Path::new("model");
+        let _downloading = board.lock_model(path, "a", DownloadKind::Stt).await;
+        board.download_started("a", DownloadKind::Stt, "small");
+        for waiting in ["b", "a"] {
+            let wait = board.lock_model(path, waiting, DownloadKind::Stt);
+            assert!(tokio::time::timeout(PROGRESS_INTERVAL * 2, wait).await.is_err());
+        }
+        let setups = board.snapshot();
+        assert_eq!(setups.len(), 1, "nothing left on the agent that waited");
+        assert_eq!(setups[0].downloads.len(), 1, "an agent waiting for itself keeps its own");
     }
 
     #[test]
