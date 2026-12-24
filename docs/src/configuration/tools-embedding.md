@@ -99,7 +99,7 @@ When a capability's provider is `openrouter`, the WebUI model field is a searcha
 
 ## Embedding (`embedding`)
 
-Each agent has its own embedding model, used for semantic memory search and skill recommendation.
+Each agent has its own embedding setting, used for semantic memory search and skill recommendation. Agents on the same `local` model share one loaded copy, so more agents do not use more memory for it. The same goes for the local speech models (`kokoro` and `whisper`), live voice calls included; a model is freed once no agent or call uses it.
 
 ```json
 {

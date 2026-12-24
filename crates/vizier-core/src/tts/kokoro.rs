@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use any_tts::{load_model, ModelType, SynthesisRequest, TtsConfig, TtsModel};
 
+use crate::local_models::{LocalModel, LocalModels};
 use crate::setup::{DownloadKind, SetupBoard};
 use crate::tts::VizierTtsModel;
 use crate::utils::build_path;
@@ -110,21 +111,28 @@ pub struct KokoroTtsModel {
     model_name: String,
     repo: String,
     model_dir: PathBuf,
-    tts: Arc<parking_lot::Mutex<Option<Box<dyn TtsModel>>>>,
+    /// Shared with every agent and call on this model.
+    tts: LocalModel<Box<dyn TtsModel>>,
     /// Reports the one-time model download to the WebUI setup board.
     setup: SetupBoard,
     agent_id: String,
 }
 
 impl KokoroTtsModel {
-    pub fn new(model_name: String, workspace: &str, setup: SetupBoard, agent_id: String) -> Self {
+    pub fn new(
+        model_name: String,
+        workspace: &str,
+        setup: SetupBoard,
+        models: &LocalModels,
+        agent_id: String,
+    ) -> Self {
         let (repo, dir_name) = resolve_repo(&model_name);
         let model_dir = build_path(workspace, &[".runtime", "tts", "kokoro", &dir_name]);
         Self {
+            tts: models.kokoro(model_dir.clone()),
             model_name,
             repo,
             model_dir,
-            tts: Arc::new(parking_lot::Mutex::new(None)),
             setup,
             agent_id,
         }
@@ -145,8 +153,10 @@ impl KokoroTtsModel {
         if self.ready_marker().exists() {
             return Ok(());
         }
-        let lock = self.setup.model_lock(&self.model_dir);
-        let _downloading = lock.lock().await;
+        let _downloading = self
+            .setup
+            .lock_model(&self.model_dir, &self.agent_id, DownloadKind::Tts)
+            .await;
         if self.ready_marker().exists() {
             return Ok(());
         }
@@ -248,8 +258,10 @@ impl KokoroTtsModel {
         if path.exists() {
             return Ok(());
         }
-        let lock = self.setup.model_lock(&path);
-        let _downloading = lock.lock().await;
+        let _downloading = self
+            .setup
+            .lock_model(&path, &self.agent_id, DownloadKind::Tts)
+            .await;
         if path.exists() {
             return Ok(());
         }
@@ -297,24 +309,20 @@ impl VizierTtsModel for KokoroTtsModel {
             .with_speed(speed.clamp(0.1, 5.0) as f64);
 
         // Loading the weights and synthesising are CPU-bound and take seconds; keep them off
-        // the async workers so other turns keep running. The lock makes concurrent requests
-        // share one loaded engine and take turns on it.
-        let slot = self.tts.clone();
+        // the async workers so other turns keep running. The engine takes requests side by side,
+        // so agents and calls speaking at once do not queue for it.
         let model_dir = self.model_dir.clone();
-        tokio::task::spawn_blocking(move || {
-            let mut slot = slot.lock();
-            if slot.is_none() {
-                let tts = load_model(
+        let tts = self
+            .tts
+            .get_or_load(move || {
+                load_model(
                     TtsConfig::new(ModelType::Kokoro)
                         .with_model_path(model_dir.to_string_lossy().into_owned()),
                 )
-                .map_err(|e| VizierError(format!("load Kokoro TTS engine: {e}")))?;
-                *slot = Some(tts);
-            }
-
-            let tts = slot
-                .as_ref()
-                .ok_or_else(|| VizierError("Kokoro TTS not initialized".into()))?;
+                .map_err(|e| VizierError(format!("load Kokoro TTS engine: {e}")))
+            })
+            .await?;
+        tokio::task::spawn_blocking(move || {
             let audio = tts
                 .synthesize(&request)
                 .map_err(|e| VizierError(format!("Kokoro TTS generation failed: {e}")))?;
