@@ -146,6 +146,17 @@ impl Desktop for Fake {
         Ok(())
     }
 
+    fn focus(&self, on: &Control) -> Result<()> {
+        let node = self.find(on)?;
+        let mut state = self.state();
+        if state.refuses.contains(&on.id) {
+            return Err(Trouble::CannotAct);
+        }
+        state.done.push(format!("focus {}", on.name));
+        state.focused = Some(node);
+        Ok(())
+    }
+
     fn place(&self, of: &Control) -> Option<Rect> {
         let state = self.state();
         (state.can_place && state.nodes.values().flatten().any(|n| n.control.id == of.id))

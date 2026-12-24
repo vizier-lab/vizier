@@ -443,6 +443,38 @@ async fn each_message_says_what_is_shared() {
 }
 
 #[tokio::test]
+async fn keys_go_to_the_control_they_are_for() {
+    let s = setup().await;
+    let person = s.person(&[QuestionKind::Control, QuestionKind::Borrow]);
+    let enter = |reference: &str| {
+        json!({ "item": "w1", "do": "keys", "keys": "Enter", "ref": reference, "why": "x", "effect": "none", "harmless": "it opens an address" })
+    };
+    // Set in the background, which leaves the keyboard where it was.
+    s.call("act", json!({ "ref": "c2", "do": "set_text", "text": "example.com", "effect": "none" })).await.unwrap();
+    let from = s.fake.done().len();
+    let result = s.call("input", enter("c2")).await.unwrap().result;
+    assert_eq!(
+        s.fake.done()[from..],
+        ["focus Name", "input Key { key: Enter, down: true }", "input Key { key: Enter, down: false }"]
+    );
+    assert!(result["typed_into"].as_str().unwrap().contains("Name"), "{result}");
+
+    // Enter on a button presses it, so what the button is called still counts.
+    let from = s.fake.done().len();
+    assert_eq!(s.code("input", enter("c3")).await, "declined");
+    assert_eq!(s.code("input", enter("c4")).await, "password");
+    assert_eq!(s.fake.done().len(), from);
+
+    // A control that does not take the keyboard gets no keys, and may be clicked instead.
+    let name = s.fake.state().nodes[&1][1].control.id;
+    s.fake.state().refuses.push(name);
+    assert_eq!(s.code("input", enter("c2")).await, "cannot_act");
+    assert_eq!(s.fake.done().len(), from);
+    assert!(s.code("input", click("c2")).await.starts_with("ok"));
+    person.abort();
+}
+
+#[tokio::test]
 async fn a_table_is_typed_across_cells_and_the_agent_is_told_where() {
     let s = setup().await;
     let person = s.person(&[QuestionKind::Control, QuestionKind::Borrow]);

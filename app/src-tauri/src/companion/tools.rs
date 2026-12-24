@@ -743,12 +743,15 @@ impl Companion {
             if known.item != item.id {
                 return Err(Fail::new("unsupported", "bad input: that ref is in another window"));
             }
-            if !known.cannot_act {
+            // Keys have no counterpart in computer_act; they only need the control to have the keyboard.
+            if !known.cannot_act && args.action != Real::Keys {
                 return Err(Fail::new("not_allowed", "try computer_act on that control first; it does not interrupt the person"));
             }
-            let control = known.control.clone();
-            let place = self.on_desktop(move |d| d.place(&control)).await?.ok_or_else(|| fail(Trouble::Gone))?;
-            from = Some(place.center());
+            if args.action != Real::Keys {
+                let control = known.control.clone();
+                let place = self.on_desktop(move |d| d.place(&control)).await?.ok_or_else(|| fail(Trouble::Gone))?;
+                from = Some(place.center());
+            }
             name = known.control.name.clone();
         } else if let (Some(x), Some(y)) = (args.x, args.y) {
             let (x, y) = self.on_picture(&item, x, y)?;
@@ -777,7 +780,10 @@ impl Companion {
                 if rules::leaves_the_window(&combo, mac) {
                     return Err(Fail::new("not_allowed", format!("{keys} belongs to the system and would leave the shared window")));
                 }
-                (rules::before_keys(args.effect, &combo, harmless, mac), keys)
+                let on = known.as_ref().map(|k| &k.control);
+                let asked = rules::before_keys(args.effect, &combo, harmless, mac)
+                    .or_else(|| on.and_then(|c| rules::before_keys_on(args.effect, &combo, &c.role, &c.name)));
+                (asked, keys)
             }
             Real::Type => {
                 let text = args.text.clone().unwrap_or_default();
@@ -802,7 +808,9 @@ impl Companion {
         self.may_do(asked, word, &on, &item.title, &args.why).await?;
 
         // On a shared screen the step belongs to one window: the one at the place, or in front.
+        let focus = known.filter(|_| args.action == Real::Keys).map(|k| k.control);
         let target = match item.handle {
+            Handle::Screen if focus.is_some() => focus.as_ref().map_or(item.handle, |c| c.window),
             Handle::Screen => {
                 let open = self.on_screen_now().await?;
                 self.on_desktop(move |d| {
@@ -827,10 +835,20 @@ impl Companion {
         }
         let (me, handle, id) = (self.clone(), target, item.id.clone());
         let types = matches!(args.action, Real::Type | Real::Keys);
-        let outcome = self.on_desktop(move |d| me.lend(d, handle, &id, &events, types)).await;
+        let to_focus = focus.clone();
+        let outcome = self.on_desktop(move |d| me.lend(d, handle, &id, to_focus.as_ref(), &events, types)).await;
         let _ = self.with(|s| s.borrowed_now = false);
         self.changed();
-        let outcome = outcome??;
+        let outcome = outcome?;
+        // It would not take the keyboard, so now the agent may click it.
+        if focus.is_some()
+            && outcome.as_ref().is_err_and(|e| e.code == "cannot_act")
+            && let Some(reference) = &args.reference
+        {
+            self.with(|s| s.note_cannot_act(reference))?;
+            return Err(Fail::new("cannot_act", "that control did not take the keyboard; click it with computer_input, then send the keys without a ref"));
+        }
+        let outcome = outcome?;
         let (after, cell) = self.state_of(target).await?;
         let mut result = json!({ "input": outcome.word, "changed": print != after });
         for (name, control) in [("typed_into", outcome.typed_into), ("keyboard_now", outcome.keyboard_now)] {
@@ -854,10 +872,17 @@ impl Companion {
     }
 
     /// One borrowed step, event by event. Everything is put back when `lent` is dropped.
-    fn lend(&self, desktop: &dyn Desktop, handle: Handle, item: &str, events: &[Input], types: bool) -> Result<Lent, Fail> {
+    /// `focus`: the control the keys are for.
+    fn lend(&self, desktop: &dyn Desktop, handle: Handle, item: &str, focus: Option<&Control>, events: &[Input], types: bool) -> Result<Lent, Fail> {
         let _acting = self.acting();
         self.check_open()?;
         let mut lent = desktop.borrow(handle).map_err(fail)?;
+        if let Some(control) = focus {
+            // The person may have taken a while to answer.
+            same(desktop, control)?;
+            desktop.focus(control).map_err(fail)?;
+            std::thread::sleep(self.pace * 4);
+        }
         let mut typed_into = None;
         for event in events {
             // Stop sets this and then waits for the loop to notice and let go.

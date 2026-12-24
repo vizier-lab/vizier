@@ -1002,6 +1002,11 @@ impl Desktop for MacDesktop {
         self.read_with(move |r| r.act(&on, &shown, action, text.as_deref()))
     }
 
+    fn focus(&self, on: &Control) -> Result<()> {
+        let id = on.id;
+        self.read_with(move |r| set(&*r.element(id)?, "AXFocused", CFBoolean::new(true)))
+    }
+
     fn place(&self, of: &Control) -> Option<Rect> {
         let Handle::Window(window) = of.window else { return None };
         let window = find(window)?;

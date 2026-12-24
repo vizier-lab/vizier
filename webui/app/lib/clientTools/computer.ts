@@ -91,12 +91,12 @@ const TOOLS: Declared[] = [
     {
         name: 'input',
         description:
-            "Borrow the person's own mouse and keyboard for one step, then give them back. A backup: only after computer_act answered cannot_act on that control, or for places in a picture that are no control. It stops at once when the person moves the mouse or presses a key. The result names the control that got the text (typed_into) and the one that has the keyboard now (keyboard_now). In a spreadsheet it also names the active cell (active_cell), and a typed table comes back with a picture of the sheet. Before you type a table, make sure active_cell is where it starts; afterwards check the picture before you type more or say it worked.",
+            "Borrow the person's own mouse and keyboard for one step, then give them back. A backup: only after computer_act answered cannot_act on that control, for places in a picture that are no control, or for keys. Text set with computer_act does not move the keyboard: to press Enter in that control, such as a browser's address bar, use keys with its ref. It stops at once when the person moves the mouse or presses a key. The result names the control that got the text (typed_into) and the one that has the keyboard now (keyboard_now). In a spreadsheet it also names the active cell (active_cell), and a typed table comes back with a picture of the sheet. Before you type a table, make sure active_cell is where it starts; afterwards check the picture before you type more or say it worked.",
         input: object(
             {
                 item: string('The shared item, such as w1.'),
                 do: choice(['click', 'double_click', 'right_click', 'middle_click', 'drag', 'scroll', 'type', 'keys'], 'What to do.'),
-                ref: string('The control, from computer_look.'),
+                ref: string('The control, from computer_look. keys: it gets the keyboard first; without it the keys go to whatever has the keyboard.'),
                 x: number("Instead of a ref: pixels from the left of the item's last picture."),
                 y: number("Pixels from the top of the item's last picture."),
                 to_x: number('drag: where to let go.'),

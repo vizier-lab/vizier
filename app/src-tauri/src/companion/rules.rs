@@ -170,6 +170,13 @@ pub fn before_keys(stated: Effect, combo: &Combo, harmless: bool, mac: bool) -> 
     })
 }
 
+/// Enter and Space press the control that has the keyboard, so its name counts as for a click.
+/// In a field they are only typed.
+pub fn before_keys_on(stated: Effect, combo: &Combo, role: &str, name: &str) -> Option<Asked> {
+    let presses = matches!(combo.press, Key::Enter | Key::Space) && !matches!(role, "edit" | "combobox" | "document" | "cell");
+    presses.then(|| before_acting(stated, Do::Press, name)).flatten()
+}
+
 /// Typing a line break presses Enter.
 pub fn before_typing(stated: Effect, text: &str, harmless: bool) -> Option<Asked> {
     asked(stated).or_else(|| (text.contains(['\n', '\r']) && !harmless).then_some(Asked::Sends))

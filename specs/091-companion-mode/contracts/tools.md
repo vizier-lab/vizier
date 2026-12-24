@@ -16,7 +16,7 @@ Category description, as the model reads it:
 | `computer_ask_step` | `ref?`, `step` (max 200) | `done`, `skipped` or `waiting` |
 | `computer_wait` | `ref?` or `text?`, `timeout_ms` (1,000 to 20,000) | `found` or `timed_out` |
 
-`computer_act` is declared only when the connection's `click_and_type` is on, and `computer_input` only when `borrow_input` is on as well and the system allows it. `computer_input` needs control and borrowing both allowed; with a `ref`, it is refused unless `computer_act` has failed on that control. `effect` is required, so the model has to state it.
+`computer_act` is declared only when the connection's `click_and_type` is on, and `computer_input` only when `borrow_input` is on as well and the system allows it. `computer_input` needs control and borrowing both allowed; with a `ref`, it is refused unless `computer_act` has failed on that control, except for `keys`, which gives the control the keyboard first. `effect` is required, so the model has to state it.
 
 ## Errors
 

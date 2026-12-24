@@ -1130,6 +1130,11 @@ impl Desktop for WindowsDesktop {
         self.read_with(move |r| r.act(&on, action, text.as_deref()))
     }
 
+    fn focus(&self, on: &Control) -> Result<()> {
+        let id = on.id;
+        self.read_with(move |r| unsafe { r.known.get(&id).ok_or(Trouble::Gone)?.SetFocus() }.map_err(trouble))
+    }
+
     fn place(&self, of: &Control) -> Option<Rect> {
         per_monitor();
         let (id, Handle::Window(window)) = (of.id, of.window) else { return None };

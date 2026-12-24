@@ -284,6 +284,12 @@ pub trait Desktop: Send + Sync {
     /// position and no key on purpose: only [`Desktop::borrow`] can do that.
     fn act(&self, on: &Control, action: Do, text: Option<&str>) -> Result<()>;
 
+    /// Gives the control the keyboard, so keys pressed next go to it. Only while its window is
+    /// borrowed: it may bring the window forward.
+    fn focus(&self, _on: &Control) -> Result<()> {
+        Err(Trouble::CannotAct)
+    }
+
     /// Where the control is, if it can be seen.
     fn place(&self, of: &Control) -> Option<Rect>;
 

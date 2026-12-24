@@ -385,6 +385,18 @@ impl Reader {
         })?
     }
 
+    pub fn focus(&self, id: u64) -> Result<()> {
+        self.0.ask(move |books| {
+            let object = books.object(id)?;
+            books.block(|bus, _| async move {
+                let it = proxy(&bus, &object).await?;
+                let component = it.proxies().await.map_err(trouble)?.component().await.map_err(|_| Trouble::CannotAct)?;
+                let took = soon(component.grab_focus()).await?.map_err(trouble)?;
+                if took { Ok(()) } else { Err(Trouble::CannotAct) }
+            })
+        })?
+    }
+
     /// Where a control is, counted from the top left of its window.
     pub fn place(&self, id: u64) -> Option<Rect> {
         self.0

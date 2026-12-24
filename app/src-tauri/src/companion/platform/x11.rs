@@ -406,6 +406,10 @@ impl Desktop for X11Desktop {
         self.reader.act(on, action, text)
     }
 
+    fn focus(&self, on: &Control) -> Result<()> {
+        self.reader.focus(on.id)
+    }
+
     fn place(&self, of: &Control) -> Option<Rect> {
         let Handle::Window(window) = of.window else { return None };
         let server = self.server().ok()?;
