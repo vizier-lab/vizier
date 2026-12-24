@@ -54,3 +54,14 @@ Open Export, delete `weekly` in another tab after including it, press Export. **
 | `tests/dummyplug_e2e.rs` | an agent exported by picks answers on another install with only those |
 | `app/src-tauri/tests` | saving a `POST` answer from the engine and from a server account |
 | vitest | upload progress, cancel and errors; step gating; choices to request; replacing an open import; boundary |
+
+## What was checked, 2026-12-25
+
+In Chromium, with two servers built from this branch (A and B), dummyplug agents, and 66 schedules:
+
+- **1, 2, 3**: picks, the file's type, and an item deleted meanwhile, as expected. The archive had only the picks and no `KEY-MARKER`; the Vizierfile had no `MARKER` at all. Export's place in the menu was checked against a mocked API.
+- **4**: a 60 MB archive with the upload slowed. The percentage climbed from 2 to 100. Cancel, a server killed halfway, Try again and a damaged file, as expected.
+- **5**: from the `.vz`, only the keys were asked for, and the agent arrived with its memory, one schedule and both connections. From the Vizierfile, all three connections asked for their settings and Continue was refused on their rows. A file from before this feature is imported by a test.
+- **Accessibility**: Export from start to end by keyboard; both themes; both pages at 390 px wide, against a mocked API.
+
+**Not checked**: a real screen reader, and the pages inside the desktop app's window. Saving a posted file there is covered by tests against the engine and a server account.

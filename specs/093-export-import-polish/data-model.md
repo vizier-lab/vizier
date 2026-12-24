@@ -44,7 +44,8 @@ No table, column or migration. The file format stays at version 1.
 |---|---|
 | `id` | connection id, or slug |
 | `name` | connection name, or title |
-| `detail` | the kind's name; a schedule's timing and slug; a trigger's kind and slug |
+| `kind` | connections and triggers only: the kind's id, which the page names |
+| `schedule` | schedules only: `{"cron": …}` or `{"at": …}`, which the page puts in words |
 | `family` | connections only: `channel`, `addon`, `mcp` |
 | `enabled` | on or off |
 

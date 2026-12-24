@@ -30,13 +30,13 @@ Every connection, all or none of the schedules and triggers. **Changed**: withou
 {
   "definition_bytes": 18211,
   "integration_items": [
-    { "id": "0b0c…", "name": "Brave Search", "detail": "Brave Search", "family": "addon", "enabled": true }
+    { "id": "0b0c…", "name": "Brave Search", "kind": "brave_search", "family": "addon", "enabled": true }
   ],
   "schedule_items": [
-    { "id": "morning-brief", "name": "Morning brief", "detail": "0 8 * * * · morning-brief", "enabled": true }
+    { "id": "morning-brief", "name": "Morning brief", "schedule": { "cron": "0 8 * * *" }, "enabled": true }
   ],
   "trigger_items": [
-    { "id": "new-booking", "name": "New booking", "detail": "Webhook · new-booking", "enabled": false }
+    { "id": "new-booking", "name": "New booking", "kind": "webhook", "enabled": false }
   ]
 }
 ```

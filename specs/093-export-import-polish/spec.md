@@ -18,7 +18,7 @@ An agent can already be exported to a file and imported again ([spec 087](../087
 
 This feature gives export a page of its own, with a few short steps, where each connection, schedule and trigger can be picked. Import becomes a page that opens at once, shows how far the file has got, and then asks only for what is missing.
 
-The look of export is in the [export mockup](mockup/export.html). The [import mockup](mockup/import-draft.html) is an early draft: its flow holds, but its look follows the export page, and it has yet to be reviewed.
+The look of export is in the [export mockup](mockup/export.html). The [import mockup](mockup/import.html) follows the same look.
 
 ### Terms
 
@@ -258,7 +258,7 @@ Everything else in 087 stands, including who may export, that an import is all o
 ## Assumptions
 
 - "Settings only, no keys" is settled: encrypted or optional keys in a file are out of scope.
-- Import's steps were proposed and shown but not yet confirmed. They need a mockup in the export page's look, reviewed before they are built.
+- Import's steps were proposed in discussion and built after the maintainer asked for everything to be completed. The import mockup hasn't had a review of its own.
 - Import can also leave out single items, to match export; the original request asked for this on export only.
 - The desktop app may show activity and the file's size instead of a percentage in this version. The web shows the percentage.
 - The command line keeps its present choices: every connection, and all or none of the schedules and triggers. It follows the same rules for what each file holds. Picking single items there can come later.

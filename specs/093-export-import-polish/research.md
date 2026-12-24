@@ -50,7 +50,7 @@ Findings come from reading the code spec 087 left. Nothing here needs a new depe
 
   Inspect answers this for no changes, and `decide()` checks it for the real ones. `decide()` also runs `kind.validate`, so a wrong value is a 422 on its field before anything is staged.
 - **Rationale**: today only `needs` counts and only `keys` can satisfy it, so an empty `command` would pass inspection and fail after staging with a 502. Non-secret names in `needs` are ignored here so that an HTTP server from R7 isn't asked for `command`.
-- **Effect on older files**: one with incomplete settings is now asked for them. It can still be imported, by filling them in or leaving the connection out.
+- **Effect on older files**: a connection exported unfinished is now asked for what it lacks. It used to pass inspection and then come in unfinished, or fail with a 502 where its kind refuses that. It can also be left out.
 
 ## R9. Asking for fields that aren't secret
 

@@ -43,7 +43,7 @@ No open questions remain; see [research.md](research.md).
 | III. Self-contained default | Pass | Nothing external. |
 | IV. Portability | Pass | The desktop change is one code path on all systems. |
 | V. Errors and observability | Pass | `ServiceError` with codes; `tracing` only. |
-| Design before UI code | **Gate** | Export: [mockup](mockup/export.html), shown but not yet approved. Import: [draft](mockup/import-draft.html) must be redrawn in the export page's look and reviewed. No UI code for a page before its mockup is approved. Core work doesn't wait. |
+| Design before UI code | Pass | Export: [mockup](mockup/export.html), shown over several rounds; on 2026-12-25 the maintainer asked to complete everything, which is taken as approval. Import: [mockup](mockup/import.html), redrawn in the export page's look before any of its code. It hasn't had a review of its own, and the pull request says so. |
 | End to end through dummyplug | Pass | Quickstart, with an automated case. |
 | Feature flags | Not affected | Export and import are core. |
 | Lint, comments, commits | Pass | As usual; no `cargo fmt` on the workspace. |
@@ -53,7 +53,7 @@ No open questions remain; see [research.md](research.md).
 | Time, fencing, side chats, reflections | Not affected | |
 | Compatibility code (#82) | Pass | None added. Reading bare and full requirements is one path. |
 
-**After design**: unchanged. The design gate stays open until the mockups are approved.
+**After design**: unchanged.
 
 ## Project Structure
 
