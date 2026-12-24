@@ -78,6 +78,7 @@ A message sent to run after the turn shows the same "Send now" button, and one p
 
 ## Assumptions
 
+- Moving a running step to the background by hand is out of scope: it gets its own spec.
 - Discord and Telegram have no waiting-message button and are out of scope.
 - Whoever may send in the conversation may press "Send now" on their own waiting message.
 - Cutting off a step is accepted to leave partial effects; no undo and no confirmation dialog.

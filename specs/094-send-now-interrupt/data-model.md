@@ -17,7 +17,7 @@ The session queue also holds a `Notify`, signalled when an item becomes urgent. 
 
 ## `StopReason`
 
-New variant `Interrupted`: "Interrupted: the person sent a message to be read now, so this call was cut off. It may not have run, or only partly."
+New variant `Interrupted`: "Interrupted: the person sent a message to be read now, so this call was cut off. It may not have run, or only partly. If it is a long process, run it again detached."
 
 ## Page (`QueuedMessage`)
 

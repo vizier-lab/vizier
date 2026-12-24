@@ -18,6 +18,8 @@
 | Detached scripts, subagent workers | Separate tasks: unaffected. |
 | Checkpoint (summarizing history) | Not interruptible: the message is read after it. |
 
+- **Chosen over moving to the background**: the person's "stop" really stops, and the change stays small. Moving a step to the background by hand is a separate spec.
+
 ## Remaining calls of the same round
 
 - **Decision**: each gets the interrupted notice without running (a biased `select!` never polls them).
