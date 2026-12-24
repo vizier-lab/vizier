@@ -61,6 +61,26 @@ impl Backend for Engine {
         Ok(AssetReply { status, headers, body })
     }
 
+    async fn post_for_bytes(&self, uri: &str, json: Vec<u8>, keep: &[&str]) -> Result<AssetReply, IpcError> {
+        let dispatcher = self.dispatcher().await.ok_or_else(IpcError::not_ready)?;
+        let request = Request::builder()
+            .method("POST")
+            .uri(uri)
+            .header("content-type", "application/json")
+            .body(Body::from(json))
+            .map_err(|e| IpcError::other(e.to_string()))?;
+        let response = dispatcher.dispatch(request).await;
+        let status = response.status().as_u16();
+        let headers = ipc::kept_headers(keep, |name| {
+            response.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned)
+        });
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .map_err(|e| IpcError::other(e.to_string()))?
+            .to_vec();
+        Ok(AssetReply { status, headers, body })
+    }
+
     async fn open_topic(&self, agent_id: &str, channel_id: &str, topic_id: &str, sink: Sink)
     -> Result<Arc<dyn Stream>, TopicRefused> {
         let dispatcher = self.dispatcher().await.ok_or(TopicRefused { status: 503 })?;

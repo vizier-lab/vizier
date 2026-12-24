@@ -600,7 +600,13 @@ async fn desktop_parity_capture(agent_id: String, window: tauri::WebviewWindow, 
 }
 
 #[tauri::command]
-async fn save_file(path: String, filename: String, app: AppHandle, shell: State<'_, Shell>) -> Result<(), String> {
+async fn save_file(
+    path: String,
+    filename: String,
+    body: Option<String>,
+    app: AppHandle,
+    shell: State<'_, Shell>,
+) -> Result<Option<ipc::ApiReply>, String> {
     let picker = app.clone();
     let name = desktop::safe_filename(&filename);
     let dest = tauri::async_runtime::spawn_blocking(move || {
@@ -611,6 +617,9 @@ async fn save_file(path: String, filename: String, app: AppHandle, shell: State<
     match dest {
         Some(dest) => {
             let backend = shell.sessions.backend();
+            if let Some(json) = body {
+                return desktop::save_posted(&*backend, &path, json, &dest).await;
+            }
             let (apps, key, asked, to) = (shell.apps.clone(), backend.browser_profile_key(), path.clone(), dest.clone());
             let local = tauri::async_runtime::spawn_blocking(move || apps.download(&key, &asked, &to))
                 .await
@@ -619,8 +628,9 @@ async fn save_file(path: String, filename: String, app: AppHandle, shell: State<
                 Some(saved) => saved.map_err(|e| e.to_string()),
                 None => desktop::save_file(&*backend, &path, &dest).await,
             }
+            .map(|()| None)
         }
-        None => Ok(()),
+        None => Ok(None),
     }
 }
 

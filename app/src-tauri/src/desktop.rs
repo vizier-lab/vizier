@@ -120,6 +120,26 @@ pub fn safe_filename(name: &str) -> String {
     if cleaned.is_empty() { "file".to_string() } else { cleaned }
 }
 
+/// Posts `json` to `/api/v1{path}` and writes the file it answers with to `dest`. An answer that
+/// isn't a file is given back, so the page can say what the server said.
+pub async fn save_posted(
+    backend: &dyn Backend,
+    path: &str,
+    json: String,
+    dest: &Path,
+) -> Result<Option<ipc::ApiReply>, String> {
+    let reply = backend
+        .post_for_bytes(&api_path(path), json.into_bytes(), &["content-type"])
+        .await
+        .map_err(|e| e.message)?;
+    if !(200..300).contains(&reply.status) {
+        let content_type = reply.headers.first().map(|(_, value)| value.as_str());
+        return ipc::api_reply(reply.status, content_type, &reply.body).map(Some).map_err(|e| e.message);
+    }
+    tokio::fs::write(dest, reply.body).await.map_err(|e| e.to_string())?;
+    Ok(None)
+}
+
 /// Streams a GET of `/api/v1{path}` to `dest` (the save dialog's choice).
 pub async fn save_file(backend: &dyn Backend, path: &str, dest: &Path) -> Result<(), String> {
     // The WebUI's transport sends the path with `/api/v1` already on it; adding it again asked

@@ -187,6 +187,23 @@ impl Backend for Remote {
         Ok(AssetReply { status, headers, body })
     }
 
+    async fn post_for_bytes(&self, uri: &str, json: Vec<u8>, keep: &[&str]) -> Result<AssetReply, IpcError> {
+        let request = self
+            .http
+            .post(format!("{}{uri}", self.base_url))
+            .bearer_auth(&self.token)
+            .header("content-type", "application/json")
+            .body(json);
+        let response = self.answered(request.send().await).map_err(|e| unreachable(&e))?;
+        let status = response.status().as_u16();
+        self.unauthorized(status);
+        let headers = ipc::kept_headers(keep, |name| {
+            response.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned)
+        });
+        let body = response.bytes().await.map_err(|e| unreachable(&e))?.to_vec();
+        Ok(AssetReply { status, headers, body })
+    }
+
     async fn open_topic(&self, agent_id: &str, channel_id: &str, topic_id: &str, sink: Sink)
     -> Result<Arc<dyn Stream>, TopicRefused> {
         let seg = |s: &str| url::form_urlencoded::byte_serialize(s.as_bytes()).collect::<String>();
