@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const inspectImport = vi.fn()
 vi.mock('../../api/endpoints/agentFile', () => ({ inspectImport: (f: File) => inspectImport(f) }))
 
-import { heldImport, dropImport } from '../../lib/importDraft'
+import { useImport } from '../../lib/importDraft'
 import { useSession } from '../../stores/session'
 import { useToasts } from '../../stores/toasts'
 import { openImport } from './openImport'
@@ -15,34 +15,25 @@ const as = (permissions: string[]) =>
 describe('openImport', () => {
     beforeEach(() => {
         inspectImport.mockReset()
-        dropImport()
+        useImport.getState().drop()
         useToasts.setState({ items: [] } as never)
     })
 
-    it('opens the import page with the file held', async () => {
+    it('opens the import page at once, before the file is read', () => {
         as(['agents:create'])
-        inspectImport.mockResolvedValue({ agent: { name: 'Pele' } })
+        inspectImport.mockReturnValue(new Promise(() => {}))
         const navigate = vi.fn()
-        await openImport(file, navigate)
-        expect(navigate).toHaveBeenCalledWith('/agents/new?import=1')
-        expect(heldImport()?.file.name).toBe('Pele.Vizierfile')
+        openImport(file, navigate)
+        expect(navigate).toHaveBeenCalledWith('/agents/import')
+        expect(useImport.getState().held).toMatchObject({ stage: 'sending', file })
     })
 
-    it('tells a person who may not create agents, and opens nothing', async () => {
+    it('tells a person who may not create agents, and opens nothing', () => {
         as([])
         const navigate = vi.fn()
-        await openImport(file, navigate)
+        openImport(file, navigate)
         expect(navigate).not.toHaveBeenCalled()
         expect(inspectImport).not.toHaveBeenCalled()
         expect(JSON.stringify(useToasts.getState())).toContain('can’t create agents')
-    })
-
-    it('stays where it was for a file that can’t be read', async () => {
-        as(['agents:create'])
-        inspectImport.mockRejectedValue(new Error('damaged'))
-        const navigate = vi.fn()
-        await openImport(file, navigate)
-        expect(navigate).not.toHaveBeenCalled()
-        expect(JSON.stringify(useToasts.getState())).toContain('Nothing was changed')
     })
 })

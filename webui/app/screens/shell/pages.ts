@@ -19,6 +19,7 @@ export const PAGE_PATH: Record<AgentPage, string> = {
     usage: '/usage',
     secrets: '/secrets',
     config: '/config',
+    export: '/export',
 }
 
 /** Which of an agent's pages the path is on, if any: the most specific, so a Connections tab beats Connections. */

@@ -61,7 +61,7 @@ export function AddonForm({
             for (const field of kind.fields) if (field.type === 'secret') next[field.key] = ''
             return next
         }
-        return { ...Object.fromEntries(kind.fields.filter((f) => f.default !== undefined).map((f) => [f.key, f.default])), ...initial }
+        return { ...kindDefaults(kind), ...initial }
     })
     const [busy, setBusy] = useState(false)
     const [problem, setProblem] = useState<string>()
@@ -102,18 +102,7 @@ export function AddonForm({
             {kind.fields.length === 0 ? (
                 !signins && <p className="type-small text-faint">{mode === 'install' ? 'It needs nothing else. Its tools are ready the moment it is added.' : 'Nothing to set up.'}</p>
             ) : (
-                <div className="flex flex-col gap-16">
-                    {kind.fields.map((f) => (
-                        <AddonField
-                            key={f.key}
-                            field={f}
-                            hint={FIELD_HINTS[kind.id]?.[f.key]}
-                            value={values[f.key]}
-                            stored={mode === 'manage' ? item?.settings[f.key] : undefined}
-                            onChange={(value) => setValues((s) => ({ ...s, [f.key]: value }))}
-                        />
-                    ))}
-                </div>
+                <KindFields kind={kind} values={values} stored={mode === 'manage' ? item?.settings : undefined} onChange={(key, value) => setValues((s) => ({ ...s, [key]: value }))} />
             )}
             {kind.id === COMPUTER_ADDON && (
                 <p className="max-w-[60ch] type-small-para text-muted">
@@ -149,6 +138,35 @@ export function AddonForm({
                 {onRemove && <RemoveLink onClick={onRemove}>Remove {kind.name}</RemoveLink>}
             </div>
         </form>
+    )
+}
+
+/** What a kind starts from before anything is typed. */
+export const kindDefaults = (kind: Kind): Record<string, unknown> => Object.fromEntries(kind.fields.filter((f) => f.default !== undefined).map((f) => [f.key, f.default]))
+
+/** Every setting of a kind, by its type. `only` narrows it to some of them. */
+export function KindFields({
+    kind,
+    values,
+    stored,
+    only,
+    onChange,
+}: {
+    kind: Kind
+    values: Record<string, unknown>
+    /** What is saved already, with its secrets masked. */
+    stored?: Record<string, unknown>
+    only?: string[]
+    onChange: (key: string, value: unknown) => void
+}) {
+    return (
+        <div className="flex flex-col gap-16">
+            {kind.fields
+                .filter((f) => !only || only.includes(f.key))
+                .map((f) => (
+                    <AddonField key={f.key} field={f} hint={FIELD_HINTS[kind.id]?.[f.key]} value={values[f.key]} stored={stored?.[f.key]} onChange={(value) => onChange(f.key, value)} />
+                ))}
+        </div>
     )
 }
 

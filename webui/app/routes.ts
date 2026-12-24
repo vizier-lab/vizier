@@ -22,6 +22,7 @@ export default [
         layout('layouts/AppShell.tsx', [
             index('routes/home.tsx'),
             route('agents/new', 'routes/agent-new.tsx'),
+            route('agents/import', 'routes/agent-import.tsx'),
 
             // An agent app, on one of its conversations.
             route('apps/:appId', 'routes/app.tsx', { id: 'app-latest' }),
@@ -51,6 +52,7 @@ export default [
             route(':agentId/usage', 'routes/usage.tsx'),
             route(':agentId/secrets', 'routes/secrets.tsx'),
             route(':agentId/config', 'routes/agent-config.tsx'),
+            route(':agentId/export', 'routes/agent-export.tsx'),
             // Connections: Channels, Addons and MCP as tabs of one page, each tab its own address.
             route(':agentId/connections', 'routes/redirect-connections.tsx', { id: 'connections' }),
             route(':agentId/connections/channels', 'routes/integrations-channels.tsx'),

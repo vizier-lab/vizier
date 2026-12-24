@@ -58,7 +58,7 @@ export function Omnisearch({ agentId }: { agentId?: string }) {
                 onChange={(e) => {
                     const chosen = e.target.files?.[0]
                     e.target.value = ''
-                    if (chosen) void openImport(chosen, navigate)
+                    if (chosen) openImport(chosen, navigate)
                 }}
             />
         </>

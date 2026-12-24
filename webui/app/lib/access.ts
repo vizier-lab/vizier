@@ -77,7 +77,7 @@ export function hiddenMenuPages(agent: WithAccess): MenuPage[] {
     if (!canReadMemory(agent)) hidden.push('memory', 'skills')
     if (!canManageFunctions(agent)) hidden.push('functions')
     // What it learned quotes its chats: the server gives it to those who may edit the agent.
-    if (!canEditAgent(agent)) hidden.push('learning', 'config')
+    if (!canEditAgent(agent)) hidden.push('learning', 'config', 'export')
     if (!canManageSecrets(agent)) hidden.push('secrets')
     return hidden
 }

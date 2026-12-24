@@ -17,6 +17,7 @@ const NOT_PAGES = [
     '/companion',
     '/connect',
     '/agents/new',
+    '/agents/import',
     '/apps/:appId',
     '/apps/:appId/:topicId',
     '/:agentId/chat',

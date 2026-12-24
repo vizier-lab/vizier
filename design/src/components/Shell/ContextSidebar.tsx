@@ -7,7 +7,7 @@ import { NavItem } from "../NavItem/NavItem";
 export type EssentialPage = "artifacts" | "tasks" | "triggers" | "connections" | "usage";
 
 /** The pages behind the agent card, in the menu's groups. */
-export type MenuPage = "memory" | "skills" | "functions" | "learning" | "config" | "secrets";
+export type MenuPage = "memory" | "skills" | "functions" | "learning" | "config" | "secrets" | "export";
 
 /** The tabs of the Connections page. */
 export type ConnectionsTab = "channels" | "addons" | "mcp";
@@ -36,6 +36,7 @@ export const MENU_GROUPS: { label: string; pages: { page: MenuPage; label: strin
     label: "Agent",
     pages: [
       { page: "secrets", label: "Secrets", icon: "key" },
+      { page: "export", label: "Export", icon: "download" },
       { page: "config", label: "Config", icon: "settings" },
     ],
   },

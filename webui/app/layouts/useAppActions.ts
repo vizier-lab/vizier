@@ -68,5 +68,5 @@ export function useAppActions({ agentId, view, mobile }: { agentId?: string; vie
     useAction('new-trigger', canManageTriggers(agent) && { title: `New trigger for ${name}`, run: go('/triggers/new/edit') })
     useAction('new-skill', canWriteMemory(agent) && { title: `New skill for ${name}`, run: go('/skills/new/edit?scope=agent') })
     // The Config page offers its own once it is open, so the dialog opens there without leaving it.
-    useAction('export-agent', canEditAgent(agent) && { title: `Export ${name}…`, run: go('/config?export=1') })
+    useAction('export-agent', canEditAgent(agent) && { title: `Export ${name}…`, run: go('/export') })
 }

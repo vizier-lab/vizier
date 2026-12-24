@@ -54,7 +54,8 @@ export const AGENT_PAGES: AgentEntry[] = [
     { page: 'mcp', title: 'MCP servers', icon: 'mcp', keywords: 'tools model context protocol', tab: true },
     { page: 'usage', title: 'Usage', icon: 'usage', keywords: 'tokens cost spend' },
     { page: 'secrets', title: 'Secrets', icon: 'lock', keywords: 'api key token password environment' },
-    { page: 'config', title: 'Config', icon: 'settings', keywords: 'model prompt settings share delete export' },
+    { page: 'config', title: 'Config', icon: 'settings', keywords: 'model prompt settings share delete' },
+    { page: 'export', title: 'Export', icon: 'download', keywords: 'save file copy move backup vz vizierfile' },
 ]
 
 /**

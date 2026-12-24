@@ -1,27 +1,62 @@
-import { ApiError } from '../api/client'
+import { create } from 'zustand'
+import { ApiError, isAborted } from '../api/client'
 import type { AgentDetail, AgentInput } from '../api/endpoints/agents'
-import type { ExportPart, ImportChoices, ImportPlan, IntegrationChoice, SecretChoice } from '../api/endpoints/agentFile'
+import { inspectImport, type ExportPart, type ImportChoices, type ImportPlan, type IntegrationChoice, type SecretChoice } from '../api/endpoints/agentFile'
 import { emptyForm, fromDetail, toInput } from './agentForm'
 import { newDraft, type AgentDraft } from './agentDraft'
 
-/** The file picked from the rail's + and what inspecting it answered. */
-export type ImportDraft = { file: File; plan: ImportPlan }
+/**
+ * The file being imported. It is held in memory, since a File can't travel in history, and is
+ * forgotten once the import page is left.
+ */
+export type HeldImport =
+    | { stage: 'none' }
+    /** `sent` is absent where how much has gone can't be known. */
+    | { stage: 'sending'; file: File; sent?: number }
+    | { stage: 'checking'; file: File }
+    | { stage: 'failed'; file: File; reason: string }
+    | { stage: 'ready'; file: File; plan: ImportPlan }
 
-// Held in memory for one visit to the import page, like a draft in the router state: the file is
-// a File, which can't travel in history, and it must be forgotten once the page is left.
-let held: ImportDraft | undefined
-
-export function holdImport(draft: ImportDraft) {
-    held = draft
+type ImportStore = {
+    held: HeldImport
+    /** Changes with every file, so what was entered for one is never shown for the next. */
+    seq: number
+    /** Sends a file to be checked, in place of the one held. Also how the same file is tried again. */
+    open: (file: File) => Promise<void>
+    /** Forgets the file, and stops sending it. */
+    drop: () => void
 }
 
-/** The held import, if the page was opened from the rail's +. */
-export const heldImport = (): ImportDraft | undefined => held
+let sending: AbortController | undefined
 
-/** Forgets the file, when the import page is left. */
-export function dropImport() {
-    held = undefined
-}
+export const useImport = create<ImportStore>()((set, get) => ({
+    held: { stage: 'none' },
+    seq: 0,
+    open: async (file) => {
+        sending?.abort()
+        const mine = (sending = new AbortController())
+        const seq = get().seq + 1
+        set({ seq, held: { stage: 'sending', file } })
+        // An answer about a file that has been replaced or let go of is nobody's.
+        const say = (held: HeldImport) => {
+            if (get().seq === seq && !mine.signal.aborted) set({ held })
+        }
+        try {
+            const plan = await inspectImport(file, {
+                signal: mine.signal,
+                onProgress: ({ sent, total }) => say(total > 0 && sent >= total ? { stage: 'checking', file } : { stage: 'sending', file, sent: total > 0 ? sent / total : undefined }),
+            })
+            say({ stage: 'ready', file, plan })
+        } catch (e) {
+            if (!isAborted(e)) say({ stage: 'failed', file, reason: unreadableReason(e) })
+        }
+    },
+    drop: () => {
+        sending?.abort()
+        sending = undefined
+        set((s) => ({ seq: s.seq + 1, held: { stage: 'none' } }))
+    },
+}))
 
 const DEFAULTS = emptyForm()
 
@@ -81,87 +116,134 @@ export const heldParts = (plan: ImportPlan): ExportPart[] =>
         (p) => (plan.parts[p]?.count ?? 0) > 0
     )
 
-/** What the person decided on the page beyond the settings: keys, secret values, and what is on. */
+/** What was entered for one connection: keys by their path, or all of its settings. */
+export type Entered = { keys?: Record<string, string>; settings?: Record<string, unknown> }
+
+/** What the person decided on the page beyond the agent's settings. */
 export type ImportDecisions = {
-    integrations: Record<string, IntegrationChoice>
-    secrets: Record<string, SecretChoice>
-    schedules: Record<string, boolean>
-    triggers: Record<string, boolean>
+    parts: ExportPart[]
+    /** What comes along, by its name or slug. */
+    integrations: string[]
+    schedules: string[]
+    triggers: string[]
+    entered: Record<string, Entered>
+    /** Secret values by name. */
+    secrets: Record<string, string>
 }
 
-/** Every schedule and trigger as it was exported, and nothing set up yet. */
+/** Everything in the file, and nothing set up yet. */
 export function startingDecisions(plan: ImportPlan): ImportDecisions {
     return {
-        integrations: {},
+        parts: heldParts(plan),
+        integrations: plan.integrations.map((r) => r.name),
+        schedules: plan.schedules.map((s) => s.slug),
+        triggers: plan.triggers.map((t) => t.slug),
+        entered: {},
         secrets: {},
-        schedules: Object.fromEntries(plan.schedules.map((s) => [s.slug, s.active])),
-        triggers: Object.fromEntries(plan.triggers.map((t) => [t.slug, t.active])),
     }
 }
+
+type Requirement = ImportPlan['integrations'][number]
+
+/** What a connection lacks in the file, by path in its settings. */
+export const missingPaths = (r: Requirement): string[] => (r.state === 'needs_key' ? r.missing : [])
+
+const at = (settings: Record<string, unknown> | undefined, path: string): unknown => {
+    const dot = path.indexOf('.')
+    if (dot < 0) return settings?.[path]
+    return (settings?.[path.slice(0, dot)] as Record<string, unknown> | undefined)?.[path.slice(dot + 1)]
+}
+const filled = (v: unknown) => (typeof v === 'string' ? v.trim() !== '' : Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null)
+
+/** What a connection still lacks with what was entered. A server needs its address or its command, not both. */
+export function stillMissing(r: Requirement, entered: Entered | undefined): string[] {
+    const remote = r.family === 'mcp' && entered?.settings?.transport === 'http'
+    const paths = missingPaths(r).map((path) => (remote && path === 'command' ? 'uri' : path))
+    return paths.filter((path) => !filled(entered?.keys?.[path]) && !filled(at(entered?.settings, path)))
+}
+
+/** Whether something kept reads this secret: one that only a trigger left behind uses isn't asked for. */
+const wanted = (plan: ImportPlan, r: ImportPlan['secrets'][number], decisions: ImportDecisions) => {
+    const left = plan.triggers.map((t) => t.slug).filter((slug) => !decisions.triggers.includes(slug))
+    return r.used_by.length === 0 || !r.used_by.every((u) => left.includes(u))
+}
+
+/** What needs something from the person, and what of it is still empty. */
+export type SetUp = {
+    model: boolean
+    connections: Requirement[]
+    secrets: ImportPlan['secrets']
+    /** Kept, and needing nothing. */
+    ready: Requirement[]
+    /** Keyed as the server names a refusal: `provider`, `requirements.<name>[.<path>]`. */
+    problems: Record<string, string>
+}
+
+/** `connected`: the chosen model's provider is connected here now, maybe since the file was checked. */
+export function setUpOf(plan: ImportPlan, draft: AgentDraft, decisions: ImportDecisions, connected = false): SetUp {
+    const kept = plan.integrations.filter((r) => decisions.integrations.includes(r.name))
+    const connections = kept.filter((r) => missingPaths(r).length > 0)
+    const secrets = plan.secrets.filter((r) => r.state === 'needs_value' && wanted(plan, r, decisions))
+    const model = plan.model.state === 'provider_not_connected'
+    const problems: Record<string, string> = {}
+    if (model && !connected && draft.form.provider === plan.agent.provider) problems.provider = `${plan.agent.provider} isn’t connected here. Pick another, or connect it in Settings.`
+    for (const r of connections) {
+        const [path] = stillMissing(r, decisions.entered[r.name])
+        if (path && r.needed) problems[`requirements.${r.name}.${path}`] = `${r.name} needs ${path}.`
+    }
+    for (const r of secrets) if (r.needed && !decisions.secrets[r.name]) problems[`requirements.${r.name}`] = `${r.name} needs a value.`
+    return { model, connections, secrets, ready: kept.filter((r) => !connections.includes(r)), problems }
+}
+
+/** Nothing to ask: the step is skipped. */
+export const nothingToSetUp = (s: SetUp) => !s.model && s.connections.length === 0 && s.secrets.length === 0
 
 /**
  * What Create sends: the page's settings over the file's, so settings the page doesn't show
- * travel unchanged, the parts kept, and every decision.
+ * travel unchanged, and every decision. What was entered for something left behind isn't sent.
  */
-export function choicesOf(plan: ImportPlan, draft: AgentDraft, parts: ExportPart[], decisions: ImportDecisions = startingDecisions(plan)): ImportChoices {
+export function choicesOf(plan: ImportPlan, draft: AgentDraft, decisions: ImportDecisions): ImportChoices {
     const input = toInput(draft.form)
+    const on = (items: { slug: string; active: boolean }[], kept: string[]) => Object.fromEntries(items.filter((i) => kept.includes(i.slug)).map((i) => [i.slug, i.active]))
+    const secret = (r: ImportPlan['secrets'][number]): [string, SecretChoice][] => {
+        if (!wanted(plan, r, decisions)) return [[r.name, { action: 'removed' }]]
+        const value = decisions.secrets[r.name]
+        return value ? [[r.name, { action: 'set', value }]] : []
+    }
     return {
         agent: { ...plan.agent, ...input, tools: { ...plan.agent.tools, ...input.tools } },
-        parts,
-        ...decisions,
+        parts: decisions.parts,
+        schedules: on(plan.schedules, decisions.schedules),
+        triggers: on(plan.triggers, decisions.triggers),
+        integrations: Object.fromEntries(
+            plan.integrations.map((r): [string, IntegrationChoice] => [r.name, decisions.integrations.includes(r.name) ? { action: 'keep', ...decisions.entered[r.name] } : { action: 'removed' }])
+        ),
+        secrets: Object.fromEntries(plan.secrets.flatMap(secret)),
     }
 }
 
-/** The keys an integration still needs here, by path in its settings. */
-export const missingKeys = (r: ImportPlan['integrations'][number]): string[] => (r.state === 'needs_key' ? r.missing : [])
-
-/** Whether a requirement still needs something before Create, given what the person entered. */
-export function integrationReady(r: ImportPlan['integrations'][number], choice: IntegrationChoice | undefined): boolean {
-    if (choice?.action === 'removed') return true
-    const keys = choice?.action === 'keep' ? (choice.keys ?? {}) : {}
-    return missingKeys(r).every((path) => !!keys[path])
-}
-
-export const secretReady = (r: ImportPlan['secrets'][number], choice: SecretChoice | undefined): boolean =>
-    r.state !== 'needs_value' || choice?.action === 'removed' || (choice?.action === 'set' && choice.value !== '')
-
-/**
- * What stops Create, keyed as the server names it (`requirements.<name>[.<path>]`, `provider`), so a
- * refusal from either lands on the same row.
- */
-export function requirementProblems(plan: ImportPlan, draft: AgentDraft, decisions: ImportDecisions): Record<string, string> {
-    const problems: Record<string, string> = {}
-    if (plan.model.state === 'provider_not_connected' && draft.form.provider === plan.agent.provider)
-        problems.provider = `${plan.agent.provider} isn’t connected here. Pick another, or connect it in Settings.`
-    for (const r of plan.integrations) {
-        if (!r.needed || integrationReady(r, decisions.integrations[r.name])) continue
-        const keys = decisions.integrations[r.name]?.action === 'keep' ? ((decisions.integrations[r.name] as { keys?: Record<string, string> }).keys ?? {}) : {}
-        const path = missingKeys(r).find((p) => !keys[p])
-        problems[`requirements.${r.name}.${path}`] = `${r.name} needs ${path}.`
-    }
-    for (const r of plan.secrets) {
-        if (r.needed && !secretReady(r, decisions.secrets[r.name])) problems[`requirements.${r.name}`] = `${r.name} needs a value.`
-    }
-    return problems
-}
-
-/** The section of the import page a problem's row is in. */
-export function importSectionOf(plan: ImportPlan, field: string): string | undefined {
+/** The connection or secret a problem or a refusal is about, if it is about one. */
+export function requirementOf(plan: ImportPlan, field: string): string | undefined {
     if (!field.startsWith('requirements.')) return undefined
     const name = field.slice('requirements.'.length)
-    const integration = plan.integrations.find((r) => name === r.name || name.startsWith(`${r.name}.`))
-    if (integration) return `import-${integration.family}`
-    return plan.secrets.some((r) => r.name === name) ? 'import-secrets' : undefined
+    // The longest match: a connection may be named like another with a dot after it.
+    return [...plan.integrations, ...plan.secrets]
+        .map((r) => r.name)
+        .filter((n) => name === n || name.startsWith(`${n}.`))
+        .sort((x, y) => y.length - x.length)[0]
 }
 
-/** Whether a problem's field is about this requirement. */
-export const isAbout = (field: string, name: string) => field === `requirements.${name}` || field.startsWith(`requirements.${name}.`)
+/** The step a refusal is answered on. */
+export function stepOf(plan: ImportPlan, field: string): 'choose' | 'setup' | 'review' {
+    if (requirementOf(plan, field)) return 'setup'
+    return field === 'parts' || field.startsWith('triggers.') || field.startsWith('schedules.') ? 'choose' : 'review'
+}
 
 const LEFT_OUT_WHAT: Record<string, string> = {
     shell: 'Run commands',
     function: 'function',
     secret: 'secret',
-    integration: 'integration',
+    integration: 'connection',
     trigger: 'trigger',
     schedule: 'schedule',
 }
@@ -170,7 +252,7 @@ const LEFT_OUT_WHY: Record<string, string> = {
     role_shell: 'your role can’t let an agent run commands',
     role_functions: 'your role can’t add functions',
     role_secrets: 'your role can’t set secrets',
-    role_integrations: 'your role can’t add integrations',
+    role_integrations: 'your role can’t add connections',
     role_public_webhooks: 'your role can’t open public webhooks',
     kind_unavailable: 'this install doesn’t have it',
     kind_turned_off: 'turned off on this install',

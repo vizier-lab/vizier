@@ -345,6 +345,13 @@ export interface RequestInit2 {
     raw?: boolean
 }
 
+export type UploadProgress = { sent: number; total: number }
+export type UploadInit = { onProgress?: (p: UploadProgress) => void; signal?: AbortSignal }
+
+/** What a cancelled request rejects with, the same from every transport. */
+export const aborted = () => new DOMException('Cancelled', 'AbortError')
+export const isAborted = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
+
 export interface Transport {
     readonly authMode: AuthMode
     /**
@@ -353,7 +360,8 @@ export interface Transport {
      */
     readonly origin: string
     request<T>(method: string, path: string, body?: unknown, init?: RequestInit2): Promise<T>
-    upload<T>(path: string, form: FormData): Promise<T>
+    /** Sends a form with a file. `onProgress` may never be called: not every transport can tell. */
+    upload<T>(path: string, form: FormData, init?: UploadInit): Promise<T>
     fetchFile(path: string, init?: { range?: [number, number]; signal?: AbortSignal }): Promise<Response>
     assetUrl(path: string): string
     /** A URL for an iframe that must carry no credential: an agent page's frame ticket.
@@ -362,7 +370,8 @@ export interface Transport {
     /** A URL for an app's frame: the ticket path from `/apps/{id}/frame-ticket`, a folder whose
      * files the page imports by relative address. It carries no credential. */
     appFrameUrl(path: string): string
-    saveFile(path: string, filename: string): Promise<void>
+    /** With a `body`, the file is asked for with a POST of it. */
+    saveFile(path: string, filename: string, body?: unknown): Promise<void>
     /** Saves text made here, not fetched from a server path. Cancelling a save dialog is not an error. */
     saveText(text: string, filename: string): Promise<void>
     openFile(path: string, filename: string): Promise<void>

@@ -14,8 +14,8 @@ function sources(dir: string): string[] {
 }
 
 describe('transport boundary', () => {
-    it('keeps fetch, WebSocket, API paths and Tauri imports inside app/api/transport', () => {
-        const banned = [/\bfetch\(/, /new WebSocket\(/, /['"`]\/api\/v1/, /@tauri-apps\//]
+    it('keeps fetch, XMLHttpRequest, WebSocket, API paths and Tauri imports inside app/api/transport', () => {
+        const banned = [/\bfetch\(/, /new XMLHttpRequest/, /new WebSocket\(/, /['"`]\/api\/v1/, /@tauri-apps\//]
         const hits = sources(root).flatMap((file) => {
             const text = readFileSync(file, 'utf8')
             return banned.filter((re) => re.test(text)).map((re) => `${relative(root, file)}: ${re}`)

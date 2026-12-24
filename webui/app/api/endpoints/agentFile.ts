@@ -1,6 +1,8 @@
 import { transport } from '../transport'
 import { api, request } from '../client'
+import type { UploadInit } from '../transport/common'
 import type { AgentInput, AgentSaved } from './agents'
+import type { IntegrationFamily } from './integrations'
 
 export type ExportPart = 'memories' | 'journal' | 'artifacts' | 'history'
 
@@ -9,45 +11,49 @@ export interface PartSize {
     bytes: number
 }
 
+/** One connection, schedule or trigger an export can hold. Never its settings. */
+export interface ExportItem {
+    /** A connection's id, or a slug. */
+    id: string
+    name: string
+    enabled: boolean
+    /** A connection's or a trigger's kind. */
+    kind?: string | null
+    /** Connections only. */
+    family?: IntegrationFamily | null
+    /** Schedules only. */
+    schedule?: { cron: string } | { at: string } | null
+}
+
 /** What an export of the agent would hold, and whether the caller may include chat history. */
 export interface ExportSummary {
     parts: Partial<Record<ExportPart, PartSize>>
-    schedules: number
-    triggers: number
-    integrations: number
     secrets: number
     history_allowed: boolean
     history_reason?: string
     other_authors: number
+    /** About what the agent's own definition takes, whatever goes with it. */
+    definition_bytes: number
+    integration_items: ExportItem[]
+    schedule_items: ExportItem[]
+    trigger_items: ExportItem[]
 }
 
-export interface ExportChoice {
+/** What to put in the file. An item is in it only when it is listed. */
+export interface ExportSelection {
     parts: ExportPart[]
-    schedules: boolean
-    triggers: boolean
+    settings: boolean
+    integrations: string[]
+    schedules: string[]
+    triggers: string[]
 }
 
 const base = (agentId: string) => `/agents/${encodeURIComponent(agentId)}/export`
 
 export const exportSummary = (agentId: string) => api.get<ExportSummary>(`${base(agentId)}/summary`)
 
-/** The file's name, as the server names it: `<id>.vz`, or `<Name>.Vizierfile` without parts. */
-export function exportFileName(agentId: string, agentName: string, choice: ExportChoice): string {
-    if (choice.parts.length > 0) return `${agentId}.vz`
-    const name = agentName.replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/^-+|-+$/g, '')
-    return `${name || agentId}.Vizierfile`
-}
-
-export function exportPath(agentId: string, choice: ExportChoice): string {
-    const query = new URLSearchParams({ parts: choice.parts.join(',') })
-    if (choice.schedules) query.set('schedules', '1')
-    if (choice.triggers) query.set('triggers', '1')
-    return `${base(agentId)}?${query}`
-}
-
 /** A browser download, or on the desktop the system's save dialog. */
-export const saveExport = (agentId: string, agentName: string, choice: ExportChoice) =>
-    transport.saveFile(exportPath(agentId, choice), exportFileName(agentId, agentName, choice))
+export const saveExport = (agentId: string, filename: string, selection: ExportSelection) => transport.saveFile(base(agentId), filename, selection)
 
 export type RequirementState =
     | { state: 'met' }
@@ -123,17 +129,20 @@ export interface ImportChoices {
     secrets: Record<string, SecretChoice>
 }
 
+/** A picked item that is no longer there, from a refused export. */
+export type GoneItem = { what: 'integration' | 'schedule' | 'trigger'; id: string }
+
 /** Reads the file without writing anything. */
-export function inspectImport(file: File): Promise<ImportPlan> {
+export function inspectImport(file: File, init?: UploadInit): Promise<ImportPlan> {
     const form = new FormData()
     form.append('file', file)
-    return request<ImportPlan>('POST', '/agents/import/inspect', form)
+    return request<ImportPlan>('POST', '/agents/import/inspect', form, init)
 }
 
 /** Creates the agent from the file, all or nothing. Answers as creating an agent does. */
-export function importAgent(file: File, choices: ImportChoices): Promise<AgentSaved> {
+export function importAgent(file: File, choices: ImportChoices, init?: UploadInit): Promise<AgentSaved> {
     const form = new FormData()
     form.append('file', file)
     form.append('choices', JSON.stringify(choices))
-    return request<AgentSaved>('POST', '/agents/import', form)
+    return request<AgentSaved>('POST', '/agents/import', form, init)
 }

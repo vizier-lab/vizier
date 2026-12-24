@@ -303,18 +303,18 @@ To approve, change `tags: ["needs-review"]` to `["approved"]` in the story file 
 | ⬜ | X116 | `Components/Surfaces & data/DiagramBlock` | needs-review |
 | ✅ | A4 | `Components/Apps/DriverPicker` | approved |
 | ⬜ | X114 | `Components/Surfaces & data/EntryList` | needs-review |
-| ⬜ | X120 | `Components/Agents/ExportDialog` | needs-review |
+| ⬜ | X133 | `Components/Agents/FileProgress` | needs-review |
 | ✅ | A3 | `Components/Apps/IconPicker` | approved |
 | ⬜ | X117 | `Components/Shell/InsetPanel` | needs-review |
 | ⬜ | X118 | `Components/Agents & dreams/JournalEntryRow` | needs-review |
 | ⬜ | X119 | `Components/Integrations & settings/CleanupSettings` | needs-review |
-| ⬜ | X121 | `Components/Agents/ImportFileSection` | needs-review |
+| ⬜ | X131 | `Components/Agents/PickSection` | needs-review |
 | ⬜ | X123 | `Components/Agents/LeftOutNote` | needs-review |
 | ⬜ | A2 | `Components/Apps/SplitInsets` | needs-review |
 | ⬜ | X108 | `Components/Integrations & settings/UsagePopover` | needs-review |
 | ⬜ | X110 | `Components/Actions & inputs/MoreMenu` | needs-review |
 | ⬜ | X115 | `Layout/PageBar` | needs-review |
-| ⬜ | X122 | `Components/Agents/RequirementRow` | needs-review |
+| ⬜ | X132 | `Components/Layout/StepBar` | needs-review |
 | ⬜ | X124 | `Components/Chat/QuestionSet` | needs-review |
 | ⬜ | X125 | `Components/Actions & inputs/SearchDialog` | needs-review |
 | ✅ | I1, I2 | `Icons/All` (146 icons) | — |

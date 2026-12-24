@@ -61,3 +61,21 @@ export const ModeSwitches: Story = {
     );
   },
 };
+
+/** The steps of a page that go in order: a step whose turn hasn't come can't be opened. */
+export const Steps: Story = {
+  args: Default.args,
+  render: () => (
+    <FilterTabs
+      aria-label="Steps"
+      value="upload"
+      onChange={() => {}}
+      options={[
+        { value: "upload", label: "Upload" },
+        { value: "choose", label: "Choose", disabled: true },
+        { value: "setup", label: "Set up", disabled: true },
+        { value: "review", label: "Review", disabled: true },
+      ]}
+    />
+  ),
+};

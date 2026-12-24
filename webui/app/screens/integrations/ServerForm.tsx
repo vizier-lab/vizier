@@ -9,6 +9,61 @@ const pairs = (map: unknown): KeyValuePair[] => Object.entries((map as Record<st
 const toMap = (list: KeyValuePair[]) => Object.fromEntries(list.filter((p) => p.key.trim()).map((p) => [p.key.trim(), p.value]))
 
 type Entered = { command: string; args: string; uri: string; env: KeyValuePair[]; headers: KeyValuePair[] }
+export type ServerEntered = Entered & { transport: 'http' | 'local' }
+
+/** A server's settings as its fields show them. */
+export const serverEntered = (s: Record<string, unknown>, transport: 'http' | 'local'): ServerEntered => ({
+    transport,
+    command: String(s.command ?? ''),
+    args: ((s.args as string[] | undefined) ?? []).join('\n'),
+    uri: String(s.uri ?? ''),
+    env: pairs(s.env),
+    headers: pairs(s.headers),
+})
+
+/** How a server is reached, and what goes with every request to it. `children` sit after the kind. */
+export function ServerFields({ value, onChange, fixed, children }: { value: ServerEntered; onChange: (next: ServerEntered) => void; /** It can't become the other kind. */ fixed?: boolean; children?: ReactNode }) {
+    const set = (patch: Partial<ServerEntered>) => onChange({ ...value, ...patch })
+    const remote = value.transport === 'http'
+    const secrets = remote ? value.headers : value.env
+    return (
+        <>
+            {!fixed && (
+                <FilterTabs
+                    aria-label="Server type"
+                    className="self-start"
+                    options={[
+                        { value: 'http', label: 'Remote URL' },
+                        { value: 'local', label: 'Local command' },
+                    ]}
+                    value={value.transport}
+                    onChange={(transport) => set({ transport })}
+                />
+            )}
+            {children}
+            {remote ? (
+                <TextField label="URL" mono value={value.uri} placeholder="https://example.com/mcp" onChange={(e) => set({ uri: e.target.value })} />
+            ) : (
+                <>
+                    <TextField label="Command" mono value={value.command} placeholder="npx" onChange={(e) => set({ command: e.target.value })} />
+                    <Textarea label="Arguments" mono rows={3} value={value.args} helper="One argument per line." onChange={(e) => set({ args: e.target.value })} />
+                </>
+            )}
+            <SettingsFold label={remote ? 'Headers' : 'Environment'} summary={secrets.length === 0 ? 'None' : String(secrets.length)}>
+                {remote ? (
+                    <div className="flex flex-col gap-10">
+                        <KeyValueEditor label="Headers" secret value={value.headers} onChange={(headers) => set({ headers })} addLabel="Add header" />
+                        <p className="type-small text-faint">
+                            Sent with every request, for a server that wants a key: <code className="type-mono-xs">Authorization</code> = <code className="type-mono-xs">Bearer &lt;token&gt;</code>, or its own header such as <code className="type-mono-xs">X-API-Key</code>.
+                        </p>
+                    </div>
+                ) : (
+                    <KeyValueEditor label="Environment" secret value={value.env} onChange={(env) => set({ env })} addLabel="Add variable" />
+                )}
+            </SettingsFold>
+        </>
+    )
+}
 
 /** What the form sends for a server: only the fields of its own transport. */
 export function serverSettings(transport: 'http' | 'local', f: Entered): Record<string, unknown> {
@@ -36,20 +91,15 @@ type FormProps = {
 /** An MCP server's fields, in the popup that adds or changes one: an agent's own, or a global one. */
 export function ServerForm({ item, shared, failure, removeLabel = 'Delete server', onSave, onCancel, onRemove }: FormProps) {
     const s = item?.settings ?? {}
-    const [transport, setTransport] = useState<'http' | 'local'>(item && s.transport !== 'http' ? 'local' : 'http')
+    const [server, setServer] = useState(() => serverEntered(s, item && s.transport !== 'http' ? 'local' : 'http'))
     const [name, setName] = useState(item?.name ?? '')
     const [description, setDescription] = useState(item?.description ?? '')
-    const [command, setCommand] = useState(String(s.command ?? ''))
-    const [args, setArgs] = useState(((s.args as string[] | undefined) ?? []).join('\n'))
-    const [uri, setUri] = useState(String(s.uri ?? ''))
-    const [env, setEnv] = useState(() => pairs(s.env))
-    const [headers, setHeaders] = useState(() => pairs(s.headers))
     const [busy, setBusy] = useState(false)
     const [problem, setProblem] = useState<string>()
 
-    const remote = transport === 'http'
+    const remote = server.transport === 'http'
     const typed = name.trim()
-    const ready = typed !== '' && (remote ? uri : command).trim() !== ''
+    const ready = typed !== '' && (remote ? server.uri : server.command).trim() !== ''
     const category = mcpCategory(typed)
     const agents = shared?.agents ?? 0
     const nameHelp =
@@ -58,7 +108,6 @@ export function ServerForm({ item, shared, failure, removeLabel = 'Delete server
             : category !== typed
               ? `Its tools are listed under ${category}, because ${typed} is already a group of tools.`
               : undefined
-    const secrets = remote ? headers : env
 
     return (
         <form
@@ -69,7 +118,7 @@ export function ServerForm({ item, shared, failure, removeLabel = 'Delete server
                 setBusy(true)
                 setProblem(undefined)
                 try {
-                    await onSave({ name: typed, description: description.trim(), settings: serverSettings(transport, { command, args, uri, env, headers }) })
+                    await onSave({ name: typed, description: description.trim(), settings: serverSettings(server.transport, server) })
                 } catch (err) {
                     setProblem(err instanceof Error && err.message ? err.message : 'It could not be saved.')
                 } finally {
@@ -78,40 +127,12 @@ export function ServerForm({ item, shared, failure, removeLabel = 'Delete server
             }}
         >
             {failure && <p className="type-ui-para break-words text-failed-text">{failure}</p>}
-            <FilterTabs
-                aria-label="Server type"
-                className="self-start"
-                options={[
-                    { value: 'http', label: 'Remote URL' },
-                    { value: 'local', label: 'Local command' },
-                ]}
-                value={transport}
-                onChange={setTransport}
-            />
+            <ServerFields value={server} onChange={setServer}>
             <TextField label="Name" mono value={name} helper={nameHelp} onChange={(e) => setName(e.target.value)} autoFocus={!item} />
             {shared && (
                 <TextField label="Description" value={description} maxLength={200} helper="Helps people choose servers for their agents." onChange={(e) => setDescription(e.target.value)} />
             )}
-            {remote ? (
-                <TextField label="URL" mono value={uri} placeholder="https://example.com/mcp" onChange={(e) => setUri(e.target.value)} />
-            ) : (
-                <>
-                    <TextField label="Command" mono value={command} placeholder="npx" onChange={(e) => setCommand(e.target.value)} />
-                    <Textarea label="Arguments" mono rows={3} value={args} helper="One argument per line." onChange={(e) => setArgs(e.target.value)} />
-                </>
-            )}
-            <SettingsFold label={remote ? 'Headers' : 'Environment'} summary={secrets.length === 0 ? 'None' : String(secrets.length)}>
-                {remote ? (
-                    <div className="flex flex-col gap-10">
-                        <KeyValueEditor label="Headers" secret value={headers} onChange={setHeaders} addLabel="Add header" />
-                        <p className="type-small text-faint">
-                            Sent with every request, for a server that wants a key: <code className="type-mono-xs">Authorization</code> = <code className="type-mono-xs">Bearer &lt;token&gt;</code>, or its own header such as <code className="type-mono-xs">X-API-Key</code>.
-                        </p>
-                    </div>
-                ) : (
-                    <KeyValueEditor label="Environment" secret value={env} onChange={setEnv} addLabel="Add variable" />
-                )}
-            </SettingsFold>
+            </ServerFields>
             {shared && (
                 <p className="type-small-para text-muted">
                     {remote
