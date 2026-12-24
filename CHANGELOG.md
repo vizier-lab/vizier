@@ -2,6 +2,42 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.20.0-rc.1] - 2026-12-24
+
+### 🚀 Features
+
+- *(design)* Replace sidebar agent card with two-line header
+- *(webui)* Make app window headerless with toggleable side chat
+- *(app)* Desktop client mode for server accounts (#266)
+- *(apps)* [**breaking**] Keep apps in the desktop app and reach them through client tools (#267)
+- *(app)* Add companion mode (#268)
+- Add changeable shortcuts and more search commands
+- *(webui)* Slim the composer and promote files from their preview
+- *(chat)* Send a queued message now, and clear it once it is read
+- *(webui)* Use the agent's color in the composer and light it only while working
+- *(webui)* Slim the page header and make it solid on scroll
+
+### 🐛 Bug Fixes
+
+- *(webui)* Render TeX inline and display math delimiters
+- *(app)* Skip updater signing in app-debug
+- *(webui)* Keep a busy conversation connected after leaving it
+- *(apps)* Keep app chats out of the main conversation list
+- *(app)* Show the chat's trail, title and steering in the companion island
+- *(app)* Press Enter in the control it is for in companion mode
+- *(app)* Make agents look at the shared window before opening their own browser
+
+### 🚜 Refactor
+
+- *(app)* Name the companion mode addon Companion
+
+### 📚 Documentation
+
+- *(agents)* Add feature map for locating feature entry points
+
+### ⚙️ Miscellaneous Tasks
+
+- Remove unused mockups
 ## [0.19.0] - 2026-12-21
 
 ### 🚀 Features
@@ -22,6 +58,10 @@ All notable changes to this project will be documented in this file.
 
 - *(learning)* Expect a silent-read chat to come due and stay unread
 - Make the leader failover and app function tests timing-proof
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.19.0
 ## [0.18.3] - 2026-12-17
 
 ### 🚀 Features
