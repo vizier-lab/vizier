@@ -111,7 +111,7 @@ Agents configured before the feature keep working with no edits, including those
 - **FR-004**: Learning MUST cover both reflections and dreams.
 - **FR-005**: The activity of a run MUST be decided by the conversation it belongs to, so that replies and follow-ups inside a task or trigger run stay on that activity.
 - **FR-006**: Subagents and background work MUST use the model and effort of the run that started them.
-- **FR-007**: Consultations, fresh-context summaries and side questions MUST keep using what they use today, the chat model. Trigger screening and picture reading keep their own model choices.
+- **FR-007**: Consultations and side questions MUST keep using the chat model. A summary made when a context fills up keeps today's behaviour: the run's own model when it happens mid-run, the chat model when a person asks for it. Trigger screening and picture reading keep their own model choices.
 - **FR-008**: Usage, spend, the learning journal and reply details MUST record the model that actually ran.
 
 **Thinking effort**
@@ -123,7 +123,7 @@ Agents configured before the feature keep working with no edits, including those
 
 **Conversation override**
 
-- **FR-013**: People who may choose a model per message MUST also be able to choose effort per conversation, with or without choosing a model. No new permission is introduced, and shares that allow model choice allow effort choice.
+- **FR-013**: People who may choose a model per message MUST also be able to choose effort per conversation, with or without choosing a model. No new permission is introduced, and shares that allow model choice allow effort choice. A model override without an effort choice keeps the agent's chat effort.
 - **FR-014**: The server MUST refuse an effort choice from someone not allowed to make it.
 - **FR-015**: An override MUST apply only to that person's conversation, persist like the model override, and be resettable in one action.
 - **FR-016**: Channel connections (Discord, Telegram, WhatsApp) get no per-message effort choice.
