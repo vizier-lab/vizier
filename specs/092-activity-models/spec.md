@@ -8,7 +8,7 @@
 
 **Input**: User description: "A user should be able to define the model for chat, learning (learning and dreaming combined), schedule and trigger individually, though by default they use the same model as chat. Also introduce thinking effort, so a user can set not only a model but its thinking effort in settings, and override it in the composer."
 
-**Mockup**: [`mockups/models-and-effort.html`](mockups/models-and-effort.html)
+**Mockups**: [agent settings](mockups/models-and-effort.html), [composer model picker](mockups/composer-picker.html)
 
 ## Terms
 
@@ -68,7 +68,7 @@ A person chatting with an agent raises or lowers effort for that conversation fr
 
 1. **Given** a person allowed to choose a model per message, **When** they open the model picker, **Then** it shows the selected model's effort levels with the one in force marked.
 2. **Given** they pick another level, **When** they send messages in that conversation, **Then** those replies use it, and the choice is still there when they return.
-3. **Given** a changed level, **When** they look at the message box, **Then** the level is visible without opening the picker, and one action resets it.
+3. **Given** a changed level, **When** they look at the message box, **Then** the level is visible without opening the picker, and one Reset in the picker returns both model and effort to the agent's.
 4. **Given** a person not allowed to choose a model per message, **When** they use the agent, **Then** no effort choice is offered and a request that carries one is refused.
 5. **Given** an effort override, **When** the agent's scheduled tasks, triggers or learning run, **Then** they are unaffected.
 6. **Given** a phone or companion mode, **When** the person opens the model choice, **Then** the same effort control is available.
@@ -97,7 +97,8 @@ Agents configured before the feature keep working with no edits, including those
 - **Limits typed for the chat model** (context window, longest reply): they apply only where the chat model is used. Another model uses its own limits.
 - **A long chat with a smaller overridden or activity model**: the point where a fresh context starts follows the model doing that run.
 - **Effort changed while a turn is running**: the running turn keeps its effort; the next turn uses the new one.
-- **A provider that rejects effort together with tools**: the run does not fail because of the effort choice; effort is left out and the settings say it is not available there.
+- **A provider that rejects effort together with tools**: the run does not fail because of the effort choice; effort is left out and, once that has been seen, the settings say it is not available on that model.
+- **An imported agent whose activity uses a provider that isn't connected here**: the import goes through and says which activity needs the provider. Only the chat model's provider is required.
 
 ## Requirements *(mandatory)*
 
@@ -110,7 +111,7 @@ Agents configured before the feature keep working with no edits, including those
 - **FR-003**: An activity with no model of its own MUST use the chat effort unless it sets its own. An activity with its own model MUST default to Model default, not to the chat effort.
 - **FR-004**: Learning MUST cover both reflections and dreams.
 - **FR-005**: The activity of a run MUST be decided by the conversation it belongs to, so that replies and follow-ups inside a task or trigger run stay on that activity.
-- **FR-006**: Subagents and background work MUST use the model and effort of the run that started them.
+- **FR-006**: Subagents MUST use the model and effort of the run that started them. Other background work (detached scripts, deliveries, reports) runs no model of its own; the turn that receives its result follows the activity of its conversation (FR-005).
 - **FR-007**: Consultations and side questions MUST keep using the chat model. A summary made when a context fills up keeps today's behaviour: the run's own model when it happens mid-run, the chat model when a person asks for it. Trigger screening and picture reading keep their own model choices.
 - **FR-008**: Usage, spend, the learning journal and reply details MUST record the model that actually ran.
 
@@ -123,7 +124,7 @@ Agents configured before the feature keep working with no edits, including those
 
 **Conversation override**
 
-- **FR-013**: People who may choose a model per message MUST also be able to choose effort per conversation, with or without choosing a model. No new permission is introduced, and shares that allow model choice allow effort choice. A model override without an effort choice keeps the agent's chat effort.
+- **FR-013**: People who may choose a model per message MUST also be able to choose effort per conversation, with or without choosing a model. No new permission is introduced, and shares that allow model choice allow effort choice. A model override without an effort choice keeps the agent's chat effort. Live voice calls take no override today and keep using the agent's chat model and effort.
 - **FR-014**: The server MUST refuse an effort choice from someone not allowed to make it.
 - **FR-015**: An override MUST apply only to that person's conversation, persist like the model override, and be resettable in one action.
 - **FR-016**: Channel connections (Discord, Telegram, WhatsApp) get no per-message effort choice.
@@ -133,7 +134,7 @@ Agents configured before the feature keep working with no edits, including those
 - **FR-017**: Agent settings MUST show each activity with what it currently uses, without needing to open it.
 - **FR-018**: The separate dream model choice in the dreaming settings MUST be replaced by the Learning activity.
 - **FR-019**: An existing dream model MUST become the Learning model automatically, without blocking startup, and older exported agents and older clients that send it MUST still be accepted.
-- **FR-020**: Everything that can read or change an agent's model today (the API, agent export and import, the agent's own management tools, change history) MUST cover the per-activity models and efforts.
+- **FR-020**: Everything that can read or change an agent's model today (the API, agent export and import, the agent's own management tools, change history) MUST cover the per-activity models and efforts. So must what an agent's model gets when it is saved or loaded: capability warnings and the download of a local model.
 - **FR-021**: New agents MUST need only a chat model; other activities follow Chat until set.
 - **FR-022**: User documentation MUST explain the four activities, inheritance, effort levels and that reflections now follow the former dream model.
 

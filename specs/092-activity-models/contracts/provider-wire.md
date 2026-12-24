@@ -18,4 +18,8 @@ Nothing is added when effort is Model default, so requests are byte-for-byte wha
 
 Other Chat Completions providers offer effort values only; their on/off switch is not offered until its field is verified.
 
-A 400 whose body names a field above is retried once without it.
+A model with both a switch and levels offers Off and the levels, not On. Gemini has no switch in the catalogue: its Off comes only from a budget whose `min` is 0.
+
+A 400 whose body names a field above is retried once without it; if that succeeds, the provider and model offer nothing until restart (research R5).
+
+**Budget rows, resumed turns**: `thinking` is left out when the current tool loop holds a tool-calling assistant message without its thinking block (research R6).

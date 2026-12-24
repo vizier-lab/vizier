@@ -10,11 +10,13 @@ Code paths are relative to `crates/vizier-core/src/`.
 
 **Alternatives**: a table by model name (rots); asking each provider's model listing (most don't say).
 
-Sources without the field: the built-in `chatgpt` provider borrows the `openai` entry with the same model id. Local `ollama` reads `thinking.values` from `/api/show` (already called for the context window). `llama-cpp`, custom providers and typed model ids have no options (spec edge case). `dummyplug` offers `low`, `medium`, `high`.
+Sources without the field: the built-in `chatgpt` provider borrows the `openai` entry with the same model id. Local `ollama` reads `thinking.values` from `/api/show` (already called for the context window). `llama-cpp`, custom providers and typed model ids have no options (spec edge case). `dummyplug` offers `low`, `medium`, `high`; a model id ending `-plain` offers none.
 
 ## R2. Effort vocabulary and replacement rule
 
 **Decision**: `off, on, minimal, low, medium, high, xhigh, max`; absent means Model default. `none` in the catalogue is `off`; `default` is dropped. A requested level that is not offered becomes the nearest lower offered level, else the lowest offered. `off` with no way to switch off becomes the lowest level; `on` for a model with levels but no switch becomes Model default; any level on a switch-only model becomes `on`.
+
+**Both a switch and levels** (Claude Haiku 5.5, DeepSeek): the offer is `off` plus the levels, never `on`, since a level already means on. `on` is offered only by a model with a switch and no levels.
 
 **Alternatives**: rejecting unsupported levels at save time (breaks when the catalogue or the model changes later).
 
@@ -32,7 +34,9 @@ Sources without the field: the built-in `chatgpt` provider borrows the `openai` 
 
 ## R5. Providers that refuse effort with tools
 
-**Decision**: (a) `support()` offers nothing where documentation says effort and function tools can't be combined: Azure on Chat Completions with OpenAI reasoning models. (b) As a safety net, a 400 whose body names the effort field is retried once without it and logged.
+**Decision**: (a) `support()` offers nothing where documentation says effort and function tools can't be combined: Azure on Chat Completions with OpenAI reasoning models. (b) As a safety net, a 400 whose body names the effort field is retried once without it and logged. If the retry succeeds, that provider and model are remembered in memory for the life of the process: `support()` then offers nothing for them, so later calls don't fail first and the model list, which the settings read, shows effort as unavailable.
+
+**Limits of (b)**: a restart forgets, and the first call learns again. In a Fleet, the gateway is another process and doesn't learn what a worker saw, so its settings keep offering the level; runs are unaffected. Storing it was rejected: a provider that later accepts effort would stay blocked.
 
 **Rationale**: OpenAI and Azure reject `reasoning_effort` with tools on Chat Completions from GPT-5.4 on; the built-in OpenAI provider uses Responses and is unaffected. Other providers' docs don't say, and every vizier turn sends tools.
 
@@ -43,6 +47,11 @@ Sources without the field: the built-in `chatgpt` provider borrows the `openai` 
 **Decision**: the Chat Completions dialect also keeps `reasoning_details` in the in-memory reasoning part and sends it back.
 
 **Rationale**: OpenRouter requires the blocks back unchanged in tool loops; today only `reasoning_content` is echoed. Anthropic, Bedrock, Gemini and Responses already replay theirs.
+
+**Across turns**: reasoning is never written to history, and that stays so. Two routes care:
+
+- **Anthropic budget mode** (and Bedrock's): with thinking on, an assistant message in the current tool loop must start with its thinking block. A turn resumed from history has none, so the dialect leaves `thinking` out of a request whose current tool loop has a tool-calling assistant message without one. Adaptive models have no such rule.
+- **DeepSeek**: its docs say a request with `tools` must carry the `reasoning_content` of every earlier turn, or it gets a 400. Thinking is on there by default, so this would already affect Vizier's second turn today, without an effort choice. Check it live first, at Model default: if it is refused, send an empty `reasoning_content` on earlier assistant messages that have none, and check that this is accepted. If it isn't, stop and ask: saving reasoning is a storage change outside this feature.
 
 ## R7. Which activity a turn is
 
@@ -58,7 +67,7 @@ Sources without the field: the built-in `chatgpt` provider borrows the `openai` 
 
 ## R9. Settings storage and compatibility
 
-**Decision**: new fields live in the agent's `settings` JSON, so there is no config table change. Old `dream_provider`/`dream_model` are read into the learning setting when it has no model, in one conversion used by stored rows, agent files and API input. Responses keep returning the two old names, mirroring learning. No startup migration.
+**Decision**: new fields live in the agent's `settings` JSON, so there is no config table change. Old `dream_provider`/`dream_model` are read into the learning setting when it has no model, in one conversion used by stored rows, agent files and API input. Responses keep returning the two old names, mirroring learning. A request that carries `activities.learning` has its old names ignored, so a client can send back what it read. No startup migration.
 
 **Downgrade**: an older binary ignores the new fields and dreams with the chat model.
 

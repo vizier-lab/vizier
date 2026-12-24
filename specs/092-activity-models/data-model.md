@@ -18,7 +18,7 @@
 
 **Rules**: `provider` and `model` are given together or not at all; a given pair is validated like the chat model; `effort` is any Effort (support is applied at run time, research R2).
 
-**Legacy input**: `dream_provider` + `dream_model` fill `activities.learning` when it has no model (#82).
+**Legacy input**: `dream_provider` + `dream_model` fill `activities.learning` when it has no model (#82). In a request, they are ignored when `activities.learning` is present.
 
 ## Resolving a run
 
@@ -38,7 +38,7 @@ A model that cannot be built fails the run with a message naming the activity an
 
 ## Model effort support (from the catalogue, not stored per agent)
 
-`reasoning_options[]`: `{type: effort, values[]} | {type: toggle} | {type: budget_tokens, min?, max?}`.
+`reasoning_options[]`: `{type: effort, values[]} | {type: toggle} | {type: budget_tokens, min?, max?}`. With both a switch and levels, the offer is `off` plus the levels (R2). A provider and model that refused effort offer nothing until restart (R5).
 
 ## VizierRequest
 
@@ -50,4 +50,4 @@ New nullable column `run_choice` (JSON `{provider, model, effort?}`): SQLite thr
 
 ## Providers in use
 
-One method, `AgentConfig::providers_in_use()`, replaces the places that list `provider` + `dream_provider` by hand (usage, SSO provider, catalogue refresh, provider id migration).
+One method, `AgentConfig::providers_in_use()`, replaces the places that list `provider` + `dream_provider` by hand (usage, SSO provider, catalogue refresh, provider id migration). `AgentConfig::models_in_use()` gives the distinct provider and model pairs with the activities that use each, for the local model download and the capability warnings.

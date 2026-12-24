@@ -35,7 +35,7 @@ An agent gains a chat effort and optional model/effort settings for learning, sc
 | III. Self-contained | Pass. Levels come from the embedded catalogue seed; works offline. |
 | IV. Portability | Pass. No platform code. |
 | V. Errors and logging | Pass. `VizierError`, `tracing`. |
-| Design before UI | Pass. [Mockup](mockups/models-and-effort.html) reviewed in the brainstorm. |
+| Design before UI | Pass. Mockups approved: [settings](mockups/models-and-effort.html), [composer picker](mockups/composer-picker.html). |
 | Dummyplug e2e | Pass. Quickstart steps 1–9. |
 
 Re-checked after design: unchanged.
@@ -46,20 +46,24 @@ Re-checked after design: unchanged.
 
 **`llm/effort.rs`** (new): `Effort`, `support(provider, entry) -> levels`, `replace(requested, levels)`, and the per-route request value. `ModelOverrides` gains `effort`; `ResolvedModel` carries the value; limits apply only to the chat model. (R2–R5, R11)
 
-**Dialects**: serialize the value; keep `reasoning_details`; retry once without effort on a naming 400. (R6)
+**Dialects**: serialize the value; keep `reasoning_details`; retry once without effort on a naming 400 and remember it until restart; leave budget thinking out of a resumed tool loop. (R5, R6)
 
 **Choosing the model**: one function on `AgentConfig` implements [data-model.md](data-model.md) "Resolving a run". `chat_turn`, `dream_turn`, `reflect` and the dream journal all call it, replacing the three separate choices made today. A run whose choice equals the chat setting reuses the agent's built model. (R7, R10)
 
 **Subagents**: `ToolContext.run_choice` → `subagent.run_choice` → the worker's turns. (R8)
 
-**Settings surfaces**: `AgentConfig`, create/patch/read, `agent_patch` validation, metavizier tool, agent export/import, `providers_in_use()`. (R9)
+**Settings surfaces**: `AgentConfig`, create/patch/read, `agent_patch` validation, metavizier tool, agent export/import, `providers_in_use()`, `models_in_use()` for local downloads and warnings, a note for an unconnected activity provider on import. (R9)
 
 **Requests**: `effort_override` on `VizierRequest`, REST and WebSocket, authorized with the model override. [Contract](contracts/settings-and-requests.md)
 
 **WebUI and design**:
-- `design/`: `EffortControl` (segmented levels, Reset, note; off/on and "not on this model" states) with a story; `ContextButton` shows a level when overridden.
+- `design/`: `EffortControl` (a thin slider with a dot per level, Reset, note; off/on and "no effort" states) with a story; `Picker` gains a rail and can stay open after a choice; `ContextMeter` leads with the percentage; `ContextButton` shows a level when overridden.
 - Settings: effort field under the chat model; three `SettingsFold` rows for the other activities; the dream "With" picker removed; the Learning row says that differing from Chat costs more (R10).
-- Composer: `EffortControl` in the model picker's header; the override is stored with the model override. Companion mode's model list gets the same.
+- Composer: the model picker is redrawn: context on top, search, provider logos at the left, one-line models, `EffortControl` at the foot. "Agent default" becomes a label on the agent's own model, and one Reset returns model and effort to the agent's. The override is stored with the model override. Companion mode's model list gets the same.
+
+**Contracts**: `API_VERSION` minor, `api.lock.json`, gRPC proto and `field-numbers.lock`, `public-api.txt`, refreshed in every story that changes them.
+
+**Test double**: `which-model` is added to the Node server in the `dummyplug` submodule, which is what the end-to-end tests run. That needs a branch and PR there; `landing` is untouched.
 
 **Docs**: `docs/src/configuration/agents.md` and `providers.md`, `docs/architecture/providers.md`, `docs/feature-map.md`, the dummyplug contract, and #82 entries (legacy dream fields, the new column).
 
@@ -69,7 +73,7 @@ Re-checked after design: unchanged.
 specs/092-activity-models/
 ├── plan.md  research.md  data-model.md  quickstart.md
 ├── contracts/   settings-and-requests.md, provider-wire.md
-└── mockups/     models-and-effort.html
+└── mockups/     models-and-effort.html, composer-picker.html
 
 crates/vizier-core/src/
 ├── llm/         effort.rs (new), resolve.rs, types.rs, dialect/*
@@ -79,7 +83,9 @@ crates/vizier-core/src/
 ├── service/     agents.rs, agent_patch.rs, catalogue.rs, dream.rs, usage.rs
 └── storage/     sqlite/subagent.rs, sql/postgres/migrations/0033_*.sql
 crates/vizier-http/src/     topic.rs, api/v1/
-design/src/components/      EffortControl/, ContextRing/
+design/src/components/      EffortControl/, ContextRing/, Picker/
+crates/vizier-schema/proto/, crates/vizier-grpc/   generated contracts
+dummyplug/src/protocol.mjs  which-model (submodule)
 webui/app/                  lib/{agentForm,modelOverride}.ts, screens/{agents,chat,companion}/
 scripts/catalogue_update.py
 ```
@@ -89,7 +95,7 @@ scripts/catalogue_update.py
 ## Delivery order
 
 1. Catalogue field and `llm/effort.rs` with chat effort (story 1).
-2. Activities, resolution, subagents, legacy input (stories 2 and 4).
+2. Activities with the legacy conversion first, then resolution, subagents, surfaces (stories 2 and 4).
 3. Override in requests and composer (story 3).
 
 ## Complexity Tracking
