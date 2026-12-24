@@ -90,6 +90,8 @@ MODEL_FIELDS = (
     "status",
     "canonical_model_id",
     "provider",
+    "reasoning_options",
+    "interleaved",
 )
 
 # The `npm` hints vizier can speak (research R2). Kept in step with
