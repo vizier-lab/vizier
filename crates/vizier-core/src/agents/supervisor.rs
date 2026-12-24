@@ -193,23 +193,16 @@ impl BuiltAgent {
         agent_id: &AgentId,
         config: &AgentConfig,
     ) -> Result<(Arc<VizierAgent>, Option<VizierIndexer>)> {
-        if config.provider == ProviderId::OLLAMA {
-            // The `ollama` built-in's base URL: saved, `OLLAMA_BASE_URL`, or the default.
-            let resolved = crate::llm::resolve::resolve(
-                deps,
-                &ProviderId::OLLAMA,
-                &config.model,
-                &Default::default(),
-            )
-            .await?;
-            crate::utils::ollama::ollama_pull_model(
-                &resolved.base_url,
-                &config.model,
-                &deps.setup,
-                agent_id,
-                crate::setup::DownloadKind::Model,
-            )
-            .await?;
+        for (provider, model, _) in config.models_in_use() {
+            if provider != ProviderId::OLLAMA {
+                continue;
+            }
+            match pull_model(deps, agent_id, &model).await {
+                Ok(()) => {}
+                Err(e) if config.is_chat_model(&provider, &model) => return Err(e),
+                // Only the runs that use this model fail; the agent still chats.
+                Err(e) => tracing::warn!(agent_id, model, "could not get a model: {e}"),
+            }
         }
 
         let indexer = build_indexer(deps, agent_id, config).await?;
@@ -217,6 +210,20 @@ impl BuiltAgent {
             Arc::new(VizierAgent::new(agent_id.clone(), deps, config, indexer.clone()).await?);
         Ok((agent, indexer))
     }
+}
+
+async fn pull_model(deps: &VizierDependencies, agent_id: &AgentId, model: &str) -> Result<()> {
+    // The `ollama` built-in's base URL: saved, `OLLAMA_BASE_URL`, or the default.
+    let resolved =
+        crate::llm::resolve::resolve(deps, &ProviderId::OLLAMA, model, &Default::default()).await?;
+    crate::utils::ollama::ollama_pull_model(
+        &resolved.base_url,
+        model,
+        &deps.setup,
+        agent_id,
+        crate::setup::DownloadKind::Model,
+    )
+    .await
 }
 
 async fn build_indexer(
@@ -392,6 +399,7 @@ impl Supervisor {
                         context_window: info.context_window,
                         max_output: info.max_output,
                         context_source: info.context_source,
+                        effort: built.agent.chat_effort(),
                     });
                     let warnings = built.agent.health_warnings();
                     set_status(&self.deps, &self.agent_id, &self.status, |s| {
@@ -743,6 +751,7 @@ mod tests {
                 context_window: None,
                 max_output: None,
                 context_source: crate::llm::ContextSource::Catalogue,
+                effort: None,
             });
         });
 
@@ -787,6 +796,7 @@ mod tests {
                 context_window: None,
                 max_output: None,
                 context_source: crate::llm::ContextSource::Catalogue,
+                effort: None,
             });
         });
         failures.record(

@@ -5,7 +5,7 @@ use chrono::{DateTime, Local};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::schema::{AgentId, VizierChannelId, VizierSession};
+use crate::schema::{AgentId, RunChoice, VizierChannelId, VizierSession};
 
 /// The handle the main agent receives, e.g. `s_k3x9a1b2`.
 pub type SubagentId = String;
@@ -205,6 +205,10 @@ pub struct Subagent {
     /// How many follow-ups a consultation was sent after an answer.
     #[serde(default)]
     pub follow_ups: u32,
+    /// What the hiring turn ran on, which a temporary worker runs on too. `None` for a
+    /// consultation, whose agent uses its own setting, and for rows from before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_choice: Option<RunChoice>,
 }
 
 impl Subagent {
@@ -461,6 +465,7 @@ pub(crate) mod tests_support {
             consultee_id: None,
             principal_user_id: None,
             follow_ups: 0,
+            run_choice: None,
         }
     }
 }

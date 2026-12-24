@@ -138,8 +138,8 @@ pub async fn status(s: &Services, who: &Principal, agent_id: &str) -> Result<Dre
         unreviewed: unreviewed.map_err(internal)?,
         last_dream,
         next_dream,
-        dream_provider: config.dream_provider.map(|p| p.to_string()),
-        dream_model: config.dream_model,
+        dream_provider: config.activities.learning.provider.map(|p| p.to_string()),
+        dream_model: config.activities.learning.model,
     })
 }
 

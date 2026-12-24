@@ -78,6 +78,7 @@ impl Dialect for OpenAiResponses {
         } else if let Some(max) = req.max_tokens.or(m.max_tokens) {
             body["max_output_tokens"] = json!(max);
         }
+        m.reasoning.apply(&mut body);
         body
     }
 

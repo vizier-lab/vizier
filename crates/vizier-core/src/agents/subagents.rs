@@ -365,6 +365,7 @@ impl Subagents {
                 principal_user_id: consultee_id
                     .as_ref()
                     .and(on_behalf.as_ref().map(|who| who.user_id.clone())),
+                run_choice: ctx.run_choice.clone().filter(|_| consultee_id.is_none()),
                 consultee_id,
                 follow_ups: 0,
             }})

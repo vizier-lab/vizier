@@ -63,6 +63,14 @@ pub enum SessionHistoryContent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         state: Option<serde_json::Value>,
     },
+    /// What the model was thinking before the narration, tool calls or reply that follow, in the
+    /// form its provider gives out. Only the chat's own page shows it: it is never searched,
+    /// shared or posted to a channel, and only the model that wrote it may be sent it back.
+    Reasoning {
+        text: String,
+        provider: String,
+        model: String,
+    },
     /// Memory passages the agent was given or went looking for during a turn.
     /// No longer written: kept so rows saved before can
     /// still be read (#82). Never part of the model's input.
@@ -112,6 +120,13 @@ pub enum SessionHistoryContent {
         label: Option<String>,
         state: crate::questions::model::AskState,
     },
+}
+
+/// One provider's model, as history names the writer of a thought.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelRef {
+    pub provider: String,
+    pub model: String,
 }
 
 /// Who wrote a history entry's searchable text.
@@ -305,8 +320,10 @@ impl ClientCallOutcome {
 ///   ToolCall entry per call
 /// - `Message::Assistant` with text only → Response entry (final)
 /// - System and user messages → skipped (the caller records the request itself)
-/// - Reasoning is never persisted.
-pub fn messages_to_history_entries(messages: &[Message]) -> Vec<SessionHistoryContent> {
+/// - Readable reasoning → a Reasoning entry ahead of the rest of its message, with `by`, the
+///   model that wrote it. What only the provider can read (signatures, encrypted items) stays
+///   in memory for the turn.
+pub fn messages_to_history_entries(messages: &[Message], by: &ModelRef) -> Vec<SessionHistoryContent> {
     let mut entries = Vec::new();
 
     for msg in messages {
@@ -325,6 +342,7 @@ pub fn messages_to_history_entries(messages: &[Message]) -> Vec<SessionHistoryCo
                 // it can only merge text it has already seen.
                 let mut text_parts = Vec::new();
                 let mut calls = Vec::new();
+                let mut thoughts = Vec::new();
 
                 for item in content {
                     match item {
@@ -339,8 +357,20 @@ pub fn messages_to_history_entries(messages: &[Message]) -> Vec<SessionHistoryCo
                             name: name.clone(),
                             arguments: arguments.clone(),
                         }),
-                        AssistantPart::Reasoning { .. } => {}
+                        AssistantPart::Reasoning { text, .. } => {
+                            if !text.trim().is_empty() {
+                                thoughts.push(text.as_str());
+                            }
+                        }
                     }
+                }
+
+                if !thoughts.is_empty() {
+                    entries.push(SessionHistoryContent::Reasoning {
+                        text: thoughts.join("\n\n"),
+                        provider: by.provider.clone(),
+                        model: by.model.clone(),
+                    });
                 }
 
                 let has_tool_calls = !calls.is_empty();
@@ -378,9 +408,20 @@ pub fn messages_to_history_entries(messages: &[Message]) -> Vec<SessionHistoryCo
 
 /// Convert SessionHistory entries back to model messages. Consecutive ToolCall entries (with
 /// the narration before them) become one assistant message; each ToolResult is its own
-/// `Message::ToolResult`, and dialects group them as their wire format needs.
+/// `Message::ToolResult`, and dialects group them as their wire format needs. Reasoning is left
+/// out: see [`history_entries_for_model`].
 pub fn history_entries_to_messages(entries: &[SessionHistory]) -> Vec<Message> {
+    history_entries_for_model(entries, None)
+}
+
+/// [`history_entries_to_messages`] with the reasoning `reads_back` wrote itself. `None` for a
+/// model that takes none back, which is most of them: a provider may refuse another model's.
+pub fn history_entries_for_model(
+    entries: &[SessionHistory],
+    reads_back: Option<&ModelRef>,
+) -> Vec<Message> {
     let mut messages = Vec::new();
+    let mut thought: Option<AssistantPart> = None;
     let mut pending_text: Option<String> = None;
     let mut pending_tool_calls: Vec<AssistantPart> = Vec::new();
     // Calls with no result yet, and what was read while they ran. A Workspace message another
@@ -404,7 +445,9 @@ pub fn history_entries_to_messages(entries: &[SessionHistory]) -> Vec<Message> {
                 }
             }
             SessionHistoryContent::Request(req) => {
-                flush_pending_tool_calls(&mut pending_text, &mut pending_tool_calls, &mut messages);
+                flush_pending_tool_calls(&mut thought, &mut pending_text, &mut pending_tool_calls, &mut messages);
+                // A turn stopped right after its thought left it with nothing to open.
+                thought = None;
 
                 if let Ok(text) = req.to_prompt()
                     && !text.is_empty()
@@ -419,7 +462,7 @@ pub fn history_entries_to_messages(entries: &[SessionHistory]) -> Vec<Message> {
                 }
             }
             SessionHistoryContent::Response(res) => {
-                flush_pending_tool_calls(&mut pending_text, &mut pending_tool_calls, &mut messages);
+                flush_pending_tool_calls(&mut thought, &mut pending_text, &mut pending_tool_calls, &mut messages);
                 // A turn that ended leaves nothing to wait for.
                 open_calls.clear();
                 messages.append(&mut held);
@@ -427,7 +470,10 @@ pub fn history_entries_to_messages(entries: &[SessionHistory]) -> Vec<Message> {
                 match &res.content {
                     VizierResponseContent::Message { content, .. } => {
                         if !content.is_empty() {
-                            messages.push(Message::assistant_text(content.clone()));
+                            let text = AssistantPart::Text(content.clone());
+                            messages.push(Message::Assistant(
+                                thought.take().into_iter().chain([text]).collect(),
+                            ));
                         }
                     }
                     VizierResponseContent::Error { kind, message } => {
@@ -446,7 +492,7 @@ pub fn history_entries_to_messages(entries: &[SessionHistory]) -> Vec<Message> {
                 // reconstruct that: pushing it on its own would emit either two consecutive
                 // assistant messages or a message between a tool call and its result, both
                 // of which providers reject.
-                flush_pending_tool_calls(&mut pending_text, &mut pending_tool_calls, &mut messages);
+                flush_pending_tool_calls(&mut thought, &mut pending_text, &mut pending_tool_calls, &mut messages);
 
                 // Saved before blank narration was dropped: it says nothing to the model either.
                 if !text.trim().is_empty() {
@@ -467,7 +513,7 @@ pub fn history_entries_to_messages(entries: &[SessionHistory]) -> Vec<Message> {
                 });
             }
             SessionHistoryContent::ToolResult { call_id, content } => {
-                flush_pending_tool_calls(&mut pending_text, &mut pending_tool_calls, &mut messages);
+                flush_pending_tool_calls(&mut thought, &mut pending_text, &mut pending_tool_calls, &mut messages);
                 // The uid is what a pruning placeholder names.
                 messages.push(Message::ToolResult {
                     call_id: call_id.clone(),
@@ -478,6 +524,18 @@ pub fn history_entries_to_messages(entries: &[SessionHistory]) -> Vec<Message> {
                 if open_calls.is_empty() {
                     messages.append(&mut held);
                 }
+            }
+            SessionHistoryContent::Reasoning { text, provider, model } => {
+                flush_pending_tool_calls(
+                    &mut thought,
+                    &mut pending_text,
+                    &mut pending_tool_calls,
+                    &mut messages,
+                );
+                // Held for the message it opens, as narration is.
+                thought = reads_back
+                    .filter(|m| m.provider == *provider && m.model == *model)
+                    .map(|_| AssistantPart::Reasoning { text: text.clone(), provider_data: None });
             }
             SessionHistoryContent::Checkpoint(_) => {
                 // Skip checkpoint entries - they are metadata, not conversation messages
@@ -510,7 +568,7 @@ pub fn history_entries_to_messages(entries: &[SessionHistory]) -> Vec<Message> {
         }
     }
 
-    flush_pending_tool_calls(&mut pending_text, &mut pending_tool_calls, &mut messages);
+    flush_pending_tool_calls(&mut thought, &mut pending_text, &mut pending_tool_calls, &mut messages);
     messages.append(&mut held);
 
     repair_tool_pairing(messages)
@@ -646,21 +704,22 @@ fn repair_tool_pairing(messages: Vec<Message>) -> Vec<Message> {
 /// Narration leads, tool calls follow, which is the shape the model sent. Narration with no
 /// tool calls after it — a turn that ended there — still becomes a message of its own, so
 /// nothing recorded is silently dropped.
+///
+/// `thought` opens the message, and waits when there is no message yet: it may belong to the
+/// narration or the reply about to be read.
 fn flush_pending_tool_calls(
+    thought: &mut Option<AssistantPart>,
     text: &mut Option<String>,
     calls: &mut Vec<AssistantPart>,
     messages: &mut Vec<Message>,
 ) {
-    let text = text.take();
-    if calls.is_empty() {
-        if let Some(text) = text {
-            messages.push(Message::assistant_text(text));
-        }
+    if calls.is_empty() && text.is_none() {
         return;
     }
 
-    let mut content: Vec<AssistantPart> = Vec::with_capacity(calls.len() + 1);
-    content.extend(text.map(AssistantPart::Text));
+    let mut content: Vec<AssistantPart> = Vec::with_capacity(calls.len() + 2);
+    content.extend(thought.take());
+    content.extend(text.take().map(AssistantPart::Text));
     content.append(calls);
     messages.push(Message::Assistant(content));
 }
@@ -1017,6 +1076,7 @@ mod tests {
                 SessionHistoryContent::Request(_) => "Request",
                 SessionHistoryContent::Response(_) => "Response",
                 SessionHistoryContent::AssistantMessage(_) => "AssistantMessage",
+                SessionHistoryContent::Reasoning { .. } => "Reasoning",
                 SessionHistoryContent::ToolCall { .. } => "ToolCall",
                 SessionHistoryContent::ToolResult { .. } => "ToolResult",
                 SessionHistoryContent::Checkpoint(_) => "Checkpoint",
@@ -1034,7 +1094,7 @@ mod tests {
     /// time the tool calls arrive, so the write order is a hard precondition of H14.
     #[test]
     fn narration_is_recorded_before_the_tool_calls_it_accompanies() {
-        let entries = messages_to_history_entries(&[narrated_turn()]);
+        let entries = messages_to_history_entries(&[narrated_turn()], &writer());
         assert_eq!(kinds(&entries), vec!["AssistantMessage", "ToolCall"]);
     }
 
@@ -1051,10 +1111,10 @@ mod tests {
             ]),
             tool_result("a", "one"),
             tool_result("b", "two"),
-        ]);
+        ], &writer());
         assert_eq!(
             kinds(&entries),
-            vec!["ToolCall", "ToolCall", "ToolResult", "ToolResult"]
+            vec!["Reasoning", "ToolCall", "ToolCall", "ToolResult", "ToolResult"]
         );
     }
 
@@ -1480,6 +1540,114 @@ mod tests {
             })
             .collect();
         assert_eq!(kinds, ["call", "result", "delivery", "call", "result", "reply"]);
+    }
+
+    fn writer() -> ModelRef {
+        ModelRef { provider: "deepseek".into(), model: "thinker".into() }
+    }
+
+    fn thought_part(text: &str) -> AssistantPart {
+        AssistantPart::Reasoning { text: text.into(), provider_data: None }
+    }
+
+    #[test]
+    fn a_messages_readable_reasoning_is_one_entry_ahead_of_the_rest() {
+        let entries = messages_to_history_entries(
+            &[Message::Assistant(vec![
+                thought_part("first"),
+                // Redacted: nothing a person could read.
+                thought_part(" "),
+                AssistantPart::Text("on it".into()),
+                call_part("a"),
+                thought_part("second"),
+            ])],
+            &writer(),
+        );
+        assert_eq!(kinds(&entries), ["Reasoning", "AssistantMessage", "ToolCall"]);
+        let SessionHistoryContent::Reasoning { text, provider, model } = &entries[0] else {
+            panic!("reasoning first")
+        };
+        assert_eq!((text.as_str(), provider.as_str(), model.as_str()), ("first\n\nsecond", "deepseek", "thinker"));
+        assert!(entries[0].searchable_text().is_none());
+
+        let blank = messages_to_history_entries(&[Message::Assistant(vec![thought_part("\n")])], &writer());
+        assert!(blank.is_empty());
+    }
+
+    #[test]
+    fn only_the_model_that_wrote_a_thought_is_sent_it_back() {
+        let thought = |text: &str| {
+            entry(SessionHistoryContent::Reasoning {
+                text: text.into(),
+                provider: "deepseek".into(),
+                model: "thinker".into(),
+            })
+        };
+        let reply = || {
+            entry(SessionHistoryContent::Response(VizierResponse {
+                timestamp: crate::time::now(),
+                content: VizierResponseContent::Message { content: "done".into(), stats: None },
+                attachments: vec![],
+                ..Default::default()
+            }))
+        };
+        let with = [thought("why"), call_entry("a"), result_entry("a", "one"), thought("so"), reply()];
+        let without = [call_entry("a"), result_entry("a", "one"), reply()];
+
+        let back = history_entries_for_model(&with, Some(&writer()));
+        assert_eq!(back.len(), 3);
+        assert_eq!(back[0], Message::Assistant(vec![thought_part("why"), bare_call("a")]));
+        assert_eq!(
+            back[2],
+            Message::Assistant(vec![thought_part("so"), AssistantPart::Text("done".into())])
+        );
+
+        let other = ModelRef { model: "other".into(), ..writer() };
+        for reader in [None, Some(&other)] {
+            assert_eq!(
+                format!("{:?}", history_entries_for_model(&with, reader).iter().map(shapeless).collect::<Vec<_>>()),
+                format!("{:?}", history_entries_to_messages(&without).iter().map(shapeless).collect::<Vec<_>>()),
+            );
+        }
+    }
+
+    /// A message without the ids a test's entries are given at random.
+    fn shapeless(message: &Message) -> Message {
+        match message {
+            Message::ToolResult { call_id, content, .. } => {
+                Message::ToolResult { call_id: call_id.clone(), content: content.clone(), record: None }
+            }
+            other => other.clone(),
+        }
+    }
+
+    /// A turn stopped right after its reasoning leaves a thought nothing follows.
+    #[test]
+    fn a_thought_nothing_followed_is_not_given_to_the_next_message() {
+        let entries = [
+            entry(SessionHistoryContent::Reasoning {
+                text: "cut off".into(),
+                provider: "deepseek".into(),
+                model: "thinker".into(),
+            }),
+            entry(SessionHistoryContent::Request(VizierRequest {
+                user: "me".into(),
+                content: VizierRequestContent::Chat("again".into()),
+                ..Default::default()
+            })),
+            call_entry("a"),
+        ];
+        let messages = history_entries_for_model(&entries, Some(&writer()));
+        assert_eq!(messages[1], Message::Assistant(vec![bare_call("a")]));
+    }
+
+    fn bare_call(id: &str) -> AssistantPart {
+        AssistantPart::ToolCall {
+            id: id.into(),
+            name: "memory_search".into(),
+            arguments: json!({}),
+            provider_data: None,
+        }
     }
 
     #[test]

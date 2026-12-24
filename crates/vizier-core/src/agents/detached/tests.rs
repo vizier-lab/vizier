@@ -60,6 +60,7 @@ fn ctx(session: VizierSession, depth: u8) -> ToolContext {
         subagent_depth: 0,
         consultation_chain: vec![],
         deadline: None,
+        run_choice: None,
         dream_sources: vec![],
         secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
         detached: false,

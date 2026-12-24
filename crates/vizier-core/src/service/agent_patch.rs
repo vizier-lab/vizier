@@ -7,7 +7,7 @@ use std::str::FromStr;
 
 use duration_string::DurationString;
 use schemars::JsonSchema;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
@@ -21,20 +21,15 @@ use crate::{
     auth::Principal,
     config::provider::ProviderId,
     dependencies::VizierDependencies,
+    llm::Effort,
     schema::{
         AgentConfig, ModelOverride,
-        agent::{ImageGenToolSettings, ReadImageToolSettings, SttToolSettings, TtsToolSettings},
+        agent::{
+            Activities, ActivitiesPatch, AgentActivity, ImageGenToolSettings, ReadImageToolSettings,
+            SttToolSettings, TtsToolSettings, given,
+        },
     },
 };
-
-/// A field that was sent, `null` included, as opposed to one left out.
-fn given<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Deserialize<'de>,
-{
-    Option::<T>::deserialize(deserializer).map(Some)
-}
 
 /// The settings to change. What is left out stays as it is.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
@@ -55,6 +50,12 @@ pub struct AgentPatch {
     /// One of the provider's model ids.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// How hard the chat model thinks. `null` for the model's own default.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "given")]
+    pub effort: Option<Option<Effort>>,
+    /// The models and effort of its other work: learning, scheduled tasks and triggers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub activities: Option<ActivitiesPatch>,
     /// How many steps it may take in one turn.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thinking_depth: Option<usize>,
@@ -82,10 +83,10 @@ pub struct AgentPatch {
     /// When it dreams, as a cron expression. `null` clears it.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "given")]
     pub dream_schedule: Option<Option<String>>,
-    /// The provider of the model it dreams with; `null`, with `dream_model`, for its own model.
+    /// The old name of `activities.learning.provider`; ignored when that is given.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "given")]
     pub dream_provider: Option<Option<ProviderId>>,
-    /// The model it dreams with; `null`, with `dream_provider`, for its own model.
+    /// The old name of `activities.learning.model`; ignored when that is given.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "given")]
     pub dream_model: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -147,7 +148,7 @@ pub fn positive(field: &str, value: u64) -> Result<(), String> {
 }
 
 /// The dream settings as a whole.
-pub fn dreams(enabled: bool, schedule: Option<&str>, has_provider: bool, has_model: bool) -> Result<(), String> {
+pub fn dreams(enabled: bool, schedule: Option<&str>) -> Result<(), String> {
     match schedule.map(str::trim).filter(|schedule| !schedule.is_empty()) {
         Some(schedule) => {
             croner::Cron::from_str(schedule)
@@ -156,8 +157,18 @@ pub fn dreams(enabled: bool, schedule: Option<&str>, has_provider: bool, has_mod
         None if enabled => return Err("dream_schedule is needed when dream_enabled is on".into()),
         None => {}
     }
-    if has_provider != has_model {
-        return Err("give both dream_provider and dream_model, or neither".into());
+    Ok(())
+}
+
+/// Each kind of work names a whole model of its own, or none.
+pub fn whole_models(activities: &Activities) -> Result<(), String> {
+    for activity in AgentActivity::ALL {
+        if activities.get(activity).is_some_and(|setting| setting.is_half_a_model()) {
+            return Err(format!(
+                "give both a provider and a model for {}, or neither",
+                activity.label()
+            ));
+        }
     }
     Ok(())
 }
@@ -182,6 +193,8 @@ impl AgentPatch {
             system_prompt: Some(config.system_prompt.clone()),
             provider: Some(config.provider.clone()),
             model: Some(config.model.clone()),
+            effort: Some(config.effort),
+            activities: Some(ActivitiesPatch::of(&config.activities)),
             thinking_depth: Some(config.thinking_depth),
             checkpoint_threshold: Some(config.checkpoint_threshold),
             max_tokens: Some(config.max_tokens),
@@ -191,8 +204,8 @@ impl AgentPatch {
             reflection_enabled: Some(config.reflects()),
             dream_enabled: Some(config.dream_enabled),
             dream_schedule: Some(config.dream_schedule.clone()),
-            dream_provider: Some(config.dream_provider.clone()),
-            dream_model: Some(config.dream_model.clone()),
+            dream_provider: Some(config.activities.learning.provider.clone()),
+            dream_model: Some(config.activities.learning.model.clone()),
             tools: Some(AgentToolsPatch {
                 fetch: Some(tools.fetch.enabled),
                 http_client: Some(tools.http_client.enabled),
@@ -246,6 +259,12 @@ impl AgentPatch {
         put(&mut config.system_prompt, self.system_prompt);
         put(&mut config.provider, self.provider);
         put(&mut config.model, self.model);
+        put(&mut config.effort, self.effort);
+        self.activities.unwrap_or_default().apply(
+            self.dream_provider,
+            self.dream_model,
+            &mut config.activities,
+        );
         put(&mut config.thinking_depth, self.thinking_depth);
         put(&mut config.checkpoint_threshold, self.checkpoint_threshold);
         put(&mut config.max_tokens, self.max_tokens);
@@ -262,8 +281,6 @@ impl AgentPatch {
         }
         put(&mut config.dream_enabled, self.dream_enabled);
         put(&mut config.dream_schedule, self.dream_schedule);
-        put(&mut config.dream_provider, self.dream_provider);
-        put(&mut config.dream_model, self.dream_model);
         if let Some(given) = self.tools {
             let tools = &mut config.tools;
             if let Some(timeout) = given.timeout {
@@ -295,6 +312,9 @@ fn changed(before: &AgentConfig, after: &AgentConfig) -> Vec<String> {
             }
             match key.as_str() {
                 "tools" => differing(&before["tools"], value, "tools.", out),
+                "activities" => differing(&before["activities"], value, "activities.", out),
+                // The learning model again, under its old names.
+                "dream_provider" | "dream_model" => {}
                 _ => out.push(format!("{prefix}{key}")),
             }
         }
@@ -338,19 +358,22 @@ pub async fn patch(
     if touched(&["provider", "model"]) {
         chat_model(s.deps(), &config.provider, &config.model).await?;
     }
-    if touched(&["dream_enabled", "dream_schedule", "dream_provider", "dream_model"]) {
-        dreams(
-            config.dream_enabled,
-            config.dream_schedule.as_deref(),
-            config.dream_provider.is_some(),
-            config.dream_model.is_some(),
-        )
-        .map_err(ServiceError::invalid)?;
+    if touched(&["dream_enabled", "dream_schedule"]) {
+        dreams(config.dream_enabled, config.dream_schedule.as_deref())
+            .map_err(ServiceError::invalid)?;
     }
-    if touched(&["dream_provider", "dream_model"])
-        && let (Some(provider), Some(model)) = (&config.dream_provider, &config.dream_model)
-    {
-        chat_model(s.deps(), provider, model).await?;
+    whole_models(&config.activities).map_err(ServiceError::invalid)?;
+    for activity in AgentActivity::ALL {
+        let model = |config: &AgentConfig| {
+            config
+                .activities
+                .get(activity)
+                .and_then(|setting| setting.model())
+                .map(|(provider, model)| (provider.clone(), model.to_string()))
+        };
+        if let Some((provider, name)) = model(&config).filter(|_| model(&config) != model(&existing)) {
+            chat_model(s.deps(), &provider, &name).await?;
+        }
     }
 
     let saved = save(s, agent_id, &existing, config.clone()).await?;
@@ -420,8 +443,11 @@ mod tests {
             (json!({ "reflection_enabled": true }), "reflection_enabled"),
             (json!({ "dream_enabled": true }), "dream_enabled"),
             (json!({ "dream_schedule": "0 3 * * *" }), "dream_schedule"),
-            (json!({ "dream_provider": "openai" }), "dream_provider"),
-            (json!({ "dream_model": "other" }), "dream_model"),
+            (json!({ "effort": "low" }), "effort"),
+            (json!({ "activities": { "learning": { "effort": "low" } } }), "activities.learning"),
+            (json!({ "activities": { "scheduled": { "provider": "openai", "model": "x" } } }), "activities.scheduled"),
+            (json!({ "activities": { "triggers": { "effort": "off" } } }), "activities.triggers"),
+            (json!({ "dream_provider": "openai", "dream_model": "other" }), "activities.learning"),
             (json!({ "tools": { "fetch": true } }), "tools.fetch"),
             (json!({ "tools": { "http_client": true } }), "tools.http_client"),
             (json!({ "tools": { "timeout": "9s" } }), "tools.timeout"),
@@ -443,7 +469,7 @@ mod tests {
             };
             let (top, tool) = name.split_once('.').map_or((name, None), |(top, rest)| (top, Some(rest)));
             assert_eq!(differing(&before, &after), [top], "{change}");
-            if let Some(tool) = tool {
+            if let Some(tool) = tool.filter(|_| top == "tools") {
                 let tool = tool.trim_end_matches("_settings");
                 assert_eq!(differing(&before["tools"], &after["tools"]), [tool], "{change}");
             }
@@ -482,11 +508,34 @@ mod tests {
     }
 
     #[test]
-    fn dreams_need_a_readable_schedule_and_a_whole_model() {
-        assert!(dreams(false, None, false, false).is_ok());
-        assert!(dreams(true, Some("0 3 * * *"), true, true).is_ok());
-        assert!(dreams(true, None, false, false).unwrap_err().contains("dream_schedule"));
-        assert!(dreams(false, Some("at night"), false, false).unwrap_err().contains("at night"));
-        assert!(dreams(false, None, true, false).unwrap_err().contains("dream_model"));
+    fn dreams_need_a_readable_schedule() {
+        assert!(dreams(false, None).is_ok());
+        assert!(dreams(true, Some("0 3 * * *")).is_ok());
+        assert!(dreams(true, None).unwrap_err().contains("dream_schedule"));
+        assert!(dreams(false, Some("at night")).unwrap_err().contains("at night"));
+    }
+
+    #[test]
+    fn an_activity_needs_a_whole_model_or_none() {
+        let mut config = stored();
+        let half: AgentPatch =
+            serde_json::from_value(json!({ "activities": { "triggers": { "model": "x" } } })).unwrap();
+        half.apply(&mut config).unwrap();
+        assert!(whole_models(&config.activities).unwrap_err().contains("triggers"));
+        assert!(whole_models(&stored().activities).is_ok());
+    }
+
+    #[test]
+    fn an_agent_read_and_sent_back_with_one_change_keeps_that_change() {
+        let mut config = stored();
+        config.activities.learning.provider = Some("openai".parse().unwrap());
+        config.activities.learning.model = Some("old".into());
+        let mut sent = serde_json::to_value(AgentPatch::of(&config)).unwrap();
+        assert_eq!(sent["dream_model"], "old");
+        sent["activities"]["learning"]["model"] = json!("new");
+
+        serde_json::from_value::<AgentPatch>(sent).unwrap().apply(&mut config).unwrap();
+
+        assert_eq!(config.activities.learning.model.as_deref(), Some("new"));
     }
 }

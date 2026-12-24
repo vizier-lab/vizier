@@ -11,7 +11,7 @@ use crate::{
     config::provider::ProviderId,
     dependencies::VizierDependencies,
     llm::types::{AssistantPart, CompletionRequest, Message, ToolChoice},
-    schema::{NotificationTone, TriageConfig, Trigger, TriggerEvent, trigger::MAX_EVENTS_PER_RUN},
+    schema::{NotificationTone, RunChoice, TriageConfig, Trigger, TriggerEvent, trigger::MAX_EVENTS_PER_RUN},
     storage::{
         agent::AgentStorage,
         trigger::{TriggerStorage, Verdict},
@@ -176,7 +176,12 @@ async fn triage_model(
         .await?
         .ok_or_else(|| anyhow::anyhow!("the agent no longer exists"))?;
     let provider = ProviderId::parse(provider).map_err(|e| anyhow::anyhow!("{e}"))?;
-    VizierModel::new_with_override(&trigger.agent_id, deps, &agent, Some((provider, model.to_string())))
+    VizierModel::for_choice(
+        &trigger.agent_id,
+        deps,
+        &agent,
+        RunChoice { provider, model: model.to_string(), effort: None },
+    )
         .await
         .map_err(|e| anyhow::anyhow!("the triage model is not available: {e}"))
 }

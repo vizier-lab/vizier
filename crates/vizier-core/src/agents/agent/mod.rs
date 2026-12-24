@@ -46,11 +46,11 @@ use crate::{
     integrations::{IntegrationTools, agent_status, kind::AgentToolContext},
     llm::types::{AssistantPart, CompletionRequest, Message, Part, ToolChoice, ToolDefinition},
     schema::{
-        AgentConfig, AgentId, ErrorKind, IntegrationStatus, MemoryPassageResult, SessionHistory,
+        AgentActivity, AgentConfig, AgentId, ErrorKind, IntegrationStatus, MemoryPassageResult, SessionHistory,
         SessionHistoryContent, Skill, VizierAttachment, VizierAttachmentContent, VizierRequest,
         VizierRequestContent, VizierResponse, VizierResponseContent, VizierResponseStats,
-        PruneStats, VizierSession, history_entries_to_messages, message_for_model,
-        messages_for_model, prune_for_model, seal_tool_calls,
+        PruneStats, VizierSession, message_for_model,
+        messages_for_model, prune_for_model, seal_tool_calls, RunChoice, VizierChannelId,
     },
     skill::invocation::Invoked,
     storage::{
@@ -101,6 +101,16 @@ pub struct VizierAgent {
     stt: Option<Arc<VizierStt>>,
     tts: Option<Arc<VizierTts>>,
     image_gen: Option<Arc<VizierImageGen>>,
+}
+
+/// Why a run can't start: which of the agent's models, and whose setting names it.
+fn unavailable_model(activity: AgentActivity, choice: &RunChoice, error: &anyhow::Error) -> anyhow::Error {
+    anyhow::anyhow!(
+        "The model for {}, {} from {}, is unavailable: {error}",
+        activity.label(),
+        choice.model,
+        choice.provider
+    )
 }
 
 impl VizierAgent {
@@ -227,7 +237,8 @@ impl VizierAgent {
     /// so `run_btw` can be driven without a network or the dummyplug protocol.
     #[cfg(test)]
     pub(crate) fn swap_model_for_test(&mut self, model: VizierModel) {
-        self.model = model;
+        // It stands in for the agent's own model, so a turn must take it for that.
+        self.model = model.chosen_as(self.config.choice_for(AgentActivity::Chat));
     }
 
     /// What the agent may use now, as tools, reusing what `previous` already built for
@@ -364,6 +375,7 @@ impl VizierAgent {
             questions: crate::questions::QuestionsHandle::new(self.deps.questions.clone()),
             interactive: false,
             asker: Default::default(),
+            run_choice: None,
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             // Marks the check, and drops every turn-ending tool: a check has no turn to end.
@@ -420,6 +432,11 @@ impl VizierAgent {
                 ))
             })
             .collect()
+    }
+
+    /// The thinking effort chosen for chats, before it is fitted to the model.
+    pub fn chat_effort(&self) -> Option<crate::llm::Effort> {
+        self.model.choice().effort
     }
 
     /// What this agent's model resolved to.
@@ -709,6 +726,57 @@ impl VizierAgent {
         span
     }
 
+    /// The model `activity` runs on.
+    async fn model_for(&self, activity: AgentActivity) -> Result<VizierModel> {
+        let choice = self.config.choice_for(activity);
+        self.model_of(&choice).await.map_err(|error| unavailable_model(activity, &choice, &error))
+    }
+
+    /// The agent's own model when `choice` is it, else one built for the turn.
+    async fn model_of(&self, choice: &RunChoice) -> Result<VizierModel> {
+        if choice == self.model.choice() {
+            return Ok(self.model.clone());
+        }
+        VizierModel::for_choice(&self.agent_id, &self.deps, &self.config, choice.clone()).await
+    }
+
+    /// The model a turn runs on: what its message chose, else what the hiring turn ran on for a
+    /// temporary worker, else the setting of the conversation's activity.
+    async fn turn_model(&self, req: &VizierRequest, session: &VizierSession) -> Result<VizierModel> {
+        let activity = AgentActivity::of(&session.1);
+        let mut choice = match self.hired_with(session).await {
+            Some(choice) => choice,
+            None => self.config.choice_for(activity),
+        };
+        if req.effort_override.is_some() {
+            choice.effort = req.effort_override;
+        }
+        let Some(chosen) = &req.model_override else {
+            return self
+                .model_of(&choice)
+                .await
+                .map_err(|error| unavailable_model(activity, &choice, &error));
+        };
+        async {
+            let (provider, model) =
+                crate::service::catalogue::validate_chat_model_override(&self.deps, chosen)
+                    .await
+                    .map_err(|error| anyhow::anyhow!(error.message().to_string()))?;
+            self.model_of(&RunChoice { provider, model, ..choice }).await
+        }
+        .await
+        .map_err(|error: anyhow::Error| anyhow::anyhow!("The selected model is unavailable: {error}"))
+    }
+
+    /// What the turn that hired this conversation's temporary worker ran on.
+    async fn hired_with(&self, session: &VizierSession) -> Option<RunChoice> {
+        let (VizierChannelId::Subagent, Some(topic)) = (&session.1, session.2.as_deref()) else {
+            return None;
+        };
+        use crate::storage::subagent::SubagentStorage as _;
+        self.storage.subagent_by_worker(topic).await.ok().flatten()?.run_choice
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn chat_turn(
         &self,
@@ -779,46 +847,23 @@ impl VizierAgent {
             return Ok(response);
         }
         let resuming = resume_steps.is_some();
-        let turn_model = if let Some(choice) = &req.model_override {
-            let model_result = async {
-                let (provider, model) = crate::service::catalogue::validate_chat_model_override(
-                    &self.deps,
-                    choice,
-                )
-                .await
-                .map_err(|error| anyhow::anyhow!(error.message().to_string()))?;
-                VizierModel::new_with_override(
-                    &self.agent_id,
-                    &self.deps,
-                    &self.config,
-                    Some((provider, model)),
-                )
-                .await
-            }
-            .await;
-            match model_result {
-                Ok(model) => model,
-                Err(error) => {
-                    let message = format!("The selected model is unavailable: {error}");
-                    let response = VizierResponse {
-                        timestamp: crate::time::now(),
-                        content: VizierResponseContent::Error {
-                            kind: ErrorKind::ProviderUnavailable,
-                            message,
-                        },
-                        attachments: vec![],
-                        ..Default::default()
-                    };
-                    self.save_history_or_log(
-                        &session,
-                        SessionHistoryContent::Response(response.clone()),
-                    )
+        let turn_model = match self.turn_model(&req, &session).await {
+            Ok(model) => model,
+            // Never another model instead: whoever set this one is told it can't run.
+            Err(error) => {
+                let response = VizierResponse {
+                    timestamp: crate::time::now(),
+                    content: VizierResponseContent::Error {
+                        kind: ErrorKind::ProviderUnavailable,
+                        message: error.to_string(),
+                    },
+                    attachments: vec![],
+                    ..Default::default()
+                };
+                self.save_history_or_log(&session, SessionHistoryContent::Response(response.clone()))
                     .await;
-                    return Ok(response);
-                }
+                return Ok(response);
             }
-        } else {
-            self.model.clone()
         };
 
         // Auto-transcribe AudioChat/AudioPrompt in-place
@@ -892,6 +937,7 @@ impl VizierAgent {
             questions: crate::questions::QuestionsHandle::new(self.deps.questions.clone()),
             interactive: crate::agents::tools::is_interactive_turn(&req.content, &session),
             asker: crate::agents::asker::Asker::from_request(&req),
+            run_choice: Some(turn_model.choice().clone()),
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             detached: false,
@@ -968,7 +1014,7 @@ impl VizierAgent {
             history.push(checkpoint_context(handover));
         }
 
-        history.extend(history_entries_to_messages(&session_history));
+        history.extend(turn_model.replay(&session_history));
         // 1: this turn's own request follows the loaded history.
         let digest = reaction_digest(&session_history, 1);
 
@@ -1052,11 +1098,12 @@ impl VizierAgent {
 
         let progress = resume_steps
             .as_deref()
-            .map(history_entries_to_messages)
+            .map(|steps| turn_model.replay(steps))
             .unwrap_or_default();
         let mut recorder = StepRecorder::new(
             session.clone(),
-            crate::agents::steps::entries_for(&progress).len(),
+            turn_model.model_ref(),
+            crate::agents::steps::entries_for(&progress, &turn_model.model_ref()).len(),
         );
         // What this client says it can render goes first in the block: the block is the head
         // of the user message, so that is the first content after the system prompts.
@@ -1151,6 +1198,12 @@ impl VizierAgent {
                     &new_messages[..new_messages.len() - 1],
                 )
                 .await;
+        }
+
+        if stats.ended_by_tool.is_none()
+            && let Some(reply) = new_messages.last()
+        {
+            recorder.record_closing_thought(&self.storage, &self.transport, reply).await;
         }
 
         // Save response with full stats and attachments
@@ -2125,6 +2178,11 @@ impl VizierAgent {
         generate_handover_with_model(&self.model, history, reactions, &scope).await
     }
 
+    /// `entries` as the agent's own model is sent them.
+    pub fn replay(&self, entries: &[SessionHistory]) -> Vec<Message> {
+        self.model.replay(entries)
+    }
+
     pub fn skills(&self) -> &VizierSkills {
         &self.skills
     }
@@ -2153,21 +2211,7 @@ impl VizierAgent {
         hooks: Option<Arc<VizierSessionHooks>>,
         deps: &VizierDependencies,
     ) -> Result<VizierResponse> {
-        // Use dream model if both provider and model are configured
-        let dream_model = if let (Some(provider), Some(model)) = (
-            self.config.dream_provider.as_ref(),
-            self.config.dream_model.as_ref(),
-        ) {
-            VizierModel::new_with_override(
-                &self.agent_id,
-                deps,
-                &self.config,
-                Some((provider.clone(), model.clone())),
-            )
-            .await?
-        } else {
-            self.model.clone()
-        };
+        let model = self.model_for(AgentActivity::Learning).await?;
 
         let snapshot = self.current_tools().await;
         // A dream is in code mode like any turn: the model is offered the sandbox tools, and its
@@ -2211,6 +2255,7 @@ impl VizierAgent {
             subagent_depth: 0,
             consultation_chain: vec![],
             deadline: None,
+            run_choice: Some(model.choice().clone()),
             dream_sources,
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             detached: false,
@@ -2233,7 +2278,7 @@ impl VizierAgent {
         let (output, stats) = self
             .unattended_prompt(
                 &snapshot,
-                &dream_model,
+                &model,
                 with_context(
                     req.to_message(self.deps.artifacts.as_ref()).await?,
                     context_md(&[], &[], None, None),

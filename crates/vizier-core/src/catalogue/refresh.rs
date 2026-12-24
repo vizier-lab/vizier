@@ -88,7 +88,7 @@ fn trim(raw: Value) -> Value {
     const MODEL: &[&str] = &[
         "id", "name", "family", "attachment", "reasoning", "tool_call", "temperature", "knowledge",
         "release_date", "last_updated", "modalities", "limit", "cost", "status",
-        "canonical_model_id", "provider",
+        "canonical_model_id", "provider", "reasoning_options", "interleaved",
     ];
     let Value::Object(providers) = raw else {
         return Value::Object(Map::new());
@@ -135,8 +135,7 @@ fn trim(raw: Value) -> Value {
 async fn ids_in_use(deps: &VizierDependencies) -> HashSet<String> {
     let mut ids = HashSet::new();
     for (_, agent) in deps.storage.list_agents().await.unwrap_or_default() {
-        ids.insert(agent.provider.to_string());
-        ids.extend(agent.dream_provider.map(|p| p.to_string()));
+        ids.extend(agent.providers_in_use().iter().map(|p| p.to_string()));
         ids.extend(agent.tools.read_image.settings.provider.map(|p| p.to_string()));
         if agent.tools.tts.enabled {
             ids.extend(agent.tools.tts.settings.provider.credentials().map(|p| p.to_string()));
@@ -360,8 +359,10 @@ mod tests {
     #[test]
     fn trim_keeps_only_the_listed_fields() {
         let out = trim(json!({"p": {"id": "p", "name": "P", "npm": "x", "secret": 1,
-            "models": {"m": {"id": "m", "description": "long", "tool_call": true, "open_weights": false}}}}));
-        assert_eq!(out, json!({"p": {"id": "p", "name": "P", "npm": "x", "models": {"m": {"id": "m", "tool_call": true}}}}));
+            "models": {"m": {"id": "m", "description": "long", "tool_call": true, "open_weights": false,
+                "reasoning_options": [{"type": "toggle"}], "interleaved": {"field": "reasoning_content"}}}}}));
+        assert_eq!(out, json!({"p": {"id": "p", "name": "P", "npm": "x", "models": {"m": {"id": "m", "tool_call": true,
+            "reasoning_options": [{"type": "toggle"}], "interleaved": {"field": "reasoning_content"}}}}}));
     }
 
     fn data(json: &str) -> CatalogueData {

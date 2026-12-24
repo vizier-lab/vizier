@@ -33,8 +33,8 @@ pub mod usage;
 
 pub use share::{Preset, Share, ShareGrant};
 pub use agent::{
-    AgentConfig, AgentProfile, AgentToolsConfig, ProfileColor, ProfileStyle, EmbeddingConfig, EmbeddingProvider, ImageGenProvider,
-    ImageGenToolSettings, IndexerConfig, IndexerKind, LiveVoiceSettings, ReadImageToolSettings,
+    Activities, ActivitiesPatch, ActivityPatch, ActivitySetting, AgentActivity, AgentConfig, AgentProfile, AgentToolsConfig, ProfileColor, ProfileStyle, EmbeddingConfig, EmbeddingProvider, ImageGenProvider,
+    ImageGenToolSettings, IndexerConfig, IndexerKind, LiveVoiceSettings, ReadImageToolSettings, RunChoice,
     SttToolSettings, ToolConfig, TtsToolSettings,
 };
 pub use artifact::{
@@ -61,7 +61,7 @@ pub use file::FileRecord;
 pub use global_config::{GlobalConfigEntry, GlobalConfigValue};
 pub use history::{TextAuthor, 
     ClientCallOutcome, RecallOrigin, RecalledPassage, SessionHistory, SessionHistoryContent,
-    history_entries_to_messages, message_for_model, messages_for_model,
+    ModelRef, history_entries_for_model, history_entries_to_messages, message_for_model, messages_for_model,
     messages_to_history_entries, open_tool_calls, seal_tool_calls, split_at_request,
 };
 pub use prune::{PruneStats, prune_for_model};

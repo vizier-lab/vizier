@@ -6,6 +6,7 @@ use base64::Engine;
 use serde_json::{Value, json};
 
 use super::{Dialect, PreparedRequest, SystemStyle, join_url};
+use crate::llm::effort::ReasoningOption;
 use crate::llm::error::LlmError;
 use crate::llm::http;
 use crate::llm::model::ListedModel;
@@ -50,6 +51,7 @@ impl Dialect for Ollama {
                     .collect(),
             );
         }
+        m.reasoning.apply(&mut body);
         body
     }
 
@@ -216,18 +218,37 @@ fn encode_message(message: &Message) -> Value {
     }
 }
 
-/// The model's context length from `POST /api/show` (`model_info.<arch>.context_length`).
-pub async fn show_context(http: &reqwest::Client, base_url: &str, model: &str) -> Option<u64> {
+/// What `POST /api/show` says about a model.
+#[derive(Debug, Default, PartialEq)]
+pub struct Shown {
+    /// `model_info.<arch>.context_length`.
+    pub context: Option<u64>,
+    pub reasoning_options: Vec<ReasoningOption>,
+}
+
+fn decode_show(body: &Value) -> Shown {
+    Shown {
+        context: body
+            .get("model_info")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .find(|(k, _)| k.ends_with(".context_length"))
+            .and_then(|(_, v)| v.as_u64()),
+        reasoning_options: body
+            .pointer("/thinking/values")
+            .and_then(Value::as_array)
+            .map(|values| ReasoningOption::from_ollama(values))
+            .unwrap_or_default(),
+    }
+}
+
+pub async fn show(http: &reqwest::Client, base_url: &str, model: &str) -> Option<Shown> {
     let req = http
         .post(join_url(base_url, "/api/show"))
         .json(&json!({"model": model}))
         .timeout(Duration::from_secs(5));
-    let body = http::send_json(req).await.ok()?;
-    body.get("model_info")?
-        .as_object()?
-        .iter()
-        .find(|(k, _)| k.ends_with(".context_length"))
-        .and_then(|(_, v)| v.as_u64())
+    http::send_json(req).await.ok().map(|body| decode_show(&body))
 }
 
 #[cfg(test)]
@@ -235,6 +256,24 @@ mod tests {
     use super::*;
     use crate::llm::prepare::prepare;
     use crate::llm::types::CompletionRequest;
+
+    #[test]
+    fn show_reports_the_context_and_how_the_model_thinks() {
+        use crate::llm::Effort;
+        let shown = decode_show(&json!({
+            "model_info": {"llama.context_length": 8192, "general.name": "x"},
+            "thinking": {"values": [false, "low", "high"], "default": "low"},
+        }));
+        assert_eq!(shown.context, Some(8192));
+        assert_eq!(
+            shown.reasoning_options,
+            vec![
+                ReasoningOption::Toggle,
+                ReasoningOption::Effort { values: vec![Effort::Low, Effort::High] },
+            ]
+        );
+        assert_eq!(decode_show(&json!({})), Shown::default());
+    }
 
     #[test]
     fn encodes_images_tool_calls_and_results() {

@@ -194,6 +194,11 @@ impl Dialect for Bedrock {
             }
             body["toolConfig"] = config;
         }
+        m.reasoning.apply(&mut body);
+        let max_tokens = body.pointer("/inferenceConfig/maxTokens").and_then(Value::as_u64);
+        if let Some(fields) = body.get_mut("additionalModelRequestFields") {
+            super::anthropic::fit_thinking(fields, max_tokens, &req.messages);
+        }
         body
     }
 

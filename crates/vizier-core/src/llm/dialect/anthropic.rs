@@ -92,6 +92,9 @@ impl Dialect for Anthropic {
         if !tools.is_empty() {
             body["tools"] = Value::Array(tools);
         }
+        m.reasoning.apply(&mut body);
+        let max_tokens = body["max_tokens"].as_u64();
+        fit_thinking(&mut body, max_tokens, &req.messages);
         body
     }
 
@@ -186,6 +189,41 @@ impl Dialect for Anthropic {
     fn decode_models(&self, body: Value) -> Vec<ListedModel> {
         decode_openai_models(body)
     }
+}
+
+/// Keep a thinking allowance valid for this one request; adaptive thinking needs nothing.
+///
+/// It must leave room under this request's own output limit. And with it on, the tool loop in
+/// progress must start with the thinking that led to it: a turn resumed from history has none
+/// (signatures aren't saved), so the rest of that loop runs without.
+pub(super) fn fit_thinking(fields: &mut Value, max_tokens: Option<u64>, messages: &[Message]) {
+    const SMALLEST: u64 = 1024;
+    let Some(budget) = fields.pointer("/thinking/budget_tokens").and_then(Value::as_u64) else {
+        return;
+    };
+    let room = max_tokens.map_or(budget, |max| max.saturating_sub(SMALLEST));
+    if room < SMALLEST || !loop_starts_with_thinking(messages) {
+        if let Some(fields) = fields.as_object_mut() {
+            fields.remove("thinking");
+        }
+    } else if budget > room {
+        fields["thinking"]["budget_tokens"] = json!(room);
+    }
+}
+
+fn loop_starts_with_thinking(messages: &[Message]) -> bool {
+    let start = messages
+        .iter()
+        .rposition(|m| matches!(m, Message::User(_)))
+        .map_or(0, |i| i + 1);
+    let first = messages[start..].iter().find_map(|m| match m {
+        Message::Assistant(parts) => Some(parts),
+        _ => None,
+    });
+    first.is_none_or(|parts| {
+        !parts.iter().any(|p| matches!(p, AssistantPart::ToolCall { .. }))
+            || matches!(parts.first(), Some(AssistantPart::Reasoning { provider_data: Some(_), .. }))
+    })
 }
 
 fn ephemeral() -> Value {

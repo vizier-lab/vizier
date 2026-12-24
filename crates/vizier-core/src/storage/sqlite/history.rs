@@ -466,6 +466,7 @@ fn content_type_discriminant(content: &SessionHistoryContent) -> &'static str {
         SessionHistoryContent::Request(_) => "Request",
         SessionHistoryContent::Response(_) => "Response",
         SessionHistoryContent::AssistantMessage(_) => "AssistantMessage",
+        SessionHistoryContent::Reasoning { .. } => "Reasoning",
         SessionHistoryContent::ToolCall { .. } => "ToolCall",
         SessionHistoryContent::ToolResult { .. } => "ToolResult",
         SessionHistoryContent::Checkpoint(_) => "Checkpoint",

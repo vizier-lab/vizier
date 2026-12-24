@@ -910,8 +910,8 @@ fn response(deps: &VizierDependencies, profiles: &[ProfileEntry]) -> Vec<Profile
         .collect()
 }
 
-/// The agents that would lose a profile if `arn` went away: the chat model and the dream model,
-/// the two places an agent can name one (media refuses an ARN before the request, FR-033a).
+/// The agents that would lose a profile if `arn` went away: the models their turns run on, the
+/// places an agent can name one (media refuses an ARN before the request, FR-033a).
 async fn check_agents_use(
     deps: &VizierDependencies,
     arn: &str,
@@ -928,9 +928,9 @@ async fn check_agents_use(
         .unwrap_or_default()
         .into_iter()
         .filter(|(_, config)| {
-            (config.provider == ProviderId::AMAZON_BEDROCK_SSO && config.model.trim() == arn)
-                || (config.dream_provider.as_ref() == Some(&ProviderId::AMAZON_BEDROCK_SSO)
-                    && config.dream_model.as_deref().map(str::trim) == Some(arn))
+            config.models_in_use().iter().any(|(provider, model, _)| {
+                *provider == ProviderId::AMAZON_BEDROCK_SSO && model.trim() == arn
+            })
         })
         .map(|(id, config)| AffectedAgent {
             id,
@@ -1477,8 +1477,8 @@ mod tests {
 
         let mut dream = crate::tests_support::agent_config("acme-dream");
         dream.name = "Acme Dream".into();
-        dream.dream_provider = Some(ProviderId::AMAZON_BEDROCK_SSO);
-        dream.dream_model = Some(ARN_A.into());
+        dream.activities.learning.provider = Some(ProviderId::AMAZON_BEDROCK_SSO);
+        dream.activities.learning.model = Some(ARN_A.into());
         deps.storage
             .create_agent("acme-dream", &dream)
             .await

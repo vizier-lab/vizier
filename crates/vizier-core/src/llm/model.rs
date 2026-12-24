@@ -9,6 +9,7 @@ use tracing::Instrument;
 
 use super::auth::RequestInfo;
 use super::dialect::{BodyKind, Dialect, PreparedRequest, join_url};
+use super::effort::Refused;
 use super::error::LlmError;
 use super::http;
 use super::prepare::prepare;
@@ -61,6 +62,18 @@ impl<D: Dialect> HttpModel<D> {
             resolved,
             http,
         }
+    }
+
+    /// The resolved model without the thinking fields this provider was seen to refuse since the
+    /// model was built.
+    fn current(&self) -> Arc<ResolvedModel> {
+        let mut resolved = self.resolved.clone();
+        for refused in [Refused::Readable, Refused::Effort] {
+            if resolved.refusals.has(&resolved.provider, &resolved.model, refused) {
+                resolved = without(&resolved, refused);
+            }
+        }
+        resolved
     }
 
     pub fn prepare(&self, req: CompletionRequest) -> PreparedRequest {
@@ -118,6 +131,20 @@ impl<D: Dialect> HttpModel<D> {
     }
 }
 
+fn without(resolved: &Arc<ResolvedModel>, refused: Refused) -> Arc<ResolvedModel> {
+    let mut resolved = ResolvedModel::clone(resolved);
+    resolved.reasoning = resolved.reasoning.without(refused);
+    Arc::new(resolved)
+}
+
+/// The thinking field a provider's refusal names, if this request carried it.
+fn refused_field(err: &LlmError, resolved: &ResolvedModel) -> Option<Refused> {
+    match err {
+        LlmError::Http { status: 400 | 422, body, .. } => resolved.reasoning.named_in(body),
+        _ => None,
+    }
+}
+
 fn request_info(req: &PreparedRequest) -> RequestInfo {
     RequestInfo {
         agent_initiated: req
@@ -139,12 +166,36 @@ impl<D: Dialect> HttpModel<D> {
     /// One request to the provider, under the `chat` span [`CompletionModel::complete`] opens.
     async fn complete_once(&self, req: CompletionRequest) -> Result<CompletionResponse, LlmError> {
         let prepared = self.prepare(req);
-        let body = self.dialect.encode(&prepared, &self.resolved);
         let info = request_info(&prepared);
         let url = join_url(&self.base_url().await?, &self.dialect.path(&self.resolved));
 
-        // A credential rejection is renewed once and retried once inside the sender.
-        let response = self.send_once(&url, &body, &info).await?;
+        // No run fails over a thinking field: a refused one is left out and the request sent
+        // again. It is remembered only once that worked, so an unrelated error that happens to
+        // name it costs nothing later.
+        let mut resolved = self.current();
+        let mut dropped = vec![];
+        let response = loop {
+            let body = self.dialect.encode(&prepared, &resolved);
+            // A credential rejection is renewed once and retried once inside the sender.
+            let err = match self.send_once(&url, &body, &info).await {
+                Ok(response) => break response,
+                Err(err) => err,
+            };
+            let Some(refused) = refused_field(&err, &resolved) else {
+                return Err(err);
+            };
+            tracing::warn!(
+                provider = %resolved.provider,
+                model = %resolved.model,
+                ?refused,
+                "the provider refused a thinking field, sending the request without it: {err}"
+            );
+            resolved = without(&resolved, refused);
+            dropped.push(refused);
+        };
+        for refused in dropped {
+            resolved.refusals.remember(&resolved.provider, &resolved.model, refused);
+        }
 
         let value = match self.dialect.read_body(&self.resolved) {
             BodyKind::Json => response.json()?,

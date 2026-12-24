@@ -11,7 +11,7 @@
 //!   provider `custom`.
 //! - `galadriel` and `mira` credentials are deleted; agents on them are left to fail with
 //!   "not available".
-//! - `agent_config` rows get `provider`, `dream_provider` and `tools.read_image.settings.provider`
+//! - `agent_config` rows get `provider`, `dream_provider`, `activities.*.provider` and `tools.read_image.settings.provider`
 //!   rewritten with this deployment's map.
 
 use std::collections::{BTreeMap, HashMap};
@@ -357,6 +357,12 @@ pub fn migrate_provider_ids_v1(
         let mut changes = vec![];
         changes.extend(rewrite_field(value.get_mut("provider"), &map));
         changes.extend(rewrite_field(value.get_mut("dream_provider"), &map));
+        for activity in ["learning", "scheduled", "triggers"] {
+            changes.extend(rewrite_field(
+                value.pointer_mut(&format!("/activities/{activity}/provider")),
+                &map,
+            ));
+        }
         changes.extend(rewrite_field(
             value
                 .get_mut("tools")
@@ -451,6 +457,7 @@ mod tests {
     ) {
         let v = serde_json::json!({
             "name": id, "provider": provider, "model": "m", "dream_provider": dream,
+            "activities": {"triggers": {"provider": dream, "model": "m"}},
             "tools": {"timeout": "30s", "read_image": {"enabled": true, "settings": {"provider": read_image, "model": null}}}
         });
         conn.execute(
@@ -671,6 +678,7 @@ mod tests {
         let gem = agent_json(&conn, "gem-old");
         assert_eq!(gem["provider"], "google");
         assert_eq!(gem["dream_provider"], "togetherai");
+        assert_eq!(gem["activities"]["triggers"]["provider"], "togetherai");
         assert_eq!(
             gem["tools"]["read_image"]["settings"]["provider"],
             "github-copilot"

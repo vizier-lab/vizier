@@ -7,6 +7,7 @@ use std::sync::Arc;
 pub mod auth;
 pub mod bedrock;
 pub mod dialect;
+pub mod effort;
 pub mod error;
 pub mod http;
 pub mod media;
@@ -25,6 +26,7 @@ mod transport_tests;
 mod smoke_tests;
 
 pub use dialect::DialectKind;
+pub use effort::Effort;
 pub use error::LlmError;
 pub use model::{CompletionModel, HttpModel, ListedModel, RetryingModel};
 pub use resolve::{ContextSource, ResolvedModel};

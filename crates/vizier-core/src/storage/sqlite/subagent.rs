@@ -21,7 +21,7 @@ use crate::{
 const COLUMNS: &str = "id, agent_id, hiring_channel, hiring_topic, parent_detached_id, group_id, \
      position, group_size, worker_topic, task, timeout_secs, state, stop_reason, question, result, \
      result_truncated, error, outcome_seq, seen_seq, delivered_seq, deadline_at, remaining_ms, \
-     created_at, updated_at, ended_at, consultee_id, principal_user_id, follow_ups";
+     created_at, updated_at, ended_at, consultee_id, principal_user_id, follow_ups, run_choice";
 
 /// The hiring-conversation predicate, parameters `?1` agent, `?2` channel JSON, `?3` topic.
 const HIRING: &str =
@@ -75,6 +75,7 @@ fn from_row(row: &Row) -> sql::Result<Option<Subagent>> {
     let consultee_id: Option<String> = row.get(25)?;
     let principal_user_id: Option<String> = row.get(26)?;
     let follow_ups: i64 = row.get(27)?;
+    let run_choice: Option<String> = row.get(28)?;
 
     let (Some(state), Some(created_at), Some(updated_at), Ok(channel)) = (
         SubagentState::parse(&state),
@@ -112,6 +113,8 @@ fn from_row(row: &Row) -> sql::Result<Option<Subagent>> {
         consultee_id,
         principal_user_id,
         follow_ups: follow_ups.clamp(0, u32::MAX as i64) as u32,
+        // One a newer build wrote and this one can't read falls back to the agent's setting.
+        run_choice: run_choice.and_then(|json| serde_json::from_str(&json).ok()),
     }))
 }
 
@@ -186,7 +189,7 @@ impl SubagentStorage for SqlStorage {
                 &format!(
                     "INSERT INTO subagent ({COLUMNS}, owner_node, owner_token) VALUES \
                      (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
-                     ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30)"
+                     ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31)"
                 ),
                 params![
                     row.id,
@@ -217,6 +220,7 @@ impl SubagentStorage for SqlStorage {
                     row.consultee_id,
                     row.principal_user_id,
                     row.follow_ups as i64,
+                    row.run_choice.as_ref().map(serde_json::to_string).transpose()?,
                     owner_node,
                     owner_token,
                 ],
@@ -684,6 +688,7 @@ pub(crate) mod tests {
             consultee_id: None,
             principal_user_id: None,
             follow_ups: 0,
+            run_choice: None,
         }
     }
 

@@ -101,8 +101,9 @@ pub enum AssistantPart {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         provider_data: Option<serde_json::Value>,
     },
-    /// Reasoning kept in memory within a turn so dialects can send it back (thinking
-    /// signatures, DeepSeek `reasoning_content`, encrypted Responses items). Never persisted.
+    /// Reasoning, kept within a turn so dialects can send it back (thinking signatures,
+    /// DeepSeek `reasoning_content`, encrypted Responses items). Its text is saved as a step of
+    /// the turn; `provider_data` never is.
     Reasoning {
         text: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]

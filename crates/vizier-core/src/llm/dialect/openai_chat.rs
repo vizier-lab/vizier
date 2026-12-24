@@ -41,6 +41,7 @@ impl Dialect for OpenAiChat {
         if let Some(max) = req.max_tokens.or(m.max_tokens) {
             body["max_tokens"] = json!(max);
         }
+        m.reasoning.apply(&mut body);
         body
     }
 
@@ -56,14 +57,17 @@ impl Dialect for OpenAiChat {
             .into_iter()
             .map(AssistantPart::Text)
             .collect();
-        if let Some(reasoning) = message
-            .get("reasoning_content")
-            .and_then(Value::as_str)
-            .filter(|r| !r.is_empty())
-        {
+        let reasoning = ["reasoning_content", "reasoning"]
+            .iter()
+            .find_map(|k| message.get(k).and_then(Value::as_str).filter(|r| !r.is_empty()));
+        // OpenRouter wants these blocks back unchanged while a tool loop runs.
+        let details = message
+            .get("reasoning_details")
+            .filter(|d| d.as_array().is_some_and(|d| !d.is_empty()));
+        if reasoning.is_some() || details.is_some() {
             content.push(AssistantPart::Reasoning {
-                text: reasoning.to_string(),
-                provider_data: None,
+                text: reasoning.unwrap_or_default().to_string(),
+                provider_data: details.map(|d| json!({"reasoning_details": d})),
             });
         }
         if let Some(calls) = message.get("tool_calls").and_then(Value::as_array) {
@@ -177,6 +181,7 @@ fn encode_message(message: &Message) -> Option<Value> {
             let mut texts = vec![];
             let mut calls = vec![];
             let mut reasoning = String::new();
+            let mut details = None;
             for part in parts {
                 match part {
                     AssistantPart::Text(text) => texts.push(text.as_str()),
@@ -193,7 +198,10 @@ fn encode_message(message: &Message) -> Option<Value> {
                             "arguments": arguments_as_object(arguments).to_string(),
                         },
                     })),
-                    AssistantPart::Reasoning { text, .. } => reasoning.push_str(text),
+                    AssistantPart::Reasoning { text, provider_data } => {
+                        reasoning.push_str(text);
+                        details = details.or(provider_data.as_ref().and_then(|p| p.get("reasoning_details")));
+                    }
                 }
             }
             // Reasoning alone is no message at all (rig 0.39 drops it too).
@@ -206,7 +214,9 @@ fn encode_message(message: &Message) -> Option<Value> {
             }
             // DeepSeek and other OpenAI-compatible reasoners need their hidden reasoning echoed
             // back on assistant tool-call turns.
-            if !reasoning.is_empty() {
+            if let Some(details) = details {
+                msg["reasoning_details"] = details.clone();
+            } else if !reasoning.is_empty() {
                 msg["reasoning_content"] = json!(reasoning);
             }
             if !calls.is_empty() {

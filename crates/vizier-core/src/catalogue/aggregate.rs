@@ -40,6 +40,10 @@ fn fill_facts(into: &mut ModelFacts, from: &ModelFacts) {
     fill(&mut into.caps.attachment, &from.caps.attachment);
     fill(&mut into.caps.temperature, &from.caps.temperature);
     fill(&mut into.caps.image_input_override, &from.caps.image_input_override);
+    fill(&mut into.caps.interleaved, &from.caps.interleaved);
+    if into.caps.reasoning_options.is_empty() {
+        into.caps.reasoning_options = from.caps.reasoning_options.clone();
+    }
     if into.caps.input.is_empty() {
         into.caps.input = from.caps.input.clone();
     }

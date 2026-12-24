@@ -250,7 +250,7 @@ async fn a_missing_context_window_is_read_from_the_model_listing() {
         base_url: url,
         ..ResolvedModel::test("m")
     };
-    super::resolve::fill_context_from_provider(&mut resolved, &reqwest::Client::new()).await;
+    super::resolve::fill_from_provider(&mut resolved, &reqwest::Client::new(), None).await;
     assert_eq!(resolved.context_window, Some(131072));
     assert_eq!(resolved.context_source, super::resolve::ContextSource::Listing);
     assert_eq!(state.lock().unwrap().seen[0].0, "/models");
@@ -262,7 +262,7 @@ async fn a_missing_context_window_is_read_from_the_model_listing() {
         context_window: Some(5),
         ..ResolvedModel::test("m")
     };
-    super::resolve::fill_context_from_provider(&mut known, &reqwest::Client::new()).await;
+    super::resolve::fill_from_provider(&mut known, &reqwest::Client::new(), None).await;
     assert!(state.lock().unwrap().seen.is_empty());
 }
 
