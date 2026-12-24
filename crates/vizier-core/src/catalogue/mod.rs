@@ -609,6 +609,20 @@ mod tests {
     }
 
     #[test]
+    fn a_warning_about_another_activitys_model_names_the_activity() {
+        let c = catalogue();
+        let mut cfg = agent_config("acme", "new", false);
+        cfg.activities.scheduled = crate::schema::ActivitySetting {
+            provider: Some(ProviderId::new_static("acme")),
+            model: Some("notools".into()),
+            effort: None,
+        };
+        let w = agent_warnings(&c, &[], &cfg);
+        assert_eq!(w.iter().map(|w| w.code).collect::<Vec<_>>(), vec!["no_tool_calling"]);
+        assert!(w[0].message.starts_with("For scheduled tasks: "), "{}", w[0].message);
+    }
+
+    #[test]
     fn swap_replaces_what_readers_see() {
         let c = catalogue();
         let before = c.snapshot();

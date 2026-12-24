@@ -435,6 +435,26 @@ mod tests {
         assert_eq!(replay_call(arguments_in_flight(Some(&raw))), "{\"a\":1}");
     }
 
+    /// OpenRouter's blocks go back exactly as they came, in place of the plain text.
+    #[test]
+    fn reasoning_details_round_trip_unchanged() {
+        let details = json!([{"type": "reasoning.encrypted", "data": "abc", "index": 0}]);
+        let r = OpenAiChat
+            .decode(json!({"choices": [{"index": 0, "finish_reason": "stop", "message": {
+                "role": "assistant", "content": "ok", "reasoning": "hmm", "reasoning_details": details
+            }}]}))
+            .unwrap();
+        assert!(r.content.iter().any(
+            |p| matches!(p, AssistantPart::Reasoning { text, .. } if text == "hmm")
+        ));
+        let body = encode(CompletionRequest {
+            messages: vec![Message::Assistant(r.content)],
+            ..Default::default()
+        });
+        assert_eq!(body["messages"][0]["reasoning_details"], details);
+        assert!(body["messages"][0].get("reasoning_content").is_none());
+    }
+
     #[test]
     fn reasoning_alone_is_dropped() {
         let body = encode(CompletionRequest {

@@ -413,6 +413,47 @@ mod tests {
         assert_eq!(body["tool_choice"], json!({"type": "none"}));
     }
 
+    /// With a thinking allowance, the tool loop in progress must open with signed thinking. A loop
+    /// resumed from history has none, so the rest of it goes without.
+    #[test]
+    fn an_allowance_is_left_out_of_a_loop_resumed_without_its_thinking() {
+        use crate::llm::effort::{Effort, ReasoningOption};
+        let mut m = model();
+        m.dialect = crate::llm::dialect::DialectKind::Anthropic;
+        m.caps.reasoning_options = vec![
+            ReasoningOption::Toggle,
+            ReasoningOption::BudgetTokens { min: Some(1024), max: None },
+        ];
+        m.reasoning = m.target().plan(Some(Effort::Low), m.max_output, &m.refusals);
+        let looping = |thinking: Option<AssistantPart>| {
+            let mut parts: Vec<_> = thinking.into_iter().collect();
+            parts.push(AssistantPart::ToolCall {
+                id: "t1".into(),
+                name: "a".into(),
+                arguments: json!({}),
+                provider_data: None,
+            });
+            let request = CompletionRequest {
+                messages: vec![
+                    Message::user_text("go").unwrap(),
+                    Message::Assistant(parts),
+                    Message::tool_result("t1", "r1"),
+                ],
+                ..Default::default()
+            };
+            Anthropic.encode(&prepare(request, &m, SystemStyle::Field), &m)
+        };
+        let signed = AssistantPart::Reasoning {
+            text: "plan".into(),
+            provider_data: Some(json!({"signature": "sig"})),
+        };
+        assert_eq!(
+            looping(Some(signed))["thinking"],
+            json!({"type": "enabled", "budget_tokens": 4096})
+        );
+        assert!(looping(None).get("thinking").is_none());
+    }
+
     #[test]
     fn a_later_system_message_becomes_user_text() {
         let body = encode(CompletionRequest {

@@ -719,6 +719,21 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn the_hiring_runs_model_and_effort_are_kept_with_the_worker() {
+        let (storage, _dir) = setup();
+        let choice = crate::schema::RunChoice {
+            provider: crate::config::provider::ProviderId::DUMMYPLUG,
+            model: "small".into(),
+            effort: Some(crate::llm::Effort::High),
+        };
+        let mut hired = worker("s_1", hiring("t"), 1);
+        hired.run_choice = Some(choice.clone());
+        storage.open_subagents(vec![hired, worker("s_2", hiring("t"), 2)]).await.unwrap();
+        assert_eq!(storage.get_subagent("s_1").await.unwrap().unwrap().run_choice, Some(choice));
+        assert_eq!(storage.get_subagent("s_2").await.unwrap().unwrap().run_choice, None);
+    }
+
+    #[tokio::test]
     async fn ask_reply_and_settle_follow_the_state_machine() {
         let (storage, _dir) = setup();
         open(&storage, &["s_1"], hiring("t")).await;

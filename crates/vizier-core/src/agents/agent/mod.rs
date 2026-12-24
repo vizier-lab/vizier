@@ -744,10 +744,7 @@ impl VizierAgent {
     /// temporary worker, else the setting of the conversation's activity.
     async fn turn_model(&self, req: &VizierRequest, session: &VizierSession) -> Result<VizierModel> {
         let activity = AgentActivity::of(&session.1);
-        let mut choice = match self.hired_with(session).await {
-            Some(choice) => choice,
-            None => self.config.choice_for(activity),
-        };
+        let mut choice = self.session_choice(session).await;
         if req.effort_override.is_some() {
             choice.effort = req.effort_override;
         }
@@ -775,6 +772,14 @@ impl VizierAgent {
         };
         use crate::storage::subagent::SubagentStorage as _;
         self.storage.subagent_by_worker(topic).await.ok().flatten()?.run_choice
+    }
+
+    /// What a conversation's runs use when a message doesn't choose for itself.
+    async fn session_choice(&self, session: &VizierSession) -> RunChoice {
+        match self.hired_with(session).await {
+            Some(choice) => choice,
+            None => self.config.choice_for(AgentActivity::of(&session.1)),
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1235,7 +1240,7 @@ impl VizierAgent {
         Ok(response)
     }
 
-    /// Run one prompt on the agent's current tools.
+    /// Run one prompt on the agent's current tools, with the model its conversation runs on.
     pub async fn prompt(
         &self,
         message: Message,
@@ -1253,9 +1258,13 @@ impl VizierAgent {
         ),
         (anyhow::Error, Vec<Message>),
     > {
+        let model = match self.model_of(&self.session_choice(&ctx.session).await).await {
+            Ok(model) => model,
+            Err(error) => return Err((error, history)),
+        };
         let tools = self.current_tools().await;
         self.prompt_with(
-            &self.model,
+            &model,
             &tools,
             message,
             history,

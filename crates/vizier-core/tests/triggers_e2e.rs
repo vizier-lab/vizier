@@ -1005,3 +1005,50 @@ async fn a_monitor_check_calls_the_agents_tools_but_never_a_model() {
     assert_eq!(deps.storage.monitor_record(&trigger.id).await.unwrap().state, Some(serde_json::json!(1)));
     runtime.shutdown().await.unwrap();
 }
+
+/// Everything a webhook's run asks a model, its title included, goes to the model set for triggers.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_webhook_run_uses_the_triggers_model() {
+    use vizier_core::{
+        schema::{ActivitySetting, usage::UsageActivity},
+        storage::usage::{UsageGrouping, UsageQuery, UsageStorage},
+    };
+    let Some((_dummyplug, runtime, _dir, owner, _other)) = harness().await else { return };
+    let deps = runtime.deps();
+    let mut config = agent_config(&owner);
+    config.activities.triggers = ActivitySetting {
+        provider: Some(ProviderId::DUMMYPLUG),
+        model: Some("x-trigger".into()),
+        effort: None,
+    };
+    let (resp, updated) = tokio::sync::oneshot::channel();
+    runtime
+        .transport()
+        .send_agent_command(AgentCommand::Update { agent_id: "plug".into(), config, resp })
+        .await
+        .unwrap();
+    assert!(matches!(tokio::time::timeout(TIMEOUT, updated).await.unwrap().unwrap(), AgentCommandResult::Ok(_)));
+
+    let trigger = webhook(&owner, "tok");
+    deps.storage.create_trigger(&trigger).await.unwrap();
+    let intake = WebhookKind.receive(&trigger, &push("tok", r#"{"ref":"refs/heads/master"}"#)).unwrap();
+    triggers::accept(deps, &trigger, intake, None).await.unwrap();
+    eventually(30, || async {
+        let runs = deps.storage.list_trigger_runs(&trigger.id, None, 10).await.unwrap();
+        runs.first().is_some_and(|r| r.state == TriggerRunState::Answered)
+    })
+    .await;
+
+    let q = UsageQuery {
+        agent_id: "plug".into(),
+        start: vizier_core::time::epoch(),
+        end: vizier_core::time::now() + chrono::Duration::days(1),
+        activity: Some(UsageActivity::Trigger),
+        kind: None,
+        conversation: None,
+    };
+    let used = deps.storage.usage_groups(&q, UsageGrouping::Activity).await.unwrap();
+    let models: Vec<&str> = used.iter().map(|g| g.model.as_str()).collect();
+    assert_eq!(models, ["x-trigger"], "{used:?}");
+    runtime.shutdown().await.unwrap();
+}
