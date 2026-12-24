@@ -89,6 +89,7 @@ impl VizierTts {
                     model,
                     workspace,
                     deps.setup.clone(),
+                    &deps.local_models,
                     agent_id.to_string(),
                 ));
                 // Like a local embedding model: the agent is up only once its model is here.

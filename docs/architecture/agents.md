@@ -2,6 +2,16 @@
 
 ## Agents (`crates/vizier-core/src/agents/`)
 
+## Local models (`crates/vizier-core/src/local_models.rs`)
+
+The embedding (fastembed), Whisper and Kokoro models run in this process and are loaded **once each**: `VizierDependencies.local_models` hands every agent and live call on the same model the same `LocalModel`.
+
+- **The registry is weak, the users are strong.** `LocalEmbedder`, `WhisperSttModel` and `KokoroTtsModel` hold the `LocalModel`, loaded or not, so a model first loaded by a call stays for the agent, and it is freed when its last user goes. Never keep one in the registry itself.
+- **The key is the file, not the repository**: a model and its quantized variant can share a repository and cache folder (`nomic_embed_text_v15` and `v15q`).
+- **One load, one download.** Callers wait in `get_or_load`; a failed load is not kept. Downloads are serialised by `SetupBoard::lock_model`, which shows the running download on each waiting agent without counting it as theirs.
+- **Requests run side by side** on one loaded model, Kokoro included; do not put a mutex around it.
+- What is per agent or per request stays above the model: metering in `VizierEmbedder`/`VizierStt`/`VizierTts`, and voice, speed and language in the call.
+
 ## The agent seam (`crates/vizier-core/src/agents_client.rs`)
 
 - `AgentsClient` is **the one way the gateway side reaches an agent** (#163). `core::service` and `vizier-http` call it; they never read a running agent's memory. It is held as `Arc<dyn AgentsClient>` on `VizierDependencies.agents`, so a test can put a fake there without touching the engine. Ten operations, all returning `crate::Result`: `request`, `abort`, `create`, `update`, `delete`, `restart`, `health`, `integration_status`, `refresh_integrations`, `run_check` (a monitor trigger's check, spec 071). The contract is written down in `specs/048-agent-service-seam/contracts/agents-client.md` so a networked implementation (#168/#169) can be built from it alone.

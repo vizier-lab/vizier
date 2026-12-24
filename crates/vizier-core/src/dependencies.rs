@@ -100,6 +100,8 @@ pub struct VizierDependencies {
     pub sso_failures: Arc<crate::llm::sso::SessionFailures>,
     /// Live agent setup/build progress (model downloads included), read by the WebUI.
     pub setup: crate::setup::SetupBoard,
+    /// The embedding and speech models this process runs itself, shared by every agent and call.
+    pub(crate) local_models: crate::local_models::LocalModels,
     /// The notification inbox.
     pub notifications: crate::notifications::Notifications,
     /// The side-chat rate limit: 5 asks per 60 s per
@@ -449,6 +451,7 @@ impl VizierDependencies {
             // The board built above, with its view publisher and inbox hook installed: a fresh
             // one here would report every download to nobody until the page was reloaded.
             setup,
+            local_models: Default::default(),
             notifications,
             side_chat_limits: Arc::new(crate::utils::rate_limit::RateLimiter::new(
                 crate::channels::side_chat::ASKS_PER_WINDOW,

@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
+use crate::local_models::{LocalModel, LocalModels};
 use crate::setup::{DownloadKind, SetupBoard};
 use crate::stt::VizierSttModel;
 use crate::utils::build_path;
@@ -32,23 +33,31 @@ pub struct WhisperSttModel {
     model_file: PathBuf,
     /// Where the agents' own folders are, for [`Self::adopt_agent_copy`].
     agents_dir: PathBuf,
-    ctx: Arc<parking_lot::Mutex<Option<Arc<WhisperContext>>>>,
+    /// Shared with every agent and call on this model. Each transcription has a state of its
+    /// own, so they do not wait for each other.
+    ctx: LocalModel<WhisperContext>,
     /// Reports the one-time model download to the WebUI setup board.
     setup: SetupBoard,
     agent_id: String,
 }
 
 impl WhisperSttModel {
-    pub fn new(short_name: String, workspace: &str, setup: SetupBoard, agent_id: String) -> Self {
+    pub fn new(
+        short_name: String,
+        workspace: &str,
+        setup: SetupBoard,
+        models: &LocalModels,
+        agent_id: String,
+    ) -> Self {
         let artifact = ggml_artifact(&short_name);
         let model_dir = build_path(workspace, &[".runtime", "stt", "whisper", &artifact]);
         let model_file = model_dir.join(format!("{artifact}.bin"));
         Self {
+            ctx: models.whisper(model_file.clone()),
             short_name,
             model_dir,
             model_file,
             agents_dir: build_path(workspace, &["agents"]),
-            ctx: Arc::new(parking_lot::Mutex::new(None)),
             setup,
             agent_id,
         }
@@ -61,8 +70,10 @@ impl WhisperSttModel {
             return Ok(());
         }
 
-        let lock = self.setup.model_lock(&self.model_file);
-        let _downloading = lock.lock().await;
+        let _downloading = self
+            .setup
+            .lock_model(&self.model_file, &self.agent_id, DownloadKind::Stt)
+            .await;
         if self.model_file.exists() {
             return Ok(());
         }
@@ -151,33 +162,23 @@ impl WhisperSttModel {
     /// The loaded model, loading it on first use. Loading reads the whole GGML file, so it
     /// runs on a blocking thread and only the first caller pays for it.
     async fn context(&self) -> Result<Arc<WhisperContext>> {
-        if let Some(ctx) = self.ctx.lock().as_ref() {
-            return Ok(ctx.clone());
+        if let Some(ctx) = self.ctx.loaded() {
+            return Ok(ctx);
         }
 
         self.ensure_model().await?;
 
-        let slot = self.ctx.clone();
         let model_file = self.model_file.clone();
-        tokio::task::spawn_blocking(move || {
-            let mut slot = slot.lock();
-            if let Some(ctx) = slot.as_ref() {
-                return Ok(ctx.clone());
-            }
+        self.ctx
+            .get_or_load(move || {
+                // whisper.cpp logs to stderr by default; route it through tracing instead.
+                static LOGGING: std::sync::Once = std::sync::Once::new();
+                LOGGING.call_once(whisper_rs::install_logging_hooks);
 
-            // whisper.cpp logs to stderr by default; route it through tracing instead.
-            static LOGGING: std::sync::Once = std::sync::Once::new();
-            LOGGING.call_once(whisper_rs::install_logging_hooks);
-
-            let ctx = Arc::new(
                 WhisperContext::new_with_params(&model_file, WhisperContextParameters::default())
-                    .map_err(|e| VizierError(format!("load whisper model: {e}")))?,
-            );
-            *slot = Some(ctx.clone());
-            Ok(ctx)
-        })
-        .await
-        .map_err(|e| VizierError(format!("whisper model load task: {e}")))?
+                    .map_err(|e| VizierError(format!("load whisper model: {e}")))
+            })
+            .await
     }
 }
 
@@ -387,6 +388,7 @@ mod tests {
             "ggml-small".into(),
             &workspace.to_string_lossy(),
             SetupBoard::default(),
+            &LocalModels::default(),
             agent.into(),
         )
     }
@@ -415,8 +417,8 @@ mod tests {
     async fn an_agent_waits_for_a_download_already_running() {
         let dir = tempfile::tempdir().unwrap();
         let model = Arc::new(model(dir.path(), "b"));
-        let lock = model.setup.model_lock(&model.model_file);
-        let downloading = lock.lock().await;
+        let downloading =
+            model.setup.lock_model(&model.model_file, "a", DownloadKind::Stt).await;
 
         let waiting = tokio::spawn({
             let model = model.clone();
