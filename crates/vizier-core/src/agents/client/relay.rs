@@ -10,9 +10,13 @@
 use std::{sync::Arc, time::Duration};
 
 use serde::{Deserialize, Serialize};
+use tokio::sync::oneshot;
 use vizier_schema::{Bus, BusError, Envelope, Subject, SubjectPattern};
 
-use super::{ClientAnswer, ClientConnection, ClientConnections};
+use super::{
+    ClientAnswer, ClientConnection, ClientConnections,
+    connection::{LentRefused, REMOTE_OFF},
+};
 
 const KIND_CLIENT_RELAY: &str = "client_relay";
 const KIND_CLIENT_RELAY_REPLY: &str = "client_relay_reply";
@@ -33,7 +37,12 @@ enum Relay {
         call_id: String,
         frame: serde_json::Value,
         timeout_ms: u64,
+        /// Made for a message from another device.
+        #[serde(default)]
+        lent: bool,
     },
+    /// Stop lending the socket's tools to the person's other devices.
+    Revoke { connection_id: String },
     /// Stop waiting for `call_id` and tell the client.
     Cancel { connection_id: String, call_id: String },
 }
@@ -45,6 +54,8 @@ enum RelayReply {
     Answered(ClientAnswer),
     /// The person did not answer within the call's limit; the socket was told it is cancelled.
     TimedOut,
+    /// The socket is closed or gone: nothing was sent.
+    Unreachable,
 }
 
 /// How one call to a client ended, wherever its socket is.
@@ -53,6 +64,17 @@ pub(super) enum CallEnd {
     Unreachable,
     Answered(ClientAnswer),
     TimedOut,
+}
+
+/// Take a call on this node's socket, or say how it ends without being sent.
+fn take(connection: &ClientConnection, call_id: &str, lent: bool) -> Result<oneshot::Receiver<ClientAnswer>, CallEnd> {
+    if !lent {
+        return connection.register(call_id).ok_or(CallEnd::Unreachable);
+    }
+    connection.register_lent(call_id).map_err(|refused| match refused {
+        LentRefused::Closed => CallEnd::Unreachable,
+        LentRefused::NotLending => CallEnd::Answered(ClientAnswer::Err(REMOTE_OFF.into())),
+    })
 }
 
 /// The socket a turn's client tools answer from: in this process, or on another gateway node.
@@ -119,6 +141,16 @@ impl ClientLink {
         }
     }
 
+    /// Stop lending the socket's tools (`ClientConnection::revoke`).
+    pub async fn revoke(&self) {
+        match self {
+            Self::Local(connection) => connection.revoke(),
+            Self::Remote(remote) => {
+                remote.publish(Relay::Revoke { connection_id: remote.connection_id.clone() }).await
+            }
+        }
+    }
+
     /// Send the call's frame and wait up to `limit` for the answer. `sent` runs once the frame is
     /// on its way, before the wait.
     pub(super) async fn call(
@@ -126,12 +158,14 @@ impl ClientLink {
         call_id: &str,
         frame: serde_json::Value,
         limit: Duration,
+        lent: bool,
         sent: impl FnOnce(),
     ) -> CallEnd {
         match self {
             Self::Local(connection) => {
-                let Some(answer) = connection.register(call_id) else {
-                    return CallEnd::Unreachable;
+                let answer = match take(connection, call_id, lent) {
+                    Ok(answer) => answer,
+                    Err(end) => return end,
                 };
                 connection.send(frame);
                 sent();
@@ -150,6 +184,7 @@ impl ClientLink {
                     call_id: call_id.to_string(),
                     frame,
                     timeout_ms: u64::try_from(limit.as_millis()).unwrap_or(u64::MAX),
+                    lent,
                 };
                 let envelope = match Envelope::json(KIND_CLIENT_RELAY, &message) {
                     Ok(envelope) => envelope,
@@ -164,13 +199,14 @@ impl ClientLink {
                     Ok(reply) => match reply.decode::<RelayReply>() {
                         Ok(RelayReply::Answered(answer)) => CallEnd::Answered(answer),
                         Ok(RelayReply::TimedOut) => CallEnd::TimedOut,
+                        Ok(RelayReply::Unreachable) => CallEnd::Unreachable,
                         Err(e) => {
                             tracing::warn!(call_id, "an undecodable client tool answer: {e}");
                             CallEnd::Answered(ClientAnswer::Disconnected)
                         }
                     },
                     // Nobody serves that node any more: its sockets are gone with it.
-                    Err(BusError::NoResponders) => CallEnd::Answered(ClientAnswer::Disconnected),
+                    Err(BusError::NoResponders) => CallEnd::Unreachable,
                     Err(e) => {
                         tracing::warn!(call_id, subject = %remote.subject.as_str(), "a client tool call got no answer: {e}");
                         self.cancel(call_id);
@@ -258,16 +294,29 @@ impl ClientRelay {
                         connection.cancel(&call_id);
                     }
                 }
-                Relay::Call { connection_id, call_id, frame, timeout_ms } => {
+                Relay::Revoke { connection_id } => {
+                    if let Some(connection) = self.connections.get(&connection_id) {
+                        connection.revoke();
+                    }
+                }
+                Relay::Call { connection_id, call_id, frame, timeout_ms, lent } => {
                     // Registered and written here, in arrival order; only the wait is spawned.
                     let answer = self
                         .connections
                         .get(&connection_id)
-                        .and_then(|connection| connection.register(&call_id).map(|answer| (connection, answer)));
+                        .ok_or(CallEnd::Unreachable)
+                        .and_then(|connection| take(&connection, &call_id, lent).map(|answer| (connection, answer)));
                     let bus = self.bus.clone();
-                    let Some((connection, answer)) = answer else {
-                        reply(&bus, &envelope, RelayReply::Answered(ClientAnswer::Disconnected)).await;
-                        continue;
+                    let (connection, answer) = match answer {
+                        Ok(taken) => taken,
+                        Err(CallEnd::Answered(answer)) => {
+                            reply(&bus, &envelope, RelayReply::Answered(answer)).await;
+                            continue;
+                        }
+                        Err(_) => {
+                            reply(&bus, &envelope, RelayReply::Unreachable).await;
+                            continue;
+                        }
                     };
                     connection.send(frame);
                     tokio::spawn(async move {
@@ -331,7 +380,7 @@ mod tests {
 
         let call = tokio::spawn({
             let link = link.clone();
-            async move { link.call("c1", json!({ "client_tool_call": {} }), Duration::from_secs(5), || {}).await }
+            async move { link.call("c1", json!({ "client_tool_call": {} }), Duration::from_secs(5), false, || {}).await }
         });
         assert_eq!(frames.recv().await.unwrap(), json!({ "client_tool_call": {} }));
         assert!(connection.answer("c1", ClientAnswer::ok(json!({ "hex": "#fff" }))));
@@ -342,20 +391,20 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_socket_the_gateway_no_longer_holds_reads_as_disconnected() {
+    async fn a_socket_the_gateway_no_longer_holds_is_unreachable() {
         let bus = vizier_schema::InProcess::new().bus();
         let gateway = ClientConnections::for_node("gw-a");
         tokio::spawn(serve(bus.clone(), gateway).await.unwrap().run());
         let link = ClientConnections::for_node("w").link(&binding("gw-a", "gone"), &bus).unwrap();
-        match link.call("c1", json!({}), Duration::from_secs(5), || {}).await {
-            CallEnd::Answered(ClientAnswer::Disconnected) => {}
-            _ => panic!("expected disconnected"),
+        match link.call("c1", json!({}), Duration::from_secs(5), false, || {}).await {
+            CallEnd::Unreachable => {}
+            _ => panic!("expected unreachable"),
         }
         // A node nobody serves is gone with its sockets.
         let link = ClientConnections::for_node("w").link(&binding("gw-z", "x"), &bus).unwrap();
         assert!(matches!(
-            link.call("c1", json!({}), Duration::from_secs(5), || {}).await,
-            CallEnd::Answered(ClientAnswer::Disconnected)
+            link.call("c1", json!({}), Duration::from_secs(5), false, || {}).await,
+            CallEnd::Unreachable
         ));
     }
 
@@ -367,10 +416,32 @@ mod tests {
         let bound = gateway.bind(&connection, vec![], vec![]);
         tokio::spawn(serve(bus.clone(), gateway).await.unwrap().run());
         let link = ClientConnections::for_node("w").link(&bound, &bus).unwrap();
-        let end = link.call("c1", json!({ "call": 1 }), Duration::from_secs(2), || {}).await;
+        let end = link.call("c1", json!({ "call": 1 }), Duration::from_secs(2), false, || {}).await;
         assert!(matches!(end, CallEnd::TimedOut));
         assert_eq!(frames.recv().await.unwrap(), json!({ "call": 1 }));
         assert_eq!(frames.recv().await.unwrap()["client_tool_cancelled"]["call_id"], "c1");
+    }
+
+    #[tokio::test]
+    async fn revoking_from_another_node_ends_the_lent_call_there() {
+        let bus = vizier_schema::InProcess::new().bus();
+        let gateway = ClientConnections::for_node("gw-a");
+        let (connection, mut frames) = ClientConnection::for_tests();
+        let bound = gateway.bind(&connection, vec![], vec![]);
+        connection.lend();
+        tokio::spawn(serve(bus.clone(), gateway).await.unwrap().run());
+        let link = ClientConnections::for_node("gw-b").link(&bound, &bus).unwrap();
+
+        let call = tokio::spawn({
+            let link = link.clone();
+            async move { link.call("c1", json!({ "call": 1 }), Duration::from_secs(5), true, || {}).await }
+        });
+        assert_eq!(frames.recv().await.unwrap(), json!({ "call": 1 }));
+        link.revoke().await;
+        let off = |end| matches!(end, CallEnd::Answered(ClientAnswer::Err(e)) if e == REMOTE_OFF);
+        assert!(off(call.await.unwrap()));
+        assert_eq!(frames.recv().await.unwrap()["client_tool_cancelled"]["call_id"], "c1");
+        assert!(off(link.call("c2", json!({}), Duration::from_secs(5), true, || {}).await), "a later one too");
     }
 
     #[test]

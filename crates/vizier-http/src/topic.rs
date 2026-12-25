@@ -5,14 +5,20 @@
 //! pushes (a turn's frames, detached scripts, reactions, client tool calls) arrives on the
 //! `out` channel given to [`TopicConnection::open`].
 
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use tokio::sync::{broadcast, mpsc};
 use vizier_core::{
-    agents::client::ClientConnection,
+    agents::client::{
+        ClientConnection, declare,
+        host::{ClientHosts, HostError, HostRecord},
+    },
     auth::Principal,
     schema::{
-        VizierAttachmentContent, VizierChannelId, VizierRequest, VizierRequestContent, VizierSession,
+        Borrower, VizierAttachmentContent, VizierChannelId, VizierRequest, VizierRequestContent, VizierSession,
     },
     service::ServiceError,
     storage::agent::AgentStorage,
@@ -26,7 +32,7 @@ use vizier_core::{
 use crate::{
     api::v1::agents::channel::{
         ClientLimits, WebSocketReactionMessage, answer_turn, bind_client_tools, check_client_context,
-        check_client_event, client_call_state, client_error, client_tool_result, question_error, spawn_delivery, ui_page_state, webui_reaction,
+        check_client_event, client_call_state, client_error, client_tool_result, question_error, spawn_delivery, takes_client_tools, ui_page_state, webui_reaction,
     },
     state::HTTPState,
 };
@@ -57,6 +63,51 @@ fn stamp_on_receipt(request: &mut vizier_core::schema::VizierRequest, principal:
     // Only a platform reader says whether a sender is proven.
     request.verified = None;
     request.app_origin = None;
+    // Set by the socket from its own caller.
+    request.borrower = None;
+}
+
+/// Whether this caller is a person on a device of their own, who may lend that device's tools to
+/// their conversation and borrow another's. An API key speaks for a program, so it does neither.
+fn on_own_device(principal: &Principal) -> bool {
+    use vizier_core::auth::AuthMethod;
+    matches!(principal.method, AuthMethod::Jwt | AuthMethod::Desktop)
+}
+
+/// What a device says about lending its tools (`client_host`).
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum HostRequest {
+    On(HostOn),
+    Beat { host_id: String },
+    Off { host_id: String },
+}
+
+#[derive(serde::Deserialize)]
+struct HostOn {
+    host_id: String,
+    name: String,
+    lends: Vec<String>,
+    client_tools: Vec<declare::ClientToolDeclaration>,
+    #[serde(default)]
+    client_categories: Vec<declare::ClientCategoryDeclaration>,
+    /// Take over from another device.
+    #[serde(default)]
+    replace: bool,
+}
+
+fn host_refusal(refused: HostError) -> serde_json::Value {
+    match refused {
+        HostError::Invalid(message) => client_error("invalid_host", None, message),
+        HostError::Taken(name) => {
+            client_error("host_taken", None, format!("remote mode is on for this conversation on {name}"))
+        }
+        HostError::Unknown => client_error("host_unknown", None, "this device is not the conversation's host"),
+        HostError::State(e) => {
+            tracing::warn!("remote mode could not be changed: {e}");
+            client_error("host_failed", None, "remote mode could not be changed; try again")
+        }
+    }
 }
 
 /// The conversation this caller means by `channel_id`.
@@ -113,6 +164,10 @@ pub struct TopicConnection {
     connection: Arc<ClientConnection>,
     /// Where this process finds the socket a request names; the binding holds only its id.
     connections: vizier_core::agents::client::ClientConnections,
+    /// Which device lends its tools to which conversation.
+    hosts: ClientHosts,
+    /// This socket is the conversation's host, as far as it knows: its close is then told.
+    hosting: AtomicBool,
     /// The shared question service: a submission is validated
     /// and claimed through it before a turn is queued.
     questions: Arc<vizier_core::questions::Questions>,
@@ -205,6 +260,13 @@ impl TopicConnection {
         // this one included. A turn's frames are published only there, so nothing arrives twice.
         let events = deps.transport.subscribe_session_events();
 
+        // Which device lends its tools here, if any. Read after subscribing, so no change between
+        // the two is missed.
+        let hosts = ClientHosts::new(deps.transport.bus());
+        if let Some(host) = hosts.get(&session).await {
+            connection.send(ServerFrame::ClientHost(host.view()).to_value());
+        }
+
         // A check is sent to this socket only (the bus request reached it), never published.
         let verifier = {
             let out = out.clone();
@@ -223,6 +285,8 @@ impl TopicConnection {
             limits,
             connection,
             connections: deps.client_connections.clone(),
+            hosts,
+            hosting: AtomicBool::new(false),
             questions: deps.questions.clone(),
             client_rx: Some(client_rx),
             events: Some(events),
@@ -248,8 +312,91 @@ impl TopicConnection {
     pub fn close(&self) {
         self.connection.close();
         self.connections.remove(&self.connection.id);
+        if self.hosting.swap(false, Ordering::SeqCst)
+            && let Ok(runtime) = tokio::runtime::Handle::try_current()
+        {
+            let (hosts, transport) = (self.hosts.clone(), self.transport.clone());
+            let (session, connection) = (self.session.clone(), self.connection.id.clone());
+            runtime.spawn(async move {
+                if let Some(host) = hosts.offline(&session, &connection).await {
+                    transport.publish_session_event(SessionEvent {
+                        session,
+                        frame: SessionFrame::ClientHost(host.view()),
+                    });
+                }
+            });
+        }
         if let Some(verifier) = &self.verifier {
             verifier.close();
+        }
+    }
+
+    /// Whose lent tools a message from this socket may use.
+    fn borrower(&self) -> Option<Borrower> {
+        on_own_device(&self.principal).then(|| Borrower {
+            user_id: self.principal.user_id.clone(),
+            connection_id: self.connection.id.clone(),
+        })
+    }
+
+    /// A `client_host` frame: this device starts, keeps up or stops lending its tools to the
+    /// conversation. `Err` is the `client_error` frame to send back.
+    async fn client_host(&self, payload: &serde_json::Value) -> Result<(), serde_json::Value> {
+        if !on_own_device(&self.principal) {
+            return Err(client_error("host_forbidden", None, "only a person signed in on their own device can use remote mode"));
+        }
+        let host = match serde_json::from_value::<HostRequest>(payload.clone()) {
+            Ok(HostRequest::On(on)) => self.start_hosting(on).await?.view(),
+            Ok(HostRequest::Beat { host_id }) => {
+                self.hosts.beat(&self.session, &host_id, &self.connection.id).await.map_err(host_refusal)?.view()
+            }
+            Ok(HostRequest::Off { host_id }) => {
+                let ended = self
+                    .hosts
+                    .release(&self.session, &host_id, &self.principal.user_id)
+                    .await
+                    .map_err(host_refusal)?;
+                let Some(ended) = ended else { return Ok(()) };
+                self.revoke(&ended).await;
+                ended.view_off()
+            }
+            Err(e) => return Err(client_error("invalid_host", None, format!("the frame is not a client_host frame: {e}"))),
+        };
+        self.transport.publish_session_event(SessionEvent {
+            session: self.session.clone(),
+            frame: SessionFrame::ClientHost(host),
+        });
+        Ok(())
+    }
+
+    async fn start_hosting(&self, on: HostOn) -> Result<HostRecord, serde_json::Value> {
+        let mut tools = on.client_tools;
+        declare::drop_retired(&mut tools);
+        declare::validate(&tools, &on.client_categories).map_err(|e| e.frame())?;
+        let binding = self.connections.bind(&self.connection, tools, on.client_categories);
+        let record = HostRecord::new(on.host_id, self.principal.user_id.clone(), on.name, on.lends, binding)
+            .map_err(host_refusal)?;
+        // Before the record is there: a turn that finds it may call at once.
+        self.connection.lend();
+        match self.hosts.claim(&self.session, record.clone(), on.replace).await {
+            Ok(before) => {
+                self.hosting.store(true, Ordering::SeqCst);
+                if let Some(before) = before.filter(|b| b.binding.connection_id != self.connection.id) {
+                    self.revoke(&before).await;
+                }
+                Ok(record)
+            }
+            Err(refused) => {
+                self.connection.revoke();
+                Err(host_refusal(refused))
+            }
+        }
+    }
+
+    /// End what a host still does for other devices, wherever its socket is.
+    async fn revoke(&self, host: &HostRecord) {
+        if let Some(link) = self.connections.link(&host.binding, self.transport.bus()) {
+            link.revoke().await;
         }
     }
 
@@ -362,7 +509,7 @@ impl TopicConnection {
                         // Idempotent: the same person pressing start on a reconnected socket
                         // re-binds the lane, which is what keeps the session from going silent.
                         existing.rebind(self.connection.clone());
-                        existing.set_client(tools, notes);
+                        existing.set_client(tools, notes, self.borrower());
                         existing.set_state(SessionState::Listening);
                         return;
                     }
@@ -452,7 +599,7 @@ impl TopicConnection {
                 session.set_storage(self.storage.clone());
                 session.set_description(description);
                 session.set_sender(self.principal.as_sender());
-                session.set_client(tools, notes);
+                session.set_client(tools, notes, self.borrower());
                 // T110: remember which key opened this call, so revoking or lapsing it can end the
                 // call later. `None` for a person signed in through the WebUI or the desktop app.
                 session.set_key_origin(match &self.principal.method {
@@ -511,7 +658,7 @@ impl TopicConnection {
                 };
                 if !end.client.is_empty() {
                     match self.call_client(end.client) {
-                        Ok((tools, notes)) => session.set_client(tools, notes),
+                        Ok((tools, notes)) => session.set_client(tools, notes, self.borrower()),
                         Err(message) => {
                             self.send_live_voice(LiveVoiceControl::Error { kind: EndReason::ProviderFailed, message });
                             return;
@@ -809,6 +956,10 @@ impl TopicConnection {
                             if let Err(error) = client_tool_result(self.services.deps(), &self.session, &self.connection, payload).await {
                                 send_frame(error).await;
                             }
+                        } else if let Some(payload) = client_frame("client_host") {
+                            if let Err(error) = self.client_host(payload).await {
+                                send_frame(error).await;
+                            }
                         } else if let Some(payload) = client_frame("client_call_state") {
                             if let Err(error) = client_call_state(&self.storage, &self.transport, &self.session, &self.limits, payload).await {
                                 send_frame(error).await;
@@ -915,6 +1066,7 @@ impl TopicConnection {
                                 refuse(error).await;
                                 return;
                             }
+                            request.borrower = self.borrower().filter(|_| takes_client_tools(&request.content));
                             if let VizierRequestContent::ClientEvent(event) = &mut request.content
                                 && let Err(error) = check_client_event(&self.storage, &self.session, &self.limits, event).await
                             {
@@ -1075,7 +1227,8 @@ impl TopicOutbound {
                             // The declaring socket already has the call itself, sent directly.
                             SessionFrame::ClientToolCall { connection_id, call } => (connection_id
                                 != self.connection.id)
-                                .then(|| ServerFrame::ClientToolCall(ClientToolCall { call, answer: false, deferred: false }).into()),
+                                .then(|| ServerFrame::ClientToolCall(ClientToolCall { call, answer: false, deferred: false, lent: false }).into()),
+                            SessionFrame::ClientHost(host) => Some(ServerFrame::ClientHost(host).into()),
                             SessionFrame::ClientCallOutcome { call_id, outcome } => {
                                 Some(ServerFrame::ClientToolOutcome { call_id, outcome }.into())
                             }
@@ -1419,6 +1572,8 @@ mod tests {
             },
             connection,
             connections: deps.client_connections.clone(),
+            hosts: ClientHosts::new(deps.transport.bus()),
+            hosting: AtomicBool::new(false),
             questions: deps.questions.clone(),
             client_rx: Some(client_rx),
             events: Some(deps.transport.subscribe_session_events()),
@@ -1473,6 +1628,97 @@ mod tests {
                 assert_eq!(files[0].filename, "shot.png");
             }
             other => panic!("{other:?}"),
+        }
+    }
+
+    fn person(method: vizier_core::auth::AuthMethod) -> Principal {
+        Principal { method, ..officer(live_key()) }
+    }
+
+    fn host_on(host: &str, replace: bool) -> serde_json::Value {
+        serde_json::json!({ "client_host": { "on": {
+            "host_id": host, "name": format!("{host}'s name"), "lends": ["Web browser"], "replace": replace,
+            "client_tools": [{ "name": "open", "category": "browser", "description": "x", "input_schema": { "type": "object" } }],
+        } } })
+    }
+
+    fn refusal(socket: &Socket) -> String {
+        let frame = socket.out_rx.try_recv().expect("a refusal");
+        frame["client_error"]["code"].as_str().unwrap_or_default().to_string()
+    }
+
+    async fn host_state(socket: &mut Socket) -> vizier_core::transport::frames::ClientHost {
+        let told = async {
+            loop {
+                if let SessionFrame::ClientHost(host) = socket.events.recv().await.expect("events").frame {
+                    return host;
+                }
+            }
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(5), told).await.expect("the conversation is told")
+    }
+
+    #[tokio::test]
+    async fn a_device_turns_remote_mode_on_keeps_it_up_and_turns_it_off() {
+        use vizier_core::{auth::AuthMethod, transport::frames::ClientHostState as State};
+        let mut socket = socket(person(AuthMethod::Desktop), "host", None).await;
+        let beat = serde_json::json!({ "client_host": { "beat": { "host_id": "mac" } } });
+        socket.conn.handle_inbound(beat.clone()).await;
+        assert_eq!(refusal(&socket), "host_unknown");
+
+        socket.conn.handle_inbound(host_on("mac", false)).await;
+        let on = host_state(&mut socket).await;
+        assert_eq!((on.state, on.name.as_str()), (State::Connected, "mac's name"));
+        socket.conn.handle_inbound(beat).await;
+        assert_eq!(host_state(&mut socket).await.state, State::Connected);
+        socket.conn.handle_inbound(host_on("mini", false)).await;
+        assert_eq!(refusal(&socket), "host_taken");
+
+        socket.conn.handle_inbound(host_on("mac", false)).await;
+        host_state(&mut socket).await;
+        let lent = socket.conn.connection.register_lent("c1").expect("it lends");
+        socket.conn.handle_inbound(serde_json::json!({ "client_host": { "off": { "host_id": "mac" } } })).await;
+        assert_eq!(host_state(&mut socket).await.state, State::Off);
+        assert!(lent.await.is_ok(), "the running call ended");
+        assert!(socket.conn.connection.register_lent("c2").is_err());
+        assert!(socket.conn.hosts.get(&socket.conversation).await.is_none());
+
+        // The socket closing leaves the host's name behind, as offline.
+        socket.conn.handle_inbound(host_on("mac", false)).await;
+        host_state(&mut socket).await;
+        socket.conn.close();
+        assert_eq!(host_state(&mut socket).await.state, State::Offline);
+    }
+
+    #[tokio::test]
+    async fn malformed_hosts_and_programs_are_refused() {
+        use vizier_core::auth::AuthMethod;
+        let desktop = socket(person(AuthMethod::Desktop), "host", None).await;
+        desktop.conn.handle_inbound(serde_json::json!({ "client_host": { "sideways": {} } })).await;
+        assert_eq!(refusal(&desktop), "invalid_host");
+        let mut unnamed = host_on("mac", false);
+        unnamed["client_host"]["on"]["name"] = "".into();
+        desktop.conn.handle_inbound(unnamed).await;
+        assert_eq!(refusal(&desktop), "invalid_host");
+        let mut bad_tool = host_on("mac", false);
+        bad_tool["client_host"]["on"]["client_tools"][0]["name"] = "Open It".into();
+        desktop.conn.handle_inbound(bad_tool).await;
+        assert_eq!(refusal(&desktop), "invalid_client_tools");
+
+        let key = AuthMethod::ApiKey { scoped: false, key_id: None, expires_at: None };
+        let program = socket(person(key), "host", None).await;
+        program.conn.handle_inbound(host_on("mac", false)).await;
+        assert_eq!(refusal(&program), "host_forbidden");
+    }
+
+    #[test]
+    fn only_a_person_on_their_own_device_borrows() {
+        use vizier_core::auth::AuthMethod;
+        let key = |scoped| AuthMethod::ApiKey { scoped, key_id: None, expires_at: None };
+        assert!(on_own_device(&person(AuthMethod::Jwt)));
+        assert!(on_own_device(&person(AuthMethod::Desktop)));
+        for program in [key(false), key(true), AuthMethod::OnBehalf { agent_id: "a".into() }] {
+            assert!(!on_own_device(&person(program)));
         }
     }
 

@@ -94,6 +94,8 @@ pub enum SessionFrame {
         call_id: String,
         outcome: crate::schema::ClientCallOutcome,
     },
+    /// The conversation's host in remote mode changed, or is still there.
+    ClientHost(frames::ClientHost),
     /// A deferrable tool's call was deferred: any socket open on the session may deliver it.
     ClientCallDeferred { call_id: String },
     /// One step of a running turn, saved as it happened,

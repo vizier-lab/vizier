@@ -2,7 +2,7 @@
 
 In the desktop app, an agent can open web pages in a browser of its own: read them, click, type, take pictures and download files. You watch in the conversation and step in when it needs you.
 
-The browser is part of the desktop app only. A server installation, web access from another device, Discord, Telegram and scheduled tasks do not have it.
+The browser is part of the desktop app only. A server installation, Discord, Telegram and scheduled tasks do not have it. Your other devices can use it in a chat with [remote mode](./remote-mode.md) on.
 
 ## Add it to an agent
 

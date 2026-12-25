@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 3
+    "minor": 4
   },
   "openapi": {
     "components": {
@@ -10593,6 +10593,48 @@
           ],
           "type": "object"
         },
+        "ClientHost": {
+          "properties": {
+            "fresh_ms": {
+              "format": "int64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "host_id": {
+              "type": "string"
+            },
+            "lends": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "state": {
+              "$ref": "#/components/schemas/ClientHostState"
+            }
+          },
+          "required": [
+            "host_id",
+            "name",
+            "lends",
+            "state"
+          ],
+          "type": "object"
+        },
+        "ClientHostState": {
+          "enum": [
+            "connected",
+            "offline",
+            "off"
+          ],
+          "type": "string"
+        },
         "ClientToolCall": {
           "allOf": [
             {
@@ -10604,6 +10646,9 @@
                   "type": "boolean"
                 },
                 "deferred": {
+                  "type": "boolean"
+                },
+                "lent": {
                   "type": "boolean"
                 }
               },
@@ -18514,6 +18559,17 @@
               },
               "required": [
                 "client_tools_resolved"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "client_host": {
+                  "$ref": "#/components/schemas/ClientHost"
+                }
+              },
+              "required": [
+                "client_host"
               ],
               "type": "object"
             },

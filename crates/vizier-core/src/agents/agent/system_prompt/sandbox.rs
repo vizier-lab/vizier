@@ -79,7 +79,7 @@ mod tests {
 
     fn with_client_flagged(base: &[CategorySummary], ends_turn: bool) -> Vec<CategorySummary> {
         use crate::agents::client::{
-            ClientBinding, ClientCategoryDeclaration, ClientConnection, ClientToolDeclaration, ClientTools,
+            ClientBinding, ClientCategoryDeclaration, ClientConnection, ClientToolDeclaration, ClientTools, Offer,
         };
         let tool = |name: &str, category: &str| ClientToolDeclaration {
             name: name.into(),
@@ -102,8 +102,7 @@ mod tests {
             }],
         };
         let client = ClientTools::resolve(
-            &binding,
-            connection.clone(),
+            &[Offer { binding, link: connection.into(), lent: false }],
             &[],
             &[],
             crate::schema::VizierSession("a".into(), crate::schema::VizierChannelId::System, None),

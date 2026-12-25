@@ -499,6 +499,19 @@ pub struct VizierRequest {
     #[schemars(skip)]
     #[cfg_attr(feature = "utoipa", schema(ignore))]
     pub client: Option<crate::agents::client::ClientBinding>,
+    /// Whose lent client tools this one turn may use (remote mode). Set on receipt, only for a
+    /// person signed in on a device of their own; never stored, so a resumed turn has none.
+    #[serde(skip)]
+    #[schemars(skip)]
+    #[cfg_attr(feature = "utoipa", schema(ignore))]
+    pub borrower: Option<Borrower>,
+}
+
+/// The person and connection a message came from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Borrower {
+    pub user_id: String,
+    pub connection_id: String,
 }
 
 /// The `# Attached Files` block for a request's attachments: what reached the conversation's

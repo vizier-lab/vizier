@@ -4,7 +4,8 @@ const browser = {
     takeOver: vi.fn(async () => {}),
     handBack: vi.fn(async () => ({ page: { url: 'https://fares.example/account', title: 'Account', tab: 't1' } })),
 }
-vi.mock('../../api/transport', () => ({ transport: { desktop: { browser } } }))
+const transport: { desktop?: { browser: typeof browser } } = { desktop: { browser } }
+vi.mock('../../api/transport', () => ({ transport }))
 
 const { cardMode, decline, handBack, releaseForMessage, takeOver, wasReleased, DECLINED, HANDED_BACK } = await import('./handoff')
 const { liveBrowser, patchBrowser, applyFrame } = await import('./live')
@@ -52,6 +53,24 @@ describe('the hand-off', () => {
         await decline(ctx)
         expect(ctx.saveState).toHaveBeenCalledWith(expect.objectContaining({ handoff: 'declined' }))
         expect(ctx.sendEvent).toHaveBeenCalledWith(DECLINED, {})
+    })
+
+    it('is declined from a device without the browser, only while it waits', async () => {
+        transport.desktop = undefined
+        try {
+            const waiting = context()
+            Object.assign(waiting.ask.call.state, { handoff: 'waiting' })
+            await decline(waiting)
+            expect(waiting.saveState).toHaveBeenCalledWith(expect.objectContaining({ handoff: 'declined' }))
+            expect(waiting.sendEvent).toHaveBeenCalledWith(DECLINED, {})
+            const answered = context()
+            Object.assign(answered.ask.call.state, { handoff: 'handed_back' })
+            await decline(answered)
+            expect(answered.saveState).not.toHaveBeenCalled()
+            expect(answered.sendEvent).not.toHaveBeenCalled()
+        } finally {
+            transport.desktop = { browser }
+        }
     })
 
     it('gives the browser back for a typed message, only while driving', () => {

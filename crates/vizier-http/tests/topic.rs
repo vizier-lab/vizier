@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use vizier_core::{
     config::VizierConfig,
     runtime::{RuntimeOptions, VizierRuntime},
+    schema::{VizierChannelId, VizierRequest, VizierRequestContent, VizierResponseContent, VizierSession},
     storage::user::UserStorage,
 };
 use vizier_http::{auth::AuthService, embedded::Dispatcher};
@@ -232,4 +233,181 @@ async fn a_turn_looks_the_same_over_the_socket_and_the_dispatcher() {
 
     // The same kinds of frame, in the same order, over both.
     assert_eq!(kinds(&socket_frames), kinds(&desktop_frames));
+}
+
+/// One device's end of a conversation.
+struct Device {
+    topic: vizier_http::topic::TopicConnection,
+    frames: flume::Receiver<Value>,
+}
+
+impl Device {
+    async fn open(dispatcher: &Dispatcher) -> Self {
+        let (tx, frames) = flume::unbounded();
+        let mut topic = dispatcher.open_topic("plug", "app", "t-remote", tx).await.expect("opens");
+        tokio::spawn(topic.outbound().expect("outbound half").run());
+        Self { topic, frames }
+    }
+
+    async fn send(&self, frame: Value) {
+        self.topic.handle_inbound(frame).await;
+    }
+
+    /// The next frame `pick` takes something from.
+    #[track_caller]
+    fn next<'a, T: 'a>(
+        &'a self,
+        what: &'a str,
+        pick: impl Fn(&Value) -> Option<T> + 'a,
+    ) -> impl Future<Output = T> + 'a {
+        let asked = std::panic::Location::caller();
+        async move {
+            let mut passed = vec![];
+            let found = tokio::time::timeout(Duration::from_secs(20), async {
+                loop {
+                    let frame = self.frames.recv_async().await.expect("the conversation is open");
+                    if let Some(found) = pick(&frame) {
+                        return found;
+                    }
+                    passed.push(frame.to_string());
+                }
+            })
+            .await;
+            found.unwrap_or_else(|_| panic!("no {what} for {asked}, only {passed:#?}"))
+        }
+    }
+
+    #[track_caller]
+    fn reply(&self) -> impl Future<Output = String> + '_ {
+        self.next("reply", |f| f["content"]["message"]["content"].as_str().map(str::to_string))
+    }
+
+    async fn host_state(&self, state: &str) -> Value {
+        self.next(state, |f| (f["client_host"]["state"] == state).then(|| f["client_host"].clone())).await
+    }
+
+    /// The call this device has to answer.
+    async fn call(&self) -> Value {
+        self.next("call", |f| (f["client_tool_call"]["answer"] == true).then(|| f["client_tool_call"].clone())).await
+    }
+}
+
+fn hosting(replace: bool) -> Value {
+    json!({ "client_host": { "on": {
+        "host_id": "mac", "name": "MacBook Pro", "lends": ["Web browser"], "replace": replace,
+        "client_tools": [{
+            "name": "read", "category": "browser", "description": "Read the page.",
+            "input_schema": { "type": "object", "properties": {} },
+        }],
+        "client_categories": [{ "name": "browser", "description": "A browser." }],
+    } } })
+}
+
+/// A message that has the agent run `code`.
+fn script(code: &str) -> Value {
+    request(&json!({ "tool": "execute_python", "arguments": { "intent": "look", "code": code } }).to_string())
+}
+
+const LOOK: &str = "try:\n    r = browser_read()\nexcept Exception as e:\n    r = str(e)\nr";
+
+/// Remote mode: the phone's message uses the computer's tool, over the same conversation.
+#[tokio::test(flavor = "multi_thread")]
+async fn another_device_uses_the_tools_of_the_one_that_hosts() {
+    let Some(plug) = Dummyplug::start() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let mut config = VizierConfig::with_workspace(dir.path().to_path_buf());
+    config.channels.http.as_mut().unwrap().jwt_secret = "remote-secret".into();
+    let runtime = VizierRuntime::start(RuntimeOptions { config, ..Default::default() }).await.unwrap();
+    let storage = runtime.deps().storage.clone();
+    let role = storage.create_role("system", vec![], true).await.unwrap();
+    let olive = storage.create_user("olive", "", &role.role_id).await.unwrap();
+    let dispatcher = Dispatcher::new(&runtime, olive.user_id.clone());
+    for (method, path, body) in [
+        ("PUT", "/api/v1/providers/dummyplug", json!({ "base_url": format!("http://127.0.0.1:{}/v1", plug.port) })),
+        ("POST", "/api/v1/agents", json!({ "agent_id": "plug", "name": "Plug", "provider": "dummyplug", "model": "dummyplug" })),
+    ] {
+        let built = Request::builder().method(method).uri(path).header("content-type", "application/json");
+        let res = dispatcher.dispatch(built.body(Body::from(body.to_string())).unwrap()).await;
+        assert!(res.status().is_success(), "{method} {path}: {}", res.status());
+    }
+
+    let mac = Device::open(&dispatcher).await;
+    let phone = Device::open(&dispatcher).await;
+
+    // Off: the phone's turn has no such tool, and nothing is said of a computer.
+    phone.send(request("context")).await;
+    let context = phone.reply().await;
+    assert!(!context.contains("Remote Mode"), "{context}");
+
+    mac.send(hosting(false)).await;
+    let host = phone.host_state("connected").await;
+    assert_eq!((&host["name"], &host["lends"]), (&json!("MacBook Pro"), &json!(["Web browser"])));
+    assert!(host["fresh_ms"].as_u64().is_some_and(|ms| ms > 0 && ms <= 45_000), "{host}");
+
+    phone.send(request("context")).await;
+    let context = phone.reply().await;
+    assert!(context.contains("\"MacBook Pro\" lends its tools (Web browser)"), "{context}");
+    // The computer's own message is not told that it borrows from itself.
+    mac.send(request("context")).await;
+    let context = phone.reply().await;
+    assert!(!context.contains("Remote Mode"), "{context}");
+
+    // The call goes to the computer, marked as lent, and its answer reaches the script.
+    phone.send(script(LOOK)).await;
+    let call = mac.call().await;
+    assert_eq!((&call["tool"], &call["lent"]), (&json!("read"), &json!(true)), "{call}");
+    mac.send(json!({ "client_tool_result": { "call_id": call["call_id"], "ok": "Fares from 41" } })).await;
+    let reply = phone.reply().await;
+    assert!(reply.contains("Fares from 41"), "{reply}");
+
+    // A task or a program in the same conversation is nobody's device, so it borrows nothing.
+    let unattended = VizierRequest { content: VizierRequestContent::Chat("context".into()), ..Default::default() };
+    let session = VizierSession("plug".into(), VizierChannelId::HTTP("olive".into(), "app".into()), Some("t-remote".into()));
+    let (reply, replies) = runtime.transport().reply_channel().await.unwrap();
+    runtime.transport().send_request(session, unattended, Some(reply)).await.unwrap();
+    phone.next("the same conversation", |f| f["history_entry"]["content"]["Request"].is_object().then_some(())).await;
+    let context = loop {
+        match replies.recv_async().await.expect("a reply").content {
+            VizierResponseContent::Message { content, .. } => break content,
+            VizierResponseContent::Error { message, .. } => panic!("{message}"),
+            _ => {}
+        }
+    };
+    assert!(!context.contains("Remote Mode"), "{context}");
+
+    // Turned off during a call: that call ends, and the next one of the script is refused.
+    phone.send(script(&format!("{LOOK}\nfirst = r\n{LOOK}\n[first, r]"))).await;
+    let call = mac.call().await;
+    let started = std::time::Instant::now();
+    mac.send(json!({ "client_host": { "off": { "host_id": "mac" } } })).await;
+    let cancelled = mac.next("cancel", |f| f["client_tool_cancelled"]["call_id"].as_str().map(str::to_string)).await;
+    assert_eq!(cancelled, call["call_id"]);
+    phone.host_state("off").await;
+    assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
+    let reply = phone.reply().await;
+    assert_eq!(reply.matches("\"browser_read: remote_off").count(), 2, "{reply}");
+
+    // The computer's connection is cut during a call: the agent learns it may have been done.
+    mac.send(hosting(false)).await;
+    phone.host_state("connected").await;
+    phone.send(script(LOOK)).await;
+    mac.call().await;
+    mac.topic.close();
+    phone.host_state("offline").await;
+    let reply = phone.reply().await;
+    assert!(reply.contains("host_lost"), "{reply}");
+    phone.send(request("context")).await;
+    let context = phone.reply().await;
+    assert!(context.contains("it is offline, so you don't have them"), "{context}");
+
+    // Back on a new connection, the next message has the tools again.
+    let mac = Device::open(&dispatcher).await;
+    mac.host_state("offline").await;
+    mac.send(hosting(false)).await;
+    phone.host_state("connected").await;
+    phone.send(script(LOOK)).await;
+    let call = mac.call().await;
+    mac.send(json!({ "client_tool_result": { "call_id": call["call_id"], "ok": "Seat 12A" } })).await;
+    let reply = phone.reply().await;
+    assert!(reply.contains("Seat 12A"), "{reply}");
 }

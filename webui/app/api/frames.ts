@@ -567,6 +567,8 @@ export interface ClientToolCallFrame {
     answer: boolean
     // A deferred call delivered now that a client is back.
     deferred?: boolean
+    // Made for a message from another device, which uses this one's tools in remote mode.
+    lent?: boolean
   }
 }
 
@@ -591,6 +593,34 @@ export interface ClientToolCancelledFrame {
 
 export interface ClientErrorFrame {
   client_error: { code: string; message: string; call_id?: string; tool?: string; rule?: string; set_id?: string; question_id?: string; request_timestamp?: string }
+}
+
+/** The device whose tools the conversation's other devices may use (remote mode). */
+export interface ClientHost {
+  host_id: string
+  name: string
+  /** What it lends, in words to show. */
+  lends: string[]
+  state: 'connected' | 'offline' | 'off'
+  /** While connected: how long this holds without another frame. */
+  fresh_ms?: number
+}
+
+/** Client → server. `on` is sent again after every reconnect, `beat` every 15 s. */
+export type ClientHostRequest = {
+  client_host:
+    | {
+        on: {
+          host_id: string
+          name: string
+          lends: string[]
+          client_tools: ClientToolDeclaration[]
+          client_categories: ClientCategoryDeclaration[]
+          replace?: boolean
+        }
+      }
+    | { beat: { host_id: string } }
+    | { off: { host_id: string } }
 }
 
 export type ClientFrame =
@@ -678,6 +708,7 @@ export type Frame =
     | { kind: 'live_voice'; frame: ServerFrame }
     | { kind: 'ui_page_verified'; pageId: string; version: number; verification: unknown }
     | { kind: 'ui_page_state'; pageId: string; state: unknown; stateSeq: number }
+    | { kind: 'client_host'; host: ClientHost }
     | { kind: 'ui_verify'; requestId: string; pageId: string; version: number; observeMs: number }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -730,6 +761,7 @@ export function classifyFrame(raw: unknown): Frame | null {
         const v = (raw as unknown as UiPageStateFrame).ui_page_state
         return { kind: 'ui_page_state', pageId: v.page_id, state: v.state, stateSeq: v.state_seq }
     }
+    if ('client_host' in raw && isObj(raw.client_host)) return { kind: 'client_host', host: raw.client_host as unknown as ClientHost }
     if (CLIENT_KEYS.some((k) => k in raw)) return { kind: 'client', frame: raw as unknown as ClientFrame }
     if ('content' in raw) return { kind: 'response', response: raw as unknown as WebSocketResponse }
     return null

@@ -81,7 +81,7 @@ pub use provider::{
 pub use request::{
     AppOrigin,
     AppScheduledAsk,
-    AttachmentResolver, ClientEvent, ModelOverride, NoopAttachmentResolver, PlatformMessageId,
+    AttachmentResolver, Borrower, ClientEvent, ModelOverride, NoopAttachmentResolver, PlatformMessageId,
     ReactionAction, ReactionEntry, RequestSender, SEND_NOW, SideChat, SideChatTurn, VizierAttachment,
     VizierAttachmentContent, VizierRequest, VizierRequestContent, attachments_note,
 };

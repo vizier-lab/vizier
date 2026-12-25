@@ -985,16 +985,26 @@ impl VizierAgent {
         // model runs. Taken off the request so nothing downstream holds the connection.
         // The binding only names the connection and its node: a socket of this node that has
         // closed reads as closed, and one on another gateway node is reached over the bus.
-        let live_binding = req.client.take().and_then(|binding| {
+        let link = |binding: crate::agents::client::ClientBinding, lent| {
             let link = self.deps.client_connections.link(&binding, self.transport.bus())?;
-            Some((binding, link))
-        });
-        ctx.client = match live_binding {
-            Some((binding, connection)) => {
+            Some(crate::agents::client::Offer { binding, link, lent })
+        };
+        let mut offers: Vec<_> = req.client.take().and_then(|binding| link(binding, false)).into_iter().collect();
+        // In remote mode another device of the same person lends its tools to the conversation.
+        let mut host_note = None;
+        if let Some(borrower) = req.borrower.take() {
+            let hosts = crate::agents::client::host::ClientHosts::new(self.transport.bus());
+            if let Some(host) = hosts.for_borrower(&session, &borrower).await {
+                let offer = host.is_connected().then(|| link(host.binding.clone(), true)).flatten();
+                host_note = Some(host.note(offer.is_some()));
+                offers.extend(offer);
+            }
+        }
+        ctx.client = match offers.is_empty() {
+            false => {
                 let catalogue = tools.router.catalogue(&ctx).await;
                 let client = crate::agents::client::ClientTools::resolve(
-                    &binding,
-                    connection,
+                    &offers,
                     &catalogue,
                     &tools.router.client_reserved_categories(),
                     session.clone(),
@@ -1004,7 +1014,7 @@ impl VizierAgent {
                 client.announce().await;
                 Some(client)
             }
-            None => None,
+            true => None,
         };
 
         let mut history = self
@@ -1125,6 +1135,10 @@ impl VizierAgent {
         // part of the user message, so the request's own text stays exactly what the agent
         // wrote — which is what a script reads and what the offline harness parses.
         let context = match woken_note(&req.content) {
+            Some(note) => format!("{context}\n\n{note}"),
+            None => context,
+        };
+        let context = match host_note {
             Some(note) => format!("{context}\n\n{note}"),
             None => context,
         };
