@@ -2288,7 +2288,7 @@
         "tags": [
           "agents"
         ],
-        "description": "The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and message text.",
+        "description": "The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and message text, and for one platform its channel and server names.",
         "operationId": "list_agent_conversations",
         "parameters": [
           {
@@ -2303,7 +2303,7 @@
           {
             "name": "q",
             "in": "path",
-            "description": "Matches titles and message text.",
+            "description": "Matches titles and message text; with `channel` `discord` or `telegram`, channel and\nserver names too.",
             "required": true,
             "schema": {
               "type": [
@@ -2362,6 +2362,15 @@
                 "boolean",
                 "null"
               ]
+            }
+          },
+          {
+            "name": "place",
+            "in": "query",
+            "description": "Only conversations in this server, as `places` names it. With `channel` `discord`.",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -12664,6 +12673,13 @@
                 ],
                 "description": "Pass as `cursor` for the next page."
               },
+              "places": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ConversationPlace"
+                },
+                "description": "Asked for Discord: the servers its conversations are in, for `place`."
+              },
               "total": {
                 "type": "integer",
                 "description": "Matches after `q` and `channel`, before paging.",
@@ -22422,10 +22438,34 @@
             ],
             "description": "Pass as `cursor` for the next page."
           },
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationPlace"
+            },
+            "description": "Asked for Discord: the servers its conversations are in, for `place`."
+          },
           "total": {
             "type": "integer",
             "description": "Matches after `q` and `channel`, before paging.",
             "minimum": 0
+          }
+        }
+      },
+      "ConversationPlace": {
+        "type": "object",
+        "required": [
+          "name",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "description": "A server's name, as `place` on its conversations."
           }
         }
       },

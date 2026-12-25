@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 3
+    "minor": 4
   },
   "openapi": {
     "components": {
@@ -1700,6 +1700,12 @@
                     "string",
                     "null"
                   ]
+                },
+                "places": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationPlace"
+                  },
+                  "type": "array"
                 },
                 "total": {
                   "minimum": 0,
@@ -10921,6 +10927,12 @@
                 "null"
               ]
             },
+            "places": {
+              "items": {
+                "$ref": "#/components/schemas/ConversationPlace"
+              },
+              "type": "array"
+            },
             "total": {
               "minimum": 0,
               "type": "integer"
@@ -10930,6 +10942,22 @@
             "items",
             "counts",
             "total"
+          ],
+          "type": "object"
+        },
+        "ConversationPlace": {
+          "properties": {
+            "count": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "count"
           ],
           "type": "object"
         },
@@ -24487,6 +24515,14 @@
                   "boolean",
                   "null"
                 ]
+              }
+            },
+            {
+              "in": "query",
+              "name": "place",
+              "required": false,
+              "schema": {
+                "type": "string"
               }
             }
           ],

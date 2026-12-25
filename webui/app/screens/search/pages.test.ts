@@ -31,6 +31,7 @@ const NOT_PAGES = [
     '/:agentId/skills/:slug/edit',
     '/:agentId/functions/:name',
     '/:agentId/functions/:name/edit',
+    '/:agentId/connections/channels/:kind',
     '/:agentId/dream',
     '/:agentId/integrations/*',
     '/:agentId/settings',

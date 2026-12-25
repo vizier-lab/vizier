@@ -1103,6 +1103,32 @@ impl NameBook {
         book
     }
 
+    #[cfg(test)]
+    pub(crate) fn of(names: impl IntoIterator<Item = (String, ConversationNames)>) -> Self {
+        Self(names.into_iter().collect())
+    }
+
+    /// [`Self::resolve`] for every place, a batch at a time so a platform isn't flooded. It stops
+    /// at `deadline`: what was looked up is cached, so the next call gets further.
+    pub async fn resolve_all(
+        storage: &VizierStorage,
+        kinds: &IntegrationKinds,
+        agent_id: &str,
+        places: &[&str],
+        deadline: std::time::Duration,
+    ) -> Self {
+        let started = std::time::Instant::now();
+        let mut book = Self::default();
+        for batch in places.chunks(NAME_LOOKUPS) {
+            if started.elapsed() >= deadline {
+                break;
+            }
+            let found = Self::resolve(storage, kinds, agent_id, batch.iter().copied()).await;
+            book.0.extend(found.0);
+        }
+        book
+    }
+
     /// The server and conversation names found for a place like `discord:123`.
     pub fn names(&self, place: &str) -> Option<&ConversationNames> {
         self.0.get(place)

@@ -55,6 +55,11 @@ test('a Collaborator sees memory, artifacts and tasks but no settings', () => {
     assert.deepEqual(hiddenMenuPages(a), ['functions', 'learning', 'config', 'export', 'secrets'])
 })
 
+test('who may read an agent’s platform chats or consultations finds them under Connections', () => {
+    assert.deepEqual(hiddenEssentialPages(agent('custom', ['chat', 'read_platform_chats'])), ['artifacts', 'tasks', 'triggers'])
+    assert.deepEqual(hiddenEssentialPages(agent('custom', ['chat', 'edit_config'])), ['artifacts', 'tasks', 'triggers'])
+})
+
 const shell = { id: 'shell', required_permission: 'agents:shell' }
 const metavizier = { id: 'metavizier', required_permission: 'metavizier' }
 const search = { id: 'searxng', required_permission: null }

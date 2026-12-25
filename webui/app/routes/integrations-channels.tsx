@@ -1,35 +1,27 @@
-import { Button, EntryList, EntryRow, IntegrationLogo, KeyValueList, MenuItem, MoreMenu, Skeleton, Switch, TextField } from '@vizier/design'
-import { useEffect, useState, type ReactNode } from 'react'
+import { EntryList, EntryRow, Icon, IntegrationLogo, MenuItem, MoreMenu, Skeleton, Switch } from '@vizier/design'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
-import { createIntegration, integrationKinds, removeIntegration, updateIntegration, type IntegrationItem } from '../api/endpoints/integrations'
+import type { ConversationKind, ConversationPage } from '../api/endpoints/conversations'
+import { createIntegration, integrationKinds, updateIntegration, type IntegrationItem } from '../api/endpoints/integrations'
+import { allows, canEditAgent, canManageIntegrations } from '../lib/access'
 import { joinNames } from '../lib/connect'
-import { cardState } from '../lib/integrations'
+import { useConversationCounts } from '../lib/useConversationCounts'
 import { useIntegrationList } from '../lib/useIntegrationList'
-import { draftOf, isComplete, settingsOf, type WhatsAppDraft } from '../lib/whatsapp'
-import { IntegrationChanges } from '../screens/integrations/IntegrationChanges'
-import { InlineForm, RemoveLink } from '../screens/integrations/InlineForm'
-import { TurnedOffNote, useTurnedOffLabel } from '../screens/integrations/TurnedOff'
-import { WhatsAppDetails, WhatsAppFields } from '../screens/integrations/WhatsApp'
-import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { PageEmpty } from '../screens/shared/Entries'
+import { count } from '../lib/format'
+import { Connect, PLATFORMS, platformLabel, standing } from '../screens/integrations/ChannelSettings'
 import { ConnectionsFrame } from '../screens/integrations/ConnectionsFrame'
+import { IntegrationChanges } from '../screens/integrations/IntegrationChanges'
+import { useTurnedOffLabel } from '../screens/integrations/TurnedOff'
+import { PageEmpty, useGo } from '../screens/shared/Entries'
 import { useAgents } from '../stores/agents'
 import { hasCapability, useCapabilities } from '../stores/capabilities'
 import { toast } from '../stores/toasts'
-
-const PLATFORMS = [
-    { value: 'discord', label: 'Discord' },
-    { value: 'telegram', label: 'Telegram' },
-    { value: 'whatsapp', label: 'WhatsApp' },
-] as const
 
 /** The platforms this build can connect to: each is its own `channel/<platform>` capability. */
 export const builtPlatforms = (features: string[] | null) => PLATFORMS.filter((p) => hasCapability(features, `channel/${p.value}`))
 
 /** What the page says when this build has no chat platform at all. */
 export const NO_PLATFORMS_MESSAGE = `This server was built without ${joinNames(PLATFORMS.map((p) => p.label))}. The agent still talks in the WebUI.`
-
-const platformLabel = (kind: string) => PLATFORMS.find((p) => p.value === kind)?.label ?? kind
 
 type Row = { key: string; kind: string; item?: IntegrationItem }
 
@@ -41,37 +33,26 @@ export function channelRows(platforms: readonly { value: string }[], items: Inte
     return rows.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
 }
 
-const failureOf = (item: IntegrationItem): string | undefined => {
-    const s = item.status
-    if (s.state === 'failed' || s.state === 'reconnecting' || s.state === 'unreachable') return s.last_error
-    if (s.state === 'incomplete') return item.kind === 'whatsapp' ? 'Its phone number or allowed numbers are not set.' : 'No bot token is set.'
-    return undefined
-}
+type Counts = ConversationPage['counts'] | undefined
+const countOf = (counts: Counts, kind: string) => counts?.[kind as ConversationKind] ?? 0
+const conversationsIn = (n: number) => (n ? `${count(n)} ${n === 1 ? 'conversation' : 'conversations'}` : undefined)
+const channelPath = (agentId: string, kind: string) => `/${agentId}/connections/channels/${kind}`
+const Opens = () => <Icon name="chevron-right" size={14} tone="faint" />
 
-/** Where a connection stands, in a word or two. */
-function standing(item?: IntegrationItem): { fact: string; tone?: 'failed' | 'waiting' } {
-    if (!item) return { fact: 'Not connected' }
-    switch (cardState(item.status, item.enabled)) {
-        case 'turned-off':
-            return { fact: 'Turned off by an admin' }
-        case 'disabled':
-            return { fact: 'Off' }
-        case 'failed':
-            return { fact: 'Not working', tone: 'failed' }
-        case 'reading':
-            return { fact: 'Connected' }
-        case 'pairing':
-            return { fact: 'Waiting to be paired', tone: 'waiting' }
-        case 'installed':
-            return { fact: 'Connecting', tone: 'waiting' }
-    }
-}
-
-/** Where the agent talks besides the WebUI: one row per platform, which opens to connect or change it. */
+/** Where the agent talks besides the WebUI. Someone who may read its chats but not manage its connections gets the chats alone. */
 export default function IntegrationsChannels() {
     const { agentId = '' } = useParams()
+    const agent = useAgents((s) => s.agents.find((a) => a.agent_id === agentId))
+    return agent && !canManageIntegrations(agent) ? <ChatsOnly agentId={agentId} /> : <Channels agentId={agentId} />
+}
+
+/** One row per platform: a connected one leads to its own page, another opens to be connected. */
+function Channels({ agentId }: { agentId: string }) {
+    const go = useGo()
     const { data, error, reload } = useIntegrationList(agentId, 'channel')
-    const agentName = useAgents((s) => s.agents.find((a) => a.agent_id === agentId)?.name) ?? agentId
+    const agent = useAgents((s) => s.agents.find((a) => a.agent_id === agentId))
+    const agentName = agent?.name ?? agentId
+    const { counts } = useConversationCounts(agentId)
     const [off, setOff] = useState<string[]>([])
     useEffect(() => {
         // Not knowing only offers a platform the server would refuse, with its reason.
@@ -80,59 +61,57 @@ export default function IntegrationsChannels() {
     const turnedOff = useTurnedOffLabel('channels')
     const built = builtPlatforms(useCapabilities((s) => s.features))
     const platforms = built.filter((p) => !off.includes(p.value))
-    // By platform, not by connection, so a row stays open while what is under it is connected.
     const [open, setOpen] = useState<Record<string, boolean>>({})
     const [changes, setChanges] = useState(false)
-    const [deleting, setDeleting] = useState<IntegrationItem | null>(null)
 
-    const change = async (what: Promise<unknown>, failure: string) => {
+    const enable = async (item: IntegrationItem, enabled: boolean) => {
         try {
-            await what
+            await updateIntegration(item.id, { enabled })
             await reload()
         } catch (e) {
-            toast.error(failure, e instanceof Error ? e.message : undefined)
+            toast.error('Couldn’t change the connection', e instanceof Error ? e.message : undefined)
         }
     }
     const connect = async (kind: string, settings: Record<string, unknown>) => {
         await createIntegration(agentId, { kind, name: platformLabel(kind), settings })
         await reload()
     }
-    const save = async (item: IntegrationItem, settings: Record<string, unknown>) => {
-        await updateIntegration(item.id, { settings })
-        await reload()
-    }
 
     const row = ({ key, kind, item }: Row) => {
         const { fact, tone } = standing(item)
         const isOff = item?.status.state === 'turned_off'
-        // Nothing to open for someone who may not connect it.
-        const body = item ? (
-            <Connection item={item} onSave={(settings) => save(item, settings)} onDelete={() => setDeleting(item)} />
-        ) : data?.can_manage ? (
-            <Connect kind={kind} onConnect={(settings) => connect(kind, settings)} />
-        ) : undefined
+        const chats = countOf(counts, kind)
+        const common = { lead: <IntegrationLogo kind={kind} size={24} />, name: platformLabel(kind), detail: conversationsIn(chats), tone }
+        // A platform that was disconnected keeps its page while it has chats to read.
+        if (item || chats)
+            return (
+                <EntryRow
+                    key={key}
+                    {...common}
+                    {...go(channelPath(agentId, kind))}
+                    fact={
+                        <span className="inline-flex items-center gap-12">
+                            {fact}
+                            <Opens />
+                        </span>
+                    }
+                    off={isOff || (!!item && !item.enabled)}
+                    action={
+                        item && !isOff && (
+                            <Switch
+                                checked={item.enabled}
+                                disabled={!item.can_edit}
+                                aria-label={`${platformLabel(kind)} on`}
+                                onCheckedChange={(enabled) => void enable(item, enabled)}
+                            />
+                        )
+                    }
+                />
+            )
         return (
-            <EntryRow
-                key={key}
-                lead={<IntegrationLogo kind={kind} size={24} />}
-                name={platformLabel(kind)}
-                fact={fact}
-                tone={tone}
-                off={isOff || (!!item && !item.enabled)}
-                open={!!open[kind]}
-                onOpenChange={(o) => setOpen((s) => ({ ...s, [kind]: o }))}
-                action={
-                    item && !isOff && (
-                        <Switch
-                            checked={item.enabled}
-                            disabled={!item.can_edit}
-                            aria-label={`${platformLabel(kind)} on`}
-                            onCheckedChange={(enabled) => void change(updateIntegration(item.id, { enabled }), 'Couldn’t change the connection')}
-                        />
-                    )
-                }
-            >
-                {body}
+            <EntryRow key={key} {...common} fact={fact} open={!!open[kind]} onOpenChange={(o) => setOpen((s) => ({ ...s, [kind]: o }))}>
+                {/* Nothing to open for someone who may not connect it. */}
+                {data?.can_manage ? <Connect kind={kind} onConnect={(settings) => connect(kind, settings)} /> : undefined}
             </EntryRow>
         )
     }
@@ -166,117 +145,49 @@ export default function IntegrationsChannels() {
                 <>
                     <EntryList aria-label="Channels" className="mt-0">
                         {rows.map(row)}
+                        <OtherAgents agentId={agentId} counts={counts} />
                     </EntryList>
                     {data.items.length === 0 && <p className="pt-16 type-small text-faint">Connect one, and {agentName} answers there as well as here.</p>}
                 </>
             )}
 
             <IntegrationChanges agentId={agentId} open={changes} onClose={() => setChanges(false)} />
-            <ConfirmDialog
-                open={deleting !== null}
-                title={`${deleting?.legacy_linked ? 'Unlink' : 'Delete'} ${deleting?.name ?? 'connection'}?`}
-                message={
-                    deleting?.kind === 'whatsapp'
-                        ? 'The agent stops answering on this number and its device keys are removed. Remove the linked device on the phone too.'
-                        : 'The bot stops answering this agent. The bot itself is not touched.'
-                }
-                confirmLabel={deleting?.legacy_linked ? 'Unlink' : 'Delete connection'}
-                onConfirm={() => {
-                    const target = deleting
-                    setDeleting(null)
-                    if (!target) return
-                    setOpen((s) => ({ ...s, [target.kind]: false }))
-                    void change(removeIntegration(agentId, target.id), 'Couldn’t remove the connection')
-                }}
-                onCancel={() => setDeleting(null)}
-            />
         </ConnectionsFrame>
     )
 }
 
-function Connect({ kind, onConnect }: { kind: string; onConnect: (settings: Record<string, unknown>) => Promise<void> }) {
-    return kind === 'whatsapp' ? (
-        <WhatsAppForm submit="Connect" onSave={onConnect} />
-    ) : (
-        <TokenForm label="Bot token" submit="Connect" onSave={(token) => onConnect({ token })} />
-    )
+/** Consultations are no platform's, but they are read in the same way. */
+function OtherAgents({ agentId, counts }: { agentId: string; counts: Counts }) {
+    const go = useGo()
+    const chats = countOf(counts, 'consultation')
+    if (!chats) return null
+    return <EntryRow lead={<span className="grid size-24 place-items-center"><Icon name="consult" size={17} tone="muted" /></span>} name="Other agents" detail="What they asked this one" fact={<span className="inline-flex items-center gap-12">{conversationsIn(chats)}<Opens /></span>} {...go(channelPath(agentId, 'consultation'))} />
 }
 
-/** A connection that exists: how it is set up, or what is wrong with it. */
-function Connection({ item, onSave, onDelete }: { item: IntegrationItem; onSave: (settings: Record<string, unknown>) => Promise<void>; onDelete: () => void }) {
-    const [changing, setChanging] = useState(false)
-    const off = item.status.state === 'turned_off'
-    const failure = item.enabled ? failureOf(item) : undefined
-    const broken = item.enabled && cardState(item.status, item.enabled) === 'failed'
-    const remove = item.can_edit && <RemoveLink onClick={onDelete}>{item.legacy_linked ? 'Unlink connection' : 'Delete connection'}</RemoveLink>
-    const done = async (settings: Record<string, unknown>) => {
-        await onSave(settings)
-        setChanging(false)
-    }
-    const whatsapp = item.kind === 'whatsapp'
-    const editing = item.can_edit && !off && (changing || broken)
-    const cancel = broken ? undefined : () => setChanging(false)
+function ChatsOnly({ agentId }: { agentId: string }) {
+    const go = useGo()
+    const { counts, failed } = useConversationCounts(agentId)
+    const kinds = PLATFORMS.filter((p) => countOf(counts, p.value))
     return (
-        <>
-            {off && <TurnedOffNote page="channels" />}
-            {failure && <p className="type-ui text-failed-text">{failure}</p>}
-            {!editing &&
-                (whatsapp ? (
-                    <WhatsAppDetails item={item} />
-                ) : (
-                    <KeyValueList
-                        items={[
-                            { label: 'Token', value: <span className="type-mono-sm">{String(item.settings.token ?? '')}</span> },
-                            { label: 'Added by', value: item.creator_name ?? 'unknown' },
-                            ...(item.legacy_linked ? [{ label: 'Also used by', value: item.legacy_linked.agents.map((a) => a.name).join(', ') || `${item.legacy_linked.others} other agents` }] : []),
-                        ]}
-                    />
-                ))}
-            {editing ? (
-                whatsapp ? (
-                    <WhatsAppForm submit="Save" initial={item.settings} onCancel={cancel} onSave={done} end={remove} />
-                ) : (
-                    <TokenForm
-                        label="New bot token"
-                        helper="The old token stops working for this agent as soon as this is saved."
-                        submit="Replace token"
-                        onCancel={cancel}
-                        onSave={(token) => done({ ...item.settings, token })}
-                        end={remove}
-                    />
-                )
+        <ConnectionsFrame tab="channels" only>
+            {failed ? (
+                <PageEmpty kind="error" title="Couldn’t load channels" message="Open the page again to retry." />
+            ) : !counts ? (
+                <Skeleton lines={3} />
+            ) : kinds.length === 0 && !countOf(counts, 'consultation') ? (
+                <PageEmpty kind="empty" icon="channels" title="No conversations from other channels" message="What people say to this agent on chat platforms can be read here." />
             ) : (
-                item.can_edit && (
-                    <div className="flex flex-wrap items-center gap-12">
-                        {!off && (
-                            <Button size="sm" onClick={() => setChanging(true)}>
-                                {whatsapp ? 'Edit' : 'Replace token'}
-                            </Button>
-                        )}
-                        {remove}
-                    </div>
-                )
+                <EntryList aria-label="Channels" className="mt-0">
+                    {kinds.map(({ value, label }) => (
+                        <EntryRow key={value} lead={<IntegrationLogo kind={value} size={24} />} name={label} detail={conversationsIn(countOf(counts, value))} fact={<Opens />} {...go(channelPath(agentId, value))} />
+                    ))}
+                    <OtherAgents agentId={agentId} counts={counts} />
+                </EntryList>
             )}
-        </>
+        </ConnectionsFrame>
     )
 }
 
-type FormProps = { submit: string; onCancel?: () => void; end?: ReactNode }
-
-function TokenForm({ label, helper, onSave, ...form }: FormProps & { label: string; helper?: string; onSave: (token: string) => Promise<void> }) {
-    const [token, setToken] = useState('')
-    return (
-        <InlineForm {...form} ready={token.trim() !== ''} onSave={() => onSave(token.trim())}>
-            {(problem) => <TextField label={label} mono type="password" autoComplete="off" value={token} invalid={!!problem} helper={problem ?? helper} onChange={(e) => setToken(e.target.value)} autoFocus />}
-        </InlineForm>
-    )
-}
-
-function WhatsAppForm({ initial, onSave, ...form }: FormProps & { initial?: Record<string, unknown>; onSave: (settings: Record<string, unknown>) => Promise<void> }) {
-    const [draft, setDraft] = useState<WhatsAppDraft>(() => draftOf(initial))
-    return (
-        <InlineForm {...form} ready={isComplete(draft)} onSave={() => onSave(settingsOf(draft))}>
-            {(problem) => <WhatsAppFields draft={draft} onChange={setDraft} problem={problem} />}
-        </InlineForm>
-    )
-}
+/** Whether the person may read this kind of conversation, as the server decides it. */
+export const mayReadChannel = (agent: Parameters<typeof allows>[0], kind: string) =>
+    kind === 'consultation' ? canEditAgent(agent) : allows(agent, 'read_platform_chats')
