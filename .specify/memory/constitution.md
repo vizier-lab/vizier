@@ -1,6 +1,19 @@
 <!--
 Sync Impact Report
 ==================
+Version change: 2.6.0 → 2.7.0
+Modified sections (2.7.0):
+  - Development Workflow & Quality Gates — new "An API change carries its
+    proto": a change to the REST API regenerates the gRPC proto and serves
+    the matching rpc in the same change. MINOR: adds a rule.
+Templates requiring updates (2.7.0):
+  - CLAUDE.md ✅ rule added
+  - CONTRIBUTING.md ✅ regenerate command added
+  - docs/src/getting-started/contributing.md ✅ same
+  - .specify/templates/tasks-template.md ✅ polish phase gains a proto task
+  - .specify/templates/plan-template.md ✅ no change (gates read from here)
+  - .specify/templates/spec-template.md ✅ no change
+(2.6.0:)
 Version change: 2.5.0 → 2.6.0
 Modified sections (2.6.0):
   - Development Workflow & Quality Gates — "Optional capabilities live
@@ -319,6 +332,17 @@ instead of each module reinventing its own convention.
   A flag MUST NOT change the shape of the API: it adds or removes a
   capability, never a field or a signature. The default build turns the
   shipped set on; `default = []` for the engine crate.
+- **An API change carries its proto**: a change that adds, changes or removes
+  a REST operation, or a type it sends or receives, MUST regenerate the
+  `vizier.v1` proto in the same change with
+  `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`,
+  and commit the `.proto` files together with `field-numbers.lock`. A new
+  operation MUST also get its gRPC handler, calling the same
+  `vizier_core::service` function as the REST one. The generated files MUST
+  NOT be edited by hand, and a field number MUST NOT be changed or reused.
+  The `vizier-grpc` tests `proto_in_sync` and `every_operation_served` MUST
+  pass. *Rationale*: the proto is generated from the OpenAPI document; left
+  for a follow-up, gRPC clients get an API that differs from the REST one.
 - **Roles and components stay independent**: a role or component MUST depend
   on trait seams only, never on another role's concrete type, and MUST be
   testable alone (build and run its tests with only its own flag).
@@ -358,4 +382,4 @@ service or non-embedded runtime dependency). Deviations MUST be justified
 in the PR description (equivalent to the plan template's Complexity
 Tracking table) or the change MUST be revised before merge.
 
-**Version**: 2.6.0 | **Ratified**: 2026-08-13 | **Last Amended**: 2026-12-14
+**Version**: 2.7.0 | **Ratified**: 2026-08-13 | **Last Amended**: 2026-12-25

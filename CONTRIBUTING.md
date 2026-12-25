@@ -224,6 +224,15 @@ with `#[allow(clippy::…)]` and a reason. Comments explain *why*; don't cite sp
 and `just web-check` without those flags. CI's `web` job runs `just web-check`'s steps plus a
 production build of the WebUI and of the Storybook whenever `design/` or `webui/` changes.
 
+If you added, changed or removed a REST operation or payload type, regenerate the gRPC proto and
+commit it, `field-numbers.lock` included, in the same change:
+
+```sh
+UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync
+```
+
+A new operation also needs its handler in `crates/vizier-grpc/src/services/`.
+
 For interface work, also run the tests and the catalogue:
 
 ```sh

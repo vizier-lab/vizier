@@ -97,6 +97,15 @@ cargo test -p vizier-core --no-default-features   # the engine alone
 
 Clippy is kept at zero warnings, advisory groups included: fix the ones your change introduces.
 
+If you added, changed or removed a REST operation or payload type, regenerate the gRPC proto and
+commit it, `field-numbers.lock` included, in the same change:
+
+```sh
+UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync
+```
+
+A new operation also needs its handler in `crates/vizier-grpc/src/services/`.
+
 ## Working on the website
 
 Docs are authored in `docs/src/`, next to the code. `SUMMARY.md` is the sidebar: pages for the server edition, the desktop app edition and the experimental features sit in their own groups, and a page that applies to one edition says so in a note at its top. Screenshots are PNGs in `docs/src/images/`, referenced as `![alt](../images/name.png)`; take them from the WebUI in its dark theme at about 1360×840. The website syncs all of it at
