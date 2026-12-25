@@ -77,13 +77,17 @@ export function useModelChoices(value: ChatChoice | null, own: AgentModel) {
     const providers = useMemo(() => [...new Map(choices.map((c) => [c.provider, c.providerInfo])).entries()].map(([id, info]) => ({ id, info })), [choices])
     const inUse = chosen?.provider ?? ownProvider
     const tab = picked ?? (providers.some((p) => p.id === inUse) ? inUse : providers[0]?.id)
+    const currentKey = current && modelLabel(current)
     const sections: PickerSection<ModelChoice>[] = useMemo(() => {
         const q = query.trim().toLowerCase()
         const items = q
             ? choices.filter((c) => `${modelLabel(c)} ${c.name} ${c.providerInfo?.name ?? ''}`.toLowerCase().includes(q))
             : choices.filter((c) => c.provider === tab)
+        // The model in use comes first, so it never has to be looked for in a long list.
+        const first = items.findIndex((c) => modelLabel(c) === currentKey)
+        if (first > 0) items.unshift(...items.splice(first, 1))
         return [{ items }]
-    }, [choices, query, tab])
+    }, [choices, query, tab, currentKey])
     /** Names that more than one model of a provider has, so its id is needed to tell them apart. */
     const shared = useMemo(() => {
         const seen = new Set<string>()

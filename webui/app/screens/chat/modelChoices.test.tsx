@@ -97,6 +97,16 @@ describe('the list of models for a conversation', () => {
         expect(list().rail?.value).toBeUndefined()
     })
 
+    it('puts the model in use first, in its provider and in a search', async () => {
+        await show({ model: { provider: 'zed', model: 'fast-2' } })
+        expect(items().map((c) => c.model)).toEqual(['fast-2', 'slow'])
+        await act(async () => models.setQuery('fast'))
+        expect(items().map((c) => c.model)).toEqual(['fast-2', 'fast'])
+        await act(async () => models.reset())
+        await show({ model: { provider: 'zed', model: 'slow' } })
+        expect(items().map((c) => c.model)).toEqual(['slow', 'fast-2'])
+    })
+
     it('goes back to the agent’s model without losing the chosen effort', async () => {
         await show({ model: { provider: 'zed', model: 'slow' }, effort: 'low' })
         await act(async () => models.setTab('acme'))
