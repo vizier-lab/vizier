@@ -70,10 +70,12 @@ export async function handBack(ctx: HandoffContext) {
     reportHandedBack(ctx, page)
 }
 
-export async function decline(ctx: HandoffContext) {
-    const browser = transport.desktop?.browser
-    if (!browser) return
-    await browser.handBack(ctx.key)
+/** `elsewhere`: the browser the agent asked about is not on this device. */
+export async function decline(ctx: HandoffContext, elsewhere = !transport.desktop?.browser) {
+    const browser = elsewhere ? undefined : transport.desktop?.browser
+    if (browser) await browser.handBack(ctx.key)
+    // Elsewhere there is only the saved request to go by: one that was answered meanwhile stands.
+    else if ((ctx.ask?.call.state as { handoff?: Handoff } | null | undefined)?.handoff !== 'waiting') return
     save(ctx, 'declined')
     ctx.sendEvent(DECLINED, {})
 }

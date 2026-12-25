@@ -8,6 +8,7 @@
 use serde_json::{Value, json};
 
 use super::{
+    cancel::Cancel,
     outline::{Target, index_dom},
     page::Tab,
     tools::{Fail, Go, PersonInput, Press},
@@ -203,8 +204,9 @@ async fn mouse(tab: &Tab, kind: &str, x: f64, y: f64, extra: Value) -> Result<()
     tab.cdp.call("Input.dispatchMouseEvent", params, None).await.map(|_| ())
 }
 
-async fn click_at(tab: &Tab, x: f64, y: f64) -> Result<(), Fail> {
+async fn click_at(tab: &Tab, x: f64, y: f64, cancel: &Cancel) -> Result<(), Fail> {
     mouse(tab, "mouseMoved", x, y, json!({})).await?;
+    cancel.check()?;
     mouse(tab, "mousePressed", x, y, json!({ "button": "left", "buttons": 1, "clickCount": 1 })).await?;
     mouse(tab, "mouseReleased", x, y, json!({ "button": "left", "buttons": 0, "clickCount": 1 })).await
 }
@@ -409,14 +411,15 @@ async fn target_of(tab: &Tab, args: &Value) -> Result<Option<Target>, Fail> {
     }
 }
 
-/// Do one action.
-pub async fn act(tab: &Tab, args: &Value) -> Result<Value, Fail> {
+/// Do one action. A cancelled one stops before its next input, never between a press and its
+/// release.
+pub async fn act(tab: &Tab, args: &Value, cancel: &Cancel) -> Result<Value, Fail> {
     let action = args["action"].as_str().unwrap_or("");
     let target = target_of(tab, args).await?;
     // A point is where the agent meant; a ref is the middle of its element.
     let point = args["ref"].is_null().then(|| args["x"].as_f64().zip(args["y"].as_f64())).flatten();
     match action {
-        "scroll" => scroll(tab, args, target.as_ref()).await,
+        "scroll" => scroll(tab, args, target.as_ref(), cancel).await,
         "key" => {
             let combo = args["key"].as_str().filter(|k| !k.is_empty()).ok_or_else(|| Fail::new("no_element", "key needs a key"))?;
             let mut at = Value::Null;
@@ -429,6 +432,7 @@ pub async fn act(tab: &Tab, args: &Value) -> Result<Value, Fail> {
                 at = locate(tab, target).await?.json();
                 name = name_of(tab, target).await;
             }
+            cancel.check()?;
             press(tab, &Key::combo(combo)).await?;
             Ok(json!({ "target": at, "name": name, "changed": false }))
         }
@@ -440,9 +444,10 @@ pub async fn act(tab: &Tab, args: &Value) -> Result<Value, Fail> {
             let place = locate(tab, &target).await?;
             let name = name_of(tab, &target).await;
             let (x, y) = point.unwrap_or_else(|| place.centre());
+            cancel.check()?;
             let changed = match action {
                 "click" => {
-                    click_at(tab, x, y).await?;
+                    click_at(tab, x, y, cancel).await?;
                     false
                 }
                 "hover" => {
@@ -453,7 +458,7 @@ pub async fn act(tab: &Tab, args: &Value) -> Result<Value, Fail> {
                     let wanted = args["text"].as_str().unwrap_or("");
                     on_element(tab, &target, CHOOSE, &[json!(wanted)], true).await? == json!(true)
                 }
-                _ => return type_into(tab, &target, args, place, name).await,
+                _ => return type_into(tab, &target, args, place, name, cancel).await,
             };
             Ok(json!({ "target": place.json(), "name": name, "changed": changed }))
         }
@@ -461,7 +466,7 @@ pub async fn act(tab: &Tab, args: &Value) -> Result<Value, Fail> {
     }
 }
 
-async fn scroll(tab: &Tab, args: &Value, target: Option<&Target>) -> Result<Value, Fail> {
+async fn scroll(tab: &Tab, args: &Value, target: Option<&Target>, cancel: &Cancel) -> Result<Value, Fail> {
     let dx = args["dx"].as_f64().unwrap_or(0.0);
     let dy = args["dy"].as_f64().unwrap_or(0.0);
     let (place, name) = match target {
@@ -481,12 +486,20 @@ async fn scroll(tab: &Tab, args: &Value, target: Option<&Target>) -> Result<Valu
                 (page.w / 2.0, page.h / 2.0)
             }
         };
+        cancel.check()?;
         mouse(tab, "mouseWheel", x, y, json!({ "deltaX": dx, "deltaY": dy })).await?;
     }
     Ok(json!({ "target": place.map(|p| p.json()), "name": name, "changed": true }))
 }
 
-async fn type_into(tab: &Tab, target: &Target, args: &Value, place: Place, name: String) -> Result<Value, Fail> {
+async fn type_into(
+    tab: &Tab,
+    target: &Target,
+    args: &Value,
+    place: Place,
+    name: String,
+    cancel: &Cancel,
+) -> Result<Value, Fail> {
     refuse_password(target)?;
     let field = on_element(tab, target, FIELD, &[], false).await?;
     let object = field["objectId"].as_str().ok_or_else(|| Fail::new("no_element", "that element does not take text"))?;
@@ -494,6 +507,7 @@ async fn type_into(tab: &Tab, target: &Target, args: &Value, place: Place, name:
     // The field may be another element than the one named, and that one may be a password.
     let field = describe(tab, json!({ "objectId": object }), session).await?;
     refuse_password(&field)?;
+    cancel.check()?;
     let append = args["clear"].as_bool() == Some(false);
     let before = on_element(tab, &field, PREPARE, &[json!(append)], true).await?;
     let words = args["text"].as_str().unwrap_or("");
@@ -506,6 +520,7 @@ async fn type_into(tab: &Tab, target: &Target, args: &Value, place: Place, name:
     }
     let after = on_element(tab, &field, VALUE, &[], true).await?;
     if args["submit"].as_bool() == Some(true) {
+        cancel.check()?;
         press(tab, &Key::named("Enter")).await?;
     }
     let place = if field.backend == target.backend {
@@ -557,6 +572,51 @@ mod tests {
             password: true,
         };
         assert_eq!(refuse_password(&target).unwrap_err().code, "refused");
+    }
+
+    /// Clicks on a page that answers every request, cancelling once it is asked for `at`.
+    /// Answers how the click ended and the mouse events that reached the page.
+    async fn click_cancelled_at(at: &'static str) -> (Result<(), Fail>, Vec<String>) {
+        use super::super::{Key as Conversation, cancel::Calls, cdp::Cdp};
+        use std::sync::{Arc, Mutex, OnceLock, atomic::{AtomicI32, Ordering}};
+
+        let calls = Arc::new(Calls::default());
+        let key = Conversation { agent_id: "a".into(), topic_id: "t".into() };
+        let sent = Arc::new(Mutex::new(vec![]));
+        let page: Arc<OnceLock<Arc<Cdp>>> = Arc::default();
+        let next = AtomicI32::new(1);
+        let cdp = Cdp::new(
+            Arc::new({
+                let (calls, key, sent, page) = (calls.clone(), key.clone(), sent.clone(), page.clone());
+                move |bytes| {
+                    let message: Value = serde_json::from_slice(&bytes).unwrap();
+                    let kind = message["params"]["type"].as_str().unwrap_or_default().to_string();
+                    if kind == at {
+                        calls.cancel(&key, "c1");
+                    }
+                    sent.lock().unwrap().push(kind);
+                    page.get().unwrap().deliver(json!({ "id": message["id"], "result": {} }).to_string().as_bytes());
+                    Ok(())
+                }
+            }),
+            Arc::new(move || Some(next.fetch_add(1, Ordering::Relaxed))),
+        );
+        page.set(cdp.clone()).unwrap_or_else(|_| panic!("set once"));
+        let (cancel, _running) = calls.begin(&key, "c1");
+        let ended = click_at(&Tab::for_tests(cdp), 5.0, 5.0, &cancel).await;
+        let sent = sent.lock().unwrap().clone();
+        (ended, sent)
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_click_never_leaves_the_button_down() {
+        let (ended, sent) = click_cancelled_at("mouseMoved").await;
+        assert_eq!(ended.unwrap_err().code, "cancelled");
+        assert_eq!(sent, ["mouseMoved"], "nothing is pressed after the cancel");
+
+        let (ended, sent) = click_cancelled_at("mousePressed").await;
+        assert!(ended.is_ok());
+        assert_eq!(sent, ["mouseMoved", "mousePressed", "mouseReleased"]);
     }
 
     #[test]

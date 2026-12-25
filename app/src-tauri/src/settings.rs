@@ -49,6 +49,9 @@ pub struct DesktopSettings {
     /// The keys that open the companion from any program, as the WebUI writes them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub companion_shortcut: Option<String>,
+    /// Names this installation to the conversations it lends its tools to in remote mode.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remote_host_id: Option<String>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
@@ -63,6 +66,7 @@ impl DesktopSettings {
             updates: Updates::default(),
             base_url: None,
             companion_shortcut: None,
+            remote_host_id: None,
             extra: serde_json::Map::new(),
         }
     }

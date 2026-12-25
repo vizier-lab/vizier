@@ -5,7 +5,7 @@ use vizier_schema::{BusError, Envelope, Subject};
 
 use super::VizierRequestEnvelope;
 use crate::agents::client::ClientBinding;
-use crate::schema::{VizierRequest, VizierSession};
+use crate::schema::{Borrower, VizierRequest, VizierSession};
 
 /// `Envelope.kind` of a turn's request.
 pub const KIND_REQUEST: &str = "request";
@@ -25,6 +25,8 @@ struct RequestWire {
     transient: bool,
     #[serde(default)]
     client: Option<ClientBinding>,
+    #[serde(default)]
+    borrower: Option<Borrower>,
 }
 
 /// The request's envelope, addressed to reply at `reply_to`. The trace and the journal ids ride
@@ -37,6 +39,7 @@ pub fn encode_request(
         session: envelope.session.clone(),
         transient: envelope.request.transient,
         client: envelope.request.client.clone(),
+        borrower: envelope.request.borrower.clone(),
         request: envelope.request.clone(),
     };
     let mut out = Envelope::json(KIND_REQUEST, &wire)?;
@@ -64,6 +67,7 @@ pub fn decode_request(envelope: &Envelope) -> Result<VizierRequestEnvelope, BusE
     let mut request = wire.request;
     request.transient = wire.transient;
     request.client = wire.client;
+    request.borrower = wire.borrower;
     request.trace.traceparent = envelope.header(HEADER_TRACEPARENT).map(str::to_string);
     request.trace.tracestate = envelope.header(HEADER_TRACESTATE).map(str::to_string);
     request.trace.enqueued_at_ms = envelope.queued_at_ms;
@@ -311,4 +315,29 @@ pub enum FileReply {
     /// The attachment's bytes, staged under this key for the requester to read and delete.
     Staged { key: String },
     Err { message: String },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::schema::VizierChannelId;
+
+    #[test]
+    fn a_borrower_crosses_the_bus_and_is_never_read_from_a_client() {
+        let borrower = Borrower { user_id: "u1".into(), connection_id: "c1".into() };
+        let envelope = VizierRequestEnvelope {
+            session: VizierSession("a".into(), VizierChannelId::System, None),
+            request: VizierRequest { borrower: Some(borrower.clone()), ..Default::default() },
+            response_tx: None,
+            turn_id: None,
+            resumed: false,
+        };
+        let sent = encode_request(&envelope, None).unwrap();
+        assert_eq!(decode_request(&sent).unwrap().request.borrower, Some(borrower));
+
+        let mut claimed = serde_json::to_value(&envelope.request).unwrap();
+        assert!(claimed.get("borrower").is_none(), "nor stored");
+        claimed["borrower"] = serde_json::json!({ "user_id": "u1", "connection_id": "c1" });
+        assert!(serde_json::from_value::<VizierRequest>(claimed).unwrap().borrower.is_none());
+    }
 }

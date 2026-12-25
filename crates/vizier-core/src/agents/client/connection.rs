@@ -48,14 +48,33 @@ impl ClientAnswer {
     }
 }
 
+/// What a lent call is answered with once the person turned remote mode off.
+pub const REMOTE_OFF: &str = "remote_off: the person turned remote mode off";
+
+/// Why a lent call was not taken; nothing was sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LentRefused {
+    Closed,
+    /// The connection lends nothing, or no longer.
+    NotLending,
+}
+
+struct Pending {
+    answer: oneshot::Sender<ClientAnswer>,
+    /// Made for a message from another device.
+    lent: bool,
+}
+
 pub struct ClientConnection {
     pub id: String,
     /// One complete client frame per value, written by the adapter that owns the socket.
     /// Taken on `close`, so the socket's writer task can finish once the socket ends even
     /// while queued requests still hold this connection.
     outbound: Mutex<Option<mpsc::Sender<serde_json::Value>>>,
-    pending: Mutex<HashMap<String, oneshot::Sender<ClientAnswer>>>,
+    pending: Mutex<HashMap<String, Pending>>,
     closed: AtomicBool,
+    /// Whether the person's other devices may use this connection's tools.
+    lending: AtomicBool,
 }
 
 impl ClientConnection {
@@ -65,6 +84,7 @@ impl ClientConnection {
             outbound: Mutex::new(Some(outbound)),
             pending: Mutex::new(HashMap::new()),
             closed: AtomicBool::new(false),
+            lending: AtomicBool::new(false),
         })
     }
 
@@ -79,16 +99,55 @@ impl ClientConnection {
         if !self.is_open() {
             return None;
         }
-        let (tx, rx) = oneshot::channel();
-        pending.insert(call_id.to_string(), tx);
+        let (answer, rx) = oneshot::channel();
+        pending.insert(call_id.to_string(), Pending { answer, lent: false });
         Some(rx)
+    }
+
+    /// [`ClientConnection::register`] for a call made for a message from another device.
+    pub fn register_lent(&self, call_id: &str) -> Result<oneshot::Receiver<ClientAnswer>, LentRefused> {
+        let mut pending = self.pending.lock().map_err(|_| LentRefused::Closed)?;
+        // Both checked under the lock `close` and `revoke` drain.
+        if !self.is_open() {
+            return Err(LentRefused::Closed);
+        }
+        if !self.lending.load(Ordering::SeqCst) {
+            return Err(LentRefused::NotLending);
+        }
+        let (answer, rx) = oneshot::channel();
+        pending.insert(call_id.to_string(), Pending { answer, lent: true });
+        Ok(rx)
+    }
+
+    /// Let the person's other devices use this connection's tools.
+    pub fn lend(&self) {
+        self.lending.store(true, Ordering::SeqCst);
+    }
+
+    /// Stop lending: waiting lent calls end, their client is told, and later ones are refused.
+    /// The connection's own calls go on.
+    pub fn revoke(&self) {
+        let ended: Vec<_> = match self.pending.lock() {
+            Ok(mut pending) => {
+                self.lending.store(false, Ordering::SeqCst);
+                pending.extract_if(|_, call| call.lent).collect()
+            }
+            Err(_) => {
+                self.lending.store(false, Ordering::SeqCst);
+                vec![]
+            }
+        };
+        for (call_id, call) in ended {
+            let _ = call.answer.send(ClientAnswer::Err(REMOTE_OFF.into()));
+            self.send(cancelled_frame(&call_id));
+        }
     }
 
     /// Deliver an answer; `false` when the call is not pending on this connection.
     pub fn answer(&self, call_id: &str, answer: ClientAnswer) -> bool {
         let waiter = self.pending.lock().ok().and_then(|mut p| p.remove(call_id));
         match waiter {
-            Some(tx) => tx.send(answer).is_ok(),
+            Some(call) => call.answer.send(answer).is_ok(),
             None => false,
         }
     }
@@ -97,10 +156,7 @@ impl ClientConnection {
     pub fn cancel(&self, call_id: &str) {
         let removed = self.pending.lock().ok().and_then(|mut p| p.remove(call_id));
         if removed.is_some() {
-            self.send(
-                crate::transport::frames::ServerFrame::ClientToolCancelled { call_id: call_id.to_string() }
-                    .to_value(),
-            );
+            self.send(cancelled_frame(call_id));
         }
     }
 
@@ -121,7 +177,7 @@ impl ClientConnection {
         let drained: Vec<_> = match self.pending.lock() {
             Ok(mut pending) => {
                 self.closed.store(true, Ordering::SeqCst);
-                pending.drain().map(|(_, tx)| tx).collect()
+                pending.drain().map(|(_, call)| call.answer).collect()
             }
             Err(_) => {
                 self.closed.store(true, Ordering::SeqCst);
@@ -135,6 +191,10 @@ impl ClientConnection {
             outbound.take();
         }
     }
+}
+
+fn cancelled_frame(call_id: &str) -> serde_json::Value {
+    crate::transport::frames::ServerFrame::ClientToolCancelled { call_id: call_id.to_string() }.to_value()
 }
 
 impl std::fmt::Debug for ClientConnection {
@@ -186,6 +246,28 @@ mod tests {
         assert!(conn.register("c").is_none());
         assert!(!conn.is_open());
         assert!(!conn.send(serde_json::json!({})));
+    }
+
+    #[tokio::test]
+    async fn revoking_ends_lent_calls_and_leaves_its_own() {
+        let (conn, mut rx) = ClientConnection::for_tests();
+        assert_eq!(conn.register_lent("early").unwrap_err(), LentRefused::NotLending);
+        conn.lend();
+        let lent = conn.register_lent("lent").unwrap();
+        let mut own = conn.register("own").unwrap();
+
+        conn.revoke();
+        assert_eq!(lent.await.unwrap(), ClientAnswer::Err(REMOTE_OFF.into()));
+        assert_eq!(rx.recv().await.unwrap()["client_tool_cancelled"]["call_id"], "lent");
+        assert!(own.try_recv().is_err(), "its own call still waits");
+        assert!(conn.answer("own", ClientAnswer::ok(serde_json::json!(1))));
+        assert_eq!(conn.register_lent("late").unwrap_err(), LentRefused::NotLending);
+
+        // Turned on again, it lends again; a closed one never does.
+        conn.lend();
+        assert!(conn.register_lent("again").is_ok());
+        conn.close();
+        assert_eq!(conn.register_lent("gone").unwrap_err(), LentRefused::Closed);
     }
 
     #[tokio::test]

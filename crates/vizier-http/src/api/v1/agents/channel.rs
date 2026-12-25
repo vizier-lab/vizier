@@ -833,6 +833,17 @@ pub(crate) fn check_client_context(request: &mut VizierRequest) -> Result<(), se
     Ok(())
 }
 
+/// Whether a message starts a chat turn, the only kind that is given client tools.
+pub(crate) fn takes_client_tools(content: &VizierRequestContent) -> bool {
+    matches!(
+        content,
+        VizierRequestContent::Chat(_)
+            | VizierRequestContent::AudioChat(..)
+            | VizierRequestContent::ClientEvent(_)
+            | VizierRequestContent::QuestionAnswer(_)
+    )
+}
+
 /// Move a request's checked declarations into its binding to `connection`. Only a request
 /// that starts a chat turn takes client tools (a question answer is one: it is the person's
 /// next message); on any other they are dropped unread.
@@ -845,14 +856,7 @@ pub(crate) fn bind_client_tools(
     declare::drop_retired(&mut tools);
     let categories = std::mem::take(&mut request.client_categories);
     request.client = None;
-    let takes_tools = matches!(
-        request.content,
-        VizierRequestContent::Chat(_)
-            | VizierRequestContent::AudioChat(..)
-            | VizierRequestContent::ClientEvent(_)
-            | VizierRequestContent::QuestionAnswer(_)
-    );
-    if tools.is_empty() || !takes_tools {
+    if tools.is_empty() || !takes_client_tools(&request.content) {
         return Ok(());
     }
     declare::validate(&tools, &categories).map_err(|err| err.frame())?;
@@ -869,6 +873,7 @@ pub(crate) fn answer_turn(received: &mut VizierRequest, prepared: VizierRequest)
         client: received.client.take(),
         client_context: std::mem::take(&mut received.client_context),
         sender: received.sender.take(),
+        borrower: received.borrower.take(),
         client_timestamp: received.client_timestamp.take(),
         ..prepared
     }

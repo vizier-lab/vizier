@@ -55,6 +55,23 @@ export const NeedsYou: Story = {
   },
 };
 
+/** The same, on a device that only follows the conversation: the browser runs on another one. */
+export const NeedsYouElsewhere: Story = {
+  args: {
+    state: "waiting",
+    path: "/login",
+    ask: { title: "Sign in to fares.example" },
+    elsewhere: "MacBook Pro",
+    frame: undefined,
+    muted: undefined,
+    onToggleSound: undefined,
+    onTakeOver: undefined,
+    onClose: undefined,
+    onDecline: noop,
+  },
+  decorators: [(Story) => <div className="w-340">{Story()}</div>],
+};
+
 /** The person drives the page in the card: their pointer and keys go to the page. */
 export const Driving: Story = {
   args: { state: "driving", path: "/login", target: undefined, onHandBack: noop, onNavigate: noop, onPageInput: noop },

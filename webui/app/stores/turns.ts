@@ -14,11 +14,13 @@ import { classifyFrame, type ChatMessage, type QuestionAnswerPayload, type Vizie
 import { emptyTopic, reduce, type Action, type QueuedMessage, type TopicState } from '../lib/frames'
 import { chatChoicePayload, type ChatChoice } from '../lib/modelOverride'
 import { releaseForMessage } from '../lib/browser/handoff'
-import { handleClientCall } from '../lib/clientTools'
+import { findClientTool, handleClientCall } from '../lib/clientTools'
+import { beginCall, cancelCall, endCall } from '../lib/clientTools/running'
 import { isInIsland } from '../lib/companion'
 import { playNotify } from '../lib/sound'
 import { isIsland, useCompanion } from './companion'
 import { topicKey, useConnection } from './connection'
+import { forgetRemote, holdsSocket, isHosting, onRemoteEnded, remoteError, remoteFrame, remoteReconnected } from './remote'
 import { useUiVerify } from './uiVerify'
 import { useSession } from './session'
 import { useAgents } from './agents'
@@ -105,6 +107,7 @@ const leftKey = (key: string, channel: string) => `${channel}/${key}`
 /**
  * Conversations left while the agent was still busy, each with what to undo once it closes. The
  * turn's client tools are tied to the socket that sent it, so that socket stays until it is done.
+ * One that lends this computer's tools (remote mode) stays until that is turned off.
  */
 const away = new Map<string, (() => void)[]>()
 
@@ -194,6 +197,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
     /** Closes the socket and forgets the conversation. */
     const drop = (agentId: string, topicId: string) => {
         useConnection.getState().close(agentId, topicId)
+        forgetRemote(agentId, topicId)
         const key = topicKey(agentId, topicId)
         const topic = get().topics[key]
         if (topic?.queued.length) {
@@ -216,8 +220,9 @@ export const useTurns = create<TurnStore>()((set, get) => {
 
     const dropIfDone = (agentId: string, topicId: string) => {
         const key = topicKey(agentId, topicId)
-        if (away.has(key) && !busy(get().topics[key])) drop(agentId, topicId)
+        if (away.has(key) && !busy(get().topics[key]) && !holdsSocket(agentId, topicId)) drop(agentId, topicId)
     }
+    onRemoteEnded(dropIfDone)
 
     // Nothing held for one person outlives their sign-in.
     useSession.subscribe((state, before) => {
@@ -310,6 +315,11 @@ export const useTurns = create<TurnStore>()((set, get) => {
                         // Open in both windows, it sounds once: in the island.
                         if (reply && (isIsland || !isInIsland(useCompanion.getState().status, agentId, topicId))) playNotify()
                     }
+                    if (frame.kind === 'client_host') return remoteFrame(agentId, topicId, frame.host)
+                    if (frame.kind === 'client' && 'client_error' in frame.frame && remoteError(agentId, topicId, frame.frame.client_error)) return
+                    if (frame.kind === 'client' && 'client_tool_cancelled' in frame.frame) {
+                        cancelCall(key, frame.frame.client_tool_cancelled.call_id)
+                    }
                     // The agent stored a message this page was drawing as waiting: the wait is over.
                     if (frame.kind === 'history_entry' && frame.entry.content.Request) {
                         dispatch(agentId, topicId, { type: 'sent', request: frame.entry.content.Request })
@@ -318,13 +328,26 @@ export const useTurns = create<TurnStore>()((set, get) => {
                     if (frame.kind === 'client' && 'client_tool_call' in frame.frame && frame.frame.client_tool_call.answer) {
                         const call = frame.frame.client_tool_call
                         const send = (payload: object) => useConnection.getState().send(agentId, topicId, payload)
-                        void handleClientCall(call, {
-                            callId: call.call_id,
-                            agentId,
-                            topicId,
-                            sendEvent: (text, data) => get().clientEvent(agentId, topicId, text, data, call.call_id),
-                            saveState: (state) => get().saveClientState(agentId, topicId, call.call_id, state),
-                        }).then((answer) => send({ client_tool_result: { call_id: call.call_id, ...answer } }))
+                        // Another device's message reaches only what remote mode lends, checked here as well.
+                        const allowed = !call.lent || (isHosting(agentId, topicId) && !!findClientTool(call.category, call.tool)?.device?.remote)
+                        if (!allowed) {
+                            send({ client_tool_result: { call_id: call.call_id, error: 'remote_off: this computer does not lend that tool' } })
+                        } else {
+                            const signal = beginCall(key, call.call_id, !!call.lent)
+                            void handleClientCall(call, {
+                                signal,
+                                lent: !!call.lent,
+                                callId: call.call_id,
+                                agentId,
+                                topicId,
+                                sendEvent: (text, data) => get().clientEvent(agentId, topicId, text, data, call.call_id),
+                                saveState: (state) => get().saveClientState(agentId, topicId, call.call_id, state),
+                            }).then((answer) => {
+                                endCall(key, call.call_id)
+                                // Nobody waits for the answer of a cancelled call.
+                                if (!signal.aborted) send({ client_tool_result: { call_id: call.call_id, ...answer } })
+                            })
+                        }
                     }
                     // A new page version to check off-screen: the verifier runs it.
                     if (frame.kind === 'ui_verify') {
@@ -339,13 +362,14 @@ export const useTurns = create<TurnStore>()((set, get) => {
                 // After a drop, what happened meanwhile is read back, not replayed.
                 onOpen: (reopened) => {
                     if (!reopened) return
+                    remoteReconnected(agentId, topicId)
                     void refreshHistory(agentId, topicId)
                     topicDetail(agentId, topicId, channelOf(agentId, topicId))
                         .then((d) => {
                             if (!get().topics[key]) return
                             update(key, (s) => reduce(s, { type: 'busy', thinking: !!d?.is_thinking }))
                             // What was waiting on a server that is now idle will not be run.
-                            if (!d?.is_thinking && away.has(key)) drop(agentId, topicId)
+                            if (!d?.is_thinking && away.has(key) && !holdsSocket(agentId, topicId)) drop(agentId, topicId)
                         })
                         .catch(() => {})
                     topicDetachedScripts(agentId, topicId, channelOf(agentId, topicId))
@@ -360,7 +384,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
 
         close: (agentId, topicId) => {
             const key = topicKey(agentId, topicId)
-            if (get().meta[key]?.loaded && busy(get().topics[key])) {
+            if (get().meta[key]?.loaded && (busy(get().topics[key]) || holdsSocket(agentId, topicId))) {
                 if (!away.has(key)) away.set(key, [])
                 return
             }

@@ -37,6 +37,14 @@ pub async fn browser_call(
     })
 }
 
+/// End a running call, because the conversation no longer waits for it.
+#[tauri::command]
+pub fn browser_cancel(agent_id: String, topic_id: String, call_id: String, webview: Webview, browsers: Browsers<'_>) -> Result<(), String> {
+    from_our_window(&webview)?;
+    browsers.cancel(&Key { agent_id, topic_id }, &call_id);
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn browser_watch(
     agent_id: String,

@@ -166,6 +166,8 @@ export type BrowserStatus = { open: boolean; state?: BrowserState; page?: Browse
 /** The agent's browser, which only the desktop app has. */
 export interface DesktopBrowser {
     call(key: BrowserKey, tool: string, args: Record<string, unknown>, callId: string): Promise<BrowserAnswer>
+    /** End a running call; one that is over already is no error. */
+    cancel(key: BrowserKey, callId: string): Promise<void>
     status(key: BrowserKey): Promise<BrowserStatus>
     /**
      * Frames of an open browser until `stop`; `watching` is false when there is none. `size` is how
@@ -185,6 +187,16 @@ export interface DesktopBrowser {
     handBack(key: BrowserKey): Promise<{ page: BrowserPage | null }>
     close(key: BrowserKey): Promise<void>
     forgetSignins(agentId: string): Promise<{ closed: number }>
+}
+
+/** What remote mode needs of the app; the main window only. */
+export interface DesktopRemote {
+    /** Who this computer is to the person's other devices. */
+    host(): Promise<{ host_id: string; name: string }>
+    /** Keep the computer awake, or let it sleep; `reason` says why the system refused. */
+    awake(on: boolean): Promise<{ held: boolean; reason?: string }>
+    /** How many conversations use this computer, so quitting can ask first. */
+    hosting(chats: number): Promise<void>
 }
 
 /** What the system lets companion mode do, or why not. */
@@ -306,6 +318,7 @@ export type AppToolAnswer = { result: unknown; files: { name: string; content: s
 export interface DesktopShell {
     browser: DesktopBrowser
     companion: DesktopCompanion
+    remote: DesktopRemote
     shortcut: DesktopShortcut
     accounts: DesktopAccounts
     /** This app's own version, for the first run's status line. */
@@ -329,6 +342,10 @@ export interface DesktopShell {
     chooseOwner(userId: string): Promise<void>
     openWorkspace(path?: string): Promise<void>
     restart(): Promise<void>
+    /** The person asked to quit while other devices use this computer; answer with `quit`. */
+    onQuitAsked(fn: () => void): Promise<() => void>
+    /** Quit, or not after all. */
+    quit(yes: boolean): Promise<void>
     settingsGet(): Promise<DesktopSettings>
     settingsSet(settings: DesktopSettings): Promise<DesktopSettings>
     /** Paint the window frame (the title bar) in this appearance's shell colour. */

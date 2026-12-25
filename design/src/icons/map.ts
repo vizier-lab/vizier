@@ -77,6 +77,7 @@ import {
   Search,
   Settings,
   Monitor,
+  MonitorSmartphone,
   Server,
   Shield,
   Slash,
@@ -321,6 +322,8 @@ export const icons = {
   "undo": Undo2,
   // Companion mode: the chat header's button
   "companion": MousePointer2,
+  // Remote mode: the chat uses this computer from another device
+  "remote": MonitorSmartphone,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
@@ -479,6 +482,7 @@ export const lucideNames: Record<IconName, string> = {
   "volume-x": "volume-x",
   "undo": "undo-2",
   "companion": "mouse-pointer-2",
+  "remote": "monitor-smartphone",
 };
 
 export const iconNames = Object.keys(icons) as IconName[];

@@ -182,6 +182,18 @@ impl Engine {
         self.save_settings(|s| s.companion_shortcut = keys);
     }
 
+    /// This installation's id in remote mode, made the first time it is asked for.
+    pub fn remote_host_id(&self) -> String {
+        if let Some(id) = self.settings().remote_host_id {
+            return id;
+        }
+        let mut kept = String::new();
+        self.save_settings(|s| {
+            kept = s.remote_host_id.get_or_insert_with(|| uuid::Uuid::new_v4().to_string()).clone();
+        });
+        kept
+    }
+
     /// The dispatcher once the engine is serving; every `api`/`topic`/asset call goes here.
     pub async fn dispatcher(&self) -> Option<Arc<Dispatcher>> {
         if !self.state().is_serving() {

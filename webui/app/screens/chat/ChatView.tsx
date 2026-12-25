@@ -1,5 +1,5 @@
 import { DeleteConversation, type DeleteTarget } from './DeleteConversation'
-import { IconButton } from '@vizier/design'
+import { HostLine, IconButton } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { agentState, getAgent } from '../../api/endpoints/agents'
@@ -28,6 +28,7 @@ import { useJump } from './useJump'
 import { useRecordRecent } from '../search/useRecordRecent'
 import { useRunningWork } from './useRunningWork'
 import { useCompanionToggle } from './useCompanionToggle'
+import { useRemoteToggle } from './useRemoteToggle'
 import { promoteTopicFile } from '../../api/endpoints/artifacts'
 import { PromotionContext } from '../shared/filePromotion'
 import { OpenWork } from './openWork'
@@ -40,6 +41,7 @@ import { useAction } from '../../stores/actions'
 import { useAgents } from '../../stores/agents'
 import { assetSrc } from '../../lib/fileUrls'
 import { topicKey, useConnection } from '../../stores/connection'
+import { useRemote } from '../../stores/remote'
 import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
 import { canManageArtifacts, useAgentAllows } from '../../lib/access'
@@ -47,6 +49,7 @@ import { useTurns } from '../../stores/turns'
 import { handoff } from '../../stores/handoff'
 import { usePin } from './usePin'
 import { conversationTitle, UNTITLED } from '../../lib/conversations'
+import { hostWords } from '../../lib/remoteWords'
 
 const EMPTY = emptyTopic()
 
@@ -281,6 +284,10 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const modelName = health?.model?.model
     // An app's chat lives beside its app, never in the island.
     const companion = useCompanionToggle(agentId, channelProp ? undefined : topicId)
+    const remote = useRemoteToggle(agentId, channelProp ? undefined : topicId)
+    // The computer lending its tools here, on every device but that one.
+    const host = useRemote((s) => (topicId && !channelProp ? s.seen[topicKey(agentId, topicId)] : undefined))
+    const elsewhere = useRemote((s) => !!host && host.host_id !== s.me?.host_id)
     const running = useRunningWork({
         agentId,
         topicId: topicId ?? '',
@@ -561,9 +568,15 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     {/* The composer stays max-w-4xl plus its own 28px; the messages are narrower (max-w-3xl), inside it. */}
                     <div className="mx-auto w-full max-w-[calc(var(--container-4xl)+28px)]">
                     {chrome?.note && <div className="mb-8">{chrome.note}</div>}
+                    {host && elsewhere && (
+                        <HostLine offline={!host.connected} className="px-10 pb-8">
+                            {hostWords(host)}
+                        </HostLine>
+                    )}
                     <Composer
                         context={usage ? { used: usage.used, window: usage.window, detail: modelName } : undefined}
                         companion={companion}
+                        remote={remote}
                         work={running.work}
                         opened={running.opened}
                         beforeSend={

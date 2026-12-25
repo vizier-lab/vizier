@@ -75,6 +75,8 @@ pub enum ServerFrame {
         protocol: u32,
         tools: Vec<ResolvedClientTool>,
     },
+    /// The device that lends its tools to the conversation, on every change and while it stays.
+    ClientHost(ClientHost),
     /// A client tool call's newly saved state.
     ClientCallState {
         call_id: String,
@@ -148,6 +150,37 @@ pub struct ClientToolCall {
     /// The call waited for a client to connect.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub deferred: bool,
+    /// The call is made for a message from another device of the person, which uses this
+    /// one's tools in remote mode.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lent: bool,
+}
+
+/// The device whose tools the conversation's other devices may use (remote mode).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct ClientHost {
+    pub host_id: String,
+    /// The device's name.
+    pub name: String,
+    /// What it lends, in words to show.
+    pub lends: Vec<String>,
+    pub state: ClientHostState,
+    /// While connected: treat the host as offline when this many milliseconds pass without
+    /// another frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fresh_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ClientHostState {
+    Connected,
+    /// Not reachable now; its tools return when it reconnects.
+    Offline,
+    /// The person turned remote mode off.
+    Off,
 }
 
 /// One declared client tool and the name the model sees it by.
@@ -288,6 +321,26 @@ mod tests {
             "https://example.com"
         );
         round_trips(frame);
+    }
+
+    #[test]
+    fn a_host_frame_leaves_out_what_does_not_apply() {
+        let host = |state, fresh_ms| {
+            ServerFrame::ClientHost(ClientHost {
+                host_id: "h1".into(),
+                name: "MacBook Pro".into(),
+                lends: vec!["Web browser".into()],
+                state,
+                fresh_ms,
+            })
+            .to_value()
+        };
+        assert_eq!(
+            host(ClientHostState::Connected, Some(45_000)),
+            json!({ "client_host": { "host_id": "h1", "name": "MacBook Pro", "lends": ["Web browser"], "state": "connected", "fresh_ms": 45000 } })
+        );
+        assert!(host(ClientHostState::Off, None)["client_host"].get("fresh_ms").is_none());
+        round_trips(host(ClientHostState::Offline, None));
     }
 
     #[test]

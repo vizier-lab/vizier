@@ -3,6 +3,7 @@
 
 pub mod accounts;
 pub mod apps;
+pub mod awake;
 pub mod backend;
 pub mod browser;
 pub mod companion;
@@ -11,6 +12,7 @@ pub mod engine;
 pub mod ipc;
 pub mod local_inbox;
 pub mod old_signins;
+pub mod remote;
 pub mod sessions;
 pub mod settings;
 pub mod shortcut;

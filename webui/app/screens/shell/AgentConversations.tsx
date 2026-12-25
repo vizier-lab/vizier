@@ -11,6 +11,7 @@ import { unreadAt } from '../../lib/notifications'
 import { useNotifications } from '../../stores/notifications'
 import { topicKey } from '../../stores/connection'
 import { useConversationList } from '../../stores/conversationList'
+import { useRemote } from '../../stores/remote'
 import { useTurns } from '../../stores/turns'
 import { SESSIONS_STEP, useSessions } from './useSessions'
 
@@ -36,6 +37,7 @@ export function AgentConversations({ agentId }: { agentId: string }) {
     }, [sessionQuery])
 
     const turns = useTurns((s) => s.topics)
+    const hosted = useRemote((s) => s.hosted)
     // A conversation made out of turn (an agent's `webui_create_conversation`) reaches this view as
     // a `resync`; that is the cue to look at the list now instead of on the next slow poll.
     const staleTick = useNotifications((s) => s.staleTick)
@@ -67,6 +69,7 @@ export function AgentConversations({ agentId }: { agentId: string }) {
                     title: c.kind === 'consultation' ? `⇄  ${c.title}` : conversationTitle(c.title, c.latest_topic),
                     time: sidebarTime(c.last_activity),
                     live: c.kind === 'webui' && isLive(c.latest_topic),
+                    remote: c.kind === 'webui' && !!hosted[topicKey(agentId, c.latest_topic)],
                     unread: unreadAt(chats, conversationHref(agentId, c)),
                     href: conversationHref(agentId, c),
                     active: isCurrent(c),
@@ -76,7 +79,7 @@ export function AgentConversations({ agentId }: { agentId: string }) {
                     pinned: !!c.pinned,
                 })),
             }))
-    }, [items, pinned, turns, chats, topicId, channel, agentId])
+    }, [items, pinned, turns, hosted, chats, topicId, channel, agentId])
 
     const newConversation = () => navigate(`/${agentId}/chat/${nanoid(10)}`)
 

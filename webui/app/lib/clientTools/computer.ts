@@ -159,6 +159,7 @@ export function computerRequest(drawn: Pick<ClientToolRegistration, 'render' | '
         },
         handle: () => ({ asked: true }),
         offered: computerSwitchedOn,
+        device: { label: 'Companion', remote: false },
         ...drawn,
     }
 }

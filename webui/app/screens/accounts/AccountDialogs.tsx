@@ -1,11 +1,12 @@
 import { Dialog, DotLoader } from '@vizier/design'
 import { activeAccount, useAccounts } from '../../stores/accounts'
+import { EndRemoteDialog } from './EndRemoteDialog'
 import { ServerSteps } from './ServerSteps'
 import { SignInAgainForm } from './SignInAgain'
 
 /**
  * The desktop app's account dialogs (add an account, sign in again) and the veil shown while
- * another account opens. Rendered once at the root; the account menu and settings open them
+ * another account opens, and the question before remote mode ends. Rendered once at the root; the account menu and settings open them
  * through the accounts store.
  */
 export function AccountDialogs() {
@@ -35,6 +36,7 @@ export function AccountDialogs() {
                     />
                 )}
             </Dialog>
+            <EndRemoteDialog />
             {opening && (
                 <div className="fixed inset-0 z-50 grid place-items-center bg-ground" role="status" aria-live="polite">
                     <div className="flex flex-col items-center gap-8">

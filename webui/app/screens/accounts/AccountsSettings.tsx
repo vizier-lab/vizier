@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { transport, type Account } from '../../api/transport'
 import { errorText } from '../../lib/desktop'
 import { useAccounts } from '../../stores/accounts'
+import { endRemote, remoteInUse } from '../../stores/ending'
+import { useRemote } from '../../stores/remote'
 import { toast } from '../../stores/toasts'
 import { Section } from '../shared/Entries'
 import { problemOf } from './menuAccounts'
@@ -61,9 +63,11 @@ export function AccountsSection() {
                                         <MenuItem
                                             label="Sign out"
                                             onClick={() =>
-                                                void shell.signOut(a.id).then(() => {
+                                                void (async () => {
+                                                    if (a.id === active && !(await endRemote({ kind: 'sign_out' }))) return
+                                                    await shell.signOut(a.id)
                                                     if (a.id === active) location.replace('/')
-                                                }, failed('That account wasn’t signed out'))
+                                                })().catch(failed('That account wasn’t signed out'))
                                             }
                                         />
                                     )}
@@ -86,7 +90,13 @@ export function AccountsSection() {
                     <Button
                         size="sm"
                         icon="monitor"
-                        onClick={() => void shell.setupLocal().then(() => location.replace('/'), failed('This computer wasn’t set up'))}
+                        onClick={() =>
+                            void (async () => {
+                                if (!(await endRemote({ kind: 'add_account' }))) return
+                                await shell.setupLocal()
+                                location.replace('/')
+                            })().catch(failed('This computer wasn’t set up'))
+                        }
                     >
                         Set up This computer
                     </Button>
@@ -112,20 +122,23 @@ export function AccountsSection() {
                 tone="danger"
                 title={removing ? `Remove ${removing.label}?` : ''}
                 message={
-                    removing?.kind === 'local'
+                    (removing?.id === active && remoteInUse() ? `${remoteInUse()} Removing this account turns it off. ` : '') +
+                    (removing?.kind === 'local'
                         ? 'This app stops showing Vizier on this computer. Its workspace, agents and files stay on disk, and you can set it up again.'
                         : `This app forgets the account and its sign-in. Nothing on the server changes.${
                               doomed.length ? ` Its apps on this computer are deleted with their data: ${doomed.join(', ')}.` : ''
-                          }`
+                          }`)
                 }
                 confirmLabel={doomed.length ? 'Remove account and apps' : 'Remove'}
                 onCancel={() => setRemoving(null)}
                 onConfirm={() => {
                     const a = removing!
                     setRemoving(null)
-                    void shell.remove(a.id).then(() => {
+                    void (async () => {
+                        if (a.id === active) await useRemote.getState().turnOffAll()
+                        await shell.remove(a.id)
                         if (a.id === active) location.replace('/')
-                    }, failed('That account wasn’t removed'))
+                    })().catch(failed('That account wasn’t removed'))
                 }}
             />
         </Section>

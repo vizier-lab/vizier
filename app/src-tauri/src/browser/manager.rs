@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, webview::NewWindowResponse};
 
 use super::{
-    Browser, Hold, Key, Registry, Tab, downloads, guard, input, live::Watchers, page, sound,
+    Browser, Hold, Key, Registry, Tab, cancel::{Calls, Cancel}, downloads, guard, input, live::Watchers, page, sound,
     tools::{self, Blob, Done, Fail, Go, PageState, TabsAction, WaitFor},
 };
 use crate::{
@@ -39,6 +39,7 @@ pub struct BrowserManager {
     registry: Mutex<Registry>,
     /// One tool call at a time per conversation.
     turns: Mutex<HashMap<Key, Arc<tokio::sync::Mutex<()>>>>,
+    calls: Calls,
     pub watchers: Watchers,
     pub(super) staging: downloads::Staging,
     /// Each window's connection to its page, by window label.
@@ -53,6 +54,7 @@ impl BrowserManager {
             sessions,
             registry: Default::default(),
             turns: Default::default(),
+            calls: Default::default(),
             watchers: Default::default(),
             staging: Default::default(),
             pages: Default::default(),
@@ -389,7 +391,8 @@ impl BrowserManager {
             .entry(key.clone())
             .or_default()
             .clone();
-        let _turn = turn.lock().await;
+        let (cancel, _running) = self.calls.begin(key, call_id);
+        let _turn = cancel.race(turn.lock()).await?;
         {
             let mut registry = self.registry();
             if let Some(browser) = registry.get_mut(key) {
@@ -401,21 +404,33 @@ impl BrowserManager {
             }
             registry.begin_call(key, Instant::now());
         }
-        let result = self.run(key, tool, args, call_id).await;
+        let result = self.run(key, tool, args, call_id, &cancel).await;
         self.registry().end_call(key, Instant::now());
         let mut done = result?;
         self.hand_over_downloads(key, tool, &mut done);
         Ok(done)
     }
 
-    async fn run(self: &Arc<Self>, key: &Key, tool: &str, args: &Value, call_id: &str) -> Result<Done, Fail> {
+    /// End a running call at its next wait.
+    pub fn cancel(&self, key: &Key, call_id: &str) {
+        self.calls.cancel(key, call_id);
+    }
+
+    async fn run(
+        self: &Arc<Self>,
+        key: &Key,
+        tool: &str,
+        args: &Value,
+        call_id: &str,
+        cancel: &Cancel,
+    ) -> Result<Done, Fail> {
         match tool {
-            "open" => self.open(key, tools::input(args)?).await,
-            "go" => self.go(key, tools::input(args)?).await,
-            "read" => self.read(key, tools::input(args)?).await,
-            "act" => self.act(key, args, call_id).await,
-            "wait" => self.wait(key, tools::input(args)?).await,
-            "screenshot" => self.screenshot(key, tools::input(args)?).await,
+            "open" => self.open(key, tools::input(args)?, cancel).await,
+            "go" => self.go(key, tools::input(args)?, cancel).await,
+            "read" => cancel.race(self.read(key, tools::input(args)?)).await?,
+            "act" => self.act(key, args, call_id, cancel).await,
+            "wait" => cancel.race(self.wait(key, tools::input(args)?)).await?,
+            "screenshot" => cancel.race(self.screenshot(key, tools::input(args)?)).await?,
             "tabs" => self.tabs(key, tools::input(args)?).await,
             "ask_person" => self.ask_person(key).await,
             "close" => {
@@ -446,7 +461,7 @@ impl BrowserManager {
         }
     }
 
-    async fn open(self: &Arc<Self>, key: &Key, args: tools::OpenArgs) -> Result<Done, Fail> {
+    async fn open(self: &Arc<Self>, key: &Key, args: tools::OpenArgs, cancel: &Cancel) -> Result<Done, Fail> {
         let url = tools::address(&args.url)?;
         let unreachable = || Fail::new("unreachable", format!("{url} could not be loaded"));
         let (page, tab, new_tab, before) = match self.current(key) {
@@ -482,7 +497,7 @@ impl BrowserManager {
                 (page, tab, None, before)
             }
         };
-        let state = page.loaded(before.as_deref(), SAME_DOCUMENT).await.ok_or_else(unreachable)?;
+        let state = cancel.race(page.loaded(before.as_deref(), SAME_DOCUMENT)).await?.ok_or_else(unreachable)?;
         if state.failed_to_load() {
             return Err(unreachable());
         }
@@ -490,11 +505,11 @@ impl BrowserManager {
             result: tools::report(tools::page_json(&state, &tab), true, true, new_tab.as_deref()),
             blobs: vec![],
         };
-        self.keep_picture(&page, &mut done).await;
+        cancel.race(self.keep_picture(&page, &mut done)).await?;
         Ok(done)
     }
 
-    async fn go(&self, key: &Key, args: tools::GoArgs) -> Result<Done, Fail> {
+    async fn go(&self, key: &Key, args: tools::GoArgs, cancel: &Cancel) -> Result<Done, Fail> {
         let (page, tab) = self.window(key)?;
         let before = page.state().await?;
         let moved = match args.to {
@@ -503,8 +518,9 @@ impl BrowserManager {
             Go::Reload => page.reload().await.map(|()| true)?,
         };
         let state = if moved {
-            page.loaded(Some(&before.doc), SAME_DOCUMENT)
-                .await
+            cancel
+                .race(page.loaded(Some(&before.doc), SAME_DOCUMENT))
+                .await?
                 .ok_or_else(|| Fail::new("unreachable", "the page did not load"))?
         } else {
             before.clone()
@@ -517,7 +533,7 @@ impl BrowserManager {
             result: tools::report(tools::page_json(&state, &tab), navigated, navigated, None),
             blobs: vec![],
         };
-        self.keep_picture(&page, &mut done).await;
+        cancel.race(self.keep_picture(&page, &mut done)).await?;
         Ok(done)
     }
 
@@ -540,16 +556,26 @@ impl BrowserManager {
         Ok(Done { result, blobs: vec![] })
     }
 
-    async fn act(&self, key: &Key, args: &Value, call_id: &str) -> Result<Done, Fail> {
+    async fn act(&self, key: &Key, args: &Value, call_id: &str, cancel: &Cancel) -> Result<Done, Fail> {
         let (page, tab) = self.window(key)?;
         let action = args
             .get("action")
             .and_then(Value::as_str)
             .ok_or_else(|| Fail::new("unsupported", "bad input: act needs an action"))?;
         let before = page.state().await?;
-        let acted = input::act(&page, args).await?;
+        let acted = input::act(&page, args, cancel).await?;
         self.watchers.action(key, call_id, action, &acted["target"]);
 
+        cancel.race(self.after_action(key, (page, tab, before), acted)).await?
+    }
+
+    /// What an action changed, once the page has settled.
+    async fn after_action(
+        &self,
+        key: &Key,
+        (page, tab, before): (Arc<page::Tab>, String, PageState),
+        acted: Value,
+    ) -> Result<Done, Fail> {
         let settled = page.settle(ACT_SETTLE).await.0;
         // A tab the action opened may still be on its way.
         let waiting = tokio::time::Instant::now();

@@ -2,6 +2,7 @@ import { Button, CertificateDetails, Notice, ServerIdentity, TextField } from '@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { formatApiVersion, transport, type Certificate, type Probe } from '../../api/transport'
 import { errorText } from '../../lib/desktop'
+import { endRemote } from '../../stores/ending'
 
 export type ServerAnswer = Extract<Probe, { ok: true }>
 type Refusal = Extract<Probe, { ok: false }>
@@ -105,6 +106,7 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
     const signIn = async (e: FormEvent) => {
         e.preventDefault()
         if (step.at !== 'sign_in' || !username.trim() || !password) return
+        if (!(await endRemote({ kind: 'add_account' }))) return
         setBusy(true)
         setError(null)
         try {

@@ -19,6 +19,7 @@ import { activeAccount, useAccounts } from './stores/accounts'
 import { useAppearance } from './stores/appearance'
 import { isIsland, useCompanion } from './stores/companion'
 import { useDesktop } from './stores/desktop'
+import { endRemote } from './stores/ending'
 import { useNotifications } from './stores/notifications'
 import { toast, useToasts } from './stores/toasts'
 import { openImport } from './screens/agents/openImport'
@@ -122,6 +123,14 @@ function MainApp() {
             off?.()
         }
     }, [desktop, navigate])
+
+    // Quitting takes this computer from the person's other devices, so the shell asks here first.
+    useEffect(() => {
+        if (!desktop) return
+        const shell = transport.desktop!
+        const off = shell.onQuitAsked(() => void endRemote({ kind: 'quit' }).then((yes) => shell.quit(yes)))
+        return () => void off.then((fn) => fn())
+    }, [desktop])
 
     // A new version is offered once, as a toast whose action installs it.
     useEffect(() => {

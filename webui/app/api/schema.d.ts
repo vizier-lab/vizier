@@ -5676,12 +5676,34 @@ export interface components {
             source_call_id?: string | null;
             text: string;
         };
+        /** @description The device whose tools the conversation's other devices may use (remote mode). */
+        ClientHost: {
+            /**
+             * Format: int64
+             * @description While connected: treat the host as offline when this many milliseconds pass without
+             *     another frame.
+             */
+            fresh_ms?: number | null;
+            host_id: string;
+            /** @description What it lends, in words to show. */
+            lends: string[];
+            /** @description The device's name. */
+            name: string;
+            state: components["schemas"]["ClientHostState"];
+        };
+        /** @enum {string} */
+        ClientHostState: "connected" | "offline" | "off";
         /** @description A client tool call as a socket receives it. */
         ClientToolCall: components["schemas"]["ClientCallFrame"] & {
             /** @description Whether this socket is the one to answer. */
             answer: boolean;
             /** @description The call waited for a client to connect. */
             deferred?: boolean;
+            /**
+             * @description The call is made for a message from another device of the person, which uses this
+             *     one's tools in remote mode.
+             */
+            lent?: boolean;
         };
         ConnectCodeRequest: {
             /** @description As typed: case, spaces and dashes don't matter. */
@@ -8192,6 +8214,9 @@ export interface components {
                 protocol: number;
                 tools: components["schemas"]["ResolvedClientTool"][];
             };
+        } | {
+            /** @description The device that lends its tools to the conversation, on every change and while it stays. */
+            client_host: components["schemas"]["ClientHost"];
         } | {
             /** @description A client tool call's newly saved state. */
             client_call_state: {

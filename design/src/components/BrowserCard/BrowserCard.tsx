@@ -29,6 +29,11 @@ export type BrowserCardProps = {
   caption?: ReactNode;
   /** While waiting: what the agent needs. */
   ask?: { title: ReactNode; detail?: ReactNode };
+  /**
+   * The browser is on another device, which this names: "MacBook Pro". There is no picture of the
+   * page here and nothing to take over; what the agent asks can only be skipped.
+   */
+  elsewhere?: string;
   onTakeOver?: () => void;
   onDecline?: () => void;
   onHandBack?: () => void;
@@ -224,6 +229,7 @@ export function BrowserCard({
   target,
   caption,
   ask,
+  elsewhere,
   onTakeOver,
   onDecline,
   onHandBack,
@@ -300,6 +306,15 @@ export function BrowserCard({
           onHandBack={onHandBack}
         />
       )}
+      {elsewhere ? (
+        <div className="flex flex-col items-start gap-10 border-t border-border px-12 py-12">
+          <div className="flex flex-col gap-2">
+            <span className="type-ui-strong text-fg">{ask?.title ?? "The agent needs you"}</span>
+            <span className="type-small-para text-muted">You can only do this on {elsewhere}.</span>
+          </div>
+          {onDecline && <Button onClick={onDecline}>Skip this step</Button>}
+        </div>
+      ) : (
       <div
         ref={inline}
         className="relative overflow-hidden border-t border-border bg-panel"
@@ -380,6 +395,7 @@ export function BrowserCard({
           </div>
         )}
       </div>
+      )}
       {driving && (
         // Escape closes the larger view and the person keeps driving here.
         <Modal open={expanded} onClose={() => setExpanded(false)} label={`The agent's browser on ${host}`}>

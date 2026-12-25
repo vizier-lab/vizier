@@ -2,6 +2,7 @@ import type { AccountProblem, UserMenuAccounts } from '@vizier/design'
 import { useNavigate } from 'react-router'
 import { transport, type Account } from '../../api/transport'
 import { useAccounts } from '../../stores/accounts'
+import { endRemote } from '../../stores/ending'
 import { accountIdentity } from './SignInAgain'
 
 /** What an account row says about an account that isn't simply ready. */
@@ -28,8 +29,8 @@ export function useMenuAccounts(): UserMenuAccounts | null {
         onSetUpLocal: hasLocal
             ? undefined
             : () =>
-                  void transport.desktop!.accounts.setupLocal().then(
-                      () => location.replace('/'),
+                  void endRemote({ kind: 'add_account' }).then(
+                      (yes) => (yes ? transport.desktop!.accounts.setupLocal().then(() => location.replace('/'), () => {}) : undefined),
                       () => {}
                   ),
         onAdd: () => openDialog({ kind: 'add' }),
