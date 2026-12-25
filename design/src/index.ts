@@ -218,7 +218,6 @@ export * from "./components/SortSelect";
 export * from "./components/StackedBarChart";
 export * from "./components/StatGroup";
 export * from "./components/WorkPanel";
-export * from "./components/DeckFrame";
 export * from "./components/CallRow";
 export * from "./components/WorkRow";
 export * from "./components/Status";

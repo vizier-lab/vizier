@@ -525,7 +525,6 @@ export function Composer({
                                 },
                                 onDismiss: () => setDismissedAt(value),
                                 emptyText: 'Nothing matches.',
-                                footer: '↑↓ to move · Tab or Enter to insert · Esc to close',
                             }
                           : null
                 }

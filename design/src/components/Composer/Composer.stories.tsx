@@ -343,8 +343,7 @@ export const LinkingAnEntity: Story = {
       ],
       onPick: () => {},
       onDismiss: () => {},
-      footer: "↑↓ to move · Tab or Enter to insert · Esc to close",
     },
   },
-  decorators: [(Story) => <div className="flex h-240 items-end">{Story()}</div>],
+  decorators: [(Story) => <div className="flex h-240 w-720 max-w-full items-end *:w-full">{Story()}</div>],
 };

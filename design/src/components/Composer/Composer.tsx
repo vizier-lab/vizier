@@ -29,8 +29,6 @@ export type ComposerSuggest = {
   onDismiss: () => void;
   /** Said when nothing matches, before "Enter sends it as text". */
   emptyText?: string;
-  /** The menu's footer line; defaults to the mention wording. */
-  footer?: string;
 };
 
 /** The work going on behind the conversation, as a small button in the row. */
@@ -184,6 +182,7 @@ export function Composer({
   const menuRoot = useRef<HTMLDivElement>(null);
   useDismiss(menuOpen, () => setPut(value), menuRoot);
   const suggestOpen = !!suggest && !disabled;
+  useDismiss(suggestOpen, () => suggest?.onDismiss(), menuRoot);
   const [suggestActive, setSuggestActive] = useState(0);
   const suggestCount = suggest?.items.length ?? 0;
   const suggestIndex = Math.min(suggestActive, Math.max(0, suggestCount - 1));
@@ -209,8 +208,8 @@ export function Composer({
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (suggest && suggestOpen) {
       if (e.key === "Escape") {
+        // `useDismiss` puts the menu away: doing it here too would let the same press reach what is open under it.
         e.preventDefault();
-        suggest.onDismiss();
         return;
       }
       if (suggestCount) {
@@ -261,40 +260,36 @@ export function Composer({
   const working = !!busy && !disabled;
   const said = placeholder ?? (busy && !bare ? "Add to this reply" : `Message ${agentName}${skills.length > 0 && !phone ? ", or / for skills" : ""}`);
 
-  // Inset, on the composer's top edge; or under a composer without a box.
-  const menuPlace = bare ? "mt-8" : "absolute inset-x-24 bottom-full z-20 max-lg:inset-x-12";
+  const menu =
+    suggestOpen && suggest ? (
+      <MentionMenu
+        id={`${id}-mentions`}
+        label={suggest.label}
+        items={suggest.items}
+        query={suggest.query}
+        emptyText={suggest.emptyText}
+        active={suggestIndex}
+        onActiveChange={setSuggestActive}
+        onPick={suggest.onPick}
+        touch={phone && !bare}
+      />
+    ) : menuOpen ? (
+      <SkillMenu
+        id={`${id}-skills`}
+        items={matches}
+        query={slash?.[1] ?? ""}
+        active={Math.min(active, Math.max(0, matches.length - 1))}
+        onActiveChange={setActive}
+        onPick={(s) => onValueChange(`/${s.name} `)}
+        touch={phone && !bare}
+      />
+    ) : null;
+  const beside = phone ? null : opened?.content;
 
   return (
     <div className={className} style={{ ...accent, ...style }} {...rest}>
       <div ref={menuRoot} className={cx("relative", bare && "flex flex-col-reverse")}>
-        {/* Presence, so a menu is seen folding back into the composer as it closes. */}
-        <Presence>
-        {suggestOpen && suggest && (
-          <MentionMenu
-            key="mentions"
-            id={`${id}-mentions`}
-            label={suggest.label}
-            items={suggest.items}
-            query={suggest.query}
-            emptyText={suggest.emptyText}
-            footer={suggest.footer}
-            active={suggestIndex}
-            onPick={suggest.onPick}
-            className={menuPlace}
-          />
-        )}
-        {menuOpen && !suggestOpen && (
-          <SkillMenu
-            key="skills"
-            id={`${id}-skills`}
-            items={matches}
-            query={slash?.[1] ?? ""}
-            active={Math.min(active, Math.max(0, matches.length - 1))}
-            onPick={(s) => onValueChange(`/${s.name} `)}
-            className={menuPlace}
-          />
-        )}
-        </Presence>
+        {bare && <Presence>{menu && <ComposerPanel key="menu" under>{menu}</ComposerPanel>}</Presence>}
         <div
           data-composer-box
           className={cx(
@@ -306,7 +301,17 @@ export function Composer({
           )}
         >
           {!bare && <Presence>{working && <CometRing key="comet" />}</Presence>}
-          {!bare && !phone && <Presence>{opened && <ComposerPanel key="opened">{opened.content}</ComposerPanel>}</Presence>}
+          {!bare && (
+            <Presence>
+              {(menu || beside) && (
+                <ComposerPanel key="panel">
+                  {menu}
+                  {/* Only hidden while a menu has its place, so it comes back as it was. */}
+                  {beside && <div className={menu ? "hidden" : "contents"}>{beside}</div>}
+                </ComposerPanel>
+              )}
+            </Presence>
+          )}
           {call && <div className={cx(!bare && "px-14 pt-12")}>{call}</div>}
           {attachments && <div className={cx("flex flex-wrap gap-6", !bare && "px-10 pt-10")}>{attachments}</div>}
           {/* The text on a line of its own, the tools under it. A recording takes the text's place in the tools' line. */}

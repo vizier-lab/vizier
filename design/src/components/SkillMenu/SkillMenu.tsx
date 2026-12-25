@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from "react";
 import { cx } from "../../lib/cx";
 import { HighlightMatch } from "../Picker/Picker";
-import { DeckFrame } from "../DeckFrame/DeckFrame";
+import { suggestRow, useActiveInView } from "../../lib/suggestList";
 
 export type SkillMenuItem = {
   name: string;
@@ -17,30 +17,35 @@ export type SkillMenuProps = {
   /** Index of the highlighted row. */
   active: number;
   onPick: (item: SkillMenuItem) => void;
+  /** The pointer moved onto a row: it takes the highlight from the keys. */
+  onActiveChange?: (index: number) => void;
+  /** Rows a thumb can hit. */
+  touch?: boolean;
   /** The composer's text field controls this list via aria-activedescendant. */
   id: string;
 } & Omit<HTMLAttributes<HTMLDivElement>, "id">;
 
 /**
- * The slash menu above the composer (X33): built-in commands and the agent's
- * skills, filtered as you type, in a `DeckFrame`. The composer owns the keys
- * (↑ ↓ Tab Enter).
+ * The slash menu (X33): built-in commands and the agent's skills, filtered as you type. The
+ * composer opens it inside its box, so it draws no frame, and owns the keys (↑ ↓ Tab Enter).
  */
-export function SkillMenu({ items, query, active, onPick, id, className, ...rest }: SkillMenuProps) {
+export function SkillMenu({ items, query, active, onPick, onActiveChange, touch, id, className, ...rest }: SkillMenuProps) {
+  const list = useActiveInView(active, items.length);
   return (
-    <DeckFrame label="Commands and skills" footer="↑↓ to move · Tab to complete · Enter to run" className={className} {...rest}>
+    <div className={cx("flex min-h-0 flex-col", className)} {...rest}>
       {items.length === 0 ? (
-        <p id={id} role="status" className="px-8 py-8 type-small text-muted">
+        <p id={id} role="status" className="px-14 py-12 type-small text-muted">
           No skill matches “/{query}”. Enter sends it as a message.
         </p>
       ) : (
         // One grid for every row, so the descriptions share a column instead of each row
         // starting where its own name ends. Capped and scrolling, as the mention menu is.
         <div
+          ref={list}
           id={id}
           role="listbox"
           aria-label="Commands and skills"
-          className="grid max-h-240 grid-cols-[max-content_minmax(0,1fr)] gap-x-10 overflow-y-auto"
+          className="relative grid max-h-240 grid-cols-[max-content_minmax(0,1fr)] gap-x-10 overflow-y-auto p-6"
         >
           {items.map((s, i) => (
             <div
@@ -48,15 +53,12 @@ export function SkillMenu({ items, query, active, onPick, id, className, ...rest
               id={`${id}-${i}`}
               role="option"
               aria-selected={i === active}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                onPick(s);
-              }}
-              className={cx(
-                "col-span-2 grid cursor-pointer grid-cols-subgrid items-center rounded-sm px-8 py-6",
-                // The highlighted row is live, like the deck's open pill; everything in it reads white.
-                i === active && "bg-live text-on-live [&_*]:text-on-live!",
-              )}
+              // The text field keeps the focus; the pick waits for the click, so a finger can scroll.
+              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
+              onPointerMove={() => i !== active && onActiveChange?.(i)}
+              onClick={() => onPick(s)}
+              className={cx("col-span-2 grid grid-cols-subgrid", suggestRow(i === active, touch))}
             >
               <span className="whitespace-nowrap type-code-medium text-fg">
                 /<HighlightMatch text={s.name} query={query} />
@@ -72,6 +74,6 @@ export function SkillMenu({ items, query, active, onPick, id, className, ...rest
           ))}
         </div>
       )}
-    </DeckFrame>
+    </div>
   );
 }

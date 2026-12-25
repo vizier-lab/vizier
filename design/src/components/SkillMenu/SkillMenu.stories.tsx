@@ -47,7 +47,7 @@ const meta = {
   tags: ["approved"],
   parameters: { vizier: { id: "X33", replaces: null } },
   args: { id: "skills", items: SKILLS, query: "co", active: 0, onPick: () => {} },
-  decorators: [(Story) => <div className="w-396">{Story()}</div>],
+  decorators: [(Story) => <div className="w-396 rounded-xl surface-lifted shadow-lift">{Story()}</div>],
 } satisfies Meta<typeof SkillMenu>;
 
 export default meta;
@@ -61,7 +61,7 @@ export const NoMatch: Story = { args: { items: [], query: "deploy" } };
 /** Long slugs stay on one line and every description starts at the same x. */
 export const LongNames: Story = { args: { items: LONG, query: "", active: 0 } };
 
-/** More rows than fit: the list caps and scrolls, the heading and the key hints stay put. */
+/** More rows than fit: the list caps and scrolls, and follows the highlighted row. */
 export const ManyItems: Story = { args: { items: MANY, query: "", active: 3 } };
 
 /** In a Workspace each skill names the agents that have it. */

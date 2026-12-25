@@ -435,6 +435,7 @@ A badge is a 16px mono tag for a kind or a role. State is a 7px dot with a word 
 - **Files are dropped anywhere on the panel**, not on the box: the whole inset says "Drop to attach" while they are over it.
 - **The model picker** holds, from the top: how full the context is (the percentage first), search, the provider logos as a rail beside one-line model rows, and thinking effort as its foot, a thin slider with a dot per level. The agent's own model says "Agent default". It stays open after a choice, so the effort of that model can be set, and one Reset undoes both.
 - **Running work** is one count in that row, led by the activity spinner, or by a still ring while something waits. It opens inside the box, which grows upward over the messages; a side question opens the same way.
+- **The `/` and `[[` lists** open there too, as plain rows with the highlighted one in `pressed`, taking the place of whatever is open until the command is typed. In the companion island they open under the text.
 - **On a phone** the box always has its two rows, so the model's name fits. What the box opens (running work, the model picker) is a sheet from the bottom, as every other list is. There the model picker puts the context on its title line, the providers as a named strip across the top, and thinking effort as a button per level.
 
 ### The companion island

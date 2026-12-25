@@ -1,11 +1,15 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
+import { cx } from "../../lib/cx";
 import { dialogCancel } from "../../lib/dismiss";
 import { Presence, scrimMotion, slideOverBottomMotion, useNativeDialog } from "../../lib/Motion";
 import { motionDurations, motionEases } from "../../tokens/tokens";
 
-/** What is open inside the box, above the text. It grows upward and follows its content's height. */
-export function ComposerPanel({ children }: { children: ReactNode }) {
+/**
+ * What is open inside the box, above the text. It grows upward and follows its content's height.
+ * `under`: below the text instead, for a composer whose host is the box and grows downward.
+ */
+export function ComposerPanel({ children, under }: { children: ReactNode; under?: boolean }) {
   const reduced = useReducedMotion();
   const inner = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number | null>(null);
@@ -25,9 +29,9 @@ export function ComposerPanel({ children }: { children: ReactNode }) {
       animate={{ height: height ?? "auto", opacity: 1 }}
       exit={{ height: 0, opacity: 0, transition: reduced ? still : { duration: motionDurations.base, ease: motionEases.standard } }}
       transition={reduced ? still : { duration: motionDurations.slow, ease: motionEases.arrive }}
-      className="overflow-hidden rounded-t-xl"
+      className={cx("overflow-hidden", under ? "mt-8" : "rounded-t-xl")}
     >
-      <div ref={inner} className="flex max-h-[min(420px,55vh)] flex-col border-b border-border">
+      <div ref={inner} className={cx("flex max-h-[min(420px,55vh)] flex-col border-border", under ? "border-t" : "border-b")}>
         {children}
       </div>
     </motion.div>
