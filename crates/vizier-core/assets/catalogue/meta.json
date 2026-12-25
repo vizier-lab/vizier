@@ -1,7 +1,7 @@
 {
-  "etag": "\"1e3ddf8a36e16b678d98e25be7bf6842\"",
-  "fetched_at": "2026-12-24T18:52:20Z",
-  "models": 10794,
+  "etag": "\"501cb985c07a1f48bb668f4c21bff4b6\"",
+  "fetched_at": "2026-12-25T18:50:09Z",
+  "models": 10832,
   "no_logo": [
     "abacusai",
     "affine",
@@ -33,6 +33,7 @@
     "inclusionai",
     "inference-net",
     "intfloat",
+    "krea",
     "kwaipilot",
     "lightonai",
     "magicpath",

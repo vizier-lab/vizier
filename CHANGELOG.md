@@ -2,6 +2,41 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.20.0] - 2026-12-25
+
+### 🚀 Features
+
+- *(core)* Share loaded local models between agents and calls (#273)
+- A model and thinking effort per activity, with saved reasoning (#275)
+- *(webui)* Pick what an agent export holds and show import progress (#274)
+- *(chat)* Send any waiting message now by cutting off the running step (#276)
+- Channel conversations under Connections, and the model named in the composer (#277)
+- *(chat)* Keep the composer's text above its tools at every width
+- *(chat)* Open the slash and link lists inside the composer
+- *(chat)* List the model in use first in the model picker
+- Remote mode, the desktop app's tools from your other devices (#280)
+- *(secrets)* Use secrets in connections, and global secrets for global MCP servers (#281)
+- *(webui)* Make the copy neutral and lighthearted
+- Change the tagline to "Your own inner circle."
+
+### 🐛 Bug Fixes
+
+- *(design)* Open the emoji picker above its button when there is no room below
+- *(companion)* Keep Send in the tool row and open the models under the message box
+- *(docker)* [**breaking**] Generate the login secret and keep data in /data
+
+### 📚 Documentation
+
+- Amend constitution to v2.7.0 (API changes carry their proto)
+
+### 🧪 Testing
+
+- *(webui)* Skip animations in the channel conversations test
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* [**breaking**] Drop Intel macOS builds and run slow CI checks nightly (#278)
+- Skip CI on the release's version bump (#279)
 ## [0.20.0-rc.1] - 2026-12-24
 
 ### 🚀 Features
@@ -38,6 +73,7 @@ All notable changes to this project will be documented in this file.
 ### ⚙️ Miscellaneous Tasks
 
 - Remove unused mockups
+- Bump version to 0.20.0-rc.1
 ## [0.19.0] - 2026-12-21
 
 ### 🚀 Features
