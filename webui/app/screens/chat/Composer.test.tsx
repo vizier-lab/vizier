@@ -120,6 +120,43 @@ describe('the message box', () => {
         await drag('dragend', host)
     })
 
+    const type = (text: string) =>
+        act(async () => {
+            const field = host.querySelector('textarea')!
+            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, text)
+            field.dispatchEvent(new Event('input', { bubbles: true }))
+        })
+    const key = (name: string) =>
+        act(async () => {
+            host.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+        })
+    const rows = () => [...host.querySelectorAll<HTMLElement>('[data-composer-box] [role=option]')]
+    const highlighted = () => rows().findIndex((r) => r.getAttribute('aria-selected') === 'true')
+
+    it('opens the slash menu inside its box, and the keys and the pointer share one highlight', async () => {
+        await draw()
+        await type('/')
+        expect(rows().length).toBeGreaterThan(2)
+        await key('ArrowDown')
+        expect(highlighted()).toBe(1)
+        await act(async () => rows()[2].dispatchEvent(new Event('pointermove', { bubbles: true })))
+        expect(highlighted()).toBe(2)
+        await press(rows()[0])
+        expect(host.querySelector('textarea')!.value).toBe('/checkpoint ')
+    })
+
+    it('gives the menu the place of what is open, and Escape brings that back', async () => {
+        const onClose = vi.fn()
+        await draw({ opened: { content: <p id="aside">Three retries</p>, onClose, persistent: true } })
+        const aside = host.querySelector('#aside')!
+        await type('/')
+        expect(aside.parentElement!.className).toBe('hidden')
+        await key('Escape')
+        expect(host.querySelector('#aside')).toBe(aside)
+        expect(aside.parentElement!.className).toBe('contents')
+        expect(onClose).not.toHaveBeenCalled()
+    })
+
     it('is Stop while the agent works and nothing is typed', async () => {
         await draw({ busy: true })
         expect(button('Stop')).not.toBeNull()

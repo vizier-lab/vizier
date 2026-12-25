@@ -21,7 +21,7 @@ service Agents {
   rpc GetAgentSharing(GetAgentSharingRequest) returns (GetAgentSharingResponse);
   rpc GetAgentUsage(GetAgentUsageRequest) returns (GetAgentUsageResponse);
   rpc ListAgentChanges(ListAgentChangesRequest) returns (ListAgentChangesResponse);
-  // The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and message text.
+  // The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and message text, and for one platform its channel and server names.
   rpc ListAgentConversations(ListAgentConversationsRequest) returns (ListAgentConversationsResponse);
   rpc ListAgentUsageCalls(ListAgentUsageCallsRequest) returns (ListAgentUsageCallsResponse);
   rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
@@ -419,7 +419,8 @@ message ListAgentChangesResponseData {
 message ListAgentConversationsRequest {
   // Agent ID
   string agent_id = 1;
-  // Matches titles and message text.
+  // Matches titles and message text; with `channel` `discord` or `telegram`, channel and
+  // server names too.
   optional string q = 2;
   optional ConversationKind.Enum channel = 3;
   // The `next` of the previous page.
@@ -428,6 +429,8 @@ message ListAgentConversationsRequest {
   optional uint64 limit = 5;
   // Only the conversations the caller pinned.
   optional bool pinned = 6;
+  // Only conversations in this server, as `places` names it. With `channel` `discord`.
+  optional string place = 7;
 }
 
 message ListAgentConversationsResponse {
@@ -441,6 +444,8 @@ message ListAgentConversationsResponseData {
   optional string next = 3;
   // Matches after `q` and `channel`, before paging.
   uint64 total = 4;
+  // Asked for Discord: the servers its conversations are in, for `place`.
+  repeated ConversationPlace places = 5;
 }
 
 message ListAgentUsageCallsRequest {

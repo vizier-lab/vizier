@@ -99,6 +99,8 @@ export type PickerProps<T> = {
   align?: "start" | "end";
   /** On a phone: opens as a sheet from the bottom with this title, instead of beside its trigger. */
   sheet?: string;
+  /** A short fact at the end of the sheet's title. */
+  sheetFact?: ReactNode;
   /** What the popup hangs from, when that is not the trigger: the box the trigger is in. */
   anchor?: RefObject<HTMLElement | null>;
   className?: string;
@@ -149,6 +151,7 @@ export function Picker<T>({
   align = "start",
   anchor,
   sheet,
+  sheetFact,
   className,
 }: PickerProps<T>) {
   const id = useId();
@@ -308,7 +311,8 @@ export function Picker<T>({
       aria-label={label}
       onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
       className={cx("relative overflow-y-auto", filled && "min-h-0 flex-1", rail && "min-w-0 flex-1")}
-      style={filled ? undefined : { height: viewport }}
+      // With no rows, what stands in for them sets the height.
+      style={filled || (rows.length === 0 && !rail) ? undefined : { height: viewport }}
     >
       <div style={{ height, position: "relative" }} className={rail && "mx-6 my-6"}>
         {rows.slice(from, to).map((r, i) => {
@@ -430,8 +434,9 @@ export function Picker<T>({
       </label>
       {filters && <div className="flex shrink-0 gap-4 overflow-x-auto px-10 pt-8 *:shrink-0">{filters}</div>}
       {rail ? (
-        <div className={cx("flex", filled && "min-h-0 flex-1")}>
-          <Rail {...rail} listId={listId} height={filled ? undefined : viewport} />
+        // In a sheet the groups run across the top, named, so the rows get the whole width.
+        <div className={cx("flex", sheet && "flex-col", filled && "min-h-0 flex-1")}>
+          <Rail {...rail} listId={listId} across={!!sheet} height={filled ? undefined : viewport} />
           {listbox}
         </div>
       ) : (
@@ -446,15 +451,30 @@ export function Picker<T>({
 
   if (!trigger) return panel;
   return (
-    <div ref={root} className="relative inline-flex">
+    <div ref={root} className="relative inline-flex min-w-0">
       {cloneElement(trigger, {
         onClick: () => setOpen(!open),
         "aria-expanded": open,
         "aria-haspopup": "dialog",
       })}
       {sheet ? (
-        <SlideOver open={open} side="bottom" title={sheet} onClose={() => setOpen(false)}>
-          <div className="flex h-[60dvh] min-h-0 flex-col">{panel}</div>
+        <SlideOver
+          open={open}
+          side="bottom"
+          title={
+            sheetFact ? (
+              <span className="flex items-center justify-between gap-12">
+                {sheet}
+                {sheetFact}
+              </span>
+            ) : (
+              sheet
+            )
+          }
+          onClose={() => setOpen(false)}
+        >
+          {/* As tall as the sheet may be; it gives up what the title takes. */}
+          <div className="flex h-[85dvh] min-h-0 flex-col">{panel}</div>
         </SlideOver>
       ) : (
         <Presence>
@@ -469,18 +489,19 @@ export function Picker<T>({
   );
 }
 
-/** The rail's logos: one tab stop, and ↑ ↓ move along it. */
-function Rail({ label, items, value, onChange, listId, height }: PickerRail & { listId: string; height?: number }) {
+/** The rail's logos: one tab stop, and the arrow keys move along it. */
+function Rail({ label, items, value, onChange, listId, height, across }: PickerRail & { listId: string; height?: number; across?: boolean }) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const chosen = items.findIndex((item) => item.id === value);
   // The one in use is in view when the list opens.
   useEffect(() => {
     // In braces: newer browsers return a promise here, which React would call as the cleanup.
-    buttons.current[chosen]?.scrollIntoView?.({ block: "nearest" });
+    buttons.current[chosen]?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [chosen]);
   const onKeyDown = (e: KeyboardEvent, i: number) => {
     const last = items.length - 1;
-    const to = { ArrowDown: Math.min(last, i + 1), ArrowUp: Math.max(0, i - 1), Home: 0, End: last }[e.key];
+    const [next, previous] = across ? ["ArrowRight", "ArrowLeft"] : ["ArrowDown", "ArrowUp"];
+    const to = { [next]: Math.min(last, i + 1), [previous]: Math.max(0, i - 1), Home: 0, End: last }[e.key];
     if (to === undefined) return;
     e.preventDefault();
     buttons.current[to]?.focus();
@@ -489,13 +510,16 @@ function Rail({ label, items, value, onChange, listId, height }: PickerRail & { 
   return (
     <div
       role="tablist"
-      aria-orientation="vertical"
+      aria-orientation={across ? "horizontal" : "vertical"}
       aria-label={label}
-      className="flex shrink-0 flex-col gap-2 overflow-y-auto border-r border-border p-6 [scrollbar-width:none]"
-      style={{ height }}
+      className={cx(
+        "flex shrink-0 p-6 [scrollbar-width:none]",
+        across ? "gap-4 overflow-x-auto border-b border-border" : "flex-col gap-2 overflow-y-auto border-r border-border",
+      )}
+      style={across ? undefined : { height }}
     >
       {items.map((item, i) => (
-        <Tooltip key={item.id} label={item.label} side="right">
+        <Tooltip key={item.id} label={item.label} side="right" quiet={across}>
           <button
             ref={(el) => void (buttons.current[i] = el)}
             type="button"
@@ -506,9 +530,13 @@ function Rail({ label, items, value, onChange, listId, height }: PickerRail & { 
             tabIndex={i === Math.max(chosen, 0) ? 0 : -1}
             onClick={() => onChange(item.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
-            className="grid size-36 shrink-0 place-items-center rounded-md text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-live aria-selected:bg-pressed aria-selected:text-fg max-lg:size-44"
+            className={cx(
+              across ? "flex h-44 items-center gap-8 px-10 type-ui whitespace-nowrap" : "grid size-36 place-items-center max-lg:size-44",
+              "shrink-0 rounded-md text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-live aria-selected:bg-pressed aria-selected:text-fg",
+            )}
           >
             {item.icon}
+            {across && item.label}
           </button>
         </Tooltip>
       ))}

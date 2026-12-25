@@ -77,10 +77,12 @@ export type ContextButtonProps = {
   unavailable?: boolean;
   /** How hard the model thinks, shown beside the ring: "High". Left out when the model decides. */
   level?: string;
+  /** The model's short name, shown beside the ring. Left out where there is only room for the ring. */
+  label?: string;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children">;
 
 /** The context ring as the button that opens the model picker (a `Picker`'s trigger). */
-export function ContextButton({ model, context, unavailable, level, className, "aria-label": name, ...rest }: ContextButtonProps) {
+export function ContextButton({ model, context, unavailable, level, label, className, "aria-label": name, ...rest }: ContextButtonProps) {
   const used = context && `${compact(context.used)} of ${compact(context.window)} tokens used`;
   const state = unavailable ? "Unavailable. Choose another model" : used;
   const thinking = level && `${level} thinking effort`;
@@ -90,20 +92,31 @@ export function ContextButton({ model, context, unavailable, level, className, "
         type="button"
         aria-label={[name ?? `Model: ${model}`, thinking, state].filter(Boolean).join(". ")}
         className={cx(
-          "flex h-34 shrink-0 items-center gap-6 rounded-md px-8 text-muted hover:bg-raised hover:text-fg aria-expanded:bg-raised aria-expanded:text-fg max-lg:h-44",
+          "flex h-34 items-center gap-6 rounded-md px-8 text-muted hover:bg-raised hover:text-fg aria-expanded:bg-raised aria-expanded:text-fg max-lg:h-44",
+          label ? "min-w-0" : "shrink-0",
           className,
         )}
         {...rest}
       >
         <Ring used={context?.used ?? 0} window={context?.window ?? 0} warn={unavailable} />
-        {level && <span className="type-small whitespace-nowrap">{level}</span>}
-        <Icon name="chevron-down" size={12} />
+        {label && <span className="min-w-0 max-w-200 truncate type-small text-fg">{label}</span>}
+        {level && <span className="type-small whitespace-nowrap">{label ? `· ${level}` : level}</span>}
+        <Icon name="chevron-down" size={12} className="shrink-0" />
       </button>
     </Tooltip>
   );
 }
 
 /** How much of the context is used, first as a share: the top of the model picker. */
+/** The meter's facts on one line, for a sheet's title: "1% · 12k of 1M". */
+export function ContextFact({ used, window }: { used: number; window: number }) {
+  return (
+    <span className="type-small whitespace-nowrap text-muted tabular-nums">
+      {Math.round(share(used, window) * 100)}% · {compact(used)} of {compact(window)}
+    </span>
+  );
+}
+
 export function ContextMeter({ used, window, className, ...rest }: { used: number; window: number } & HTMLAttributes<HTMLDivElement>) {
   const part = share(used, window) * 100;
   return (

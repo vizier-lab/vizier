@@ -82,8 +82,8 @@ r2d2_postgres = "0.18.2"
 tokio-postgres-rustls = "0.14.0"
 rustls-platform-verifier = "0.7.1"
 bytes = "1"
-# Pinned (#73): newer fastembed pulls ort rc.13, which has no x86_64-apple-darwin
-# binaries. Keep the pin until that target is available.
+# Pinned (#73) while Intel macOS was built: newer fastembed pulls ort rc.13, which has no
+# binaries for it. Upgrading is a change of its own.
 fastembed = "=4.9.1"
 # The same hf-hub fastembed uses, for its download progress (fastembed reports none).
 hf-hub = { version = "0.4.3", default-features = false, features = ["ureq", "native-tls"] }

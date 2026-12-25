@@ -75,6 +75,15 @@ describe('the list of models for a conversation', () => {
         Element.prototype.scrollIntoView = before
     })
 
+    it('lists a local server only once it is set up or in use', async () => {
+        const local = { ...provider('ollama', 'Ollama'), kind: 'local', connection: { status: 'missing', source: null } }
+        catalogue.providers.mockResolvedValue([provider('acme', 'Acme'), local])
+        await show(null)
+        expect(models.providers.map((p) => p.id)).toEqual(['acme'])
+        await show(null, { provider: 'ollama', model: 'llama' })
+        expect(models.providers.map((p) => p.id)).toContain('ollama')
+    })
+
     it('has no rail with a single provider', async () => {
         catalogue.providers.mockResolvedValue([provider('acme', 'Acme')])
         await show(null)
@@ -86,6 +95,16 @@ describe('the list of models for a conversation', () => {
         await act(async () => models.setQuery('fast'))
         expect(items().map((c) => `${c.provider}/${c.model}`)).toEqual(['acme/fast', 'zed/fast-2'])
         expect(list().rail?.value).toBeUndefined()
+    })
+
+    it('puts the model in use first, in its provider and in a search', async () => {
+        await show({ model: { provider: 'zed', model: 'fast-2' } })
+        expect(items().map((c) => c.model)).toEqual(['fast-2', 'slow'])
+        await act(async () => models.setQuery('fast'))
+        expect(items().map((c) => c.model)).toEqual(['fast-2', 'fast'])
+        await act(async () => models.reset())
+        await show({ model: { provider: 'zed', model: 'slow' } })
+        expect(items().map((c) => c.model)).toEqual(['slow', 'fast-2'])
     })
 
     it('goes back to the agent’s model without losing the chosen effort', async () => {

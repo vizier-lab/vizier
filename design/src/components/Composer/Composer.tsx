@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { Icon } from "../../icons/Icon";
 import { dotColor, mixHex, themeEnds } from "../../lib/agentFace";
@@ -30,8 +30,6 @@ export type ComposerSuggest = {
   onDismiss: () => void;
   /** Said when nothing matches, before "Enter sends it as text". */
   emptyText?: string;
-  /** The menu's footer line; defaults to the mention wording. */
-  footer?: string;
 };
 
 /** The work going on behind the conversation, as a small button in the row. */
@@ -146,8 +144,7 @@ export type ComposerProps = {
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
 
 /**
- * Where a person writes: one row until there is more to write, then the text on top and the tools
- * under it. The plus holds what can be added, running work is a count that opens inside the box,
+ * Where a person writes: the text on top and the tools in a row under it. The plus holds what can be added, running work is a count that opens inside the box,
  * and Send is square. "/" opens the skill menu. Text entry focuses a solid edge in the agent's color;
  * while the agent works, a comet circles the border instead. Enter sends, Shift+Enter breaks the line; while busy,
  * Ctrl/Cmd+Enter queues.
@@ -200,6 +197,7 @@ export function Composer({
   const menuRoot = useRef<HTMLDivElement>(null);
   useDismiss(menuOpen, () => setPut(value), menuRoot);
   const suggestOpen = !!suggest && !disabled;
+  useDismiss(suggestOpen, () => suggest?.onDismiss(), menuRoot);
   const [suggestActive, setSuggestActive] = useState(0);
   const suggestCount = suggest?.items.length ?? 0;
   const suggestIndex = Math.min(suggestActive, Math.max(0, suggestCount - 1));
@@ -211,9 +209,6 @@ export function Composer({
   const showStop = busy && !hasContent;
   const queueing = !!busy && !disabled && value.trim().length > 0;
   const showTalk = !!onTalk && !busy && !disabled && !hasContent && !uploading;
-
-  const { ref: row, tall: wraps } = useTall(value);
-  const tall = bare || (wraps && !voice);
 
   // The whole composer, so typing beside what is open doesn't close it.
   const escape = opened?.onBack ?? opened?.onClose;
@@ -239,8 +234,8 @@ export function Composer({
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (suggest && suggestOpen) {
       if (e.key === "Escape") {
+        // `useDismiss` puts the menu away: doing it here too would let the same press reach what is open under it.
         e.preventDefault();
-        suggest.onDismiss();
         return;
       }
       if (suggestCount) {
@@ -291,50 +286,48 @@ export function Composer({
   const working = !!busy && !disabled;
   const said = placeholder ?? (busy && !bare ? "Add to this reply" : `Message ${agentName}${skills.length > 0 && !phone ? ", or / for skills" : ""}`);
 
-  // Inset, on the composer's top edge; or under a composer without a box.
-  const menuPlace = bare ? "mt-8" : "absolute inset-x-24 bottom-full z-20 max-lg:inset-x-12";
+  const menu =
+    suggestOpen && suggest ? (
+      <MentionMenu
+        id={`${id}-mentions`}
+        label={suggest.label}
+        items={suggest.items}
+        query={suggest.query}
+        emptyText={suggest.emptyText}
+        active={suggestIndex}
+        onActiveChange={setSuggestActive}
+        onPick={suggest.onPick}
+        touch={phone && !bare}
+      />
+    ) : menuOpen ? (
+      <SkillMenu
+        id={`${id}-skills`}
+        items={matches}
+        query={slash?.[1] ?? ""}
+        active={Math.min(active, Math.max(0, matches.length - 1))}
+        onActiveChange={setActive}
+        onPick={(s) => onValueChange(`/${s.name} `)}
+        touch={phone && !bare}
+      />
+    ) : null;
+  const beside = phone ? null : opened?.content;
 
   return (
     <div className={className} style={{ ...accent, ...style }} {...rest}>
       <div ref={menuRoot} className={cx("relative", bare && "flex flex-col-reverse")}>
-        {/* Presence, so a menu is seen folding back into the composer as it closes. */}
+        {bare && <Presence>{menu && <ComposerPanel key="menu" under>{menu}</ComposerPanel>}</Presence>}
         <Presence>
-        {suggestOpen && suggest && (
-          <MentionMenu
-            key="mentions"
-            id={`${id}-mentions`}
-            label={suggest.label}
-            items={suggest.items}
-            query={suggest.query}
-            emptyText={suggest.emptyText}
-            footer={suggest.footer}
-            active={suggestIndex}
-            onPick={suggest.onPick}
-            className={menuPlace}
-          />
-        )}
-        {menuOpen && !suggestOpen && (
-          <SkillMenu
-            key="skills"
-            id={`${id}-skills`}
-            items={matches}
-            query={slash?.[1] ?? ""}
-            active={Math.min(active, Math.max(0, matches.length - 1))}
-            onPick={(s) => onValueChange(`/${s.name} `)}
-            className={menuPlace}
-          />
-        )}
-        {remoteOpen && remote && (
-          <motion.div
-            key="remote"
-            ref={remotePanel}
-            tabIndex={-1}
-            className="absolute right-0 bottom-full z-20 mb-10 max-w-full outline-none"
-            {...popoverMotion}
-          >
-            {remote.panel}
-          </motion.div>
-        )}
+          {remoteOpen && remote && (
+            <motion.div
+              key="remote"
+              ref={remotePanel}
+              tabIndex={-1}
+              className="absolute bottom-full left-0 z-20 mb-10 max-w-full outline-none"
+              {...popoverMotion}
+            >
+              {remote.panel}
+            </motion.div>
+          )}
         </Presence>
         <div
           data-composer-box
@@ -347,12 +340,21 @@ export function Composer({
           )}
         >
           {!bare && <Presence>{working && <CometRing key="comet" />}</Presence>}
-          {!bare && !phone && <Presence>{opened && <ComposerPanel key="opened">{opened.content}</ComposerPanel>}</Presence>}
+          {!bare && (
+            <Presence>
+              {(menu || beside) && (
+                <ComposerPanel key="panel">
+                  {menu}
+                  {/* Only hidden while a menu has its place, so it comes back as it was. */}
+                  {beside && <div className={menu ? "hidden" : "contents"}>{beside}</div>}
+                </ComposerPanel>
+              )}
+            </Presence>
+          )}
           {call && <div className={cx(!bare && "px-14 pt-12")}>{call}</div>}
           {attachments && <div className={cx("flex flex-wrap gap-6", !bare && "px-10 pt-10")}>{attachments}</div>}
-          {/* One line of boxes; once the text needs more, it takes a line of its own above them. The
-              field stays the same element, so it keeps the focus and the caret. */}
-          <div ref={row} className={cx("flex items-center", bare ? "flex-wrap gap-x-4 gap-y-10" : "gap-x-2 gap-y-6 p-6 max-lg:p-4", tall && "flex-wrap")}>
+          {/* The text on a line of its own, the tools under it. A recording takes the text's place in the tools' line. */}
+          <div className={cx("flex items-center", bare ? "gap-x-4 gap-y-10" : "gap-x-2 gap-y-6 p-6 max-lg:p-4", (bare || !voice) && "flex-wrap")}>
           {!bare && !voice && (
             <PlusMenu disabled={disabled} onAttach={onAttach} onMic={mic ? onMic : undefined} spoken={spoken} />
           )}
@@ -378,10 +380,8 @@ export function Composer({
                 suggestOpen ? (suggestCount ? `${listId}-${suggestIndex}` : undefined) : menuOpen && matches.length ? `${listId}-${active}` : undefined
               }
               className={cx(
-                "field-sizing-content max-h-240 min-w-0 resize-none bg-transparent type-body text-fg caret-(--composer-edge) outline-none placeholder:text-faint disabled:cursor-not-allowed",
-                tall ? "order-first min-h-24 basis-full" : "flex-1 px-4",
-                !bare && "max-lg:type-touch-field",
-                !bare && tall && "px-8 pt-8",
+                "order-first field-sizing-content max-h-240 min-h-24 min-w-0 basis-full resize-none bg-transparent type-body text-fg caret-(--composer-edge) outline-none placeholder:text-faint disabled:cursor-not-allowed",
+                !bare && "px-8 pt-8 max-lg:type-touch-field",
               )}
             />
           )}
@@ -452,7 +452,7 @@ export function Composer({
                 {work && <WorkButton work={work} />}
               </>
             )}
-            {tall && <span className="flex-1" />}
+            {bare && <span className="flex-1" />}
             {!bare && !voice && companion && (
               <Tooltip label={companion.on ? "End companion mode" : "Companion mode"}>
                 <button
@@ -490,7 +490,7 @@ export function Composer({
             )}
             {/* On a wide box the key that queues takes the place of the model while there is something to queue. */}
             {!bare && !voice && queueing && <QueueHint />}
-            <div className={cx("flex shrink-0 items-center", voice && !bare && "hidden", queueing && !bare && "@min-[480px]:hidden")}>
+            <div className={cx("flex items-center", bare ? "shrink-0" : "min-w-0 flex-1 basis-0 justify-end", voice && !bare && "hidden", queueing && !bare && "@min-[480px]:hidden")}>
               {beforeSend ||
                 (!bare && context && (
                   <span className={cx("flex size-34 items-center justify-center", touch)}>
@@ -573,42 +573,6 @@ function useAccent(agentId: string): CSSProperties {
   } as CSSProperties;
 }
 
-/**
- * Whether the text needs more than the one row. Under the row it has more room than in it, so going
- * back is not a matter of measuring: it waits until the text is shorter than when it left the row.
- */
-function useTall(value: string) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [tall, setTall] = useState(false);
-  const leftAt = useRef(0);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  // Another width is measured afresh.
-  useLayoutEffect(() => {
-    leftAt.current = Infinity;
-    setTall(false);
-  }, [width]);
-  useLayoutEffect(() => {
-    const field = ref.current?.querySelector("textarea");
-    if (tall) {
-      if (value.length < leftAt.current && !value.includes("\n")) setTall(false);
-      return;
-    }
-    if (!field || !value) return;
-    if (value.includes("\n") || field.scrollHeight > parseFloat(getComputedStyle(field).fontSize) * 2) {
-      leftAt.current = value.length;
-      setTall(true);
-    }
-  }, [value, tall, width]);
-  return { ref, tall };
-}
-
 /** What can be added to a message. */
 function PlusMenu({ disabled, onAttach, onMic, spoken }: Pick<ComposerProps, "onAttach" | "onMic" | "spoken"> & { disabled: boolean }) {
   if (!onAttach && !onMic && !spoken) return null;
@@ -657,5 +621,5 @@ function WorkButton({ work }: { work: ComposerWork }) {
 /** While the agent works, Enter adds to its reply; this names the key that waits for it instead. */
 function QueueHint() {
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-  return <span className="hidden shrink-0 px-8 type-small text-faint @min-[480px]:inline">{mac ? "⌘ Enter" : "Ctrl+Enter"} to send after</span>;
+  return <span className="ml-auto hidden shrink-0 px-8 type-small text-faint @min-[480px]:inline">{mac ? "⌘ Enter" : "Ctrl+Enter"} to send after</span>;
 }

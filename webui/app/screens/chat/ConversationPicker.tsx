@@ -2,7 +2,6 @@ import {
     ConversationRow,
     Picker,
     PickerAction,
-    Segment,
     type PickerProps,
 } from '@vizier/design'
 import {
@@ -16,8 +15,6 @@ import {
 import {
     listConversations,
     type ConversationItem,
-    type ConversationKind,
-    type ConversationPage,
 } from '../../api/endpoints/conversations'
 import { count } from '../../lib/format'
 import { conversationTitle, isCurrentConversation, rowTime, sections } from '../../lib/conversations'
@@ -38,20 +35,12 @@ type Props = {
     liveTopics?: string[]
 }
 
-const KINDS: { value: ConversationKind | 'all'; label: string }[] = [
-    { value: 'all', label: 'All' },
-    { value: 'webui', label: 'WebUI' },
-    { value: 'discord', label: 'Discord' },
-    { value: 'telegram', label: 'Telegram' },
-    { value: 'whatsapp', label: 'WhatsApp' },
-]
-
 const SEARCH_MS = 250
 
 /**
- * Every conversation with an agent across the WebUI and the chat platforms, newest first. Each
- * change of search or filter fetches a page from the server; scrolling to the end fetches the
- * next, so a thousand conversations cost one page at a time.
+ * The person's WebUI conversations with an agent, newest first; those on chat platforms are under
+ * Connections. Each search fetches a page from the server and scrolling to the end the next, so a
+ * thousand conversations cost one page at a time.
  */
 export function ConversationPicker({
     agentId,
@@ -65,10 +54,8 @@ export function ConversationPicker({
     liveTopics = [],
 }: Props) {
     const [query, setQuery] = useState('')
-    const [kind, setKind] = useState<ConversationKind | 'all'>('all')
     const [items, setItems] = useState<ConversationItem[]>([])
-    const [counts, setCounts] = useState<ConversationPage['counts']>()
-    const [total, setTotal] = useState(0)
+    const [total, setTotal] = useState<number>()
     const [next, setNext] = useState<string | null>(null)
     // Loading from the start: the first fetch waits a tick after opening, and an empty list
     // shown before it would read as "no conversations".
@@ -83,14 +70,13 @@ export function ConversationPicker({
             try {
                 const page = await listConversations(agentId, {
                     q: query.trim(),
-                    channel: kind,
+                    channel: 'webui',
                     cursor,
                 })
                 if (mine !== generation.current) return
                 setItems((prev) =>
                     cursor ? [...prev, ...page.items] : page.items
                 )
-                setCounts(page.counts)
                 setTotal(page.total)
                 setNext(page.next ?? null)
                 setFailed(false)
@@ -100,10 +86,10 @@ export function ConversationPicker({
                 if (mine === generation.current) setLoading(false)
             }
         },
-        [agentId, query, kind]
+        [agentId, query]
     )
 
-    // A new search or filter starts over, after a pause for typing; opening it looks again.
+    // A new search starts over, after a pause for typing; opening it looks again.
     useEffect(() => {
         if (!open) return
         const id = setTimeout(() => void fetchPage(), query ? SEARCH_MS : 0)
@@ -111,7 +97,7 @@ export function ConversationPicker({
     }, [open, fetchPage]) // eslint-disable-line react-hooks/exhaustive-deps
 
     const groups = useMemo(() => sections(items), [items])
-    const remaining = Math.max(0, total - items.length)
+    const remaining = Math.max(0, (total ?? 0) - items.length)
     const key = (c: ConversationItem) => `${c.channel}#${c.latest_topic}`
     const isCurrent = (c: ConversationItem) =>
         !!current && isCurrentConversation(c, current)
@@ -126,25 +112,11 @@ export function ConversationPicker({
             trigger={trigger}
             search={{
                 placeholder: 'Search conversations',
-                total: counts ? count(counts.all) : undefined,
+                total: total === undefined ? undefined : count(total),
                 value: query,
                 onChange: setQuery,
                 mode: 'server',
             }}
-            filters={
-                <>
-                    {KINDS.map((k) => (
-                        <Segment
-                            key={k.value}
-                            selected={kind === k.value}
-                            count={counts ? count(counts[k.value] ?? 0) : undefined}
-                            onClick={() => setKind(k.value)}
-                        >
-                            {k.label}
-                        </Segment>
-                    ))}
-                </>
-            }
             sections={groups}
             getKey={key}
             loading={loading}
@@ -156,7 +128,6 @@ export function ConversationPicker({
                     query={q}
                     place={c.place}
                     live={
-                        c.kind === 'webui' &&
                         liveTopics.includes(c.latest_topic)
                     }
                     time={rowTime(c.last_activity)}
@@ -170,10 +141,10 @@ export function ConversationPicker({
                         <span className="type-body-strong text-fg">Couldn’t load conversations</span>
                         <span>Close and reopen to try again.</span>
                     </>
-                ) : query.trim() || kind !== 'all' ? (
+                ) : query.trim() ? (
                     <>
                         <span className="type-body-strong text-fg">No conversation matched</span>
-                        <span>Try another search or filter.</span>
+                        <span>Try another search.</span>
                     </>
                 ) : (
                     <>

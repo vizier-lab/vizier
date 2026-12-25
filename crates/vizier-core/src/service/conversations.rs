@@ -20,6 +20,8 @@ use crate::{
 
 const DEFAULT_LIMIT: usize = 25;
 const MAX_LIMIT: usize = 100;
+/// How long one request spends looking up every channel's name, to search and group by them.
+const NAMES_DEADLINE: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -112,6 +114,17 @@ pub struct ConversationPage {
     pub total: usize,
     /// Pass as `cursor` for the next page.
     pub next: Option<String>,
+    /// Asked for Discord: the servers its conversations are in, for `place`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<ConversationPlace>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct ConversationPlace {
+    /// A server's name, as `place` on its conversations.
+    pub name: String,
+    pub count: usize,
 }
 
 fn encode_cursor(row: &ConversationRow) -> String {
@@ -206,8 +219,36 @@ fn page_of(
     (after.into_iter().cloned().collect(), more)
 }
 
+/// The servers among `rows` whose names are known, by name, with how many are in each.
+fn places_of(rows: &[ConversationRow], names: &NameBook) -> Vec<ConversationPlace> {
+    let mut counts: std::collections::BTreeMap<String, usize> = Default::default();
+    for r in rows {
+        if let Some(space) = space_of(&r.channel, names) {
+            *counts.entry(space).or_default() += 1;
+        }
+    }
+    counts.into_iter().map(|(name, count)| ConversationPlace { name, count }).collect()
+}
+
+fn space_of(channel: &str, names: &NameBook) -> Option<String> {
+    slug_place(channel).and_then(|p| names.names(&p).and_then(|n| n.space.clone()))
+}
+
+/// Whether the channel's or its server's name holds `needle`, which is lowercase.
+fn named(channel: &str, names: &NameBook, needle: &str) -> bool {
+    slug_place(channel)
+        .and_then(|p| names.names(&p).cloned())
+        .is_some_and(|n| {
+            [n.space, n.conversation]
+                .into_iter()
+                .flatten()
+                .any(|name| name.to_lowercase().contains(needle))
+        })
+}
+
 /// The agent's conversations on the WebUI (the caller's own), Discord and Telegram, newest
-/// first. `q` searches titles and what was said.
+/// first. `q` searches titles and what was said, and asked for one platform its channel and
+/// server names too.
 pub async fn list(
     s: &Services,
     who: &Principal,
@@ -217,7 +258,7 @@ pub async fn list(
     cursor: Option<&str>,
     limit: Option<usize>,
 ) -> Result<ConversationPage, ServiceError> {
-    list_where(s, who, agent_id, q, channel, cursor, limit, false).await
+    list_where(s, who, agent_id, q, channel, None, cursor, limit, false).await
 }
 
 /// [`list`], and with `pinned_only` only the conversations the caller pinned. Counts and
@@ -229,6 +270,7 @@ pub async fn list_where(
     agent_id: &str,
     q: Option<&str>,
     channel: Option<ConversationKind>,
+    place: Option<&str>,
     cursor: Option<&str>,
     limit: Option<usize>,
     pinned_only: bool,
@@ -247,8 +289,11 @@ pub async fn list_where(
     };
     let limit = limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
 
+    // One platform asked for: its names are looked up for every conversation, not just a page.
+    let by_name = matches!(channel, Some(ConversationKind::Discord | ConversationKind::Telegram));
+    let needle = q.map(|q| q.trim().to_lowercase()).filter(|q| !q.is_empty());
     let rows = storage
-        .conversation_rows(agent_id, q)
+        .conversation_rows(agent_id, if by_name { None } else { q })
         .await
         .map_err(|e| ServiceError::Internal(e.to_string()))?;
     let pins: std::collections::HashSet<String> = storage
@@ -269,6 +314,40 @@ pub async fn list_where(
         })
         .collect();
 
+    let mut book = None;
+    let mut places = Vec::new();
+    let mut rows = rows;
+    if by_name {
+        let of_kind: Vec<ConversationRow> = rows
+            .iter()
+            .filter(|(kind, _)| channel == Some(*kind))
+            .map(|(_, r)| r.clone())
+            .collect();
+        let slugs: Vec<String> = of_kind.iter().filter_map(|r| slug_place(&r.channel)).collect();
+        let names = NameBook::resolve_all(
+            storage,
+            &s.deps().integration_kinds,
+            agent_id,
+            &slugs.iter().map(String::as_str).collect::<Vec<_>>(),
+            NAMES_DEADLINE,
+        )
+        .await;
+        if channel == Some(ConversationKind::Discord) {
+            places = places_of(&of_kind, &names);
+        }
+        if let Some(needle) = &needle {
+            let said: std::collections::HashSet<String> = storage
+                .conversation_rows(agent_id, q)
+                .await
+                .map_err(|e| ServiceError::Internal(e.to_string()))?
+                .iter()
+                .map(ConversationRow::key)
+                .collect();
+            rows.retain(|(_, r)| said.contains(&r.key()) || named(&r.channel, &names, needle));
+        }
+        book = Some(names);
+    }
+
     let mut counts = ConversationCounts { all: rows.len(), ..Default::default() };
     for (kind, _) in &rows {
         match kind {
@@ -283,6 +362,9 @@ pub async fn list_where(
     let wanted: Vec<ConversationRow> = rows
         .iter()
         .filter(|(kind, _)| channel.is_none_or(|c| c == *kind))
+        .filter(|(_, r)| {
+            place.is_none_or(|p| book.as_ref().and_then(|n| space_of(&r.channel, n)).as_deref() == Some(p))
+        })
         .map(|(_, r)| r.clone())
         .collect();
     let total = wanted.len();
@@ -290,13 +372,18 @@ pub async fn list_where(
 
     // Names for this page's Discord and Telegram conversations, looked up through the agent's
     // own connections and cached; what can't be found keeps its id.
-    let names = NameBook::resolve(
-        storage,
-        &s.deps().integration_kinds,
-        agent_id,
-        page.iter().filter_map(|r| slug_place(&r.channel)).collect::<Vec<_>>().iter().map(String::as_str),
-    )
-    .await;
+    let names = match book {
+        Some(names) => names,
+        None => {
+            NameBook::resolve(
+                storage,
+                &s.deps().integration_kinds,
+                agent_id,
+                page.iter().filter_map(|r| slug_place(&r.channel)).collect::<Vec<_>>().iter().map(String::as_str),
+            )
+            .await
+        }
+    };
     // The consulting agents' names, for "Asked by <name>"; a deleted one keeps its id.
     let mut consulting: std::collections::HashMap<String, String> = Default::default();
     for r in &page {
@@ -352,7 +439,7 @@ pub async fn list_where(
         .collect();
     let next = more.then(|| page.last().map(encode_cursor)).flatten();
 
-    Ok(ConversationPage { items, counts, total, next })
+    Ok(ConversationPage { items, counts, total, next, places })
 }
 
 /// Pin one of the agent's conversations to the top of the caller's list, or unpin it. A WebUI
@@ -536,5 +623,39 @@ mod tests {
     #[test]
     fn a_bad_cursor_is_none() {
         assert!(decode_cursor("???").is_none());
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+    use crate::integrations::kind::ConversationNames;
+
+    fn row(channel: &str) -> ConversationRow {
+        ConversationRow {
+            channel: channel.into(),
+            title: None,
+            topics: 1,
+            last_activity: crate::time::from_millis_opt(0).unwrap(),
+            latest_topic: String::new(),
+            latest_ordinal: 1,
+        }
+    }
+
+    #[test]
+    fn channels_are_found_and_grouped_by_their_names() {
+        let names = |space: &str, conversation: &str| ConversationNames {
+            space: Some(space.into()),
+            conversation: Some(conversation.into()),
+        };
+        let book = NameBook::of([
+            ("discord:1".to_string(), names("Vizier Lab", "#general")),
+            ("discord:2".to_string(), names("Vizier Lab", "#research")),
+        ]);
+        let rows = [row("discord__1"), row("discord__2"), row("discord__3")];
+        assert_eq!(places_of(&rows, &book), [ConversationPlace { name: "Vizier Lab".into(), count: 2 }]);
+        assert!(named("discord__1", &book, "gener"));
+        assert!(named("discord__2", &book, "vizier"));
+        assert!(!named("discord__3", &book, "vizier"));
     }
 }

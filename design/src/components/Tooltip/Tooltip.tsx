@@ -59,7 +59,7 @@ export function Tooltip({ label, shortcut, detail, side = "top", quiet, children
   return (
     <span
       ref={anchor}
-      className="relative inline-flex"
+      className="relative inline-flex min-w-0"
       onPointerEnter={() => setOpen(true)}
       onPointerLeave={() => setOpen(false)}
       onFocus={() => setOpen(true)}
