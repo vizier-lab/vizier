@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { MotionGlobalConfig } from 'motion/react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
@@ -10,6 +11,8 @@ vi.mock('../../api/endpoints/conversations', () => ({ listConversations: api.lis
 import { ChannelConversations } from './ChannelConversations'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+// Unmounting mid-animation cancels it, which happy-dom reports as an unhandled rejection.
+MotionGlobalConfig.skipAnimations = true
 
 const chat = (n: number, pinned = false) => ({
     channel: `discord__${n}`, kind: 'discord', title: `#room-${n}`, place: 'Lab', topics: 1,
