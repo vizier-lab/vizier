@@ -8,8 +8,8 @@ name: CI
 #
 # Path-aware (issue #160): a pull request runs the jobs of the crates and feature flags it
 # touches, and `gate` is the one required status. `develop` and `master` run the whole server
-# workspace. Release tags run nothing: their commit was already pushed to master, and a second run
-# would take runners from the release jobs.
+# workspace. A release runs nothing here, so that its jobs get the runners: neither the version bump
+# it pushes nor its tag.
 #
 # The slow checks (every flag and role alone, the desktop app on macOS and Windows) run nightly on
 # master, on a manual run, or on a pull request labelled `full-ci` (add the
@@ -28,8 +28,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # The nightly run has its own group, so a push to master does not cancel it.
-  group: ci-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
+  # The nightly run has its own group, so a push to master does not cancel it. So does the
+  # release's version bump: it runs no jobs, and must not cancel the run testing the code released.
+  group: ci-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || startsWith(github.event.head_commit.message, 'chore: bump version to ') && '-bump' || '' }}
   cancel-in-progress: true
 
 env:
@@ -46,6 +47,8 @@ jobs:
   # or manual run and a change to a shared file turn the whole workspace on.
   changes:
     name: changes
+    # Skips the version bump `release.yml` pushes; every other job needs this one, so they skip too.
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore: bump version to ') }}
     runs-on: ubuntu-latest
     # Reading the PR's labels needs pull-requests: read.
     permissions:
