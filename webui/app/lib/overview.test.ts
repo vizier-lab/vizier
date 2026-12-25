@@ -7,8 +7,8 @@ const turns = (n: number) => Array.from({ length: 24 }, (_, i) => (i === 23 ? n 
 
 describe('greetingMeta', () => {
     it('lists what is worth saying', () => {
-        expect(greetingMeta({ agents: { total: 48, live: 2, failed: 1 }, cost_today_usd: 4.12 })).toBe('48 agents at court · 2 live · 1 failed · ~$4.12 today')
-        expect(greetingMeta({ agents: { total: 1, live: 0, failed: 0 }, cost_today_usd: 0 })).toBe('1 agent at court')
+        expect(greetingMeta({ agents: { total: 48, live: 2, failed: 1 }, cost_today_usd: 4.12 })).toBe('48 agents · 2 live · 1 failed · ~$4.12 today')
+        expect(greetingMeta({ agents: { total: 1, live: 0, failed: 0 }, cost_today_usd: 0 })).toBe('1 agent')
     })
 })
 

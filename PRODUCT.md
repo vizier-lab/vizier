@@ -53,7 +53,7 @@ Vizier foregrounds four things together:
 - **Name:** Vizier.
 - **Tagline (binding):** "A digital steward for Your Majesty." Keep it as written (adopted 2026-10-21, replacing "21st Century Digital Steward; Right-hand agent for you majesty").
 - **Subtitle:** "AI agents that remember who they are, and who you are. Hosted by you." Sits under the tagline wherever there is room (README, docs, social card, hero).
-- **Voice (binding):** the steward persona. Vizier is a loyal, capable right hand serving its "majesty", the person running it. Copy may lean into this court/steward register lightly, but it never gets in the way of clarity in operational UI: errors, settings and destructive actions stay plain and precise.
+- **Voice (binding):** neutral, lighthearted and a little witty. Every agent has its own name and persona, so product copy never puts one on it: no court, royal or steward flavor in the UI (the tagline is the one exception). Play belongs in greetings, thinking lines and some empty states; errors, settings and destructive actions stay plain and precise.
 - **Assets:** `webui/public/vizier-logo-light.svg`, `webui/public/vizier-logo-dark.svg`, `webui/public/favicon.ico`; integration icons in `assets/integrations/`; provider logos in `assets/catalogue/`.
 
 ## Evidence on Hand
@@ -69,4 +69,4 @@ Vizier foregrounds four things together:
 2. **Everything inspectable.** What an agent knows, what tools it used, what ran unattended, what it cost: a person can always see it and trace it back. Nothing important stays hidden in logs.
 3. **Serve one and many equally.** The solo self-hoster gets a fast, direct path, and the team operator gets clear ownership, permissions and per-agent scoping, without either one paying for the other's complexity.
 4. **Self-contained and honest.** No external services assumed and no hidden lock-in. Failures and degraded states are stated plainly.
-5. **A steward's manner.** Capable, loyal and composed. The persona adds character, never ceremony.
+5. **Room for every persona.** The agent brings the character; the product around it stays warm, light and out of the way.

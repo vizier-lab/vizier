@@ -10,7 +10,7 @@ const meta = {
   args: {
     kind: "empty",
     icon: "tasks",
-    title: "No duties scheduled",
+    title: "No tasks scheduled",
     message: 'Your steward waits on your word. Ask in chat ("every Monday at 9, review the backlog") or add one here.',
     action: <Button variant="primary" icon="plus">New task</Button>,
   },

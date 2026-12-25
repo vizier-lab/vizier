@@ -5,9 +5,9 @@ import { zoned } from './timezone'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 
-/** "48 agents at court · 2 live · 1 failed · ~$4.12 today". */
+/** "48 agents · 2 live · 1 failed · ~$4.12 today". */
 export function greetingMeta(o: Overview): string {
-    const parts = [`${plural(o.agents.total, 'agent')} at court`]
+    const parts = [plural(o.agents.total, 'agent')]
     if (o.agents.live) parts.push(`${o.agents.live} live`)
     if (o.agents.failed) parts.push(`${o.agents.failed} failed`)
     if (o.cost_today_usd > 0) parts.push(`${cost(o.cost_today_usd)} today`)

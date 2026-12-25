@@ -54,7 +54,7 @@ export default function Login() {
         >
             <div className="flex flex-col gap-6">
                 <h1 className="type-display text-fg">Welcome back</h1>
-                <p className="type-ui-para text-muted">Sign in to your digital steward.</p>
+                <p className="type-ui-para text-muted">Sign in to your Vizier workspace.</p>
             </div>
             {error && <Notice tone="failed" title="Couldn't sign you in">{error}</Notice>}
             {offline && (

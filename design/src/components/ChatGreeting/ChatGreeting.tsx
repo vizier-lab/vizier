@@ -6,7 +6,7 @@ import { AgentName } from "../AgentName/AgentName";
 export type ChatGreetingProps = {
   agentId: string;
   name: string;
-  /** "What shall we deliberate?". */
+  /** "What’s on your mind?". */
   greeting?: ReactNode;
   /** "Topic 4 of 5 · nothing sent yet". */
   meta?: ReactNode;
@@ -17,7 +17,7 @@ export type ChatGreetingProps = {
 } & HTMLAttributes<HTMLDivElement>;
 
 /** What an empty topic shows in place of history (X34). */
-export function ChatGreeting({ agentId, name, greeting = "What shall we deliberate?", meta, live, image, className, ...rest }: ChatGreetingProps) {
+export function ChatGreeting({ agentId, name, greeting = "What’s on your mind?", meta, live, image, className, ...rest }: ChatGreetingProps) {
   return (
     <div className={cx("flex flex-col items-center gap-6 text-center", className)} {...rest}>
       <span className="flex items-center gap-8">

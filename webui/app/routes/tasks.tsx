@@ -107,7 +107,7 @@ export default function Schedule() {
             ) : !tasks ? (
                 <Skeleton lines={6} />
             ) : empty ? (
-                <PageEmpty kind="empty" icon="calendar" title="No duties scheduled" message="A task is an instruction the agent carries out on a schedule, or once." action={add || undefined} />
+                <PageEmpty kind="empty" icon="calendar" title="No tasks scheduled" message="A task is an instruction the agent carries out on a schedule, or once." action={add || undefined} />
             ) : view === 'calendar' && !group ? (
                 <ScheduleMonth agentId={agentId} tasks={tasks} now={now} date={date} onDate={(d) => show({ view: 'calendar', date: d })} />
             ) : (
