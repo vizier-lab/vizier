@@ -1,1 +1,1 @@
-export { ContextButton, ContextMeter, ContextRing, type ContextButtonProps, type ContextRingProps } from "./ContextRing";
+export { ContextButton, ContextFact, ContextMeter, ContextRing, type ContextButtonProps, type ContextRingProps } from "./ContextRing";

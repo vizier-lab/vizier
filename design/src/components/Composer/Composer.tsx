@@ -198,7 +198,9 @@ export function Composer({
   const showTalk = !!onTalk && !busy && !disabled && !hasContent && !uploading;
 
   const { ref: row, tall: wraps } = useTall(value);
-  const tall = bare || (wraps && !voice);
+  // A phone has no room for the model's name beside the text, so the tools keep their own row.
+  const tall = bare || (!voice && (wraps || (!!phone && !!beforeSend)));
+  const fillRow = !!phone && tall && !!beforeSend;
 
   // The whole composer, so typing beside what is open doesn't close it.
   const escape = opened?.onBack ?? opened?.onClose;
@@ -415,7 +417,7 @@ export function Composer({
                 {work && <WorkButton work={work} />}
               </>
             )}
-            {tall && <span className="flex-1" />}
+            {tall && !fillRow && <span className="flex-1" />}
             {!bare && !voice && companion && (
               <Tooltip label={companion.on ? "End companion mode" : "Companion mode"}>
                 <button
@@ -434,7 +436,7 @@ export function Composer({
             )}
             {/* On a wide box the key that queues takes the place of the model while there is something to queue. */}
             {!bare && !voice && queueing && <QueueHint />}
-            <div className={cx("flex shrink-0 items-center", voice && !bare && "hidden", queueing && !bare && "@min-[480px]:hidden")}>
+            <div className={cx("flex items-center", fillRow ? "min-w-0 flex-1 basis-0 justify-end" : "shrink-0", voice && !bare && "hidden", queueing && !bare && "@min-[480px]:hidden")}>
               {beforeSend ||
                 (!bare && context && (
                   <span className={cx("flex size-34 items-center justify-center", touch)}>

@@ -23,6 +23,8 @@ export function useModelChoices(value: ChatChoice | null, own: AgentModel) {
     const [loading, setLoading] = useState(true)
     const [failed, setFailed] = useState(false)
     const userId = useSession((state) => state.user?.user_id)
+    const ownProvider = own?.provider
+    const chosenProvider = value?.model?.provider
 
     useEffect(() => {
         let live = true
@@ -30,7 +32,9 @@ export function useModelChoices(value: ChatChoice | null, own: AgentModel) {
         void loadProviders().then(async (all) => {
             const eligible = all.filter((provider) =>
                 provider.dialect != null && provider.kind !== 'media' && !MEDIA_ONLY.has(provider.id) &&
-                (provider.connection.status === 'connected' || provider.kind === 'local') &&
+                // A local server needs no key, so it counts as set up only once saved or already in use.
+                (provider.connection.status === 'connected' ||
+                    (provider.kind === 'local' && (provider.id === ownProvider || provider.id === chosenProvider))) &&
                 (provider.id !== 'dummyplug' || provider.origin === 'builtin') &&
                 (provider.id !== 'dummyplug' || !!userId)
             )
@@ -54,9 +58,8 @@ export function useModelChoices(value: ChatChoice | null, own: AgentModel) {
             if (live) setLoading(false)
         })
         return () => { live = false }
-    }, [userId])
+    }, [userId, ownProvider, chosenProvider])
 
-    const ownProvider = own?.provider
     const ownModel = own?.model
     // The agent's own model is always there to go back to, even one the catalogue doesn't list.
     const choices = useMemo(() => {
@@ -124,7 +127,7 @@ export function modelList(models: ModelChoices, onChange: (choice: ChatChoice | 
     return {
         label: 'Chat model',
         itemHeight: touch ? 44 : 36,
-        search: { placeholder: loading || choices.length === 0 ? 'Search models' : `Search ${choices.length} models`, value: query, onChange: setQuery },
+        search: { placeholder: loading || choices.length === 0 ? 'Search models' : `Search ${choices.length} ${choices.length === 1 ? 'model' : 'models'}`, value: query, onChange: setQuery },
         rail:
             providers.length > 1
                 ? {
@@ -168,6 +171,7 @@ export function modelList(models: ModelChoices, onChange: (choice: ChatChoice | 
         },
         footer: (
             <EffortControl
+                segmented={touch}
                 levels={effortLevels(offered)}
                 value={fitted}
                 note={replacedNote(wanted, offered)}
