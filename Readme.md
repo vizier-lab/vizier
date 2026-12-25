@@ -4,7 +4,7 @@
 
 <h1 align="center">Vizier</h1>
 
-> **A digital steward for Your Majesty.**\
+> **Your own inner circle.**\
 > AI agents that remember who they are, and who you are. Hosted by you.
 
 Vizier runs many AI agents at once, each with its own provider, tools, memory and identity, and lets you reach them over Discord, Telegram, a REST/WebSocket API and a bundled WebUI. It ships as a single Rust binary for servers and as a desktop app. Storage is embedded SQLite, so it needs no external services.

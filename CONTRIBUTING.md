@@ -1,6 +1,6 @@
 # Contributing to Vizier
 
-> **A digital steward for Your Majesty.**
+> **Your own inner circle.**
 > AI agents that remember who they are, and who you are. Hosted by you.
 
 Vizier is a self-hosted AI agent framework: one Rust binary, many concurrent agents, embedded

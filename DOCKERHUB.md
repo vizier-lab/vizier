@@ -1,6 +1,6 @@
 # Vizier
 
-> 21st Century Digital Steward
+> Your own inner circle.
 
 Vizier is a Rust-based AI agent framework: a single binary that runs multiple
 concurrent AI agents over Discord, Telegram, and HTTP (REST + WebSocket +

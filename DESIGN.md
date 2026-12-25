@@ -232,9 +232,9 @@ The values above are a copy. The source is [`design/src/tokens/`](design/src/tok
 
 ## Overview
 
-**Creative North Star: "The Steward's Ledger"**
+**Creative North Star: "The Well-Kept Ledger"**
 
-Vizier is a digital steward, and its interface behaves like a well-kept ledger: one line per thing, the name on the left, the one fact worth knowing on the right, and no ink spent on anything else. It is read many times a day by someone who already knows what they are looking for, so it earns trust by being quick to scan and by looking the same on every page.
+Vizier's interface behaves like a well-kept ledger: one line per thing, the name on the left, the one fact worth knowing on the right, and no ink spent on anything else. It is read many times a day by someone who already knows what they are looking for, so it earns trust by being quick to scan and by looking the same on every page.
 
 The pages are black, white and a narrow ramp of cool grey. Agents do the talking, and color is kept for their state: green for alive, amber for waiting, red for wrong. A screen where all is well is nearly colorless, and that is the point. When color shows up, it means something.
 

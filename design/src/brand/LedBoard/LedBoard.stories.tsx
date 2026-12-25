@@ -44,7 +44,7 @@ export const LoginPanel: Story = {
       <LedBoard {...args} />
       <div className="absolute bottom-48 left-48 flex flex-col gap-12">
         <Wordmark state="live" size={44} />
-        <p className="type-body text-fg">A digital steward for Your Majesty.</p>
+        <p className="type-body text-fg">Your own inner circle.</p>
       </div>
     </div>
   ),

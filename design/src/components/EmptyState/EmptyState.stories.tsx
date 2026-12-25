@@ -11,7 +11,7 @@ const meta = {
     kind: "empty",
     icon: "tasks",
     title: "No tasks scheduled",
-    message: 'Your steward waits on your word. Ask in chat ("every Monday at 9, review the backlog") or add one here.',
+    message: 'Ask in chat ("every Monday at 9, review the backlog") or add one here.',
     action: <Button variant="primary" icon="plus">New task</Button>,
   },
   decorators: [(Story) => <div className="w-420">{Story()}</div>],

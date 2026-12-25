@@ -1,6 +1,6 @@
 # Introduction
 
-> **A digital steward for Your Majesty.**\
+> **Your own inner circle.**\
 > AI agents that remember who they are, and who you are. Hosted by you.
 
 Vizier is an AI agent framework written in Rust. One Vizier runs many agents at once, each with its own model provider, tools, memory and identity, and reaches them over the WebUI, Discord, Telegram and an HTTP API. Everything is stored in an embedded SQLite database and a folder of files, so there is nothing else to run.

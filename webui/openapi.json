@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Vizier API",
-    "description": "21st Century Digital Steward API",
+    "description": "The REST API of a Vizier server",
     "contact": {
       "name": "Ganesha Danu",
       "email": "hi@blinfoldking.dev"

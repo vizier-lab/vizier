@@ -23,7 +23,7 @@ export function AuthFrame({ live, status, children }: { live: boolean; status: A
                 <LedBoard className="absolute inset-0" state={brand} />
                 <div className="absolute inset-x-0 bottom-0 flex flex-col gap-16 px-48 pb-48">
                     <Wordmark size={56} state={brand} />
-                    <p className="type-heading text-fg">A digital steward for Your Majesty.</p>
+                    <p className="type-heading text-fg">Your own inner circle.</p>
                     <p className="max-w-sm type-ui-para text-muted">AI agents that remember who they are, and who you are. Hosted by you.</p>
                     <dl className="flex gap-32">
                         {CAPABILITIES.map((c) => (

@@ -673,7 +673,7 @@ where
     info(
         title = "Vizier API",
         version = "1.0.0",
-        description = "21st Century Digital Steward API"
+        description = "The REST API of a Vizier server"
     )
 )]
 struct ApiDoc;

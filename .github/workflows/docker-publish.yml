@@ -84,7 +84,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: blinfoldking/vizier
-          short-description: 21st Century Digital Steward
+          short-description: Your own inner circle
           readme-filepath: ./DOCKERHUB.md
 
       - name: Build and push multi-arch manifest list
@@ -98,7 +98,7 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ inputs.version }}
             org.opencontainers.image.title=vizier
-            org.opencontainers.image.description=21st Century Digital Steward
+            org.opencontainers.image.description=Your own inner circle
           build-args: |
             VERSION=${{ inputs.version }}
 

@@ -51,9 +51,9 @@ Vizier foregrounds four things together:
 ## Brand Commitments
 
 - **Name:** Vizier.
-- **Tagline (binding):** "A digital steward for Your Majesty." Keep it as written (adopted 2026-10-21, replacing "21st Century Digital Steward; Right-hand agent for you majesty").
+- **Tagline (binding):** "Your own inner circle." Keep it as written (adopted 2026-12-25, replacing "A digital steward for Your Majesty.").
 - **Subtitle:** "AI agents that remember who they are, and who you are. Hosted by you." Sits under the tagline wherever there is room (README, docs, social card, hero).
-- **Voice (binding):** neutral, lighthearted and a little witty. Every agent has its own name and persona, so product copy never puts one on it: no court, royal or steward flavor in the UI (the tagline is the one exception). Play belongs in greetings, thinking lines and some empty states; errors, settings and destructive actions stay plain and precise.
+- **Voice (binding):** neutral, lighthearted and a little witty. Every agent has its own name and persona, so product copy never puts one on it: no court, royal or steward flavor in the UI. Play belongs in greetings, thinking lines and some empty states; errors, settings and destructive actions stay plain and precise.
 - **Assets:** `webui/public/vizier-logo-light.svg`, `webui/public/vizier-logo-dark.svg`, `webui/public/favicon.ico`; integration icons in `assets/integrations/`; provider logos in `assets/catalogue/`.
 
 ## Evidence on Hand
