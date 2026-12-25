@@ -124,7 +124,13 @@ To line up a separate task instead, so it waits for the current turn to finish a
 
 `/queue` sent while the agent is idle simply starts a turn. `/queue` on its own is answered with how to use it. A skill named `queue` gets no `/queue` command of its own; run it with `/skill queue`.
 
-In the WebUI, a message waiting for the agent's next step shows as **Waiting for the agent**, and one sent with Ctrl+Enter or `/queue` has a dashed outline and a **Send now** button. Send now moves that message into the turn in progress, where the agent reads it at its next step: nothing it is doing is stopped, and the other queued messages keep their order. A queued `/skill` has no such button, because a skill always starts its own turn. Once the agent reads a message mid-turn, the turn is drawn as its work before your message, your message, its work after, then the reply, the same on reload and in every tab.
+In the WebUI, a waiting message has a dashed outline and a **Send now** button, whether you sent it with Enter, Ctrl+Enter or `/queue`. Left alone, a plain message is read when the step the agent is on ends. **Send now** cuts that step off so the agent reads the message at once, in the same turn:
+
+- The agent is told the step was interrupted and may run it again. Anything the step had already changed stays changed.
+- Detached scripts and subagent workers keep running.
+- A command in a Docker shell, or a call to an MCP server or client tool, may still finish on its side.
+
+Other queued messages keep their order. A queued `/skill` has no such button, because a skill always starts its own turn. Once the agent reads a message mid-turn, the turn is drawn as its work before your message, your message, its work after, then the reply, the same on reload and in every tab.
 
 Not affected: `/abort` (stops the turn and drops anything waiting), side chats, checkpoints, `/skill` and `/<skill>` commands, voice messages and answers to the agent's questions all keep their place in line. Scheduled tasks, dream cycles and subagent workers have no person in them, so nothing steers them. Messages the agent only reads silently (group messages not addressed to it, Workspace posts that don't mention it) are unchanged.
 

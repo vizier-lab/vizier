@@ -38,25 +38,21 @@ export interface QueuedMessage {
     spoken?: boolean
     /** When it was sent, to pair it with the stored request that ends the wait. */
     sentAt?: string
-    /** Sent to run as a new turn (Ctrl/Cmd+Enter or `/queue`) rather than into the turn in progress. */
-    queue?: boolean
-    /** Sending it now did not reach the agent: it is still queued. */
+    /** Send now was pressed: the agent is about to read it. */
+    sending?: boolean
+    /** Sending it now did not reach the agent: it is still waiting. */
     nowFailed?: boolean
 }
 
-/** Whether a waiting message can be moved into the turn in progress. A skill has to start a turn of its own. */
-export const canSendNow = (q: QueuedMessage) => !!q.queue && !q.spoken && !!q.sentAt && !/^\s*\/[a-z]/i.test(storedText(q.text))
+/** Whether a waiting message can be read at once. A skill has to start a turn of its own, and a
+ * spoken message waits for one. */
+export const canSendNow = (q: QueuedMessage) => !q.sending && !q.spoken && !!q.sentAt && !/^\s*\/[a-z]/i.test(storedText(q.text))
 
 /** The text the server stores for a message sent as typed: `/queue` is read as the queue flag and
  * removed on receipt, so that is what a waiting row is matched against. */
 export function storedText(text: string): string {
     const match = /^\s*\/queue(?:@\S+)?(?:\s+([\s\S]*))?$/i.exec(text)
     return match ? (match[1] ?? '').trim() : text
-}
-
-/** Whether a message as typed is sent to run as a new turn: the flag, or `/queue`. */
-export function sentToQueue(text: string, queue?: boolean): boolean {
-    return !!queue || storedText(text) !== text
 }
 
 export interface TopicError {
@@ -102,7 +98,7 @@ export type Action =
     | { type: 'frame'; frame: Frame; now?: string }
     | { type: 'history'; entries: ChatMessage[]; position?: 'latest' | 'older' }
     | { type: 'busy'; thinking: boolean }
-    | { type: 'send'; id: string; text: string; attachments?: VizierAttachment[]; spoken?: boolean; now?: string; queue?: boolean }
+    | { type: 'send'; id: string; text: string; attachments?: VizierAttachment[]; spoken?: boolean; now?: string }
     /**
      * A turn nobody in this tab started, drawn in the thread the moment it is heard (a live voice
      * utterance). It is a stand-in like `send`'s: the stored request replaces it through
@@ -464,7 +460,7 @@ export function reduce(state: TopicState, action: Action): TopicState {
                     unsent: null,
                     queued: [
                         ...state.queued,
-                        { id: action.id, text: action.text, attachments: action.attachments, spoken: action.spoken, sentAt: action.now, queue: sentToQueue(action.text, action.queue) },
+                        { id: action.id, text: action.text, attachments: action.attachments, spoken: action.spoken, sentAt: action.now },
                     ],
                 }
             }
@@ -540,7 +536,7 @@ export function reduce(state: TopicState, action: Action): TopicState {
         case 'send_now':
             return {
                 ...state,
-                queued: state.queued.map((q) => (q.sentAt === action.sentAt ? { ...q, queue: !!action.failed, nowFailed: !!action.failed } : q)),
+                queued: state.queued.map((q) => (q.sentAt === action.sentAt ? { ...q, sending: !action.failed, nowFailed: !!action.failed } : q)),
             }
 
         case 'waiting': {

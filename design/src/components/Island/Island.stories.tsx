@@ -237,8 +237,8 @@ export const Steered: Story = {
       <IslandSaid>How do I keep the header row in view?</IslandSaid>
       <IslandSaid>Do the same on the other sheets</IslandSaid>
       {work(true)}
-      <IslandSaid waiting={{}}>And make it bold</IslandSaid>
-      <IslandSaid waiting={{ mode: "queue", onSendNow: () => {} }}>Then save a copy</IslandSaid>
+      <IslandSaid waiting={{ sending: true }}>And make it bold</IslandSaid>
+      <IslandSaid waiting={{ onSendNow: () => {} }}>Then save a copy</IslandSaid>
       <IslandRule />
       <Box busy />
     </Island>

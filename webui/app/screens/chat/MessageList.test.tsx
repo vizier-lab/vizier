@@ -31,10 +31,10 @@ const draw = (entries: ChatMessage[]) => {
 }
 
 describe('a message waiting for the agent', () => {
-    const waiting = (text: string, queue: boolean) =>
+    const waiting = (text: string, sending?: boolean) =>
         renderToString(
             <MessageList
-                state={{ ...emptyTopic(session), phase: 'working', queued: [{ id: '1', text, queue, sentAt: 't1' }] }}
+                state={{ ...emptyTopic(session), phase: 'working', queued: [{ id: '1', text, sending, sentAt: 't1' }] }}
                 agent={{ id: 'oz', name: 'Oz' }}
                 hasOlder={false}
                 loadingOlder={false}
@@ -44,18 +44,17 @@ describe('a message waiting for the agent', () => {
             />
         )
 
-    it('can be sent now while it is queued behind the turn', () => {
-        expect(waiting('later', true)).toContain('Send now')
-        expect(waiting('later', true)).not.toContain('Waiting for the agent')
+    it('can be sent now', () => {
+        expect(waiting('later')).toContain('Send now')
     })
 
-    it('says it is waiting once the turn will read it', () => {
-        expect(waiting('soon', false)).toContain('Waiting for the agent')
-        expect(waiting('soon', false)).not.toContain('Send now')
+    it('says it is sending once pressed', () => {
+        expect(waiting('soon', true)).toContain('Sending…')
+        expect(waiting('soon', true)).not.toContain('Send now')
     })
 
     it('has nothing to press when it is a skill', () => {
-        expect(waiting('/release-notes v2', true)).not.toContain('Send now')
+        expect(waiting('/release-notes v2')).not.toContain('Send now')
     })
 })
 

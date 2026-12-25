@@ -54,7 +54,7 @@ type TurnStore = {
         /** Run as a new turn after the one in progress instead of steering it. */
         queue?: boolean
     ) => void
-    /** Moves a queued message into the turn in progress: the agent reads it at its next step. */
+    /** Has the agent read a waiting message at once, cutting off the step it is on. */
     sendNow: (agentId: string, topicId: string, sentAt: string | undefined) => void
     sendAudio: (agentId: string, topicId: string, attachment: object, choice?: ChatChoice | null) => void
     /** A person's turn from a client tool's drawing (`sourceCallId`) or from an agent page (`page`, spec 063). */
@@ -375,7 +375,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
             // until the server stores it (`sent`, or the next history read).
             const frame = { ...request({ chat: text }, attachments, spoken, choice), ...(queue ? { queue: true } : {}) }
             const sent = useConnection.getState().send(agentId, topicId, frame)
-            if (sent) dispatch(agentId, topicId, { type: 'send', id, text, attachments: attachments as never, spoken, now: frame.timestamp, queue })
+            if (sent) dispatch(agentId, topicId, { type: 'send', id, text, attachments: attachments as never, spoken, now: frame.timestamp })
         },
 
         sendNow: (agentId, topicId, sentAt) => {

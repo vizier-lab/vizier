@@ -1517,6 +1517,111 @@ async fn a_queued_message_runs_as_its_own_turn() {
     runtime.shutdown().await.unwrap();
 }
 
+fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return vec![];
+    };
+    entries
+        .flatten()
+        .flat_map(|entry| match entry.path() {
+            path if path.is_dir() => walk(&path),
+            path => vec![path],
+        })
+        .collect()
+}
+
+/// A person's message the client named, so it can be sent now.
+async fn send_named(
+    transport: &VizierTransport,
+    session: &VizierSession,
+    text: &str,
+    name: &str,
+    queue: bool,
+) -> vizier_core::transport::ResponseStream {
+    let (tx, rx) = transport.reply_channel().await.unwrap();
+    let request = VizierRequest {
+        timestamp: vizier_core::time::now(),
+        user: "e2e".into(),
+        content: VizierRequestContent::Chat(text.into()),
+        queue,
+        client_timestamp: Some(name.into()),
+        ..Default::default()
+    };
+    transport.send_request(session.clone(), request, Some(tx)).await.unwrap();
+    rx
+}
+
+async fn press_send_now(transport: &VizierTransport, session: &VizierSession, name: &str) {
+    let send_now = VizierRequest {
+        timestamp: vizier_core::time::now(),
+        content: VizierRequestContent::Command(vizier_core::schema::SEND_NOW.into()),
+        client_timestamp: Some(name.into()),
+        ..Default::default()
+    };
+    transport.send_request(session.clone(), send_now, None).await.unwrap();
+}
+
+/// Sending a waiting message now cuts off the running call; the turn goes on and reads it.
+#[tokio::test(flavor = "multi_thread")]
+async fn send_now_cuts_off_a_long_step() {
+    let Some((_dummyplug, runtime, dir)) = detached_harness().await else {
+        return;
+    };
+    let transport = runtime.transport();
+    let session = web_session("cut-step");
+    let code = "shell_exec(commands='sleep 30 && touch survived')\n'done'";
+
+    let first = send_message(transport, &session, &run_python(code, false, None), false).await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let now = send_named(transport, &session, "lorem now", "t1", false).await;
+    let pressed = std::time::Instant::now();
+    press_send_now(transport, &session, "t1").await;
+
+    assert_eq!(ending(now).await, Ending::Steered);
+    assert!(pressed.elapsed() < Duration::from_secs(10), "{:?}", pressed.elapsed());
+    assert!(matches!(ending(first).await, Ending::Reply(_)));
+    let history = history_of(&runtime, &session).await;
+    let cut = history
+        .iter()
+        .position(|h| matches!(&h.content, SessionHistoryContent::ToolResult { content, .. } if content.contains("Interrupted:")))
+        .unwrap_or_else(|| panic!("the call was answered: {history:#?}"));
+    let read = history
+        .iter()
+        .position(|h| matches!(&h.content, SessionHistoryContent::Request(r) if r.mid_turn))
+        .unwrap_or_else(|| panic!("the message was read: {history:#?}"));
+    assert!(cut < read, "{history:#?}");
+    assert_eq!(read_mid_turn(&history), ["lorem now"]);
+    let survived = walk(dir.path()).into_iter().any(|path| path.ends_with("survived"));
+    assert!(!survived);
+    eventually(10, || async { journal_rows(&runtime).await == 0 }).await;
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// A model call still being waited on is dropped, and asked again with the message.
+#[tokio::test(flavor = "multi_thread")]
+async fn send_now_cuts_off_a_model_call() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else {
+        return;
+    };
+    let transport = runtime.transport();
+    let session = web_session("cut-model");
+
+    let first = send_message(transport, &session, &slow_answer("late", 9_000), false).await;
+    tokio::time::sleep(Duration::from_millis(1000)).await;
+    let now = send_named(transport, &session, "lorem now", "t1", false).await;
+    let pressed = std::time::Instant::now();
+    press_send_now(transport, &session, "t1").await;
+
+    assert_eq!(ending(now).await, Ending::Steered);
+    assert!(matches!(ending(first).await, Ending::Reply(_)));
+    assert!(pressed.elapsed() < Duration::from_secs(5), "{:?}", pressed.elapsed());
+    let history = history_of(&runtime, &session).await;
+    assert_eq!(read_mid_turn(&history), ["lorem now"], "{history:#?}");
+
+    runtime.shutdown().await.unwrap();
+}
+
 /// A queued message sent now is read by the running turn; the one queued before it still runs
 /// after.
 #[tokio::test(flavor = "multi_thread")]
@@ -1526,31 +1631,12 @@ async fn a_queued_message_sent_now_joins_the_turn() {
     };
     let transport = runtime.transport();
     let session = web_session("send-now");
-    let queue = async |text: &str, name: &str| {
-        let (tx, rx) = transport.reply_channel().await.unwrap();
-        let request = VizierRequest {
-            timestamp: vizier_core::time::now(),
-            user: "tester".into(),
-            content: VizierRequestContent::Chat(text.into()),
-            queue: true,
-            client_timestamp: Some(name.into()),
-            ..Default::default()
-        };
-        transport.send_request(session.clone(), request, Some(tx)).await.unwrap();
-        rx
-    };
-
-    let first = send_message(transport, &session, &slow_tool(2500), false).await;
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    let later = queue("lorem later", "t1").await;
-    let now = queue("lorem now", "t2").await;
-    let send_now = VizierRequest {
-        timestamp: vizier_core::time::now(),
-        content: VizierRequestContent::Command(vizier_core::schema::SEND_NOW.into()),
-        client_timestamp: Some("t2".into()),
-        ..Default::default()
-    };
-    transport.send_request(session.clone(), send_now, None).await.unwrap();
+    let code = "shell_exec(commands='sleep 30')\n'done'";
+    let first = send_message(transport, &session, &run_python(code, false, None), false).await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let later = send_named(transport, &session, "lorem later", "t1", true).await;
+    let now = send_named(transport, &session, "lorem now", "t2", true).await;
+    press_send_now(transport, &session, "t2").await;
 
     assert!(matches!(ending(first).await, Ending::Reply(_)));
     assert_eq!(ending(now).await, Ending::Steered);

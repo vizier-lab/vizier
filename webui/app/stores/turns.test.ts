@@ -183,7 +183,7 @@ describe('a queued message sent now', () => {
         const named = (socket.mock.lastCall![2] as { timestamp: string }).timestamp
         press()
         expect(socket.mock.lastCall![2]).toEqual({ send_now: { request_timestamp: named } })
-        expect(queued().queue).toBe(false)
+        expect(queued().sending).toBe(true)
     })
 
     it('stays queued and says so when the connection is down', async () => {
@@ -192,7 +192,7 @@ describe('a queued message sent now', () => {
         useTurns.getState().send('oz', topic, 'later', undefined, false, null, true)
         socket.mockReturnValueOnce(false)
         press()
-        expect(queued()).toMatchObject({ queue: true, nowFailed: true })
+        expect(queued()).toMatchObject({ sending: false, nowFailed: true })
     })
 })
 

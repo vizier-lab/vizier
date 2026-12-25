@@ -10,6 +10,8 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use tokio::sync::Notify;
+
 use crate::agents::steps::TurnRef;
 use crate::schema::{VizierRequest, VizierRequestContent, VizierSession};
 use crate::skill::invocation::{self, Parsed};
@@ -30,6 +32,8 @@ pub struct Queued {
     pub response_tx: Option<ResponseSender>,
     pub turn: TurnRef,
     pub mode: Mode,
+    /// The person asked for it to be read now: the running turn cuts off what it is doing.
+    pub urgent: bool,
 }
 
 impl Queued {
@@ -48,17 +52,25 @@ impl Queued {
             response_tx,
             turn,
             mode,
+            urgent: false,
         }
     }
 }
 
 /// A session's waiting requests, shared by the agent's loop and the session's running turn.
-pub type SessionQueue = Arc<Mutex<VecDeque<Queued>>>;
+pub type SessionQueue = Arc<Waiting>;
+
+#[derive(Default)]
+pub struct Waiting {
+    items: Mutex<VecDeque<Queued>>,
+    /// Wakes the running turn when an item turns urgent. The item's flag is the truth.
+    urgent: Notify,
+}
 
 /// The queue's contents, even after a panic elsewhere poisoned the lock: the deque itself is
 /// never left half-changed by the few operations done under it.
 pub fn lock(queue: &SessionQueue) -> MutexGuard<'_, VecDeque<Queued>> {
-    match queue.lock() {
+    match queue.items.lock() {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
     }
@@ -78,7 +90,29 @@ impl SteerInbox {
         let (steer, rest): (VecDeque<Queued>, VecDeque<Queued>) =
             queue.drain(..).partition(|item| item.mode == Mode::Steer);
         *queue = rest;
-        steer.into_iter().collect()
+        steer
+            .into_iter()
+            // Spent once read: an item put back after a failed save must not cut off every
+            // step that follows.
+            .map(|item| Queued {
+                urgent: false,
+                ..item
+            })
+            .collect()
+    }
+
+    /// Returns once a waiting message is urgent.
+    pub async fn urgent(&self) {
+        loop {
+            let woken = self.0.urgent.notified();
+            if lock(&self.0)
+                .iter()
+                .any(|item| item.urgent && item.mode == Mode::Steer)
+            {
+                return;
+            }
+            woken.await;
+        }
     }
 }
 
@@ -88,28 +122,46 @@ impl std::fmt::Debug for SteerInbox {
     }
 }
 
-/// Moves the queued message the client named `client_timestamp` into the running turn, as if it
-/// had been sent without `queue`. False when it is not waiting any more, or can only run as a turn
-/// of its own (a skill invocation).
+/// Has the running turn read the waiting message the client named `client_timestamp` now,
+/// whether it was already steering or queued. False when it is not waiting any more, was sent
+/// now already, or can only run as a turn of its own (a skill invocation).
 ///
-/// It also goes ahead of the messages still queued, so it is next even if the turn ends before
-/// another round boundary; handovers and messages already steering keep their place.
-pub fn send_now(queue: &SessionQueue, client_timestamp: &str, session: &VizierSession) -> bool {
-    let mut queue = lock(queue);
+/// A queued one also goes ahead of the messages still queued, so it is next even if the turn
+/// ends first; handovers and messages already steering keep their place.
+pub fn send_now(waiting: &SessionQueue, client_timestamp: &str, session: &VizierSession) -> bool {
+    let moved = make_urgent(&mut lock(waiting), client_timestamp, session);
+    if moved {
+        waiting.urgent.notify_one();
+    }
+    moved
+}
+
+fn make_urgent(
+    queue: &mut VecDeque<Queued>,
+    client_timestamp: &str,
+    session: &VizierSession,
+) -> bool {
     let Some(at) = queue.iter().position(|item| {
-        item.mode == Mode::Queue
-            && item.request.queue
-            && item.request.client_timestamp.as_deref() == Some(client_timestamp)
+        item.request.client_timestamp.as_deref() == Some(client_timestamp)
+            && match item.mode {
+                Mode::Steer => !item.urgent,
+                Mode::Queue => item.request.queue,
+            }
     }) else {
         return false;
     };
     let item = &mut queue[at];
+    if item.mode == Mode::Steer {
+        item.urgent = true;
+        return true;
+    }
     item.request.queue = false;
     item.mode = mode(&item.request, session);
     if item.mode == Mode::Queue {
         item.request.queue = true;
         return false;
     }
+    item.urgent = true;
     let Some(item) = queue.remove(at) else {
         return false;
     };
@@ -213,7 +265,15 @@ mod tests {
             response_tx: None,
             turn: TurnRef::default(),
             mode,
+            urgent: false,
         }
+    }
+
+    fn waiting<const N: usize>(items: [Queued; N]) -> SessionQueue {
+        Arc::new(Waiting {
+            items: Mutex::new(VecDeque::from(items)),
+            ..Default::default()
+        })
     }
 
     fn texts(items: &[Queued]) -> Vec<String> {
@@ -282,12 +342,12 @@ mod tests {
 
     #[test]
     fn take_removes_only_steer_items_and_keeps_order() {
-        let inbox = SteerInbox(Arc::new(Mutex::new(VecDeque::from([
+        let inbox = SteerInbox(waiting([
             queued("q1", Mode::Queue),
             queued("s1", Mode::Steer),
             queued("q2", Mode::Queue),
             queued("s2", Mode::Steer),
-        ]))));
+        ]));
         assert_eq!(texts(&inbox.take()), ["s1", "s2"]);
         let left: Vec<_> = lock(&inbox.0).drain(..).collect();
         assert_eq!(texts(&left), ["q1", "q2"]);
@@ -304,16 +364,16 @@ mod tests {
         };
         let mut handover = queued("", Mode::Queue);
         handover.request.content = VizierRequestContent::Command("checkpoint".into());
-        let queue: SessionQueue = Arc::new(Mutex::new(VecDeque::from([
+        let queue = waiting([
             handover,
             queued("s1", Mode::Steer),
             named("q1", "t1"),
             named("q2", "t2"),
             named("/release-notes v2", "t3"),
-        ])));
+        ]);
 
         assert!(send_now(&queue, "t2", &web()));
-        assert!(!send_now(&queue, "t2", &web()), "it is steering already");
+        assert!(!send_now(&queue, "t2", &web()), "a second press does nothing");
         assert!(!send_now(&queue, "gone", &web()));
         assert!(!send_now(&queue, "t3", &web()), "a skill starts its own turn");
         assert_eq!(
@@ -322,7 +382,30 @@ mod tests {
             "behind the handover, ahead of what is still queued"
         );
         assert!(lock(&queue)[4].request.queue, "a refused one is left as it was");
+        assert!(lock(&queue)[2].urgent, "one press is enough for a queued one");
         assert_eq!(texts(&SteerInbox(queue).take()), ["s1", "q2"]);
+    }
+
+    #[tokio::test]
+    async fn a_plain_waiting_message_can_be_sent_now() {
+        let mut plain = queued("s1", Mode::Steer);
+        plain.request.client_timestamp = Some("t1".into());
+        let mut spoken = queued("aloud", Mode::Queue);
+        spoken.request.spoken = true;
+        spoken.request.client_timestamp = Some("t2".into());
+        let inbox = SteerInbox(waiting([plain, spoken]));
+        let pending = tokio::time::timeout(std::time::Duration::from_millis(20), inbox.urgent());
+        assert!(pending.await.is_err(), "nothing is urgent yet");
+
+        assert!(!send_now(&inbox.0, "t2", &web()), "a spoken one waits");
+        assert!(!send_now(&inbox.0, "gone", &web()));
+        assert!(send_now(&inbox.0, "t1", &web()));
+        assert!(!send_now(&inbox.0, "t1", &web()));
+        inbox.urgent().await;
+
+        let taken = inbox.take();
+        assert_eq!(texts(&taken), ["s1"]);
+        assert!(!taken[0].urgent, "spent once read");
     }
 
     #[test]
