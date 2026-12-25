@@ -30,7 +30,8 @@ on:
 concurrency:
   # The nightly run has its own group, so a push to master does not cancel it. So does the
   # release's version bump: it runs no jobs, and must not cancel the run testing the code released.
-  group: ci-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || startsWith(github.event.head_commit.message, 'chore: bump version to ') && '-bump' || '' }}
+  group: >-
+    ci-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || startsWith(github.event.head_commit.message, 'chore: bump version to ') && '-bump' || '' }}
   cancel-in-progress: true
 
 env:
@@ -48,7 +49,8 @@ jobs:
   changes:
     name: changes
     # Skips the version bump `release.yml` pushes; every other job needs this one, so they skip too.
-    if: ${{ !startsWith(github.event.head_commit.message, 'chore: bump version to ') }}
+    if: >-
+      ${{ !startsWith(github.event.head_commit.message, 'chore: bump version to ') }}
     runs-on: ubuntu-latest
     # Reading the PR's labels needs pull-requests: read.
     permissions:
