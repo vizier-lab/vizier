@@ -103,5 +103,5 @@ Every UI change is designed and reviewed before UI code is written.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information for the current feature, read
-`specs/094-send-now-interrupt/plan.md`.
+`specs/095-remote-mode/plan.md`.
 <!-- SPECKIT END -->

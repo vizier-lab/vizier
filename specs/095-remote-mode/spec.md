@@ -56,7 +56,7 @@ Before turning remote mode on, the person sees which tools other devices will be
 1. **Given** remote mode is off, **When** the person presses the button, **Then** a panel lists the tools that would be lent and those that would not, and nothing is lent until they press Turn on.
 2. **Given** remote mode is on, **Then** the button is shown as active and the chat is marked in the sidebar.
 3. **Given** remote mode is on, **When** the person presses the button, **Then** the same panel offers Turn off.
-4. **Given** the agent is using a lent tool for another device, **When** remote mode is turned off, **Then** the running step is stopped and no further step reaches the computer.
+4. **Given** the agent is using a lent tool for another device, **When** remote mode is turned off, **Then** the running step is stopped at the next safe point (a click is never left half done) and no further step reaches the computer.
 
 ---
 
@@ -105,7 +105,7 @@ The agent reaches a sign-in page or a "prove you are human" check. The phone say
 - **A message added to a running reply** from another device does not change which tools that reply has.
 - **The same tool on both devices**: the device that sent the message is used.
 - **This computer, with no way for other devices to reach it**: the panel says web access is needed and leads to its setting.
-- **A server too old for remote mode**: the panel says the server needs an update and remote mode cannot be turned on.
+- **A server too old for remote mode**: nothing new is needed. The app already refuses a server older than itself and says it needs an update.
 - **The chat is deleted** on any device: remote mode ends for it.
 - **A live voice call from another device** can use the lent tools, as a typed message can.
 
@@ -148,7 +148,7 @@ The agent reaches a sign-in page or a "prove you are human" check. The phone say
 
 **Look and documentation**
 
-- **FR-022**: The button, the panel, the sidebar mark, the phone's line and the sign-in card MUST follow the [mockup](remote-mode.html) in light and dark. States it does not draw (replacing a host, web access needed, server too old, warnings before quitting or switching account) MUST be drawn and approved before they are built.
+- **FR-022**: The button, the panel, the sidebar mark, the phone's line and the sign-in card MUST follow the [mockup](remote-mode.html) in light and dark. States it does not draw (replacing a host, web access needed, warnings before quitting or switching account) MUST be drawn and approved before they are built.
 - **FR-023**: The user documentation MUST explain what is lent and to whom, what keeps it connected, and what can only be done at the computer. It MUST warn that the browser may be signed in to the person's accounts.
 
 ### Key Entities
@@ -178,7 +178,7 @@ The agent reaches a sign-in page or a "prove you are human" check. The phone say
 - That lent browser steps keep working with the screen locked has not been tried yet. Planning MUST begin by checking it on all three systems.
 - No app can prevent the sleep caused by closing a lid on macOS. The person is told, and nothing tries to get around it.
 - Existing client tools, reconnection, background running, conversations and file storage are reused.
-- The server must be updated before its accounts can use remote mode.
+- The server must be updated before its accounts can use remote mode; the app's existing version check says so.
 
 ### Out of scope
 
