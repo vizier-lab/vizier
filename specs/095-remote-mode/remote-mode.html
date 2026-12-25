@@ -60,6 +60,14 @@ button.ib:hover{background:var(--raised);color:var(--text)}
 .shot i{height:8px;border-radius:3px;background:#dcdce0}.shot i:first-child{width:45%;background:#6b7a90;height:11px}.shot i:nth-child(3){width:80%}.shot i:nth-child(4){width:62%}
 .card .cap{padding:8px 10px;color:var(--dim)}
 .card .ask{padding:10px 12px}.ask b{font-size:14px;font-weight:600}.ask p{color:var(--dim);margin:2px 0 10px}
+.note{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.link{padding:0;font-weight:500;color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.acts .btn{margin:0;float:none}
+.desk{position:relative;overflow:hidden}
+.veil{position:absolute;inset:0;background:rgb(0 0 0/.35);display:grid;place-items:center;padding:20px;z-index:5}
+.dark .veil{background:rgb(0 0 0/.6)}
+.dlg{width:min(380px,100%);background:var(--panel);border:1px solid var(--strong);border-radius:16px;padding:18px;box-shadow:var(--pop)}
+.dlg h4{font-size:17px;font-weight:600;margin-bottom:6px}.dlg p{color:var(--dim)}
 .phone{flex:0 1 270px;min-width:250px;height:560px;margin:0 auto;background:var(--panel);border:1px solid var(--strong);border-radius:28px;display:flex;flex-direction:column;overflow:hidden}
 .phone .bar{height:48px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;box-shadow:0 6px 16px -4px rgb(0 0 0/.12);border-bottom:1px solid var(--line)}
 .host{display:flex;align-items:center;gap:8px;padding:0 10px 8px;color:var(--dim);font-size:12.5px;line-height:17px}
@@ -76,6 +84,7 @@ button.ib:hover{background:var(--raised);color:var(--text)}
      <button class="ib" aria-label="Companion mode"><svg class="i"><use href="#companion"/></svg></button>
      <button class="ib" id="rb" aria-label="Remote mode"><svg class="i"><use href="#remote"/></svg></button>
      <span class="ib send" data-send></span></div></div></div>
+ <div class="veil" id="veil"><div class="dlg" role="alertdialog" aria-labelledby="dh" id="dlg"></div></div>
  </section>
  <section class="phone" aria-label="Phone browser"><div class="bar">Flight options</div><div class="thread" id="pt"></div>
   <div class="foot"><div class="host" id="host"></div><div class="box"><span class="ib"><svg class="i"><use href="#plus"/></svg></span><p>Message Archivist</p><span class="ib send" data-send></span></div></div></section>
@@ -104,6 +113,10 @@ const S={
  on:{n:'On',on:1,say:'The button turns green and the chat is marked in the sidebar. The phone names the computer it can use. Pressing the button again opens the same panel, with Turn off.'},
  work:{n:'Working',on:1,busy:1,d:work,p:work,say:'A message from the phone uses the browser on the computer. Both screens show the steps, and either can stop it.'},
  sign:{n:'Needs sign-in',on:1,d:signin('desk'),p:signin('phone'),say:'Taking over the browser stays on the computer for now, so the phone says so and offers to skip.'},
+ taken:{n:'On elsewhere',pop:1,taken:1,host:'Mac mini',say:'Another computer already lends its tools to this chat. The panel asks before taking over, and the other computer turns off by itself.'},
+ web:{n:'Web access off',pop:1,web:1,say:'Only for an agent on This computer: other devices reach it through web access. The panel says so and links to the setting. Turning on stays possible.'},
+ quit:{n:'Quitting',on:1,dlg:['Quit Vizier?','Remote mode is on for 2 chats. Your other devices will no longer be able to use the web browser on this computer.','Quit'],say:'Asked only while remote mode is on: Quit in the tray, closing the window when that quits, and installing an update.'},
+ account:{n:'Switching account',on:1,dlg:['Switch to Olive?','Remote mode is on for 2 chats. Switching account turns it off.','Switch'],say:'Signing out, removing the account and restarting Vizier ask the same way, each with its own title and button.'},
  lost:{n:'Computer offline',on:1,lost:1,say:'The computer slept, quit or lost its network. The chat still works, and the tools return when it reconnects. The desktop is shown as it was left.'}};
 let cur='confirm',dark=matchMedia('(prefers-color-scheme: dark)').matches,open=true;
 function draw(){const s=S[cur];
@@ -113,9 +126,10 @@ function draw(){const s=S[cur];
  $('dt').innerHTML=s.d||old;$('pt').innerHTML=s.p||old;$('say').textContent=s.say;
  $('mark').toggleAttribute('hidden',!s.on);$('rb').classList.toggle('on',!!s.on);$('rb').setAttribute('aria-expanded',open);
  $('pop').hidden=!open;
- $('pop').innerHTML=`<header><h4>${s.on?'Remote mode is on':'Remote mode'}</h4><button class="ib" data-close aria-label="Close">${icon('x')}</button></header><p>Continue this chat on another device, using the tools on this computer.</p>${rows}<p class="small">This computer stays awake while remote mode is on. Closing the lid or quitting Vizier disconnects it.</p><button class="btn ${s.on?'':'ink'}" data-flip>${s.on?'Turn off':'Turn on'}</button>`;
- $('host').hidden=!s.on;$('host').className='host'+(s.lost?' bad':'');
- $('host').innerHTML=icon('remote')+(s.lost?'<span>MacBook Pro is offline. Its web browser can’t be used.</span>':'<span>Using MacBook Pro’s web browser</span>');
+ $('pop').innerHTML=`<header><h4>${s.on?'Remote mode is on':'Remote mode'}</h4><button class="ib" data-close aria-label="Close">${icon('x')}</button></header><p>Continue this chat on another device, using the tools on this computer.</p>${rows}${s.taken?`<p class="note">Remote mode is on for this chat on Mac mini. Using this computer turns it off there.</p><div class="acts"><button class="btn" data-close>Cancel</button><button class="btn ink" data-flip>Use this computer</button></div>`:`<p class="small">This computer stays awake while remote mode is on. Closing the lid or quitting Vizier disconnects it.</p>${s.web?'<p class="note">Your other devices can’t reach this computer: web access is off. <button class="link">Open web access</button></p>':''}<button class="btn ${s.on?'':'ink'}" data-flip>${s.on?'Turn off':'Turn on'}</button>`}`;
+ $('veil').hidden=!s.dlg;if(s.dlg)$('dlg').innerHTML=`<h4 id="dh">${s.dlg[0]}</h4><p>${s.dlg[1]}</p><div class="acts"><button class="btn" data-stay>Cancel</button><button class="btn ink" data-leave>${s.dlg[2]}</button></div>`;
+ $('host').hidden=!s.on&&!s.host;$('host').className='host'+(s.lost?' bad':'');
+ $('host').innerHTML=icon('remote')+(s.lost?'<span>MacBook Pro is offline. Its web browser can’t be used.</span>':'<span>Using '+(s.host||'MacBook Pro')+'’s web browser</span>');
  document.querySelectorAll('[data-send]').forEach(e=>e.innerHTML=s.busy?'<i></i>':icon('up'));}
 document.addEventListener('click',e=>{const b=e.target.closest('button');
  if(!b){if(open&&!e.target.closest('#pop')){open=false;if(cur==='confirm')cur='off';draw()}return}
@@ -123,8 +137,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');
  else if(b.dataset.t)dark=b.dataset.t==='1';
  else if(b.id==='rb'){open=!open;if(cur==='off')cur='confirm';else if(cur==='confirm')cur='off'}
  else if('close' in b.dataset){open=false;if(cur==='confirm')cur='off'}
+ else if('stay' in b.dataset)cur='on';
+ else if('leave' in b.dataset)cur='lost';
  else if('flip' in b.dataset){cur=S[cur].on?'off':'on';open=false}
  draw()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){open=false;if(cur==='confirm')cur='off';draw()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S[cur].dlg){cur='on';draw()}else if(e.key==='Escape'&&open){open=false;if(cur==='confirm')cur='off';draw()}});
+const at=location.hash.slice(1).split('-');if(S[at[0]]){cur=at[0];dark=at[1]==='dark';open=!!S[cur].pop}
 draw();
 </script></body></html>

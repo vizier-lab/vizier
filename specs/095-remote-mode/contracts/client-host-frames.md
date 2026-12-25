@@ -43,14 +43,15 @@ To every socket of the conversation on each change and beat, and to a socket whe
 | `host_taken` | another host has the conversation and `replace` is not true. `message` names it |
 | `host_unknown` | a beat with no record or for another connection. The client sends `on` again, unless it was replaced |
 | `invalid_host` | a field breaks its rule |
+| `host_failed` | the record could not be read or stored; the client tries again |
 | the codes of `client_tools` | a declaration is not valid |
 
 ## What the agent sees
 
-Lent tools are named and described like any client tool. One note is added to the turn's client context by the engine:
+Lent tools are named and described like any client tool. The engine ends the turn's context with a `## Remote Mode` section:
 
-- connected: `The browser and other tools of the person's computer "MacBook Pro" are lent to this conversation. They may be away from it: they can't sign in or prove they are human there until they are back.`
-- offline: `The person's computer "MacBook Pro" usually lends its tools (Web browser) here, but it is offline, so you don't have them.`
+- connected: `The person's computer "MacBook Pro" lends its tools (Web browser) to this conversation. They may be away from it: until they are back they can't sign in or prove they are human there.`
+- offline: `The person's computer "MacBook Pro" usually lends its tools (Web browser) to this conversation, but it is offline, so you don't have them.`
 
 The note is left out when the message came from the host itself.
 
