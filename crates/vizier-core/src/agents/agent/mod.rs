@@ -1568,13 +1568,29 @@ impl VizierAgent {
             tracing::Span::current()
                 .record("vizier.prune.outputs", pruned.pruned as u64)
                 .record("vizier.prune.tokens_removed", pruned.tokens_removed);
-            let response = model
-                .complete_until(
-                    completion,
-                    Some(start + prompt_timeout),
-                    &UsageScope::turn(Some(ctx.session.clone()), guard.turn(), turn_depth as u32),
-                )
-                .await
+            let scope = UsageScope::turn(Some(ctx.session.clone()), guard.turn(), turn_depth as u32);
+            // The wrap-up is left to finish: a message waiting for it runs as its own turn.
+            let response = tokio::select! {
+                biased;
+                _ = urgent(steer.filter(|_| !wrapping_up)) => None,
+                response = model.complete_until(completion, Some(start + prompt_timeout), &scope) => Some(response),
+            };
+            let Some(response) = response else {
+                // Nothing of the dropped attempt was shown: read the message and ask again.
+                if let Some(inbox) = steer {
+                    let arrived = self
+                        .read_steered(inbox, &ctx.session, &ctx.asker, &mut client_told)
+                        .await;
+                    if !arrived.is_empty() {
+                        history.push(message.clone());
+                        full_history.push(message.clone());
+                        message = Message::User(arrived);
+                    }
+                }
+                turn_depth -= 1;
+                continue;
+            };
+            let response = response
                 .map_err(|e| fail_turn(e, full_history.clone(), Some(message.clone()), vec![]))?;
             let (choices, usage) = (response.content, response.usage);
             let choices = if wrapping_up {
@@ -1702,7 +1718,8 @@ impl VizierAgent {
                 // What this call's media calls are recorded under.
                 let media = UsageScope::turn(Some(ctx.session.clone()), guard.turn(), turn_depth as u32)
                     .for_media(Some(call_id.to_string()));
-                let mut tool_res = match traced_tool_call(
+                let asked_before = ctx.questions.asked();
+                let call = traced_tool_call(
                     &function_name,
                     call_id,
                     &traced_args,
@@ -1713,9 +1730,16 @@ impl VizierAgent {
                             .call(function_name.clone(), args, &ctx_clone)
                             .await
                     }),
-                )
-                .await
-                {
+                );
+                // Checked first, so once a message is urgent the calls left in the round are
+                // answered without running.
+                let outcome = tokio::select! {
+                    biased;
+                    _ = urgent(steer) => None,
+                    outcome = call => Some(outcome),
+                };
+                let interrupted = outcome.is_none();
+                let mut tool_res = match outcome.unwrap_or_else(|| Ok(Ok(interrupted_response()))) {
                     // Answered like a failed call, so the model can work around it; the turn
                     // stays bounded by `prompt_timeout` and `thinking_depth` (#45).
                     Err(_elapsed) => {
@@ -1764,8 +1788,13 @@ impl VizierAgent {
                 // set must not stay answerable for a call the agent was told failed. The
                 // turn then continues with the script's error, which is why this runs here rather
                 // than in the tool.
-                if let VizierResponseContent::ToolResponse { response } = &tool_res.content
-                    && response.get("ok") == Some(&serde_json::Value::Bool(false))
+                let failed = matches!(
+                    &tool_res.content,
+                    VizierResponseContent::ToolResponse { response }
+                        if response.get("ok") == Some(&serde_json::Value::Bool(false))
+                );
+                // A cut-off call takes only the questions it asked itself.
+                if (failed || (interrupted && ctx.questions.asked() != asked_before))
                     && let Some(set_id) = ctx.questions.asked()
                 {
                     self.withdraw_question_set(ctx, &set_id).await;
@@ -2741,6 +2770,27 @@ fn answer_without_tool_calls(choices: Vec<AssistantPart>) -> Vec<AssistantPart> 
         kept.push(AssistantPart::Text(DEPTH_EXHAUSTED_FALLBACK.into()));
     }
     kept
+}
+
+/// Returns when a waiting message is to be read now; never, for a turn nothing steers.
+async fn urgent(steer: Option<&crate::agents::steer::SteerInbox>) {
+    match steer {
+        Some(inbox) => inbox.urgent().await,
+        None => std::future::pending().await,
+    }
+}
+
+fn interrupted_response() -> VizierResponse {
+    VizierResponse {
+        timestamp: crate::time::now(),
+        content: VizierResponseContent::ToolResponse {
+            response: serde_json::Value::String(
+                crate::agents::steps::StopReason::Interrupted.notice().into(),
+            ),
+        },
+        attachments: vec![],
+        ..Default::default()
+    }
 }
 
 fn tool_timeout_response(function_name: &str, limit: std::time::Duration) -> VizierResponse {

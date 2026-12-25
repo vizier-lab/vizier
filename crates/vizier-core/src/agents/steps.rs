@@ -37,6 +37,8 @@ pub enum StopReason {
     Aborted,
     AgentRestarted,
     InternalError,
+    /// The person had a waiting message read now; the turn goes on.
+    Interrupted,
 }
 
 impl StopReason {
@@ -53,6 +55,9 @@ impl StopReason {
             }
             StopReason::InternalError => {
                 "Stopped: the turn failed with an internal error before this call finished, so its outcome is unknown. It was not run again."
+            }
+            StopReason::Interrupted => {
+                "Interrupted: the person sent a message to be read now, so this call was cut off. It may not have run, or only partly. If it is a long process, run it again detached."
             }
         }
     }
@@ -340,7 +345,7 @@ mod tests {
 
     #[test]
     fn every_stop_notice_is_recognisable_to_the_webui() {
-        for reason in [StopReason::Restart, StopReason::Aborted, StopReason::AgentRestarted, StopReason::InternalError] {
+        for reason in [StopReason::Restart, StopReason::Aborted, StopReason::AgentRestarted, StopReason::InternalError, StopReason::Interrupted] {
             let n = reason.notice();
             assert!(n.starts_with("Stopped:") || n.starts_with("Interrupted:"));
         }

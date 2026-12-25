@@ -27,11 +27,10 @@ export type UserMessageProps = {
   /** Files under the text: an AttachmentStrip with `onSurface`. */
   attachments?: ReactNode;
   /**
-   * Sent while the agent works: outlined until it is read. `steer` (the default) goes into the
-   * turn in progress at its next step, and says so; `queue` runs as a new turn after it, unless
-   * `onSendNow` moves it into this one. `failed` says that did not work.
+   * Sent while the agent works: outlined until it is read. `onSendNow` has the agent read it at
+   * once, `sending` is after that press, and `failed` says it did not work.
    */
-  queued?: { mode?: "steer" | "queue"; onSendNow?: () => void; failed?: boolean };
+  queued?: { onSendNow?: () => void; sending?: boolean; failed?: boolean };
   /** Right is the signed-in person (the default). Left is someone else in a Workspace, with the avatar first. */
   side?: "right" | "left";
   /** It names the signed-in person: a lapis edge on the bubble. */
@@ -62,7 +61,7 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
         ) : (
           <>
             {queued ? (
-              <WaitingNote mode={queued.mode} onSendNow={queued.onSendNow} labelClassName="type-mono-xs text-faint" buttonClassName="-mr-6" />
+              <WaitingNote onSendNow={queued.onSendNow} sending={queued.sending} labelClassName="type-mono-xs text-faint" buttonClassName="-mr-6" />
             ) : (
               <span className="type-mono-xs text-faint">{time}</span>
             )}

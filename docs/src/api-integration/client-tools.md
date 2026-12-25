@@ -313,7 +313,7 @@ A client event appears as a `Request` entry whose `content` is `{ "client_event"
 | C ↔ S | `client_call_state` | §6 |
 | C → S | `send_now` | below |
 
-`{ "send_now": { "request_timestamp": "…" } }` moves a message sent with `queue: true` into the turn in progress; the agent reads it at its next step. `request_timestamp` is the `timestamp` the client gave that message, which the stored request repeats as `client_timestamp`. There is no answer: the message's `history_entry` says it was read. A message that has already been read, or that can only start its own turn (a `/skill`), is left as it is.
+`{ "send_now": { "request_timestamp": "…" } }` has the agent read a waiting message now, sent with `queue: true` or without: the step it is on is cut off, and the message is read in the turn in progress. `request_timestamp` is the `timestamp` the client gave that message, which the stored request repeats as `client_timestamp`. There is no answer: the message's `history_entry` says it was read. A message that has already been read, or that can only start its own turn (a `/skill`), is left as it is.
 
 ### Question frames
 
@@ -360,7 +360,7 @@ Every refusal goes to the sending connection only. When what was refused is a re
 | `rate_limited` | Too many client events in the conversation (§5), or state saves for a call (§6) |
 | `not_found` | State for a call that is not a client tool call in this conversation (§6) |
 | `state_too_large` | State over 64 KB (§6) |
-| `send_now_failed` | The agent could not be told to read the message named by `request_timestamp` now; it is still queued |
+| `send_now_failed` | The agent could not be told to read the message named by `request_timestamp` now; it is still waiting |
 | `state_not_saved` | The server could not store the state; try again (§6) |
 | `invalid_frame` | A `client_tool_result` or `client_call_state` without a `call_id`, a `send_now` without a `request_timestamp`, or an answer with neither `ok` nor `error` |
 

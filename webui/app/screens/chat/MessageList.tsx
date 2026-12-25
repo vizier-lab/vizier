@@ -606,7 +606,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 key={`q-${q.id}`}
                 data-prompt-uid={waitingUid(q.id)}
                 className="scroll-mt-24"
-                queued={{ mode: q.queue ? 'queue' : 'steer', failed: q.nowFailed, onSendNow: onSendNow && canSendNow(q) ? () => onSendNow(q.sentAt) : undefined }}
+                queued={{ sending: q.sending, failed: q.nowFailed, onSendNow: onSendNow && canSendNow(q) ? () => onSendNow(q.sentAt) : undefined }}
                 seed={me?.username}
                 attachments={q.attachments?.length ? <ReplyMedia attachments={q.attachments} /> : undefined}
             >

@@ -16,39 +16,59 @@ pub fn isolate(command: &mut Command) {
 pub fn isolate(_command: &mut Command) {}
 
 /// Stop a child and everything it started, then reap it.
-#[cfg(unix)]
 pub async fn kill(child: &mut Child) {
     if let Some(pid) = child.id() {
-        // The child's process group id is its pid (see `isolate`), so `killpg` reaches
-        // grandchildren even after the shell itself exits.
-        unsafe {
-            libc::killpg(pid as libc::pid_t, libc::SIGKILL);
-        }
+        signal_tree(pid);
     }
     let _ = child.kill().await;
     let _ = child.wait().await;
+}
+
+/// Kills a child's whole tree if it is dropped while still armed, for a caller that stops
+/// waiting on a command: `kill_on_drop` alone reaches only the direct child.
+pub struct KillTreeOnDrop(Option<u32>);
+
+impl KillTreeOnDrop {
+    pub fn arm(child: &Child) -> Self {
+        Self(child.id())
+    }
+
+    /// The command is over and its output read: leave whatever it left behind.
+    pub fn disarm(mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for KillTreeOnDrop {
+    fn drop(&mut self) {
+        if let Some(pid) = self.0 {
+            signal_tree(pid);
+        }
+    }
+}
+
+#[cfg(unix)]
+fn signal_tree(pid: u32) {
+    // The child's process group id is its pid (see `isolate`), so `killpg` reaches
+    // grandchildren even after the shell itself exits.
+    unsafe {
+        libc::killpg(pid as libc::pid_t, libc::SIGKILL);
+    }
 }
 
 #[cfg(windows)]
-pub async fn kill(child: &mut Child) {
-    if let Some(pid) = child.id() {
-        let mut taskkill = std::process::Command::new("taskkill");
-        taskkill
-            .args(["/PID", &pid.to_string(), "/T", "/F"])
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null());
-        crate::process::no_window_blocking(&mut taskkill);
-        let _ = taskkill.status();
-    }
-    let _ = child.kill().await;
-    let _ = child.wait().await;
+fn signal_tree(pid: u32) {
+    let mut taskkill = std::process::Command::new("taskkill");
+    taskkill
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    crate::process::no_window_blocking(&mut taskkill);
+    let _ = taskkill.status();
 }
 
 #[cfg(all(not(unix), not(windows)))]
-pub async fn kill(child: &mut Child) {
-    let _ = child.kill().await;
-    let _ = child.wait().await;
-}
+fn signal_tree(_pid: u32) {}
 
 /// Make a child die with this process, so a crashed or killed Vizier leaves no language server
 /// behind. Linux asks the kernel (`PR_SET_PDEATHSIG`), Windows puts the child in a job object

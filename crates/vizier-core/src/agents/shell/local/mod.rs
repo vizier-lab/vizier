@@ -57,6 +57,7 @@ impl LocalShell {
         let mut child = cmd
             .spawn()
             .map_err(|err| anyhow::anyhow!("failed to spawn the shell: {err}"))?;
+        let tree = process_tree::KillTreeOnDrop::arm(&child);
         let out = tokio::spawn(read_capped(child.stdout.take()));
         let err = tokio::spawn(read_capped(child.stderr.take()));
 
@@ -71,6 +72,7 @@ impl LocalShell {
 
         let (stdout, out_cut) = out.await.unwrap_or_default();
         let (stderr, err_cut) = err.await.unwrap_or_default();
+        tree.disarm();
         Ok(ShellOutcome {
             stdout,
             stderr,
@@ -206,6 +208,18 @@ mod tests {
         let outcome = shell(dir.path()).run(command(dir.path(), line)).await.unwrap();
         assert!(outcome.truncated, "got {outcome:?}");
         assert!(outcome.stdout.len() <= OUTPUT_CAP_BYTES);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn dropping_a_run_kills_the_process_tree() {
+        let dir = tempfile::tempdir().unwrap();
+        let shell = shell(dir.path());
+        let line = "(sleep 1; touch survived) & wait";
+        let run = shell.run(command(dir.path(), line));
+        assert!(tokio::time::timeout(Duration::from_millis(300), run).await.is_err());
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert!(!dir.path().join("survived").exists());
     }
 
     #[tokio::test]

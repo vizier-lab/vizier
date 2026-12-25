@@ -142,10 +142,10 @@ export function IslandBorrowed() {
 }
 
 /** What the person said, above the answer to it. `waiting`: sent while the agent works and not read yet, as on a chat's `UserMessage`. */
-export function IslandSaid({ waiting, children }: { waiting?: { mode?: "steer" | "queue"; onSendNow?: () => void; failed?: boolean }; children: ReactNode }) {
+export function IslandSaid({ waiting, children }: { waiting?: { onSendNow?: () => void; sending?: boolean; failed?: boolean }; children: ReactNode }) {
   return (
     <div className="flex max-w-[80%] shrink-0 flex-col items-end gap-4 self-end">
-      {waiting && <WaitingNote mode={waiting.mode} onSendNow={waiting.onSendNow} labelClassName="type-small text-faint" buttonClassName="-mr-8" />}
+      {waiting && <WaitingNote onSendNow={waiting.onSendNow} sending={waiting.sending} labelClassName="type-small text-faint" buttonClassName="-mr-8" />}
       <p
         className={cx(
           "line-clamp-3 max-w-full rounded-lg px-10 py-6 type-ui-para whitespace-pre-wrap [overflow-wrap:anywhere]",
