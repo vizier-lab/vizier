@@ -40,6 +40,7 @@ message SendAgentChatRequest {
   string content = 4;
   ModelOverrideRequest model_override = 5;
   string topic_id = 6;
+  optional Effort.Enum effort_override = 7;
 }
 
 message SendAgentChatResponse {

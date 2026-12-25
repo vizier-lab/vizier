@@ -213,6 +213,12 @@ const MIGRATIONS: &[Migration] = &[
         sql: include_str!("migrations/0032_agent_config.sql"),
         convert: Some(crate::storage::migrations::agent_config::convert),
     },
+    Migration {
+        version: 33,
+        name: "0033_subagent_run_choice",
+        sql: include_str!("migrations/0033_subagent_run_choice.sql"),
+        convert: None,
+    },
 ];
 
 /// The newest migration this binary carries, e.g. `0023_agent_change`: the schema a node of this

@@ -68,6 +68,9 @@ Path prefixes used below:
 | Feature | Core | HTTP | WebUI | CLI / Arch |
 |---|---|---|---|---|
 | LLM providers & catalogue | `core/llm/`, `core/catalogue/`, `core/provider_keys.rs`, `core/provider_migration.rs` | `http/api/v1/providers/`, `http/api/v1/catalogue.rs` | `ui/settings-providers.tsx`, `ui/settings-providers-add.tsx` | `arch/providers.md` |
+| Thinking effort | `core/llm/effort.rs` | — | `webui/app/lib/effort.ts`, `design/src/components/EffortControl/` | `arch/providers.md` |
+| Model per activity | `core/schema/agent.rs` (`Activities`, `RunChoice`), `core/agents/agent/mod.rs` | `http/api/v1/agents/` | `webui/app/screens/agents/settings/OtherActivities.tsx`, `webui/app/screens/chat/ModelOverridePicker.tsx` | `arch/agents.md` |
+| Saved reasoning (thoughts) | `core/schema/history.rs`, `core/agents/steps.rs` | — | `webui/app/lib/trail.ts`, `webui/app/screens/chat/Trail.tsx` | `arch/agents.md` |
 | Image generation | `core/image_generation/` | — | — | `arch/providers.md` |
 | Offline `dummyplug` provider | `core/agents/agent/model/dummyplug.rs` | — | — | `dummyplug/` |
 

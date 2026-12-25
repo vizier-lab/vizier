@@ -87,6 +87,7 @@ struct Inner {
     /// The facts of every source, merged once per swap.
     merged: RwLock<Arc<CatalogueData>>,
     refresh: refresh::RefreshState,
+    refusals: Arc<crate::llm::effort::Refusals>,
     /// OpenRouter's media model lists: the media pickers, not a price source.
     media: media::MediaCatalogue,
 }
@@ -144,6 +145,7 @@ impl Catalogue {
             sources: all,
             merged: RwLock::new(Arc::new(merged)),
             refresh: Default::default(),
+            refusals: Default::default(),
             // The media lists are seeded at build time, so a fresh or offline install lists
             // models without a request.
             media: media::MediaCatalogue::new(seed::load_media_seed()),
@@ -152,6 +154,12 @@ impl Catalogue {
 
     pub fn refresh_state(&self) -> &refresh::RefreshState {
         &self.0.refresh
+    }
+
+    /// What providers were seen to refuse about thinking, shared by every agent's model and the
+    /// model lists.
+    pub fn refusals(&self) -> &Arc<crate::llm::effort::Refusals> {
+        &self.0.refusals
     }
 
     /// OpenRouter's media model lists.
@@ -583,7 +591,7 @@ mod tests {
     fn agent_warnings_flag_tools_vision_and_unknown_models() {
         let c = catalogue();
         let codes = |cfg| -> Vec<&'static str> {
-            agent_warnings(&c, None, &cfg).into_iter().map(|w| w.code).collect()
+            agent_warnings(&c, &[], &cfg).into_iter().map(|w| w.code).collect()
         };
         assert!(codes(agent_config("acme", "new", true)).is_empty(), "image input unknown counts as supported");
         assert_eq!(codes(agent_config("acme", "notools", false)), vec!["no_tool_calling"]);
@@ -595,9 +603,23 @@ mod tests {
                 "models": {"t": {"id": "t", "tool_call": true, "modalities": {"input": ["text"]}}}}}"#)
             .unwrap(),
         );
-        let w = agent_warnings(&text_only, None, &agent_config("acme", "t", true));
+        let w = agent_warnings(&text_only, &[], &agent_config("acme", "t", true));
         assert_eq!(w.iter().map(|w| w.code).collect::<Vec<_>>(), vec!["no_image_input"]);
-        assert!(agent_warnings(&text_only, None, &agent_config("acme", "t", false)).is_empty());
+        assert!(agent_warnings(&text_only, &[], &agent_config("acme", "t", false)).is_empty());
+    }
+
+    #[test]
+    fn a_warning_about_another_activitys_model_names_the_activity() {
+        let c = catalogue();
+        let mut cfg = agent_config("acme", "new", false);
+        cfg.activities.scheduled = crate::schema::ActivitySetting {
+            provider: Some(ProviderId::new_static("acme")),
+            model: Some("notools".into()),
+            effort: None,
+        };
+        let w = agent_warnings(&c, &[], &cfg);
+        assert_eq!(w.iter().map(|w| w.code).collect::<Vec<_>>(), vec!["no_tool_calling"]);
+        assert!(w[0].message.starts_with("For scheduled tasks: "), "{}", w[0].message);
     }
 
     #[test]
@@ -674,7 +696,7 @@ mod tests {
         assert!(listed.iter().any(|m| m.id == id), "{id} is listed");
         assert_eq!(c.model(&venice, &id).unwrap().limit.context, context);
         assert!(
-            !agent_warnings(&c, None, &agent_config("venice", &id, false))
+            !agent_warnings(&c, &[], &agent_config("venice", &id, false))
                 .iter()
                 .any(|w| w.code == "unknown_model"),
             "{id} is known"
@@ -773,18 +795,42 @@ pub fn agent_can_view_images(
     }
 }
 
-/// The warnings for an agent's chosen model, from what the catalogue (or the custom
-/// provider's own row) says about it.
+/// The warnings for every model an agent's turns run on, from what the catalogue (or a custom
+/// provider's own row) says about it. A model chat doesn't use is named with what does.
 pub fn agent_warnings(
     catalogue: &Catalogue,
-    custom: Option<&CustomProvider>,
+    custom: &[CustomProvider],
     config: &crate::schema::AgentConfig,
 ) -> Vec<AgentWarning> {
+    use crate::schema::AgentActivity;
+    config
+        .models_in_use()
+        .iter()
+        .flat_map(|(provider, model, used_by)| {
+            let mut found = model_warnings(catalogue, custom, config, provider, model);
+            if !used_by.contains(&AgentActivity::Chat) {
+                let labels: Vec<_> = used_by.iter().map(|activity| activity.label()).collect();
+                for warning in &mut found {
+                    warning.message = format!("For {}: {}", labels.join(" and "), warning.message);
+                }
+            }
+            found
+        })
+        .collect()
+}
+
+fn model_warnings(
+    catalogue: &Catalogue,
+    custom: &[CustomProvider],
+    config: &crate::schema::AgentConfig,
+    provider: &ProviderId,
+    model: &str,
+) -> Vec<AgentWarning> {
     let mut out = vec![];
-    let (tool_call, image_input, known) = match custom.filter(|c| c.id == config.provider) {
+    let (tool_call, image_input, known) = match custom.iter().find(|c| c.id == *provider) {
         Some(c) => {
-            let row = c.models.iter().find(|m| m.id == config.model);
-            let borrowed = catalogue.find_model_by_id(&config.model, None);
+            let row = c.models.iter().find(|m| m.id == model);
+            let borrowed = catalogue.find_model_by_id(model, None);
             (
                 row.and_then(|r| r.tool_call)
                     .or_else(|| borrowed.as_ref().and_then(|m| m.caps.tool_call)),
@@ -793,10 +839,10 @@ pub fn agent_warnings(
                 true,
             )
         }
-        None => match catalogue.model(&config.provider, &config.model) {
+        None => match catalogue.model(provider, model) {
             Some(m) => (m.caps.tool_call, m.caps.image_input(), true),
             // Built-ins list their models live; there is nothing to check them against.
-            None => (None, None, builtin::builtin(&config.provider).is_some()),
+            None => (None, None, builtin::builtin(provider).is_some()),
         },
     };
     if tool_call == Some(false) {
@@ -804,7 +850,7 @@ pub fn agent_warnings(
             code: "no_tool_calling",
             message: format!(
                 "{} can't call tools; the agent will only be able to answer in text",
-                config.model
+                model
             ),
         });
     }
@@ -816,7 +862,7 @@ pub fn agent_warnings(
             code: "no_image_input",
             message: format!(
                 "{} can't view images; configure a vision model for read-image",
-                config.model
+                model
             ),
         });
     }
@@ -825,7 +871,7 @@ pub fn agent_warnings(
             code: "unknown_model",
             message: format!(
                 "{} isn't in the catalogue for {}; it will be used as typed",
-                config.model, config.provider
+                model, provider
             ),
         });
     }

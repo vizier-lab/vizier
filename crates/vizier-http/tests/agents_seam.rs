@@ -153,6 +153,8 @@ async fn a_create_goes_through_the_seam() {
             reflection_enabled: None,
             dream_enabled: None,
             dream_schedule: None,
+            effort: None,
+            activities: None,
             dream_provider: None,
             dream_model: None,
             avatar_url: None,

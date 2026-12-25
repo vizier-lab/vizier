@@ -49,6 +49,7 @@ impl Dialect for Gemini {
         if let Some(max) = req.max_tokens.or(m.max_tokens) {
             body["generationConfig"] = json!({"maxOutputTokens": max});
         }
+        m.reasoning.apply(&mut body);
         body
     }
 

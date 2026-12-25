@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::auth::{CredentialSource, StaticKey};
 use super::dialect::DialectKind;
+use super::effort::{Effort, Reasoning, Refusals, Target};
 use crate::catalogue::data::{Capabilities, Cost};
 use crate::config::provider::ProviderId;
 
@@ -50,6 +51,10 @@ pub struct ResolvedModel {
     pub stream_required: bool,
     /// Instructions merged ahead of the request's own (ChatGPT's default instructions).
     pub default_instructions: Option<String>,
+    /// The thinking fields every request of this model carries.
+    pub reasoning: Reasoning,
+    /// Where a refused thinking field is remembered.
+    pub refusals: Arc<Refusals>,
 }
 
 impl std::fmt::Debug for ResolvedModel {
@@ -87,7 +92,32 @@ impl ResolvedModel {
             cost: None,
             stream_required: false,
             default_instructions: None,
+            reasoning: Reasoning::default(),
+            refusals: Default::default(),
         }
+    }
+
+    pub fn target(&self) -> Target<'_> {
+        Target {
+            provider: &self.provider,
+            model: &self.model,
+            dialect: self.dialect,
+            caps: &self.caps,
+        }
+    }
+
+    /// Whether the model wants the `reasoning_content` it wrote in earlier turns. Only Chat
+    /// Completions has the field.
+    pub fn reads_reasoning_back(&self) -> bool {
+        self.dialect == DialectKind::OpenAiChat
+            && self.caps.interleaved.as_deref() == Some("reasoning_content")
+    }
+
+    /// Decide the thinking fields for `effort`, from the caps and limits known so far.
+    fn plan_reasoning(&mut self, effort: Option<Effort>) {
+        self.reasoning =
+            self.target()
+                .plan(effort, self.max_tokens.or(self.max_output), &self.refusals);
     }
 }
 
@@ -105,6 +135,8 @@ use crate::VizierError;
 pub struct ModelOverrides {
     pub context_window: Option<u64>,
     pub max_tokens: Option<u64>,
+    /// `None` leaves the model at its own default.
+    pub effort: Option<Effort>,
 }
 
 /// Everything `resolve_with` needs, already looked up: the catalogue, the custom provider with
@@ -193,6 +225,8 @@ fn base(provider: &ProviderId, model: &str, dialect: DialectKind) -> ResolvedMod
         cost: None,
         stream_required: false,
         default_instructions: None,
+        reasoning: Reasoning::default(),
+        refusals: Default::default(),
     }
 }
 
@@ -423,6 +457,18 @@ pub fn resolve_with(
     model: &str,
     overrides: &ModelOverrides,
 ) -> crate::Result<ResolvedModel> {
+    let mut resolved = resolve_route(ctx, provider, model, overrides)?;
+    resolved.refusals = ctx.catalogue.refusals().clone();
+    resolved.plan_reasoning(overrides.effort);
+    Ok(resolved)
+}
+
+fn resolve_route(
+    ctx: &ResolveContext,
+    provider: &ProviderId,
+    model: &str,
+    overrides: &ModelOverrides,
+) -> crate::Result<ResolvedModel> {
     if let Some(custom) = ctx.custom.filter(|c| &c.id == provider) {
         return Ok(resolve_custom(ctx, custom, model, overrides));
     }
@@ -582,6 +628,7 @@ fn resolve_builtin(
     )))?;
     let creds = ctx.credentials.clone().unwrap_or_default();
     let mut resolved = base(&b.id, model, dialect);
+    resolved.caps = builtin::caps(ctx.catalogue, &b.id, model);
     resolved.context_window = overrides.context_window;
     if overrides.context_window.is_some() {
         resolved.context_source = ContextSource::Override;
@@ -649,6 +696,9 @@ fn resolve_custom(
 
     let mut limit = borrowed.as_ref().map(|m| m.limit.clone()).unwrap_or_default();
     let mut caps = borrowed.as_ref().map(|m| m.caps.clone()).unwrap_or_default();
+    // How thinking is asked for belongs to the server, not to the model id it serves.
+    caps.reasoning_options.clear();
+    caps.interleaved = None;
     if let Some(row) = row {
         if row.context.is_some() {
             limit.input = None;
@@ -696,18 +746,31 @@ fn resolve_custom(
     resolved
 }
 
-/// The R8 fallback past the catalogue: when neither the agent nor the catalogue gives a context
-/// window, ask the provider once, within 5s: Ollama's `/api/show`, or the model listing
-/// (OpenRouter and many OpenAI-compatible servers report `context_length`, Gemini
-/// `inputTokenLimit`). Never fails; the caller falls back to name detection.
-pub async fn fill_context_from_provider(resolved: &mut ResolvedModel, http: &reqwest::Client) {
+/// What only the provider itself can say, asked once before a model is built.
+///
+/// The context window, when neither the agent nor the catalogue gives one: Ollama's `/api/show`,
+/// or the model listing (OpenRouter and many OpenAI-compatible servers report `context_length`,
+/// Gemini `inputTokenLimit`), within 5s. And for Ollama, when an `effort` is chosen, the levels
+/// the model takes. Never fails; the caller falls back to name detection.
+pub async fn fill_from_provider(
+    resolved: &mut ResolvedModel,
+    http: &reqwest::Client,
+    effort: Option<Effort>,
+) {
+    let mut shown = None;
+    if resolved.dialect == DialectKind::Ollama && (resolved.context_window.is_none() || effort.is_some()) {
+        let show = super::dialect::ollama::show(http, &resolved.base_url, &resolved.model).await;
+        if let Some(show) = show {
+            resolved.caps.reasoning_options = show.reasoning_options;
+            shown = show.context;
+        }
+        resolved.plan_reasoning(effort);
+    }
     if resolved.context_window.is_some() {
         return;
     }
     let found = match resolved.dialect {
-        DialectKind::Ollama => {
-            super::dialect::ollama::show_context(http, &resolved.base_url, &resolved.model).await
-        }
+        DialectKind::Ollama => shown,
         // Catalogue limits are authoritative; there is no model listing to ask.
         DialectKind::Bedrock => None,
         _ => {
@@ -868,6 +931,7 @@ mod resolve_tests {
             &ModelOverrides {
                 context_window: Some(50000),
                 max_tokens: None,
+                effort: None,
             },
         )
         .unwrap();
@@ -886,6 +950,7 @@ mod resolve_tests {
             &ModelOverrides {
                 context_window: None,
                 max_tokens: Some(1000),
+                effort: None,
             },
         )
         .unwrap();
@@ -1332,6 +1397,7 @@ mod resolve_tests {
             &ModelOverrides {
                 context_window: Some(50_000),
                 max_tokens: Some(1_000),
+                effort: None,
             },
         )
         .unwrap();

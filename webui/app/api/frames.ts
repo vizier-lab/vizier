@@ -4,6 +4,7 @@
 // plus the `Recall` entry, the `session_file` frame, and the live voice frames of
 // specs/055-live-voice.
 
+import type { Effort } from '../lib/effort'
 import { decodeServerFrame, type ServerFrame } from '../lib/liveVoice/frames'
 
 
@@ -375,6 +376,8 @@ export interface ChatMessage {
     }
     // A mid-turn message: text the agent wrote alongside its tool calls.
     AssistantMessage?: string
+    // The model's own reasoning for one step, stored before that step's text and calls.
+    Reasoning?: { text: string; provider: string; model: string }
     ToolCall?: { call_id: string; name: string; arguments: Record<string, unknown> }
     ToolResult?: { call_id: string; content: string }
     Checkpoint?: string | { handover: string | null; timestamp: string }
@@ -482,6 +485,8 @@ export interface WebSocketMessage {
   user: string
   content: VizierRequestContent
   model_override?: ModelOverride
+  // How hard the model thinks on this turn; may be sent without a model.
+  effort_override?: Effort
   metadata?: Record<string, unknown>
   attachments?: VizierAttachment[]
   expect_audio_reply?: boolean

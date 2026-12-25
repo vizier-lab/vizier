@@ -49,8 +49,10 @@ Shell, HTTP and search are **addons**: install one for the agent with `POST /api
 | `profile` | object | `null` | The agent's generated face: `style`, `color` and `seed`. Accepted on create; change it afterwards with `PUT /agents/{id}/profile`, which never restarts the agent. See [An Agent's Face](./agent-profile.md) |
 | `provider` | string | required | A [provider id](./providers.md): catalogue, built-in or custom (old names like `gemini` are accepted) |
 | `model` | string | required | Model id for that provider (for `ollama`, the model is pulled automatically on start) |
+| `effort` | string | `null` (model default) | How hard the model thinks before it answers in chat: `off`, `on`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. See [Thinking effort](#thinking-effort) |
+| `activities` | object | `{}` (same as chat) | A model and effort of their own for `learning`, `scheduled` and `triggers`. See [A model for each kind of work](#a-model-for-each-kind-of-work) |
 | `system_prompt` | string | `null` | Free-form system prompt. Sits between the built-in boot prompt and the Core memory |
-| `thinking_depth` | number | `100` | **Max tool-call turns** per request. When exceeded the request fails with a `prompt_timeout` error |
+| `thinking_depth` | number | `100` | **Max tool-call turns** per request. When exceeded the request fails with a `prompt_timeout` error. Not how hard the model thinks: that is `effort` |
 | `prompt_timeout` | duration | `"60m"` | Wall-clock limit for one request (all turns included) |
 | `max_tokens` | number | `null` | Cap on output tokens per completion; unset uses the model's own limit |
 | `context_window` | number | `null` (catalogue) | Override the context window the catalogue gives for the model. Used for checkpoints |
@@ -62,13 +64,47 @@ Shell, HTTP and search are **addons**: install one for the agent with `POST /api
 | `reflection_enabled` | bool | `true` for a new agent | [Learn from each chat](#learning-from-chats) once it goes quiet. An agent from before this setting has it on if it dreamed |
 | `dream_enabled` | bool | `false` | Enable [dreams](#dreams) |
 | `dream_schedule` | cron string | `null` | When to dream, e.g. `"0 3 * * *"` (required for a dream to run) |
-| `dream_provider` / `dream_model` | enum / string | `null` (same as main) | Use a different (cheaper) model for dreaming |
+| `dream_provider` / `dream_model` | string | `null` | **Deprecated**, use `activities.learning`. Still accepted, and ignored when `activities.learning` is given; a response mirrors the learning model here |
 | `auto_context` | object | `chat_passages` 5, `silent_read_passages` 0, `threshold` 0.45 | Memory passages shown to the model automatically before each reply, with a size cap and a per-document limit. Group messages the agent only reads silently use none by default, because their cost scales with channel traffic. See [Memory](./memory.md) |
 | `chunking` | object | `target_size` 1200, `min_size` 400, `max_size` 2400 (bytes) | How memory documents are split into searchable passages |
 | `limits` | object | 8 KiB ceiling, 4 KiB soft limit | Size limits for one memory document. See [Memory](./memory.md#size-limits) |
 | `completion_retry` | object | 4 attempts, 1s base, 30s max delay, 300s per attempt | How a failed or rate-limited model call is retried |
 
 Duration strings use `duration_string` syntax: `30s`, `5m`, `2h`, `1d`.
+
+### Thinking effort
+
+`effort` is how hard a model thinks before it answers. More effort is slower and costs more, and helps most with hard, many-step work. Left empty, nothing is sent and the model uses its own default.
+
+Each model offers its own levels, listed in the model catalogue; the settings page shows only those, and says so when a model has none. When a model lacks the chosen level, the nearest lower one it has is used, else its lowest. If a provider refuses the setting, Vizier sends the request again without it, and leaves it out for that model until the next restart.
+
+In the WebUI, the ring in the message box changes the model and the effort for one conversation. That needs the same permission as choosing another model there (`agents:model_override`).
+
+### A model for each kind of work
+
+An agent does four kinds of work, and each can have a model and an effort of its own (**Config → Model**):
+
+| Key | Used for |
+|-----|----------|
+| `provider`, `model`, `effort` | Chat, on every channel |
+| `activities.learning` | [Reflections](#learning-from-chats) and [dreams](#dreams) |
+| `activities.scheduled` | Every scheduled task run, and replies inside it |
+| `activities.triggers` | Every run a [trigger](./triggers.md) starts, and replies inside it |
+
+```json
+"activities": {
+  "learning": { "provider": "openrouter", "model": "google/gemini-2.5-flash" },
+  "scheduled": { "effort": "low" }
+}
+```
+
+- What is left out follows chat. `provider` and `model` go together. An activity with a model of its own and no `effort` uses that model's default, not chat's effort.
+- A subagent uses what the run that hired it used.
+- The agent's `max_tokens` and `context_window` describe the chat model, so they apply only where that model runs.
+- If an activity's model can't be used, its run fails and says which model is missing. It never falls back to another one.
+- **Learning on a different model or effort costs more to read.** A reflection reads the chat it learns from. With chat's own model and effort most of that is already cached by the provider; with another, each chat is read again at full price. A much cheaper model can still come out ahead.
+
+On update, leaving `effort` or `activities` out keeps what is saved, and `null` clears a value inside an activity.
 
 ### Response shape
 
@@ -163,7 +199,7 @@ An agent learns in three steps.
 
 **In the chat.** When you correct it, state a lasting preference ("always", "never", "from now on") or ask it to remember something, it saves that before it answers.
 
-**After the chat.** With `reflection_enabled`, the agent looks back at a chat three minutes after its last turn there, and also when the chat is checkpointed. It reads only what is new since the last time, saves what it learned to its memory, fixes a skill or function it used if that was wrong, and writes a **learning journal** entry: what it learned, what it noticed and did not act on, and what it changed. When there is nothing to learn it writes no entry. Nothing is added to the chat, and a message you send meanwhile does not wait. This uses the agent's own model, or the dream model when one is set.
+**After the chat.** With `reflection_enabled`, the agent looks back at a chat three minutes after its last turn there, and also when the chat is checkpointed. It reads only what is new since the last time, saves what it learned to its memory, fixes a skill or function it used if that was wrong, and writes a **learning journal** entry: what it learned, what it noticed and did not act on, and what it changed. When there is nothing to learn it writes no entry. Nothing is added to the chat, and a message you send meanwhile does not wait. This uses the agent's [learning model](#a-model-for-each-kind-of-work), which is the chat model unless you choose another. An agent that had a dream model keeps it here, so its reflections use that model as well.
 
 A chat from while the setting was off is not read later. Messages the agent only reads silently in a group are not learned from unless it took part.
 
@@ -171,7 +207,7 @@ A chat from while the setting was off is not read later. Messages the agent only
 
 ## Dreams
 
-With `dream_enabled` and a valid `dream_schedule`, the agent (using `dream_provider`/`dream_model` if set) reviews the journal entries no dream has reviewed yet. It opens the memories they changed, merges what overlaps, settles contradictions, corrects what is out of date, and turns a workflow noticed several times into a function or a skill. With nothing new to review, no dream runs.
+With `dream_enabled` and a valid `dream_schedule`, the agent (on its [learning model](#a-model-for-each-kind-of-work)) reviews the journal entries no dream has reviewed yet. It opens the memories they changed, merges what overlaps, settles contradictions, corrects what is out of date, and turns a workflow noticed several times into a function or a skill. With nothing new to review, no dream runs.
 
 What a reflection or a dream may change is the same: memory, skills, functions and scheduled tasks. Neither can message anyone, ask a question, or use the shell, addons or MCP servers.
 
@@ -288,7 +324,9 @@ Each addon runs under its own category in code mode (`shell`, `http`, `brave_sea
   "reflection_enabled": true,
   "dream_enabled": true,
   "dream_schedule": "0 4 * * *",
-  "dream_provider": "openrouter",
-  "dream_model": "google/gemini-2.5-flash"
+  "effort": "medium",
+  "activities": {
+    "learning": { "provider": "openrouter", "model": "google/gemini-2.5-flash" }
+  }
 }
 ```

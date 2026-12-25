@@ -13,8 +13,7 @@ export function ModelPage({ draft, onDraft, errors }: Props) {
                 provider={f.provider}
                 model={f.model}
                 onChange={({ provider, model, info }) =>
-                    // The dream cycle follows the language model until it is given one of its own.
-                    onDraft({ ...draft, form: { ...f, provider, model, dreamProvider: provider, dreamModel: model, ...modelLimits(info) } })
+                    onDraft({ ...draft, form: { ...f, provider, model, ...modelLimits(info) } })
                 }
             />
             {(errors.provider || errors.model) && (

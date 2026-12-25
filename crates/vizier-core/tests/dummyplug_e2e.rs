@@ -145,8 +145,8 @@ fn agent_config(id: &str) -> AgentConfig {
         reflection_enabled: None,
         dream_enabled: false,
         dream_schedule: None,
-        dream_provider: None,
-        dream_model: None,
+        effort: None,
+        activities: Default::default(),
         avatar_url: None,
         profile: None,
         embedding: None,
@@ -5067,4 +5067,358 @@ async fn search_across_agents_respects_access() {
     assert!(own.groups[0].results.iter().all(|r| r.target.params.get("topic").map(String::as_str) == Some("mine")));
 
     runtime.shutdown().await.unwrap();
+}
+
+/// A model and a thinking effort for each of the agent's activities, read back from what the
+/// server was really sent.
+mod activity_models {
+    use super::*;
+    use vizier_core::{
+        llm::Effort,
+        schema::{Activities, ActivitySetting, ModelOverride, SideChat},
+        storage::agent::AgentStorage as _,
+        service::agents::{self as agents_service, ChatRequest, ModelOverrideRequest},
+    };
+
+    async fn update(runtime: &VizierRuntime, config: AgentConfig) {
+        let (resp, updated) = tokio::sync::oneshot::channel();
+        runtime
+            .transport()
+            .send_agent_command(AgentCommand::Update { agent_id: "plug".into(), config, resp })
+            .await
+            .unwrap();
+        match tokio::time::timeout(TURN_TIMEOUT, updated).await.unwrap().unwrap() {
+            AgentCommandResult::Ok(_) => {}
+            AgentCommandResult::Error(e) => panic!("update failed: {e}"),
+        }
+    }
+
+    fn setting(model: Option<&str>, effort: Option<Effort>) -> ActivitySetting {
+        ActivitySetting {
+            provider: model.map(|_| ProviderId::DUMMYPLUG),
+            model: model.map(String::from),
+            effort,
+        }
+    }
+
+    fn unattended(text: &str) -> VizierRequest {
+        VizierRequest {
+            timestamp: vizier_core::time::now(),
+            user: "e2e".into(),
+            content: VizierRequestContent::Unattended(text.into()),
+            ..Default::default()
+        }
+    }
+
+    fn task_run() -> VizierSession {
+        VizierSession("plug".into(), VizierChannelId::Task("daily".into(), vizier_core::time::now()), None)
+    }
+
+    fn trigger_run() -> VizierSession {
+        VizierSession("plug".into(), VizierChannelId::Trigger("ci".into(), vizier_core::time::now()), None)
+    }
+
+    /// The error a turn ends with.
+    async fn refusal(runtime: &VizierRuntime, session: &VizierSession, request: VizierRequest) -> String {
+        let (tx, rx) = runtime.transport().reply_channel().await.unwrap();
+        runtime.transport().send_request(session.clone(), request, Some(tx)).await.unwrap();
+        tokio::time::timeout(TURN_TIMEOUT, async {
+            while let Ok(response) = rx.recv_async().await {
+                match response.content {
+                    VizierResponseContent::Error { message, .. } => return message,
+                    VizierResponseContent::Message { content, .. } => panic!("answered: {content}"),
+                    _ => {}
+                }
+            }
+            panic!("the turn ended without an error");
+        })
+        .await
+        .expect("the turn ended in time")
+    }
+
+    /// What was saved, in order, with the reasoning beside its kind.
+    async fn trail(runtime: &VizierRuntime, session: &VizierSession) -> Vec<String> {
+        history_of(runtime, session)
+            .await
+            .iter()
+            .map(|h| match &h.content {
+                SessionHistoryContent::Request(_) => "Request".into(),
+                SessionHistoryContent::ToolCall { .. } => "ToolCall".into(),
+                SessionHistoryContent::ToolResult { .. } => "ToolResult".into(),
+                SessionHistoryContent::Response(_) => "Response".into(),
+                SessionHistoryContent::Reasoning { text, .. } => format!("Reasoning: {text}"),
+                _ => "other".into(),
+            })
+            .collect()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_chat_effort_is_sent_replaced_and_kept() {
+        let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+        let session = web_session("effort");
+        let ask = || chat(runtime.transport(), &session, "which-model");
+        assert_eq!(ask().await, "model=dummyplug effort=default");
+
+        let with = |model: &str, effort| AgentConfig {
+            model: model.into(),
+            effort: Some(effort),
+            ..agent_config("plug")
+        };
+        update(&runtime, with("dummyplug", Effort::High)).await;
+        assert_eq!(ask().await, "model=dummyplug effort=high");
+        update(&runtime, with("dummyplug", Effort::Max)).await;
+        assert_eq!(ask().await, "model=dummyplug effort=high", "the nearest level it has");
+
+        // A model with no levels is sent none, and the saved choice is there for the next one.
+        update(&runtime, with("x-plain", Effort::High)).await;
+        assert_eq!(ask().await, "model=x-plain effort=default");
+        let mut kept = runtime.deps().storage.get_agent("plug").await.unwrap().unwrap();
+        assert_eq!(kept.effort, Some(Effort::High));
+        kept.model = "dummyplug".into();
+        update(&runtime, kept).await;
+        assert_eq!(ask().await, "model=dummyplug effort=high");
+        runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn each_activity_uses_its_own_model_and_effort() {
+        let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+        let transport = runtime.transport();
+        update(&runtime, AgentConfig {
+            effort: Some(Effort::High),
+            activities: Activities {
+                learning: setting(Some("x-learn"), Some(Effort::Medium)),
+                scheduled: setting(Some("x-task"), None),
+                triggers: setting(None, Some(Effort::Low)),
+            },
+            ..agent_config("plug")
+        })
+        .await;
+
+        let chatting = web_session("chat");
+        assert_eq!(chat(transport, &chatting, "which-model").await, "model=dummyplug effort=high");
+
+        let run = task_run();
+        assert_eq!(send(transport, &run, unattended("which-model")).await, "model=x-task effort=default");
+        assert_eq!(chat(transport, &run, "which-model").await, "model=x-task effort=default", "a reply in the run");
+
+        assert_eq!(
+            send(transport, &trigger_run(), unattended("which-model")).await,
+            "model=dummyplug effort=low"
+        );
+        assert_eq!(dream(transport, &chatting, "which-model").await, "model=x-learn effort=medium");
+
+        // A subagent thinks as the turn that hired it does.
+        let hire = "r = spawn_subagents(tasks=[{'task': 'which-model'}])\nw = wait_subagents(ids=[r['subagents'][0]['id']])\nw";
+        let hired = send(transport, &task_run(), unattended(&run_python(hire, false, None))).await;
+        assert!(hired.contains("model=x-task effort=default"), "{hired}");
+        let hired = chat(transport, &chatting, &run_python(hire, false, None)).await;
+        assert!(hired.contains("model=dummyplug effort=high"), "{hired}");
+        runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_reflection_runs_on_the_learning_model() {
+        let Some(dummyplug) = Dummyplug::start() else { return };
+        dummyplug.ready().await;
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = reflecting_runtime(dir.path(), &dummyplug, Duration::from_secs(1), 1).await;
+        let mut config = memory_agent("plug");
+        config.reflection_enabled = Some(true);
+        config.activities.learning = setting(Some("x-learn"), None);
+        let (resp, created) = tokio::sync::oneshot::channel();
+        runtime
+            .transport()
+            .send_agent_command(AgentCommand::Create { agent_id: "plug".into(), config, resp })
+            .await
+            .unwrap();
+        assert!(matches!(created.await.unwrap(), AgentCommandResult::Ok(_)));
+
+        let session = web_session("learned");
+        let block = serde_json::json!({ "say": "Noticed:\n- It works." });
+        chat(runtime.transport(), &session, &on_reflection("hello", block)).await;
+        reflected(&runtime, &session).await;
+
+        let q = UsageQuery {
+            agent_id: "plug".into(),
+            start: vizier_core::time::epoch(),
+            end: vizier_core::time::now() + chrono::Duration::days(1),
+            activity: None,
+            kind: None,
+            conversation: None,
+        };
+        let used = runtime.deps().storage.usage_groups(&q, UsageGrouping::Activity).await.unwrap();
+        let models = |activity| -> Vec<&str> {
+            used.iter().filter(|g| g.activity == Some(activity) && g.kind == UsageKind::Text).map(|g| g.model.as_str()).collect()
+        };
+        assert_eq!(models(UsageActivity::Reflection), ["x-learn"], "{used:?}");
+        assert_eq!(models(UsageActivity::Chat), ["dummyplug"], "{used:?}");
+        runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_unavailable_activity_model_fails_only_that_activity() {
+        let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+        let mut config = agent_config("plug");
+        config.activities.scheduled = ActivitySetting {
+            provider: Some("not-connected".parse().unwrap()),
+            model: Some("gone".into()),
+            effort: None,
+        };
+        update(&runtime, config).await;
+        let why = refusal(&runtime, &task_run(), unattended("which-model")).await;
+        assert!(why.contains("gone") && why.to_lowercase().contains("scheduled"), "{why}");
+        let reply = chat(runtime.transport(), &web_session("fine"), "which-model").await;
+        assert_eq!(reply, "model=dummyplug effort=default");
+        runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_effort_override_covers_one_turn_and_needs_the_permission() {
+        let Some(dummyplug) = Dummyplug::start() else { return };
+        dummyplug.ready().await;
+        let (runtime, _dir) = owned_agents(&dummyplug, "ana", &["plug"]).await;
+        let with = |effort_override, model_override| VizierRequest {
+            timestamp: vizier_core::time::now(),
+            user: "e2e".into(),
+            content: VizierRequestContent::Chat("which-model".into()),
+            effort_override,
+            model_override,
+            ..Default::default()
+        };
+        let session = web_session("override");
+        let transport = runtime.transport();
+        assert_eq!(send(transport, &session, with(Some(Effort::Low), None)).await, "model=dummyplug effort=low");
+        assert_eq!(send(transport, &session, with(None, None)).await, "model=dummyplug effort=default");
+        // A model chosen for the conversation keeps the chat's effort, unless that is chosen too.
+        let config = AgentConfig { model: "x-own".into(), effort: Some(Effort::High), ..memory_agent("plug") };
+        update(&runtime, AgentConfig { owner_id: Some("ana".into()), ..config }).await;
+        let other = || Some(ModelOverride { provider: "dummyplug".into(), model: "dummyplug".into() });
+        assert_eq!(send(transport, &session, with(None, other())).await, "model=dummyplug effort=high");
+        assert_eq!(
+            send(transport, &session, with(Some(Effort::Medium), other())).await,
+            "model=dummyplug effort=medium"
+        );
+
+        // Through the service, someone who may chat but not choose the model is refused.
+        let storage = runtime.deps().storage.clone();
+        let role = storage.create_role("chatter", vec![], false).await.unwrap();
+        let sam = storage.create_user("sam", "", &role.role_id).await.unwrap();
+        let mut config = storage.get_agent("plug").await.unwrap().unwrap();
+        config.shared_to = vec![Share::new(sam.user_id.clone(), Preset::Chat)];
+        storage.update_agent("plug", &config).await.unwrap();
+        let services = Services::new(runtime.deps().clone());
+        let ask = |effort_override, model_override| ChatRequest {
+            channel_id: "vizier-webui".into(),
+            topic_id: "t".into(),
+            content: "which-model".into(),
+            attachments: None,
+            model_override,
+            effort_override,
+        };
+        let who = principal(&sam.user_id, &[]);
+        for body in [
+            ask(Some(Effort::Low), None),
+            ask(None, Some(ModelOverrideRequest { provider: "dummyplug".into(), model: "dummyplug".into() })),
+        ] {
+            let refused = agents_service::chat(&services, &who, "plug", body).await;
+            assert!(matches!(refused, Err(ServiceError::Forbidden(_))), "refused without the permission: {refused:?}");
+        }
+        runtime.shutdown().await.unwrap();
+    }
+
+    /// An agent stored by an earlier version, with a model for its dreams only.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_old_dream_model_becomes_the_learning_model() {
+        let Some((_dummyplug, runtime, dir)) = detached_harness().await else { return };
+        runtime.shutdown().await.unwrap();
+        let db = rusqlite::Connection::open(dir.path().join(".runtime/vizier.db")).unwrap();
+        let changed = db
+            .execute(
+                "UPDATE agent_config SET settings = json_set(json_remove(settings, '$.activities'), \
+                 '$.dream_provider', 'dummyplug', '$.dream_model', 'x-dream')",
+                [],
+            )
+            .unwrap();
+        assert_eq!(changed, 1);
+        drop(db);
+
+        let runtime = VizierRuntime::start(RuntimeOptions {
+            config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        let stored = runtime.deps().storage.get_agent("plug").await.unwrap().unwrap();
+        assert_eq!(stored.activities.learning, setting(Some("x-dream"), None));
+        let source = web_session("old");
+        chat(runtime.transport(), &source, "hello").await;
+        assert_eq!(dream(runtime.transport(), &source, "which-model").await, "model=x-dream effort=default");
+
+        // An older client sends the whole agent back as it read it.
+        let services = Services::new(runtime.deps().clone());
+        let root = manager();
+        let read = agents_service::detail(&services, &root, "plug").await.unwrap();
+        let mut body = serde_json::to_value(&read).unwrap();
+        assert_eq!(body["dream_model"], "x-dream", "still there under the old name");
+        body["name"] = "Renamed".into();
+        let body = serde_json::from_value(body).expect("a read is a valid update");
+        agents_service::update(&services, &root, "plug", body).await.unwrap();
+        let after = runtime.deps().storage.get_agent("plug").await.unwrap().unwrap();
+        assert_eq!(after.name, "Renamed");
+        assert_eq!(after.activities, stored.activities);
+        runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn reasoning_is_saved_with_its_step_and_read_back_by_the_same_model_only() {
+        let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+        let transport = runtime.transport();
+        let session = web_session("reasoning");
+        assert_eq!(chat(transport, &session, "reason first thought").await, "ok");
+        assert_eq!(trail(&runtime, &session).await, ["Request", "Reasoning: first thought", "Response"]);
+
+        let call = serde_json::json!({ "tool": "think", "arguments": { "thought": "noted" } });
+        chat(transport, &session, &format!("reason second thought\n{call}")).await;
+        let saved = trail(&runtime, &session).await;
+        assert_eq!(saved[3..6], ["Request", "Reasoning: second thought", "ToolCall"], "{saved:?}");
+
+        let ask = |model: Option<&str>| VizierRequest {
+            timestamp: vizier_core::time::now(),
+            user: "e2e".into(),
+            content: VizierRequestContent::Chat("what-reasoning".into()),
+            model_override: model.map(|m| ModelOverride { provider: "dummyplug".into(), model: m.into() }),
+            ..Default::default()
+        };
+        assert_eq!(send(transport, &session, ask(None)).await, "first thought\nsecond thought");
+        update(&runtime, AgentConfig { model: "x-other".into(), ..agent_config("plug") }).await;
+        assert_eq!(send(transport, &session, ask(None)).await, "(none)", "another model's reasoning");
+        assert_eq!(send(transport, &session, ask(Some("dummyplug"))).await, "first thought\nsecond thought");
+
+        // A side chat leaves nothing behind, its reasoning included.
+        let before = history_of(&runtime, &session).await.len();
+        let aside = VizierRequest {
+            content: VizierRequestContent::Btw(SideChat { question: "reason aside".into(), turns: vec![] }),
+            ..ask(None)
+        };
+        send(transport, &session, aside).await;
+        assert_eq!(history_of(&runtime, &session).await.len(), before);
+        runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn saved_reasoning_is_not_searched() {
+        let Some(dummyplug) = Dummyplug::start() else { return };
+        dummyplug.ready().await;
+        let (runtime, _dir) = owned_agents(&dummyplug, "ana", &["plug"]).await;
+        // The words are in the request too, so the only hit there may be is that message.
+        let session = own_chat("plug", "ana", "hidden");
+        chat_as(runtime.transport(), &session, "reason marmalade", Some("ana")).await;
+        assert!(trail(&runtime, &session).await.contains(&"Reasoning: marmalade".to_string()));
+        let services = Services::new(runtime.deps().clone());
+        let found = find(&services, &principal("ana", &[]), "marmalade", Some("plug")).await.unwrap();
+        let messages: usize = totals(&found).iter().filter(|(k, _)| *k == SearchKind::Messages).map(|(_, n)| n).sum();
+        assert_eq!(messages, 1, "{:?}", totals(&found));
+        runtime.shutdown().await.unwrap();
+    }
 }

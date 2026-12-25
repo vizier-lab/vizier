@@ -856,3 +856,22 @@ test('orderTurnsBySent is stable for equal times', () => {
   const at = '2026-11-21T10:00:01Z'
   assert.deepEqual(orderTurnsBySent([sentTurn('x', at), sentTurn('y', at)]).map((t) => t.key), ['x', 'y'])
 })
+
+const reasoning = (text: string) => entry({ Reasoning: { text, provider: 'anthropic', model: 'claude-opus-5-6' } })
+
+test('saved reasoning is a thought before the step it led to', () => {
+  const [turn] = groupHistory([request('hi'), reasoning('first'), tool('fetch', { url: 'x' }), reasoning('second'), response('done')])
+  assert.deepEqual(kinds(turnEvents(turn)), ['thought', 'tool', 'thought'])
+})
+
+test('a reply without tools gets a trail for its reasoning, and one stopped after it keeps it', () => {
+  const [answered] = groupHistory([request('hi'), reasoning('only this'), response('done')])
+  assert.deepEqual(turnEvents(answered).map((e) => e.kind === 'thought' && e.text), ['only this'])
+  const [stopped] = groupHistory([request('hi'), reasoning('half way')])
+  assert.deepEqual(kinds(turnEvents(stopped)), ['thought'])
+})
+
+test('blank reasoning makes no trail', () => {
+  const [turn] = groupHistory([request('hi'), reasoning('  '), response('done')])
+  assert.deepEqual(turnEvents(turn), [])
+})

@@ -10,6 +10,7 @@ import {
     holdImport,
     importSectionOf,
     leftOutItems,
+    modelNotes,
     requirementProblems,
     startingDecisions,
     unreadableReason,
@@ -124,6 +125,22 @@ describe('importDraft', () => {
         expect(requirementProblems(needy, draft, decisions)).toEqual({})
         expect(importSectionOf(needy, 'requirements.brave.api_key')).toBe('import-addon')
         expect(importSectionOf(needy, 'requirements.OPENWEATHER_KEY')).toBe('import-secrets')
+    })
+
+    it('notes each model whose provider isn’t connected, until another is chosen', () => {
+        const odd: ImportPlan = {
+            ...plan,
+            agent: { ...plan.agent, activities: { learning: { provider: 'acme', model: 'small' } } },
+            notes: [
+                { kind: 'newer_vizier', version: '9.0.0', unknown_keys: [] },
+                { kind: 'activity_not_connected', activity: 'learning', provider: 'acme', model: 'small' },
+            ],
+        }
+        const { form } = draftOf(odd)
+        expect(modelNotes(odd, form)).toEqual(['Learning uses small, but acme isn’t connected here. Until it is, that work fails.'])
+        form.activities.learning = { ...form.activities.learning, provider: 'dummyplug', model: 'dummyplug' }
+        expect(modelNotes(odd, form)).toEqual([])
+        expect(modelNotes(plan, draftOf(plan).form)).toEqual([])
     })
 
     it('says what is left out and why', () => {

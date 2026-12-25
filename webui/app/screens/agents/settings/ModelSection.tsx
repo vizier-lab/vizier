@@ -2,25 +2,29 @@ import { Select, SettingsFold, TextField } from '@vizier/design'
 import { useRef, useState } from 'react'
 import type { ModelSummary } from '../../../api/endpoints/catalogue'
 import { modelLimits, refilledLimits, type AgentForm } from '../../../lib/agentForm'
+import { useModelInfo } from '../../../lib/catalogue'
 import { ModelSelect } from '../ModelSelect'
+import { EffortSelect } from './EffortSelect'
+import { OtherActivities } from './OtherActivities'
 
 type Props = {
     form: AgentForm
     errors: Record<string, string>
     set: (patch: Partial<AgentForm>) => void
-    limitsOpen: boolean
-    onLimitsOpen: (open: boolean) => void
+    /** Which folds are open. */
+    open: Record<string, boolean>
+    onOpen: (key: string, open: boolean) => void
 }
 
 const OWN = 'own'
 const OTHER = 'other'
 
-/** The language model, and folded under it its limits and who reads pictures. */
-export function ModelSection({ form, errors, set, limitsOpen, onLimitsOpen }: Props) {
+/** The chat model and how hard it thinks, then folded under it its limits, who reads pictures and what other work uses. */
+export function ModelSection({ form, errors, set, open, onOpen }: Props) {
     // The limits the catalogue gave for the last chosen model. A model change refills them, but a
     // number someone typed is theirs and stays: only an empty field or one we filled is replaced.
     const limitsFilled = useRef({ contextWindow: '', maxTokens: '' })
-    // The language model the dream cycle and the picture reader are following.
+    // The language model the picture reader is following.
     const followed = useRef({ provider: form.provider, model: form.model })
     const pickModel = (choice: { provider: string; model: string; info?: ModelSummary }) => {
         const patch: Partial<AgentForm> = {
@@ -29,14 +33,10 @@ export function ModelSection({ form, errors, set, limitsOpen, onLimitsOpen }: Pr
             ...refilledLimits(form, limitsFilled.current, choice.info),
         }
         limitsFilled.current = modelLimits(choice.info)
-        // The dream cycle and, when it can read pictures, the picture reader follow the language
-        // model until someone gives them one of their own: only blanks and last time's choice move.
+        // The picture reader follows the language model, when that can read pictures, until someone
+        // gives it one of its own: only blanks and last time's choice move.
         const follows = (provider: string, model: string) =>
             (!provider || provider === followed.current.provider) && (!model || model === followed.current.model)
-        if (follows(form.dreamProvider, form.dreamModel)) {
-            patch.dreamProvider = choice.provider
-            patch.dreamModel = choice.model
-        }
         if (choice.info?.caps.image_input === true && follows(form.visionProvider, form.visionModel)) {
             patch.visionProvider = choice.provider
             patch.visionModel = choice.model
@@ -45,6 +45,7 @@ export function ModelSection({ form, errors, set, limitsOpen, onLimitsOpen }: Pr
         set(patch)
     }
 
+    const info = useModelInfo(form.provider, form.model)
     const [readerOther, setReaderOther] = useState(form.readImage && form.visionOwn)
     const reader = readerOther ? OTHER : OWN
     const summary = [
@@ -58,7 +59,10 @@ export function ModelSection({ form, errors, set, limitsOpen, onLimitsOpen }: Pr
         <>
             <ModelSelect compact provider={form.provider} model={form.model} onChange={pickModel} />
             {(errors.provider || errors.model) && <p className="type-small text-failed-text">{errors.provider ?? errors.model}</p>}
-            <SettingsFold label="Limits and pictures" summary={summary} open={limitsOpen} onOpenChange={onLimitsOpen}>
+            <div className="grid grid-cols-1 gap-14 sm:grid-cols-2">
+                <EffortSelect value={form.effort} model={form.model ? info : null} unset="Model default" helper="Higher thinks longer and uses more tokens." onChange={(effort) => set({ effort })} />
+            </div>
+            <SettingsFold label="Limits and pictures" summary={summary} open={!!open.limits} onOpenChange={(o) => onOpen('limits', o)}>
                 <div className="grid grid-cols-1 gap-14 sm:grid-cols-2">
                     <TextField
                         label="Context window"
@@ -116,6 +120,7 @@ export function ModelSection({ form, errors, set, limitsOpen, onLimitsOpen }: Pr
                 )}
                 {errors.vision && <p className="type-small text-failed-text">{errors.vision}</p>}
             </SettingsFold>
+            <OtherActivities form={form} errors={errors} set={set} open={open} onOpen={onOpen} />
         </>
     )
 }

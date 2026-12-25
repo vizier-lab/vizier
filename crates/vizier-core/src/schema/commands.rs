@@ -50,6 +50,9 @@ pub struct AgentModelInfo {
     pub context_window: Option<u64>,
     pub max_output: Option<u64>,
     pub context_source: crate::llm::ContextSource,
+    /// The thinking effort chosen for chats. Absent when the model is left at its own default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<crate::llm::Effort>,
 }
 
 /// One of an agent's platform readers, as its health reports it.

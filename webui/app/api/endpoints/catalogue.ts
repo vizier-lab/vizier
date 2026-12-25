@@ -1,3 +1,4 @@
+import type { Effort } from '../../lib/effort'
 import { api } from '../client'
 
 export type ProviderGuide = {
@@ -35,7 +36,7 @@ export type ModelSummary = {
     release_date?: string | null
     knowledge?: string | null
     limit: { context?: number | null; input?: number | null; output?: number | null }
-    caps: { tool_call?: boolean | null; reasoning?: boolean | null; image_input?: boolean | null; attachment?: boolean | null }
+    caps: { tool_call?: boolean | null; reasoning?: boolean | null; image_input?: boolean | null; attachment?: boolean | null; effort?: Effort[] }
     cost?: { input: number; output: number; cache_read?: number | null; cache_write?: number | null } | null
     status: 'active' | 'beta' | 'alpha' | 'deprecated'
     origin?: string

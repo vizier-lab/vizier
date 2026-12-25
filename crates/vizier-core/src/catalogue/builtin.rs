@@ -2,9 +2,10 @@
 //! They have the same shape the pickers and resolve read for catalogue providers.
 
 use super::aggregate::Billing;
-use super::data::ProviderKind;
+use super::data::{Capabilities, ProviderKind};
 use crate::config::provider::ProviderId;
 use crate::llm::dialect::DialectKind;
+use crate::llm::effort::{Effort, ReasoningOption};
 
 /// A credential field a provider's connect form asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -173,6 +174,35 @@ pub fn sso_bedrock() -> BuiltinProvider {
 /// (plan.md, risk "second ProviderId").
 pub fn model_source(id: &ProviderId) -> Option<ProviderId> {
     builtin(id).and_then(|b| b.model_source.clone())
+}
+
+/// What is known about a built-in's model, for providers the catalogue doesn't list.
+pub fn caps(catalogue: &super::Catalogue, id: &ProviderId, model: &str) -> Capabilities {
+    if *id == ProviderId::CHATGPT {
+        // The subscription serves OpenAI's models under their own ids. Only what it says about
+        // thinking is borrowed: this backend's other limits are its own.
+        let openai = catalogue.provider(&ProviderId::OPENAI);
+        return openai
+            .and_then(|p| p.models.get(model).map(|m| m.caps.clone()))
+            .map(|caps| Capabilities {
+                reasoning: caps.reasoning,
+                reasoning_options: caps.reasoning_options,
+                ..Default::default()
+            })
+            .unwrap_or_default();
+    }
+    if *id == ProviderId::DUMMYPLUG {
+        let levels = ReasoningOption::Effort {
+            values: vec![Effort::Low, Effort::Medium, Effort::High],
+        };
+        return Capabilities {
+            // A model that offers nothing, so tests can cover that too.
+            reasoning_options: if model.ends_with("-plain") { vec![] } else { vec![levels] },
+            interleaved: Some("reasoning_content".into()),
+            ..Default::default()
+        };
+    }
+    Capabilities::default()
 }
 
 #[cfg(test)]

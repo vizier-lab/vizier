@@ -176,6 +176,19 @@ remember how we release
 ```
 ````
 
+## 11. The model, its effort and its reasoning
+
+Added by `specs/092-activity-models`. All are exact messages, case-insensitive.
+
+| Message | Reply |
+|---|---|
+| `which-model` | `model=<model> effort=<level or default>`, read from the request's `model` and `reasoning_effort`, so a test sees what was really sent |
+| `reason <text>` | `ok`, with `reasoning_content: <text>` |
+| `reason <text>`, then a tool request (§3) on the lines below | that tool call, with `reasoning_content: <text>` |
+| `what-reasoning` | the `reasoning_content` of every earlier assistant message in the request, one per line, or `(none)` |
+
+Vizier offers `low`, `medium` and `high` for this provider, and nothing for a model id ending in `-plain`. It sends `reasoning_content` back to the model that wrote it.
+
 ## Provider API
 
 | Endpoint | Behavior for `dummyplug` |

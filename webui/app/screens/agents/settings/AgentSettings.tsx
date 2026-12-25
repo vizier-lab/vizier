@@ -53,6 +53,7 @@ const ADVANCED_FIELDS = ['promptTimeout', 'toolsTimeout', 'checkpointPercent', '
 /** The folded part a field's problem is in, to open it: a fold, or an ability's settings. */
 export function foldOf(field: string): string | undefined {
     if (field === 'contextWindow' || field === 'maxTokens' || field === 'vision') return 'limits'
+    if (field.startsWith('activity:')) return field
     if (field === 'ttsSpeed') return 'voice'
     if (field === 'dreamSchedule') return 'dream'
     if (field === 'imageGen') return 'draw'
@@ -154,8 +155,8 @@ export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = tr
             </SettingsSection>
 
             <SettingsSection id={SECTIONS.model} title="Model">
-                <ModelSection form={f} errors={errors} set={set} limitsOpen={!!open.limits} onLimitsOpen={(o) => toggle('limits', o)} />
-                {modelNote && <p className="type-small text-faint">{modelNote}</p>}
+                <ModelSection form={f} errors={errors} set={set} open={open} onOpen={toggle} />
+                {modelNote && <div className="type-small text-faint empty:hidden">{modelNote}</div>}
             </SettingsSection>
 
             <SettingsSection id={SECTIONS.abilities} title="What it can do" description="It always remembers, can keep a schedule and learns skills.">

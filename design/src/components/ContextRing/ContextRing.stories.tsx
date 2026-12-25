@@ -38,11 +38,12 @@ export const Hover: Story = {
   ),
 };
 
-/** As the button that opens the model picker: known, not known yet, and with a model that is gone. */
+/** As the button that opens the model picker: known, with a thinking effort, not known yet, and with a model that is gone. */
 export const AsButton: Story = {
   render: () => (
     <div className="flex items-center gap-16">
       <ContextButton model="deepseek/deepseek-v4.1-flash" context={{ used: 71000, window: 200000 }} />
+      <ContextButton model="anthropic/claude-opus-5-6" context={{ used: 241000, window: 1000000 }} level="High" />
       <ContextButton model="claude-sonnet-5-6" />
       <ContextButton model="stale/model" unavailable />
     </div>

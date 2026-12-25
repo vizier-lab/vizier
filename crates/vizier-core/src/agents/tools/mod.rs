@@ -415,6 +415,9 @@ pub struct ToolContext {
     /// The agent's custom tools for this turn: the service while
     /// they are offered, the category snapshot, the call chain and the script router.
     pub custom: crate::custom_tools::CustomTurn,
+    /// What this turn runs on, which the temporary workers it hires run on too. `None` where no
+    /// turn is behind the context, such as a monitor's check.
+    pub run_choice: Option<crate::schema::RunChoice>,
 }
 
 /// A chat platform's direct message, as its channel reader stamped it.
@@ -1865,6 +1868,7 @@ pub(crate) mod tests_support {
             questions: crate::questions::QuestionsHandle::new(Default::default()),
             interactive: false,
             asker: Default::default(),
+            run_choice: None,
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             detached: false,
@@ -1960,11 +1964,11 @@ async fn build_read_image_vision(
         _ => return None,
     };
 
-    match crate::agents::agent::model::VizierModel::new_with_override(
+    match crate::agents::agent::model::VizierModel::for_choice(
         agent_id,
         deps,
         agent_config,
-        Some((provider.clone(), model.clone())),
+        crate::schema::RunChoice { provider: provider.clone(), model: model.clone(), effort: None },
     )
     .await
     {
@@ -2878,6 +2882,7 @@ mod tests {
             questions: crate::questions::QuestionsHandle::new(Default::default()),
             interactive: false,
             asker: Default::default(),
+            run_choice: None,
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             detached: false,

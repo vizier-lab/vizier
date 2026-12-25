@@ -6,7 +6,8 @@ use std::io::{Read, Write};
 use super::data::{CatalogueData, SnapshotOrigin, parse};
 use crate::storage::{VizierStorage, catalogue::CatalogueCacheStorage};
 
-pub const SCHEMA: i64 = 1;
+/// Bumped when a kept field is added, so a cache written without it is not preferred to the seed.
+pub const SCHEMA: i64 = 2;
 
 pub fn gzip(bytes: &[u8]) -> Vec<u8> {
     let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());

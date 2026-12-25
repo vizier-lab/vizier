@@ -5,7 +5,7 @@ import type { ExportPart } from '../api/endpoints/agentFile'
 import { importFromFile } from '../lib/createAgent'
 import { bytes } from '../lib/format'
 import { integrationKinds, type Kind } from '../api/endpoints/integrations'
-import { choicesOf, draftOf, dropImport, heldImport, heldParts, importSectionOf, leftOutItems, requirementProblems, startingDecisions, type ImportDecisions } from '../lib/importDraft'
+import { choicesOf, draftOf, dropImport, heldImport, heldParts, importSectionOf, leftOutItems, requirementProblems, startingDecisions, type ImportDecisions, modelNotes } from '../lib/importDraft'
 import { ImportSections } from '../screens/agents/ImportSections'
 import { maySelfManage, usePermissions } from '../lib/access'
 import { draftProblems, hasAnswers, newDraft, withoutTurnedOff, type AgentDraft } from '../lib/agentDraft'
@@ -160,11 +160,7 @@ export default function AgentNew() {
                 kinds={kinds}
                 permissions={permissions}
                 reveal={reveal}
-                modelNote={
-                    plan?.model.state === 'provider_not_connected' && draft.form.provider === plan.agent.provider
-                        ? `From the file. ${plan.agent.provider} isn’t connected here.`
-                        : undefined
-                }
+                modelNote={plan && modelNotes(plan, draft.form).map((note) => <span key={note} className="block">{note}</span>)}
                 importing={
                     plan && decisions ? (
                         <ImportSections

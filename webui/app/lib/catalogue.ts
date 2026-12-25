@@ -75,3 +75,25 @@ export const logoOf = (p?: { logo?: string | null; logo_full_color?: boolean }) 
     src: assetSrc(p?.logo),
     fullColor: p?.logo_full_color,
 })
+
+/** What the catalogue says about one model: null when it isn't listed, undefined while it loads. */
+export function useModelInfo(provider?: string, model?: string): ModelSummary | null | undefined {
+    const [info, setInfo] = useState<{ key: string; model: ModelSummary | null }>()
+    const key = `${provider}/${model}`
+    useEffect(() => {
+        if (!provider || !model) return
+        let live = true
+        const find = async () => {
+            const listed = (await loadModels(provider)).find((m) => m.id === model)
+            // The plain list leaves out deprecated models, which an agent may still run on.
+            return listed ?? (await loadModels(provider, true)).find((m) => m.id === model) ?? null
+        }
+        find()
+            .catch(() => null)
+            .then((found) => live && setInfo({ key, model: found }))
+        return () => {
+            live = false
+        }
+    }, [provider, model, key])
+    return info?.key === key ? info.model : undefined
+}

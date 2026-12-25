@@ -34,8 +34,8 @@ import { OpenWork } from './openWork'
 import { useLiveVoice } from './useLiveVoice'
 import { LiveCallRow } from './LiveCallRow'
 import { ModelOverridePicker } from './ModelOverridePicker'
-import { readModelOverride, writeModelOverride } from '../../lib/modelOverride'
-import type { ModelOverride, SessionFileRecord } from '../../api/frames'
+import { readChatChoice, writeChatChoice, type ChatChoice } from '../../lib/modelOverride'
+import type { SessionFileRecord } from '../../api/frames'
 import { useAction } from '../../stores/actions'
 import { useAgents } from '../../stores/agents'
 import { assetSrc } from '../../lib/fileUrls'
@@ -149,14 +149,14 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         channelId: channel,
         topicId,
     } : null, [userId, agentId, channel, topicId])
-    const [modelOverride, setModelOverride] = useState<ModelOverride | null>(null)
+    const [chatChoice, setChatChoice] = useState<ChatChoice | null>(null)
     const [modelChoiceAvailable, setModelChoiceAvailable] = useState(true)
     useEffect(() => {
-        setModelOverride(preferenceKey ? readModelOverride(preferenceKey) : null)
+        setChatChoice(preferenceKey ? readChatChoice(preferenceKey) : null)
     }, [preferenceKey])
-    const changeModelOverride = useCallback((choice: ModelOverride | null) => {
-        setModelOverride(choice)
-        if (preferenceKey) writeModelOverride(preferenceKey, choice)
+    const changeChatChoice = useCallback((choice: ChatChoice | null) => {
+        setChatChoice(choice)
+        if (preferenceKey) writeChatChoice(preferenceKey, choice)
     }, [preferenceKey])
     // Stable, so the panel's Escape listener is not re-bound on every render.
     const closeSideChat = useCallback(() => setSideChat((s) => (s.open ? { ...s, open: false } : s)), [])
@@ -220,7 +220,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     // A new chat has no usage yet: start the ring at zero on the agent's own model, whose window is
     // known. A chosen model's window comes only with its first reply.
     const defaultWindow = health?.model?.context_window
-    const usage = state.context ?? (!modelOverride && defaultWindow ? { used: 0, window: defaultWindow } : null)
+    const usage = state.context ?? (!chatChoice?.model && defaultWindow ? { used: 0, window: defaultWindow } : null)
 
     const meta = useTurns((s) => s.meta[key])
     const { jump, onJumped } = useJump()
@@ -571,8 +571,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 <ModelOverridePicker
                                     context={usage ?? undefined}
                                     defaultModel={health?.model ?? null}
-                                    value={modelOverride}
-                                    onChange={changeModelOverride}
+                                    value={chatChoice}
+                                    onChange={changeChatChoice}
                                     onAvailabilityChange={setModelChoiceAvailable}
                                 />
                             ) : undefined
@@ -605,8 +605,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 ? `${agentName} can't answer until it restarts`
                                 : connection === 'offline'
                                   ? "You're offline"
-                                  : canOverrideModel && modelOverride && !modelChoiceAvailable
-                                    ? 'The selected model is unavailable. Choose another model or Agent default.'
+                                  : canOverrideModel && chatChoice?.model && !modelChoiceAvailable
+                                    ? 'The selected model is unavailable. Choose another model.'
                                     : undefined
                         }
                         onSend={(text, attachments, spoken, queue) =>
@@ -616,7 +616,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 text,
                                 attachments,
                                 spoken,
-                                canOverrideModel && channel && userId ? modelOverride : null,
+                                canOverrideModel && channel && userId ? chatChoice : null,
                                 queue
                             )
                         }
@@ -625,7 +625,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 agentId,
                                 topicId ?? '',
                                 attachment,
-                                canOverrideModel && channel && userId ? modelOverride : null
+                                canOverrideModel && channel && userId ? chatChoice : null
                             )
                         }
                         onCommand={(c) => command(agentId, topicId ?? '', c)}

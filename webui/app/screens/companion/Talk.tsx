@@ -16,7 +16,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { getAgent, type Agent } from '../../api/endpoints/agents'
 import type { CompanionAbilities, CompanionStatus, DesktopCompanion } from '../../api/transport'
-import type { ModelOverride, Turn, VizierAttachment } from '../../api/frames'
+import type { Turn, VizierAttachment } from '../../api/frames'
 import { registerTopicClientTools } from '../../lib/clientTools'
 import { computerCan, islandTools, type RequestState } from '../../lib/clientTools/computer'
 import { callWords, closeMeans, comesBack, openRequest, sharedAnswer, shortModel, turnWords } from '../../lib/companion'
@@ -24,7 +24,7 @@ import { conversationTitle, UNTITLED } from '../../lib/conversations'
 import { rewriteEntityLinks } from '../../lib/entityLinks'
 import { canSendNow, emptyTopic } from '../../lib/frames'
 import { replyAttachments, replyError, replySpoken } from '../../lib/messages'
-import { readModelOverride, writeModelOverride } from '../../lib/modelOverride'
+import { readChatChoice, writeChatChoice, type ChatChoice } from '../../lib/modelOverride'
 import { useAgentAllows } from '../../lib/access'
 import { CHANNEL, topicDetail } from '../../api/endpoints/chat'
 import { setTopicNotes } from '../../lib/topicNotes'
@@ -36,7 +36,7 @@ import { useToasts } from '../../stores/toasts'
 import { useTurns } from '../../stores/turns'
 import { Composer } from '../chat/Composer'
 import { LiveCallRow } from '../chat/LiveCallRow'
-import { useModelChoices } from '../chat/modelChoices'
+import { levelInForce, useModelChoices } from '../chat/modelChoices'
 import { renderQuestions } from '../chat/Questions'
 import { Trail } from '../chat/Trail'
 import { ReplyMedia } from '../chat/ReplyMedia'
@@ -161,10 +161,10 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     const mayChoose = useAgentAllows(agentId, 'override_model') && !!userId
     // The same choice as under the chat's message box, so it is there in both.
     const preference = useMemo(() => (userId ? { userId, agentId, channelId: CHANNEL, topicId } : null), [userId, agentId, topicId])
-    const [choice, setChoice] = useState<ModelOverride | null>(() => preference && readModelOverride(preference))
+    const [choice, setChoice] = useState<ChatChoice | null>(() => preference && readChatChoice(preference))
     const models = useModelChoices(choice, health?.model)
     const override = mayChoose ? choice : null
-    const model = override?.model ?? health?.model?.model
+    const model = override?.model?.model ?? health?.model?.model
 
     const stop = useCallback(async () => {
         // First what happens on the person's computer, then the agent's turn.
@@ -361,8 +361,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                     agentName={name}
                     onChange={(next) => {
                         setChoice(next)
-                        if (preference) writeModelOverride(preference, next)
-                        setOpened(null)
+                        if (preference) writeChatChoice(preference, next)
                     }}
                 />
             ) : (
@@ -439,7 +438,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                         )
                     }
                     context={usage ? { used: usage.used, window: usage.window, detail: health?.model?.model } : undefined}
-                    disabledReason={health?.state === 'failed' ? `${name} can't answer until it restarts` : connection === 'offline' ? "You're offline" : override && !models.available ? 'This model is unavailable. Choose another one.' : undefined}
+                    disabledReason={health?.state === 'failed' ? `${name} can't answer until it restarts` : connection === 'offline' ? "You're offline" : override?.model && !models.available ? 'This model is unavailable. Choose another one.' : undefined}
                     beforeTools={
                         <SharedTool
                             name={!first ? 'Share a window' : first.kind === 'screen' ? 'Entire screen' : first.title || first.app}
@@ -449,7 +448,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                         />
                     }
                     beforeSend={
-                        mayChoose && model && <IslandModel name={shortModel(model)} unavailable={!!override && !models.available} disabled={busy} onClick={() => setOpened('models')} />
+                        mayChoose && model && <IslandModel name={shortModel(model)} level={levelInForce(models)} unavailable={!models.available} disabled={busy} onClick={() => setOpened('models')} />
                     }
                     onSend={(text, attachments, spoken, queue) => void say(text, attachments, spoken, queue)}
                     onSendAudio={(attachment) => void prepare().then((ok) => ok && sendAudio(agentId, topicId, attachment, override))}

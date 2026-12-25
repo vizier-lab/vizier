@@ -263,6 +263,7 @@ fn env() -> Env {
         questions: crate::questions::QuestionsHandle::new(Default::default()),
         interactive: false,
         asker: Default::default(),
+        run_choice: None,
         dream_sources: vec![],
         secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
         detached: false,

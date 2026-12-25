@@ -1,5 +1,4 @@
 import { AbilityRow, Select, TextField } from '@vizier/design'
-import { useState } from 'react'
 import {
     IMAGE_GEN_DEFAULT_MODELS,
     IMAGE_GEN_PROVIDERS,
@@ -11,7 +10,6 @@ import {
     TTS_DEFAULT_VOICES,
     TTS_PROVIDERS,
     WHISPER_MODELS,
-    ownDreamModel,
     type AgentForm,
 } from '../../../lib/agentForm'
 import { useCatalogueProviders } from '../../../lib/catalogue'
@@ -22,7 +20,6 @@ import { useCapability } from '../../../stores/capabilities'
 import { MediaModelSelect } from '../MediaModelSelect'
 import { MediaProviderSelect } from '../MediaProviderSelect'
 import { MediaVoiceSelect } from '../MediaVoiceSelect'
-import { ModelSelect } from '../ModelSelect'
 import { useMediaModels } from '../useMediaModels'
 
 type Props = {
@@ -61,7 +58,6 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
     const shown = (value: string) => (localSpeech || !LOCAL_SPEECH.includes(value) ? value : '')
     const stt = shown(form.sttProvider)
     const tts = shown(form.ttsProvider)
-    const [dreamOther, setDreamOther] = useState(() => ownDreamModel(form))
     const times = readDreamSchedule(form.dreamSchedule)
     const setTimes = (patch: Partial<typeof times>) => set({ dreamSchedule: writeDreamSchedule({ ...times, ...patch }) })
 
@@ -161,7 +157,7 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
                 onChange={(dreamEnabled) => set({ dreamEnabled })}
                 note={
                     form.reflectionEnabled ? (
-                        'It reviews what it learned, merges what overlaps and corrects what is out of date. It uses tokens.'
+                        'It reviews what it learned, merges what overlaps and corrects what is out of date. It uses tokens. Its model is set under Model, Learning.'
                     ) : (
                         <span className="text-retrying">{DREAM_WITHOUT_LEARNING}</span>
                     )
@@ -194,30 +190,7 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
                         ) : (
                             <TextField label="At" type="time" value={times.at} onChange={(e) => setTimes({ at: e.target.value })} />
                         )}
-                        <Select
-                            label="With"
-                            options={[
-                                { value: 'same', label: 'The same model' },
-                                { value: 'other', label: 'Another model' },
-                            ]}
-                            value={dreamOther ? 'other' : 'same'}
-                            onChange={(v) => {
-                                setDreamOther(v === 'other')
-                                // The same model is saved as none, so it keeps following the language model.
-                                if (v === 'same') set({ dreamProvider: form.provider, dreamModel: form.model })
-                            }}
-                        />
                     </div>
-                    {dreamOther && (
-                        <ModelSelect
-                            compact
-                            providerLabel="Dreams with"
-                            modelLabel="Its model"
-                            provider={form.dreamProvider || form.provider}
-                            model={form.dreamModel || form.model}
-                            onChange={(c) => set({ dreamProvider: c.provider, dreamModel: c.model })}
-                        />
-                    )}
                 </div>
             </AbilityRow>
         </>

@@ -92,6 +92,9 @@ impl Dialect for Anthropic {
         if !tools.is_empty() {
             body["tools"] = Value::Array(tools);
         }
+        m.reasoning.apply(&mut body);
+        let max_tokens = body["max_tokens"].as_u64();
+        fit_thinking(&mut body, max_tokens, &req.messages);
         body
     }
 
@@ -186,6 +189,41 @@ impl Dialect for Anthropic {
     fn decode_models(&self, body: Value) -> Vec<ListedModel> {
         decode_openai_models(body)
     }
+}
+
+/// Keep a thinking allowance valid for this one request; adaptive thinking needs nothing.
+///
+/// It must leave room under this request's own output limit. And with it on, the tool loop in
+/// progress must start with the thinking that led to it: a turn resumed from history has none
+/// (signatures aren't saved), so the rest of that loop runs without.
+pub(super) fn fit_thinking(fields: &mut Value, max_tokens: Option<u64>, messages: &[Message]) {
+    const SMALLEST: u64 = 1024;
+    let Some(budget) = fields.pointer("/thinking/budget_tokens").and_then(Value::as_u64) else {
+        return;
+    };
+    let room = max_tokens.map_or(budget, |max| max.saturating_sub(SMALLEST));
+    if room < SMALLEST || !loop_starts_with_thinking(messages) {
+        if let Some(fields) = fields.as_object_mut() {
+            fields.remove("thinking");
+        }
+    } else if budget > room {
+        fields["thinking"]["budget_tokens"] = json!(room);
+    }
+}
+
+fn loop_starts_with_thinking(messages: &[Message]) -> bool {
+    let start = messages
+        .iter()
+        .rposition(|m| matches!(m, Message::User(_)))
+        .map_or(0, |i| i + 1);
+    let first = messages[start..].iter().find_map(|m| match m {
+        Message::Assistant(parts) => Some(parts),
+        _ => None,
+    });
+    first.is_none_or(|parts| {
+        !parts.iter().any(|p| matches!(p, AssistantPart::ToolCall { .. }))
+            || matches!(parts.first(), Some(AssistantPart::Reasoning { provider_data: Some(_), .. }))
+    })
 }
 
 fn ephemeral() -> Value {
@@ -373,6 +411,47 @@ mod tests {
         assert_eq!(msgs[2]["content"][0]["tool_use_id"], "t1");
         assert_eq!(msgs[2]["content"][1]["cache_control"], ephemeral());
         assert_eq!(body["tool_choice"], json!({"type": "none"}));
+    }
+
+    /// With a thinking allowance, the tool loop in progress must open with signed thinking. A loop
+    /// resumed from history has none, so the rest of it goes without.
+    #[test]
+    fn an_allowance_is_left_out_of_a_loop_resumed_without_its_thinking() {
+        use crate::llm::effort::{Effort, ReasoningOption};
+        let mut m = model();
+        m.dialect = crate::llm::dialect::DialectKind::Anthropic;
+        m.caps.reasoning_options = vec![
+            ReasoningOption::Toggle,
+            ReasoningOption::BudgetTokens { min: Some(1024), max: None },
+        ];
+        m.reasoning = m.target().plan(Some(Effort::Low), m.max_output, &m.refusals);
+        let looping = |thinking: Option<AssistantPart>| {
+            let mut parts: Vec<_> = thinking.into_iter().collect();
+            parts.push(AssistantPart::ToolCall {
+                id: "t1".into(),
+                name: "a".into(),
+                arguments: json!({}),
+                provider_data: None,
+            });
+            let request = CompletionRequest {
+                messages: vec![
+                    Message::user_text("go").unwrap(),
+                    Message::Assistant(parts),
+                    Message::tool_result("t1", "r1"),
+                ],
+                ..Default::default()
+            };
+            Anthropic.encode(&prepare(request, &m, SystemStyle::Field), &m)
+        };
+        let signed = AssistantPart::Reasoning {
+            text: "plan".into(),
+            provider_data: Some(json!({"signature": "sig"})),
+        };
+        assert_eq!(
+            looping(Some(signed))["thinking"],
+            json!({"type": "enabled", "budget_tokens": 4096})
+        );
+        assert!(looping(None).get("thinking").is_none());
     }
 
     #[test]
