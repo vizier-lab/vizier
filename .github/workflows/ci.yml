@@ -42,8 +42,8 @@ env:
   CLIPPY_LINTS: -D warnings -A clippy::style -A clippy::complexity -A clippy::perf
 
 jobs:
-  # Maps the changed paths to the jobs that can be affected. A full run (push to develop/master,
-  # a release tag) and a change to a shared file turn everything on.
+  # Maps the changed paths to the jobs that can be affected. A push to develop/master, a nightly
+  # or manual run and a change to a shared file turn the whole workspace on.
   changes:
     name: changes
     runs-on: ubuntu-latest
