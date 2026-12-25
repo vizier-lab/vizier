@@ -37,9 +37,7 @@ Open http://localhost:9999, create the first user, add a provider under **Settin
 **Docker**:
 
 ```sh
-docker run -p 9999:9999 -v vizier-data:/data \
-  -e VIZIER_DATA_DIR=/data -e VIZIER_JWT_SECRET=$(openssl rand -hex 32) \
-  blinfoldking/vizier
+docker run -p 9999:9999 -v vizier-data:/data blinfoldking/vizier
 ```
 
 Images are `blinfoldking/vizier` and `ghcr.io/vizier-lab/vizier`; a sample `docker-compose.yaml` is included. Environment variables are listed in the [CLI reference](docs/src/configuration/cli.md).

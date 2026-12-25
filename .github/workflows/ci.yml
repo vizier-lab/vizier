@@ -180,6 +180,7 @@ jobs:
               - 'design/**'
               - 'webui/**'
               - 'scripts/*.test.mjs'
+              - 'docker-entrypoint.sh'
               - 'crates/vizier-core/assets/ui-kit/**'
       - name: Plan
         id: plan

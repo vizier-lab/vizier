@@ -26,17 +26,15 @@ MCP servers, skills, and a built-in scheduler. Storage is embedded SQLite.
 Run with no config file:
 
 ```sh
-docker run --rm -p 9999:9999 -e VIZIER_JWT_SECRET=change-me blinfoldking/vizier
+docker run -p 9999:9999 -v vizier-data:/data blinfoldking/vizier
 ```
 
-Persist data and run on a custom port:
+The volume keeps your agents, conversations and keys. Run on a custom port:
 
 ```sh
 docker run -p 8080:8080 \
   -v vizier-data:/data \
-  -e VIZIER_DATA_DIR=/data \
   -e VIZIER_PORT=8080 \
-  -e VIZIER_JWT_SECRET=$(openssl rand -hex 32) \
   blinfoldking/vizier
 ```
 
@@ -57,14 +55,14 @@ Settings → Providers, and create an agent.
 | Variable | Purpose | Default |
 |---|---|---|
 | `VIZIER_CONFIG` | Path to a `.vizier.yaml` (loaded first, then env overrides). | unset |
-| `VIZIER_DATA_DIR` / `VIZIER_WORKSPACE` | Container data directory. Use a volume to persist. | `$HOME/.vizier` |
+| `VIZIER_DATA_DIR` / `VIZIER_WORKSPACE` | Container data directory. Use a volume to persist. | `/data` |
 | `VIZIER_PORT` | HTTP server port. | `9999` |
 | `VIZIER_STORAGE` | `sqlite` or `postgres` using `VIZIER_DATABASE_URL`. | `sqlite` |
 | `VIZIER_OBJECTS` | `local` or `s3` using `VIZIER_S3_*`. | `local` |
 | `VIZIER_WORKERS` | Tokio worker thread count. | `4` |
 | `VIZIER_WS_IDLE_TIMEOUT` | WebSocket idle timeout (seconds). | `300` |
 | `VIZIER_SHUTDOWN_GRACE` | Maximum graceful shutdown drain (seconds). | `30` |
-| `VIZIER_JWT_SECRET` | JWT signing secret. **Set to a strong value in production.** | `vizier-default-secret-change-me` |
+| `VIZIER_JWT_SECRET` | Signs login tokens. Set the same value on every gateway of a cluster. | generated once, kept in the data directory |
 | `VIZIER_EXTRA_ARGS` | Append arbitrary extra CLI args. | unset |
 | `RUST_LOG` | Log filter, e.g. `vizier=debug`. | unset |
 

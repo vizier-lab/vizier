@@ -4,7 +4,7 @@
 #
 # Resolution order for the workspace:
 #   1. VIZIER_DATA_DIR or VIZIER_WORKSPACE (env var)
-#   2. $HOME/.vizier (default)
+#   2. $HOME/.vizier (default; the image links it to /data)
 #
 # For subcommands other than `run` (e.g. `shutdown`, `agent ps`), env-var
 # translation is skipped and args are passed through to `vizier` directly.
@@ -16,14 +16,50 @@ if [ "$SUBCOMMAND" != "run" ]; then
   exec vizier "$@"
 fi
 
-# Hardcoded fallback for local/dev use. Set VIZIER_JWT_SECRET in production
-# (e.g. via -e, secrets manager, or compose file) to a strong random string.
-export VIZIER_JWT_SECRET="${VIZIER_JWT_SECRET:-vizier-default-secret-change-me}"
-
 # Env vars act as defaults; explicit user args appended LAST so they win via
 # clap's last-wins behavior. data-dir wins over workspace if both are set
 # (matches CLI precedence).
 DATA_DIR="${VIZIER_DATA_DIR:-${VIZIER_WORKSPACE:-}}"
+
+# The secret that signs login tokens must be known only to this server, so
+# without VIZIER_JWT_SECRET one is generated and kept in the workspace, where
+# the next start (or a recreated container on the same volume) finds it.
+# Prints the secret; everything said to the person goes to stderr.
+workspace_jwt_secret() {
+  local dir file secret tmp
+  if [ -n "$DATA_DIR" ]; then
+    dir="$DATA_DIR"
+  elif [ -n "${VIZIER_CONFIG:-}" ]; then
+    dir="$(dirname "$VIZIER_CONFIG")/.vizier"
+  else
+    dir="$HOME/.vizier"
+  fi
+  file="$dir/.runtime/jwt.key"
+
+  if [ -s "$file" ]; then
+    # An unreadable file stops the start: replacing it would sign everyone out.
+    cat "$file"
+    return
+  fi
+
+  secret="$(head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n')"
+  [ "${#secret}" -eq 64 ] || { echo "vizier: could not generate a JWT secret" >&2; return 1; }
+
+  # Written beside the final name and moved, so a stopped start leaves no half a key.
+  tmp="$file.$$"
+  if (umask 077 && mkdir -p "$dir/.runtime" && printf '%s' "$secret" > "$tmp" && mv "$tmp" "$file") 2>/dev/null; then
+    echo "vizier: VIZIER_JWT_SECRET is not set; generated one in $file" >&2
+  else
+    echo "vizier: VIZIER_JWT_SECRET is not set and $file cannot be written; people have to sign in again after a restart" >&2
+  fi
+  printf '%s' "$secret"
+}
+
+if [ -z "${VIZIER_JWT_SECRET:-}" ]; then
+  # Assigned before exporting: `export X=$(…)` would hide a failure from set -e.
+  VIZIER_JWT_SECRET="$(workspace_jwt_secret)"
+fi
+export VIZIER_JWT_SECRET
 
 args=(run)
 [ -n "${VIZIER_CONFIG:-}" ]          && args+=(-c "$VIZIER_CONFIG")

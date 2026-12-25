@@ -172,7 +172,7 @@ The image (`blinfoldking/vizier`, also `ghcr.io/vizier-lab/vizier`) runs `vizier
 | Env var | Maps to | Default |
 |---------|---------|---------|
 | `VIZIER_CONFIG` | `-c` | unset (config-less) |
-| `VIZIER_DATA_DIR` / `VIZIER_WORKSPACE` | `--data-dir` | `$HOME/.vizier` inside the container — mount a volume |
+| `VIZIER_DATA_DIR` / `VIZIER_WORKSPACE` | `--data-dir` | `/data` (`$HOME/.vizier` links to it): mount a volume there |
 | `VIZIER_PORT` | `--port` | `9999` |
 | `VIZIER_STORAGE` | `--storage` | `sqlite` |
 | `VIZIER_OBJECTS` | `--objects` | `local` |
@@ -184,7 +184,7 @@ The image (`blinfoldking/vizier`, also `ghcr.io/vizier-lab/vizier`) runs `vizier
 | `VIZIER_CATALOGUE_REFRESH` | `--catalogue-refresh` | `true` |
 | `VIZIER_CATALOGUE_TTL` | `--catalogue-ttl` | `24h` |
 | `VIZIER_BASE_URL` | `--base-url` | unset |
-| `VIZIER_JWT_SECRET` | env read by the default config | `vizier-default-secret-change-me` — **change it** |
+| `VIZIER_JWT_SECRET` | env read by the default config | generated on the first start and kept in `<workspace>/.runtime/jwt.key`. In a cluster, set the same value on every node |
 | `VIZIER_EXTRA_ARGS` | appended verbatim | unset |
 | `RUST_LOG` | logging filter | unset |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` (and other `OTEL_*`) | read directly, see [Observability](./observability.md) | unset (export off) |
@@ -193,9 +193,7 @@ Any extra arguments after `run` are appended last (they win). Any other first ar
 
 ```sh
 # config-less, persisted
-docker run -p 9999:9999 -v vizier-data:/data \
-  -e VIZIER_DATA_DIR=/data -e VIZIER_JWT_SECRET=$(openssl rand -hex 32) \
-  blinfoldking/vizier
+docker run -p 9999:9999 -v vizier-data:/data blinfoldking/vizier
 
 # with a config file
 docker run -p 9999:9999 -v $PWD/.vizier.yaml:/cfg.yaml -e VIZIER_CONFIG=/cfg.yaml blinfoldking/vizier

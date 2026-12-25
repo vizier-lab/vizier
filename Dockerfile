@@ -33,10 +33,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=build /staging/vizier-v${VERSION}-${TARGETARCH}/vizier /usr/local/bin/vizier
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 # Stable unprivileged identity for Kubernetes Restricted Pod Security.
+# The default workspace is /data, so a volume there keeps everything without VIZIER_DATA_DIR. A link
+# rather than an env var: `docker exec` finds it too, and VIZIER_WORKSPACE still works.
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
     && groupadd --gid 10001 vizier \
     && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin vizier \
-    && install -d -o 10001 -g 10001 /data
+    && install -d -o 10001 -g 10001 /data \
+    && ln -s /data /home/vizier/.vizier
 
 ENV HOME=/home/vizier
 WORKDIR /home/vizier

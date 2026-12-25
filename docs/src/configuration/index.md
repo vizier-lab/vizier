@@ -41,7 +41,7 @@ Seed settings are read once at startup. An agent is **never** defined in YAML; c
 
 With no file, the defaults are SQLite storage, HTTP on port `9999` with `jwt_secret: "${VIZIER_JWT_SECRET}"`, and 4 worker threads. The workspace is `$VIZIER_DATA_DIR` if set, otherwise `$HOME/.vizier`. When a config file **is** used, the workspace is `<config dir>/.vizier/`.
 
-> **`VIZIER_JWT_SECRET` is required in config-less mode.** An unset variable is a load error. The Docker image sets a placeholder secret; override it in production.
+> **`VIZIER_JWT_SECRET` is required in config-less mode.** An unset variable is a load error. The Docker image generates one on the first start and keeps it in the workspace.
 
 ## Workspace layout
 

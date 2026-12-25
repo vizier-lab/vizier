@@ -27,7 +27,7 @@ vizier:
 | Field | Default | Description |
 |-------|---------|-------------|
 | `port` | `9999` | Listens on `0.0.0.0:<port>` |
-| `jwt_secret` | `${VIZIER_JWT_SECRET}` | Signing secret for JWTs and hashing of API keys |
+| `jwt_secret` | `${VIZIER_JWT_SECRET}` | Signing secret for login tokens (JWTs) |
 | `jwt_expiry_hours` | `720` | Lifetime of login tokens |
 | `ws_idle_timeout_secs` | `300` | Idle WebSocket connections are closed after this many seconds (ping/pong keeps them alive) |
 
