@@ -114,7 +114,7 @@ export type ComposerProps = {
   remote?: ComposerRemote;
   /** Work running behind the conversation. Left out, no button. */
   work?: ComposerWork;
-  /** What is open above the text; on a `phone`, in a sheet. */
+  /** What is open above the text; on a `phone`, in a sheet; under the tools of a `bare` one. */
   opened?: ComposerOpened | null;
   /** A phone: short words, and what opens is a bottom sheet. */
   phone?: boolean;
@@ -277,7 +277,7 @@ export function Composer({
     }
   };
 
-  const toolButton = "flex size-28 items-center justify-center rounded-sm text-muted hover:bg-raised hover:text-fg disabled:pointer-events-none disabled:opacity-40";
+  const toolButton = "flex size-28 shrink-0 items-center justify-center rounded-sm text-muted hover:bg-raised hover:text-fg disabled:pointer-events-none disabled:opacity-40";
   // A thumb's size on a phone; the island's window is narrow, but it is not a phone.
   const touch = !bare && "max-lg:size-44";
   // Stands a little apart from the tools, so a press meant for them does not send.
@@ -315,7 +315,15 @@ export function Composer({
   return (
     <div className={className} style={{ ...accent, ...style }} {...rest}>
       <div ref={menuRoot} className={cx("relative", bare && "flex flex-col-reverse")}>
-        {bare && <Presence>{menu && <ComposerPanel key="menu" under>{menu}</ComposerPanel>}</Presence>}
+        {bare && (
+          <Presence>
+            {menu ? (
+              <ComposerPanel key="menu" under>{menu}</ComposerPanel>
+            ) : (
+              beside && <ComposerPanel key="opened" flush>{beside}</ComposerPanel>
+            )}
+          </Presence>
+        )}
         <Presence>
           {remoteOpen && remote && (
             <motion.div
@@ -386,154 +394,161 @@ export function Composer({
             />
           )}
           {recording && !voice && <p className="basis-full type-body text-fg">Recording · press the mic again to stop</p>}
-            {bare && (
-              <>
-                {/* Every tool is a 28px box, 4px apart, so the icons sit on an even 32px rhythm. */}
-                {beforeTools}
-                {/* A host that takes no files passes no handler, so there is no button. */}
-                {onAttach && (
-                  <button type="button" aria-label="Attach files" onClick={onAttach} disabled={disabled} className={toolButton}>
-                    <Icon name="attach" />
-                  </button>
-                )}
-                {skills.length > 0 && (
-                  <button type="button" aria-label="Skills" onClick={() => onValueChange("/")} disabled={disabled} className={toolButton}>
-                    <Icon name="slash" />
-                  </button>
-                )}
-                {mic && (
+          {/* In the island the tools never wrap: the names among them shorten, and Send keeps its place. A tooltip's wrapper shrinks, so one in this line stands in a box that doesn't. */}
+          <div className={bare ? "flex min-w-0 basis-full items-center gap-x-4" : "contents"}>
+              {bare && (
+                <>
+                  {/* Every tool is a 28px box, 4px apart, so the icons sit on an even 32px rhythm. */}
+                  {beforeTools}
+                  {/* A host that takes no files passes no handler, so there is no button. */}
+                  {onAttach && (
+                    <button type="button" aria-label="Attach files" onClick={onAttach} disabled={disabled} className={toolButton}>
+                      <Icon name="attach" />
+                    </button>
+                  )}
+                  {skills.length > 0 && (
+                    <button type="button" aria-label="Skills" onClick={() => onValueChange("/")} disabled={disabled} className={toolButton}>
+                      <Icon name="slash" />
+                    </button>
+                  )}
+                  {mic && (
+                    <button
+                      type="button"
+                      aria-label={recording ? "Stop recording" : "Record a voice message"}
+                      aria-pressed={recording ?? false}
+                      onClick={onMic}
+                      disabled={disabled}
+                      className={cx(toolButton, recording && "text-live hover:text-live")}
+                    >
+                      <Icon name="mic" />
+                    </button>
+                  )}
+                  {spoken && (
+                    <span className="flex shrink-0">
+                      <Tooltip label="Ask for a spoken reply">
+                        <button
+                          type="button"
+                          aria-label="Ask for a spoken reply"
+                          aria-pressed={spoken.on}
+                          onClick={() => spoken.onChange(!spoken.on)}
+                          className={cx(toolButton, spoken.on && "text-live hover:text-live")}
+                        >
+                          <Icon name="volume-2" />
+                        </button>
+                      </Tooltip>
+                    </span>
+                  )}
+                  {context && !beforeSend && (
+                    // A 28px box like the tool buttons, so the ring keeps their rhythm.
+                    <span className="flex size-28 shrink-0 items-center justify-center">
+                      <ContextRing used={context.used} window={context.window} detail={context.detail} />
+                    </span>
+                  )}
+                </>
+              )}
+              {!bare && !voice && (
+                <>
+                  {/* Chosen behind the plus, so it has to show here while it is on. */}
+                  {spoken?.on && (
+                    <Tooltip label="The reply will be spoken. Press to turn off">
+                      <button
+                        type="button"
+                        aria-label="Spoken reply is on. Turn off"
+                        onClick={() => spoken.onChange(false)}
+                        className={cx("flex size-34 shrink-0 items-center justify-center rounded-md text-live hover:bg-raised", touch)}
+                      >
+                        <Icon name="volume-2" />
+                      </button>
+                    </Tooltip>
+                  )}
+                  {work && <WorkButton work={work} />}
+                </>
+              )}
+              {bare && <span className="flex-1" />}
+              {!bare && !voice && companion && (
+                <Tooltip label={companion.on ? "End companion mode" : "Companion mode"}>
                   <button
                     type="button"
-                    aria-label={recording ? "Stop recording" : "Record a voice message"}
-                    aria-pressed={recording ?? false}
-                    onClick={onMic}
-                    disabled={disabled}
-                    className={cx(toolButton, recording && "text-live hover:text-live")}
+                    aria-label={companion.on ? "End companion mode" : "Companion mode"}
+                    onClick={companion.onToggle}
+                    className={cx(
+                      "flex size-34 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-raised",
+                      companion.on ? "text-(--composer-edge)" : "text-muted hover:text-fg",
+                      touch,
+                    )}
                   >
-                    <Icon name="mic" />
+                    <Icon name="companion" />
                   </button>
-                )}
-                {spoken && (
-                  <Tooltip label="Ask for a spoken reply">
-                    <button
-                      type="button"
-                      aria-label="Ask for a spoken reply"
-                      aria-pressed={spoken.on}
-                      onClick={() => spoken.onChange(!spoken.on)}
-                      className={cx(toolButton, spoken.on && "text-live hover:text-live")}
-                    >
-                      <Icon name="volume-2" />
-                    </button>
-                  </Tooltip>
-                )}
-                {context && (
-                  // A 28px box like the tool buttons, so the ring keeps their rhythm.
-                  <span className="flex size-28 shrink-0 items-center justify-center">
-                    <ContextRing used={context.used} window={context.window} detail={context.detail} />
-                  </span>
-                )}
-              </>
-            )}
-            {!bare && !voice && (
-              <>
-                {/* Chosen behind the plus, so it has to show here while it is on. */}
-                {spoken?.on && (
-                  <Tooltip label="The reply will be spoken. Press to turn off">
-                    <button
-                      type="button"
-                      aria-label="Spoken reply is on. Turn off"
-                      onClick={() => spoken.onChange(false)}
-                      className={cx("flex size-34 shrink-0 items-center justify-center rounded-md text-live hover:bg-raised", touch)}
-                    >
-                      <Icon name="volume-2" />
-                    </button>
-                  </Tooltip>
-                )}
-                {work && <WorkButton work={work} />}
-              </>
-            )}
-            {bare && <span className="flex-1" />}
-            {!bare && !voice && companion && (
-              <Tooltip label={companion.on ? "End companion mode" : "Companion mode"}>
+                </Tooltip>
+              )}
+              {!bare && !voice && remote && (
+                <Tooltip label={remote.on ? "Remote mode is on" : "Remote mode"}>
+                  <button
+                    ref={remoteButton}
+                    type="button"
+                    aria-label={remote.on ? "Remote mode is on" : "Remote mode"}
+                    aria-haspopup="dialog"
+                    aria-expanded={remote.open}
+                    onClick={remote.onToggle}
+                    className={cx(
+                      "flex size-34 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-raised",
+                      remote.on ? "text-(--composer-edge)" : remote.open ? "text-fg" : "text-muted hover:text-fg",
+                      touch,
+                    )}
+                  >
+                    <Icon name="remote" />
+                  </button>
+                </Tooltip>
+              )}
+              {/* On a wide box the key that queues takes the place of the model while there is something to queue. */}
+              {!bare && !voice && queueing && <QueueHint />}
+              <div className={cx("flex min-w-0 items-center", !bare && "flex-1 basis-0 justify-end", voice && !bare && "hidden", queueing && !bare && "@min-[480px]:hidden")}>
+                {beforeSend ||
+                  (!bare && context && (
+                    <span className={cx("flex size-34 items-center justify-center", touch)}>
+                      <ContextRing used={context.used} window={context.window} detail={context.detail} />
+                    </span>
+                  ))}
+              </div>
+              {showStop ? (
                 <button
                   type="button"
-                  aria-label={companion.on ? "End companion mode" : "Companion mode"}
-                  onClick={companion.onToggle}
-                  className={cx(
-                    "flex size-34 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-raised",
-                    companion.on ? "text-(--composer-edge)" : "text-muted hover:text-fg",
-                    touch,
-                  )}
-                >
-                  <Icon name="companion" />
-                </button>
-              </Tooltip>
-            )}
-            {!bare && !voice && remote && (
-              <Tooltip label={remote.on ? "Remote mode is on" : "Remote mode"}>
-                <button
-                  ref={remoteButton}
-                  type="button"
-                  aria-label={remote.on ? "Remote mode is on" : "Remote mode"}
-                  aria-haspopup="dialog"
-                  aria-expanded={remote.open}
-                  onClick={remote.onToggle}
-                  className={cx(
-                    "flex size-34 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-raised",
-                    remote.on ? "text-(--composer-edge)" : remote.open ? "text-fg" : "text-muted hover:text-fg",
-                    touch,
-                  )}
-                >
-                  <Icon name="remote" />
-                </button>
-              </Tooltip>
-            )}
-            {/* On a wide box the key that queues takes the place of the model while there is something to queue. */}
-            {!bare && !voice && queueing && <QueueHint />}
-            <div className={cx("flex items-center", bare ? "shrink-0" : "min-w-0 flex-1 basis-0 justify-end", voice && !bare && "hidden", queueing && !bare && "@min-[480px]:hidden")}>
-              {beforeSend ||
-                (!bare && context && (
-                  <span className={cx("flex size-34 items-center justify-center", touch)}>
-                    <ContextRing used={context.used} window={context.window} detail={context.detail} />
-                  </span>
-                ))}
-            </div>
-            {showStop ? (
-              <button
-                type="button"
-                aria-label="Stop"
-                onClick={onStop}
-                className={cx(sendButton, sendHover)}
-              >
-                <span aria-hidden className="size-10 rounded-xs bg-current" />
-              </button>
-            ) : showTalk ? (
-              <Tooltip label="Live voice">
-                <button
-                  type="button"
-                  aria-label="Start live voice"
-                  onClick={onTalk}
+                  aria-label="Stop"
+                  onClick={onStop}
                   className={cx(sendButton, sendHover)}
                 >
-                  <Icon name="audio-lines" size={16} />
+                  <span aria-hidden className="size-10 rounded-xs bg-current" />
                 </button>
-              </Tooltip>
-            ) : (
-              <button
-                type="button"
-                aria-label={uploading ? "Uploading" : busy ? "Add to the current turn" : "Send"}
-                onClick={() => onSend()}
-                disabled={!canSend}
-                className={cx(
-                  sendButton,
-                  sendHover,
-                  // While an upload runs the button is the upload, so it stays legible.
-                  uploading ? "cursor-wait" : "disabled:opacity-40",
-                )}
-              >
-                {uploading ? <DotLoader className="px-0" /> : <Icon name="send" size={16} />}
-              </button>
-            )}
+              ) : showTalk ? (
+                <span className="flex shrink-0">
+                  <Tooltip label="Live voice">
+                    <button
+                      type="button"
+                      aria-label="Start live voice"
+                      onClick={onTalk}
+                      className={cx(sendButton, sendHover)}
+                    >
+                      <Icon name="audio-lines" size={16} />
+                    </button>
+                  </Tooltip>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={uploading ? "Uploading" : busy ? "Add to the current turn" : "Send"}
+                  onClick={() => onSend()}
+                  disabled={!canSend}
+                  className={cx(
+                    sendButton,
+                    sendHover,
+                    // While an upload runs the button is the upload, so it stays legible.
+                    uploading ? "cursor-wait" : "disabled:opacity-40",
+                  )}
+                >
+                  {uploading ? <DotLoader className="px-0" /> : <Icon name="send" size={16} />}
+                </button>
+              )}
+          </div>
           </div>
         </div>
         {overlay}

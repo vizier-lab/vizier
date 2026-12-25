@@ -124,7 +124,7 @@ type ModelList = Pick<
 >
 
 /** The list of models as a Picker shows it, for a picker that opens from a button and for one in place. */
-export function modelList(models: ModelChoices, onChange: (choice: ChatChoice | null) => void, touch = false): ModelList {
+export function modelList(models: ModelChoices, onChange: (choice: ChatChoice | null) => void, touch = false, across = false): ModelList {
     const { value, own, query, setQuery, choices, sections, shared, providers, tab, setTab, reset, loading, failed, current, offered, wanted } = models
     const isOwn = (c: Pick<ModelChoice, 'provider' | 'model'>) => c.provider === own?.provider && c.model === own.model
     const fitted = fitEffort(wanted, offered)
@@ -136,6 +136,7 @@ export function modelList(models: ModelChoices, onChange: (choice: ChatChoice | 
             providers.length > 1
                 ? {
                       label: 'Providers',
+                      across,
                       items: providers.map(({ id, info }) => ({
                           id,
                           label: info?.name ?? id,

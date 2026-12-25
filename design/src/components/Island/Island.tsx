@@ -5,6 +5,7 @@ import type { IconName } from "../../icons/map";
 import { cx } from "../../lib/cx";
 import { AgentName } from "../AgentName/AgentName";
 import { Button } from "../Button/Button";
+import { compact, Ring } from "../ContextRing/ContextRing";
 import { SendNowFailed, WaitingNote } from "../SendNow/SendNow";
 
 /** An agent as the island draws it. */
@@ -164,7 +165,7 @@ export function IslandRule() {
   return <hr className="-mx-14 mt-2 border-0 border-t border-border" />;
 }
 
-/** A list in the message box's place: conversations, models. As wide as the island, so its words line up with the rest. */
+/** A list in the message box's place: conversations. As wide as the island, so its words line up with the rest. */
 export function IslandList({ children }: { children: ReactNode }) {
   return <div className="-mx-14 -mb-12 flex max-h-340 flex-col overflow-hidden rounded-b-md">{children}</div>;
 }
@@ -188,7 +189,7 @@ export function SharedTool({ name, more = 0, screen, onClick }: SharedToolProps)
         title="Change what is shared"
         aria-label={`Shared: ${name}${more ? ` and ${more} more` : ""}. Change`}
         onClick={onClick}
-        className="-ml-8 flex h-28 max-w-[180px] min-w-0 items-center gap-6 rounded-sm px-8 type-small-medium text-fg hover:bg-raised"
+        className="-ml-8 flex h-28 max-w-[150px] min-w-64 items-center gap-6 rounded-sm px-8 type-small-medium text-fg hover:bg-raised"
       >
         <Icon name={screen ? "monitor" : "app-window"} size={14} tone="muted" />
         <span className="min-w-0 truncate">{name}</span>
@@ -199,23 +200,43 @@ export function SharedTool({ name, more = 0, screen, onClick }: SharedToolProps)
   );
 }
 
-/** Before Send: the model of this conversation. */
-export function IslandModel({ name, level, unavailable, disabled, onClick }: { name: string; /** How hard it thinks: "High". */ level?: string; unavailable?: boolean; disabled?: boolean; onClick: () => void }) {
+export type IslandModelProps = {
+  name: string;
+  /** How hard it thinks: "High". */
+  level?: string;
+  /** How full its context is. Left out until it is known: the ring is empty. */
+  context?: { used: number; window: number };
+  unavailable?: boolean;
+  disabled?: boolean;
+  open?: boolean;
+  onClick: () => void;
+};
+
+/** Before Send: the context ring and the model of this conversation, which open the list of models. */
+export function IslandModel({ name, level, context, unavailable, disabled, open, onClick }: IslandModelProps) {
+  const used = context && `${compact(context.used)} of ${compact(context.window)} tokens used`;
   return (
     <button
       type="button"
-      title="Model for this chat"
-      aria-label={`Model: ${name}${level ? `, ${level} thinking effort` : ""}${unavailable ? ", unavailable" : ""}. Change`}
+      title={["Model for this chat", name, used].filter(Boolean).join(" · ")}
+      aria-label={[`Model: ${name}`, level && `${level} thinking effort`, unavailable ? "unavailable" : used].filter(Boolean).join(", ") + ". Change"}
+      aria-expanded={open ?? false}
       disabled={disabled}
       onClick={onClick}
-      className="mr-8 flex h-24 max-w-[200px] min-w-0 items-center gap-6 rounded-md pr-6 pl-8 type-mono-xs text-muted hover:bg-raised hover:text-fg disabled:pointer-events-none"
+      className="mr-6 flex h-28 max-w-[220px] min-w-0 items-center gap-6 rounded-md px-8 type-small text-muted hover:bg-raised hover:text-fg disabled:pointer-events-none aria-expanded:bg-raised aria-expanded:text-fg"
     >
-      <span className="min-w-0 truncate">{name}</span>
-      {level && <span className="shrink-0 type-small text-faint">{level}</span>}
-      {unavailable && <span className="shrink-0 type-small text-retrying">unavailable</span>}
-      <Icon name="chevron-down" size={12} tone="faint" />
+      <Ring used={context?.used ?? 0} window={context?.window ?? 0} warn={unavailable} />
+      <span className="min-w-0 truncate text-fg">{name}</span>
+      {level && <span className="shrink-0">· {level}</span>}
+      {unavailable && <span className="shrink-0 text-retrying">unavailable</span>}
+      <Icon name="chevron-down" size={12} className="shrink-0" />
     </button>
   );
+}
+
+/** The list of models under the message box. Several providers keep it one height, so the window doesn't jump between them. */
+export function IslandModels({ several, children }: { several?: boolean; children: ReactNode }) {
+  return <div className={cx("flex min-h-0 flex-col", several && "h-336")}>{children}</div>;
 }
 
 export type ShareChoiceProps = {

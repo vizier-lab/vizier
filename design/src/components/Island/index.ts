@@ -5,6 +5,7 @@ export {
   IslandHead,
   IslandList,
   IslandModel,
+  IslandModels,
   IslandRule,
   IslandSaid,
   IslandTool,
