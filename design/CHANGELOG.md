@@ -9,6 +9,7 @@
 - X37 FilePreview: `action`, a button in words before the icons.
 - VoiceRecorder: discard leads the row, and `onStop`.
 - X19 DropZone: `look="cover"`, over a whole panel.
+- X78 EmojiPicker: opens above its trigger when there is no room below, and nothing around it cuts it off.
 
 ## Unreleased (spec 088, omnisearch)
 
