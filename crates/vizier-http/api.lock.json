@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 2
+    "minor": 3
   },
   "openapi": {
     "components": {
@@ -2539,6 +2539,11 @@
           "properties": {
             "data": {
               "properties": {
+                "definition_bytes": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "history_allowed": {
                   "type": "boolean"
                 },
@@ -2547,6 +2552,12 @@
                     "string",
                     "null"
                   ]
+                },
+                "integration_items": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExportItem"
+                  },
+                  "type": "array"
                 },
                 "integrations": {
                   "format": "int64",
@@ -2573,6 +2584,12 @@
                   },
                   "type": "object"
                 },
+                "schedule_items": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExportItem"
+                  },
+                  "type": "array"
+                },
                 "schedules": {
                   "format": "int64",
                   "minimum": 0,
@@ -2582,6 +2599,12 @@
                   "format": "int64",
                   "minimum": 0,
                   "type": "integer"
+                },
+                "trigger_items": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExportItem"
+                  },
+                  "type": "array"
                 },
                 "triggers": {
                   "format": "int64",
@@ -2596,7 +2619,11 @@
                 "integrations",
                 "secrets",
                 "history_allowed",
-                "other_authors"
+                "other_authors",
+                "definition_bytes",
+                "integration_items",
+                "schedule_items",
+                "trigger_items"
               ],
               "type": "object"
             },
@@ -12982,8 +13009,95 @@
           ],
           "type": "string"
         },
+        "ExportItem": {
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "family": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/IntegrationFamily"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "schedule": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ScheduleSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "enabled"
+          ],
+          "type": "object"
+        },
+        "ExportSelection": {
+          "properties": {
+            "integrations": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "parts": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "schedules": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "settings": {
+              "default": false,
+              "type": "boolean"
+            },
+            "triggers": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
         "ExportSummary": {
           "properties": {
+            "definition_bytes": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "history_allowed": {
               "type": "boolean"
             },
@@ -12992,6 +13106,12 @@
                 "string",
                 "null"
               ]
+            },
+            "integration_items": {
+              "items": {
+                "$ref": "#/components/schemas/ExportItem"
+              },
+              "type": "array"
             },
             "integrations": {
               "format": "int64",
@@ -13018,6 +13138,12 @@
               },
               "type": "object"
             },
+            "schedule_items": {
+              "items": {
+                "$ref": "#/components/schemas/ExportItem"
+              },
+              "type": "array"
+            },
             "schedules": {
               "format": "int64",
               "minimum": 0,
@@ -13027,6 +13153,12 @@
               "format": "int64",
               "minimum": 0,
               "type": "integer"
+            },
+            "trigger_items": {
+              "items": {
+                "$ref": "#/components/schemas/ExportItem"
+              },
+              "type": "array"
             },
             "triggers": {
               "format": "int64",
@@ -13041,7 +13173,11 @@
             "integrations",
             "secrets",
             "history_allowed",
-            "other_authors"
+            "other_authors",
+            "definition_bytes",
+            "integration_items",
+            "schedule_items",
+            "trigger_items"
           ],
           "type": "object"
         },
@@ -25490,6 +25626,40 @@
             "400": {},
             "403": {},
             "404": {}
+          }
+        },
+        "post": {
+          "operationId": "agent_export_selected",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "agent_id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportSelection"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/zip": {}
+              }
+            },
+            "400": {},
+            "403": {},
+            "404": {},
+            "409": {}
           }
         }
       },

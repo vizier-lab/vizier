@@ -9,6 +9,7 @@ import "vizier/v1/types.proto";
 
 service Agents {
   rpc AgentExport(AgentExportRequest) returns (stream BlobChunk);
+  rpc AgentExportSelected(AgentExportSelectedRequest) returns (stream BlobChunk);
   rpc AgentExportSummary(AgentExportSummaryRequest) returns (AgentExportSummaryResponse);
   rpc AgentImport(AgentImportRequest) returns (AgentImportResponse);
   rpc AgentImportInspect(AgentImportInspectRequest) returns (AgentImportInspectResponse);
@@ -48,17 +49,34 @@ message AgentExportRequest {
   optional string range = 5;
 }
 
+message AgentExportSelectedRequest {
+  // Agent ID
+  string agent_id = 1;
+  // The integrations to include, by id.
+  repeated string integrations = 2;
+  // `memories`, `journal`, `artifacts`, `history`.
+  repeated string parts = 3;
+  // The schedules to include, by slug, each with its on or off.
+  repeated string schedules = 4;
+  // Whether integrations go with their ordinary settings. Keys never do.
+  optional bool settings = 5;
+  // The triggers to include, by slug, each with its on or off.
+  repeated string triggers = 6;
+  // An HTTP `Range` value (`bytes=0-1023`) to stream part of the content.
+  optional string range = 7;
+}
+
 message AgentExportSummaryRequest {
   // Agent ID
   string agent_id = 1;
 }
 
 message AgentExportSummaryResponse {
-  // What the Export dialog shows before anything is packed.
+  // What the Export page shows before anything is packed.
   AgentExportSummaryResponseData data = 1;
 }
 
-// What the Export dialog shows before anything is packed.
+// What the Export page shows before anything is packed.
 message AgentExportSummaryResponseData {
   // Whether the caller may include chat history.
   bool history_allowed = 1;
@@ -75,6 +93,14 @@ message AgentExportSummaryResponseData {
   uint64 secrets = 7;
   // How many triggers the agent has.
   uint64 triggers = 8;
+  // The size of the Vizierfile with every item in it: at most what the definition takes.
+  uint64 definition_bytes = 9;
+  // By family, then name.
+  repeated ExportItem integration_items = 10;
+  // By title.
+  repeated ExportItem schedule_items = 11;
+  // By title.
+  repeated ExportItem trigger_items = 12;
 }
 
 message AgentImportInspectRequest {

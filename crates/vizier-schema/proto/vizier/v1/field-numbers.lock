@@ -95,6 +95,13 @@ AgentExportRequest.parts 2
 AgentExportRequest.schedules 3
 AgentExportRequest.triggers 4
 AgentExportRequest.range 5
+AgentExportSelectedRequest.agent_id 1
+AgentExportSelectedRequest.integrations 2
+AgentExportSelectedRequest.parts 3
+AgentExportSelectedRequest.schedules 4
+AgentExportSelectedRequest.settings 5
+AgentExportSelectedRequest.triggers 6
+AgentExportSelectedRequest.range 7
 AgentExportSummaryRequest.agent_id 1
 AgentExportSummaryResponse.data 1
 AgentExportSummaryResponseData.history_allowed 1
@@ -105,6 +112,10 @@ AgentExportSummaryResponseData.parts 5
 AgentExportSummaryResponseData.schedules 6
 AgentExportSummaryResponseData.secrets 7
 AgentExportSummaryResponseData.triggers 8
+AgentExportSummaryResponseData.definition_bytes 9
+AgentExportSummaryResponseData.integration_items 10
+AgentExportSummaryResponseData.schedule_items 11
+AgentExportSummaryResponseData.trigger_items 12
 AgentGlobalServer.connected 1
 AgentGlobalServer.description 2
 AgentGlobalServer.id 3
@@ -756,6 +767,12 @@ EventStatus.Enum.ignored 5
 EventStatus.Enum.dropped 6
 EventStatus.Enum.refused 7
 EventStatus.Enum.failed 8
+ExportItem.enabled 1
+ExportItem.family 2
+ExportItem.id 3
+ExportItem.kind 4
+ExportItem.name 5
+ExportItem.schedule 6
 FailedTotals.cost_usd 1
 FailedTotals.tokens 2
 FailedTotals.turns 3

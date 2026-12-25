@@ -81,9 +81,9 @@ type Props = {
     sharing?: ReactNode
     /** Config's Export section, above Delete. */
     exporting?: ReactNode
-    /** Import: the file's own sections, in place of Custom's Addons. */
-    importing?: ReactNode
-    /** Import: a word under the model, about the one the file asks for. */
+    /** Import: the file's connections are chosen and set up in their own steps, so Addons isn't shown. */
+    importing?: boolean
+    /** Import: what to know about the file's models, under the Model section. */
     modelNote?: ReactNode
     remove?: ReactNode
 }
@@ -184,8 +184,6 @@ export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = tr
                     </Link>
                 )}
             </SettingsSection>
-
-            {importing}
 
             {creating && !importing && (
                 <SettingsSection id={SECTIONS.addons} title="Addons" description="Optional. They get their own page once it exists.">

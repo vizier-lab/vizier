@@ -21,7 +21,7 @@ pub struct ExportArgs {
     #[arg(long, value_delimiter = ',', conflicts_with = "no_parts", default_value = "memories,journal,artifacts")]
     parts: Vec<String>,
 
-    /// Save a Vizierfile only: settings, skills, functions and requirements
+    /// Save a Vizierfile only: the agent, its skills and functions, and the names of its connections without their settings
     #[arg(long)]
     no_parts: bool,
 
@@ -60,7 +60,12 @@ pub fn export(args: ExportArgs, config_path: Option<PathBuf>) -> Result<()> {
             }
         }
     }
-    let choice = ExportChoice { parts, schedules: args.schedules, triggers: args.triggers };
+    let choice = ExportChoice {
+        parts,
+        schedules: args.schedules.into(),
+        triggers: args.triggers.into(),
+        ..Default::default()
+    };
     let (output, unpacked) = match (&args.unpacked, &args.output) {
         (Some(dir), _) => {
             if dir.read_dir().is_ok_and(|mut entries| entries.next().is_some()) {
@@ -113,7 +118,7 @@ pub struct ImportArgs {
     #[arg(long, value_name = "PROVIDER/MODEL")]
     model: Option<String>,
 
-    /// A key an integration needs, as NAME.PATH=VALUE; VALUE may be env:VAR or file:PATH
+    /// A key or setting a connection needs, as NAME.PATH=VALUE; VALUE may be env:VAR or file:PATH, and a list is JSON
     #[arg(long = "integration", value_name = "NAME.PATH=VALUE")]
     integrations: Vec<String>,
 

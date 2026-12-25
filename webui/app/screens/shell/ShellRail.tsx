@@ -158,8 +158,8 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     ]
 
     const picker = useRef<HTMLInputElement>(null)
-    const picked = async (file: File | undefined) => {
-        if (file) await openImport(file, navigate)
+    const picked = (file: File | undefined) => {
+        if (file) openImport(file, navigate)
     }
 
     // What a drag, a key press or a menu asked for, applied to the section and saved. The tile of a

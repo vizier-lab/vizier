@@ -21,6 +21,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) })
 vi.mock('@tauri-apps/plugin-notification', () => ({ sendNotification: vi.fn() }))
 
 import { http } from './http'
+import { transport } from './index'
 import { loadAccounts, tauri } from './tauri'
 
 async function outcome(run: () => Promise<unknown>) {
@@ -138,6 +139,115 @@ describe('saving a file in the browser', () => {
         answer(502, '<html>bad gateway</html>')
         await expect(http.saveFile('/files/abc', 'notes.txt')).rejects.toMatchObject({ status: 502 })
         expect(click).not.toHaveBeenCalled()
+    })
+})
+
+describe('sending a file', () => {
+    /** A request the test drives: what was sent, and what comes back when. */
+    class FakeXhr {
+        static last: FakeXhr
+        upload: { onprogress?: (e: { loaded: number; total: number }) => void } = {}
+        onload?: () => void
+        onerror?: () => void
+        onabort?: () => void
+        status = 0
+        statusText = ''
+        responseText = ''
+        sent: unknown
+        constructor() {
+            FakeXhr.last = this
+        }
+        open(method: string, url: string) {
+            expect([method, url]).toEqual(['POST', '/api/v1/up'])
+        }
+        setRequestHeader() {}
+        send(form: unknown) {
+            this.sent = form
+        }
+        abort() {
+            this.onabort?.()
+        }
+        answer(status: number, body: string) {
+            this.status = status
+            this.responseText = body
+            this.onload?.()
+        }
+    }
+    beforeEach(() => {
+        invoke.mockReset()
+        vi.stubGlobal('XMLHttpRequest', FakeXhr)
+    })
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('reports how much has gone, then the answer', async () => {
+        const seen: unknown[] = []
+        const form = new FormData()
+        const sending = http.upload('/up', form, { onProgress: (p) => seen.push(p) })
+        FakeXhr.last.upload.onprogress!({ loaded: 5, total: 10 })
+        FakeXhr.last.answer(200, JSON.stringify({ status: 200, data: { ok: true } }))
+        expect(await sending).toEqual({ ok: true })
+        expect(seen).toEqual([{ sent: 5, total: 10 }])
+        expect(FakeXhr.last.sent).toBe(form)
+    })
+
+    it('is refused as any other request is', async () => {
+        const sending = outcome(() => http.upload('/up', new FormData()))
+        FakeXhr.last.answer(422, JSON.stringify({ status: 422, code: 'file_unreadable', message: 'damaged' }))
+        expect(await sending).toEqual({ error: { status: 422, code: 'file_unreadable' } })
+    })
+
+    it('says so when a proxy refuses it with a page, and when the connection is lost', async () => {
+        const refused = http.upload('/up', new FormData())
+        FakeXhr.last.statusText = 'Payload Too Large'
+        FakeXhr.last.answer(413, '<html>')
+        await expect(refused).rejects.toMatchObject({ status: 413, message: 'Payload Too Large' })
+        const lost = http.upload('/up', new FormData())
+        FakeXhr.last.onerror!()
+        await expect(lost).rejects.toThrow(/connection to the server was lost/)
+    })
+
+    it('stops when it is cancelled, on both', async () => {
+        const stop = new AbortController()
+        const web = http.upload('/up', new FormData(), { signal: stop.signal })
+        invoke.mockReturnValue(new Promise(() => {}))
+        const app = tauri.upload('/up', new FormData(), { signal: stop.signal })
+        // The app reads the form before it hands it over.
+        await vi.waitFor(() => expect(invoke).toHaveBeenCalled())
+        stop.abort()
+        await expect(web).rejects.toMatchObject({ name: 'AbortError' })
+        await expect(app).rejects.toMatchObject({ name: 'AbortError' })
+    })
+})
+
+describe('saving a file that is asked for with a body', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('reaches the transport in use with everything it was given', async () => {
+        const saved = vi.spyOn(http, 'saveFile').mockResolvedValue()
+        const sent = vi.spyOn(http, 'upload').mockResolvedValue(undefined)
+        const form = new FormData()
+        const init = { onProgress: () => {} }
+        await transport.saveFile('/f', 'a.vz', { parts: [] })
+        await transport.upload('/up', form, init)
+        expect(saved).toHaveBeenCalledWith('/f', 'a.vz', { parts: [] })
+        expect(sent).toHaveBeenCalledWith('/up', form, init)
+        vi.restoreAllMocks()
+    })
+
+    it('posts the body, and throws a refusal with its code', async () => {
+        const fetched = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify({ status: 409, code: 'export_items_gone', message: 'gone' }), { status: 409 }))
+        vi.stubGlobal('fetch', fetched)
+        await expect(http.saveFile('/f', 'a.vz', { parts: [] })).rejects.toMatchObject({ status: 409, code: 'export_items_gone' })
+        expect(fetched.mock.calls[0][1]).toMatchObject({ method: 'POST', body: '{"parts":[]}' })
+    })
+
+    it('does the same in the app', async () => {
+        invoke.mockReset()
+        invoke.mockResolvedValueOnce(null)
+        await tauri.saveFile('/f', 'a.vz', { parts: [] })
+        expect(invoke).toHaveBeenCalledWith('save_file', { path: '/api/v1/f', filename: 'a.vz', body: '{"parts":[]}' })
+        invoke.mockResolvedValueOnce({ status: 409, body: { status: 409, code: 'export_items_gone', message: 'gone' } })
+        await expect(tauri.saveFile('/f', 'a.vz', {})).rejects.toMatchObject({ status: 409, code: 'export_items_gone' })
     })
 })
 

@@ -7,6 +7,7 @@ import { sendNotification } from '@tauri-apps/plugin-notification'
 import { backoffDelay, stateAfterFailures } from './websocket'
 import {
     API_BASE,
+    aborted,
     relativeToApi,
     settle,
     type BrowserFrame,
@@ -25,6 +26,7 @@ import {
     type UpdateProgress,
     type TopicHandle,
     type TopicOptions,
+    type UploadInit,
     type AppTools, type AppToolAnswer
 } from './common'
 
@@ -292,9 +294,19 @@ export const tauri: Transport = {
     },
     request: (method, path, body, init) =>
         call(method, path, body === undefined ? undefined : encoder.encode(JSON.stringify(body)), body === undefined ? undefined : 'application/json', init?.raw),
-    async upload(path, form) {
+    // The shell takes the whole body in one call, so there is no progress to report, and a cancel
+    // only stops waiting for the answer.
+    async upload<T>(path: string, form: FormData, init?: UploadInit) {
         const res = new Response(form)
-        return call('POST', path, await res.arrayBuffer(), res.headers.get('content-type') ?? undefined)
+        const bytes = await res.arrayBuffer()
+        if (init?.signal?.aborted) throw aborted()
+        const answer = call<T>('POST', path, bytes, res.headers.get('content-type') ?? undefined)
+        const { signal } = init ?? {}
+        if (!signal) return answer
+        return new Promise<T>((resolve, reject) => {
+            signal.addEventListener('abort', () => reject(aborted()), { once: true })
+            answer.then(resolve, reject)
+        })
     },
     fetchFile(path, init) {
         const headers: Record<string, string> = {}
@@ -307,7 +319,15 @@ export const tauri: Transport = {
     // An app frame has a scheme of its own, which serves only frame folders, so a page reaches
     // its own files and nothing else of the API.
     appFrameUrl: (path) => `${appBase()}${path.replace(/^\/ui-frames/, '')}`,
-    saveFile: (path, filename) => invoke('save_file', { path: `${API_BASE}${path}`, filename }),
+    async saveFile(path, filename, body) {
+        const refused = await invoke<{ status: number; body: Envelope<never> | null } | null>('save_file', {
+            path: `${API_BASE}${path}`,
+            filename,
+            body: body === undefined ? null : JSON.stringify(body),
+        })
+        // An answer that isn't the file comes back whole, so its code reads as it does in a browser.
+        if (refused) settle(refused.status, refused.body, path)
+    },
     saveText: (text, filename) => invoke('save_text', { text, filename }),
     openFile: (path, filename) => invoke('open_file', { path: `${API_BASE}${path}`, filename }),
     openTopic(t, opts: TopicOptions): TopicHandle {

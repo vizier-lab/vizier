@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Changed since**: [093](../093-export-import-polish/spec.md) replaces the Export dialog and the import form with pages of their own, lets each connection, schedule and trigger be picked, and leaves connection settings out of a Vizierfile.
+
 **Input**: User description: "write the spec, i like some idea of the mockup but refine the mockup don't improvise the flow, make it seamless and behave like existing ui and flow". The feature was settled beforehand in discussion: an agent can be saved to a file and brought into another Vizier with the same character, as a lean **Vizierfile** or a **`.vz`** archive. What the receiving install has to provide (integrations, secrets, a model) travels as **requirements**, never as values.
 
 ## Clarifications

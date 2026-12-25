@@ -86,7 +86,8 @@ async fn runtime() -> (VizierRuntime, tempfile::TempDir) {
     (runtime, dir)
 }
 
-/// Every secret setting of `fields` holding a marker naming it.
+/// Every setting of `fields` that can hold text, holding a marker: `MARKER` in the secret ones,
+/// `ORDINARY` in the rest and in the names of a map.
 fn marked_settings(kind: &str, fields: &[vizier_core::integrations::kind::KindField]) -> Value {
     let mut settings = serde_json::Map::new();
     for field in fields {
@@ -95,7 +96,13 @@ fn marked_settings(kind: &str, fields: &[vizier_core::integrations::kind::KindFi
                 settings.insert(field.key.into(), json!(format!("MARKER-{kind}-{}", field.key)));
             }
             FieldType::SecretMap => {
-                settings.insert(field.key.into(), json!({ "NAMED": format!("MARKER-{kind}-{}", field.key) }));
+                settings.insert(field.key.into(), json!({ "ORDINARY-NAME": format!("MARKER-{kind}-{}", field.key) }));
+            }
+            FieldType::String | FieldType::Code => {
+                settings.insert(field.key.into(), json!(format!("ORDINARY-{kind}-{}", field.key)));
+            }
+            FieldType::StringList => {
+                settings.insert(field.key.into(), json!([format!("ORDINARY-{kind}-{}", field.key)]));
             }
             _ => {}
         }
@@ -175,8 +182,9 @@ async fn no_secret_owner_or_share_reaches_an_exported_file() {
 
     let choice = ExportChoice {
         parts: vec![Part::Memories, Part::Journal, Part::Artifacts],
-        schedules: true,
-        triggers: true,
+        schedules: true.into(),
+        triggers: true.into(),
+        ..Default::default()
     };
     let owner = person(OWNER, &[]);
     let exported = agent_file::export(&runtime.services(), &owner, AGENT, &choice).await.unwrap();
@@ -194,6 +202,29 @@ async fn no_secret_owner_or_share_reaches_an_exported_file() {
         let body = String::from_utf8_lossy(bytes);
         for needle in ["MARKER", OWNER, "sharee-q2", "/hooks/", "/api/v1/"] {
             assert!(!body.contains(needle), "{name} holds {needle}:\n{body}");
+        }
+    }
+    assert!(text.contains("ORDINARY-mcp-command"), "ordinary settings go with a .vz:\n{text}");
+
+    // Without settings, alone or with parts, nothing of how a connection is set up is said.
+    let bare = [
+        ExportChoice { schedules: true.into(), triggers: true.into(), ..Default::default() },
+        ExportChoice { parts: vec![Part::Memories], settings: Some(false), ..Default::default() },
+    ];
+    for choice in bare {
+        let exported = agent_file::export(&runtime.services(), &owner, AGENT, &choice).await.unwrap();
+        let text = if choice.parts.is_empty() {
+            assert_eq!(exported.file_name, "Pele.Vizierfile");
+            std::fs::read_to_string(exported.file.path()).unwrap()
+        } else {
+            let files = unpacked(exported.file.path());
+            String::from_utf8(files.into_iter().find(|(n, _)| n == "Vizierfile").unwrap().1).unwrap()
+        };
+        for kind in &kinds {
+            assert!(text.contains(&format!("kind: {kind}")), "{kind} is still named:\n{text}");
+        }
+        for needle in ["MARKER", "ORDINARY"] {
+            assert!(!text.contains(needle), "a Vizierfile without settings holds {needle}:\n{text}");
         }
     }
 }
@@ -236,8 +267,9 @@ async fn chat_history_needs_the_permission_to_share_conversations() {
     // Lacking every other feature limit takes nothing else away.
     let everything_else = ExportChoice {
         parts: vec![Part::Memories, Part::Journal, Part::Artifacts],
-        schedules: true,
-        triggers: true,
+        schedules: true.into(),
+        triggers: true.into(),
+        ..Default::default()
     };
     agent_file::export(&s, &owner, AGENT, &everything_else).await.unwrap();
 }

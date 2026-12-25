@@ -95,6 +95,10 @@ The journal is read through `service::learning`, by people who may edit the agen
 
 An agent travels as a **Vizierfile** (YAML: its settings, skills, functions, schedules, triggers and *requirements*) or a **`.vz`** zip that holds the Vizierfile, a `manifest.json` of checksums, and the parts chosen at export: `memory/`, `journal/entries.jsonl`, `artifacts/` and `history/`. Integrations and secrets are written as requirements, never as values: `strip.rs` removes every key, and an import asks for them again. Who may export, and whether conversations may go, is decided in `service::agent_file`, not in the handlers.
 
+An `ExportChoice` holds a `Pick` for integrations (by id), schedules and triggers (by slug): all, none, or the ones named. An id the agent no longer has refuses the whole export (409 `export_items_gone`), so no file quietly lacks something. Nobody chooses the file's type: `ExportChoice::is_archive` makes a `.vz` when there is a part, or an integration with its ordinary settings, and a Vizierfile otherwise. The page works out the same answer in `webui/app/lib/exportChoice.ts`; both are held to `tests/fixtures/agent_file/file-type.json`.
+
+A requirement written without settings has `settings: {}` and, in `needs`, only what its kind always requires: nothing of how it was set up, not even the names in its maps. What an integration still lacks on import is `inspect::still_missing`, asked of the settings it would be created with, by both the plan and `decide()`; `decide()` then asks the kind's `validate`, so a wrong value is a 422 on its field before anything is staged.
+
 An import is two calls. **Inspect** reads the file and writes nothing: it returns an `ImportPlan` with each requirement's state on this install, the parts, and what the importer's role leaves out (`inspect::Limits`). **Import** checks the person's choices against the same rules, then:
 
 1. reserves the ID in process (`deps.agent_imports`), so a create or a second import of the same ID waits for it; two processes sharing one database are not covered, and the later one fails at create and purges;

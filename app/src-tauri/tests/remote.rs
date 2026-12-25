@@ -149,6 +149,18 @@ async fn a_server_is_probed_signed_into_and_used_as_its_person() {
     assert_eq!(asset.status, 200);
     assert!(asset.headers.iter().any(|(n, _)| n == "content-type"));
 
+    // A file asked for with a POST is written as it came; a refusal comes back, and saves nothing.
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("Plug.Vizierfile");
+    let saved = vizier_app::desktop::save_posted(&remote, "/agents/plug/export", "{}".into(), &file).await.unwrap();
+    assert!(saved.is_none(), "{saved:?}");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("name: Plug"));
+    let refused = dir.path().join("refused.Vizierfile");
+    let body = json!({ "schedules": ["lost"] }).to_string();
+    let reply = vizier_app::desktop::save_posted(&remote, "/agents/plug/export", body, &refused).await.unwrap().unwrap();
+    assert_eq!(reply.status, 409, "{reply:?}");
+    assert!(!refused.exists());
+
     assert_eq!(signed_out.load(Ordering::SeqCst), 0);
 }
 

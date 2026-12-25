@@ -46,13 +46,13 @@ test('a webhook needs managing tasks and the public webhook action', () => {
 test('a Chat sharee sees only chat', () => {
     const a = agent('chat', ['chat'])
     assert.deepEqual(hiddenEssentialPages(a), ['artifacts', 'tasks', 'triggers', 'connections'])
-    assert.deepEqual(hiddenMenuPages(a), ['memory', 'skills', 'functions', 'learning', 'config', 'secrets'])
+    assert.deepEqual(hiddenMenuPages(a), ['memory', 'skills', 'functions', 'learning', 'config', 'export', 'secrets'])
 })
 
 test('a Collaborator sees memory, artifacts and tasks but no settings', () => {
     const a = agent('collaborator', ['chat', 'read_memory', 'read_artifacts', 'read_tasks'])
     assert.deepEqual(hiddenEssentialPages(a), ['connections'])
-    assert.deepEqual(hiddenMenuPages(a), ['functions', 'learning', 'config', 'secrets'])
+    assert.deepEqual(hiddenMenuPages(a), ['functions', 'learning', 'config', 'export', 'secrets'])
 })
 
 const shell = { id: 'shell', required_permission: 'agents:shell' }

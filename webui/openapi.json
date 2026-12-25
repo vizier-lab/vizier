@@ -3724,6 +3724,53 @@
             "description": "No such agent"
           }
         }
+      },
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "operationId": "agent_export_selected",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The file: a `.vz` (application/zip) when it holds a part or an integration's settings, a Vizierfile (application/yaml) otherwise",
+            "content": {
+              "application/zip": {}
+            }
+          },
+          "400": {
+            "description": "An unknown part"
+          },
+          "403": {
+            "description": "Not the owner or a manager of every agent, or chat history without the permission to share conversations"
+          },
+          "404": {
+            "description": "No such agent"
+          },
+          "409": {
+            "description": "`export_items_gone`: the agent no longer has some of the listed items, named in `items`. No file is made"
+          }
+        }
       }
     },
     "/agents/{agent_id}/export/summary": {
@@ -13481,7 +13528,7 @@
         "properties": {
           "data": {
             "type": "object",
-            "description": "What the Export dialog shows before anything is packed.",
+            "description": "What the Export page shows before anything is packed.",
             "required": [
               "parts",
               "schedules",
@@ -13489,9 +13536,19 @@
               "integrations",
               "secrets",
               "history_allowed",
-              "other_authors"
+              "other_authors",
+              "definition_bytes",
+              "integration_items",
+              "schedule_items",
+              "trigger_items"
             ],
             "properties": {
+              "definition_bytes": {
+                "type": "integer",
+                "format": "int64",
+                "description": "The size of the Vizierfile with every item in it: at most what the definition takes.",
+                "minimum": 0
+              },
               "history_allowed": {
                 "type": "boolean",
                 "description": "Whether the caller may include chat history."
@@ -13502,6 +13559,13 @@
                   "null"
                 ],
                 "description": "Why not, when they may not: `role_share_conversations`."
+              },
+              "integration_items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ExportItem"
+                },
+                "description": "By family, then name."
               },
               "integrations": {
                 "type": "integer",
@@ -13532,6 +13596,13 @@
                   ]
                 }
               },
+              "schedule_items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ExportItem"
+                },
+                "description": "By title."
+              },
               "schedules": {
                 "type": "integer",
                 "format": "int64",
@@ -13542,6 +13613,13 @@
                 "type": "integer",
                 "format": "int64",
                 "minimum": 0
+              },
+              "trigger_items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ExportItem"
+                },
+                "description": "By title."
               },
               "triggers": {
                 "type": "integer",
@@ -24554,9 +24632,102 @@
           "failed"
         ]
       },
+      "ExportItem": {
+        "type": "object",
+        "description": "One integration, schedule or trigger an export can include. Never its settings.",
+        "required": [
+          "id",
+          "name",
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "family": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntegrationFamily",
+                "description": "Integrations only."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "An integration's id, or a slug."
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An integration's or a trigger's kind."
+          },
+          "name": {
+            "type": "string"
+          },
+          "schedule": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleSpec",
+                "description": "Schedules only."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ExportSelection": {
+        "type": "object",
+        "description": "What to export, item by item. Whatever isn't listed stays out.",
+        "properties": {
+          "integrations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The integrations to include, by id.",
+            "default": []
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`memories`, `journal`, `artifacts`, `history`.",
+            "default": []
+          },
+          "schedules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The schedules to include, by slug, each with its on or off.",
+            "default": []
+          },
+          "settings": {
+            "type": "boolean",
+            "description": "Whether integrations go with their ordinary settings. Keys never do.",
+            "default": false
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The triggers to include, by slug, each with its on or off.",
+            "default": []
+          }
+        }
+      },
       "ExportSummary": {
         "type": "object",
-        "description": "What the Export dialog shows before anything is packed.",
+        "description": "What the Export page shows before anything is packed.",
         "required": [
           "parts",
           "schedules",
@@ -24564,9 +24735,19 @@
           "integrations",
           "secrets",
           "history_allowed",
-          "other_authors"
+          "other_authors",
+          "definition_bytes",
+          "integration_items",
+          "schedule_items",
+          "trigger_items"
         ],
         "properties": {
+          "definition_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The size of the Vizierfile with every item in it: at most what the definition takes.",
+            "minimum": 0
+          },
           "history_allowed": {
             "type": "boolean",
             "description": "Whether the caller may include chat history."
@@ -24577,6 +24758,13 @@
               "null"
             ],
             "description": "Why not, when they may not: `role_share_conversations`."
+          },
+          "integration_items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportItem"
+            },
+            "description": "By family, then name."
           },
           "integrations": {
             "type": "integer",
@@ -24607,6 +24795,13 @@
               ]
             }
           },
+          "schedule_items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportItem"
+            },
+            "description": "By title."
+          },
           "schedules": {
             "type": "integer",
             "format": "int64",
@@ -24617,6 +24812,13 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          },
+          "trigger_items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportItem"
+            },
+            "description": "By title."
           },
           "triggers": {
             "type": "integer",
@@ -29170,7 +29372,7 @@
           },
           {
             "type": "object",
-            "description": "An integration whose keys must be given, named by their paths in its settings. Sent as\n`missing`, apart from the requirement's own `needs` beside it.",
+            "description": "An integration whose keys or required settings must be given, named by their paths. Sent as\n`missing`, apart from the requirement's own `needs` beside it.",
             "required": [
               "missing",
               "state"

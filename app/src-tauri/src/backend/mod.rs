@@ -38,6 +38,10 @@ pub trait Backend: Send + Sync {
     async fn get(&self, uri: &str, range: Option<&str>, extra: &[(&str, &str)], keep: &[&str])
     -> Result<AssetReply, IpcError>;
 
+    /// A POST of `json` to `uri` (a full `/api/v1/...` path) whose answer may be a file, keeping
+    /// only the `keep` headers.
+    async fn post_for_bytes(&self, uri: &str, json: Vec<u8>, keep: &[&str]) -> Result<AssetReply, IpcError>;
+
     /// Opens a conversation stream. Refused with the status a WebSocket upgrade would answer.
     async fn open_topic(&self, agent_id: &str, channel_id: &str, topic_id: &str, sink: Sink)
     -> Result<Arc<dyn Stream>, TopicRefused>;
@@ -125,6 +129,9 @@ impl Backend for Unavailable {
         Err(IpcError::not_ready())
     }
     async fn get(&self, _: &str, _: Option<&str>, _: &[(&str, &str)], _: &[&str]) -> Result<AssetReply, IpcError> {
+        Err(IpcError::not_ready())
+    }
+    async fn post_for_bytes(&self, _: &str, _: Vec<u8>, _: &[&str]) -> Result<AssetReply, IpcError> {
         Err(IpcError::not_ready())
     }
     async fn open_topic(&self, _: &str, _: &str, _: &str, _: Sink) -> Result<Arc<dyn Stream>, TopicRefused> {

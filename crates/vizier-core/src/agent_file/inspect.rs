@@ -2,7 +2,7 @@
 //! with whether this install meets it, and what the importer's role leaves out. Nothing is
 //! written.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
 
@@ -125,22 +125,46 @@ pub async fn model_state(deps: &VizierDependencies, provider: &crate::config::pr
     if connected { RequirementState::Met } else { RequirementState::ProviderNotConnected }
 }
 
-/// The keys an integration still needs: those the file named, less the ones the kind makes.
+/// What an integration in the file still needs before it can be created.
 pub fn integration_state(deps: &VizierDependencies, requirement: &IntegrationRequirement) -> RequirementState {
-    let generated: BTreeSet<String> = deps
-        .integration_kinds
-        .get(&requirement.kind)
-        .map(|kind| {
-            super::export::secret_paths(&kind.listing()).into_iter().filter(|(_, generated)| *generated).map(|(p, _)| p).collect()
-        })
-        .unwrap_or_default();
-    let needs: Vec<String> = requirement
+    let needs = still_missing(deps, requirement, &requirement.settings);
+    if needs.is_empty() { RequirementState::Met } else { RequirementState::NeedsKey { needs } }
+}
+
+/// What an integration lacks if it is created with `settings`: the secrets the file named that
+/// have no value, and what its kind requires.
+pub fn still_missing(
+    deps: &VizierDependencies,
+    requirement: &IntegrationRequirement,
+    settings: &serde_json::Value,
+) -> Vec<String> {
+    let empty = |path: &str| {
+        let value = match path.split_once('.') {
+            Some((key, name)) => settings.get(key).and_then(|map| map.get(name)),
+            None => settings.get(path),
+        };
+        !value.is_some_and(super::strip::has_value)
+    };
+    let Some(kind) = deps.integration_kinds.get(&requirement.kind) else {
+        return requirement.needs.iter().filter(|path| empty(path)).cloned().collect();
+    };
+    // Whether the server makes each up itself, by the secret field it is in.
+    let secrets: BTreeMap<String, bool> = super::export::secret_paths(&kind.listing())
+        .into_iter()
+        .map(|(path, generated)| (path.trim_end_matches(".*").to_string(), generated))
+        .collect();
+    let mut missing: Vec<String> = requirement
         .needs
         .iter()
-        .filter(|path| !generated.contains(path.split('.').next().unwrap_or(path)))
+        .filter(|path| secrets.get(path.split('.').next().unwrap_or(path)) == Some(&false) && empty(path))
         .cloned()
         .collect();
-    if needs.is_empty() { RequirementState::Met } else { RequirementState::NeedsKey { needs } }
+    for path in super::export::required_settings(kind.as_ref(), settings) {
+        if !missing.contains(&path) {
+            missing.push(path);
+        }
+    }
+    missing
 }
 
 /// What the importer's role and this install allow, asked once.

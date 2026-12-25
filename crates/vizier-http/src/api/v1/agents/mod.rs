@@ -123,7 +123,7 @@ pub fn agents() -> Router<HTTPState> {
             "/import/inspect",
             post(agent_file::import_inspect).layer(axum::extract::DefaultBodyLimit::max(agent_file::MAX_IMPORT_BYTES)),
         )
-        .route("/{agent_id}/export", get(agent_file::export))
+        .route("/{agent_id}/export", get(agent_file::export).post(agent_file::export_selected))
         .route("/{agent_id}/export/summary", get(agent_file::export_summary))
         .route("/{agent_id}/ping", get(ping_agent))
         .route("/{agent_id}/restart", post(restart_agent))

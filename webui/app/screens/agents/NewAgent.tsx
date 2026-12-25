@@ -47,6 +47,13 @@ export function useCreate(onRefused: (draft: AgentDraft, reason: string, field?:
     const location = useLocation()
     const where = useRef(location.pathname)
     where.current = location.pathname
+    // A page that was left no longer says where the person is, so it must not claim they are still on it.
+    useEffect(() => {
+        where.current = location.pathname
+        return () => {
+            where.current = ''
+        }
+    }, [location.pathname])
     return (draft: AgentDraft, run: (draft: AgentDraft) => Promise<Created> = createFromDraft) => {
         const from = where.current
         void run(draft).then(

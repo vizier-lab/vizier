@@ -4838,7 +4838,7 @@ async fn agent_file_an_exported_agent_answers_on_another_install() {
     // The agent keeps answering while it is exported: the export never pauses it.
     let session = VizierSession("plug".into(), VizierChannelId::HTTP("e2e".into(), "export".into()), Some("export".into()));
     let owner = principal("owner-e2e", &[]);
-    let choice = ExportChoice { parts: vec![Part::Memories, Part::Journal, Part::Artifacts], schedules: true, triggers: false };
+    let choice = ExportChoice { parts: vec![Part::Memories, Part::Journal, Part::Artifacts], schedules: true.into(), ..Default::default() };
     let services = from.services();
     let (reply, exported) = tokio::join!(chat(from.transport(), &session, "hello"), agent_file::export(&services, &owner, "plug", &choice));
     assert!(!reply.is_empty(), "the agent answered during the export");
@@ -4875,6 +4875,27 @@ async fn agent_file_an_exported_agent_answers_on_another_install() {
     let artifact = to.deps().storage.get_artifact_by_name("plug-2", "map.txt").await.unwrap().expect("the artifact came along");
     assert_eq!(to.deps().artifacts.read_content("plug-2", &artifact.id).await.unwrap(), b"north is up");
     assert!(to.deps().storage.get_memory_detail("plug-2".into(), Some("notes".into()), "places/lisbon".into()).await.unwrap().is_some());
+
+    // Exported again by picks, it answers with those and no others.
+    let picked = ExportChoice { schedules: vizier_core::agent_file::Pick::only(["monthly-review"]), ..Default::default() };
+    let small = agent_file::export(&services, &owner, "plug", &picked).await.unwrap();
+    assert_eq!(small.file_name, "Agent-plug.Vizierfile");
+    let mut plan = agent_file::inspect(&s, &who, small.file.path()).await.unwrap();
+    plan.agent.agent_id = "plug-picked".into();
+    let few = ImportChoices {
+        agent: plan.agent,
+        parts: vec![],
+        schedules: plan.schedules.iter().map(|d| (d.slug.clone(), d.active)).collect(),
+        triggers: Default::default(),
+        integrations: Default::default(),
+        secrets: Default::default(),
+    };
+    agent_file::import(&s, &who, small.file.path(), few).await.unwrap();
+    let moved = VizierSession("plug-picked".into(), VizierChannelId::HTTP("e2e".into(), "picked".into()), Some("picked".into()));
+    assert!(!chat(to.transport(), &moved, "hello").await.is_empty(), "the agent made from a few picks answers");
+    let tasks = to.deps().storage.get_task_list(Some("plug-picked".into()), None).await.unwrap();
+    assert_eq!(tasks.iter().map(|t| (t.slug.as_str(), t.is_active)).collect::<Vec<_>>(), [("monthly-review", false)]);
+    assert!(to.deps().storage.get_artifact_by_name("plug-picked", "map.txt").await.unwrap().is_none());
 
     // A round trip changes nothing but the version, the ID and the time it was written.
     let again = agent_file::export(&s, &principal("importer-e2e", &[]), "plug-2", &choice).await.unwrap().file;

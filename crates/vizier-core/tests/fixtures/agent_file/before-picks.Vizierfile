@@ -1,0 +1,104 @@
+format: 1
+vizier_version: 0.20.0-rc.1
+agent:
+  agent_id: pele
+  name: Pele
+  provider: dummyplug
+  model: dummyplug
+  system_prompt: You are Pele.
+  thinking_depth: 1
+  checkpoint_threshold: 0.8
+  tools:
+    fetch: false
+    http_client: false
+    timeout: 30m
+    tts: false
+    tts_settings:
+      provider: kokoro
+    stt: false
+    stt_settings:
+      provider: whisper
+    read_image: false
+    read_image_settings: {}
+    image_gen: false
+    image_gen_settings:
+      provider: openai
+    live_voice:
+      enabled: false
+      settings:
+        idle_stop_seconds: 180
+        max_utterance_seconds: 60
+        end_of_utterance_ms: 1400
+  prompt_timeout: 1h
+  reflection_enabled: false
+  dream_enabled: false
+  silent_read_initiative_chance: 0.0
+functions:
+- name: weather
+  category: travel
+  description: The weather in a city
+  input_schema:
+    type: object
+  script: secret('OPENWEATHER_KEY')
+  calls: []
+  enabled: true
+requires:
+  model:
+    provider: dummyplug
+    model: dummyplug
+  integrations:
+  - name: Brave Search
+    kind: brave_search
+    family: addon
+    needed: true
+    enabled: true
+    settings:
+      safesearch: true
+    needs:
+    - api_key
+  - name: Telegram
+    kind: telegram
+    family: channel
+    needed: true
+    enabled: true
+    settings: {}
+    needs:
+    - token
+  - name: github
+    kind: mcp
+    family: mcp
+    needed: true
+    enabled: true
+    settings:
+      args:
+      - -y
+      - server-github
+      command: npx
+      env:
+        GITHUB_TOKEN: ''
+      transport: local
+    needs:
+    - env.GITHUB_TOKEN
+  - name: remote
+    kind: mcp
+    family: mcp
+    needed: true
+    enabled: true
+    settings:
+      headers:
+        X-Key: ''
+      transport: http
+      uri: https://mcp.example.com/
+    needs:
+    - headers.X-Key
+  secrets:
+  - name: OPENWEATHER_KEY
+    needed: true
+    used_by:
+    - weather
+schedules:
+- slug: weekly-digest
+  title: Weekly digest
+  instruction: Sum up the week
+  schedule: !cron 0 9 * * 1
+  active: true

@@ -1,9 +1,10 @@
 import { transport } from './transport'
-export { ApiError, TOKEN_KEY, API_BASE, getToken, setToken, setUnauthorizedHandler, redirectToLogin } from './transport/common'
+import type { UploadInit } from './transport/common'
+export { isAborted, ApiError, TOKEN_KEY, API_BASE, getToken, setToken, setUnauthorizedHandler, redirectToLogin } from './transport/common'
 
 /** Sends a request and unwraps the `APIResponse` envelope. */
-export function request<T>(method: string, path: string, body?: unknown, init?: { signal?: AbortSignal; raw?: boolean }): Promise<T> {
-    if (typeof FormData !== 'undefined' && body instanceof FormData) return transport.upload<T>(path, body)
+export function request<T>(method: string, path: string, body?: unknown, init?: { signal?: AbortSignal; raw?: boolean; onProgress?: UploadInit['onProgress'] }): Promise<T> {
+    if (typeof FormData !== 'undefined' && body instanceof FormData) return transport.upload<T>(path, body, init)
     return transport.request<T>(method, path, body, init)
 }
 

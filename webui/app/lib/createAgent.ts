@@ -1,5 +1,6 @@
 import { ApiError } from '../api/client'
 import { createAgent } from '../api/endpoints/agents'
+import type { UploadInit } from '../api/transport/common'
 import { importAgent, type ImportChoices } from '../api/endpoints/agentFile'
 import { createIntegration, setGrant } from '../api/endpoints/integrations'
 import { useAgents } from '../stores/agents'
@@ -54,12 +55,12 @@ export async function createFromDraft(draft: AgentDraft): Promise<Created> {
  * Create the agent from an imported file: one call that brings everything or nothing, with the
  * same pending tile as a create. A refusal throws with the server's reason.
  */
-export async function importFromFile(file: File, choices: ImportChoices): Promise<Created> {
+export async function importFromFile(file: File, choices: ImportChoices, onProgress?: UploadInit['onProgress']): Promise<Created> {
     const { agent_id: agentId, name } = choices.agent
     useAgents.getState().startCreating({ agentId, name })
     try {
         try {
-            await importAgent(file, choices)
+            await importAgent(file, choices, { onProgress })
         } catch (e) {
             // The field says which row of the page to point at.
             const field = e instanceof ApiError ? (e.data as { field?: string } | undefined)?.field : undefined

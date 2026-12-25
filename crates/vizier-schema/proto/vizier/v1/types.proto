@@ -908,6 +908,18 @@ message EventStatus {
   }
 }
 
+// One integration, schedule or trigger an export can include. Never its settings.
+message ExportItem {
+  bool enabled = 1;
+  optional IntegrationFamily.Enum family = 2;
+  // An integration's id, or a slug.
+  string id = 3;
+  // An integration's or a trigger's kind.
+  optional string kind = 4;
+  string name = 5;
+  ScheduleSpec schedule = 6;
+}
+
 message FailedTotals {
   // `null` when nothing failed is priced.
   optional double cost_usd = 1;

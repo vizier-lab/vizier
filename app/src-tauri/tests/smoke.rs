@@ -127,6 +127,19 @@ async fn first_run_owner_api_chat_and_lock() {
         let dest = cfg.path().join("out.bin");
         desktop::save_file(&engine, "/status", &dest).await.unwrap();
         assert!(std::fs::metadata(&dest).unwrap().len() > 0);
+
+        // A file asked for with a POST is written the same way; a refusal comes back instead of
+        // being saved as the file.
+        let export = cfg.path().join("Plug.Vizierfile");
+        let saved = desktop::save_posted(&engine, "/agents/plug/export", "{}".into(), &export).await.unwrap();
+        assert!(saved.is_none(), "{saved:?}");
+        assert!(std::fs::read_to_string(&export).unwrap().contains("name: Plug"));
+        let refused = cfg.path().join("refused.Vizierfile");
+        let body = json!({ "schedules": ["lost"] }).to_string();
+        let reply = desktop::save_posted(&engine, "/agents/plug/export", body, &refused).await.unwrap().unwrap();
+        assert_eq!(reply.status, 409, "{reply:?}");
+        assert!(format!("{reply:?}").contains("export_items_gone"), "{reply:?}");
+        assert!(!refused.exists(), "no file is made");
     }
 
     // Asset GET: only GET, only /api/v1.

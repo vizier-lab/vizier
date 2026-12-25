@@ -1,6 +1,8 @@
 // The browser transport: fetch and a WebSocket per topic, with a bearer token.
 import {
     API_BASE,
+    ApiError,
+    aborted,
     getToken,
     relativeToApi,
     settle,
@@ -10,6 +12,7 @@ import {
     type Transport,
     type TopicHandle,
     type TopicOptions,
+    type UploadInit,
 } from './common'
 import { TopicSocket } from './websocket'
 
@@ -35,6 +38,42 @@ async function send<T>(method: string, path: string, body: unknown, init?: { sig
     return settle<T>(res.status, json, path, init?.raw)
 }
 
+/** `fetch` can't say how much of a body has been sent; this can. */
+function sendForm<T>(path: string, form: FormData, { onProgress, signal }: UploadInit = {}): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+        if (signal?.aborted) return reject(aborted())
+        const xhr = new XMLHttpRequest()
+        const cancel = () => xhr.abort()
+        const done = (settled: () => void) => {
+            signal?.removeEventListener('abort', cancel)
+            settled()
+        }
+        xhr.open('POST', `${API_BASE}${path}`)
+        const token = getToken()
+        if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+        if (onProgress) xhr.upload.onprogress = (e) => onProgress({ sent: e.loaded, total: e.total })
+        xhr.onload = () =>
+            done(() => {
+                let json: Envelope<T> | undefined
+                try {
+                    json = JSON.parse(xhr.responseText) as Envelope<T>
+                } catch {
+                    json = undefined
+                }
+                if (xhr.status >= 400 && json?.message == null && xhr.statusText) json = { ...(json ?? { status: xhr.status }), message: xhr.statusText }
+                try {
+                    resolve(settle<T>(xhr.status, json, path))
+                } catch (e) {
+                    reject(e)
+                }
+            })
+        xhr.onerror = () => done(() => reject(new ApiError(0, 'unreachable', 'The connection to the server was lost.')))
+        xhr.onabort = () => done(() => reject(aborted()))
+        signal?.addEventListener('abort', cancel)
+        xhr.send(form)
+    })
+}
+
 export function topicUrl(t: { agentId: string; channelId: string; topicId: string }, token: string): string {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
     return `${proto}//${location.host}${API_BASE}/agents/${t.agentId}/channel/${encodeURIComponent(t.channelId)}/topic/${encodeURIComponent(t.topicId)}/chat?token=${encodeURIComponent(token)}`
@@ -51,7 +90,7 @@ export const http: Transport = {
         return typeof location === 'undefined' ? '' : location.origin
     },
     request: (method, path, body, init) => send(method, path, body, init),
-    upload: (path, form) => send('POST', path, form),
+    upload: sendForm,
     fetchFile(path, init) {
         const headers: Record<string, string> = {}
         const token = getToken()
@@ -67,8 +106,16 @@ export const http: Transport = {
     },
     frameUrl: (path) => `${API_BASE}${relativeToApi(path)}`,
     appFrameUrl: (path) => `${API_BASE}${relativeToApi(path)}`,
-    async saveFile(path, filename) {
-        const res = await this.fetchFile(path)
+    async saveFile(path, filename, body) {
+        const token = getToken()
+        const res =
+            body === undefined
+                ? await this.fetchFile(path)
+                : await fetch(`${API_BASE}${path}`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                      body: JSON.stringify(body),
+                  })
         // An error's body is not the file: saved under the file's name, it would look like a download.
         if (!res.ok) settle(res.status, await res.json().catch(() => undefined), path)
         const href = URL.createObjectURL(await res.blob())

@@ -26,6 +26,24 @@ fn spooled(bytes: &[u8]) -> Result<tempfile::NamedTempFile, vizier_core::service
     Ok(file)
 }
 
+impl AgentsRpcs {
+    /// Both exports: the file made from `choice`, as one stream.
+    async fn export(
+        &self,
+        user: &vizier_core::auth::Principal,
+        agent_id: &str,
+        choice: Result<vizier_core::agent_file::ExportChoice, vizier_core::service::ServiceError>,
+    ) -> Result<Response<tonic::codegen::BoxStream<proto::BlobChunk>>, Status> {
+        let exported = async { vizier_core::service::agent_file::export(&self.0.svc, user, agent_id, &choice?).await }
+            .await
+            .map_err(|e| crate::status::status(&e))?;
+        // The archive is built whole before it is sent, so it is read into memory; a range isn't
+        // offered, as REST offers none.
+        let data = tokio::fs::read(exported.file.path()).await.map_err(|e| Status::internal(e.to_string()))?;
+        Ok(Response::new(super::blob::bytes(exported.content_type, Some(exported.file_name.clone()), data)))
+    }
+}
+
 #[tonic::async_trait]
 impl Agents for AgentsRpcs {
     async fn agent_export(
@@ -34,16 +52,17 @@ impl Agents for AgentsRpcs {
     ) -> Result<Response<tonic::codegen::BoxStream<proto::BlobChunk>>, Status> {
         use vizier_core::service::agent_file as service;
         let (user, req) = self.0.caller(request, "agent_export").await?;
-        let exported = async {
-            let choice = service::export_choice(req.parts.as_deref(), req.schedules.as_deref(), req.triggers.as_deref())?;
-            service::export(&self.0.svc, &user, &req.agent_id, &choice).await
-        }
-        .await
-        .map_err(|e| crate::status::status(&e))?;
-        // The archive is built whole before it is sent, so it is read into memory; a range isn't
-        // offered, as REST offers none.
-        let data = tokio::fs::read(exported.file.path()).await.map_err(|e| Status::internal(e.to_string()))?;
-        Ok(Response::new(super::blob::bytes(exported.content_type, Some(exported.file_name.clone()), data)))
+        let choice = service::export_choice(req.parts.as_deref(), req.schedules.as_deref(), req.triggers.as_deref());
+        self.export(&user, &req.agent_id, choice).await
+    }
+
+    async fn agent_export_selected(
+        &self,
+        request: Request<proto::AgentExportSelectedRequest>,
+    ) -> Result<Response<tonic::codegen::BoxStream<proto::BlobChunk>>, Status> {
+        let (user, req) = self.0.caller(request, "agent_export_selected").await?;
+        let choice = vizier_core::service::agent_file::export_selection(input(&req, &["agent_id", "range"])?);
+        self.export(&user, &req.agent_id, choice).await
     }
 
     async fn agent_export_summary(
