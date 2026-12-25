@@ -4,13 +4,17 @@
 //! Anything that acts on an integration asks here. `IntegrationStorage::list_agent_integrations`
 //! returns what is stored, which a switch does not change; it is for showing and managing.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use anyhow::Result;
 
 use crate::{
+    integrations::{IntegrationKinds, resolve},
     schema::{GlobalServer, Integration},
-    storage::{VizierStorage, install_integration::InstallIntegrationStorage, integration::IntegrationStorage},
+    storage::{
+        VizierStorage, install_integration::InstallIntegrationStorage, integration::IntegrationStorage,
+        secret::SecretStorage,
+    },
 };
 
 #[derive(Debug, Clone, Default)]
@@ -20,8 +24,14 @@ pub struct InUse {
     pub integrations: Vec<Integration>,
     /// Ids of its own integrations and connected servers that the install turned off.
     pub turned_off: HashSet<String>,
+    /// Why some of its connections can't be used although they are on, by id: a secret they refer
+    /// to is missing or doesn't fit.
+    pub unusable: HashMap<String, String>,
     /// The install revision this was read at, or an older one.
     pub revision: i64,
+    /// How many changes the agent's secrets had seen when they were read, or an older count.
+    /// `None` when no connection refers to one, so there is nothing to watch.
+    pub secrets_seen: Option<i64>,
 }
 
 impl InUse {
@@ -30,14 +40,24 @@ impl InUse {
     }
 }
 
-pub async fn in_use(storage: &VizierStorage, agent_id: &str) -> Result<InUse> {
+/// The secrets its connections refer to are filled in, so what this returns is for use only:
+/// never to be shown or saved.
+pub async fn in_use(storage: &VizierStorage, kinds: &IntegrationKinds, agent_id: &str) -> Result<InUse> {
     // First: a change landing between these reads then leaves an older revision here, so the
     // next start of work looks again.
     let revision = storage.install_revision().await?;
     let off = kinds_off(storage).await?;
     let own = storage.list_agent_integrations(agent_id).await?;
     let servers = storage.connected_servers(agent_id).await?;
-    Ok(select(agent_id, own, servers, &off, revision))
+    let mut out = select(agent_id, own, servers, &off, revision);
+    // Before the values, for the same reason as the revision.
+    if resolve::uses_agent_secrets(kinds, &out.integrations) {
+        out.secrets_seen = Some(storage.agent_secret_revision(agent_id).await?);
+    }
+    let resolved = resolve::resolve(storage, kinds, std::mem::take(&mut out.integrations)).await?;
+    out.integrations = resolved.usable;
+    out.unusable = resolved.unusable;
+    Ok(out)
 }
 
 /// The kinds turned off for the install.
@@ -84,6 +104,7 @@ mod tests {
             created_at: crate::time::now(),
             updated_at: crate::time::now(),
             global: false,
+            secret_values: Default::default(),
         }
     }
 

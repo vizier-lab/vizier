@@ -130,7 +130,7 @@ Because it is paid for on every turn, it has tighter [size limits](./memory.md#s
 
 ## Secrets
 
-An agent can keep named credentials in its own store and use them in its work without ever showing them to the model. You manage the store in the WebUI under **Secrets** (or `GET|PUT|DELETE /api/v1/agents/{id}/secrets[/{name}]`); no screen or route returns a value. See [Agent Secrets](./secrets.md) for the limits and the redaction boundary.
+An agent can keep named credentials in its own store and use them in its work without ever showing them to the model. You manage the store in the WebUI under **Secrets** (or `GET|PUT|DELETE /api/v1/agents/{id}/secrets[/{name}]`); no screen or route returns a value. A [connection can use one by name](./secrets.md#using-a-secret-in-a-connection) as well. See [Secrets](./secrets.md) for the limits and the redaction boundary.
 
 ## Sessions, topics, and checkpoints
 
@@ -161,6 +161,7 @@ Three things decide what a person may do on an agent: their **role**, whether th
   - Admin: `users:manage`, `roles:manage`, `settings:providers`, `agents:view_all` (read every agent), `agents:manage_all` (act as the owner of every agent).
   - Basics: `agents:create`, `settings:api_keys`, `settings:password`.
   - `settings:integrations`: decide what every agent may use and set up global MCP servers, including ones that run commands on the machine running Vizier. See [Integrations for Everyone](./install-integrations.md).
+  - `settings:secrets`: manage the secrets that global MCP servers use. See [Global secrets](./secrets.md#global-secrets).
   - `metavizier`: have an agent with the [Metavizier addon](./metavizier-addon.md) create and manage agents for you, with your own rights on them.
   - Feature limits, which apply to owners too: `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. Without one, nobody holding that role uses the feature, on any agent. The server checks `agents:shell` itself: adding the Shell addon or turning it on without it is refused for every client, while turning it off or removing it is not.
 - **Share.** The owner shares an agent with a person at a preset:

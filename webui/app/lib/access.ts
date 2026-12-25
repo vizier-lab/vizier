@@ -6,6 +6,7 @@ import { useSession } from '../stores/session'
 export const PERMISSIONS = {
     providers: 'settings:providers',
     integrations: 'settings:integrations',
+    globalSecrets: 'settings:secrets',
     users: 'users:manage',
     roles: 'roles:manage',
     createAgent: 'agents:create',

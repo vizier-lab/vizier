@@ -35,7 +35,7 @@ use crate::{
 // Errors
 // ---------------------------------------------------------------------------------------------
 
-fn conflict(conflict: &IntegrationConflict) -> ServiceError {
+pub(super) fn conflict(conflict: &IntegrationConflict) -> ServiceError {
     let (id, name) = conflict.conflicting();
     let code = conflict.code();
     let data = match conflict {

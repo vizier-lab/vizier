@@ -35,6 +35,7 @@ export const SETTINGS_PAGES: SettingsEntry[] = [
     { path: '/settings/channels', title: 'Channels', icon: 'chat', keywords: 'discord telegram whatsapp bot connections', allowed: installConnections },
     { path: '/settings/addons', title: 'Addons', icon: 'addons', keywords: 'connections tools', allowed: installConnections },
     { path: '/settings/mcp', title: 'MCP servers', icon: 'mcp', keywords: 'connections tools model context protocol', allowed: installConnections },
+    { path: '/settings/secrets', title: 'Global secrets', icon: 'key', keywords: 'connections api key token password credentials', allowed: ({ can }) => can('settings:secrets') },
     { path: '/settings/desktop', title: 'Desktop', icon: 'settings', keywords: 'app startup tray updates', allowed: ({ desktop }) => desktop },
 ]
 

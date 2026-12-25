@@ -187,7 +187,7 @@ A session is `(agent, channel, topic)`. Each Discord channel / Telegram chat / W
 - **WebUI**: the agent's **Channels** (agent menu → Connections) page
 - **API**: `POST|PUT|DELETE /api/v1/agents/{id}/integrations[/{integration_id}]`
 
-Changing a connection never restarts the agent or interrupts a conversation: the old bot connection is dropped and the new one established in the background. A bot token is used by one agent only, and an agent has at most one connection per platform.
+Changing a connection never restarts the agent or interrupts a conversation: the old bot connection is dropped and the new one established in the background. A bot token is used by one agent only, and an agent has at most one connection per platform. The token can also be [one of the agent's secrets](./secrets.md#using-a-secret-in-a-connection), `${secret:NAME}`: replace the secret and the bot reconnects with the new token within a few seconds.
 
 
 ## Clearing session files

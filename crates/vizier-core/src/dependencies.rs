@@ -2697,6 +2697,11 @@ mod role_upgrade_tests {
     }
 
     #[tokio::test]
+    async fn global_secret_refs_permission_reaches_only_the_system_role() {
+        reaches_only_the_system_role(crate::access::perm::SETTINGS_SECRETS).await;
+    }
+
+    #[tokio::test]
     async fn cleanup_permission_reaches_only_the_system_role() {
         reaches_only_the_system_role(crate::access::perm::SETTINGS_CLEANUP).await;
     }

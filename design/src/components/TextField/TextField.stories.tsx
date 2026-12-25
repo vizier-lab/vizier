@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { StateGrid, statePseudo } from "../../stories/StateGrid";
+import { SecretPicker } from "../SecretPicker/SecretPicker";
 import { TextField } from "./TextField";
 
 const meta = {
@@ -46,6 +47,7 @@ export const Extensions: Story = {
         defaultValue="https://gateway.example.internal:8443/proxy/openai/v1"
         addon="/chat/completions"
       />
+      <TextField label="Bot token" mono defaultValue="${secret:DISCORD_TOKEN}" action={<SecretPicker names={["DISCORD_TOKEN"]} onPick={() => {}} />} />
       <TextField label="Agent ID" mono locked defaultValue="archivist" helper="Set when the agent was created." />
       <TextField label="Password" type="password" defaultValue="correct horse" />
       <TextField label="Username" size="lg" defaultValue="ganesha" autoComplete="username" />

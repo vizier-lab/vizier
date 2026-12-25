@@ -1,4 +1,4 @@
-import { Button, EntryList, EntryRow, IntegrationLogo, KeyValueList, MenuItem, MoreMenu, Skeleton, Switch, TextField } from '@vizier/design'
+import { Button, EntryList, EntryRow, IntegrationLogo, KeyValueList, MenuItem, MoreMenu, Skeleton, Switch } from '@vizier/design'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { createIntegration, integrationKinds, removeIntegration, updateIntegration, type IntegrationItem } from '../api/endpoints/integrations'
@@ -14,6 +14,9 @@ import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageEmpty } from '../screens/shared/Entries'
 import { ConnectionsFrame } from '../screens/integrations/ConnectionsFrame'
 import { useAgents } from '../stores/agents'
+import { findRefs, holdsRef } from '../lib/secretRefs'
+import { SecretInput } from '../screens/secrets/SecretInput'
+import { AgentSecretsProvider, useSecretSource } from '../screens/secrets/SecretsProvider'
 import { hasCapability, useCapabilities } from '../stores/capabilities'
 import { toast } from '../stores/toasts'
 
@@ -139,58 +142,60 @@ export default function IntegrationsChannels() {
 
     const rows = data ? channelRows(platforms, data.items) : []
     return (
-        <ConnectionsFrame
-            tab="channels"
-            actions={
-                rows.length > 0 && (
-                    <MoreMenu label="More for Channels">
-                        <MenuItem label="Recent changes" onClick={() => setChanges(true)} />
-                    </MoreMenu>
-                )
-            }
-        >
-            {error && !data ? (
-                <PageEmpty kind="error" title="Couldn’t load channels" message={error.message} />
-            ) : !data ? (
-                <Skeleton lines={3} />
-            ) : rows.length === 0 && built.length > 0 ? (
-                <PageEmpty
-                    kind="empty"
-                    icon="channels"
-                    title="Chat platforms are turned off"
-                    message={turnedOff ? <>{turnedOff}. The agent still talks in the WebUI.</> : 'An admin turned them off for every agent. The agent still talks in the WebUI.'}
-                />
-            ) : rows.length === 0 ? (
-                <PageEmpty kind="empty" icon="channels" title="No chat platforms in this build" message={NO_PLATFORMS_MESSAGE} />
-            ) : (
-                <>
-                    <EntryList aria-label="Channels" className="mt-0">
-                        {rows.map(row)}
-                    </EntryList>
-                    {data.items.length === 0 && <p className="pt-16 type-small text-faint">Connect one, and {agentName} answers there as well as here.</p>}
-                </>
-            )}
-
-            <IntegrationChanges agentId={agentId} open={changes} onClose={() => setChanges(false)} />
-            <ConfirmDialog
-                open={deleting !== null}
-                title={`${deleting?.legacy_linked ? 'Unlink' : 'Delete'} ${deleting?.name ?? 'connection'}?`}
-                message={
-                    deleting?.kind === 'whatsapp'
-                        ? 'The agent stops answering on this number and its device keys are removed. Remove the linked device on the phone too.'
-                        : 'The bot stops answering this agent. The bot itself is not touched.'
+        <AgentSecretsProvider agentId={agentId}>
+            <ConnectionsFrame
+                tab="channels"
+                actions={
+                    rows.length > 0 && (
+                        <MoreMenu label="More for Channels">
+                            <MenuItem label="Recent changes" onClick={() => setChanges(true)} />
+                        </MoreMenu>
+                    )
                 }
-                confirmLabel={deleting?.legacy_linked ? 'Unlink' : 'Delete connection'}
-                onConfirm={() => {
-                    const target = deleting
-                    setDeleting(null)
-                    if (!target) return
-                    setOpen((s) => ({ ...s, [target.kind]: false }))
-                    void change(removeIntegration(agentId, target.id), 'Couldn’t remove the connection')
-                }}
-                onCancel={() => setDeleting(null)}
-            />
-        </ConnectionsFrame>
+            >
+                {error && !data ? (
+                    <PageEmpty kind="error" title="Couldn’t load channels" message={error.message} />
+                ) : !data ? (
+                    <Skeleton lines={3} />
+                ) : rows.length === 0 && built.length > 0 ? (
+                    <PageEmpty
+                        kind="empty"
+                        icon="channels"
+                        title="Chat platforms are turned off"
+                        message={turnedOff ? <>{turnedOff}. The agent still talks in the WebUI.</> : 'An admin turned them off for every agent. The agent still talks in the WebUI.'}
+                    />
+                ) : rows.length === 0 ? (
+                    <PageEmpty kind="empty" icon="channels" title="No chat platforms in this build" message={NO_PLATFORMS_MESSAGE} />
+                ) : (
+                    <>
+                        <EntryList aria-label="Channels" className="mt-0">
+                            {rows.map(row)}
+                        </EntryList>
+                        {data.items.length === 0 && <p className="pt-16 type-small text-faint">Connect one, and {agentName} answers there as well as here.</p>}
+                    </>
+                )}
+
+                <IntegrationChanges agentId={agentId} open={changes} onClose={() => setChanges(false)} />
+                <ConfirmDialog
+                    open={deleting !== null}
+                    title={`${deleting?.legacy_linked ? 'Unlink' : 'Delete'} ${deleting?.name ?? 'connection'}?`}
+                    message={
+                        deleting?.kind === 'whatsapp'
+                            ? 'The agent stops answering on this number and its device keys are removed. Remove the linked device on the phone too.'
+                            : 'The bot stops answering this agent. The bot itself is not touched.'
+                    }
+                    confirmLabel={deleting?.legacy_linked ? 'Unlink' : 'Delete connection'}
+                    onConfirm={() => {
+                        const target = deleting
+                        setDeleting(null)
+                        if (!target) return
+                        setOpen((s) => ({ ...s, [target.kind]: false }))
+                        void change(removeIntegration(agentId, target.id), 'Couldn’t remove the connection')
+                    }}
+                    onCancel={() => setDeleting(null)}
+                />
+            </ConnectionsFrame>
+        </AgentSecretsProvider>
     )
 }
 
@@ -214,19 +219,27 @@ function Connection({ item, onSave, onDelete }: { item: IntegrationItem; onSave:
         setChanging(false)
     }
     const whatsapp = item.kind === 'whatsapp'
+    const source = useSecretSource()
+    const token = String(item.settings.token ?? '')
+    const missing = !!source?.names && findRefs(token).some((ref) => !source.names?.includes(ref.name))
     const editing = item.can_edit && !off && (changing || broken)
     const cancel = broken ? undefined : () => setChanging(false)
     return (
         <>
             {off && <TurnedOffNote page="channels" />}
-            {failure && <p className="type-ui text-failed-text">{failure}</p>}
+            {failure && (
+                <p className="type-ui text-failed-text">
+                    {failure}
+                    {missing && ' Add it to the agent’s secrets, or replace the token.'}
+                </p>
+            )}
             {!editing &&
                 (whatsapp ? (
                     <WhatsAppDetails item={item} />
                 ) : (
                     <KeyValueList
                         items={[
-                            { label: 'Token', value: <span className="type-mono-sm">{String(item.settings.token ?? '')}</span> },
+                            { label: 'Token', value: <span className="type-mono-sm">{token}</span> },
                             { label: 'Added by', value: item.creator_name ?? 'unknown' },
                             ...(item.legacy_linked ? [{ label: 'Also used by', value: item.legacy_linked.agents.map((a) => a.name).join(', ') || `${item.legacy_linked.others} other agents` }] : []),
                         ]}
@@ -240,6 +253,7 @@ function Connection({ item, onSave, onDelete }: { item: IntegrationItem; onSave:
                         label="New bot token"
                         helper="The old token stops working for this agent as soon as this is saved."
                         submit="Replace token"
+                        initial={holdsRef(token) && source?.canUse ? token : undefined}
                         onCancel={cancel}
                         onSave={(token) => done({ ...item.settings, token })}
                         end={remove}
@@ -263,11 +277,11 @@ function Connection({ item, onSave, onDelete }: { item: IntegrationItem; onSave:
 
 type FormProps = { submit: string; onCancel?: () => void; end?: ReactNode }
 
-function TokenForm({ label, helper, onSave, ...form }: FormProps & { label: string; helper?: string; onSave: (token: string) => Promise<void> }) {
-    const [token, setToken] = useState('')
+function TokenForm({ label, helper, initial = '', onSave, ...form }: FormProps & { label: string; helper?: string; initial?: string; onSave: (token: string) => Promise<void> }) {
+    const [token, setToken] = useState(initial)
     return (
         <InlineForm {...form} ready={token.trim() !== ''} onSave={() => onSave(token.trim())}>
-            {(problem) => <TextField label={label} mono type="password" autoComplete="off" value={token} invalid={!!problem} helper={problem ?? helper} onChange={(e) => setToken(e.target.value)} autoFocus />}
+            {(problem) => <SecretInput label={label} value={token} invalid={!!problem} helper={problem ?? helper} onChange={setToken} autoFocus />}
         </InlineForm>
     )
 }

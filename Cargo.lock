@@ -11515,6 +11515,7 @@ dependencies = [
  "tokio-tungstenite 0.30.0",
  "tracing",
  "tracing-opentelemetry",
+ "tracing-subscriber",
  "tungstenite 0.30.0",
  "twilight-gateway",
  "twilight-http",

@@ -1,1 +1,1 @@
-export { KeyValueEditor, type KeyValueEditorProps, type KeyValuePair } from "./KeyValueEditor";
+export { KeyValueEditor, type KeyValueEditorProps, type KeyValuePair, type KeyValueRow } from "./KeyValueEditor";

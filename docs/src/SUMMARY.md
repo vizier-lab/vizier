@@ -47,7 +47,7 @@
 - [Voice, Images & Embeddings](./configuration/tools-embedding.md)
 - [Usage and Spend](./configuration/usage.md)
 - [Live Voice](./configuration/live-voice.md)
-- [Agent Secrets](./configuration/secrets.md)
+- [Secrets](./configuration/secrets.md)
 - [Triggers](./configuration/triggers.md)
 - [Artifacts](./configuration/artifacts.md)
 - [Office Addon](./configuration/office-addon.md)

@@ -88,7 +88,7 @@ fn get(conn: &Connection, cipher: &SecretCipher, paths: &dyn IntegrationSecretPa
     Ok(load(conn, cipher, paths, "id = ?1", &[&id])?.into_iter().next())
 }
 
-fn record_install(
+pub(super) fn record_install(
     conn: &Connection,
     subject: InstallSubject,
     subject_id: &str,
@@ -278,16 +278,20 @@ impl InstallIntegrationStorage for SqlStorage {
     }
 
     async fn list_install_events(&self, before: Option<i64>, limit: usize) -> Result<Vec<InstallEvent>> {
-        let conn = self.conn.lock()?;
-        let mut stmt = conn.prepare(
-            "SELECT seq, subject, subject_id, subject_name, actor, action, fields, at FROM install_integration_event \
-             WHERE (CAST(?1 AS BIGINT) IS NULL OR seq < ?1) ORDER BY seq DESC LIMIT ?2",
-        )?;
-        let events = stmt
-            .query_map(params![before, limit as i64], event_from_row)?
-            .collect::<crate::storage::sql::Result<Vec<_>>>()?;
-        Ok(events.into_iter().flatten().collect())
+        list_events(&self.conn.lock()?, "subject != 'secret'", before, limit)
     }
+}
+
+/// Recorded changes matching `filter` (a SQL condition), newest first.
+pub(super) fn list_events(conn: &Connection, filter: &str, before: Option<i64>, limit: usize) -> Result<Vec<InstallEvent>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT seq, subject, subject_id, subject_name, actor, action, fields, at FROM install_integration_event \
+         WHERE (CAST(?1 AS BIGINT) IS NULL OR seq < ?1) AND {filter} ORDER BY seq DESC LIMIT ?2"
+    ))?;
+    let events = stmt
+        .query_map(params![before, limit as i64], event_from_row)?
+        .collect::<crate::storage::sql::Result<Vec<_>>>()?;
+    Ok(events.into_iter().flatten().collect())
 }
 
 /// Without its settings, so a server whose secrets cannot be read can still be removed.

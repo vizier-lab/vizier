@@ -827,7 +827,7 @@ async fn refresh_session_detail(
         deadline: None,
         run_choice: None,
         dream_sources: vec![],
-        secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
+        secret_redactor: agent.secret_redactor().await,
         detached: false,
         parent_detached_id: None,
         custom: Default::default(),

@@ -22,8 +22,10 @@ impl DocumentSource for Connections {
             if !allows(ctx.who, config, AgentAction::Integrations) {
                 continue;
             }
-            let in_use =
-                effective::in_use(&ctx.s.deps().storage, agent_id).await.map_err(internal)?;
+            let deps = ctx.s.deps();
+            let in_use = effective::in_use(&deps.storage, &deps.integration_kinds, agent_id)
+                .await
+                .map_err(internal)?;
             out.extend(in_use.integrations.into_iter().map(|integration| {
                 let family = integration.family.as_str();
                 Document {

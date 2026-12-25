@@ -32,7 +32,8 @@ A global server is set up once and then connected to as many agents as you like.
 
 - **All agents connected to it use the same account.** If the server signs in with your GitHub token, every connected agent acts as you there.
 - A local server runs once for each agent connected to it, each its own process.
-- Only people with the permission see its URL, headers, command, arguments and variables, and even they see header and variable values masked. Everyone else sees its name, description and state. When it is down, they see one of five reasons, such as "it cannot be reached", and not the server's own message.
+- A header or variable can name a [global secret](./secrets.md#global-secrets) as `${global:secret:NAME}`, so the credential is kept in one place and replaced there. That also takes the **Manage global secrets** permission (`settings:secrets`).
+- Only people with the permission see its URL, headers, command, arguments and variables, and even they see header and variable values masked. Everyone else sees its name, description and state. When it is down, they see one of a few fixed reasons, such as "it cannot be reached", and not the server's own message.
 - Its name becomes part of its tools' names, so an agent cannot be connected to a global server that has the name of a server of its own. Renaming a global server renames its tools for every agent connected to it, and saved functions that call them stop working.
 - Deleting one disconnects every agent from it and cannot be undone.
 

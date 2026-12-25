@@ -134,6 +134,7 @@ export * from "./components/PromptRuler";
 export * from "./components/Kbd";
 export * from "./components/KeyValueEditor";
 export * from "./components/KeyValueList";
+export * from "./components/SecretPicker";
 export * from "./components/KeywordInput";
 export * from "./components/Legend";
 export * from "./components/ListItem";

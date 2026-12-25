@@ -102,6 +102,7 @@ async fn furnish(runtime: &VizierRuntime) {
             created_at: now,
             updated_at: now,
             global: false,
+            secret_values: Default::default(),
         };
         storage.save_integration(&integration, Some(AGENT), &[]).await.unwrap();
     }

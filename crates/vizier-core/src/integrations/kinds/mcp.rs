@@ -153,7 +153,7 @@ impl IntegrationKind for McpKind {
         let name = integration.name.clone();
         let server = if integration.global { McpServer::private } else { McpServer::new };
         Contribution {
-            mcp: Some((name.clone(), server(name, config))),
+            mcp: Some((name.clone(), server(name, config, &integration.secret_values))),
             ..Default::default()
         }
     }

@@ -23,7 +23,7 @@ use crate::storage::{
 
 use super::archive::{ArchiveWriter, JOURNAL_FILE};
 use super::manifest::{Manifest, VIZIERFILE};
-use super::strip::strip_secrets;
+use super::strip::{strip_but_references, strip_secrets};
 use super::vizierfile::{
     FunctionDefinition, IntegrationRequirement, ModelRequirement, Requirements, ScheduleDefinition,
     ScheduleSpec, SecretRequirement, SkillDefinition, TriggerDefinition, Vizierfile,
@@ -152,6 +152,8 @@ pub async fn vizierfile(
 
     let mut integrations = Vec::new();
     let mut taken = BTreeSet::new();
+    // The connections that name each secret in their settings.
+    let mut named: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let held = deps.storage.list_agent_integrations(agent_id).await?;
     note_gone("integration", choice.integrations.gone(held.iter().map(|i| i.id.as_str())));
     for integration in held.into_iter().filter(|i| choice.integrations.takes(&i.id)) {
@@ -160,7 +162,7 @@ pub async fn vizierfile(
             .get(&integration.kind)
             .map(|kind| secret_paths(&kind.listing()).into_iter().map(|(p, _)| p).collect::<Vec<_>>());
         let (settings, needs) = if choice.with_settings() {
-            strip_secrets(paths.as_deref(), &integration.settings)
+            strip_but_references(paths.as_deref(), &integration.settings)
         } else {
             // Named only: what the kind always needs is asked for, and nothing of how it is set
             // up here is said, not even the names in its maps.
@@ -168,8 +170,14 @@ pub async fn vizierfile(
             let needs = deps.integration_kinds.get(&integration.kind).map(|kind| required_settings(kind.as_ref(), &empty));
             (empty, needs.unwrap_or_default())
         };
+        let name = unique(&mut taken, &integration.name);
+        if let Some(kind) = deps.integration_kinds.get(&integration.kind) {
+            for secret in crate::integrations::resolve::references(kind.as_ref(), &settings) {
+                named.entry(secret.name).or_default().push(name.clone());
+            }
+        }
         integrations.push(IntegrationRequirement {
-            name: unique(&mut taken, &integration.name),
+            name,
             kind: integration.kind,
             family: integration.family,
             purpose: None,
@@ -181,20 +189,22 @@ pub async fn vizierfile(
         });
     }
 
-    let secrets = deps
-        .storage
-        .list_agent_secrets(agent_id)
-        .await?
+    let mut names: BTreeSet<String> =
+        deps.storage.list_agent_secrets(agent_id).await?.into_iter().map(|secret| secret.name).collect();
+    // One a connection names but nobody has set yet is needed all the same.
+    names.extend(named.keys().cloned());
+    let secrets = names
         .into_iter()
-        .map(|secret| SecretRequirement {
-            // A secret named in exactly the scripts that read it belongs to those functions:
-            // when they are left out on import, nobody is asked for it.
+        .map(|name| SecretRequirement {
+            // A secret named in exactly the scripts and connections that read it belongs to
+            // them: when they are left out on import, nobody is asked for it.
             used_by: functions
                 .iter()
-                .filter(|f| f.definition.script.contains(&secret.name))
+                .filter(|f| f.definition.script.contains(&name))
                 .map(|f| f.definition.name.clone())
+                .chain(named.get(&name).into_iter().flatten().cloned())
                 .collect(),
-            name: secret.name,
+            name,
             purpose: None,
             needed: true,
         })

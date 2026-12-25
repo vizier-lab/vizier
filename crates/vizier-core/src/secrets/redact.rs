@@ -2,8 +2,9 @@
 //! a value this turn handled are replaced with [`MARKER`] before the execution report, the
 //! bridge's log record or the `execute_tool` telemetry can carry them.
 //!
-//! It is armed by `set_secret` and `get_secret` only, so an ordinary turn pays nothing: with
-//! no values, every method returns its input unchanged. A value never persists beyond the turn
+//! It starts with the secrets filled into the agent's connections and is armed further by
+//! `set_secret` and `get_secret`, so an ordinary turn pays nothing: with no values, every method
+//! returns its input unchanged. A value never persists beyond the turn
 //! that read it. Redaction is exact-string only; a transformed form (base64, URL-encoding,
 //! hashing) is outside the guarantee (spec Assumptions).
 
@@ -23,9 +24,19 @@ pub const MAX_ARMED_VALUES: usize = 64;
 #[derive(Default)]
 pub struct SecretRedactor {
     values: Mutex<Vec<String>>,
+    /// How many of them it started with, on top of the ones a script may arm.
+    given: usize,
 }
 
 impl SecretRedactor {
+    /// One that already knows `values`: the secrets the turn's connections were filled in with.
+    pub fn with_values(values: impl IntoIterator<Item = String>) -> Self {
+        let mut values: Vec<String> = values.into_iter().filter(|value| value.len() >= MIN_VALUE_BYTES).collect();
+        values.sort();
+        values.dedup();
+        Self { given: values.len(), values: Mutex::new(values) }
+    }
+
     /// Remember a value handled in this turn. Values shorter than [`MIN_VALUE_BYTES`] are
     /// ignored (they would corrupt ordinary text), duplicates by name are free, and at most
     /// [`MAX_ARMED_VALUES`] are kept.
@@ -34,7 +45,7 @@ impl SecretRedactor {
             return;
         }
         let mut values = self.values.lock();
-        if values.len() >= MAX_ARMED_VALUES || values.iter().any(|v| v == value) {
+        if values.len() >= self.given + MAX_ARMED_VALUES || values.iter().any(|v| v == value) {
             return;
         }
         values.push(value.to_string());
@@ -166,6 +177,18 @@ mod tests {
             many.arm(&format!("value-{i:04}"));
         }
         assert_eq!(many.values.lock().len(), MAX_ARMED_VALUES);
+    }
+
+    #[test]
+    fn secret_ref_values_are_known_from_the_start_and_leave_room_for_the_armed_ones() {
+        let given: Vec<String> = (0..MAX_ARMED_VALUES).map(|i| format!("given-{i:04}")).collect();
+        let redactor = SecretRedactor::with_values(given.iter().cloned().chain(["short".into(), given[0].clone()]));
+        assert_eq!(redactor.values.lock().len(), MAX_ARMED_VALUES);
+        for i in 0..MAX_ARMED_VALUES + 10 {
+            redactor.arm(&format!("value-{i:04}"));
+        }
+        assert_eq!(redactor.values.lock().len(), 2 * MAX_ARMED_VALUES);
+        assert_eq!(redactor.text("given-0000 value-0063 short"), "[redacted] [redacted] short");
     }
 
     #[test]

@@ -64,4 +64,6 @@ Servers connect in the background, so a slow or broken one never delays a turn. 
 
 ## Secrets
 
+A value in `env` or `headers` can name one of the agent's [secrets](./secrets.md#using-a-secret-in-a-connection), for example `{"Authorization": "Bearer ${secret:LINEAR_TOKEN}"}`. The server gets the value; the settings, the API and the agent only see the name. If the secret does not exist, the server does not start and says which one is missing.
+
 Every value in a server's `env` and `headers` is encrypted at rest and shown masked (`••••a91c`) in the WebUI and API. The command, arguments, transport, URL and header names stay readable. See [Encryption at Rest](./encryption.md) for the key and backup rules.

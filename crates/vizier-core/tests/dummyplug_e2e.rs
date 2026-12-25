@@ -3342,6 +3342,40 @@ mod metavizier {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn secret_refs_take_the_same_right_when_asked_for_through_the_agent() {
+        use vizier_core::access::perm;
+        let Some(m) = Metavizier::start(&[perm::METAVIZIER, perm::INTEGRATIONS, perm::CREATE]).await else { return };
+        m.ask("t", "metavizier_create_agent", helper_agent("dummyplug")).await;
+        let storage = &m.runtime.deps().storage;
+        let own = async || {
+            let mut all = storage.list_agent_integrations("helper").await.unwrap();
+            all.retain(|i| i.name == "tracker");
+            all.pop()
+        };
+        let settings = |uri: &str| json!({ "transport": "http", "uri": uri, "headers": { "Authorization": "Bearer ${secret:KEY}" } });
+        let add = json!({ "agent_id": "helper", "kind": "mcp", "name": "tracker", "settings": settings("http://127.0.0.1:9/mcp"), "enabled": false });
+
+        let refused = m.ask("t", "metavizier_add_integration", add.clone()).await;
+        assert!(refused.contains(perm::SECRETS), "{refused}");
+        assert!(own().await.is_none(), "nothing was stored");
+
+        let may = [perm::METAVIZIER, perm::INTEGRATIONS, perm::CREATE, perm::SECRETS].map(String::from).to_vec();
+        storage.update_role(&m.role, "maker", may).await.unwrap();
+        let reply = m.ask("t", "metavizier_add_integration", add).await;
+        let made = own().await.unwrap_or_else(|| panic!("{reply}"));
+        assert_eq!(made.settings["headers"]["Authorization"], "Bearer ${secret:KEY}");
+
+        // Sending what it holds to another address is refused as well.
+        let may = [perm::METAVIZIER, perm::INTEGRATIONS, perm::CREATE].map(String::from).to_vec();
+        storage.update_role(&m.role, "maker", may).await.unwrap();
+        let moved = json!({ "agent_id": "helper", "id": made.id, "settings": { "uri": "http://127.0.0.1:8/mcp" } });
+        let refused = m.ask("t", "metavizier_update_integration", moved).await;
+        assert!(refused.contains(perm::SECRETS), "{refused}");
+        assert_eq!(own().await.unwrap().settings, made.settings);
+        m.runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn creates_an_agent_that_belongs_to_the_person_asking() {
         let Some(harness) = Metavizier::start(&["metavizier", "agents:create"]).await else { return };
         let providers = harness.ask("make", "metavizier_list_options", serde_json::json!({ "what": "providers" })).await;
@@ -3873,7 +3907,7 @@ mod install_integrations {
         schema::{GlobalServer, IntegrationFamily},
         storage::{
             agent::AgentStorage as _, install_integration::InstallIntegrationStorage as _,
-            integration::IntegrationStorage as _,
+            integration::IntegrationStorage as _, secret::SecretStorage as _,
         },
     };
 
@@ -4190,6 +4224,233 @@ mod install_integrations {
         assert!(!storage.list_agent_integrations("plug").await.unwrap()[0].enabled);
         run(&runtime, &session, &format!("delete_integration(id='{shell}')")).await;
         assert!(storage.list_agent_integrations("plug").await.unwrap().is_empty());
+        runtime.shutdown().await.unwrap();
+    }
+
+    // ---- Connections that refer to a secret ----
+
+    /// What the test server answers instead of the key it got, which is redacted.
+    fn sum(key: &str) -> String {
+        use sha2::Digest as _;
+        let digest: String = sha2::Sha256::digest(key).iter().map(|b| format!("{b:02x}")).collect();
+        format!("sum={}", &digest[..12])
+    }
+
+    fn ann() -> vizier_core::schema::Requester {
+        vizier_core::schema::Requester::User("ann".into())
+    }
+
+    async fn store(runtime: &VizierRuntime, agent: &str, name: &str, value: &str) {
+        let who = secret_manager(runtime).await;
+        vizier_core::service::secrets::set(&runtime.services(), &who, agent, name, value).await.unwrap();
+    }
+
+    /// Someone who may manage every agent's secrets.
+    async fn secret_manager(runtime: &VizierRuntime) -> vizier_core::auth::Principal {
+        use vizier_core::storage::user::UserStorage as _;
+        let storage = &runtime.deps().storage;
+        let id = match storage.get_user("keeper").await.unwrap() {
+            Some(user) => user.user_id,
+            None => {
+                let role = storage.create_role("keeper", vec![], true).await.unwrap();
+                storage.create_user("keeper", "", &role.role_id).await.unwrap().user_id
+            }
+        };
+        runtime.services().resolve(&id, vizier_core::auth::AuthMethod::Jwt).await.unwrap()
+    }
+
+    async fn why_not(runtime: &VizierRuntime, agent: &str, id: &str) -> String {
+        use vizier_core::schema::IntegrationStatus;
+        match integrations::agent_statuses(runtime.deps(), agent).await.remove(id) {
+            Some(IntegrationStatus::Failed { last_error }) => last_error,
+            other => panic!("expected it to have failed: {other:?}"),
+        }
+    }
+
+    /// Every log line and span of this process, with the span's attributes: what the log file and
+    /// a trace collector would be sent.
+    #[derive(Clone, Default)]
+    struct Logs(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl Logs {
+        fn capture() -> Self {
+            use tracing_subscriber::fmt::format::FmtSpan;
+            let logs = Self::default();
+            let to = logs.clone();
+            tracing_subscriber::fmt()
+                .with_max_level(tracing::Level::DEBUG)
+                .with_span_events(FmtSpan::CLOSE)
+                .with_ansi(false)
+                .with_writer(move || to.clone())
+                .try_init()
+                .expect("nothing else in these tests sets a subscriber");
+            logs
+        }
+    }
+
+    impl std::io::Write for Logs {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn secret_refs_reach_the_server_and_nobody_else() {
+        let logs = Logs::capture();
+        let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+        const TOKEN: &str = "lin_api_first_0123456789";
+        let session = web_session("refs");
+        let remote = Remote::start();
+        store(&runtime, "plug", "LINEAR_TOKEN", TOKEN).await;
+        let id = own(&runtime, "plug", "mcp", "linear", remote.settings("Bearer ${secret:LINEAR_TOKEN}")).await;
+
+        let bearer = |token: &str| sum(&format!("Bearer {token}"));
+        let reply = run_until(&runtime, &session, "linear_who()", &bearer(TOKEN)).await;
+        assert!(reply.contains("key=Bearer [redacted]") && !reply.contains(TOKEN), "{reply}");
+
+        // Made by the agent itself, for its next turn.
+        let config = runtime.deps().storage.get_agent("plug").await.unwrap().unwrap();
+        integrations::set_grants(runtime.deps(), &ROOT, "plug", &config, &[(IntegrationFamily::Mcp, true)]).await.unwrap();
+        run_until(&runtime, &session, "list_integrations()", "\"ok\":true").await;
+        let code = format!(
+            "create_integration(kind='mcp', name='mine', settings={{'transport': 'http', 'uri': 'http://127.0.0.1:{}/mcp', 'headers': {{'x-key': '${{secret:LINEAR_TOKEN}}'}}}})",
+            remote.1
+        );
+        let made = run(&runtime, &session, &code).await;
+        assert!(made.contains("\"ok\":true") && !made.contains(TOKEN), "{made}");
+        run_until(&runtime, &session, "mine_who()", &sum(TOKEN)).await;
+
+        // The reference is there to read, the value nowhere.
+        let listed = run(&runtime, &session, "list_integrations()").await;
+        assert!(listed.contains("${secret:LINEAR_TOKEN}") && !listed.contains(TOKEN), "{listed}");
+        let stored = runtime.deps().storage.get_integration(&id).await.unwrap().unwrap();
+        assert_eq!(stored.settings["headers"]["x-key"], "Bearer ${secret:LINEAR_TOKEN}");
+        assert!(!format!("{stored:?}").contains(TOKEN));
+
+        // An error that repeats it.
+        let failed = run(&runtime, &session, "linear_fail()").await;
+        assert!(failed.contains("bad key") && !failed.contains(TOKEN), "{failed}");
+        let history = runtime.deps().storage.list_session_history(session.clone(), None, None, None).await.unwrap();
+        assert!(!format!("{history:?}").contains(TOKEN), "nothing of it was kept");
+        let statuses = integrations::agent_statuses(runtime.deps(), "plug").await;
+        assert!(!format!("{statuses:?}").contains(TOKEN));
+
+        // Nor in a copy of the agent, nor in anything logged or traced meanwhile.
+        use vizier_core::{agent_file::{ExportChoice, Part}, service::agent_file};
+        let everything = ExportChoice {
+            parts: vec![Part::Memories, Part::Journal, Part::Artifacts, Part::History],
+            schedules: true.into(),
+            triggers: true.into(),
+            ..Default::default()
+        };
+        let exported = agent_file::export(&runtime.services(), &secret_manager(&runtime).await, "plug", &everything).await.unwrap();
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(exported.file.path()).unwrap()).unwrap();
+        let mut described = false;
+        for i in 0..archive.len() {
+            let mut bytes = vec![];
+            std::io::Read::read_to_end(&mut archive.by_index(i).unwrap(), &mut bytes).unwrap();
+            let text = String::from_utf8_lossy(&bytes);
+            assert!(!text.contains(TOKEN));
+            described |= text.contains("Bearer ${secret:LINEAR_TOKEN}");
+        }
+        assert!(described, "the reference travels");
+        let logged = String::from_utf8_lossy(&logs.0.lock().unwrap()).into_owned();
+        assert!(logged.contains("chat{"), "spans were recorded");
+        assert!(!logged.contains(TOKEN), "{}", logged.lines().find(|line| line.contains(TOKEN)).unwrap_or_default());
+        runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn secret_refs_follow_the_secret() {
+        let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+        let session = web_session("follow");
+        let storage = runtime.deps().storage.clone();
+        let (remote, plain) = (Remote::start(), "other_who()");
+        store(&runtime, "plug", "KEY", "first-0123456789").await;
+        let id = own(&runtime, "plug", "mcp", "tracker", remote.settings("${secret:KEY}")).await;
+        own(&runtime, "plug", "mcp", "other", local_server("untouched")).await;
+        run_until(&runtime, &session, "tracker_who()", &sum("first-0123456789")).await;
+        let other = run_until(&runtime, &session, plain, "key=untouched").await;
+
+        store(&runtime, "plug", "KEY", "second-0123456789").await;
+        run_until(&runtime, &session, "tracker_who()", &sum("second-0123456789")).await;
+
+        // Written straight to storage, which announces nothing: the next turn sees it.
+        storage.set_agent_secret("plug", "KEY", "third-0123456789", &ann()).await.unwrap();
+        let next = run(&runtime, &session, "tracker_who()").await;
+        assert!(!next.contains(&sum("second-0123456789")), "the old one is never used again: {next}");
+        run_until(&runtime, &session, "tracker_who()", &sum("third-0123456789")).await;
+        let process = |reply: &str| reply.split("pid=").nth(1).map(|rest| rest.split(' ').next().unwrap_or_default().to_string());
+        assert_eq!(process(&run(&runtime, &session, plain).await), process(&other), "the other connection kept its process");
+        assert!(process(&other).is_some());
+
+        // A turn that runs keeps what it started with.
+        let code = "shell_exec(commands='sleep 2')\ntracker_who()";
+        let (reply, ()) = tokio::join!(run(&runtime, &session, code), async {
+            tokio::time::sleep(Duration::from_millis(700)).await;
+            store(&runtime, "plug", "KEY", "fourth-0123456789").await;
+        });
+        assert!(reply.contains(&sum("third-0123456789")), "{reply}");
+        run_until(&runtime, &session, "tracker_who()", &sum("fourth-0123456789")).await;
+
+        // Gone, and back.
+        let who = secret_manager(&runtime).await;
+        vizier_core::service::secrets::delete(&runtime.services(), &who, "plug", "KEY").await.unwrap();
+        run_until(&runtime, &session, "tracker_who()", "name 'tracker_who' is not defined").await;
+        assert_eq!(why_not(&runtime, "plug", &id).await, "The secret KEY doesn't exist.");
+        store(&runtime, "plug", "KEY", "line-one\nline-two").await;
+        let reason = why_not(&runtime, "plug", &id).await;
+        assert!(reason.contains("KEY") && !reason.contains("line-"), "{reason}");
+        store(&runtime, "plug", "KEY", "fifth-0123456789").await;
+        run_until(&runtime, &session, "tracker_who()", &sum("fifth-0123456789")).await;
+        runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn global_secret_refs_are_shared_without_being_readable() {
+        let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+        use vizier_core::storage::global_secret::GlobalSecretStorage as _;
+        create_agent(&runtime, "beta", None).await;
+        let (plug, beta) = (web_session("shared"), beta("shared"));
+        let remote = Remote::start();
+        const TOKEN: &str = "ghp_shared_0123456789";
+        install::set_secret(runtime.deps(), &ROOT, "GITHUB_TOKEN", TOKEN).await.unwrap();
+        let github = add_server(&runtime, "github", remote.settings("${global:secret:GITHUB_TOKEN}")).await;
+        for agent in ["plug", "beta"] {
+            connect(&runtime, agent, &github, true).await;
+        }
+        for session in [&plug, &beta] {
+            let reply = run_until(&runtime, session, "github_who()", &sum(TOKEN)).await;
+            assert!(!reply.contains(TOKEN), "{reply}");
+        }
+
+        let asked = run(&runtime, &plug, "get_secret(name='GITHUB_TOKEN')").await;
+        assert!(asked.contains("not_found") && !asked.contains(TOKEN), "{asked}");
+        let context = chat(runtime.transport(), &plug, "context").await;
+        assert!(!context.contains("GITHUB_TOKEN") && !context.contains(TOKEN), "{context}");
+
+        // Neither kind of secret works in the other's place.
+        let config = runtime.deps().storage.get_agent("plug").await.unwrap().unwrap();
+        let new = |settings| NewIntegration { kind: "mcp".into(), name: "x".into(), settings, enabled: true };
+        let wrong = new(remote.settings("${global:secret:GITHUB_TOKEN}"));
+        assert!(integrations::create(runtime.deps(), &ROOT, "plug", &config, wrong).await.is_err());
+        let wrong = ServerPatch { settings: Some(remote.settings("${secret:KEY}")), ..Default::default() };
+        assert!(install::update_server(runtime.deps(), &ROOT, &github.id, wrong).await.is_err());
+
+        // Without the event.
+        runtime.deps().storage.set_global_secret("GITHUB_TOKEN", "ghp_next_0123456789", "root").await.unwrap();
+        for session in [&plug, &beta] {
+            run_until(&runtime, session, "github_who()", &sum("ghp_next_0123456789")).await;
+        }
+        install::delete_secret(runtime.deps(), &ROOT, "GITHUB_TOKEN").await.unwrap();
+        run_until(&runtime, &plug, "github_who()", "name 'github_who' is not defined").await;
+        let reason = why_not(&runtime, "plug", &github.id).await;
+        assert!(!reason.contains("GITHUB_TOKEN"), "{reason}");
         runtime.shutdown().await.unwrap();
     }
 }

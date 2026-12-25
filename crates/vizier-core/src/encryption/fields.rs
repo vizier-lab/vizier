@@ -135,6 +135,14 @@ pub fn decrypt_agent_secret(
     decrypt_value(cipher, "agent_secret", agent_id, name, stored)
 }
 
+pub fn protect_global_secret(cipher: &SecretCipher, name: &str, value: &str, mode: ProtectMode) -> Result<(String, bool)> {
+    protect_value(cipher, "global_secret", name, "value", value, mode)
+}
+
+pub fn decrypt_global_secret(cipher: &SecretCipher, name: &str, stored: &str) -> Result<String> {
+    decrypt_value(cipher, "global_secret", name, "value", stored)
+}
+
 // ---------------------------------------------------------------- providers
 
 pub fn protect_provider_entry(
@@ -733,6 +741,16 @@ mod tests {
         );
         assert!(decrypt_agent_secret(&c, "dp-b", "TOKEN", &stored).is_err());
         assert!(decrypt_agent_secret(&c, "dp-a", "OTHER", &stored).is_err());
+    }
+
+    #[test]
+    fn global_secret_refs_values_are_bound_to_their_name_and_table() {
+        let c = cipher();
+        let (stored, _) = protect_global_secret(&c, "TOKEN", "install-token", ProtectMode::Write).unwrap();
+        assert!(!stored.contains("install-token"));
+        assert_eq!(decrypt_global_secret(&c, "TOKEN", &stored).unwrap(), "install-token");
+        assert!(decrypt_global_secret(&c, "OTHER", &stored).is_err());
+        assert!(decrypt_agent_secret(&c, "TOKEN", "value", &stored).is_err());
     }
 
     #[test]

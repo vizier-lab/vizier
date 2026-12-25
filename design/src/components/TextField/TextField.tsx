@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from "react";
+import type { InputHTMLAttributes, ReactNode, Ref } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { FieldFrame, fieldBox, useFieldIds } from "./Field";
@@ -18,6 +18,9 @@ export type TextFieldProps = {
    * a port. Drawn fenced at the field's right edge and never part of the value.
    */
   addon?: ReactNode;
+  /** A control at the field's end that fills it, such as SecretPicker. */
+  action?: ReactNode;
+  ref?: Ref<HTMLInputElement>;
   /** md 40; lg 46 (Login, Onboarding). */
   size?: "md" | "lg";
   /** Read-only with a lock, for values fixed at creation (Agent ID). */
@@ -32,6 +35,7 @@ export function TextField({
   mono,
   suffix,
   addon,
+  action,
   size = "md",
   locked,
   readOnly,
@@ -50,7 +54,7 @@ export function TextField({
         className={cx(
           fieldBox({ invalid, disabled, readOnly: ro }),
           size === "lg" ? "h-46 gap-8 pl-14" : "h-40 gap-8 pl-12",
-          addon ? "overflow-hidden pr-0" : size === "lg" ? "pr-14" : "pr-10",
+          addon ? "overflow-hidden pr-0" : action ? "pr-6" : size === "lg" ? "pr-14" : "pr-10",
         )}
       >
         <input
@@ -74,6 +78,7 @@ export function TextField({
             {addon}
           </span>
         )}
+        {action}
         {(locked || disabled) && <Icon name="lock" size={13} tone="faint" />}
       </div>
     </FieldFrame>

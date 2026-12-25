@@ -7,6 +7,7 @@ import { useIntegrationList } from '../lib/useIntegrationList'
 import { GlobalServers } from '../screens/integrations/GlobalServers'
 import { IntegrationChanges } from '../screens/integrations/IntegrationChanges'
 import { ServerDialog } from '../screens/integrations/ServerForm'
+import { AgentSecretsProvider } from '../screens/secrets/SecretsProvider'
 import { TurnedOffNote } from '../screens/integrations/TurnedOff'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { FindBar, NothingMatched, PageEmpty, PagedGroup, Section, Sections, hit, needsSearch, useListView } from '../screens/shared/Entries'
@@ -148,20 +149,22 @@ export default function IntegrationsMcp() {
                 </>
             )}
 
-            <ServerDialog
-                editing={editing}
-                onClose={() => setEditing(null)}
-                failure={open?.enabled ? stateDetail(open.status) : undefined}
-                note={openOff && <TurnedOffNote page="mcp" />}
-                removeLabel={open?.legacy_linked ? 'Unlink server' : 'Delete server'}
-                onRemove={() => setDeleting(open)}
-                onSave={async ({ name, settings }) => {
-                    if (open) await updateIntegration(open.id, { name, settings })
-                    else await createIntegration(agentId, { kind: 'mcp', name, settings, enabled: true })
-                    setEditing(null)
-                    await Promise.all([reload(), loadGlobal()])
-                }}
-            />
+            <AgentSecretsProvider agentId={agentId}>
+                <ServerDialog
+                    editing={editing}
+                    onClose={() => setEditing(null)}
+                    failure={open?.enabled ? stateDetail(open.status) : undefined}
+                    note={openOff && <TurnedOffNote page="mcp" />}
+                    removeLabel={open?.legacy_linked ? 'Unlink server' : 'Delete server'}
+                    onRemove={() => setDeleting(open)}
+                    onSave={async ({ name, settings }) => {
+                        if (open) await updateIntegration(open.id, { name, settings })
+                        else await createIntegration(agentId, { kind: 'mcp', name, settings, enabled: true })
+                        setEditing(null)
+                        await Promise.all([reload(), loadGlobal()])
+                    }}
+                />
+            </AgentSecretsProvider>
             <IntegrationChanges agentId={agentId} open={changes} onClose={() => setChanges(false)} />
             <ConfirmDialog
                 open={deleting !== null}

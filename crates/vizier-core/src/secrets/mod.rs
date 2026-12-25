@@ -7,6 +7,7 @@
 
 pub mod access;
 pub mod redact;
+pub mod reference;
 pub mod service;
 
 pub use redact::SecretRedactor;

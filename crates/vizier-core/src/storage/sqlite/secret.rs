@@ -9,10 +9,14 @@ use chrono::{DateTime, Local};
 use uuid::Uuid;
 
 use crate::{
+    encryption::SecretCipher,
     schema::{AgentSecretEvent, Requester, SecretAction},
     storage::{
         secret::{SecretOutcome, SecretRecord, SecretStorage, SecretWrite},
-        sqlite::SqlStorage,
+        sqlite::{
+            SqlStorage,
+            integration::{TOKEN_LOCK, check_tokens_of_secret},
+        },
     },
     utils::mask_secret,
 };
@@ -57,6 +61,20 @@ fn event_row(
     Ok(())
 }
 
+/// One stored value, on a connection the caller already holds.
+pub(super) fn stored_value(conn: &Connection, cipher: &SecretCipher, agent_id: &str, name: &str) -> Result<Option<String>> {
+    let stored: Option<String> = conn
+        .query_row(
+            "SELECT value FROM agent_secret WHERE agent_id = ?1 AND name = ?2",
+            params![agent_id, name],
+            |row| row.get(0),
+        )
+        .optional()?;
+    stored
+        .map(|stored| crate::encryption::fields::decrypt_agent_secret(cipher, agent_id, name, &stored))
+        .transpose()
+}
+
 /// Delete an agent's secrets and their change log, on a connection the caller already holds.
 pub(crate) fn delete_agent_secrets(conn: &Connection, agent_id: &str) -> Result<()> {
     conn.execute(
@@ -81,6 +99,7 @@ impl SecretStorage for SqlStorage {
     ) -> Result<SecretWrite> {
         let conn = self.conn.lock()?;
         let tx = conn.unchecked_transaction()?;
+        tx.lock_key(TOKEN_LOCK)?;
         let now = crate::time::stored_now();
 
         // A replace keeps when the name was first created; only a set on an absent name starts
@@ -116,6 +135,7 @@ impl SecretStorage for SqlStorage {
                  updated_by = excluded.updated_by",
             params![agent_id, name, stored, created_at, now, actor_json],
         )?;
+        check_tokens_of_secret(&tx, &self.cipher, &*self.secret_paths, agent_id, name)?;
         event_row(
             &tx,
             agent_id,
@@ -141,24 +161,15 @@ impl SecretStorage for SqlStorage {
     }
 
     async fn get_agent_secret(&self, agent_id: &str, name: &str) -> Result<Option<String>> {
-        let conn = self.conn.lock()?;
-        let stored: Option<String> = conn
-            .query_row(
-                "SELECT value FROM agent_secret WHERE agent_id = ?1 AND name = ?2",
-                params![agent_id, name],
-                |row| row.get(0),
-            )
-            .optional()?;
-        stored
-            .map(|stored| {
-                crate::encryption::fields::decrypt_agent_secret(
-                    &self.cipher,
-                    agent_id,
-                    name,
-                    &stored,
-                )
-            })
-            .transpose()
+        stored_value(&self.conn.lock()?, &self.cipher, agent_id, name)
+    }
+
+    async fn agent_secret_revision(&self, agent_id: &str) -> Result<i64> {
+        Ok(self.conn.lock()?.query_row(
+            "SELECT COUNT(*) FROM agent_secret_event WHERE agent_id = ?1",
+            [agent_id],
+            |row| row.get(0),
+        )?)
     }
 
     async fn list_agent_secrets(&self, agent_id: &str) -> Result<Vec<SecretRecord>> {
@@ -266,6 +277,7 @@ mod tests {
         let store = crate::tests_support::test_store(|| {
             let conn = rusqlite::Connection::open_in_memory().unwrap();
             init_secret_schema(&conn).unwrap();
+            crate::storage::sqlite::init_integration_schema(&conn).unwrap();
             crate::storage::sql::SqlStore::sqlite(conn)
         });
         let storage = SqlStorage::new(
@@ -656,7 +668,25 @@ mod tests {
         assert!(storage.list_agent_secrets("dp-a").await.is_err());
     }
 
+    #[tokio::test]
+    async fn secret_refs_see_every_change_to_an_agents_secrets() {
+        let (s, _dir) = setup();
+        let mut last = s.agent_secret_revision("dp-a").await.unwrap();
+        for step in ["set", "replace", "delete", "again"] {
+            match step {
+                "delete" => assert!(s.delete_agent_secret("dp-a", "T", &alice()).await.unwrap()),
+                value => drop(s.set_agent_secret("dp-a", "T", value, &alice()).await.unwrap()),
+            }
+            let now = s.agent_secret_revision("dp-a").await.unwrap();
+            assert_ne!(now, last, "{step}");
+            last = now;
+        }
+        s.set_agent_secret("dp-b", "T", "v", &alice()).await.unwrap();
+        assert_eq!(s.agent_secret_revision("dp-a").await.unwrap(), last, "another agent's");
+    }
+
     crate::postgres_tests!(
+        secret_refs_see_every_change_to_an_agents_secrets,
         a_set_creates_one_row_and_reads_it_back,
         a_replace_keeps_created_at_and_leaves_one_row,
         a_value_round_trips_exactly,

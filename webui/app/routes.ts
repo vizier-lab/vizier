@@ -81,6 +81,7 @@ export default [
                 route('settings/channels', 'routes/settings-channels.tsx'),
                 route('settings/addons', 'routes/settings-addons.tsx'),
                 route('settings/mcp', 'routes/settings-mcp.tsx'),
+                route('settings/secrets', 'routes/settings-secrets.tsx'),
                 route('settings/users', 'routes/settings-users.tsx'),
                 route('settings/roles', 'routes/settings-roles.tsx'),
                 route('settings/roles/:roleId', 'routes/settings-role.tsx'),

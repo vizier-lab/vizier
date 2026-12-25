@@ -8,7 +8,7 @@ export function SettingsSidebar({ active, admin }: { active: string; admin: bool
     const desktop = transport.authMode !== 'http'
     const can = useSession((s) => s.can)
     const canShare = can('agents:share_conversations')
-    const nav = <SettingsNav active={active as SettingsPage} hrefFor={(p) => `/settings/${p}`} showAdministration={admin} showIntegrations={can('settings:integrations')} showCleanup={can('settings:cleanup')} />
+    const nav = <SettingsNav active={active as SettingsPage} hrefFor={(p) => `/settings/${p}`} showAdministration={admin} showIntegrations={can('settings:integrations')} showGlobalSecrets={can('settings:secrets')} showCleanup={can('settings:cleanup')} />
     return (
         <div className="flex h-full w-256 shrink-0 flex-col bg-shell">
             <div className="shrink-0 [&>nav]:h-auto">{nav}</div>

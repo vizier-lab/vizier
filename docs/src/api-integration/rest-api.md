@@ -63,7 +63,7 @@ POST /api/v1/auth/login
 | `PUT` / `DELETE` | `/auth/roles/{role_id}` | `roles:manage` | same |
 | `GET` | `/auth/roles/available-permissions` | `roles:manage` | All permission strings |
 
-Role permissions (`GET /auth/roles/available-permissions` returns the live list): `users:manage`, `roles:manage`, `settings:providers`, `settings:integrations`, `agents:view_all`, `agents:manage_all`, `agents:create`, `metavizier`, `settings:api_keys`, `settings:password`, and the feature limits `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. A retired name is refused with a `400` that names its replacement; `agents:shell_config` is accepted and stored as `agents:shell`. The built-in `superadmin` role is a *system* role that bypasses all checks. Per-agent access is described in [Ownership and sharing](../configuration/agents.md#ownership-and-sharing).
+Role permissions (`GET /auth/roles/available-permissions` returns the live list): `users:manage`, `roles:manage`, `settings:providers`, `settings:integrations`, `settings:secrets`, `agents:view_all`, `agents:manage_all`, `agents:create`, `metavizier`, `settings:api_keys`, `settings:password`, and the feature limits `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. A retired name is refused with a `400` that names its replacement; `agents:shell_config` is accepted and stored as `agents:shell`. The built-in `superadmin` role is a *system* role that bypasses all checks. Per-agent access is described in [Ownership and sharing](../configuration/agents.md#ownership-and-sharing).
 
 ## Agents
 
@@ -84,7 +84,7 @@ All agent routes require auth. Visibility: owner, a sharee, `agents:view_all` or
 | `GET` / `PATCH` | `/agents/{id}/sharing` | `{ "add": [user_id], "remove": [user_id] }` |
 | `GET` / `PUT` | `/agents/{id}/core` | **Deprecated** — the agent's Core. Use `/agents/{id}/memory/doc/core/soul`; same document, same shapes |
 | `GET` / `POST` | `/agents/{id}/core/history` | **Deprecated** — version history of the Core, projected from its memory revisions |
-| `GET` | `/agents/{id}/secrets` | Secret names, masks and last change — see [Agent Secrets](../configuration/secrets.md#http-api) |
+| `GET` | `/agents/{id}/secrets` | Secret names, masks, last change and `used_by` — see [Secrets](../configuration/secrets.md#http-api) |
 | `PUT` | `/agents/{id}/secrets/{name}` | Create (`201`) or replace (`200`) one secret; body `{ "value": "…" }` |
 | `DELETE` | `/agents/{id}/secrets/{name}` | Delete one secret; `404` when absent |
 | `GET` | `/agents/{id}/secrets/events?limit=20` | Secret change log (no values) |
@@ -220,6 +220,8 @@ What the whole install allows, for `settings:integrations`. See [Integrations fo
 | `GET` / `POST` | `/install-integrations/servers` | List / add a global MCP server: `{ "name", "description", "settings", "enabled" }` |
 | `PUT` / `DELETE` | `/install-integrations/servers/{id}` | Change / delete. Secrets come back masked, and sending the mask back keeps the stored value |
 | `GET` | `/install-integrations/events?before=&limit=` | Who changed what, newest first. `limit` is 1–200 (default 50); pass `next` as `before` |
+
+A server lists in `missing_secrets` the global secrets it names that do not exist. The secrets themselves are under `/global-secrets`, for `settings:secrets`; see [Global secrets](../configuration/secrets.md#global-secrets).
 
 Refusals are a `409` with `data.error`:
 

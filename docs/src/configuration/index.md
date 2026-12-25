@@ -24,7 +24,7 @@ The pages in this section marked **Server edition** (Main Configuration, CLI, St
 | Discord and Telegram bots | **Channels** (agent menu → Connections). See [Channels](./channels.md) |
 | Memory and Core | The agent's **Memory** page. See [Memory](./memory.md) |
 | Skills and Functions | The agent's **Skills** and **Functions** pages. See [Skills](./skills.md) and [Functions](./custom-tools.md) |
-| Secrets | The agent's **Secrets** page. See [Agent Secrets](./secrets.md) |
+| Secrets | The agent's **Secrets** page. See [Secrets](./secrets.md) |
 
 ![Settings → Providers](../images/providers.png)
 
@@ -89,5 +89,5 @@ Variables used by the defaults and the Docker entrypoint:
 - **Server edition:** [Main Configuration](./main-config.md), [CLI](./cli.md), [Storage & Shell](./storage-shell.md), [Observability](./observability.md), [Build Flavours](./build-flavours.md), [Encryption at Rest](./encryption.md)
 - **Desktop app:** [Install](../app/installation.md), [Web Access](../app/web-access.md)
 - **Using agents:** [Providers](./providers.md), [Agents](./agents.md), [Channels](./channels.md), [Voice, Images & Embeddings](./tools-embedding.md), [MCP Servers](./mcp.md), [Skills](./skills.md), [Memory](./memory.md)
-- **More:** [Agent Secrets](./secrets.md), [Artifacts](./artifacts.md), [Office addon](./office-addon.md), [Consultations](./consultations.md), [Live Voice](./live-voice.md), [Functions](./custom-tools.md), [Questions](./questions.md), [Time](./time.md), [Color Themes](./themes.md), [Arranging the Rail](./rail.md)
+- **More:** [Secrets](./secrets.md), [Artifacts](./artifacts.md), [Office addon](./office-addon.md), [Consultations](./consultations.md), [Live Voice](./live-voice.md), [Functions](./custom-tools.md), [Questions](./questions.md), [Time](./time.md), [Color Themes](./themes.md), [Arranging the Rail](./rail.md)
 - **Experimental:** [Fleet](../fleet/bus-contract.md)

@@ -65,6 +65,7 @@ export default function SettingsLayout() {
                             ...(admin ? ADMIN : []),
                             ...(can('settings:cleanup') ? [{ value: 'cleanup' as SettingsPage, label: 'Cleanup' }] : []),
                             ...(can('settings:integrations') ? INTEGRATIONS : []),
+                            ...(can('settings:secrets') ? [{ value: 'secrets' as SettingsPage, label: 'Global secrets' }] : []),
                             ...(transport.authMode !== 'http' ? [{ value: 'desktop' as SettingsPage, label: 'Desktop' }] : []),
                         ]}
                         value={active}

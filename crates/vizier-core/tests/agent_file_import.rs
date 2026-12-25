@@ -585,6 +585,7 @@ async fn an_integration_comes_with_the_key_the_importer_gives() {
                 created_at: now,
                 updated_at: now,
                 global: false,
+                secret_values: Default::default(),
             },
             Some("pele"),
             &[],
@@ -643,6 +644,7 @@ fn connection(kind: &str, name: &str, settings: serde_json::Value) -> vizier_cor
         created_at: now,
         updated_at: now,
         global: false,
+        secret_values: Default::default(),
     }
 }
 
@@ -845,4 +847,73 @@ async fn an_old_dream_model_arrives_as_the_learning_model() {
     let agent = serde_json::to_value(&plan.agent).unwrap();
     assert_eq!(agent["activities"]["learning"]["model"], "small", "{agent}");
     assert!(agent["dream_model"].is_null(), "{agent}");
+}
+
+#[tokio::test]
+async fn secret_refs_travel_and_their_secret_is_asked_for() {
+    use vizier_core::agent_file::{IntegrationChoice, RequirementState};
+    use vizier_core::storage::integration::IntegrationStorage;
+    let (from, _a) = install().await;
+    pele(&from).await;
+    let settings = serde_json::json!({
+        "transport": "http",
+        "uri": "https://mcp.example.com/",
+        "headers": { "Authorization": "Bearer ${secret:LINEAR_TOKEN}", "X-Mixed": "typed-by-hand ${secret:LINEAR_TOKEN}" }
+    });
+    let linear = connection("mcp", "linear", settings);
+    from.deps().storage.save_integration(&linear, Some("pele"), &[]).await.unwrap();
+    from.deps().storage.set_agent_secret("pele", "LINEAR_TOKEN", "lin-0123456789", &Requester::User(OWNER.into())).await.unwrap();
+    let file = exported(&from).await;
+
+    let (to, _b) = install().await;
+    let s = to.services();
+    let needs = |plan: &vizier_core::agent_file::ImportPlan| match &plan.integrations[0].state {
+        RequirementState::NeedsKey { needs } => needs.clone(),
+        _ => vec![],
+    };
+
+    // Someone who may manage secrets keeps the reference, and gives the secret's value.
+    let who = importer();
+    let plan = agent_file::inspect(&s, &who, file.path()).await.unwrap();
+    assert_eq!(plan.integrations[0].requirement.settings["headers"]["Authorization"], "Bearer ${secret:LINEAR_TOKEN}");
+    assert_eq!(needs(&plan), ["headers.X-Mixed"], "what is typed beside a reference stays behind");
+    let secret = plan.secrets.iter().find(|r| r.requirement.name == "LINEAR_TOKEN").expect("the secret is asked for");
+    assert_eq!(secret.requirement.used_by, ["linear"]);
+
+    let mut chosen = choices(&plan);
+    chosen.integrations.insert("linear".into(), keep(&[("headers.X-Mixed", "new")], None));
+    chosen.secrets.remove("LINEAR_TOKEN");
+    let unmet = agent_file::import(&s, &who, file.path(), chosen.clone()).await;
+    assert_eq!(refused_on(unmet), ("requirement_unmet".to_string(), "requirements.LINEAR_TOKEN".to_string()));
+    // Only this connection reads it, so without the connection nobody is asked.
+    let mut without = chosen.clone();
+    without.agent.agent_id = "without".into();
+    without.integrations.insert("linear".into(), IntegrationChoice::Removed);
+    agent_file::import(&s, &who, file.path(), without).await.unwrap();
+
+    chosen.secrets.insert("LINEAR_TOKEN".into(), SecretChoice::Set { value: "lin-new-456789".into() });
+    agent_file::import(&s, &who, file.path(), chosen).await.unwrap();
+    let made = to.deps().storage.list_agent_integrations("pele").await.unwrap();
+    assert_eq!(made[0].settings["headers"]["Authorization"], "Bearer ${secret:LINEAR_TOKEN}");
+    assert_eq!(to.deps().storage.get_agent_secret("pele", "LINEAR_TOKEN").await.unwrap().as_deref(), Some("lin-new-456789"));
+
+    // Someone who may not is asked for the header instead, and can't put the reference back.
+    use vizier_core::access::perm;
+    let who = person("no-secrets", &[perm::CREATE, perm::FUNCTIONS, perm::INTEGRATIONS]);
+    let plan = agent_file::inspect(&s, &who, file.path()).await.unwrap();
+    assert_eq!(needs(&plan), ["headers.X-Mixed", "headers.Authorization"]);
+    assert!(plan.secrets.is_empty());
+    let with = |id: &str, authorization: &str| {
+        let mut chosen = choices(&plan);
+        chosen.agent.agent_id = id.into();
+        chosen.secrets.clear();
+        chosen.integrations.insert("linear".into(), keep(&[("headers.X-Mixed", "x"), ("headers.Authorization", authorization)], None));
+        chosen
+    };
+    let refused = agent_file::import(&s, &who, file.path(), with("typed", "${secret:LINEAR_TOKEN}")).await;
+    assert_eq!(refused_on(refused), ("invalid".to_string(), "requirements.linear".to_string()));
+    assert_nothing_of(&to, "typed").await;
+    agent_file::import(&s, &who, file.path(), with("typed", "Bearer mine")).await.unwrap();
+    let made = to.deps().storage.list_agent_integrations("typed").await.unwrap();
+    assert_eq!(made[0].settings["headers"]["Authorization"], "Bearer mine");
 }

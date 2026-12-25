@@ -8,8 +8,9 @@ import {
     type GlobalServer,
 } from '../api/endpoints/installIntegrations'
 import { PERMISSIONS, useCan } from '../lib/access'
-import { deleteServerQuestion, turnOffQuestion } from '../lib/installIntegrations'
+import { deleteServerQuestion, missingSecrets, turnOffQuestion } from '../lib/installIntegrations'
 import { ServerDialog } from '../screens/integrations/ServerForm'
+import { GlobalSecretsProvider } from '../screens/secrets/SecretsProvider'
 import { LoadFailed, NoAccess, UsageSwitch, useQuestion } from '../screens/settings/integrations/InstallPage'
 import { questionFor, useInstallKinds } from '../screens/settings/integrations/useInstallKinds'
 import { Section, Sections } from '../screens/shared/Entries'
@@ -103,7 +104,9 @@ export default function SettingsMcp() {
                                         key={server.id}
                                         mono
                                         name={server.name}
-                                        detail={server.description || undefined}
+                                        detail={missingSecrets(server) ?? (server.description || undefined)}
+                                        fact={server.enabled && server.missing_secrets.length > 0 ? 'Not working' : undefined}
+                                        tone={server.enabled && server.missing_secrets.length > 0 ? 'failed' : undefined}
                                         off={!server.enabled}
                                         onSelect={() => setEditing(server)}
                                         action={
@@ -146,18 +149,21 @@ export default function SettingsMcp() {
                     </Section>
                 </Sections>
             )}
-            <ServerDialog
-                editing={editing}
-                shared={{ agents: open?.agents.length ?? 0 }}
-                onClose={() => setEditing(null)}
-                onRemove={() => open && ask(deleteServerQuestion(open), () => void remove(open), true)}
-                onSave={async (values) => {
-                    if (open) await updateGlobalServer(open.id, values)
-                    else await createGlobalServer(values)
-                    await load()
-                    setEditing(null)
-                }}
-            />
+            <GlobalSecretsProvider>
+                <ServerDialog
+                    editing={editing}
+                    shared={{ agents: open?.agents.length ?? 0 }}
+                    failure={open ? missingSecrets(open) : undefined}
+                    onClose={() => setEditing(null)}
+                    onRemove={() => open && ask(deleteServerQuestion(open), () => void remove(open), true)}
+                    onSave={async (values) => {
+                        if (open) await updateGlobalServer(open.id, values)
+                        else await createGlobalServer(values)
+                        await load()
+                        setEditing(null)
+                    }}
+                />
+            </GlobalSecretsProvider>
             {dialog}
         </PageFrame>
     )

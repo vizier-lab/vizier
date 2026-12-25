@@ -145,6 +145,7 @@ async fn no_secret_owner_or_share_reaches_an_exported_file() {
             created_at: now,
             updated_at: now,
             global: false,
+            secret_values: Default::default(),
         };
         deps.storage.save_integration(&integration, Some(AGENT), &[]).await.unwrap();
         kinds.insert(id);

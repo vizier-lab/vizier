@@ -215,6 +215,7 @@ pub(crate) fn integration(
         created_at: crate::time::now(),
         updated_at: crate::time::now(),
         global: false,
+        secret_values: Default::default(),
     }
 }
 

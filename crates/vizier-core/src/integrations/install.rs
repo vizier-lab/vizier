@@ -1,5 +1,5 @@
 //! The one write path for what the whole install allows: kinds turned on or off for every agent,
-//! and the global MCP servers agents can connect to.
+//! the global MCP servers agents can connect to, and the global secrets those servers use.
 //! [`super::service`] is its counterpart for one agent's integrations.
 //!
 //! Only a person whose role says so decides this. An agent never does, not even one acting for
@@ -14,23 +14,33 @@ use crate::{
     dependencies::VizierDependencies,
     integrations::{
         kind::IntegrationKind,
+        references::{self, Target},
+        resolve,
         service::{Actor, ServiceError, ServiceResult, changed_keys},
     },
     schema::{
         AgentId, GlobalServer, InstallAction, InstallEventDraft, IntegrationChanged, IntegrationFamily, MCP_KIND,
     },
-    storage::{install_integration::InstallIntegrationStorage, integration::IntegrationStorage},
+    secrets::{reference::Scope, validate_name, validate_value},
+    storage::{
+        global_secret::GlobalSecretStorage, install_integration::InstallIntegrationStorage,
+        integration::IntegrationStorage, secret::SecretWrite,
+    },
 };
 
 /// The person, if they may change what the install allows.
 fn administrator<'a>(actor: &Actor<'a>) -> ServiceResult<&'a str> {
+    person_with(actor, perm::SETTINGS_INTEGRATIONS)
+}
+
+fn person_with<'a>(actor: &Actor<'a>, permission: &'static str) -> ServiceResult<&'a str> {
     let Actor::Person(caller) = actor else {
         return Err(ServiceError::Forbidden(
             "only a person can change what the install allows, from Settings".into(),
         ));
     };
-    if !caller.is_system && !caller.has(perm::SETTINGS_INTEGRATIONS) {
-        return Err(ServiceError::MissingPermission(perm::SETTINGS_INTEGRATIONS));
+    if !caller.is_system && !caller.has(permission) {
+        return Err(ServiceError::MissingPermission(permission));
     }
     Ok(caller.user_id)
 }
@@ -108,7 +118,9 @@ pub async fn create_server(deps: &VizierDependencies, actor: &Actor<'_>, new: Ne
         created_at: now,
         updated_at: now,
     };
-    check_server(mcp_kind(deps)?.as_ref(), &server)?;
+    let kind = mcp_kind(deps)?;
+    references::check(actor, Target::Install, kind.as_ref(), None, &server.settings)?;
+    check_server(kind.as_ref(), &server)?;
     deps.storage
         .save_global_server(&server, &[InstallEventDraft::new(by, InstallAction::Created)])
         .await
@@ -148,6 +160,7 @@ pub async fn update_server(
     fields.extend(changed_keys(&before.settings, &server.settings));
     let mut events = vec![];
     if !fields.is_empty() {
+        references::check(actor, Target::Install, kind.as_ref(), Some(&before.settings), &server.settings)?;
         check_server(kind.as_ref(), &server)?;
         let mut edited = InstallEventDraft::new(by, InstallAction::Edited);
         edited.fields = fields;
@@ -173,6 +186,50 @@ pub async fn delete_server(deps: &VizierDependencies, actor: &Actor<'_>, id: &st
     let affected = deps.storage.delete_global_server(id, by).await.map_err(ServiceError::from_storage)?;
     publish(deps, &server.id, IntegrationFamily::Mcp, affected.clone());
     Ok(affected)
+}
+
+/// Create or replace a global secret. The servers that refer to it use the new value from their
+/// agents' next turn.
+pub async fn set_secret(deps: &VizierDependencies, actor: &Actor<'_>, name: &str, value: &str) -> ServiceResult<SecretWrite> {
+    let by = person_with(actor, perm::SETTINGS_SECRETS)?;
+    validate_name(name).map_err(ServiceError::Invalid)?;
+    validate_value(value).map_err(ServiceError::Invalid)?;
+    let write = deps.storage.set_global_secret(name, value, by).await.map_err(ServiceError::Storage)?;
+    secret_changed(deps, name).await;
+    Ok(write)
+}
+
+/// Delete a global secret, in use or not. A server that refers to it stops working until there
+/// is one by that name again.
+pub async fn delete_secret(deps: &VizierDependencies, actor: &Actor<'_>, name: &str) -> ServiceResult<()> {
+    let by = person_with(actor, perm::SETTINGS_SECRETS)?;
+    if !deps.storage.delete_global_secret(name, by).await.map_err(ServiceError::Storage)? {
+        return Err(ServiceError::NotFound);
+    }
+    secret_changed(deps, name).await;
+    Ok(())
+}
+
+/// The names of the global secrets `server` refers to.
+pub fn secrets_of(deps: &VizierDependencies, server: &GlobalServer) -> Vec<String> {
+    let kind = deps.integration_kinds.get(MCP_KIND);
+    let references = kind.map(|kind| resolve::references(kind.as_ref(), &server.settings)).unwrap_or_default();
+    references.into_iter().filter(|secret| secret.scope == Scope::Global).map(|secret| secret.name).collect()
+}
+
+/// Tell the agents connected to servers that refer to it. The write stands even if this fails:
+/// agents compare the revision, which it moved, before they start work.
+async fn secret_changed(deps: &VizierDependencies, name: &str) {
+    match deps.storage.list_global_servers().await {
+        Ok(servers) => {
+            let using = servers.into_iter().filter(|server| secrets_of(deps, server).iter().any(|used| used == name));
+            let agents: Vec<AgentId> = using.flat_map(|server| server.agents).collect();
+            if !agents.is_empty() {
+                publish(deps, "", IntegrationFamily::Mcp, agents);
+            }
+        }
+        Err(e) => tracing::warn!("could not list who uses a global secret after it changed: {e}"),
+    }
 }
 
 async fn stored(deps: &VizierDependencies, id: &str) -> ServiceResult<GlobalServer> {

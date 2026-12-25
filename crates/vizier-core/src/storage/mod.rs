@@ -64,6 +64,7 @@ pub mod dream;
 pub mod dream_journal;
 pub mod fence;
 pub mod global_config;
+pub mod global_secret;
 pub mod history;
 pub mod install_integration;
 pub mod integration;
@@ -175,6 +176,7 @@ where
         + conversation_pin::ConversationPinStorage
         + AgentChangeStorage
         + InstallIntegrationStorage
+        + global_secret::GlobalSecretStorage
         + learning::LearningStorage
         + whatsapp::WhatsAppStorage
         + share::ShareStorage

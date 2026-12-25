@@ -16,6 +16,7 @@ use crate::{
         access::{self, Caller},
         effective,
         kind::IntegrationKind,
+        references::{self, Target},
     },
     schema::{
         AgentConfig, AgentId, EventAction, EventDraft, GlobalServer, Integration,
@@ -145,8 +146,12 @@ pub async fn agent_statuses(deps: &VizierDependencies, agent_id: &str) -> HashMa
         .integration_status(agent_id)
         .await
         .unwrap_or_default();
-    match effective::in_use(&deps.storage, agent_id).await {
-        Ok(in_use) => statuses.extend(in_use.turned_off.into_iter().map(|id| (id, IntegrationStatus::TurnedOff))),
+    match effective::in_use(&deps.storage, &deps.integration_kinds, agent_id).await {
+        Ok(in_use) => {
+            statuses.extend(in_use.turned_off.into_iter().map(|id| (id, IntegrationStatus::TurnedOff)));
+            let unusable = in_use.unusable.into_iter();
+            statuses.extend(unusable.map(|(id, last_error)| (id, IntegrationStatus::Failed { last_error })));
+        }
         Err(e) => tracing::warn!(agent_id, "cannot tell which of its integrations are turned off: {e}"),
     }
     statuses
@@ -165,6 +170,10 @@ pub fn shown_status(
     }
     if !integration.enabled {
         return IntegrationStatus::Disabled;
+    }
+    // Before what its reader says: one whose secret is gone may take a moment to stop.
+    if let Some(failed @ IntegrationStatus::Failed { .. }) = reported {
+        return failed.clone();
     }
     crate::channels::connections::status_of(&deps.channel_board, &deps.channel_pairing, &integration.id)
         .or_else(|| reported.cloned())
@@ -325,6 +334,7 @@ pub async fn create(
         }
     }
     check_change(deps, actor, kind.as_ref(), KindChange::Extend).await?;
+    references::check(actor, Target::Agent(agent), kind.as_ref(), None, &new.settings)?;
     let draft = actor.draft(EventAction::Created);
     persist_new(deps, &actor.requester(), draft, actor.notifies(), agent_id, kind.as_ref(), new).await
 }
@@ -359,6 +369,7 @@ async fn persist_new(
         created_at: now,
         updated_at: now,
         global: false,
+        secret_values: Default::default(),
     };
     let affected = deps
         .storage
@@ -478,6 +489,14 @@ pub async fn update(
         && before.settings == integration.settings;
     let change = if only_off { KindChange::Reduce } else { KindChange::Extend };
     check_change(deps, actor, kind.as_ref(), change).await?;
+    if before.settings != integration.settings {
+        let owner = match integration.owner_agent() {
+            Some(id) => Some(deps.storage.get_agent(id).await.map_err(ServiceError::Storage)?.ok_or(ServiceError::NotFound)?),
+            None => None,
+        };
+        let target = owner.as_ref().map_or(Target::SeveralAgents, Target::Agent);
+        references::check(actor, target, kind.as_ref(), Some(&before.settings), &integration.settings)?;
+    }
     kind.validate(&integration.name, &integration.settings).map_err(ServiceError::Invalid)?;
     integration.updated_at = crate::time::now();
 

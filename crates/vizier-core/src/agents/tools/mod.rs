@@ -1684,7 +1684,7 @@ impl BaseTools {
             // The agent's own credentials: always available, never
             // to the dream cycle, because a dream turn is unattended.
             .tool(SetSecret {
-                storage: deps.storage.clone(),
+                deps: deps.clone(),
                 agent_id: agent_id.clone(),
             })
             .tool(GetSecret {

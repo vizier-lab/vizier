@@ -493,6 +493,7 @@ CreateGlobalServerResponseData.enabled 3
 CreateGlobalServerResponseData.id 4
 CreateGlobalServerResponseData.name 5
 CreateGlobalServerResponseData.settings 6
+CreateGlobalServerResponseData.missing_secrets 7
 CreateMemoryRequest.agent_id 1
 CreateMemoryRequest.bundle 2
 CreateMemoryRequest.content 3
@@ -610,6 +611,10 @@ DeleteCustomProviderRequest.confirm 2
 DeleteCustomProviderResponse.data 1
 DeleteCustomToolRequest.agent_id 1
 DeleteCustomToolRequest.tool 2
+DeleteGlobalSecretRequest.name 1
+DeleteGlobalSecretResponse.data 1
+DeleteGlobalSecretResponseData.deleted 1
+DeleteGlobalSecretResponseData.name 2
 DeleteGlobalServerRequest.id 1
 DeleteGlobalServerRequest.confirm 2
 DeleteGlobalServerResponse.data 1
@@ -1325,6 +1330,7 @@ InstallEventItem.subject 6
 InstallEventItem.subject_name 7
 InstallSubject.Enum.kind 1
 InstallSubject.Enum.server 2
+InstallSubject.Enum.secret 3
 IntegrationFamily.Enum.channel 1
 IntegrationFamily.Enum.addon 2
 IntegrationFamily.Enum.mcp 3
@@ -1636,6 +1642,19 @@ ListDreamNightsRequest.tz 3
 ListDreamNightsResponse.data 1
 ListDreamNightsResponseData.nights 1
 ListDreamNightsResponseData.unattributed 2
+ListGlobalSecretEventsRequest.limit 1
+ListGlobalSecretEventsResponse.data 1
+ListGlobalSecretEventsResponseData.items 1
+ListGlobalSecretsRequest.q 1
+ListGlobalSecretsRequest.filter 2
+ListGlobalSecretsRequest.sort 3
+ListGlobalSecretsRequest.order 4
+ListGlobalSecretsRequest.offset 5
+ListGlobalSecretsRequest.limit 6
+ListGlobalSecretsResponse.data 1
+ListGlobalSecretsResponseData.counts 1
+ListGlobalSecretsResponseData.items 2
+ListGlobalSecretsResponseData.total 3
 ListGlobalServersResponse.data 1
 ListGlobalServersResponseData.agents 1
 ListGlobalServersResponseData.description 2
@@ -1643,6 +1662,7 @@ ListGlobalServersResponseData.enabled 3
 ListGlobalServersResponseData.id 4
 ListGlobalServersResponseData.name 5
 ListGlobalServersResponseData.settings 6
+ListGlobalServersResponseData.missing_secrets 7
 ListInstallIntegrationEventsRequest.before 1
 ListInstallIntegrationEventsRequest.limit 2
 ListInstallIntegrationEventsResponse.data 1
@@ -2409,6 +2429,11 @@ SecretItem.name 3
 SecretItem.updated_at 4
 SecretItem.updated_by 5
 SecretItem.updated_by_name 6
+SecretItem.used_by 7
+SecretUse.agents 1
+SecretUse.id 2
+SecretUse.kind 3
+SecretUse.name 4
 SendAgentBtwRequest.agent_id 1
 SendAgentBtwRequest.channel_id 2
 SendAgentBtwRequest.question 3
@@ -2467,6 +2492,11 @@ SetCustomToolEnabledRequest.agent_id 1
 SetCustomToolEnabledRequest.tool 2
 SetCustomToolEnabledRequest.enabled 3
 SetCustomToolEnabledResponse.data 1
+SetGlobalSecretRequest.name 1
+SetGlobalSecretRequest.value 2
+SetGlobalSecretResponse.data 1
+SetGlobalSecretResponseData.secret 1
+SetGlobalSecretResponseData.status 2
 SetInstallKindRequest.kind 1
 SetInstallKindRequest.on 2
 SetInstallKindResponse.data 1
@@ -2801,6 +2831,7 @@ UpdateGlobalServerResponseData.enabled 3
 UpdateGlobalServerResponseData.id 4
 UpdateGlobalServerResponseData.name 5
 UpdateGlobalServerResponseData.settings 6
+UpdateGlobalServerResponseData.missing_secrets 7
 UpdateIntegrationRequest.id 1
 UpdateIntegrationRequest.enabled 2
 UpdateIntegrationRequest.name 3

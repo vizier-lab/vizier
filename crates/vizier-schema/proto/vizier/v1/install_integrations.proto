@@ -41,6 +41,8 @@ message CreateGlobalServerResponseData {
   string id = 4;
   string name = 5;
   google.protobuf.Struct settings = 6;
+  // The global secrets it refers to that don't exist. It doesn't work until they do.
+  repeated string missing_secrets = 7;
 }
 
 message DeleteGlobalServerRequest {
@@ -74,6 +76,8 @@ message ListGlobalServersResponseData {
   string id = 4;
   string name = 5;
   google.protobuf.Struct settings = 6;
+  // The global secrets it refers to that don't exist. It doesn't work until they do.
+  repeated string missing_secrets = 7;
 }
 
 message ListInstallIntegrationEventsRequest {
@@ -164,4 +168,6 @@ message UpdateGlobalServerResponseData {
   string id = 4;
   string name = 5;
   google.protobuf.Struct settings = 6;
+  // The global secrets it refers to that don't exist. It doesn't work until they do.
+  repeated string missing_secrets = 7;
 }

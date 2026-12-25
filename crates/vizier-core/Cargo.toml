@@ -152,3 +152,4 @@ serde_json.workspace = true
 # The HTTP mocks of the provider transport tests.
 axum.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+tracing-subscriber.workspace = true
