@@ -1,4 +1,4 @@
-import { ConversationRow, IslandList, Picker } from '@vizier/design'
+import { ConversationRow, IslandList, IslandModels, Picker } from '@vizier/design'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { listConversations, type ConversationItem } from '../../api/endpoints/conversations'
 import { conversationTitle, rowTime, sections } from '../../lib/conversations'
@@ -80,11 +80,11 @@ export function Conversations({ agentId, agentName, topicId, onSelect }: { agent
 }
 
 /** The models this chat can use instead of the agent's own, and how hard the one in use thinks. */
-export function Models({ models, agentName, onChange }: { models: ModelChoices; agentName: string; onChange: (choice: ChatChoice | null) => void }) {
-    const list = modelList(models, onChange)
+export function Models({ models, onChange }: { models: ModelChoices; onChange: (choice: ChatChoice | null) => void }) {
+    const list = modelList(models, onChange, false, true)
     return (
-        <IslandList>
-            <Picker {...list} fill search={{ ...list.search, autoFocus: true }} remainder={`Only for this chat. ${agentName}’s own model stays as it is.`} />
-        </IslandList>
+        <IslandModels several={models.providers.length > 1}>
+            <Picker {...list} fill search={{ ...list.search, autoFocus: true }} />
+        </IslandModels>
     )
 }

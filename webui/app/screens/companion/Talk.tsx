@@ -242,7 +242,14 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     // The conversation, the agent and the model stay as they are while the agent works.
     const view = !free ? null : mustChoose ? 'windows' : busy && opened !== 'windows' ? null : opened
     const choosing = view === 'windows'
-    const talking = free && !view
+    // The models open under the message box, which stays.
+    const choosingModel = view === 'models'
+    const talking = free && (!view || choosingModel)
+    const typing = talking && !choosingModel
+    // What was open before a message was sent does not come back when its answer is done.
+    useEffect(() => {
+        if (busy) setOpened((o) => (o === 'windows' ? o : null))
+    }, [busy])
     const toggle = (what: Opened) => () => setOpened((o) => (o === what ? null : what))
 
     useEffect(() => {
@@ -260,12 +267,12 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
 
     // Ready to type in whenever the island comes to the front.
     useEffect(() => {
-        if (!talking) return
+        if (!typing) return
         const focus = () => root.current?.querySelector('textarea')?.focus()
         if (document.hasFocus()) focus()
         window.addEventListener('focus', focus)
         return () => window.removeEventListener('focus', focus)
-    }, [talking])
+    }, [typing])
 
     // ── What is drawn ──────────────────────────────────────────────────────
 
@@ -292,9 +299,10 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     const first = status.shared[0]
     const closeTool =
         view && !mustChoose ? (
-            <IslandTool icon="close" label="Back (Esc)" onClick={() => setOpened(null)} />
+            // Its own key: the press that puts the models away must not land on the button that ends companion mode.
+            <IslandTool key="back" icon="close" label="Back (Esc)" onClick={() => setOpened(null)} />
         ) : (
-            <IslandTool icon="close" label={closing === 'hide' ? `Hide. ${name} keeps working` : 'End companion mode (Esc)'} onClick={put} />
+            <IslandTool key="close" icon="close" label={closing === 'hide' ? `Hide. ${name} keeps working` : 'End companion mode (Esc)'} onClick={put} />
         )
     const boxRef = useCallback(
         (el: HTMLDivElement | null) => {
@@ -355,20 +363,11 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                 </Menu>
             ) : view === 'conversations' ? (
                 <Conversations agentId={agentId} agentName={name} topicId={topicId} onSelect={(id) => (id === topicId ? setOpened(null) : onTopic(id))} />
-            ) : view === 'models' ? (
-                <Models
-                    models={models}
-                    agentName={name}
-                    onChange={(next) => {
-                        setChoice(next)
-                        if (preference) writeChatChoice(preference, next)
-                    }}
-                />
             ) : (
                 <>
                     {/* The last window may have closed with the work: the answer is still there to read. */}
                     {shownTurn && (talking || mustChoose) && (
-                        <div onClickCapture={onLink} className={`flex flex-col gap-10 overflow-y-auto ${choosing ? 'max-h-200' : 'max-h-360'}`}>
+                        <div onClickCapture={onLink} className={`flex flex-col gap-10 overflow-y-auto ${choosing || choosingModel ? 'max-h-200' : 'max-h-360'}`}>
                             <Said turn={shownTurn} agentId={agentId} agentName={name} live={shownTurn === running} doing={activity} />
                             {renderQuestions(shownTurn, state.refusals, (answer) => void prepare().then((ok) => ok && answerQuestions(agentId, topicId, answer)))}
                         </div>
@@ -448,7 +447,36 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                         />
                     }
                     beforeSend={
-                        mayChoose && model && <IslandModel name={shortModel(model)} level={levelInForce(models)} unavailable={!models.available} disabled={busy} onClick={() => setOpened('models')} />
+                        mayChoose && model && (
+                            <IslandModel
+                                name={models.current?.name.replace(/^[^:]+:\s+/, '') ?? shortModel(model)}
+                                level={levelInForce(models)}
+                                context={usage ?? undefined}
+                                unavailable={!models.available}
+                                disabled={busy}
+                                open={choosingModel}
+                                onClick={toggle('models')}
+                            />
+                        )
+                    }
+                    opened={
+                        choosingModel
+                            ? {
+                                  content: (
+                                      <Models
+                                          models={models}
+                                          onChange={(next) => {
+                                              setChoice(next)
+                                              if (preference) writeChatChoice(preference, next)
+                                          }}
+                                      />
+                                  ),
+                                  onClose: () => {
+                                      models.reset()
+                                      setOpened(null)
+                                  },
+                              }
+                            : null
                     }
                     onSend={(text, attachments, spoken, queue) => void say(text, attachments, spoken, queue)}
                     onSendAudio={(attachment) => void prepare().then((ok) => ok && sendAudio(agentId, topicId, attachment, override))}

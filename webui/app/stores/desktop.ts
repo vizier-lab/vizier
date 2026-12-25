@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { transport, transportReady, type DesktopState, type UpdateInfo } from '../api/transport'
 import { errorText } from '../lib/desktop'
+import { confirmEnding } from './ending'
+import { useRemote } from './remote'
 import type { UpdateInstall } from '../lib/updateInstall'
 
 type DesktopStore = {
@@ -30,9 +32,14 @@ export const useDesktop = create<DesktopStore>()((set, get) => ({
         const shell = transport.desktop
         const current = get().install
         if (!shell || (current && current.progress.stage !== 'failed')) return
+        if (!(await confirmEnding({ kind: 'update' }))) return
         set({ install: { version, progress: { stage: 'starting' } } })
         try {
-            await shell.updateInstall((progress) => set({ install: { version, progress } }))
+            await shell.updateInstall((progress) => {
+                set({ install: { version, progress } })
+                // The download may take a while or fail; the other devices keep this computer until then.
+                if (progress.stage === 'installing') void useRemote.getState().turnOffAll()
+            })
             // Resolving without a relaunch means the server offered nothing after all.
             set({ install: null })
         } catch (e) {

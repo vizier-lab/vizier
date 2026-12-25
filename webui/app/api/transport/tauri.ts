@@ -51,6 +51,7 @@ async function call<T>(method: string, path: string, bytes: Uint8Array | ArrayBu
 
 const tauriBrowser: DesktopBrowser = {
     call: (key, tool, args, callId) => invoke('browser_call', { ...key, tool, args, callId }),
+    cancel: (key, callId) => invoke('browser_cancel', { ...key, callId }),
     status: (key) => invoke('browser_status', { ...key }),
     async watch(key, onFrame, size) {
         const frames = new Channel<BrowserFrame>()
@@ -248,6 +249,11 @@ function openStream(
 export const tauriShell: DesktopShell = {
     browser: tauriBrowser,
     companion: tauriCompanion,
+    remote: {
+        host: () => invoke('remote_host'),
+        awake: (on) => invoke('remote_awake', { on }),
+        hosting: (chats) => invoke('remote_hosting', { chats }),
+    },
     shortcut: {
         get: () => invoke('desktop_shortcut_get'),
         set: (keys) => invoke('desktop_shortcut_set', { keys }),
@@ -273,6 +279,8 @@ export const tauriShell: DesktopShell = {
     chooseOwner: (userId) => invoke('desktop_choose_owner', { userId }),
     openWorkspace: (path) => invoke('desktop_open_workspace', { path }),
     restart: () => invoke('runtime_restart'),
+    onQuitAsked: (fn) => listen('desktop://quit-asked', () => fn()),
+    quit: (yes) => invoke('desktop_quit', { yes }),
     settingsGet: () => invoke('desktop_settings_get'),
     settingsSet: (settings) => invoke('desktop_settings_set', { patch: settings }),
     theme: (appearance, frame) => invoke('desktop_theme', { appearance, frame }),

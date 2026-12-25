@@ -6,11 +6,13 @@ import { ActivityTrail } from "../ActivityTrail/ActivityTrail";
 import { AgentName } from "../AgentName/AgentName";
 import { AgentReply } from "../AgentReply/AgentReply";
 import { Button } from "../Button/Button";
-import { Composer } from "../Composer/Composer";
+import { Composer, type ComposerOpened } from "../Composer/Composer";
 import { ConversationRow } from "../ConversationRow/ConversationRow";
+import { EffortControl } from "../EffortControl/EffortControl";
 import { ListItem } from "../ListItem/ListItem";
 import { Menu } from "../Menu/Menu";
 import { MenuItem } from "../MenuItem/MenuItem";
+import { ProviderLogo } from "../ProviderLogo/ProviderLogo";
 import { Picker } from "../Picker/Picker";
 import { Sigil } from "../../brand/Sigil/Sigil";
 import {
@@ -20,6 +22,7 @@ import {
   IslandHead,
   IslandList,
   IslandModel,
+  IslandModels,
   IslandRule,
   IslandSaid,
   IslandTool,
@@ -67,7 +70,7 @@ function Head({ busy, open }: { busy?: boolean; open?: "agents" | "conversations
   );
 }
 
-function Box({ busy, shared = "Budget.xlsx", more, screen, model = "claude-sonnet-5.6", level, unavailable }: { level?: string; busy?: boolean; shared?: string; more?: number; screen?: boolean; model?: string; unavailable?: boolean }) {
+function Box({ busy, shared = "Budget.xlsx", more, screen, model = "claude-sonnet-5.6", level, unavailable, opened, onModel = noop }: { opened?: ComposerOpened; onModel?: () => void; level?: string; busy?: boolean; shared?: string; more?: number; screen?: boolean; model?: string; unavailable?: boolean }) {
   const [value, setValue] = useState("");
   return (
     <Composer
@@ -80,10 +83,14 @@ function Box({ busy, shared = "Budget.xlsx", more, screen, model = "claude-sonne
       onStop={noop}
       busy={busy}
       onTalk={noop}
+      onAttach={noop}
+      onMic={noop}
+      spoken={{ on: false, onChange: noop }}
+      opened={opened}
       skills={[{ name: "tidy", description: "Put a sheet in order" }]}
       context={{ used: 38000, window: 200000 }}
       beforeTools={<SharedTool name={shared} more={more} screen={screen} onClick={noop} />}
-      beforeSend={<IslandModel name={model} level={level} unavailable={unavailable} disabled={busy} onClick={noop} />}
+      beforeSend={<IslandModel name={model} level={level} context={{ used: 38000, window: 200000 }} unavailable={unavailable} disabled={busy} open={!!opened} onClick={onModel} />}
     />
   );
 }
@@ -110,6 +117,16 @@ export const Ready: Story = {
       </Island>
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    // However long the names are, the button that sends stays at the end of the tools' line.
+    for (const island of within(canvasElement).getAllByRole("region", { name: "Companion" })) {
+      const box = (name: RegExp) => within(island).getByRole("button", { name }).getBoundingClientRect();
+      const [send, model] = [box(/start live voice/i), box(/^model:/i)];
+      await expect(send.left).toBeGreaterThanOrEqual(model.right);
+      await expect(send.top).toBeLessThan(model.bottom);
+      await expect(send.right).toBeLessThanOrEqual(island.getBoundingClientRect().right - 14);
+    }
+  },
 };
 
 /** Another agent starts a new chat. Lists take the message box's place, since the window is only as large as the island. */
@@ -152,7 +169,7 @@ function Switching() {
   );
 }
 
-/** The conversation's title opens the agent's chats. The models open in the same place. */
+/** The conversation's title opens the agent's chats. */
 export const Conversations: Story = {
   render: () => <Switching />,
   play: async ({ canvasElement }) => {
@@ -160,6 +177,76 @@ export const Conversations: Story = {
     await userEvent.type(c.getByRole("combobox"), "zzz");
     await expect(c.getByText(/no conversation matched/i)).toBeVisible();
     await userEvent.clear(c.getByRole("combobox"));
+  },
+};
+
+const MODELS: Record<string, string[]> = {
+  anthropic: ["Claude Opus 5.6", "Claude Sonnet 5.6", "Claude Haiku 5.5"],
+  openrouter: ["DeepSeek V4.1 Flash Uncensored", "DeepSeek V4.1", "GLM 5", "Llama 4 Maverick", "Qwen 3.5 235B", "Mistral Large 3", "Kimi K3"],
+  ollama: ["qwen3-vl:8b"],
+};
+const PROVIDERS = [["openrouter", "OpenRouter"], ["anthropic", "Anthropic"], ["ollama", "Ollama"]];
+
+function ChoosingModel() {
+  const [open, setOpen] = useState(true);
+  const [query, setQuery] = useState("");
+  const [provider, setProvider] = useState("openrouter");
+  const [model, setModel] = useState(MODELS.openrouter[0]);
+  const [effort, setEffort] = useState("high");
+  const items = query ? Object.values(MODELS).flat().filter((m) => m.toLowerCase().includes(query.toLowerCase())) : MODELS[provider];
+  const list = (
+    <IslandModels several>
+      <Picker<string>
+        fill
+        label="Chat model"
+        itemHeight={36}
+        search={{ placeholder: "Search 11 models", value: query, onChange: setQuery, autoFocus: true }}
+        rail={{
+          across: true,
+          label: "Providers",
+          items: PROVIDERS.map(([id, label]) => ({ id, label, icon: <ProviderLogo provider={id} name={label} size="sm" /> })),
+          value: query ? undefined : provider,
+          onChange: setProvider,
+        }}
+        sections={[{ items }]}
+        selectedKey={model}
+        getKey={(m) => m}
+        renderItem={(m) => (
+          <>
+            <span className="min-w-0 flex-1 truncate type-ui text-fg">{m}</span>
+            {m === model && <Icon name="check" size={14} />}
+          </>
+        )}
+        onSelect={setModel}
+        empty="No matching models."
+        footer={
+          <EffortControl
+            levels={["Low", "Medium", "High", "Max"].map((label) => ({ value: label.toLowerCase(), label }))}
+            value={effort}
+            onChange={setEffort}
+            onReset={noop}
+          />
+        }
+      />
+    </IslandModels>
+  );
+  return (
+    <Island>
+      <Head open={open ? "models" : undefined} />
+      <Box shared="A window with a very long name.docx" model={model} level="High" opened={open ? { content: list, onClose: () => setOpen(false) } : undefined} onModel={() => setOpen((o) => !o)} />
+    </Island>
+  );
+}
+
+/** The models open under the message box, so what is being written stays in sight. */
+export const Models: Story = {
+  render: () => <ChoosingModel />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole("tab", { name: "Anthropic" }));
+    await userEvent.click(c.getByRole("option", { name: "Claude Opus 5.6" }));
+    await expect(c.getByRole("button", { name: /^model: claude opus 5\.6/i })).toBeVisible();
+    await expect(c.getByRole("textbox", { name: "Message linus" })).toBeVisible();
   },
 };
 

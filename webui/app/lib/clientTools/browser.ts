@@ -116,7 +116,11 @@ const TOOLS: Declared[] = [
 async function handle(tool: string, args: Record<string, unknown>, ctx: ClientCallContext) {
     const browser = transport.desktop?.browser
     if (!browser) throw new Error('unsupported: the browser is only in the desktop app')
-    const answer = await browser.call({ agentId: ctx.agentId, topicId: ctx.topicId }, tool, args, ctx.callId)
+    const key = { agentId: ctx.agentId, topicId: ctx.topicId }
+    const cancel = () => void browser.cancel(key, ctx.callId).catch(() => {})
+    ctx.signal?.addEventListener('abort', cancel, { once: true })
+    const answer = await browser.call(key, tool, args, ctx.callId)
+        .finally(() => ctx.signal?.removeEventListener('abort', cancel))
     if (answer.error || !answer.ok) throw new Error(answer.error ?? 'unsupported: the browser did not answer')
 
     if (tool === 'ask_person') {
@@ -139,6 +143,7 @@ export function browserTools(drawn: Pick<ClientToolRegistration, 'render'>): Cli
         handle: (args, ctx) => handle(tool.name, args, ctx),
         offered: browserSwitchedOn,
         placement: 'trail' as const,
+        device: { label: 'Web browser', remote: true },
         ...drawn,
     }))
 }

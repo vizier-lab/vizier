@@ -24,6 +24,10 @@ export interface ClientCallContext {
   sendEvent(text: string, data?: unknown): void
   /** Save this call's state (protocol §6). */
   saveState(state: unknown): void
+  /** Aborted when the call is cancelled: Stop, a timeout, or remote mode turned off. */
+  signal?: AbortSignal
+  /** The call was made for a message from another device. */
+  lent?: boolean
 }
 
 /** The calls of one category in one turn, for a tool drawn under the trail. */
@@ -58,6 +62,11 @@ export interface ClientToolRegistration {
   offered?: (agentId: string) => boolean
   /** Draw under the activity trail of the turn rather than in the reply. */
   placement?: 'trail'
+  /**
+   * What remote mode calls this tool, and whether other devices may use it. Left out: the tool is
+   * neither listed nor lent.
+   */
+  device?: { label: string; remote: boolean }
 }
 
 /** A file a call's result hands to the conversation: an upload this client made. */
@@ -123,14 +132,36 @@ export function declaredClientTools(topic?: string): {
   const own = topic ? topicTools.get(topic) : undefined
   // A topic key is `agentId/topicId`.
   const agentId = topic?.split('/')[0] ?? ''
-  const declared = [...tools.values(), ...(own?.values() ?? [])]
-    .filter((registration) => registration.declare !== false && (registration.offered?.(agentId) ?? true))
-    .map((registration) => registration.definition)
+  return declarations([...tools.values(), ...(own?.values() ?? [])].filter((r) => isOffered(r, agentId)))
+}
+
+const isOffered = (registration: ClientToolRegistration, agentId: string) =>
+  registration.declare !== false && (registration.offered?.(agentId) ?? true)
+
+function declarations(registrations: ClientToolRegistration[]) {
+  const declared = registrations.map((registration) => registration.definition)
   const used = new Set(declared.map((tool) => tool.category ?? DEFAULT_CATEGORY))
   return {
     client_tools: declared,
     client_categories: [...categories.values()].filter((category) => used.has(category.name)),
   }
+}
+
+/** The kinds of tool this device offers an agent, for the remote mode panel: each label once. */
+export function deviceTools(agentId: string): { label: string; remote: boolean }[] {
+  const seen = new Map<string, boolean>()
+  for (const registration of tools.values()) {
+    if (!registration.device || !isOffered(registration, agentId)) continue
+    const { label, remote } = registration.device
+    seen.set(label, remote || (seen.get(label) ?? false))
+  }
+  return [...seen].map(([label, remote]) => ({ label, remote }))
+}
+
+/** What remote mode lends to the person's other devices: only tools marked for it. */
+export function remoteTools(agentId: string) {
+  const lent = [...tools.values()].filter((r) => r.device?.remote === true && isOffered(r, agentId))
+  return { ...declarations(lent), lends: [...new Set(lent.map((r) => r.device!.label))] }
 }
 
 /** The registration for a call, by the client's own names; a conversation's own come first. */

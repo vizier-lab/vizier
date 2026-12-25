@@ -1,1 +1,1 @@
-export { Composer, type ComposerCompanion, type ComposerOpened, type ComposerProps, type ComposerSuggest, type ComposerWork } from "./Composer";
+export { Composer, type ComposerCompanion, type ComposerOpened, type ComposerProps, type ComposerRemote, type ComposerSuggest, type ComposerWork } from "./Composer";

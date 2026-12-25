@@ -14,11 +14,11 @@ export type ContextRingProps = {
   detail?: string;
 } & HTMLAttributes<HTMLSpanElement>;
 
-const compact = (n: number) =>
+export const compact = (n: number) =>
   n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 const share = (used: number, window: number) => (window > 0 ? Math.min(1, used / window) : 0);
 
-function Ring({ used, window, warn }: { used: number; window: number; warn?: boolean }) {
+export function Ring({ used, window, warn }: { used: number; window: number; warn?: boolean }) {
   const r = 7;
   const c = 2 * Math.PI * r;
   return (

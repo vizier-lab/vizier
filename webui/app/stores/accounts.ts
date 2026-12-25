@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { transport, transportReady, type Account, type AccountsView } from '../api/transport'
 import { errorText } from '../lib/desktop'
+import { endRemote } from './ending'
 import { toast } from './toasts'
 
 export type AccountDialog = { kind: 'add' } | { kind: 'sign_in'; id: string } | null
@@ -45,6 +46,8 @@ export const useAccounts = create<AccountsStore>()((set, get) => ({
         if (!shell || get().switching || id === get().active) return
         const account = get().accounts.find((a) => a.id === id)
         if (account?.status === 'signed_out') return set({ dialog: { kind: 'sign_in', id } })
+        if (!(await endRemote({ kind: 'switch', to: account?.label ?? 'that account' }))) return
+        if (get().switching) return
         set({ switching: id })
         try {
             const { route } = await shell.accounts.switch(id)

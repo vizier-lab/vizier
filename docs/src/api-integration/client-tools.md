@@ -135,6 +135,7 @@ If the request was queued behind another turn, this frame arrives when its own t
 - `call_id` is stable. It is the id of the call's entry in the conversation history (§7), and the id used for saved state (§6) and client events (§5).
 - The arguments are not validated against your `input_schema`. Validate them, and answer with an error if they are wrong.
 - `deferred: true` marks a deferred call being delivered now (§4a). Answer it like any other.
+- `lent: true` marks a call made for a message from another device, while this one hosts the conversation (§4b).
 
 ## 3a. Tools that end the turn
 
@@ -204,6 +205,9 @@ A deferred call (§4a) may name files too: they become conversation files, but t
 | The declaring connection closes | `client_disconnected` error, or for a `deferrable` tool `{"status": "deferred"}` (§4a) | — |
 | No answer within the limit | `timeout` error | `client_tool_cancelled` |
 | The turn is aborted, or the script's own time runs out | (script ended) | `client_tool_cancelled` |
+| A lent call, and the host turned remote mode off (§4b) | `remote_off` error | `client_tool_cancelled` |
+| A lent call, and the host was gone before it was sent (§4b) | `host_offline` error: nothing was done | — |
+| A lent call, and the host's connection closed before the answer (§4b) | `host_lost` error: it may or may not have been done | — |
 
 ```json
 { "client_tool_cancelled": { "call_id": "6f1c0d6e-…" } }
@@ -230,6 +234,40 @@ A tool declared with `"deferrable": true` can still be called when the connectio
 - A delivered call is answered within 60 s or recorded as `timeout`. Its outcome is broadcast and saved in history as usual.
 
 Deferral applies only within the turn whose request declared the tool; no later turn gets the tool.
+
+## 4b. Remote mode: lending tools to the person's other devices
+
+A client can **host** a conversation: the tools it names are then also offered to messages the same person sends in that conversation from their other devices. The calls still go to the host, with `lent: true`. The desktop app does this for the agent's web browser.
+
+**Turn on**, and again after every reconnect:
+
+```json
+{ "client_host": { "on": {
+  "host_id": "b1f0…", "name": "MacBook Pro", "lends": ["Web browser"],
+  "client_tools": [], "client_categories": [], "replace": false } } }
+```
+
+- `host_id` (1 to 64 characters) is the client's own, and the same after a reconnect. `name` (1 to 64) and `lends` (1 to 16 labels of 1 to 64 characters) are shown to the person.
+- `client_tools` and `client_categories` follow §1, with at least one tool. Declare only what may be used from elsewhere.
+- A conversation has one host. While another has it, `on` is refused with `host_taken` unless `replace` is `true`.
+
+**Stay on**, every 15 seconds: `{ "client_host": { "beat": { "host_id": "b1f0…" } } }`. Without one for 45 seconds the host counts as offline.
+
+**Turn off**: `{ "client_host": { "off": { "host_id": "b1f0…" } } }`. Lent calls that are still running end with `remote_off`, and the host receives `client_tool_cancelled` for each.
+
+On every change and beat, all connections on the conversation receive the state, and a new connection receives it when it opens:
+
+```json
+{ "client_host": { "host_id": "b1f0…", "name": "MacBook Pro", "lends": ["Web browser"], "state": "connected", "fresh_ms": 45000 } }
+```
+
+`state` is `connected`, `offline` or `off`. Show a connected host as offline when `fresh_ms` pass without another frame. A host that receives another client's `host_id` was replaced, and stops lending.
+
+Rules the server keeps:
+
+- Only a person signed in on their own device hosts or uses lent tools. An API key gets `host_forbidden` for `client_host`, and its messages are never offered lent tools. Neither are tasks, triggers and other agents.
+- When a message's own connection declares the same tool, that one is used.
+- A lent call is never deferred, and never sent twice.
 
 ## 5. Client → server: a client event
 
@@ -309,6 +347,8 @@ A client event appears as a `Request` entry whose `content` is `{ "client_event"
 | S → C | `client_tool_cancelled` | §4 |
 | S → C | `client_tool_call` with `deferred: true` | §4a |
 | S → C | `client_tool_outcome` | §4 |
+| C → S | `client_host` with `on`, `beat` or `off` | §4b |
+| S → C | `client_host` with `state` | §4b |
 | C → S | request with `content.client_event` | §5 |
 | C ↔ S | `client_call_state` | §6 |
 | C → S | `send_now` | below |
@@ -356,6 +396,11 @@ Every refusal goes to the sending connection only. When what was refused is a re
 | `not_pending` | An answer for a call not waiting on this connection (§4) |
 | `result_too_large` | An answer over 1 MB (§4) |
 | `invalid_file` | A result's `files` is malformed, names more than 10, or names something that is not a new upload (§4) |
+| `host_forbidden` | `client_host` from an API key, or an agent acting for someone (§4b) |
+| `host_taken` | Another client hosts the conversation, and `replace` is not `true`; `message` names it (§4b) |
+| `host_unknown` | A `beat` for a conversation this connection does not host. Send `on` again, unless you were replaced (§4b) |
+| `invalid_host` | A `client_host` frame, or one of its fields, breaks a rule (§4b) |
+| `host_failed` | The server could not read or store who hosts the conversation; try again (§4b) |
 | `invalid_client_event` | A client event's `text` is empty or over 4 KB, or its `data` over 64 KB (§5) |
 | `rate_limited` | Too many client events in the conversation (§5), or state saves for a call (§6) |
 | `not_found` | State for a call that is not a client tool call in this conversation (§6) |
@@ -370,6 +415,7 @@ This is version 1. `client_tools_resolved.protocol` carries it. Within version 1
 
 ### Changelog
 
+- Optional `client_host` frames, `lent` on `client_tool_call`, and the `host_*` and `invalid_host` codes (version 1).
 - Optional `files` on a `client_tool_result`, and the `invalid_file` code (version 1).
 - Optional `send_now` frame, its `send_now_failed` code, and `client_timestamp` on a stored request (version 1).
 - Optional `request_timestamp` on a `client_error` that refuses a request, and the `not_sent` code when the server could not take the request in (version 1).

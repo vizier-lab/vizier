@@ -25,6 +25,17 @@ The app shows one **account** at a time: *This computer* (the embedded engine) o
 
 Apps (`apps/`) are the window's own too: `/apps` requests are answered on this machine and never reach the backend, and the agent reaches an app through client tools ([apps.md](apps.md)).
 
+## Remote mode (`app/src-tauri/src/{remote,awake}.rs`, `webui/app/stores/remote.ts`; `specs/095-remote-mode/`)
+
+The main window can host a conversation, so the person's other devices use this computer's tools in it. The engine's half is in [tools.md](tools.md) (**Lent client tools**).
+
+- **What is lent** is decided by the mark on the tool's registration, `device: { label, remote: true }` (`lib/clientTools.ts`). A tool without it is never lent; marking one is all a new tool needs. The window checks the mark again on each lent call.
+- **The window hosts, not the shell**: `stores/remote.ts` sends `on`, a beat every 15 s, `on` again after a reconnect or when the agent's connections change, and `off`. `turns.ts` keeps a hosted conversation's socket open when the person leaves it (`holdsSocket`). Hosting is not remembered: after a restart the window sends `off` for a record that still names it.
+- **Turning off** refuses and cancels here first, then tells the server and waits at most a second.
+- **The shell** says who the computer is (`remote_host`; the id is kept in the app's settings), keeps it awake while anything is hosted (`remote_awake`; `awake.rs` has one way per system, and the hold ends when it is dropped), and knows how many conversations are hosted (`remote_hosting`). All three answer the main window only.
+- **Ending it is asked first** (`stores/ending.ts`: `endRemote` before a switch, sign-out, restart or another workspace; `confirmEnding` before an update). Quit starts in the shell: while anything is hosted, `ask_to_quit` emits `desktop://quit-asked` and the window answers with `desktop_quit`. A second Quit before the answer quits, so a page that can't show the question never holds the app open. Anything new that closes the window's sockets asks the same way.
+- **Cancelling** (`browser/cancel.rs`): `client_tool_cancelled` aborts the call's `signal`, which reaches the browser as `browser_cancel`. It is looked at before input is sent and while waiting for a page, never between a press and its release.
+
 ## The agent's browser (`app/src-tauri/src/browser/`, `webui/app/lib/browser/`; `specs/075-desktop-browser/`, `specs/076-chromium-desktop-engine/`)
 
 Each conversation's agent can browse in webview windows of its own. The engine knows nothing about it: the nine `browser_*` tools are **client tools** that only the desktop window declares (`webui/app/lib/clientTools/browser.ts`), and only for an agent with the **Web browser addon** switched on. The addon (`web_browser`, `crates/vizier-core/src/integrations/kinds/web_browser.rs`) is a built-in kind on every server, so a server's agents can have it too; it adds no tools, and the browser always runs on the person's machine. That is what keeps the browser out of the server, web access, side chats, tasks and channels, with no rule in core. The window answers a call by invoking `browser_call`, uploads any picture or download, and names it in the result's `files` (see **Client tool files** in [tools.md](tools.md)).

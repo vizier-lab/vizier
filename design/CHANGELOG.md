@@ -9,6 +9,9 @@
 - X37 FilePreview: `action`, a button in words before the icons.
 - VoiceRecorder: discard leads the row, and `onStop`.
 - X19 DropZone: `look="cover"`, over a whole panel.
+- D73 Island: one line of tools that never wraps, IslandModel with the context ring, and IslandModels, the list under the message box.
+- X41 Picker: `rail.across`, the groups by name over the list.
+- Composer: `opened` in a `bare` composer opens under its tools.
 - X78 EmojiPicker: opens above its trigger when there is no room below, and nothing around it cuts it off.
 
 ## Unreleased (spec 088, omnisearch)

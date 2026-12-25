@@ -10,6 +10,7 @@ import { WorkAsked, WorkFace, WorkRow } from "../WorkRow/WorkRow";
 import { VoiceRecorder } from "../VoiceRecorder/VoiceRecorder";
 import { SigilProfilesProvider } from "../../lib/SigilProfiles";
 import { StateGrid, statePseudo } from "../../stories/StateGrid";
+import { RemotePanel } from "../RemotePanel/RemotePanel";
 import { Composer, type ComposerProps } from "./Composer";
 
 const SKILLS = [
@@ -321,6 +322,51 @@ export const CompanionLongText: Story = {
   args: {
     value: "Compare the timeouts with the deploys of the last two weeks. Group them by upstream, and tell me which ones started right after a release so we know what to roll back first.",
     companion: { on: false, onToggle: () => {} },
+  },
+};
+
+/** In the desktop app: the remote mode button beside the companion's, with what it opens. */
+export const Remote: Story = {
+  decorators: [(Story) => <div className="flex min-h-400 flex-col justify-end">{Story()}</div>],
+  render: function Render(args) {
+    const [v, setV] = useState("");
+    const [on, setOn] = useState(false);
+    const [open, setOpen] = useState(true);
+    const close = () => setOpen(false);
+    return (
+      <Composer
+        {...args}
+        value={v}
+        onValueChange={setV}
+        companion={{ on: false, onToggle: () => {} }}
+        remote={{
+          on,
+          open,
+          onToggle: () => setOpen(!open),
+          onClose: close,
+          panel: (
+            <RemotePanel
+              on={on}
+              tools={[
+                { label: "Web browser", remote: true },
+                { label: "Companion", remote: false },
+              ]}
+              onTurnOn={() => setOn(true)}
+              onTurnOff={() => setOn(false)}
+              onClose={close}
+            />
+          ),
+        }}
+      />
+    );
+  },
+};
+
+/** On, with the panel closed: the button is live-colored. */
+export const RemoteOn: Story = {
+  args: {
+    companion: { on: false, onToggle: () => {} },
+    remote: { on: true, open: false, onToggle: () => {}, onClose: () => {}, panel: null },
   },
 };
 

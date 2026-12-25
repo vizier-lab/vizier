@@ -9,7 +9,7 @@ import { motionDurations, motionEases } from "../../tokens/tokens";
  * What is open inside the box, above the text. It grows upward and follows its content's height.
  * `under`: below the text instead, for a composer whose host is the box and grows downward.
  */
-export function ComposerPanel({ children, under }: { children: ReactNode; under?: boolean }) {
+export function ComposerPanel({ children, under, flush }: { children: ReactNode; under?: boolean; /** Under the text and out to the island's edges, over its padding. */ flush?: boolean }) {
   const reduced = useReducedMotion();
   const inner = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number | null>(null);
@@ -29,9 +29,10 @@ export function ComposerPanel({ children, under }: { children: ReactNode; under?
       animate={{ height: height ?? "auto", opacity: 1 }}
       exit={{ height: 0, opacity: 0, transition: reduced ? still : { duration: motionDurations.base, ease: motionEases.standard } }}
       transition={reduced ? still : { duration: motionDurations.slow, ease: motionEases.arrive }}
-      className={cx("overflow-hidden", under ? "mt-8" : "rounded-t-xl")}
+      className={cx("overflow-hidden", flush ? "-mx-14 mt-12 -mb-12 rounded-b-md" : under ? "mt-8" : "rounded-t-xl")}
     >
-      <div ref={inner} className={cx("flex max-h-[min(420px,55vh)] flex-col border-border", under ? "border-t" : "border-b")}>
+      {/* The island's window is as tall as what it holds, so a share of its height would only cut the list short. */}
+      <div ref={inner} className={cx("flex flex-col border-border", under || flush ? "max-h-340 border-t" : "max-h-[min(420px,55vh)] border-b")}>
         {children}
       </div>
     </motion.div>

@@ -30,6 +30,7 @@ use crate::{
 
 pub mod connection;
 pub mod files;
+pub mod host;
 pub mod relay;
 
 /// The person's client tools as a per-turn source: offered
@@ -216,29 +217,41 @@ pub struct ClientCallFrame {
 impl ClientCallFrame {
     /// The frame, with `answer` saying whether the receiving socket is the one to answer.
     pub fn wire(&self, answer: bool) -> serde_json::Value {
-        self.frame(answer, false)
+        self.frame(answer, false, false)
     }
 
-    /// [`ClientCallFrame::wire`] for a call that waited for a client to connect.
-    pub fn frame(&self, answer: bool, deferred: bool) -> serde_json::Value {
+    /// [`ClientCallFrame::wire`] for a call that waited for a client to connect (`deferred`), or
+    /// is made for a message from another device (`lent`).
+    pub fn frame(&self, answer: bool, deferred: bool, lent: bool) -> serde_json::Value {
         crate::transport::frames::ServerFrame::ClientToolCall(crate::transport::frames::ClientToolCall {
             call: self.clone(),
             answer,
             deferred,
+            lent,
         })
         .to_value()
     }
+}
+
+/// One connection's tools for a turn.
+pub struct Offer {
+    pub binding: ClientBinding,
+    pub link: ClientLink,
+    /// From the conversation's host, not from the connection that sent the message.
+    pub lent: bool,
 }
 
 struct ClientEntry {
     name: String,
     category_name: String,
     declaration: ClientToolDeclaration,
+    /// The connection that answers it.
+    link: ClientLink,
+    lent: bool,
 }
 
 /// One turn's resolved client tools.
 pub struct ClientTools {
-    connection: ClientLink,
     entries: Vec<ClientEntry>,
     catalogue: Vec<CatalogueEntry>,
     categories: Vec<CategorySummary>,
@@ -249,6 +262,17 @@ pub struct ClientTools {
     files: std::sync::Mutex<std::collections::HashMap<String, ClientFile>>,
 }
 
+impl ClientEntry {
+    /// A lent call never waits for the host to return: it would act long after the person asked.
+    fn may_defer(&self) -> bool {
+        self.declaration.deferrable && !self.lent
+    }
+}
+
+const HOST_OFFLINE: &str =
+    "host_offline: the person's computer, which lends this tool, is not connected; nothing was done";
+const HOST_LOST: &str = "host_lost: the person's computer went offline during this call; it may or may not have been done; look before trying again";
+
 const UPLOAD_URL: &str = "/api/v1/files/";
 const DESCRIPTION_PREFIX: &str = "(Provided by the person's client.) ";
 const DEFERRABLE_PREFIX: &str = "(Provided by the person's client. If no client is connected, the call is kept and runs when one reconnects; you then get {\"status\": \"deferred\"} instead of a result.) ";
@@ -258,41 +282,52 @@ const CATEGORY_LABEL: &str = "(provided by the person's client)";
 const DEFAULT_CATEGORY_DESCRIPTION: &str = "Tools provided by the person's client";
 
 impl ClientTools {
-    /// Name the binding's tools against the agent's `catalogue`, the way MCP tools are named:
+    /// Name the offered tools against the agent's `catalogue`, the way MCP tools are named:
     /// a category clashing with a built-in one or with `reserved` gets `_client`, every name
     /// already in the catalogue is taken first, and collisions get `_2`, `_3`, ….
+    ///
+    /// Earlier offers are named first, and a lent tool the sender has itself is left out.
     pub fn resolve(
-        binding: &ClientBinding,
-        connection: impl Into<ClientLink>,
+        offers: &[Offer],
         catalogue: &[CatalogueEntry],
         reserved: &[String],
         session: VizierSession,
         storage: Arc<VizierStorage>,
         transport: VizierTransport,
     ) -> Arc<Self> {
-        let category_names: Vec<String> = binding
-            .tools
+        let mut offered: Vec<(&Offer, &ClientToolDeclaration)> = vec![];
+        for offer in offers {
+            for tool in &offer.binding.tools {
+                let same = |(_, other): &(&Offer, &ClientToolDeclaration)| {
+                    other.category() == tool.category() && other.name == tool.name
+                };
+                if !(offer.lent && offered.iter().any(same)) {
+                    offered.push((offer, tool));
+                }
+            }
+        }
+        let category_names: Vec<String> = offered
             .iter()
-            .map(|tool| client_category_name(tool.category(), reserved))
+            .map(|(_, tool)| client_category_name(tool.category(), reserved))
             .collect();
         let taken: Vec<&str> = catalogue.iter().map(|entry| entry.name.as_str()).collect();
-        let pairs: Vec<(&str, &str)> = binding
-            .tools
+        let pairs: Vec<(&str, &str)> = offered
             .iter()
             .zip(&category_names)
-            .map(|(tool, category)| (category.as_str(), tool.name.as_str()))
+            .map(|((_, tool), category)| (category.as_str(), tool.name.as_str()))
             .collect();
         let names = assign_names(&taken, &pairs);
 
-        let entries: Vec<ClientEntry> = binding
-            .tools
+        let entries: Vec<ClientEntry> = offered
             .iter()
             .zip(category_names)
             .zip(names)
-            .map(|((declaration, category_name), name)| ClientEntry {
+            .map(|(((offer, declaration), category_name), name)| ClientEntry {
                 name,
                 category_name,
-                declaration: declaration.clone(),
+                declaration: (*declaration).clone(),
+                link: offer.link.clone(),
+                lent: offer.lent,
             })
             .collect();
 
@@ -307,7 +342,7 @@ impl ClientTools {
                     description: with_ends_turn_notice(
                         format!(
                             "{}{}",
-                            if entry.declaration.deferrable {
+                            if entry.may_defer() {
                                 DEFERRABLE_PREFIX
                             } else {
                                 DESCRIPTION_PREFIX
@@ -329,9 +364,10 @@ impl ClientTools {
             if categories.iter().any(|c| c.name == entry.category_name) {
                 continue;
             }
-            let description = binding
-                .categories
+            let description = offers
                 .iter()
+                .filter(|offer| offer.lent == entry.lent)
+                .flat_map(|offer| &offer.binding.categories)
                 .find(|c| c.name == entry.declaration.category())
                 .and_then(|c| c.description.clone())
                 .filter(|d| !d.trim().is_empty())
@@ -343,7 +379,6 @@ impl ClientTools {
         }
 
         Arc::new(Self {
-            connection: connection.into(),
             entries,
             catalogue,
             categories,
@@ -407,12 +442,13 @@ impl ClientTools {
             .map(|entry| &entry.declaration)
     }
 
-    /// The `client_tools_resolved` frame.
-    pub fn resolved_frame(&self) -> serde_json::Value {
+    /// The `client_tools_resolved` frame for one connection: the tools it declared.
+    pub fn resolved_frame(&self, connection_id: &str) -> serde_json::Value {
         use crate::transport::frames::{ResolvedClientTool, ServerFrame};
         let tools = self
             .entries
             .iter()
+            .filter(|entry| entry.link.id() == connection_id)
             .map(|entry| ResolvedClientTool {
                 category: entry.declaration.category().to_string(),
                 tool: entry.declaration.name.clone(),
@@ -424,9 +460,15 @@ impl ClientTools {
         ServerFrame::ClientToolsResolved { protocol: PROTOCOL_VERSION, tools }.to_value()
     }
 
-    /// Tell the declaring connection the final names, before the model runs.
+    /// Tell each declaring connection its tools' final names, before the model runs.
     pub async fn announce(&self) {
-        self.connection.send(self.resolved_frame()).await;
+        let mut told: Vec<&str> = vec![];
+        for link in self.entries.iter().map(|entry| &entry.link) {
+            if !told.contains(&link.id()) {
+                told.push(link.id());
+                link.send(self.resolved_frame(link.id())).await;
+            }
+        }
     }
 
     /// Call `name` on the client and wait for its answer. A disconnect, a
@@ -511,7 +553,7 @@ impl ClientTools {
         };
 
         let mut pending = PendingCall {
-            connection: self.connection.clone(),
+            connection: entry.link.clone(),
             storage: self.storage.clone(),
             transport: self.transport.clone(),
             session: self.session.clone(),
@@ -523,15 +565,18 @@ impl ClientTools {
         let display = SessionEvent {
             session: self.session.clone(),
             frame: SessionFrame::ClientToolCall {
-                connection_id: self.connection.id().to_string(),
+                connection_id: entry.link.id().to_string(),
                 call: call.clone(),
             },
         };
         let limit = entry.declaration.timeout();
-        let ended = self
-            .connection
-            .call(&call_id, call.wire(true), limit, || self.transport.publish_session_event(display))
+        let frame = call.frame(true, false, entry.lent);
+        let ended = entry
+            .link
+            .call(&call_id, frame, limit, entry.lent, || self.transport.publish_session_event(display))
             .await;
+        // Whether the client may have acted: the agent must look before it tries again.
+        let sent = !matches!(ended, relay::CallEnd::Unreachable);
         let outcome = match ended {
             relay::CallEnd::Unreachable => ClientCallOutcome::Disconnected,
             relay::CallEnd::Answered(ClientAnswer::Ok { result, files: named }) => {
@@ -546,7 +591,7 @@ impl ClientTools {
 
         // A deferrable tool's call outlives the connection that should have answered it: it
         // waits for a client to reconnect, and the script is told so.
-        if outcome == ClientCallOutcome::Disconnected && entry.declaration.deferrable {
+        if outcome == ClientCallOutcome::Disconnected && entry.may_defer() {
             self.defer(&call_id).await;
             let response = serde_json::json!({
                 "status": "deferred",
@@ -584,6 +629,8 @@ impl ClientTools {
                 "timeout: the client did not answer within {}s",
                 entry.declaration.timeout().as_secs()
             )),
+            _ if entry.lent && !sent => Err(anyhow::anyhow!(HOST_OFFLINE)),
+            _ if entry.lent => Err(anyhow::anyhow!(HOST_LOST)),
             _ => Err(anyhow::anyhow!(
                 "client_disconnected: the client that provides this tool is no longer connected"
             )),
@@ -710,7 +757,7 @@ async fn deliver_claimed(
         tool,
         arguments,
     };
-    connection.send(call.frame(true, true));
+    connection.send(call.frame(true, true, false));
 
     let outcome = match tokio::time::timeout(DEFERRED_ANSWER_LIMIT, answer).await {
         Ok(Ok(ClientAnswer::Ok { result, files })) => {
@@ -819,7 +866,7 @@ impl ClientTools {
     ) -> Arc<Self> {
         let (connection, _rx) = ClientConnection::for_tests();
         let binding = ClientBinding {
-            node: "local".into(),
+            node: LOCAL_NODE.into(),
             connection_id: connection.id.clone(),
             tools: vec![ClientToolDeclaration {
                 name: tool.into(),
@@ -834,8 +881,7 @@ impl ClientTools {
             categories: vec![],
         };
         Self::resolve(
-            &binding,
-            connection.clone(),
+            &[Offer { binding, link: connection.into(), lent: false }],
             catalogue,
             reserved,
             VizierSession("a".into(), crate::schema::VizierChannelId::System, None),
@@ -910,8 +956,7 @@ mod tests {
             categories,
         };
         let tools = ClientTools::resolve(
-            &binding,
-            connection.clone(),
+            &[Offer { binding, link: connection.clone().into(), lent: false }],
             &[
                 native("memory_search", "memory"),
                 native("github_create_issue", "github"),
@@ -931,7 +976,7 @@ mod tests {
     }
 
     fn resolved(setup: &Setup) -> Vec<(String, String)> {
-        setup.tools.resolved_frame()["client_tools_resolved"]["tools"]
+        setup.tools.resolved_frame(&setup.connection.id)["client_tools_resolved"]["tools"]
             .as_array()
             .unwrap()
             .iter()
@@ -968,7 +1013,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            s.tools.resolved_frame()["client_tools_resolved"]["protocol"],
+            s.tools.resolved_frame(&s.connection.id)["client_tools_resolved"]["protocol"],
             1
         );
 
@@ -1011,8 +1056,7 @@ mod tests {
             categories: vec![],
         };
         let tools = ClientTools::resolve(
-            &binding,
-            connection.clone(),
+            &[Offer { binding, link: connection.clone().into(), lent: false }],
             &[native("a_b_c", "x")],
             &[],
             session(),
@@ -1035,7 +1079,7 @@ mod tests {
             )
         };
         let (a, b) = (make(), make());
-        assert_eq!(a.tools.resolved_frame(), b.tools.resolved_frame());
+        assert_eq!(a.tools.resolved_frame(&a.connection.id), b.tools.resolved_frame(&b.connection.id));
         assert_eq!(a.tools.categories(), b.tools.categories());
     }
 
@@ -1360,7 +1404,7 @@ mod tests {
         );
         assert!(!catalogue[1].ends_turn);
 
-        let frame = s.tools.resolved_frame();
+        let frame = s.tools.resolved_frame(&s.connection.id);
         let tools = frame["client_tools_resolved"]["tools"].as_array().unwrap();
         assert_eq!(tools[0]["ends_turn"], true);
         assert_eq!(tools[1]["ends_turn"], false);
@@ -1417,6 +1461,91 @@ mod tests {
         let back: ClientBinding = serde_json::from_str(&serde_json::to_string(&binding).unwrap()).unwrap();
         assert_eq!(back.connection_id, binding.connection_id);
         assert_eq!(back.tools, binding.tools);
+    }
+
+    /// A sender and a host on one turn. `host` lends `lent`.
+    struct Two {
+        tools: Arc<ClientTools>,
+        sender: (Arc<ClientConnection>, mpsc::Receiver<serde_json::Value>),
+        host: (Arc<ClientConnection>, mpsc::Receiver<serde_json::Value>),
+        storage: Arc<VizierStorage>,
+    }
+
+    fn two(own: Vec<ClientToolDeclaration>, lent: Vec<ClientToolDeclaration>) -> Two {
+        let (sender, host) = (ClientConnection::for_tests(), ClientConnection::for_tests());
+        host.0.lend();
+        let storage = test_storage();
+        let offer = |connection: &Arc<ClientConnection>, tools, lent| Offer {
+            binding: ClientBinding {
+                node: LOCAL_NODE.into(),
+                connection_id: connection.id.clone(),
+                tools,
+                categories: vec![],
+            },
+            link: connection.clone().into(),
+            lent,
+        };
+        let offers = [offer(&sender.0, own, false), offer(&host.0, lent, true)];
+        let tools = ClientTools::resolve(&offers, &[], &[], session(), storage.clone(), VizierTransport::new());
+        Two { tools, sender, host, storage }
+    }
+
+    #[tokio::test]
+    async fn each_connection_is_told_and_asked_only_for_its_own_tools() {
+        let mut t = two(
+            vec![declaration("theme", Some("interface")), declaration("open", Some("browser"))],
+            vec![declaration("open", Some("browser")), declaration("read", Some("browser"))],
+        );
+        let names: Vec<&str> = t.tools.catalogue().iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["interface_theme", "browser_open", "browser_read"], "the sender's own tool wins");
+
+        t.tools.announce().await;
+        let told = |frame: serde_json::Value| {
+            let tools = frame["client_tools_resolved"]["tools"].as_array().unwrap().clone();
+            tools.iter().map(|t| t["tool"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(told(t.sender.1.recv().await.unwrap()), ["theme", "open"]);
+        assert_eq!(told(t.host.1.recv().await.unwrap()), ["read"]);
+
+        let tools = t.tools.clone();
+        let call = tokio::spawn(async move { tools.call("browser_read", json!({}), None).await.1 });
+        let frame = next_call(&mut t.host.1).await;
+        assert_eq!((&frame["answer"], &frame["lent"]), (&json!(true), &json!(true)));
+        assert!(t.host.0.answer(frame["call_id"].as_str().unwrap(), ClientAnswer::ok(json!("page"))));
+        assert!(call.await.unwrap().is_ok());
+
+        let tools = t.tools.clone();
+        tokio::spawn(async move { tools.call("browser_open", json!({}), None).await });
+        assert!(next_call(&mut t.sender.1).await.get("lent").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_lent_call_says_whether_the_host_may_have_acted() {
+        let mut t = two(vec![], vec![deferrable("open")]);
+        assert!(!t.tools.catalogue()[0].definition.description.contains("deferred"));
+        let tools = t.tools.clone();
+        let call = tokio::spawn(async move { tools.call("client_open", json!({}), None).await });
+        next_call(&mut t.host.1).await;
+        t.host.0.close();
+        let (id, lost) = call.await.unwrap();
+        assert!(lost.unwrap_err().to_string().starts_with("host_lost: "));
+        // Never deferred, although the tool allows it.
+        assert_eq!(outcome_of(&t.storage, &id.unwrap()).await, Some(ClientCallOutcome::Disconnected));
+
+        let offline = t.tools.call("client_open", json!({}), None).await.1.unwrap_err().to_string();
+        assert!(offline.starts_with("host_offline: ") && offline.ends_with("nothing was done"), "{offline}");
+    }
+
+    #[tokio::test]
+    async fn turning_remote_mode_off_ends_the_running_lent_call_and_refuses_the_next() {
+        let mut t = two(vec![], vec![declaration("open", None)]);
+        let tools = t.tools.clone();
+        let call = tokio::spawn(async move { tools.call("client_open", json!({}), None).await.1 });
+        next_call(&mut t.host.1).await;
+        t.host.0.revoke();
+        for ended in [call.await.unwrap(), t.tools.call("client_open", json!({}), None).await.1] {
+            assert!(ended.unwrap_err().to_string().starts_with("remote_off: "));
+        }
     }
 
     fn named(file_id: &str, filename: &str, see: bool) -> ClientFile {

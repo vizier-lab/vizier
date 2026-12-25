@@ -22325,6 +22325,52 @@
           }
         }
       },
+      "ClientHost": {
+        "type": "object",
+        "description": "The device whose tools the conversation's other devices may use (remote mode).",
+        "required": [
+          "host_id",
+          "name",
+          "lends",
+          "state"
+        ],
+        "properties": {
+          "fresh_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "While connected: treat the host as offline when this many milliseconds pass without\nanother frame.",
+            "minimum": 0
+          },
+          "host_id": {
+            "type": "string"
+          },
+          "lends": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it lends, in words to show."
+          },
+          "name": {
+            "type": "string",
+            "description": "The device's name."
+          },
+          "state": {
+            "$ref": "#/components/schemas/ClientHostState"
+          }
+        }
+      },
+      "ClientHostState": {
+        "type": "string",
+        "enum": [
+          "connected",
+          "offline",
+          "off"
+        ]
+      },
       "ClientToolCall": {
         "allOf": [
           {
@@ -22343,6 +22389,10 @@
               "deferred": {
                 "type": "boolean",
                 "description": "The call waited for a client to connect."
+              },
+              "lent": {
+                "type": "boolean",
+                "description": "The call is made for a message from another device of the person, which uses this\none's tools in remote mode."
               }
             }
           }
@@ -30880,6 +30930,19 @@
                     }
                   }
                 }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The device that lends its tools to the conversation, on every change and while it stays.",
+            "required": [
+              "client_host"
+            ],
+            "properties": {
+              "client_host": {
+                "$ref": "#/components/schemas/ClientHost",
+                "description": "The device that lends its tools to the conversation, on every change and while it stays."
               }
             }
           },

@@ -82,6 +82,11 @@ pub struct Tab {
 }
 
 impl Tab {
+    #[cfg(test)]
+    pub(super) fn for_tests(cdp: Arc<Cdp>) -> Self {
+        Self { cdp, activity: Mutex::new(Activity::new(Instant::now())), refs: Mutex::default() }
+    }
+
     fn activity(&self) -> std::sync::MutexGuard<'_, Activity> {
         self.activity.lock().unwrap_or_else(|e| e.into_inner())
     }

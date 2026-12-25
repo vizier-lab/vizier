@@ -31,7 +31,26 @@ vi.mock('./session', () => ({
     },
 }))
 vi.mock('./uiVerify', () => ({ useUiVerify: { getState: () => ({ add: () => {} }) } }))
-vi.mock('../lib/clientTools', () => ({ handleClientCall: vi.fn() }))
+const remote = vi.hoisted(() => ({
+    hosted: new Set<string>(),
+    ended: (_agent: string, _topic: string) => {},
+    reconnected: vi.fn(),
+    forget: vi.fn(),
+}))
+vi.mock('./remote', () => ({
+    isHosting: (agent: string, topic: string) => remote.hosted.has(`${agent}/${topic}`),
+    holdsSocket: (agent: string, topic: string) => remote.hosted.has(`${agent}/${topic}`),
+    onRemoteEnded: (listener: (agent: string, topic: string) => void) => (remote.ended = listener),
+    remoteFrame: vi.fn(),
+    remoteError: vi.fn(() => false),
+    remoteReconnected: remote.reconnected,
+    forgetRemote: remote.forget,
+}))
+const handled = vi.hoisted(() => vi.fn())
+vi.mock('../lib/clientTools', () => ({
+    handleClientCall: handled,
+    findClientTool: (category: string) => ({ device: { label: category, remote: category === 'browser' } }),
+}))
 vi.mock('../lib/liveVoice/control', () => ({ forwardLiveVoiceFrame: () => false }))
 
 // One conversation per test: what a person left waiting in one is kept until they come back.
@@ -233,5 +252,85 @@ describe('a conversation left while the agent is busy', () => {
         whenClosed('oz', topic, undo)
         expect(disconnect).toHaveBeenCalledOnce()
         expect(undo).toHaveBeenCalledOnce()
+    })
+})
+
+describe('a conversation that lends this computer’s tools', () => {
+    const call = (id: string, category: string, lent: boolean) => ({
+        client_tool_call: { call_id: id, turn_id: 't', category, tool: 'read', arguments: {}, answer: true, ...(lent ? { lent } : {}) },
+    })
+    const handlers = () => connect.mock.lastCall![2] as { onFrame(raw: unknown): void; onOpen(reopened: boolean): void }
+    const results = () =>
+        socket.mock.calls.map(([, , frame]) => (frame as { client_tool_result?: { call_id: string; error?: string } }).client_tool_result).filter(Boolean)
+    const settled = () => new Promise((done) => setTimeout(done))
+
+    beforeEach(() => {
+        remote.hosted.clear()
+        remote.reconnected.mockClear()
+        socket.mockClear()
+        handled.mockReset()
+        handled.mockResolvedValue({ ok: 1 })
+    })
+
+    it('stays connected when the person leaves it, until remote mode ends', async () => {
+        server(false, [first])
+        await open()
+        remote.hosted.add(`oz/${topic}`)
+        close()
+        expect(disconnect).not.toHaveBeenCalled()
+        remote.hosted.clear()
+        remote.ended('oz', topic)
+        expect(disconnect).toHaveBeenCalledWith('oz', topic)
+    })
+
+    it('keeps its connection when remote mode ends while it is on screen', async () => {
+        server(false, [first])
+        await open()
+        remote.ended('oz', topic)
+        expect(disconnect).not.toHaveBeenCalled()
+    })
+
+    it('survives a reconnect while the person is elsewhere, and lends again', async () => {
+        server(false, [first])
+        await open()
+        remote.hosted.add(`oz/${topic}`)
+        close()
+        handlers().onOpen(true)
+        await settled()
+        expect(remote.reconnected).toHaveBeenCalledWith('oz', topic)
+        expect(disconnect).not.toHaveBeenCalled()
+    })
+
+    it('answers a lent call only while hosted, and only for a tool marked for it', async () => {
+        server(false, [first])
+        await open()
+        handlers().onFrame(call('c1', 'browser', true))
+        remote.hosted.add(`oz/${topic}`)
+        handlers().onFrame(call('c2', 'computer', true))
+        await settled()
+        expect(handled).not.toHaveBeenCalled()
+        expect(results().map((r) => [r!.call_id, r!.error?.split(':')[0]])).toEqual([['c1', 'remote_off'], ['c2', 'remote_off']])
+        handlers().onFrame(call('c3', 'browser', true))
+        handlers().onFrame(call('c4', 'computer', false))
+        await settled()
+        expect(handled.mock.calls.map(([, ctx]) => ctx.lent)).toEqual([true, false])
+    })
+
+    it('tells a cancelled call to stop, and sends nothing for it', async () => {
+        server(false, [first])
+        await open()
+        let signal: AbortSignal | undefined
+        let finish = (_: object) => {}
+        handled.mockImplementation((_call, ctx) => {
+            signal = ctx.signal
+            return new Promise((done) => (finish = done))
+        })
+        handlers().onFrame(call('c5', 'browser', false))
+        expect(signal!.aborted).toBe(false)
+        handlers().onFrame({ client_tool_cancelled: { call_id: 'c5' } })
+        expect(signal!.aborted).toBe(true)
+        finish({ ok: 1 })
+        await settled()
+        expect(results()).toEqual([])
     })
 })

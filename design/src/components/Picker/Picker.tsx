@@ -28,7 +28,7 @@ export type PickerSection<T> = {
   note?: ReactNode;
 };
 
-/** Choices down the left of the list, each a logo: which provider's models to show. */
+/** Choices down the left of the list, each a logo, or over it by name: which provider's models to show. */
 export type PickerRail = {
   /** Names the group for assistive tech: "Providers". */
   label: string;
@@ -36,6 +36,8 @@ export type PickerRail = {
   /** Left out while a search covers them all. */
   value?: string;
   onChange: (id: string) => void;
+  /** In a line over the list, each with its name, as a sheet has them. */
+  across?: boolean;
 };
 
 export type PickerProps<T> = {
@@ -434,9 +436,9 @@ export function Picker<T>({
       </label>
       {filters && <div className="flex shrink-0 gap-4 overflow-x-auto px-10 pt-8 *:shrink-0">{filters}</div>}
       {rail ? (
-        // In a sheet the groups run across the top, named, so the rows get the whole width.
-        <div className={cx("flex", sheet && "flex-col", filled && "min-h-0 flex-1")}>
-          <Rail {...rail} listId={listId} across={!!sheet} height={filled ? undefined : viewport} />
+        // Groups across the top are named, and leave the rows the whole width.
+        <div className={cx("flex", (sheet || rail.across) && "flex-col", filled && "min-h-0 flex-1")}>
+          <Rail {...rail} listId={listId} across={!!sheet || rail.across} touch={!!sheet} height={filled ? undefined : viewport} />
           {listbox}
         </div>
       ) : (
@@ -490,7 +492,7 @@ export function Picker<T>({
 }
 
 /** The rail's logos: one tab stop, and the arrow keys move along it. */
-function Rail({ label, items, value, onChange, listId, height, across }: PickerRail & { listId: string; height?: number; across?: boolean }) {
+function Rail({ label, items, value, onChange, listId, height, across, touch }: PickerRail & { listId: string; height?: number; touch?: boolean }) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const chosen = items.findIndex((item) => item.id === value);
   // The one in use is in view when the list opens.
@@ -517,6 +519,8 @@ function Rail({ label, items, value, onChange, listId, height, across }: PickerR
         across ? "gap-4 overflow-x-auto border-b border-border" : "flex-col gap-2 overflow-y-auto border-r border-border",
       )}
       style={across ? undefined : { height }}
+      // A mouse wheel turns one way only, and the line has no scrollbar.
+      onWheel={across ? (e) => void (e.currentTarget.scrollLeft += e.deltaX ? 0 : e.deltaY) : undefined}
     >
       {items.map((item, i) => (
         <Tooltip key={item.id} label={item.label} side="right" quiet={across}>
@@ -531,7 +535,7 @@ function Rail({ label, items, value, onChange, listId, height, across }: PickerR
             onClick={() => onChange(item.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cx(
-              across ? "flex h-44 items-center gap-8 px-10 type-ui whitespace-nowrap" : "grid size-36 place-items-center max-lg:size-44",
+              across ? cx("flex items-center gap-8 whitespace-nowrap", touch ? "h-44 px-10 type-ui" : "h-28 px-8 type-small") : "grid size-36 place-items-center max-lg:size-44",
               "shrink-0 rounded-md text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-live aria-selected:bg-pressed aria-selected:text-fg",
             )}
           >

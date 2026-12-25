@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { declaredClientTools, findClientTool, handleClientCall, registerClientTool, withFiles } from './clientTools'
+import { declaredClientTools, deviceTools, findClientTool, handleClientCall, registerClientCategory, registerClientTool, remoteTools, withFiles } from './clientTools'
 
 describe('retired client tools', () => {
     it('are not declared to the agent but still resolve for drawing saved calls', () => {
@@ -44,5 +44,42 @@ describe('per-agent tools and result files', () => {
         stop = registerClientTool({ definition, handle: () => ({ files: ['mine'] }) })
         expect(await handleClientCall(frame, ctx)).toEqual({ ok: { files: ['mine'] } })
         stop()
+    })
+})
+
+describe('tools lent in remote mode', () => {
+    const tool = (name: string, category: string) => ({
+        definition: { name, category, description: 'x', input_schema: { type: 'object' as const } },
+        handle: () => null,
+    })
+
+    it('lends only what is marked for it, with its category', () => {
+        const stops = [
+            registerClientCategory({ name: 'web', description: 'Pages' }),
+            registerClientTool({ ...tool('open', 'web'), device: { label: 'Web browser', remote: true } }),
+            registerClientTool({ ...tool('read', 'web'), device: { label: 'Web browser', remote: true } }),
+            registerClientTool({ ...tool('ask', 'screen'), device: { label: 'Companion', remote: false } }),
+            registerClientTool(tool('plain', 'misc')),
+        ]
+        const lent = remoteTools('a')
+        expect(lent.client_tools.map((t) => t.name)).toEqual(['open', 'read'])
+        expect(lent.client_categories).toEqual([{ name: 'web', description: 'Pages' }])
+        expect(lent.lends).toEqual(['Web browser'])
+        expect(deviceTools('a')).toEqual([
+            { label: 'Web browser', remote: true },
+            { label: 'Companion', remote: false },
+        ])
+        stops.forEach((stop) => stop())
+    })
+
+    it('leaves out a tool this agent is not offered, or that is only drawn', () => {
+        const marked = { device: { label: 'Web browser', remote: true } }
+        const stops = [
+            registerClientTool({ ...tool('open', 'web'), ...marked, offered: (agent) => agent === 'seer' }),
+            registerClientTool({ ...tool('old', 'web'), ...marked, declare: false }),
+        ]
+        expect(remoteTools('other').client_tools).toEqual([])
+        expect(remoteTools('seer').client_tools.map((t) => t.name)).toEqual(['open'])
+        stops.forEach((stop) => stop())
     })
 })
