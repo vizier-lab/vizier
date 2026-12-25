@@ -9,7 +9,7 @@ const meta = {
   component: HostLine,
   parameters: { vizier: { id: "D75" } },
   tags: ["approved"],
-  args: { children: "Using MacBook Pro’s web browser" },
+  args: { children: "Remote session of MacBook Pro" },
   // It sits just over the message box, in line with its text.
   render: (args) => (
     <div className="w-720 max-w-full">
@@ -24,7 +24,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Connected: Story = {};
 
-const OFFLINE = "MacBook Pro is offline. Its web browser can’t be used.";
+const OFFLINE = "Remote session of MacBook Pro (offline)";
 export const Offline: Story = { args: { offline: true, children: OFFLINE } };
 
 const onPhone: Story["render"] = (args) => (

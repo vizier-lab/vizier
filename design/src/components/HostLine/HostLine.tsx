@@ -5,7 +5,7 @@ import { cx } from "../../lib/cx";
 export type HostLineProps = {
   /** The computer can't be reached: the icon turns amber. */
   offline?: boolean;
-  /** "Using MacBook Pro’s web browser". */
+  /** "Remote session of MacBook Pro". */
   children: ReactNode;
 } & HTMLAttributes<HTMLParagraphElement>;
 

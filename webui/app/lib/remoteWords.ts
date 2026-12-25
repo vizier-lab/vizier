@@ -8,7 +8,6 @@ export function toolWords(labels: string[]): string {
 }
 
 /** The line over the message box on every device but the computer itself. */
-export function hostWords(host: { name: string; lends: string[]; connected: boolean }): string {
-    const tools = toolWords(host.lends)
-    return host.connected ? `Using ${host.name}’s ${tools}` : `${host.name} is offline. Its ${tools} can’t be used.`
+export function hostWords(host: { name: string; connected: boolean }): string {
+    return `Remote session of ${host.name}${host.connected ? '' : ' (offline)'}`
 }

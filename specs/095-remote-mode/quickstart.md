@@ -13,7 +13,7 @@ Expected on Windows, macOS and Linux (X11 and Wayland): every call succeeds, non
 ## 2. Lending the browser (story 1)
 
 1. In the app, open a chat, press Remote mode, then Turn on. The button is green and the chat is marked.
-2. On the phone, open the chat. The line reads "Using <computer>'s web browser".
+2. On the phone, open the chat. The line reads "Remote session of <computer>".
 3. On the phone, send `context`. The reply holds the connected note.
 4. On the phone, call `browser_open` with `{"url":"https://example.com"}`. The reply has the page's title, and both devices show the picture.
 5. Repeat step 4 with the app on another chat, with its window closed to the tray, and with the screen locked.
