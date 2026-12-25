@@ -75,7 +75,7 @@ Someone may manage connections but not secrets. They can see which secret a conn
 **Acceptance Scenarios**:
 
 1. **Given** a person without the matching secrets permission, **When** they add or change a reference, **Then** it is refused with the reason.
-2. **Given** a connection with a reference, **When** that person changes where it connects or what it runs, **Then** it is refused, and the form shows those fields locked with the reason.
+2. **Given** a connection with a reference, **When** that person changes its settings, such as where it connects or what it runs, **Then** it is refused, and the form shows those fields locked with the reason.
 3. **Given** the same connection, **When** that person turns it off or deletes it, **Then** it is allowed.
 4. **Given** an agent acting for a person, **When** it makes any of these changes, **Then** that person's permissions decide.
 
@@ -118,7 +118,7 @@ A person deletes a secret, perhaps because it leaked. They are told what will st
 - **FR-002**: An agent's connection MUST only refer to that agent's secrets, and a global MCP server only to global secrets. Anything else MUST be refused when saving, with the reason.
 - **FR-003**: References MUST be refused in fields that are not secret, and in old connections shared by several agents.
 - **FR-004**: The connection MUST store the reference and never a copy of the value. The value is looked up when the connection is used.
-- **FR-005**: References MUST be shown readable to anyone who may see the connection's settings. Values typed into the field MUST stay masked.
+- **FR-005**: References MUST be shown readable to anyone who may see the connection's settings. A field without a reference MUST stay masked. In a field with one, the text typed around it is shown too (`Bearer `), and the form MUST say so.
 - **FR-006**: Typed values MUST keep working as today, and existing connections MUST NOT need any change.
 - **FR-007**: This MUST apply to every kind of connection with a secret field, including kinds added later.
 
@@ -138,7 +138,7 @@ A person deletes a secret, perhaps because it leaked. They are told what will st
 **Permissions**
 
 - **FR-015**: Adding or changing a reference MUST require both the right to manage the connection and the right to manage the secret it names.
-- **FR-016**: While a connection has a reference, changing where it connects or what it runs MUST require the same rights. Turning it off, deleting it or removing the reference MUST need only the right to manage the connection.
+- **FR-016**: While a connection has a reference, changing any of its settings MUST require the same rights, since where it connects or what it runs decides who receives the value. Turning it off, deleting it or removing the reference MUST need only the right to manage the connection.
 - **FR-017**: An agent acting for a person MUST be held to that person's permissions. An agent acting for itself MAY refer to its own secrets where it may manage the connection.
 
 **Keeping values private**
