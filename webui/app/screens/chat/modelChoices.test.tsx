@@ -75,6 +75,15 @@ describe('the list of models for a conversation', () => {
         Element.prototype.scrollIntoView = before
     })
 
+    it('lists a local server only once it is set up or in use', async () => {
+        const local = { ...provider('ollama', 'Ollama'), kind: 'local', connection: { status: 'missing', source: null } }
+        catalogue.providers.mockResolvedValue([provider('acme', 'Acme'), local])
+        await show(null)
+        expect(models.providers.map((p) => p.id)).toEqual(['acme'])
+        await show(null, { provider: 'ollama', model: 'llama' })
+        expect(models.providers.map((p) => p.id)).toContain('ollama')
+    })
+
     it('has no rail with a single provider', async () => {
         catalogue.providers.mockResolvedValue([provider('acme', 'Acme')])
         await show(null)

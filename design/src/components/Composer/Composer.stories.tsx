@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
 import { Attachment } from "../Attachment/Attachment";
-import { ContextButton, ContextMeter } from "../ContextRing/ContextRing";
+import { ContextButton, ContextFact, ContextMeter } from "../ContextRing/ContextRing";
+import { EffortControl } from "../EffortControl/EffortControl";
 import { Picker } from "../Picker/Picker";
+import { ProviderLogo } from "../ProviderLogo/ProviderLogo";
 import { WorkPanel } from "../WorkPanel/WorkPanel";
 import { WorkAsked, WorkFace, WorkRow } from "../WorkRow/WorkRow";
 import { VoiceRecorder } from "../VoiceRecorder/VoiceRecorder";
@@ -44,16 +46,34 @@ function Model({ phone }: { phone?: boolean }) {
   const [query, setQuery] = useState("");
   const [model, setModel] = useState("Agent default");
   const box = useRef<HTMLElement | null>(null);
+  const [provider, setProvider] = useState("anthropic");
+  const [effort, setEffort] = useState("high");
   return (
-    <span ref={(el) => void (box.current = el?.closest<HTMLElement>("[data-composer-box]") ?? null)}>
+    <span className="inline-flex min-w-0" ref={(el) => void (box.current = el?.closest<HTMLElement>("[data-composer-box]") ?? null)}>
       <Picker
         label="Model"
-        header={<ContextMeter used={71000} window={200000} className="border-b border-border" />}
+        header={phone ? undefined : <ContextMeter used={71000} window={200000} className="border-b border-border" />}
+        sheetFact={<ContextFact used={71000} window={200000} />}
+        rail={{
+          label: "Providers",
+          value: provider,
+          onChange: setProvider,
+          items: ["OpenRouter", "Anthropic", "OpenAI", "Google"].map((name) => ({ id: name.toLowerCase(), label: name, icon: <ProviderLogo provider={name.toLowerCase()} name={name} size="sm" /> })),
+        }}
+        footer={
+          <EffortControl
+            segmented={phone}
+            levels={["Off", "Low", "Medium", "High"].map((label) => ({ value: label.toLowerCase(), label }))}
+            value={effort}
+            onChange={setEffort}
+            onReset={() => setEffort("high")}
+          />
+        }
         width={320}
         sheet={phone ? "Model" : undefined}
         align="end"
         anchor={box}
-        trigger={<ContextButton model={model} context={{ used: 71000, window: 200000 }} />}
+        trigger={<ContextButton model={model} label={model} level={effort[0].toUpperCase() + effort.slice(1)} context={{ used: 71000, window: 200000 }} />}
         search={{ placeholder: "Search models", value: query, onChange: setQuery }}
         sections={[{ items: MODELS.filter((m) => m.name.toLowerCase().includes(query.toLowerCase())) }]}
         itemHeight={40}

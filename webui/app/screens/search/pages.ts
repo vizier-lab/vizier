@@ -1,6 +1,6 @@
 import type { IconName } from '@vizier/design'
 import type { Agent } from '../../api/endpoints/agents'
-import { hiddenAgentPages } from '../../lib/access'
+import { canManageIntegrations, hiddenAgentPages } from '../../lib/access'
 import { PAGE_PATH, type AgentPage } from '../shell/pages'
 import { matchesAll } from './match'
 
@@ -58,6 +58,9 @@ export const AGENT_PAGES: AgentEntry[] = [
     { page: 'export', title: 'Export', icon: 'download', keywords: 'save file copy move backup vz vizierfile' },
 ]
 
+/** Connections' tabs with nothing on them for someone who may only read its chats. */
+const MANAGED_TABS = new Set<string>(['addons', 'mcp'])
+
 /**
  * Every Settings page the person's role shows, and every page of `agents` their access covers,
  * that the words name by title, place or keyword.
@@ -68,7 +71,7 @@ export function pageHits(words: string[], who: Who, agents: Agent[]): PageHit[] 
     )
     const own = agents.flatMap((agent) => {
         const hidden: string[] = hiddenAgentPages(agent)
-        return AGENT_PAGES.filter((p) => !hidden.includes(p.tab ? 'connections' : p.page)).map(
+        return AGENT_PAGES.filter((p) => !hidden.includes(p.tab ? 'connections' : p.page) && (!MANAGED_TABS.has(p.page) || canManageIntegrations(agent))).map(
             (p): PageHit => ({
                 href: `/${agent.agent_id}${PAGE_PATH[p.page]}`,
                 title: p.title,

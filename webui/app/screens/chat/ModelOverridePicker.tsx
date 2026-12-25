@@ -1,4 +1,4 @@
-import { ContextButton, ContextMeter, Picker } from '@vizier/design'
+import { ContextButton, ContextFact, ContextMeter, Picker } from '@vizier/design'
 import { useEffect, useRef } from 'react'
 import type { ChatChoice } from '../../lib/modelOverride'
 import { useMobile } from '../../lib/useMobile'
@@ -17,7 +17,7 @@ type Props = {
 /** The context ring, which opens the choice of model and thinking effort for this conversation. */
 export function ModelOverridePicker({ value, defaultModel, context, onChange, onAvailabilityChange }: Props) {
     const models = useModelChoices(value, defaultModel)
-    const { choices, loading, failed, loaded, saved, stale, available, reset } = models
+    const { choices, current, loading, failed, loaded, saved, stale, available, reset } = models
     const mobile = useMobile()
     // The list hangs from the whole message box, not from the small button in it.
     const box = useRef<HTMLElement | null>(null)
@@ -30,6 +30,9 @@ export function ModelOverridePicker({ value, defaultModel, context, onChange, on
     // unverified value) the button reads Agent default rather than naming a model it may not
     // be able to use.
     const shown = value?.model && loaded && saved ? modelLabel(value.model) : null
+    // The catalogue's name without its vendor ("Anthropic: …"), which the tooltip's id already says.
+    const short = current?.name.replace(/^[^:]+:\s+/, '') ?? (stale ? 'Model unavailable' : 'Agent default')
+    const meter = context && !mobile
     const note = failed
         ? { tone: 'text-failed-text', text: 'Couldn’t load chat models.' }
         : stale
@@ -38,9 +41,10 @@ export function ModelOverridePicker({ value, defaultModel, context, onChange, on
             ? { tone: 'text-faint', text: 'No eligible chat models are available.' }
             : null
     return (
-        <span ref={(el) => void (box.current = el?.closest<HTMLElement>('[data-composer-box]') ?? null)} className="inline-flex">
+        <span ref={(el) => void (box.current = el?.closest<HTMLElement>('[data-composer-box]') ?? null)} className="inline-flex min-w-0">
             <Picker
                 {...modelList(models, onChange, mobile)}
+                sheetFact={context && <ContextFact used={context.used} window={context.window} />}
                 // It opens on the provider in use, whatever was looked at last time.
                 onOpenChange={(open) => !open && reset()}
                 width={400}
@@ -49,10 +53,10 @@ export function ModelOverridePicker({ value, defaultModel, context, onChange, on
                 anchor={box}
                 sheet={mobile ? 'Model' : undefined}
                 header={
-                    (context || note) && (
+                    (meter || note) && (
                         <div className="shrink-0 border-b border-border">
-                            {context && <ContextMeter used={context.used} window={context.window} />}
-                            {note && <p className={`px-14 pb-12 type-small ${context ? '' : 'pt-12'} ${note.tone}`}>{note.text}</p>}
+                            {meter && <ContextMeter used={context.used} window={context.window} />}
+                            {note && <p className={`px-14 pb-12 type-small ${meter ? '' : 'pt-12'} ${note.tone}`}>{note.text}</p>}
                         </div>
                     )
                 }
@@ -61,6 +65,7 @@ export function ModelOverridePicker({ value, defaultModel, context, onChange, on
                         aria-label={`Chat model: ${shown ?? 'Agent default'}`}
                         model={shown ?? (defaultModel ? modelLabel(defaultModel) : 'Agent default')}
                         context={context}
+                        label={short}
                         unavailable={!!stale}
                         level={levelInForce(models)}
                     />
