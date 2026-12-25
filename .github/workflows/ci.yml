@@ -7,23 +7,29 @@ name: CI
 
 #
 # Path-aware (issue #160): a pull request runs the jobs of the crates and feature flags it
-# touches, and `gate` is the one required status. `develop`, `master` and release tags run
-# everything, including every flag and role alone.
+# touches, and `gate` is the one required status. `develop` and `master` run the whole server
+# workspace. Release tags run nothing: their commit was already pushed to master, and a second run
+# would take runners from the release jobs.
 #
-# Building each flag and role alone runs only on those full runs, or on a pull request labelled
-# `full-ci` (add the label, then re-run the workflow). On every push it rebuilt the engine a dozen
-# times, and its caches pushed the repository past GitHub's 10 GB cache limit, so the other jobs
-# lost theirs and compiled from scratch. Keep the Rust caches few for the same reason: only
-# master/develop pushes save them.
+# The slow checks (every flag and role alone, the desktop app on macOS and Windows) run nightly on
+# master, on a manual run, or on a pull request labelled `full-ci` (add the
+# label, then re-run the workflow). They held runners for hours on every merge, so other runs
+# queued behind them. The desktop app also builds on macOS and Windows when `app/` or this file
+# changes. Keep the Rust caches few, GitHub's limit is 10 GB: only master/develop pushes and the
+# nightly run save them.
 
 on:
   pull_request:
   push:
     branches: [master, develop]
-    tags: ['v*']
+  schedule:
+    # 01:00 WIB, when few pushes compete for runners.
+    - cron: '0 18 * * *'
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The nightly run has its own group, so a push to master does not cancel it.
+  group: ci-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
   cancel-in-progress: true
 
 env:
@@ -36,8 +42,8 @@ env:
   CLIPPY_LINTS: -D warnings -A clippy::style -A clippy::complexity -A clippy::perf
 
 jobs:
-  # Maps the changed paths to the jobs that can be affected. A full run (push to develop/master,
-  # a release tag) and a change to a shared file turn everything on.
+  # Maps the changed paths to the jobs that can be affected. A push to develop/master, a nightly
+  # or manual run and a change to a shared file turn the whole workspace on.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -52,12 +58,15 @@ jobs:
       roles: ${{ steps.plan.outputs.roles }}
       bus_nats: ${{ steps.plan.outputs.bus_nats }}
       bus_vizier: ${{ steps.plan.outputs.bus_vizier }}
-      app: ${{ steps.filter.outputs.app }}
+      app: ${{ steps.plan.outputs.app }}
+      app_os: ${{ steps.plan.outputs.app_os }}
       web: ${{ steps.plan.outputs.web }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
         id: filter
+        # A nightly or manual run has no diff to read: the plan turns everything on.
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
         with:
           filters: |
             shared:
@@ -150,6 +159,10 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - '.github/workflows/ci.yml'
+            # Changes that need the desktop app built on macOS and Windows too.
+            app-platforms:
+              - 'app/**'
+              - '.github/workflows/ci.yml'
             telemetry:
               - 'crates/vizier-core/src/telemetry.rs'
               - 'crates/vizier-core/src/llm/telemetry.rs'
@@ -199,20 +212,30 @@ jobs:
           FLAG_telemetry: ${{ steps.filter.outputs.telemetry }}
           FLAG_utoipa: ${{ steps.filter.outputs.utoipa }}
           WEB: ${{ steps.filter.outputs.web }}
+          APP: ${{ steps.filter.outputs.app }}
+          APP_PLATFORMS: ${{ steps.filter.outputs.app-platforms }}
         run: |
           set -euo pipefail
-          full_push=false
-          if [ "$EVENT" = push ] && { [ "$REF" = refs/heads/develop ] || [ "$REF" = refs/heads/master ] || [[ "$REF" == refs/tags/* ]]; }; then
-            full_push=true
+          # `everything`: the slow checks, whatever changed.
+          everything=false
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
+            everything=true
           fi
-          full=$full_push
+          full=$everything
           if [ "$SHARED" = true ]; then full=true; fi
-          # The flag and role builds run on a full push, or on a PR labelled `full-ci`. The labels
-          # are read live rather than from the event, so adding one and re-running is enough.
-          isolated=$full_push
+          if [ "$EVENT" = push ] && { [ "$REF" = refs/heads/develop ] || [ "$REF" = refs/heads/master ]; }; then full=true; fi
+          # A PR labelled `full-ci` gets the slow checks of what it touches. The labels are read
+          # live rather than from the event, so adding one and re-running is enough.
+          isolated=$everything
           if [ "$EVENT" = pull_request ]; then
             labels=$(gh pr view "$PR" --json labels -q '.labels[].name')
             if grep -qx full-ci <<< "$labels"; then isolated=true; fi
+          fi
+          app=false
+          if [ "$everything" = true ] || [ "$APP" = true ]; then app=true; fi
+          app_os='["ubuntu-24.04"]'
+          if [ "$isolated" = true ] || [ "$APP_PLATFORMS" = true ]; then
+            app_os='["ubuntu-24.04","macos-latest","windows-latest"]'
           fi
           rust=false
           if [ "$full" = true ] || [ "$CORE" = true ] || [ "$HTTP" = true ] || [ "$BIN" = true ] || [ "$FLEET" = true ] || [ "$BUS_NATS" = true ] || [ "$BUS_VIZIER" = true ] || [ "$ROLE_gateway_grpc" = true ]; then rust=true; fi
@@ -249,6 +272,8 @@ jobs:
             echo "rust=$rust"
             echo "core=$core"
             echo "web=$web"
+            echo "app=$app"
+            echo "app_os=$app_os"
             echo "flags=[${list}]"
             echo "roles=[${rlist}]"
             echo "bus_nats=$bus_nats"
@@ -267,7 +292,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
+          save-if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
       - name: Install Linux dependencies
         run: |
           sudo apt-get update
@@ -295,7 +320,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: clippy
-          save-if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
+          save-if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
       - name: Install Linux dependencies
         run: |
           sudo apt-get update
@@ -319,7 +344,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
+          save-if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
           key: core-minimal
       - name: Install Linux dependencies
         run: |
@@ -347,7 +372,7 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
+          save-if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
           key: flags
       - name: Install Linux dependencies
         run: |
@@ -392,7 +417,7 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
+          save-if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
           key: roles
       - name: Install Linux dependencies
         run: |
@@ -439,7 +464,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
+          save-if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
           key: bus-nats
       - name: Start NATS
         run: |
@@ -474,7 +499,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
+          save-if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
           key: bus-vizier
       - name: Test
         env:
@@ -509,7 +534,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
+          save-if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
           key: managed-storage
       - name: Install Linux dependencies
         run: |
@@ -831,7 +856,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]
+        os: ${{ fromJSON(needs.changes.outputs.app_os) }}
     steps:
       - name: Allow long paths
         if: runner.os == 'Windows'
@@ -853,7 +878,7 @@ jobs:
         with:
           workspaces: app -> target
           key: image-${{ env.RUNNER_IMAGE_VERSION }}
-          save-if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
+          save-if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
