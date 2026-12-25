@@ -7,11 +7,12 @@ name: CI
 
 #
 # Path-aware (issue #160): a pull request runs the jobs of the crates and feature flags it
-# touches, and `gate` is the one required status. `develop`, `master` and release tags run the
-# whole server workspace.
+# touches, and `gate` is the one required status. `develop` and `master` run the whole server
+# workspace. Release tags run nothing: their commit was already pushed to master, and a second run
+# would take runners from the release jobs.
 #
 # The slow checks (every flag and role alone, the desktop app on macOS and Windows) run nightly on
-# master, on release tags, on a manual run, or on a pull request labelled `full-ci` (add the
+# master, on a manual run, or on a pull request labelled `full-ci` (add the
 # label, then re-run the workflow). They held runners for hours on every merge, so other runs
 # queued behind them. The desktop app also builds on macOS and Windows when `app/` or this file
 # changes. Keep the Rust caches few, GitHub's limit is 10 GB: only master/develop pushes and the
@@ -21,7 +22,6 @@ on:
   pull_request:
   push:
     branches: [master, develop]
-    tags: ['v*']
   schedule:
     # 01:00 WIB, when few pushes compete for runners.
     - cron: '0 18 * * *'
@@ -218,7 +218,7 @@ jobs:
           set -euo pipefail
           # `everything`: the slow checks, whatever changed.
           everything=false
-          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ] || [[ "$REF" == refs/tags/* ]]; then
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
             everything=true
           fi
           full=$everything
