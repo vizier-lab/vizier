@@ -57,3 +57,14 @@ cargo test -p vizier-grpc --test proto_in_sync
 just web-check
 just app-test                             # tests/remote_mode.rs: app host, second client, both backends
 ```
+
+## Results
+
+**2026-12-25, macOS (Apple silicon), dummyplug, light and dark.** The `vizier` binary with the WebUI in a phone-sized Chromium; the computer was a script that spoke the `client_host` and client tool frames by hand.
+
+- Step 2.2, 2.3, 2.4: the line, the connected note, and a lent `browser_open` marked `lent`. Passed.
+- Step 4.1, 4.2: the offline line and note after the beats stop, and the line back after a reconnect. Passed.
+- Step 5.1, 5.2: the card names the computer and offers only Skip this step; `declined` reaches the computer. Passed.
+- Turning off takes the line away. Passed.
+
+**Not walked**: everything in the app's own window (the button and panel, the sidebar mark, the questions before quitting or switching account, a real page in the agent's browser), and step 1. The window could not be driven by a script there: the system's policy disallows remote debugging. Those parts have component and store tests only.

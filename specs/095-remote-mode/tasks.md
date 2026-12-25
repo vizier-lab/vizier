@@ -14,7 +14,7 @@ Tests are included: the constitution requires them to pass, plus an end-to-end d
 - [X] T002 [P] Write the five-minute browsing script and local test page for quickstart step 1 in `specs/095-remote-mode/locked-screen/`: it repeats open, read, click and screenshot, and records each call's time and whether the picture is blank
 - [ ] T003 **[maintainer]** Run T002 with today's app on Windows, macOS and Linux (X11 and Wayland), locked and with the display asleep; write the results into R12 of `specs/095-remote-mode/research.md`. If any system fails, try R12's fallbacks and settle FR-013 before T027
 - [X] T004 [P] Draw the four missing states in `specs/095-remote-mode/remote-mode.html`: replacing another host, web access needed, quitting, switching account or signing out. Light and dark, phone width where it applies
-- [ ] T005 **[maintainer]** Approve T004; then add the button, panel, host line and sidebar mark to the rules in `DESIGN.md`
+- [X] T005 **[maintainer]** Approve T004; then add the button, panel, host line and sidebar mark to the rules in `DESIGN.md`
 
 **Checkpoint**: no UI task starts before T005. Phase 2 does not depend on either and can start now.
 
@@ -50,8 +50,8 @@ Tests are included: the constitution requires them to pass, plus an end-to-end d
 - [X] T022 [US1] Register the new commands for the main window in `app/src-tauri/src/shell.rs` and `app/src-tauri/capabilities/main.json`, and expose them in `webui/app/api/transport/common.ts` and `tauri.ts`. Depends on T019, T020, T021
 - [X] T023 [US1] Create `webui/app/stores/remote.ts`: turning on and off, a beat every 15 s, `on` again after a reconnect or `host_unknown`, stopping when another `host_id` takes over, removing its own leftover record, and holding the computer awake while anything is hosted. Turning off refuses and cancels first, then sends `off`. Tests in `webui/app/stores/remote.test.ts`. Depends on T017, T018, T022
 - [X] T024 [US1] In `webui/app/stores/turns.ts`, keep a hosted conversation's socket when the person leaves it (`close`, `dropIfDone`, the reopen path); abort a call's `signal` on `client_tool_cancelled`; refuse a lent call that is not hosted or not marked remote. In `webui/app/lib/clientTools/browser.ts`, pass the abort on to `browser_cancel`. Tests in `webui/app/stores/turns.test.ts`. Depends on T023
-- [ ] T025 [P] [US1] In `design/`, add the `remote` icon (`src/icons/map.ts`), the button to `src/components/Composer/Composer.tsx` beside the companion's, and a new `src/components/RemotePanel/` with Turn on and Turn off; stories in both themes. Needs T005
-- [ ] T026 [US1] Create `webui/app/screens/chat/useRemoteToggle.ts` and use it in `webui/app/screens/chat/Composer.tsx` and `ChatView.tsx`: shown as the contract says, the panel through `useDismiss`. Depends on T023, T025
+- [X] T025 [P] [US1] In `design/`, add the `remote` icon (`src/icons/map.ts`), the button to `src/components/Composer/Composer.tsx` beside the companion's, and a new `src/components/RemotePanel/` with Turn on and Turn off; stories in both themes. Needs T005
+- [X] T026 [US1] Create `webui/app/screens/chat/useRemoteToggle.ts` and use it in `webui/app/screens/chat/Composer.tsx` and `ChatView.tsx`: shown as the contract says, the panel through `useDismiss`. Depends on T023, T025
 - [ ] T027 [US1] Create `app/src-tauri/tests/remote_mode.rs`: an app host and a second client, against the embedded engine and a server account; a lent browser call, Stop from the second client, and the window on another chat. Depends on T003, T024
 
 **Checkpoint**: usable on its own. Release it only together with story 2.
@@ -62,11 +62,11 @@ Tests are included: the constitution requires them to pass, plus an end-to-end d
 
 **Independent test**: quickstart step 3.
 
-- [ ] T028 [P] [US2] In `design/src/components/RemotePanel/`, add the rows for lent tools and tools that stay, the notes on sleep and on web access, and the question before replacing a host; stories for each. Needs T005
-- [ ] T029 [US2] In `webui/app/screens/chat/useRemoteToggle.ts`, fill the panel from the `device` marks of the tools this agent is offered, show web access when it is off or local only on This computer (with a link to its setting), handle `host_taken` with `replace`, and say when the system refused to stay awake. Depends on T026, T028
+- [X] T028 [P] [US2] In `design/src/components/RemotePanel/`, add the rows for lent tools and tools that stay, the notes on sleep and on web access, and the question before replacing a host; stories for each. Needs T005
+- [X] T029 [US2] In `webui/app/screens/chat/useRemoteToggle.ts`, fill the panel from the `device` marks of the tools this agent is offered, show web access when it is off or local only on This computer (with a link to its setting), handle `host_taken` with `replace`, and say when the system refused to stay awake. Depends on T026, T028
 - [X] T030 [US2] When the agent's connection is turned off or disallowed, lend without that tool from the next message: send `on` again when `useAddons` changes, and turn off when nothing is left. In `webui/app/stores/remote.ts`, with a test
-- [ ] T031 [P] [US2] Mark hosted conversations in the sidebar: the mark in `design/src/components/NavItem/` with a story, used in `webui/app/screens/shell/AgentConversations.tsx`. Needs T005
-- [ ] T032 [US2] Ask before ending remote mode by Quit (tray, window close without close-to-tray, installing an update), switching account, signing out, removing the account or restarting the engine: `quit` and the account commands in `app/src-tauri/src/shell.rs`, the dialog in `webui/app/screens/accounts/AccountDialogs.tsx`. Then send `off`, waiting at most 1 s. A page reload sends `off` too. Depends on T022, T023
+- [X] T031 [P] [US2] Mark hosted conversations in the sidebar: the mark in `design/src/components/NavItem/` with a story, used in `webui/app/screens/shell/AgentConversations.tsx`. Needs T005. *The rows are drawn by `Shell/SessionList.tsx`, so the mark is there.*
+- [X] T032 [US2] Ask before ending remote mode by Quit (tray, window close without close-to-tray, installing an update), switching account, signing out, removing the account or restarting the engine: `quit` and the account commands in `app/src-tauri/src/shell.rs`, the dialog in `webui/app/screens/accounts/AccountDialogs.tsx`. Then send `off`, waiting at most 1 s. A page reload sends `off` too. Depends on T022, T023
 - [X] T033 [US2] Extend `app/src-tauri/tests/remote_mode.rs`: turning off ends a running lent call and refuses the next one of the same script within 1 s; `computer_*` is never offered to the second client; an unscoped API key is offered nothing. *The API key is a unit test in `crates/vizier-http/src/topic.rs`.*
 
 **Checkpoint**: stories 1 and 2 together are the first release.
@@ -77,9 +77,9 @@ Tests are included: the constitution requires them to pass, plus an end-to-end d
 
 **Independent test**: quickstart step 4.
 
-- [ ] T034 [P] [US3] Create `design/src/components/HostLine/` (connected, offline; phone and wide) with stories. Needs T005
+- [X] T034 [P] [US3] Create `design/src/components/HostLine/` (connected, offline; phone and wide) with stories. Needs T005
 - [X] T035 [US3] In `webui/app/stores/remote.ts`, keep what `client_host` frames say of each open conversation and count it as offline after `fresh_ms` without another; tests with fake timers
-- [ ] T036 [US3] Draw the line above the message box in `webui/app/screens/chat/ChatView.tsx`, on every device but the host. Depends on T034, T035
+- [X] T036 [US3] Draw the line above the message box in `webui/app/screens/chat/ChatView.tsx`, on every device but the host. Depends on T034, T035
 - [X] T037 [US3] In `crates/vizier-core/src/agents/client/host.rs` and `crates/vizier-core/src/agents/agent/mod.rs`, add the connected or offline note to the turn's client context, outside the client's own limit of notes, and not for a message from the host itself. Unit tests, and a dummyplug `context` check in `crates/vizier-core/tests/dummyplug_e2e.rs`
 - [X] T038 [US3] Extend `app/src-tauri/tests/remote_mode.rs`: the host's connection cut during a call gives `host_lost` and the step runs once; after a reconnect the next message has the tools
 
@@ -91,9 +91,9 @@ Tests are included: the constitution requires them to pass, plus an end-to-end d
 
 **Independent test**: quickstart step 5.
 
-- [ ] T039 [P] [US4] In `design/src/components/BrowserCard/`, add the waiting state for another device: the request, the computer's name, Skip, no Take over; story. Needs T005
+- [X] T039 [P] [US4] In `design/src/components/BrowserCard/`, add the waiting state for another device: the request, the computer's name, Skip, no Take over; story. Needs T005
 - [X] T040 [US4] In `webui/app/lib/browser/handoff.ts`, let `decline` save its state and tell the agent without a desktop shell, only while the saved state is `waiting`; tests
-- [ ] T041 [US4] In `webui/app/screens/chat/client/BrowserTurnCard.tsx`, draw T039's state on devices without the browser, and release the host's browser when the saved state becomes `declined` elsewhere. Depends on T035 for the name, T039, T040
+- [X] T041 [US4] In `webui/app/screens/chat/client/BrowserTurnCard.tsx`, draw T039's state on devices without the browser, and release the host's browser when the saved state becomes `declined` elsewhere. Depends on T035 for the name, T039, T040
 
 **Checkpoint**: all stories work.
 
@@ -103,7 +103,7 @@ Tests are included: the constitution requires them to pass, plus an end-to-end d
 - [X] T043 [P] Document the frames, `lent` and the errors in `docs/src/api-integration/client-tools.md`
 - [X] T044 [P] Update `docs/architecture/tools.md` (two links, borrowers), `docs/architecture/desktop.md` (hosting, awake, cancelling), `docs/feature-map.md`, and add the rule "a client tool is lent only by its mark, and only to its person" to `CLAUDE.md`
 - [X] T045 Run `cargo clippy --workspace --all-targets` and the same in `app/`, `cargo test --workspace`, `just web-check` and `just app-test`; confirm `proto_in_sync` and `every_operation_served` pass and that comments hold no spec or task ids
-- [ ] T046 Walk quickstart steps 2 to 6 against a running binary with a dummyplug agent on this machine, in both themes; note the results in `specs/095-remote-mode/quickstart.md`
+- [ ] T046 Walk quickstart steps 2 to 6 against a running binary with a dummyplug agent on this machine, in both themes; note the results in `specs/095-remote-mode/quickstart.md`. *The phone's side is walked; the app's window is still to do (see the results).*
 - [ ] T047 **[maintainer]** Repeat quickstart steps 2 to 6 on the other two systems, and the eight-hour check of SC-007; note the results in `specs/095-remote-mode/quickstart.md`
 
 ## Dependencies
