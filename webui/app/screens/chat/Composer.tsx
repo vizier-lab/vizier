@@ -301,7 +301,7 @@ export function Composer({
         ])
     }, [])
 
-    // The box is one row, too small to aim at: the whole panel takes the files. The island is small itself.
+    // The box is too small to aim at: the whole panel takes the files. The island is small itself.
     const drop = useFileDrop(box, add, bare)
     const dropZone = <DropZone look={bare ? 'overlay' : 'cover'} active={drop.over} hint="Files, images and audio" />
 

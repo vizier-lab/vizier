@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import { dotColor, mixHex, themeEnds } from "../../lib/agentFace";
 import { cx } from "../../lib/cx";
@@ -132,8 +132,7 @@ export type ComposerProps = {
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
 
 /**
- * Where a person writes: one row until there is more to write, then the text on top and the tools
- * under it. The plus holds what can be added, running work is a count that opens inside the box,
+ * Where a person writes: the text on top and the tools in a row under it. The plus holds what can be added, running work is a count that opens inside the box,
  * and Send is square. "/" opens the skill menu. Text entry focuses a solid edge in the agent's color;
  * while the agent works, a comet circles the border instead. Enter sends, Shift+Enter breaks the line; while busy,
  * Ctrl/Cmd+Enter queues.
@@ -196,11 +195,6 @@ export function Composer({
   const showStop = busy && !hasContent;
   const queueing = !!busy && !disabled && value.trim().length > 0;
   const showTalk = !!onTalk && !busy && !disabled && !hasContent && !uploading;
-
-  const { ref: row, tall: wraps } = useTall(value);
-  // A phone has no room for the model's name beside the text, so the tools keep their own row.
-  const tall = bare || (!voice && (wraps || (!!phone && !!beforeSend)));
-  const fillRow = !!phone && tall && !!beforeSend;
 
   // The whole composer, so typing beside what is open doesn't close it.
   const escape = opened?.onBack ?? opened?.onClose;
@@ -315,9 +309,8 @@ export function Composer({
           {!bare && !phone && <Presence>{opened && <ComposerPanel key="opened">{opened.content}</ComposerPanel>}</Presence>}
           {call && <div className={cx(!bare && "px-14 pt-12")}>{call}</div>}
           {attachments && <div className={cx("flex flex-wrap gap-6", !bare && "px-10 pt-10")}>{attachments}</div>}
-          {/* One line of boxes; once the text needs more, it takes a line of its own above them. The
-              field stays the same element, so it keeps the focus and the caret. */}
-          <div ref={row} className={cx("flex items-center", bare ? "flex-wrap gap-x-4 gap-y-10" : "gap-x-2 gap-y-6 p-6 max-lg:p-4", tall && "flex-wrap")}>
+          {/* The text on a line of its own, the tools under it. A recording takes the text's place in the tools' line. */}
+          <div className={cx("flex items-center", bare ? "gap-x-4 gap-y-10" : "gap-x-2 gap-y-6 p-6 max-lg:p-4", (bare || !voice) && "flex-wrap")}>
           {!bare && !voice && (
             <PlusMenu disabled={disabled} onAttach={onAttach} onMic={mic ? onMic : undefined} spoken={spoken} />
           )}
@@ -343,10 +336,8 @@ export function Composer({
                 suggestOpen ? (suggestCount ? `${listId}-${suggestIndex}` : undefined) : menuOpen && matches.length ? `${listId}-${active}` : undefined
               }
               className={cx(
-                "field-sizing-content max-h-240 min-w-0 resize-none bg-transparent type-body text-fg caret-(--composer-edge) outline-none placeholder:text-faint disabled:cursor-not-allowed",
-                tall ? "order-first min-h-24 basis-full" : "flex-1 px-4",
-                !bare && "max-lg:type-touch-field",
-                !bare && tall && "px-8 pt-8",
+                "order-first field-sizing-content max-h-240 min-h-24 min-w-0 basis-full resize-none bg-transparent type-body text-fg caret-(--composer-edge) outline-none placeholder:text-faint disabled:cursor-not-allowed",
+                !bare && "px-8 pt-8 max-lg:type-touch-field",
               )}
             />
           )}
@@ -417,7 +408,7 @@ export function Composer({
                 {work && <WorkButton work={work} />}
               </>
             )}
-            {tall && !fillRow && <span className="flex-1" />}
+            {bare && <span className="flex-1" />}
             {!bare && !voice && companion && (
               <Tooltip label={companion.on ? "End companion mode" : "Companion mode"}>
                 <button
@@ -436,7 +427,7 @@ export function Composer({
             )}
             {/* On a wide box the key that queues takes the place of the model while there is something to queue. */}
             {!bare && !voice && queueing && <QueueHint />}
-            <div className={cx("flex items-center", fillRow ? "min-w-0 flex-1 basis-0 justify-end" : "shrink-0", voice && !bare && "hidden", queueing && !bare && "@min-[480px]:hidden")}>
+            <div className={cx("flex items-center", bare ? "shrink-0" : "min-w-0 flex-1 basis-0 justify-end", voice && !bare && "hidden", queueing && !bare && "@min-[480px]:hidden")}>
               {beforeSend ||
                 (!bare && context && (
                   <span className={cx("flex size-34 items-center justify-center", touch)}>
@@ -519,42 +510,6 @@ function useAccent(agentId: string): CSSProperties {
   } as CSSProperties;
 }
 
-/**
- * Whether the text needs more than the one row. Under the row it has more room than in it, so going
- * back is not a matter of measuring: it waits until the text is shorter than when it left the row.
- */
-function useTall(value: string) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [tall, setTall] = useState(false);
-  const leftAt = useRef(0);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  // Another width is measured afresh.
-  useLayoutEffect(() => {
-    leftAt.current = Infinity;
-    setTall(false);
-  }, [width]);
-  useLayoutEffect(() => {
-    const field = ref.current?.querySelector("textarea");
-    if (tall) {
-      if (value.length < leftAt.current && !value.includes("\n")) setTall(false);
-      return;
-    }
-    if (!field || !value) return;
-    if (value.includes("\n") || field.scrollHeight > parseFloat(getComputedStyle(field).fontSize) * 2) {
-      leftAt.current = value.length;
-      setTall(true);
-    }
-  }, [value, tall, width]);
-  return { ref, tall };
-}
-
 /** What can be added to a message. */
 function PlusMenu({ disabled, onAttach, onMic, spoken }: Pick<ComposerProps, "onAttach" | "onMic" | "spoken"> & { disabled: boolean }) {
   if (!onAttach && !onMic && !spoken) return null;
@@ -603,5 +558,5 @@ function WorkButton({ work }: { work: ComposerWork }) {
 /** While the agent works, Enter adds to its reply; this names the key that waits for it instead. */
 function QueueHint() {
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-  return <span className="hidden shrink-0 px-8 type-small text-faint @min-[480px]:inline">{mac ? "⌘ Enter" : "Ctrl+Enter"} to send after</span>;
+  return <span className="ml-auto hidden shrink-0 px-8 type-small text-faint @min-[480px]:inline">{mac ? "⌘ Enter" : "Ctrl+Enter"} to send after</span>;
 }

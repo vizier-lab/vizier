@@ -26,7 +26,7 @@ const meta = {
   tags: ["approved"],
   parameters: {
     vizier: { id: "D46", replaces: null },
-    docs: { description: { component: "One row until there is more to write; then the text goes on top and the tools under it. Enter sends, Shift+Enter breaks the line. Type / for the skill menu: ↑ ↓ move, Tab completes, Enter runs. Send stays disabled until there is text or an attachment; while the agent works it becomes Stop, and once you type, Send adds the message to the turn in progress (Ctrl+Enter or Cmd+Enter queues it as a new turn instead)." } },
+    docs: { description: { component: "The text on top, the tools in a row under it. Enter sends, Shift+Enter breaks the line. Type / for the skill menu: ↑ ↓ move, Tab completes, Enter runs. Send stays disabled until there is text or an attachment; while the agent works it becomes Stop, and once you type, Send adds the message to the turn in progress (Ctrl+Enter or Cmd+Enter queues it as a new turn instead)." } },
   },
   args: { agentName: "Archivist", value: "", onValueChange: () => {}, onSend: () => {}, onAttach: () => {}, onMic: () => {}, skills: SKILLS, context: CONTEXT },
   decorators: [(Story) => <div className="flex min-h-260 w-720 max-w-full flex-col justify-end">{Story()}</div>],
@@ -155,7 +155,7 @@ export const BusyWithText: Story = {
 
 const LONG = "Compare the timeouts with the deploys of the last two weeks. Group them by upstream, and tell me which ones started right after a release so we know what to roll back first.";
 
-/** More than one row holds: the text on top, the tools under it. */
+/** The text grows upward; the tools stay in their row under it. */
 export const LongText: Story = {
   render: function Render(args) {
     const [v, setV] = useState(LONG);
@@ -316,7 +316,7 @@ export const Companion: Story = {
   },
 };
 
-/** With longer text the companion button goes under it with the other tools. */
+/** With longer text the companion button stays in the row under it, beside the plus. */
 export const CompanionLongText: Story = {
   args: {
     value: "Compare the timeouts with the deploys of the last two weeks. Group them by upstream, and tell me which ones started right after a release so we know what to roll back first.",
