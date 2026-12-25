@@ -2,7 +2,7 @@
 //! global MCP servers, and the record of changes. Writes go through
 //! [`crate::integrations::install`].
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 
@@ -17,7 +17,9 @@ use crate::{
     schema::{
         AgentConfig, AgentId, GlobalServer, InstallAction, InstallSubject, IntegrationFamily, MCP_KIND,
     },
-    storage::{install_integration::InstallIntegrationStorage, integration::IntegrationStorage},
+    storage::{
+        global_secret::GlobalSecretStorage, install_integration::InstallIntegrationStorage, integration::IntegrationStorage,
+    },
     time::Timestamp,
 };
 
@@ -62,6 +64,8 @@ pub struct GlobalServerView {
     pub settings: serde_json::Value,
     /// The agents connected to it, by name.
     pub agents: Vec<UsingAgent>,
+    /// The global secrets it refers to that don't exist. It doesn't work until they do.
+    pub missing_secrets: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -169,9 +173,23 @@ pub async fn set_kind(s: &Services, who: &Principal, kind: &str, on: bool) -> Re
     list_kinds(s, who).await?.into_iter().find(|entry| entry.id == kind).ok_or_else(unknown)
 }
 
-fn view(s: &Services, who: &Principal, agents: &HashMap<AgentId, AgentConfig>, server: GlobalServer) -> GlobalServerView {
+/// The names of the global secrets that exist.
+async fn stored_secrets(s: &Services) -> Result<HashSet<String>, ServiceError> {
+    Ok(s.deps().storage.list_global_secrets().await.map_err(storage)?.into_iter().map(|secret| secret.name).collect())
+}
+
+fn view(
+    s: &Services,
+    who: &Principal,
+    agents: &HashMap<AgentId, AgentConfig>,
+    secrets: &HashSet<String>,
+    server: GlobalServer,
+) -> GlobalServerView {
     let kind = s.deps().integration_kinds.get(MCP_KIND);
+    let mut missing_secrets = install::secrets_of(s.deps(), &server);
+    missing_secrets.retain(|name| !secrets.contains(name));
     GlobalServerView {
+        missing_secrets,
         agents: using(who, agents, &server.agents),
         settings: kind.map_or_else(|| serde_json::json!({}), |kind| kind.redact(&server.settings)),
         id: server.id,
@@ -184,14 +202,15 @@ fn view(s: &Services, who: &Principal, agents: &HashMap<AgentId, AgentConfig>, s
 pub async fn list_servers(s: &Services, who: &Principal) -> Result<Vec<GlobalServerView>, ServiceError> {
     require(who)?;
     let servers = s.deps().storage.list_global_servers().await.map_err(storage)?;
+    let secrets = stored_secrets(s).await?;
     let agents = agents_by_id(s).await;
-    Ok(servers.into_iter().map(|server| view(s, who, &agents, server)).collect())
+    Ok(servers.into_iter().map(|server| view(s, who, &agents, &secrets, server)).collect())
 }
 
 pub async fn create_server(s: &Services, who: &Principal, new: NewServer) -> Result<GlobalServerView, ServiceError> {
     require(who)?;
     let server = install::create_server(s.deps(), &actor(who), new).await.map_err(server_refusal)?;
-    Ok(view(s, who, &agents_by_id(s).await, server))
+    Ok(view(s, who, &agents_by_id(s).await, &stored_secrets(s).await?, server))
 }
 
 pub async fn update_server(
@@ -202,7 +221,7 @@ pub async fn update_server(
 ) -> Result<GlobalServerView, ServiceError> {
     require(who)?;
     let server = install::update_server(s.deps(), &actor(who), id, patch).await.map_err(server_refusal)?;
-    Ok(view(s, who, &agents_by_id(s).await, server))
+    Ok(view(s, who, &agents_by_id(s).await, &stored_secrets(s).await?, server))
 }
 
 /// Delete it for every agent. With agents connected it needs `confirm`.

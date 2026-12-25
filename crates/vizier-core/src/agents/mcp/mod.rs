@@ -34,6 +34,7 @@ use reqwest::header::{HeaderName, HeaderValue};
 use crate::{
     config::tools::mcp::McpClientConfig,
     schema::{VizierAttachment, VizierAttachmentContent, VizierResponse, VizierResponseContent},
+    secrets::SecretRedactor,
 };
 
 /// Long enough for a stdio server started through `npx`/`uvx` to fetch its package.
@@ -106,6 +107,9 @@ impl Unavailable {
     }
 }
 
+/// What an agent and its people are told of a global server that can't be used as it is set up.
+pub(crate) const NOT_SET_UP: &str = "it isn't set up correctly; an administrator can fix it";
+
 pub struct McpServer {
     /// Lets `disconnect` schedule the reconnect without keeping the server alive once the
     /// agent that owns it is gone.
@@ -114,27 +118,30 @@ pub struct McpServer {
     config: McpClientConfig,
     /// Report only [`Unavailable`] reasons, in the log too.
     private: bool,
+    /// Knows the secrets filled into `config`, which a server may repeat in its errors.
+    redactor: SecretRedactor,
     state: Mutex<ServerState>,
     tools_stale: Arc<AtomicBool>,
 }
 
 impl McpServer {
     /// A server that is not connected yet: it connects on `warm_up` or its first call.
-    pub fn new(name: String, config: McpClientConfig) -> Arc<Self> {
-        Self::build(name, config, false)
+    pub fn new(name: String, config: McpClientConfig, secrets: &[String]) -> Arc<Self> {
+        Self::build(name, config, false, secrets)
     }
 
     /// A connection to a server somebody else set up: why it is down is told only in general.
-    pub fn private(name: String, config: McpClientConfig) -> Arc<Self> {
-        Self::build(name, config, true)
+    pub fn private(name: String, config: McpClientConfig, secrets: &[String]) -> Arc<Self> {
+        Self::build(name, config, true, secrets)
     }
 
-    fn build(name: String, config: McpClientConfig, private: bool) -> Arc<Self> {
+    fn build(name: String, config: McpClientConfig, private: bool, secrets: &[String]) -> Arc<Self> {
         Arc::new_cyclic(|me| Self {
             me: me.clone(),
             name,
             config,
             private,
+            redactor: SecretRedactor::with_values(secrets.iter().cloned()),
             state: Mutex::new(ServerState::default()),
             tools_stale: Arc::new(AtomicBool::new(false)),
         })
@@ -235,7 +242,7 @@ impl McpServer {
                 if self.private {
                     tracing::warn!(server = %self.name, "MCP server failed to list tools");
                 } else {
-                    tracing::warn!(server = %self.name, "MCP server failed to list tools: {e}");
+                    tracing::warn!(server = %self.name, "MCP server failed to list tools: {}", self.redactor.text(&e.to_string()));
                 }
                 state
                     .tools
@@ -292,8 +299,8 @@ impl McpServer {
                 }
                 // What the server itself answered is passed on; the rest is the transport's.
                 return Err(match &e {
-                    ServiceError::McpError(_) => e.into(),
-                    _ if !self.private => e.into(),
+                    ServiceError::McpError(_) => self.told(e),
+                    _ if !self.private => self.told(e),
                     ServiceError::Timeout { .. } => self.unavailable(Unavailable::NoAnswer.text()),
                     _ => self.unavailable(Unavailable::Closed.text()),
                 });
@@ -388,6 +395,14 @@ impl McpServer {
         }
     }
 
+    /// An error as the caller gets it, without the secrets this server was given.
+    fn told(&self, error: ServiceError) -> anyhow::Error {
+        match self.redactor.is_armed() {
+            true => anyhow::anyhow!(self.redactor.text(&error.to_string())),
+            false => error.into(),
+        }
+    }
+
     fn unavailable(&self, reason: &str) -> anyhow::Error {
         anyhow::anyhow!("MCP server '{}' is unavailable: {reason}", self.name)
     }
@@ -395,7 +410,7 @@ impl McpServer {
     /// Drop the connection and schedule the next attempt. `detail` is told only of an agent's
     /// own server.
     fn disconnect(&self, state: &mut ServerState, reason: Unavailable, detail: String) {
-        let reason = if self.private { reason.text().to_string() } else { detail };
+        let reason = if self.private { reason.text().to_string() } else { self.redactor.text(&detail) };
         state.client = None;
         state.tools = None;
         state.failures += 1;
@@ -531,7 +546,7 @@ mod tests {
 
     /// What a failed call of `config` as a global server says, and its status.
     async fn private_failure(config: McpClientConfig) -> (String, String) {
-        let server = McpServer::private("github".into(), config);
+        let server = McpServer::private("github".into(), config, &[]);
         let call = server.call("search".into(), Default::default()).await.expect_err("it is down").to_string();
         let crate::schema::IntegrationStatus::Unreachable { last_error } = server.status() else {
             panic!("{:?}", server.status());
@@ -565,7 +580,7 @@ mod tests {
     #[tokio::test]
     async fn an_agents_own_server_keeps_its_detailed_error() {
         let config = McpClientConfig::Local { command: "no-such-command-here".into(), args: vec![], env: None };
-        let error = McpServer::new("fs".into(), config).call("x".into(), Default::default()).await.err().unwrap();
+        let error = McpServer::new("fs".into(), config, &[]).call("x".into(), Default::default()).await.err().unwrap();
         assert!(error.to_string().contains("connect failed: "), "{error}");
     }
 

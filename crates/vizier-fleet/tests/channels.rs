@@ -100,6 +100,7 @@ async fn one_bot_is_read_by_one_channels_node_and_moves_when_that_node_stops() {
         created_at: now,
         updated_at: now,
         global: false,
+        secret_values: Default::default(),
     };
     let created = EventDraft::new(Requester::User("test".into()), EventAction::Created);
     harness.storage.save_integration(&integration, Some("alpha"), &[created]).await.expect("saved");

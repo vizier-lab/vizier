@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 4
+    "minor": 5
   },
   "openapi": {
     "components": {
@@ -2697,6 +2697,12 @@
                 "id": {
                   "type": "string"
                 },
+                "missing_secrets": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "name": {
                   "type": "string"
                 },
@@ -2710,7 +2716,8 @@
                 "description",
                 "enabled",
                 "settings",
-                "agents"
+                "agents",
+                "missing_secrets"
               ],
               "type": "object"
             },
@@ -6257,6 +6264,12 @@
                   "id": {
                     "type": "string"
                   },
+                  "missing_secrets": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "name": {
                     "type": "string"
                   },
@@ -6270,7 +6283,8 @@
                   "description",
                   "enabled",
                   "settings",
-                  "agents"
+                  "agents",
+                  "missing_secrets"
                 ],
                 "type": "object"
               },
@@ -13373,6 +13387,12 @@
             "id": {
               "type": "string"
             },
+            "missing_secrets": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "name": {
               "type": "string"
             },
@@ -13386,7 +13406,8 @@
             "description",
             "enabled",
             "settings",
-            "agents"
+            "agents",
+            "missing_secrets"
           ],
           "type": "object"
         },
@@ -13932,7 +13953,8 @@
         "InstallSubject": {
           "enum": [
             "kind",
-            "server"
+            "server",
+            "secret"
           ],
           "type": "string"
         },
@@ -18309,6 +18331,12 @@
             },
             "updated_by_name": {
               "type": "string"
+            },
+            "used_by": {
+              "items": {
+                "$ref": "#/components/schemas/SecretUse"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -18317,7 +18345,8 @@
             "created_at",
             "updated_at",
             "updated_by",
-            "updated_by_name"
+            "updated_by_name",
+            "used_by"
           ],
           "type": "object"
         },
@@ -18377,6 +18406,32 @@
             }
           },
           "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "SecretUse": {
+          "properties": {
+            "agents": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
             "name"
           ],
           "type": "object"
@@ -29783,6 +29838,198 @@
                 }
               }
             }
+          }
+        }
+      },
+      "/global-secret-events": {
+        "get": {
+          "operationId": "list_global_secret_events",
+          "parameters": [
+            {
+              "in": "query",
+              "name": "limit",
+              "required": false,
+              "schema": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_SecretEventList"
+                  }
+                }
+              }
+            },
+            "403": {}
+          }
+        }
+      },
+      "/global-secrets": {
+        "get": {
+          "operationId": "list_global_secrets",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "q",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            {
+              "in": "path",
+              "name": "filter",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            {
+              "in": "path",
+              "name": "sort",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            {
+              "in": "path",
+              "name": "order",
+              "required": true,
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SortOrder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            {
+              "in": "path",
+              "name": "offset",
+              "required": true,
+              "schema": {
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            {
+              "in": "path",
+              "name": "limit",
+              "required": true,
+              "schema": {
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_SecretList"
+                  }
+                }
+              }
+            },
+            "403": {}
+          }
+        }
+      },
+      "/global-secrets/{name}": {
+        "delete": {
+          "operationId": "delete_global_secret",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "name",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_SecretDeleted"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {}
+          }
+        },
+        "put": {
+          "operationId": "set_global_secret",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "name",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetSecretRequest"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_SecretWriteResponse"
+                  }
+                }
+              }
+            },
+            "201": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_SecretWriteResponse"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "422": {}
           }
         }
       },

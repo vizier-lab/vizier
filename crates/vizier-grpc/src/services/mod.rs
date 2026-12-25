@@ -26,6 +26,7 @@ mod chat;
 mod cleanup;
 mod custom_providers;
 mod files;
+mod global_secrets;
 mod inbox;
 mod install_integrations;
 mod integrations;
@@ -382,6 +383,9 @@ pub fn add_all(
         .add_service(limited!(files_server::FilesServer::new(files::FilesRpcs(
             api.clone()
         ))))
+        .add_service(limited!(global_secrets_server::GlobalSecretsServer::new(
+            global_secrets::GlobalSecretsRpcs(api.clone())
+        )))
         .add_service(limited!(inbox_server::InboxServer::new(inbox::InboxRpcs(
             api.clone()
         ))))

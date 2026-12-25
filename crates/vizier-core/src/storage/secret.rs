@@ -37,7 +37,8 @@ pub struct SecretWrite {
 
 #[async_trait::async_trait]
 pub trait SecretStorage {
-    /// Create or replace one value, and record the event, in one transaction.
+    /// Create or replace one value, and record the event, in one transaction. Refuses a value
+    /// that would give a channel referring to it a token another one has.
     async fn set_agent_secret(
         &self,
         agent_id: &str,
@@ -51,6 +52,9 @@ pub trait SecretStorage {
 
     /// Metadata for every secret of one agent, sorted by name. No values.
     async fn list_agent_secrets(&self, agent_id: &str) -> Result<Vec<SecretRecord>>;
+
+    /// Grows with every change to the agent's secrets.
+    async fn agent_secret_revision(&self, agent_id: &str) -> Result<i64>;
 
     /// Delete one value and record the event when a row existed.
     async fn delete_agent_secret(
@@ -86,6 +90,10 @@ impl SecretStorage for VizierStorage {
 
     async fn list_agent_secrets(&self, agent_id: &str) -> Result<Vec<SecretRecord>> {
         self.0.list_agent_secrets(agent_id).await
+    }
+
+    async fn agent_secret_revision(&self, agent_id: &str) -> Result<i64> {
+        self.0.agent_secret_revision(agent_id).await
     }
 
     async fn delete_agent_secret(

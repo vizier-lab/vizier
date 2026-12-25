@@ -16,19 +16,22 @@ use tokio::time::Instant;
 use crate::agents::supervisor::{HEALTHY_RUN, restart_delay};
 use crate::channels::{FatalChannelError, VizierChannel};
 use crate::schema::{ChannelHealth, ChannelPlatform, ChannelState};
+use crate::secrets::SecretRedactor;
 
 /// One reader's health, as its supervisor last reported it.
 pub type HealthSlot = Arc<RwLock<ChannelHealth>>;
 
 pub type Reader = Arc<dyn VizierChannel + Send + Sync>;
 
-/// Run one reader until `stopping` is set, restarting it with backoff whenever it ends.
+/// Run one reader until `stopping` is set, restarting it with backoff whenever it ends. `secrets`
+/// knows the ones its settings were filled in with, which a platform's error may repeat.
 pub async fn supervise(
     agent_id: String,
     platform: ChannelPlatform,
     reader: Reader,
     stopping: Arc<AtomicBool>,
     health: HealthSlot,
+    secrets: SecretRedactor,
 ) {
     let mut failures: u32 = 0;
     loop {
@@ -45,16 +48,17 @@ pub async fn supervise(
             Ok(()) => anyhow::anyhow!("the reader stopped on its own"),
             Err(e) => e,
         };
+        let told = secrets.text(&format!("{error:#}"));
 
         if error.downcast_ref::<FatalChannelError>().is_some() {
             tracing::error!(
                 agent_id,
                 %platform,
-                "{platform} reader failed and won't be retried until its token is replaced: {error:#}"
+                "{platform} reader failed and won't be retried until its token is replaced: {told}"
             );
             set(&health, |h| {
                 h.state = ChannelState::Failed;
-                h.last_error = Some(format!("{error:#}"));
+                h.last_error = Some(told);
                 h.failures = failures;
                 h.next_retry_at = None;
             });
@@ -67,11 +71,11 @@ pub async fn supervise(
             %platform,
             failures,
             retry_in_secs = wait.as_secs(),
-            "{platform} reader stopped, reconnecting: {error:#}"
+            "{platform} reader stopped, reconnecting: {told}"
         );
         set(&health, |h| {
             h.state = ChannelState::Reconnecting;
-            h.last_error = Some(format!("{error:#}"));
+            h.last_error = Some(told);
             h.failures = failures;
             h.next_retry_at = chrono::Duration::from_std(wait).ok().map(|w| crate::time::now() + w);
         });
@@ -138,6 +142,7 @@ mod tests {
             reader.clone(),
             Arc::new(AtomicBool::new(false)),
             health.clone(),
+            SecretRedactor::default(),
         ));
 
         tokio::time::sleep(Duration::from_secs(1)).await;
@@ -167,6 +172,7 @@ mod tests {
             reader.clone(),
             Arc::new(AtomicBool::new(false)),
             health.clone(),
+            SecretRedactor::default(),
         ));
 
         tokio::time::sleep(Duration::from_secs(600)).await;
@@ -187,6 +193,7 @@ mod tests {
             reader.clone(),
             stopping,
             health(ChannelPlatform::Discord),
+            SecretRedactor::default(),
         )
         .await;
         assert_eq!(reader.runs.load(Ordering::SeqCst), 1);

@@ -1,6 +1,6 @@
 # Encryption at Rest
 
-Vizier stores credentials and secret values in its embedded SQLite database. Those values — agent secrets, provider API keys and access tokens, custom-provider keys and header values, Discord/Telegram bot tokens, the Brave Search key, MCP environment values, and shell environment values — are **encrypted at rest** with a workspace key that is not stored in the database. Everything else stays readable: names, masks, timestamps, provider endpoints and base URLs, integration transport/command/arguments/URL/safe-search flags, shell paths and images, and agent models and prompts.
+Vizier stores credentials and secret values in its embedded SQLite database. Those values — agent and global secrets, provider API keys and access tokens, custom-provider keys and header values, Discord/Telegram bot tokens, the Brave Search key, MCP environment values, and shell environment values — are **encrypted at rest** with a workspace key that is not stored in the database. Everything else stays readable: names, masks, timestamps, provider endpoints and base URLs, integration transport/command/arguments/URL/safe-search flags, shell paths and images, and agent models and prompts.
 
 The protection is field-level and transparent. Every existing workflow — agents reading their secrets, the WebUI and HTTP API, provider calls, channel connections, addons and MCP tools — behaves exactly as before. No endpoint, screen or configuration key was added.
 
@@ -58,13 +58,13 @@ If the key is lost, the protected values are **unrecoverable**. They cannot be d
 
 Protected at rest:
 
-- agent secret-store values;
+- agent secrets and global secrets;
 - saved provider API keys and access tokens, including ChatGPT's session token;
 - AWS Bedrock's `secret_access_key` and `session_token` (the `access_key_id` and `region` stay readable identifiers);
 - custom-provider API keys and every custom request-header value (header names stay readable);
 - Discord and Telegram bot tokens;
 - the Brave Search API key;
-- every value in an MCP server's environment map;
+- every value in an MCP server's environment and header maps;
 - every value in an agent's local or Docker shell environment map;
 - the stored global shell environment map, where present.
 

@@ -13,6 +13,7 @@ use crate::{
     file_manager::FileManager,
     integrations::{IntegrationHealth, mask_secret},
     schema::{AgentId, ChannelPlatform, Integration, IntegrationFamily},
+    secrets::reference,
     storage::VizierStorage,
 };
 
@@ -180,6 +181,12 @@ pub trait IntegrationKind: Send + Sync {
     /// A message for the person when `name`/`settings` can't be saved.
     fn validate(&self, name: &str, settings: &Value) -> Result<(), String>;
 
+    /// Whether a stored secret's value can stand where settings refer to it, or a few words on why
+    /// not. For what [`IntegrationKind::validate`] can't tell once the value is filled in.
+    fn check_secret_value(&self, _value: &str) -> Result<(), String> {
+        Ok(())
+    }
+
     /// Required settings that are missing or empty. An integration with any is `incomplete`
     /// and contributes nothing.
     fn missing(&self, settings: &Value) -> Vec<String> {
@@ -191,7 +198,8 @@ pub trait IntegrationKind: Send + Sync {
             .collect()
     }
 
-    /// The settings with every secret masked, for API responses.
+    /// The settings with every secret masked, for API responses. A string that refers to a stored
+    /// secret says only which one, so it is shown.
     fn redact(&self, settings: &Value) -> Value {
         let mut out = settings.clone();
         let Some(map) = out.as_object_mut() else {
@@ -201,7 +209,7 @@ pub trait IntegrationKind: Send + Sync {
             match field.field_type {
                 FieldType::Secret => {
                     if let Some(Value::String(s)) = map.get(field.key) {
-                        let masked = mask_secret(s);
+                        let masked = shown_secret(s);
                         map.insert(field.key.into(), Value::String(masked));
                     }
                 }
@@ -209,7 +217,7 @@ pub trait IntegrationKind: Send + Sync {
                     if let Some(Value::Object(secrets)) = map.get_mut(field.key) {
                         for value in secrets.values_mut() {
                             if let Value::String(s) = value {
-                                *value = Value::String(mask_secret(s));
+                                *value = Value::String(shown_secret(s));
                             }
                         }
                     }
@@ -300,6 +308,58 @@ pub trait IntegrationKind: Send + Sync {
     fn conversation_names(&self, _integration: &Integration, _chat_id: &str) -> Option<NamesFuture> {
         None
     }
+}
+
+fn shown_secret(text: &str) -> String {
+    match reference::find(text).is_empty() {
+        true => mask_secret(text),
+        false => text.to_string(),
+    }
+}
+
+/// What a secret field is called in a message: its label, with the entry's name for a map.
+fn secret_label(field: &KindField, entry: Option<&str>) -> String {
+    match entry {
+        Some(entry) => format!("{entry} ({})", field.label),
+        None => field.label.to_string(),
+    }
+}
+
+/// Every text in the secret fields of `settings`, with what to call the place it stands in.
+pub fn secret_strings<'a>(kind: &dyn IntegrationKind, settings: &'a Value) -> Vec<(String, &'a str)> {
+    let mut out = vec![];
+    for field in kind.listing().fields {
+        match (field.field_type, settings.get(field.key)) {
+            (FieldType::Secret, Some(Value::String(text))) => out.push((secret_label(&field, None), text.as_str())),
+            (FieldType::SecretMap, Some(Value::Object(map))) => {
+                let texts = map.iter().filter_map(|(name, value)| Some((name, value.as_str()?)));
+                out.extend(texts.map(|(name, text)| (secret_label(&field, Some(name)), text)));
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// [`secret_strings`], to change them.
+pub fn secret_strings_mut<'a>(kind: &dyn IntegrationKind, settings: &'a mut Value) -> Vec<(String, &'a mut String)> {
+    let fields = kind.listing().fields;
+    let mut out = vec![];
+    for (key, value) in settings.as_object_mut().into_iter().flatten() {
+        let Some(field) = fields.iter().find(|field| field.key == key) else { continue };
+        match (field.field_type, value) {
+            (FieldType::Secret, Value::String(text)) => out.push((secret_label(field, None), text)),
+            (FieldType::SecretMap, Value::Object(map)) => {
+                for (name, value) in map {
+                    if let Value::String(text) = value {
+                        out.push((secret_label(field, Some(name)), text));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 fn is_empty(value: Option<&Value>) -> bool {

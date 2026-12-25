@@ -5,8 +5,8 @@
 //!
 //! `reconcile` compares storage with what is running and starts, stops or restarts the
 //! difference. It is level-triggered: it runs at startup, on every channel `IntegrationChanged`
-//! when the event stream lags and when the install's switches changed, and always reads storage
-//! rather than the event.
+//! when the event stream lags, when the install's switches changed and, while a channel refers to
+//! a secret, every few seconds. It always reads storage rather than the event.
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
@@ -19,10 +19,12 @@ use tokio::task::JoinHandle;
 
 use crate::channels::readers::{HealthSlot, Reader, supervise};
 use crate::dependencies::VizierDependencies;
+use crate::integrations::resolve;
 use crate::runtime::{Gate, GateKey};
 use crate::schema::{
     AgentId, ChannelHealth, ChannelState, IntegrationFamily, IntegrationStatus,
 };
+use crate::secrets::SecretRedactor;
 use crate::storage::{install_integration::InstallIntegrationStorage, integration::IntegrationStorage};
 
 /// How long a stopping reader may take to close before it is aborted. A Telegram long poll
@@ -143,6 +145,9 @@ pub struct ChannelConnections {
     readers: Mutex<HashMap<String, RunningReader>>,
     /// The install revision the last reconcile applied.
     applied: AtomicI64,
+    /// Whether the last look found a channel that refers to a secret: one can be replaced
+    /// without anything about the channel changing.
+    uses_secrets: AtomicBool,
 }
 
 impl ChannelConnections {
@@ -152,6 +157,7 @@ impl ChannelConnections {
             gate,
             readers: Mutex::new(HashMap::new()),
             applied: AtomicI64::new(-1),
+            uses_secrets: AtomicBool::new(false),
         }
     }
 
@@ -183,7 +189,7 @@ impl ChannelConnections {
         // lease-backed gate starts competing for every key it is asked about.
         let desired: HashMap<String, (Running, crate::schema::Integration)> = integrations
             .into_iter()
-            .filter(|i| i.family == IntegrationFamily::Channel && i.enabled && i.agents.len() == 1)
+            .filter(|i| i.agents.len() == 1)
             .filter(|i| kinds.get(&i.kind).is_some_and(|k| k.missing(&i.settings).is_empty()))
             .filter(|i| reads(&i.id))
             .map(|i| {
@@ -241,20 +247,32 @@ impl ChannelConnections {
             BoardEntry { agent_id: agent_id.clone(), health: health.clone() },
         );
         let stopping = Arc::new(AtomicBool::new(false));
-        let task = tokio::spawn(supervise(agent_id, platform, reader.clone(), stopping.clone(), health));
+        let task = tokio::spawn(supervise(
+            agent_id,
+            platform,
+            reader.clone(),
+            stopping.clone(),
+            health,
+            SecretRedactor::with_values(integration.secret_values.iter().cloned()),
+        ));
         Some(RunningReader { running, reader, stopping, task })
     }
 
-    /// Every integration of a kind the install has on.
+    /// The channels that are on, of kinds the install has on, with the secrets they refer to filled
+    /// in. One whose secret is missing or doesn't fit is left out, so its reader stops.
     async fn allowed(&self) -> anyhow::Result<Vec<crate::schema::Integration>> {
         let storage = &self.deps.storage;
         // Before the rest, so a change landing in between is applied by the next look.
         let revision = storage.install_revision().await?;
         let off = crate::integrations::effective::kinds_off(storage).await?;
         let mut integrations = storage.list_integrations().await?;
-        integrations.retain(|integration| !off.contains(&integration.kind));
+        integrations.retain(|i| i.family == IntegrationFamily::Channel && i.enabled && !off.contains(&i.kind));
+        let kinds = &self.deps.integration_kinds;
+        // Before reading them, so a failure is tried again on the next look.
+        self.uses_secrets.store(resolve::uses_agent_secrets(kinds, &integrations), Ordering::SeqCst);
+        let resolved = resolve::resolve(storage, kinds, integrations).await?;
         self.applied.store(revision, Ordering::SeqCst);
-        Ok(integrations)
+        Ok(resolved.usable)
     }
 
     /// Whether a kind may have been turned on or off since the last reconcile. An unanswered
@@ -288,7 +306,7 @@ impl ChannelConnections {
                 }
             };
             tokio::select! {
-                _ = look.tick() => if self.install_changed().await {
+                _ = look.tick() => if self.uses_secrets.load(Ordering::SeqCst) || self.install_changed().await {
                     self.reconcile().await;
                 },
                 event = events.recv() => match event {
@@ -400,6 +418,7 @@ mod tests {
         use super::*;
         use crate::integrations::kind::{AgentToolContext, Contribution, IntegrationKind, KindListing};
         use crate::schema::{ChannelPlatform, EventAction, EventDraft, Integration, Requester};
+        use crate::storage::secret::SecretStorage;
 
         /// A channel kind whose reader idles until stopped, counting how often one starts.
         struct IdleChannel {
@@ -423,7 +442,7 @@ mod tests {
                 IntegrationFamily::Channel
             }
             fn listing(&self) -> KindListing {
-                KindListing { name: "Idle", description: "test", icon: "idle", fields: vec![] }
+                KindListing { name: "Idle", description: "test", icon: "idle", fields: crate::integrations::kinds::token_fields() }
             }
             fn validate(&self, _: &str, _: &serde_json::Value) -> std::result::Result<(), String> {
                 Ok(())
@@ -469,6 +488,7 @@ mod tests {
                 created_at: crate::time::now(),
                 updated_at: crate::time::now(),
                 global: false,
+                secret_values: Default::default(),
             };
             let event = EventDraft {
                 actor: Requester::User("admin".into()),
@@ -629,6 +649,77 @@ mod tests {
                 .unwrap();
             connections.reconcile().await;
             assert_eq!(running(&connections).await, ["conn-a"]);
+        }
+
+        async fn refer(deps: &VizierDependencies, agent: &str) {
+            let mut bot = deps.storage.get_integration(&format!("conn-{agent}")).await.unwrap().unwrap();
+            bot.settings = serde_json::json!({"token": "${secret:BOT}"});
+            let event = EventDraft::new(Requester::User("admin".into()), EventAction::Edited);
+            deps.storage.save_integration(&bot, None, &[event]).await.unwrap();
+        }
+
+        async fn store(deps: &VizierDependencies, agent: &str, value: &str) {
+            deps.storage.set_agent_secret(agent, "BOT", value, &Requester::User("ann".into())).await.unwrap();
+        }
+
+        async fn tokens(connections: &ChannelConnections) -> Vec<String> {
+            let readers = connections.readers.lock().await;
+            let mut tokens: Vec<String> = readers.values().map(|r| r.running.1.clone()).collect();
+            tokens.sort();
+            tokens
+        }
+
+        /// Storage is written directly, so nothing announces the secret: the lost-event case.
+        #[tokio::test]
+        async fn secret_refs_restart_only_the_reader_whose_secret_changed() {
+            let (deps, started, _dir) = idle(&["a", "b"]).await;
+            refer(&deps, "a").await;
+            store(&deps, "a", "one").await;
+            let connections = Arc::new(ChannelConnections::new(deps.clone(), Arc::new(crate::runtime::AlwaysYes)));
+            let watching = tokio::spawn(connections.clone().watch());
+            let until = |wanted: &'static [&'static str], what: &'static str| {
+                let connections = connections.clone();
+                async move {
+                    tokio::time::timeout(Duration::from_secs(5), async {
+                        while tokens(&connections).await != wanted {
+                            tokio::time::sleep(Duration::from_millis(10)).await;
+                        }
+                    })
+                    .await
+                    .unwrap_or_else(|_| panic!("{what}"));
+                }
+            };
+            until(&[r#"{"token":"conn-b"}"#, r#"{"token":"one"}"#], "both run").await;
+            assert_eq!(started.load(Ordering::SeqCst), 2);
+
+            store(&deps, "a", "two").await;
+            until(&[r#"{"token":"conn-b"}"#, r#"{"token":"two"}"#], "replaced").await;
+            assert_eq!(started.load(Ordering::SeqCst), 3, "the other reader was left alone");
+
+            let ann = Requester::User("ann".into());
+            deps.storage.delete_agent_secret("a", "BOT", &ann).await.unwrap();
+            until(&[r#"{"token":"conn-b"}"#], "deleted").await;
+            store(&deps, "a", "three").await;
+            until(&[r#"{"token":"conn-b"}"#, r#"{"token":"three"}"#], "added again").await;
+            assert_eq!(started.load(Ordering::SeqCst), 4);
+            watching.abort();
+        }
+
+        #[tokio::test]
+        async fn secret_refs_that_cannot_be_read_leave_running_readers_and_start_none() {
+            let (deps, _, _dir) = idle(&["a"]).await;
+            refer(&deps, "a").await;
+            store(&deps, "a", "one").await;
+            let connections = ChannelConnections::new(deps.clone(), Arc::new(crate::runtime::AlwaysYes));
+            connections.reconcile().await;
+            save(&deps, "conn-b", "b").await;
+            rusqlite::Connection::open(std::path::Path::new(&deps.config.workspace).join(".runtime/vizier.db"))
+                .unwrap()
+                .execute_batch("UPDATE agent_secret SET value = 'broken'")
+                .unwrap();
+            connections.reconcile().await;
+            assert_eq!(running(&connections).await, ["conn-a"]);
+            assert_eq!(tokens(&connections).await, [r#"{"token":"one"}"#]);
         }
 
         #[tokio::test]

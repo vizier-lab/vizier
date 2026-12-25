@@ -11,8 +11,11 @@ use super::{ServiceError, Services};
 use crate::{
     access::{self, Caller},
     auth::Principal,
+    integrations::install,
     storage::{
         agent::AgentStorage,
+        global_secret::GlobalSecretStorage,
+        install_integration::InstallIntegrationStorage,
         secret::SecretStorage,
         session::SessionStorage,
         share::{
@@ -422,6 +425,16 @@ async fn create_with(
         if let Ok(Some(val)) = s.deps().storage.get_agent_secret(&req.agent_id, &rec.name).await {
             agent_secrets.push(val);
         }
+    }
+
+    // What its global servers send isn't the agent's to know, let alone to share.
+    let unread = |e| storage_error("Failed to read the global servers", e);
+    let mut shared: Vec<String> = vec![];
+    for server in s.deps().storage.connected_servers(&req.agent_id).await.map_err(unread)? {
+        shared.extend(install::secrets_of(s.deps(), &server));
+    }
+    for name in shared {
+        agent_secrets.extend(s.deps().storage.get_global_secret(&name).await.map_err(unread)?);
     }
 
     check_snapshot(snapshot_json, req.include_trail, &req.title, &agent_secrets, &agent.name)?;
@@ -1165,6 +1178,48 @@ mod service_tests {
         assert_eq!(w.s.deps().storage.count_active_by_creator(&w.owner.user_id).await.unwrap(), 0);
         v["snapshot"]["turns"][0]["parts"][0]["markdown"] = "the password is stored in a vault".into();
         assert!(create(&w.s, &w.owner, v.to_string().as_bytes()).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn global_secret_refs_of_a_connected_server_are_not_shared() {
+        use crate::{
+            schema::{EventAction, EventDraft, GlobalServer, Requester},
+        };
+        let w = world().await;
+        let st = &w.s.deps().storage;
+        // Neither looks like a credential, so only knowing them can tell.
+        for (name, value) in [("USED", "correct horse battery"), ("UNUSED", "staple lamp window")] {
+            st.set_global_secret(name, value, "root").await.unwrap();
+        }
+        let now = crate::time::now();
+        let server = GlobalServer {
+            id: "srv".into(),
+            name: "linear".into(),
+            description: String::new(),
+            enabled: true,
+            agents: vec![],
+            settings: serde_json::json!({
+                "transport": "http", "uri": "https://mcp.example.com/",
+                "headers": { "Authorization": "Bearer ${global:secret:USED}" }
+            }),
+            created_by: "root".into(),
+            created_at: now,
+            updated_at: now,
+        };
+        st.save_global_server(&server, &[]).await.unwrap();
+
+        let mut v: Value = serde_json::from_slice(&body("dp-a", "public", None)).unwrap();
+        let mut share = async |text: &str| {
+            v["snapshot"]["turns"][0]["parts"][0]["markdown"] = format!("it answered: {text}").into();
+            create(&w.s, &w.owner, v.to_string().as_bytes()).await
+        };
+        assert!(share("correct horse battery").await.is_ok(), "the agent isn't connected to it");
+        let connected = EventDraft::new(Requester::User("root".into()), EventAction::Connected);
+        st.set_connection("srv", "dp-a", true, &connected).await.unwrap();
+        let err = share("correct horse battery").await.unwrap_err();
+        assert_eq!((err.status(), err.code()), (422, Some("secret_detected")));
+        assert!(!err.message().contains("horse"));
+        assert!(share("staple lamp window").await.is_ok(), "no server it uses sends this one");
     }
 
     #[tokio::test]

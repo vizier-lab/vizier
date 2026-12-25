@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     agents::tools::{ToolCategory, ToolContext, VizierTool},
+    dependencies::VizierDependencies,
     error::VizierError,
     schema::{AgentId, Requester},
     secrets::service::{self, SecretError},
@@ -37,7 +38,8 @@ pub enum SecretSetResult {
         name: String,
     },
     Refused {
-        /// `invalid_name` or `invalid_value`.
+        /// `invalid_name`, `invalid_value` or `token_in_use`: a connection refers to this secret
+        /// for a bot token that another bot already has.
         reason: String,
         name: String,
         message: String,
@@ -72,7 +74,7 @@ pub struct SetSecretArgs {
 }
 
 pub struct SetSecret {
-    pub storage: Arc<VizierStorage>,
+    pub deps: VizierDependencies,
     pub agent_id: AgentId,
 }
 
@@ -91,7 +93,7 @@ impl VizierTool for SetSecret {
 
     fn description(&self) -> String {
         format!(
-            "Store a credential for this agent, or replace the value of an existing name. Returns {{status: \"created\"|\"replaced\", name}} or {{status: \"refused\", reason, message}}; a storage failure is an exception. The value you pass is the input that sets it, so avoid printing it afterwards; every later retrieval is redacted automatically. {SECRET_RULES}"
+            "Store a credential for this agent, or replace the value of an existing name. Returns {{status: \"created\"|\"replaced\", name}} or {{status: \"refused\", reason, message}}; a storage failure is an exception. The value you pass is the input that sets it, so avoid printing it afterwards; every later retrieval is redacted automatically. A connection of yours whose settings refer to it as ${{secret:NAME}} uses the new value from your next turn. {SECRET_RULES}"
         )
     }
 
@@ -101,7 +103,7 @@ impl VizierTool for SetSecret {
         ctx: &ToolContext,
     ) -> Result<Self::Output, VizierError> {
         let write = match service::set(
-            &self.storage,
+            &self.deps,
             &self.agent_id,
             &args.name,
             &args.value,
@@ -122,6 +124,13 @@ impl VizierTool for SetSecret {
                     reason: "invalid_value".into(),
                     name: args.name,
                     message,
+                });
+            }
+            Err(SecretError::TokenInUse(conflict)) => {
+                return Ok(SecretSetResult::Refused {
+                    reason: "token_in_use".into(),
+                    name: args.name,
+                    message: conflict.to_string(),
                 });
             }
             Err(other) => return Err(storage_failure(other)),
@@ -206,22 +215,18 @@ mod tests {
     use super::*;
     use crate::{
         schema::{VizierChannelId, VizierSession},
-        storage::{
-            secret::SecretStorage,
-            sqlite::{SqlStorage, init_secret_schema},
-        },
+        storage::secret::SecretStorage,
     };
 
     const TOKEN: &str = "agent-token-abc123";
 
-    fn storage() -> (Arc<VizierStorage>, tempfile::TempDir) {
+    async fn deps() -> (VizierDependencies, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
-        let conn = rusqlite::Connection::open_in_memory().unwrap();
-        init_secret_schema(&conn).unwrap();
-        let storage = SqlStorage::new(
-            crate::storage::sql::SqlStore::sqlite(conn),
-        );
-        (Arc::new(VizierStorage::new(storage)), dir)
+        let config = crate::config::VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        };
+        (VizierDependencies::new(config).await.unwrap(), dir)
     }
 
     fn ctx() -> ToolContext {
@@ -249,14 +254,14 @@ mod tests {
     }
 
     async fn set(
-        storage: &Arc<VizierStorage>,
+        deps: &VizierDependencies,
         agent: &str,
         name: &str,
         value: &str,
         ctx: &ToolContext,
     ) -> SecretSetResult {
         SetSecret {
-            storage: storage.clone(),
+            deps: deps.clone(),
             agent_id: agent.into(),
         }
         .call(
@@ -271,13 +276,13 @@ mod tests {
     }
 
     async fn get(
-        storage: &Arc<VizierStorage>,
+        deps: &VizierDependencies,
         agent: &str,
         name: &str,
         ctx: &ToolContext,
     ) -> SecretGetResult {
         GetSecret {
-            storage: storage.clone(),
+            storage: deps.storage.clone(),
             agent_id: agent.into(),
         }
         .call(GetSecretArgs { name: name.into() }, ctx)
@@ -287,15 +292,15 @@ mod tests {
 
     #[tokio::test]
     async fn a_set_then_a_get_returns_the_value() {
-        let (storage, _dir) = storage();
+        let (deps, _dir) = deps().await;
         let ctx = ctx();
-        match set(&storage, "dp-a", "TOKEN", TOKEN, &ctx).await {
+        match set(&deps, "dp-a", "TOKEN", TOKEN, &ctx).await {
             SecretSetResult::Created { name } => assert_eq!(name, "TOKEN"),
             other => panic!("expected created, got {other:?}"),
         }
         assert!(ctx.secret_redactor.is_armed());
 
-        match get(&storage, "dp-a", "TOKEN", &ctx).await {
+        match get(&deps, "dp-a", "TOKEN", &ctx).await {
             SecretGetResult::Found { name, value } => {
                 assert_eq!(name, "TOKEN");
                 assert_eq!(value, TOKEN);
@@ -306,14 +311,14 @@ mod tests {
 
     #[tokio::test]
     async fn a_second_set_replaces() {
-        let (storage, _dir) = storage();
+        let (deps, _dir) = deps().await;
         let ctx = ctx();
-        set(&storage, "dp-a", "TOKEN", "first-value-1", &ctx).await;
-        match set(&storage, "dp-a", "TOKEN", "second-value-2", &ctx).await {
+        set(&deps, "dp-a", "TOKEN", "first-value-1", &ctx).await;
+        match set(&deps, "dp-a", "TOKEN", "second-value-2", &ctx).await {
             SecretSetResult::Replaced { name } => assert_eq!(name, "TOKEN"),
             other => panic!("expected replaced, got {other:?}"),
         }
-        match get(&storage, "dp-a", "TOKEN", &ctx).await {
+        match get(&deps, "dp-a", "TOKEN", &ctx).await {
             SecretGetResult::Found { value, .. } => assert_eq!(value, "second-value-2"),
             other => panic!("expected found, got {other:?}"),
         }
@@ -321,9 +326,9 @@ mod tests {
 
     #[tokio::test]
     async fn invalid_input_is_refused_and_writes_nothing() {
-        let (storage, _dir) = storage();
+        let (deps, _dir) = deps().await;
         let ctx = ctx();
-        match set(&storage, "dp-a", "a/b", TOKEN, &ctx).await {
+        match set(&deps, "dp-a", "a/b", TOKEN, &ctx).await {
             SecretSetResult::Refused {
                 reason,
                 name,
@@ -338,7 +343,7 @@ mod tests {
         // A refused set teaches the redactor nothing: it never held the value.
         assert!(!ctx.secret_redactor.is_armed());
 
-        match set(&storage, "dp-a", "TOKEN", "short", &ctx).await {
+        match set(&deps, "dp-a", "TOKEN", "short", &ctx).await {
             SecretSetResult::Refused {
                 reason, message, ..
             } => {
@@ -347,9 +352,9 @@ mod tests {
             }
             other => panic!("expected refused, got {other:?}"),
         }
-        assert!(storage.list_agent_secrets("dp-a").await.unwrap().is_empty());
+        assert!(deps.storage.list_agent_secrets("dp-a").await.unwrap().is_empty());
 
-        match get(&storage, "dp-a", "a/b", &ctx).await {
+        match get(&deps, "dp-a", "a/b", &ctx).await {
             SecretGetResult::Refused { reason, .. } => assert_eq!(reason, "invalid_name"),
             other => panic!("expected refused, got {other:?}"),
         }
@@ -357,15 +362,15 @@ mod tests {
 
     #[tokio::test]
     async fn a_missing_name_is_not_found_and_creates_nothing() {
-        let (storage, _dir) = storage();
+        let (deps, _dir) = deps().await;
         let ctx = ctx();
-        match get(&storage, "dp-a", "NO_SUCH_TOKEN", &ctx).await {
+        match get(&deps, "dp-a", "NO_SUCH_TOKEN", &ctx).await {
             SecretGetResult::NotFound { name } => assert_eq!(name, "NO_SUCH_TOKEN"),
             other => panic!("expected not_found, got {other:?}"),
         }
-        assert!(storage.list_agent_secrets("dp-a").await.unwrap().is_empty());
+        assert!(deps.storage.list_agent_secrets("dp-a").await.unwrap().is_empty());
         assert!(
-            storage
+            deps.storage
                 .list_agent_secret_events("dp-a", 20)
                 .await
                 .unwrap()
@@ -377,11 +382,11 @@ mod tests {
 
     #[tokio::test]
     async fn whitespace_and_line_breaks_round_trip_exactly() {
-        let (storage, _dir) = storage();
+        let (deps, _dir) = deps().await;
         let ctx = ctx();
         let value = "  line one\nline two\r\n  trailing  ";
-        set(&storage, "dp-a", "MULTI", value, &ctx).await;
-        match get(&storage, "dp-a", "MULTI", &ctx).await {
+        set(&deps, "dp-a", "MULTI", value, &ctx).await;
+        match get(&deps, "dp-a", "MULTI", &ctx).await {
             SecretGetResult::Found { value: found, .. } => assert_eq!(found, value),
             other => panic!("expected found, got {other:?}"),
         }
@@ -390,18 +395,18 @@ mod tests {
     /// Two agents, one name: each reads its own, and the other name does not exist.
     #[tokio::test]
     async fn agents_cannot_reach_each_others_secrets() {
-        let (storage, _dir) = storage();
+        let (deps, _dir) = deps().await;
         let ctx_a = ctx();
         let ctx_b = ctx();
-        set(&storage, "dp-a", "TOKEN", "agent-a-token-1", &ctx_a).await;
-        set(&storage, "dp-b", "TOKEN", "agent-b-token-2", &ctx_b).await;
-        set(&storage, "dp-b", "B_ONLY", "agent-b-secret-3", &ctx_b).await;
+        set(&deps, "dp-a", "TOKEN", "agent-a-token-1", &ctx_a).await;
+        set(&deps, "dp-b", "TOKEN", "agent-b-token-2", &ctx_b).await;
+        set(&deps, "dp-b", "B_ONLY", "agent-b-secret-3", &ctx_b).await;
 
-        match get(&storage, "dp-a", "TOKEN", &ctx_a).await {
+        match get(&deps, "dp-a", "TOKEN", &ctx_a).await {
             SecretGetResult::Found { value, .. } => assert_eq!(value, "agent-a-token-1"),
             other => panic!("expected A's value, got {other:?}"),
         }
-        match get(&storage, "dp-a", "B_ONLY", &ctx_a).await {
+        match get(&deps, "dp-a", "B_ONLY", &ctx_a).await {
             SecretGetResult::NotFound { name } => assert_eq!(name, "B_ONLY"),
             other => panic!("expected not_found with no hint, got {other:?}"),
         }
@@ -410,9 +415,9 @@ mod tests {
     /// The value the tool returns is real, but the turn's report is scrubbed.
     #[tokio::test]
     async fn a_get_arms_the_report_redactor() {
-        let (storage, _dir) = storage();
+        let (deps, _dir) = deps().await;
         let setup = ctx();
-        set(&storage, "dp-a", "TOKEN", TOKEN, &setup).await;
+        set(&deps, "dp-a", "TOKEN", TOKEN, &setup).await;
         let mut report = crate::sandbox::ExecutionReport {
             ok: true,
             result: serde_json::json!({ "value": TOKEN }),
@@ -424,7 +429,7 @@ mod tests {
         // A fresh context, like a separate turn, is unarmed until it retrieves.
         let later = ctx();
         assert!(!later.secret_redactor.is_armed());
-        get(&storage, "dp-a", "TOKEN", &later).await;
+        get(&deps, "dp-a", "TOKEN", &later).await;
         later.secret_redactor.report(&mut report);
         let text = serde_json::to_string(&report).unwrap();
         assert!(!text.contains(TOKEN), "{text}");

@@ -1,6 +1,9 @@
-import { Button, Dialog, FilterTabs, KeyValueEditor, SettingsFold, TextField, Textarea, type KeyValuePair } from '@vizier/design'
+import { Button, Dialog, FilterTabs, KeyValueEditor, SettingsFold, TextField, Textarea, type KeyValuePair, type KeyValueRow } from '@vizier/design'
 import { useState, type ReactNode } from 'react'
 import { mcpCategory } from '../../lib/integrations'
+import { holdsRef } from '../../lib/secretRefs'
+import { SecretPick, secretNote } from '../secrets/SecretInput'
+import { lockReason, useSecretSource } from '../secrets/SecretsProvider'
 import { RemoveLink } from './InlineForm'
 
 const pairs = (map: unknown): KeyValuePair[] => Object.entries((map as Record<string, string> | undefined) ?? {}).map(([key, value]) => ({ key, value }))
@@ -26,9 +29,20 @@ export function ServerFields({ value, onChange, fixed, children }: { value: Serv
     const set = (patch: Partial<ServerEntered>) => onChange({ ...value, ...patch })
     const remote = value.transport === 'http'
     const secrets = remote ? value.headers : value.env
+    const source = useSecretSource()
+    // Taking the secret out unlocks the rest, in this same form.
+    const locked = lockReason(source, 'this server', secrets.map((p) => p.value))
+    const rows = {
+        secret: true,
+        isPlain: holdsRef,
+        note: (pair: KeyValuePair) => secretNote(pair.value, source?.whose),
+        action: source?.canUse ? ({ pair, input, setValue }: KeyValueRow) => <SecretPick value={pair.value} onChange={setValue} input={input} /> : undefined,
+        readOnly: !!locked,
+        canRemove: (pair: KeyValuePair) => holdsRef(pair.value),
+    }
     return (
         <>
-            {!fixed && (
+            {!fixed && !locked && (
                 <FilterTabs
                     aria-label="Server type"
                     className="self-start"
@@ -42,23 +56,23 @@ export function ServerFields({ value, onChange, fixed, children }: { value: Serv
             )}
             {children}
             {remote ? (
-                <TextField label="URL" mono value={value.uri} placeholder="https://example.com/mcp" onChange={(e) => set({ uri: e.target.value })} />
+                <TextField label="URL" mono locked={!!locked} helper={locked} value={value.uri} placeholder="https://example.com/mcp" onChange={(e) => set({ uri: e.target.value })} />
             ) : (
                 <>
-                    <TextField label="Command" mono value={value.command} placeholder="npx" onChange={(e) => set({ command: e.target.value })} />
-                    <Textarea label="Arguments" mono rows={3} value={value.args} helper="One argument per line." onChange={(e) => set({ args: e.target.value })} />
+                    <TextField label="Command" mono locked={!!locked} helper={locked} value={value.command} placeholder="npx" onChange={(e) => set({ command: e.target.value })} />
+                    <Textarea label="Arguments" mono rows={3} readOnly={!!locked} value={value.args} helper="One argument per line." onChange={(e) => set({ args: e.target.value })} />
                 </>
             )}
-            <SettingsFold label={remote ? 'Headers' : 'Environment'} summary={secrets.length === 0 ? 'None' : String(secrets.length)}>
+            <SettingsFold label={remote ? 'Headers' : 'Environment'} defaultOpen={secrets.some((p) => holdsRef(p.value))} summary={secrets.length === 0 ? 'None' : String(secrets.length)}>
                 {remote ? (
                     <div className="flex flex-col gap-10">
-                        <KeyValueEditor label="Headers" secret value={value.headers} onChange={(headers) => set({ headers })} addLabel="Add header" />
+                        <KeyValueEditor {...rows} label="Headers" value={value.headers} onChange={(headers) => set({ headers })} addLabel="Add header" />
                         <p className="type-small text-faint">
                             Sent with every request, for a server that wants a key: <code className="type-mono-xs">Authorization</code> = <code className="type-mono-xs">Bearer &lt;token&gt;</code>, or its own header such as <code className="type-mono-xs">X-API-Key</code>.
                         </p>
                     </div>
                 ) : (
-                    <KeyValueEditor label="Environment" secret value={value.env} onChange={(env) => set({ env })} addLabel="Add variable" />
+                    <KeyValueEditor {...rows} label="Environment" value={value.env} onChange={(env) => set({ env })} addLabel="Add variable" />
                 )}
             </SettingsFold>
         </>

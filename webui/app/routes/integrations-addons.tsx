@@ -16,6 +16,7 @@ import { WEB_BROWSER_ADDON } from '../lib/clientTools/browser'
 import { cardState, stateDetail } from '../lib/integrations'
 import { useIntegrationList } from '../lib/useIntegrationList'
 import { AddonDialog, AddonForm } from '../screens/integrations/AddonForm'
+import { AgentSecretsProvider } from '../screens/secrets/SecretsProvider'
 import { AddonWarning } from '../screens/integrations/AddonWarning'
 import { RemoveLink } from '../screens/integrations/InlineForm'
 import { IntegrationChanges } from '../screens/integrations/IntegrationChanges'
@@ -150,108 +151,110 @@ export default function IntegrationsAddons() {
     )
     const loaded = !!data && !!kinds
     return (
-        <ConnectionsFrame
-            tab="addons"
-            actions={
-                loaded && (
-                    <>
-                        {items.length > 0 && addButton}
-                        <MoreMenu label="More for Addons">
-                            <MenuItem label="Recent changes" onClick={() => setChanges(true)} />
-                        </MoreMenu>
-                    </>
-                )
-            }
-        >
-            {error && !data ? (
-                <PageEmpty kind="error" title="Couldn’t load addons" message={error.message} />
-            ) : !loaded ? (
-                <Skeleton lines={4} />
-            ) : (
-                <>
-                    {items.length === 0 ? (
-                        <PageEmpty icon="addons" title="No addons yet" message={`Addons give ${agentName} more to work with: the web, documents, commands.`} action={addButton} />
-                    ) : (
-                        <EntryList aria-label="Addons" className="mt-0">
-                            {items.map(row)}
-                        </EntryList>
-                    )}
-                    <div className="mt-24 flex flex-col gap-12">
-                        <SelfManagementFold agentId={agentId} />
-                        <TextLink arrow="forward" className="self-start" onClick={go(`/${agentId}/mcp`).onSelect}>
-                            Need something else? Connect an MCP server
-                        </TextLink>
-                    </div>
-                </>
-            )}
-
-            <IntegrationChanges agentId={agentId} open={changes} onClose={() => setChanges(false)} />
-
-            <AddonCatalogue
-                open={choosing}
-                onClose={() => setChoosing(false)}
-                addons={available.map((k) => ({ kind: k.id, name: k.name, description: k.description, state: k.fields.length > 0 || k.warning ? 'setup' : 'add' }))}
-                onPick={(id) => {
-                    const k = kindOf(id)
-                    if (!k) return
-                    setChoosing(false)
-                    if (k.warning) setWarning(k)
-                    else add(k)
-                }}
-            />
-
-            <AddonWarning
-                kind={warning}
-                agentName={agentName}
-                onAdd={(kind) => {
-                    setWarning(null)
-                    add(kind)
-                }}
-                onClose={() => setWarning(null)}
-            />
-
-            <AddonDialog
-                kind={installing}
-                onClose={() => setInstalling(null)}
-                onSave={async (kind, settings) => {
-                    await createIntegration(agentId, { kind: kind.id, name: kind.name, settings })
-                    setInstalling(null)
-                    await reload()
-                }}
-            />
-
-            <ConfirmDialog
-                open={removing !== null}
-                title={`Remove ${kindOf(removing?.kind ?? '')?.name ?? 'addon'}?`}
-                message={
-                    isDesktop && removing?.kind === WEB_BROWSER_ADDON
-                        ? 'The agent loses its tools from the next turn, and its browser is signed out of every site.'
-                        : 'The agent loses its tools from the next turn. Its settings are forgotten.'
-                }
-                confirmLabel="Remove addon"
-                onConfirm={() => {
-                    const target = removing
-                    setRemoving(null)
-                    if (!target) return
-                    void change(
-                        removeIntegration(agentId, target.id).then(() => (target.kind === WEB_BROWSER_ADDON ? forgetSignins() : undefined)),
-                        'Couldn’t remove the addon'
+        <AgentSecretsProvider agentId={agentId}>
+            <ConnectionsFrame
+                tab="addons"
+                actions={
+                    loaded && (
+                        <>
+                            {items.length > 0 && addButton}
+                            <MoreMenu label="More for Addons">
+                                <MenuItem label="Recent changes" onClick={() => setChanges(true)} />
+                            </MoreMenu>
+                        </>
                     )
-                }}
-                onCancel={() => setRemoving(null)}
-            />
+                }
+            >
+                {error && !data ? (
+                    <PageEmpty kind="error" title="Couldn’t load addons" message={error.message} />
+                ) : !loaded ? (
+                    <Skeleton lines={4} />
+                ) : (
+                    <>
+                        {items.length === 0 ? (
+                            <PageEmpty icon="addons" title="No addons yet" message={`Addons give ${agentName} more to work with: the web, documents, commands.`} action={addButton} />
+                        ) : (
+                            <EntryList aria-label="Addons" className="mt-0">
+                                {items.map(row)}
+                            </EntryList>
+                        )}
+                        <div className="mt-24 flex flex-col gap-12">
+                            <SelfManagementFold agentId={agentId} />
+                            <TextLink arrow="forward" className="self-start" onClick={go(`/${agentId}/mcp`).onSelect}>
+                                Need something else? Connect an MCP server
+                            </TextLink>
+                        </div>
+                    </>
+                )}
 
-            <ConfirmDialog
-                open={forgetting}
-                title="Forget sign-ins?"
-                message="This closes the agent’s open browsers and signs it out of every site. It cannot be undone."
-                confirmLabel="Forget sign-ins"
-                onConfirm={() => {
-                    setForgetting(false)
-                    void forgetSignins()
-                }}
-                onCancel={() => setForgetting(false)}
-            />
-        </ConnectionsFrame>
+                <IntegrationChanges agentId={agentId} open={changes} onClose={() => setChanges(false)} />
+
+                <AddonCatalogue
+                    open={choosing}
+                    onClose={() => setChoosing(false)}
+                    addons={available.map((k) => ({ kind: k.id, name: k.name, description: k.description, state: k.fields.length > 0 || k.warning ? 'setup' : 'add' }))}
+                    onPick={(id) => {
+                        const k = kindOf(id)
+                        if (!k) return
+                        setChoosing(false)
+                        if (k.warning) setWarning(k)
+                        else add(k)
+                    }}
+                />
+
+                <AddonWarning
+                    kind={warning}
+                    agentName={agentName}
+                    onAdd={(kind) => {
+                        setWarning(null)
+                        add(kind)
+                    }}
+                    onClose={() => setWarning(null)}
+                />
+
+                <AddonDialog
+                    kind={installing}
+                    onClose={() => setInstalling(null)}
+                    onSave={async (kind, settings) => {
+                        await createIntegration(agentId, { kind: kind.id, name: kind.name, settings })
+                        setInstalling(null)
+                        await reload()
+                    }}
+                />
+
+                <ConfirmDialog
+                    open={removing !== null}
+                    title={`Remove ${kindOf(removing?.kind ?? '')?.name ?? 'addon'}?`}
+                    message={
+                        isDesktop && removing?.kind === WEB_BROWSER_ADDON
+                            ? 'The agent loses its tools from the next turn, and its browser is signed out of every site.'
+                            : 'The agent loses its tools from the next turn. Its settings are forgotten.'
+                    }
+                    confirmLabel="Remove addon"
+                    onConfirm={() => {
+                        const target = removing
+                        setRemoving(null)
+                        if (!target) return
+                        void change(
+                            removeIntegration(agentId, target.id).then(() => (target.kind === WEB_BROWSER_ADDON ? forgetSignins() : undefined)),
+                            'Couldn’t remove the addon'
+                        )
+                    }}
+                    onCancel={() => setRemoving(null)}
+                />
+
+                <ConfirmDialog
+                    open={forgetting}
+                    title="Forget sign-ins?"
+                    message="This closes the agent’s open browsers and signs it out of every site. It cannot be undone."
+                    confirmLabel="Forget sign-ins"
+                    onConfirm={() => {
+                        setForgetting(false)
+                        void forgetSignins()
+                    }}
+                    onCancel={() => setForgetting(false)}
+                />
+            </ConnectionsFrame>
+        </AgentSecretsProvider>
     )
 }

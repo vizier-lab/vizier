@@ -217,6 +217,8 @@ pub async fn inspect(s: &Services, who: &Principal, path: &std::path::Path) -> R
 /// Checks every choice against the file, the role and this install, and settles what comes.
 fn decide(
     deps: &crate::dependencies::VizierDependencies,
+    who: &Principal,
+    config: &crate::schema::AgentConfig,
     file: &crate::agent_file::archive::AgentFile,
     choices: &ImportChoices,
     limits: &Limits,
@@ -238,8 +240,10 @@ fn decide(
         vf.triggers.iter().flatten().filter(|t| limits.trigger_blocked(deps, &t.kind).is_none()).map(|t| t.slug.as_str()).collect();
     // A requirement used only by what can't come along isn't asked for, as inspect shows it.
     let used = |used_by: &[String]| used_by.is_empty() || used_by.iter().any(|u| kept_functions.contains(u) || allowed_triggers.contains(u.as_str()));
+    let caller = crate::access::Caller::from(who);
 
     for requirement in &vf.requires.integrations {
+        let requirement = &limits.with_usable_references(deps, requirement);
         let field = format!("requirements.{}", requirement.name);
         let choice = choices.integrations.get(&requirement.name);
         if matches!(choice, Some(IntegrationChoice::Removed)) || !used(&requirement.used_by) {
@@ -275,9 +279,21 @@ fn decide(
         {
             return Err(refused("invalid", field, format!("{}: {reason}", requirement.name)));
         }
+        if let Some(kind) = deps.integration_kinds.get(&requirement.kind)
+            && let Err(reason) = crate::integrations::references::check(
+                &crate::integrations::service::Actor::Person(caller),
+                crate::integrations::references::Target::Agent(config),
+                kind.as_ref(),
+                None,
+                &settings,
+            )
+        {
+            return Err(refused("invalid", field, format!("{}: {reason}", requirement.name)));
+        }
         decided.integrations.push((requirement.clone(), settings));
     }
 
+    let kept_integrations: HashSet<String> = decided.integrations.iter().map(|(r, _)| r.name.clone()).collect();
     for requirement in &vf.requires.secrets {
         let field = format!("requirements.{}", requirement.name);
         match choices.secrets.get(&requirement.name) {
@@ -290,7 +306,7 @@ fn decide(
             }
             _ => {
                 // Asked for only when something that comes along reads it.
-                let read = used(&requirement.used_by);
+                let read = used(&requirement.used_by) || requirement.used_by.iter().any(|u| kept_integrations.contains(u));
                 if requirement.needed && read && limits.secrets() {
                     return Err(refused("requirement_unmet", field, format!("{} needs a value", requirement.name)));
                 }
@@ -341,7 +357,7 @@ pub async fn import(
         return Err(refused("requirement_unmet", "agent.provider".into(), format!("{} isn't connected here", config.provider)));
     }
     let limits = Limits::of(deps, who, &config).await.map_err(internal)?;
-    let decided = decide(deps, &file, &choices, &limits)?;
+    let decided = decide(deps, who, &config, &file, &choices, &limits)?;
     let Some(_reservation) = Reservation::take(deps, &agent_id) else {
         return Err(super::agents::id_being_imported(&agent_id));
     };
@@ -664,9 +680,13 @@ fn command_missing(deps: &crate::dependencies::VizierDependencies, plan: &Import
             missing.extend(needs.into_iter().map(|path| format!("{name}.{path}")));
         }
     }
+    // One only a dropped connection uses isn't asked for.
+    let dropped = |name: &String| matches!(choices.integrations.get(name), Some(IntegrationChoice::Removed));
     for r in &plan.secrets {
         let name = &r.requirement.name;
-        if r.requirement.needed && !choices.secrets.contains_key(name) {
+        let used_by = &r.requirement.used_by;
+        let unread = !used_by.is_empty() && used_by.iter().all(dropped);
+        if r.requirement.needed && !unread && !choices.secrets.contains_key(name) {
             missing.push(name.clone());
         }
     }

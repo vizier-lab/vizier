@@ -24,6 +24,7 @@ pub mod search;
 pub mod embedding;
 pub mod files;
 pub mod hooks;
+pub mod global_secrets;
 pub mod install_integrations;
 pub mod cleanup;
 pub mod integrations;
@@ -314,6 +315,7 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
         )
         .nest("/integrations", integrations::integrations(state.clone()))
         .nest("/install-integrations", install_integrations::install_integrations(state.clone()))
+        .merge(global_secrets::global_secrets(state.clone()))
         .nest("/cleanup", cleanup::cleanup(state.clone()))
         .nest(
             "/notifications",

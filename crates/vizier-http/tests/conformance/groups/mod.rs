@@ -14,6 +14,7 @@ mod connections;
 mod core;
 mod custom_tools;
 mod detached;
+mod global_secrets;
 mod install_integrations;
 mod ui_pages;
 mod link_targets;
@@ -48,6 +49,7 @@ pub fn all() -> Vec<Vector> {
     all.extend(core::vectors());
     all.extend(custom_tools::vectors());
     all.extend(detached::vectors());
+    all.extend(global_secrets::vectors());
     all.extend(install_integrations::vectors());
     all.extend(ui_pages::vectors());
     all.extend(link_targets::vectors());

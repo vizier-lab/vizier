@@ -30,4 +30,9 @@ describe('the settings an MCP server form sends', () => {
             env: { TOKEN: '••••4567' },
         })
     })
+
+    it('sends a reference to a secret as it is written', () => {
+        const headers = [{ key: 'Authorization', value: 'Bearer ${secret:LINEAR_TOKEN}' }]
+        expect(serverSettings('http', { ...form, uri: 'https://example.com/mcp', headers }).headers).toEqual({ Authorization: 'Bearer ${secret:LINEAR_TOKEN}' })
+    })
 })

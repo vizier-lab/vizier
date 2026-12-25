@@ -26,6 +26,7 @@ mod global_config;
 mod history;
 #[cfg(test)]
 mod history_search_tests;
+mod global_secret;
 mod install_integration;
 mod integration;
 mod learning;
@@ -1492,6 +1493,15 @@ pub fn init_integration_schema(conn: &Connection) -> Result<()> {
             PRIMARY KEY (server_id, agent_id)
         );
         CREATE INDEX IF NOT EXISTS idx_global_mcp_connection_agent ON global_mcp_connection(agent_id);
+
+        -- The secrets global MCP servers refer to. Changes are recorded below.
+        CREATE TABLE IF NOT EXISTS global_secret (
+            name       TEXT PRIMARY KEY,
+            value      TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            updated_by TEXT NOT NULL
+        );
 
         -- The newest seq is the revision agents compare their tools with.
         CREATE TABLE IF NOT EXISTS install_integration_event (

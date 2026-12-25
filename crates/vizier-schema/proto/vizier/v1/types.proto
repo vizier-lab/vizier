@@ -1072,6 +1072,7 @@ message InstallSubject {
     INSTALL_SUBJECT_UNSPECIFIED = 0;
     kind = 1;
     server = 2;
+    secret = 3;
   }
 }
 
@@ -1781,6 +1782,17 @@ message SecretItem {
   Requester updated_by = 5;
   // The username or the agent's name; the id when it cannot be resolved.
   string updated_by_name = 6;
+  // The connections that refer to it, on or off: what stops working without it.
+  repeated SecretUse used_by = 7;
+}
+
+// A connection that refers to a secret.
+message SecretUse {
+  // How many agents are connected to it, for a global server.
+  optional uint64 agents = 1;
+  string id = 2;
+  string kind = 3;
+  string name = 4;
 }
 
 message SessionHistory {

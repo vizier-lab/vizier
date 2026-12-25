@@ -10,12 +10,12 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     ServiceError, Services,
-    integrations::{agents_by_id, requester_name, usernames},
+    integrations::{agents_by_id, conflict, requester_name, usernames},
 };
 use crate::{
     access::Caller,
     auth::Principal,
-    schema::{AgentConfig, AgentId, AgentSecretEvent, Requester, SecretAction},
+    schema::{AgentConfig, AgentId, AgentSecretEvent, Integration, Requester, SecretAction},
     secrets::{
         access,
         service::{self as secret_service, SecretError},
@@ -39,6 +39,20 @@ pub struct SecretItem {
     pub updated_by: Requester,
     /// The username or the agent's name; the id when it cannot be resolved.
     pub updated_by_name: String,
+    /// The connections that refer to it, on or off: what stops working without it.
+    pub used_by: Vec<SecretUse>,
+}
+
+/// A connection that refers to a secret.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct SecretUse {
+    pub id: String,
+    pub kind: String,
+    pub name: String,
+    /// How many agents are connected to it, for a global server.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agents: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -96,13 +110,15 @@ async fn manageable_agent(
     }
 }
 
-fn item(
+pub(super) fn item(
     record: SecretRecord,
     agents: &HashMap<AgentId, AgentConfig>,
     users: &HashMap<String, String>,
+    uses: &mut HashMap<String, Vec<SecretUse>>,
 ) -> SecretItem {
     SecretItem {
         updated_by_name: requester_name(&record.updated_by, agents, users),
+        used_by: uses.remove(&record.name).unwrap_or_default(),
         name: record.name,
         masked: record.masked,
         created_at: record.created_at,
@@ -138,8 +154,16 @@ fn refusal(err: SecretError) -> ServiceError {
             }
         }
         SecretError::NotFound => ServiceError::NotFound("secret not found".into()),
+        SecretError::TokenInUse(e) => conflict(&e),
         SecretError::Storage(e) => ServiceError::Internal(e.to_string()),
     }
+}
+
+/// The agent's connections by the secret they refer to.
+async fn uses(s: &Services, agent_id: &str) -> Result<HashMap<String, Vec<SecretUse>>, ServiceError> {
+    let used = secret_service::used_by(s.deps(), agent_id).await.map_err(|e| ServiceError::Internal(e.to_string()))?;
+    let shown = |i: Integration| SecretUse { id: i.id, kind: i.kind, name: i.name, agents: None };
+    Ok(used.into_iter().map(|(name, using)| (name, using.into_iter().map(shown).collect())).collect())
 }
 
 /// The secrets' names, masks and last change, sorted by name. Paging is the adapter's.
@@ -152,11 +176,12 @@ pub async fn list(
     let records = secret_service::list(&s.deps().storage, agent_id)
         .await
         .map_err(refusal)?;
+    let mut uses = uses(s, agent_id).await?;
     let agents = agents_by_id(s).await;
     let users = usernames(s).await;
     Ok(records
         .into_iter()
-        .map(|record| item(record, &agents, &users))
+        .map(|record| item(record, &agents, &users, &mut uses))
         .collect())
 }
 
@@ -187,8 +212,8 @@ pub fn write_status(outcome: SecretOutcome) -> &'static str {
     }
 }
 
-/// Nothing here restarts, refreshes or signals an agent: a write is a row and an event, and the
-/// next retrieval reads it.
+/// Nothing here restarts an agent or stops its turn. The next retrieval reads the new value, and
+/// connections that refer to the secret use it from the next turn.
 pub async fn set(
     s: &Services,
     who: &Principal,
@@ -198,14 +223,14 @@ pub async fn set(
 ) -> Result<SecretWriteResponse, ServiceError> {
     manageable_agent(s, who, agent_id).await?;
     let actor = Requester::User(who.user_id.clone());
-    let write = secret_service::set(&s.deps().storage, agent_id, name, value, &actor)
+    let write = secret_service::set(s.deps(), agent_id, name, value, &actor)
         .await
         .map_err(refusal)?;
     let agents = agents_by_id(s).await;
     let users = usernames(s).await;
     Ok(SecretWriteResponse {
         status: write_status(write.outcome).to_string(),
-        secret: item(write.record, &agents, &users),
+        secret: item(write.record, &agents, &users, &mut uses(s, agent_id).await?),
     })
 }
 
@@ -217,7 +242,7 @@ pub async fn delete(
 ) -> Result<SecretDeleted, ServiceError> {
     manageable_agent(s, who, agent_id).await?;
     let actor = Requester::User(who.user_id.clone());
-    secret_service::delete(&s.deps().storage, agent_id, name, &actor)
+    secret_service::delete(s.deps(), agent_id, name, &actor)
         .await
         .map_err(refusal)?;
     Ok(SecretDeleted {
@@ -269,34 +294,27 @@ mod tests {
     use super::*;
     use crate::storage::secret::SecretStorage;
 
-    fn storage() -> (
-        std::sync::Arc<crate::storage::VizierStorage>,
-        tempfile::TempDir,
-    ) {
+    async fn deps() -> (crate::dependencies::VizierDependencies, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
-        let conn = rusqlite::Connection::open_in_memory().unwrap();
-        crate::storage::sqlite::init_secret_schema(&conn).unwrap();
-        let storage = crate::storage::sqlite::SqlStorage::new(
-            crate::storage::sql::SqlStore::sqlite(conn),
-        );
-        (
-            std::sync::Arc::new(crate::storage::VizierStorage::new(storage)),
-            dir,
-        )
+        let config = crate::config::VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        };
+        (crate::dependencies::VizierDependencies::new(config).await.unwrap(), dir)
     }
 
     /// `created` for a new name, `replaced` for an existing one, and the record keeps
     /// `created_at` across the replace.
     #[tokio::test]
     async fn a_write_reports_created_then_replaced() {
-        let (storage, _dir) = storage();
+        let (deps, _dir) = deps().await;
         let actor = Requester::User("user-1".into());
-        let first = secret_service::set(&storage, "dp-a", "TOKEN", "agent-token-abc123", &actor)
+        let first = secret_service::set(&deps, "dp-a", "TOKEN", "agent-token-abc123", &actor)
             .await
             .unwrap();
         assert_eq!(first.outcome, SecretOutcome::Created);
         assert_eq!(write_status(first.outcome), "created");
-        let second = secret_service::set(&storage, "dp-a", "TOKEN", "rotated-token-xyz789", &actor)
+        let second = secret_service::set(&deps, "dp-a", "TOKEN", "rotated-token-xyz789", &actor)
             .await
             .unwrap();
         assert_eq!(second.outcome, SecretOutcome::Replaced);
@@ -307,13 +325,13 @@ mod tests {
 
     #[tokio::test]
     async fn a_missing_delete_is_not_found_and_records_no_event() {
-        let (storage, _dir) = storage();
+        let (deps, _dir) = deps().await;
         assert!(matches!(
-            secret_service::delete(&storage, "dp-a", "NO_SUCH", &Requester::User("u".into())).await,
+            secret_service::delete(&deps, "dp-a", "NO_SUCH", &Requester::User("u".into())).await,
             Err(SecretError::NotFound)
         ));
         assert!(
-            storage
+            deps.storage
                 .list_agent_secret_events("dp-a", 20)
                 .await
                 .unwrap()
@@ -323,29 +341,29 @@ mod tests {
 
     #[tokio::test]
     async fn the_event_limit_defaults_and_caps_through_the_service() {
-        let (storage, _dir) = storage();
+        let (deps, _dir) = deps().await;
         let actor = Requester::User("user-1".into());
         for name in ["A", "B", "C"] {
-            secret_service::set(&storage, "dp-a", name, "value-00000001", &actor)
+            secret_service::set(&deps, "dp-a", name, "value-00000001", &actor)
                 .await
                 .unwrap();
         }
         assert_eq!(
-            secret_service::events(&storage, "dp-a", 20)
+            secret_service::events(&deps.storage, "dp-a", 20)
                 .await
                 .unwrap()
                 .len(),
             3
         );
         assert_eq!(
-            secret_service::events(&storage, "dp-a", 1000)
+            secret_service::events(&deps.storage, "dp-a", 1000)
                 .await
                 .unwrap()
                 .len(),
             3
         );
         assert_eq!(
-            secret_service::events(&storage, "dp-a", 1)
+            secret_service::events(&deps.storage, "dp-a", 1)
                 .await
                 .unwrap()
                 .len(),

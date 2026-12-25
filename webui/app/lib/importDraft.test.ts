@@ -149,6 +149,15 @@ describe('what an import still needs', () => {
         expect(choices.secrets).toEqual({ HOOK: { action: 'removed' } })
     })
 
+    it('asks for the secret a connection names, unless the connection is left behind', () => {
+        const named: ImportPlan = { ...needy, secrets: [{ name: 'LINEAR_TOKEN', needed: true, used_by: ['linear'], state: 'needs_value' }] }
+        const start = startingDecisions(named)
+        expect(setUpOf(named, draftOf(named), start).secrets.map((r) => r.name)).toEqual(['LINEAR_TOKEN'])
+        const without = { ...start, integrations: ['Brave', 'docs'] }
+        expect(setUpOf(named, draftOf(named), without).secrets).toEqual([])
+        expect(choicesOf(named, draftOf(named), without).secrets).toEqual({ LINEAR_TOKEN: { action: 'removed' } })
+    })
+
     it('is satisfied by keys, by settings, by another model, and by a provider connected meanwhile', () => {
         const draft = draftOf(needy)
         const decisions = {

@@ -1,8 +1,11 @@
-import { Button, KeyValueList, TextField } from '@vizier/design'
+import { Button, KeyValueList } from '@vizier/design'
 import { useState, type ReactNode } from 'react'
 import type { IntegrationItem } from '../../api/endpoints/integrations'
 import { cardState } from '../../lib/integrations'
+import { findRefs, holdsRef } from '../../lib/secretRefs'
 import { draftOf, isComplete, settingsOf, type WhatsAppDraft } from '../../lib/whatsapp'
+import { SecretInput } from '../secrets/SecretInput'
+import { useSecretSource } from '../secrets/SecretsProvider'
 import { InlineForm, RemoveLink } from './InlineForm'
 import { TurnedOffNote } from './TurnedOff'
 import { WhatsAppDetails, WhatsAppFields } from './WhatsApp'
@@ -61,19 +64,27 @@ export function Connection({ item, onSave, onDelete }: { item: IntegrationItem; 
         setChanging(false)
     }
     const whatsapp = item.kind === 'whatsapp'
+    const source = useSecretSource()
+    const token = String(item.settings.token ?? '')
+    const missing = !!source?.names && findRefs(token).some((ref) => !source.names?.includes(ref.name))
     const editing = item.can_edit && !off && (changing || broken)
     const cancel = broken ? undefined : () => setChanging(false)
     return (
         <>
             {off && <TurnedOffNote page="channels" />}
-            {failure && <p className="type-ui text-failed-text">{failure}</p>}
+            {failure && (
+                <p className="type-ui text-failed-text">
+                    {failure}
+                    {missing && ' Add it to the agent’s secrets, or replace the token.'}
+                </p>
+            )}
             {!editing &&
                 (whatsapp ? (
                     <WhatsAppDetails item={item} />
                 ) : (
                     <KeyValueList
                         items={[
-                            { label: 'Token', value: <span className="type-mono-sm">{String(item.settings.token ?? '')}</span> },
+                            { label: 'Token', value: <span className="type-mono-sm">{token}</span> },
                             { label: 'Added by', value: item.creator_name ?? 'unknown' },
                             ...(item.legacy_linked ? [{ label: 'Also used by', value: item.legacy_linked.agents.map((a) => a.name).join(', ') || `${item.legacy_linked.others} other agents` }] : []),
                         ]}
@@ -87,6 +98,7 @@ export function Connection({ item, onSave, onDelete }: { item: IntegrationItem; 
                         label="New bot token"
                         helper="The old token stops working for this agent as soon as this is saved."
                         submit="Replace token"
+                        initial={holdsRef(token) && source?.canUse ? token : undefined}
                         onCancel={cancel}
                         onSave={(token) => done({ ...item.settings, token })}
                         end={remove}
@@ -110,11 +122,11 @@ export function Connection({ item, onSave, onDelete }: { item: IntegrationItem; 
 
 type FormProps = { submit: string; onCancel?: () => void; end?: ReactNode }
 
-function TokenForm({ label, helper, onSave, ...form }: FormProps & { label: string; helper?: string; onSave: (token: string) => Promise<void> }) {
-    const [token, setToken] = useState('')
+function TokenForm({ label, helper, initial = '', onSave, ...form }: FormProps & { label: string; helper?: string; initial?: string; onSave: (token: string) => Promise<void> }) {
+    const [token, setToken] = useState(initial)
     return (
         <InlineForm {...form} ready={token.trim() !== ''} onSave={() => onSave(token.trim())}>
-            {(problem) => <TextField label={label} mono type="password" autoComplete="off" value={token} invalid={!!problem} helper={problem ?? helper} onChange={(e) => setToken(e.target.value)} autoFocus />}
+            {(problem) => <SecretInput label={label} value={token} invalid={!!problem} helper={problem ?? helper} onChange={setToken} autoFocus />}
         </InlineForm>
     )
 }

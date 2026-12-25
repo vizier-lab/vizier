@@ -32,7 +32,7 @@ pub async fn plan(deps: &VizierDependencies, who: &Principal, file: &AgentFile) 
     let out = |what: &str, name: &str| left_out.iter().any(|l| l.what == what && l.name == name);
     // A requirement used only by what is left out isn't asked for.
     let unused = |used_by: &[String]| {
-        !used_by.is_empty() && used_by.iter().all(|u| out("function", u) || out("trigger", u))
+        !used_by.is_empty() && used_by.iter().all(|u| out("function", u) || out("trigger", u) || out("integration", u))
     };
 
     let integrations = vf
@@ -40,7 +40,10 @@ pub async fn plan(deps: &VizierDependencies, who: &Principal, file: &AgentFile) 
         .integrations
         .iter()
         .filter(|r| !out("integration", &r.name) && !unused(&r.used_by))
-        .map(|r| PlannedIntegration { requirement: r.clone(), state: integration_state(deps, r) })
+        .map(|r| {
+            let requirement = limits.with_usable_references(deps, r);
+            PlannedIntegration { state: integration_state(deps, &requirement), requirement }
+        })
         .collect();
     let secrets = vf
         .requires
@@ -233,6 +236,21 @@ impl Limits {
 
     pub fn secrets(&self) -> bool {
         self.secrets
+    }
+
+    /// The requirement as this person can bring it. Naming a secret in a connection takes the
+    /// right to manage the agent's secrets, so without it those settings are asked for instead.
+    pub fn with_usable_references(&self, deps: &VizierDependencies, requirement: &IntegrationRequirement) -> IntegrationRequirement {
+        let mut requirement = requirement.clone();
+        if !self.secrets
+            && let Some(kind) = deps.integration_kinds.get(&requirement.kind)
+        {
+            let paths: Vec<String> = super::export::secret_paths(&kind.listing()).into_iter().map(|(path, _)| path).collect();
+            let (settings, asked) = super::strip::strip_references(&paths, &requirement.settings);
+            requirement.settings = settings;
+            requirement.needs.extend(asked);
+        }
+        requirement
     }
 }
 

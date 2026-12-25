@@ -10,6 +10,7 @@ import { Connect, Connection, PLATFORMS, platformLabel, standing } from '../scre
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageEmpty } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
+import { AgentSecretsProvider } from '../screens/secrets/SecretsProvider'
 import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
 import { mayReadChannel } from './integrations-channels'
@@ -44,7 +45,9 @@ export default function IntegrationsChannel() {
             {!agent ? (
                 <Skeleton lines={3} />
             ) : tab === 'settings' ? (
-                <Settings key={kind} agentId={agentId} kind={kind} />
+                <AgentSecretsProvider agentId={agentId}>
+                    <Settings key={kind} agentId={agentId} kind={kind} />
+                </AgentSecretsProvider>
             ) : tab === 'conversations' ? (
                 <ChannelConversations key={`${agentId}/${kind}`} agentId={agentId} kind={kind as ConversationKind} />
             ) : (

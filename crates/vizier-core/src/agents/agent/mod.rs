@@ -60,6 +60,7 @@ use crate::{
         memory::MemoryStorage,
         install_integration::InstallIntegrationStorage,
         integration::IntegrationStorage,
+        secret::SecretStorage,
         session_file::SessionFileStorage,
         turn::TurnStorage,
         platform_link::PlatformLinkStorage,
@@ -248,7 +249,7 @@ impl VizierAgent {
         deps: &VizierDependencies,
         previous: Option<&IntegrationTools>,
     ) -> Result<IntegrationTools> {
-        let in_use = crate::integrations::effective::in_use(&deps.storage, agent_id).await?;
+        let in_use = crate::integrations::effective::in_use(&deps.storage, &deps.integration_kinds, agent_id).await?;
         let self_management = self_management_tools(agent_id, deps).await?;
         let mut layer = IntegrationTools::build(
             &deps.integration_kinds,
@@ -257,6 +258,7 @@ impl VizierAgent {
             previous,
         );
         layer.revision = in_use.revision;
+        layer.secrets_seen = in_use.secrets_seen;
         layer.self_management = self_management;
         Ok(layer)
     }
@@ -302,31 +304,51 @@ impl VizierAgent {
     /// composed is kept for the next one.
     pub(crate) async fn current_tools(&self) -> Arc<VizierTools> {
         let without = || Arc::new(compose(&self.base, Arc::new(IntegrationTools::default())));
-        let newest = match self.storage.install_revision().await {
-            Ok(newest) => newest,
-            Err(e) => {
-                tracing::warn!(
-                    agent_id = %self.agent_id,
-                    "cannot tell which integrations are on, so this runs without them: {e}"
-                );
-                return without();
-            }
+        let unanswered = |e: anyhow::Error| {
+            tracing::warn!(
+                agent_id = %self.agent_id,
+                "cannot tell which integrations are on, so this runs without them: {e}"
+            );
+            without()
         };
         let tools = self.tools.load_full();
-        if tools.integrations.revision >= newest {
-            return tools;
+        match self.outdated(&tools.integrations).await {
+            Ok(false) => return tools,
+            Ok(true) => {}
+            Err(e) => return unanswered(e),
         }
         let guard = self.refresh_lock.lock().await;
         // Another start of work may have done it while this one waited.
-        if self.tools.load().integrations.revision < newest {
-            if !self.recompose().await {
-                return without();
+        match self.outdated(&self.tools.load_full().integrations).await {
+            Ok(false) => {}
+            Ok(true) => {
+                if !self.recompose().await {
+                    return without();
+                }
+                let agent = self.clone();
+                tokio::spawn(async move { agent.publish_tool_names().await });
             }
-            let agent = self.clone();
-            tokio::spawn(async move { agent.publish_tool_names().await });
+            Err(e) => return unanswered(e),
         }
         drop(guard);
         self.tools.load_full()
+    }
+
+    /// Whether something the tools were composed from may have changed since: what the install
+    /// allows or, only for an agent whose connections refer to its secrets, those secrets.
+    async fn outdated(&self, composed: &IntegrationTools) -> Result<bool> {
+        if composed.revision < self.storage.install_revision().await? {
+            return Ok(true);
+        }
+        Ok(match composed.secrets_seen {
+            Some(seen) => self.storage.agent_secret_revision(&self.agent_id).await? != seen,
+            None => false,
+        })
+    }
+
+    /// What a prompt outside a turn starts its context with, as a turn takes it from its tools.
+    pub(crate) async fn secret_redactor(&self) -> Arc<crate::secrets::SecretRedactor> {
+        self.current_tools().await.integrations.redactor()
     }
 
     /// Compose the tools again from storage. The caller holds `refresh_lock`.
@@ -377,7 +399,7 @@ impl VizierAgent {
             asker: Default::default(),
             run_choice: None,
             dream_sources: vec![],
-            secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
+            secret_redactor: tools.integrations.redactor(),
             // Marks the check, and drops every turn-ending tool: a check has no turn to end.
             detached: true,
             parent_detached_id: None,
@@ -944,7 +966,7 @@ impl VizierAgent {
             asker: crate::agents::asker::Asker::from_request(&req),
             run_choice: Some(turn_model.choice().clone()),
             dream_sources: vec![],
-            secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
+            secret_redactor: tools.integrations.redactor(),
             detached: false,
             // A sub-agent turn a detached script started: a script it detaches records that
             // script as its parent.
@@ -2309,7 +2331,7 @@ impl VizierAgent {
             deadline: None,
             run_choice: Some(model.choice().clone()),
             dream_sources,
-            secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
+            secret_redactor: snapshot.integrations.redactor(),
             detached: false,
             parent_detached_id: None,
             custom: crate::custom_tools::CustomTurn {

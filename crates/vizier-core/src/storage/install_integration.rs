@@ -11,7 +11,7 @@ use crate::{
 
 #[async_trait::async_trait]
 pub trait InstallIntegrationStorage {
-    /// Grows with every change to a switch or a global server; 0 before the first one. Tools
+    /// Grows with every change to a switch, a global server or a global secret; 0 before the first one. Tools
     /// built at an older revision may hold something that has since been turned off.
     async fn install_revision(&self) -> Result<i64>;
 
@@ -41,7 +41,8 @@ pub trait InstallIntegrationStorage {
     /// agent already has. Returns whether anything changed; if not, nothing is recorded.
     async fn set_connection(&self, server_id: &str, agent_id: &str, on: bool, draft: &EventDraft) -> Result<bool>;
 
-    /// Newest first; `before` is the last `seq` of the previous page.
+    /// The changes to kinds and servers, newest first; `before` is the last `seq` of the previous
+    /// page. Global secrets have a list of their own ([`super::global_secret`]).
     async fn list_install_events(&self, before: Option<i64>, limit: usize) -> Result<Vec<InstallEvent>>;
 }
 

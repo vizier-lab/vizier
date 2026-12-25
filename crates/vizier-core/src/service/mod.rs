@@ -18,6 +18,7 @@ pub mod subagents;
 pub mod conversations;
 pub mod artifacts;
 pub mod secrets;
+pub mod global_secrets;
 pub mod install_integrations;
 pub mod integrations;
 pub mod skills;

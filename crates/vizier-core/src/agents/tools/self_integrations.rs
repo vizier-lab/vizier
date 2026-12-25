@@ -304,7 +304,9 @@ pub struct CreateArgs {
     /// Its name. For an MCP server this names its tools (`<name>_<tool>`): lowercase letters,
     /// digits, `-` and `_`.
     pub name: String,
-    /// The kind's settings, keyed as list_integration_kinds shows them.
+    /// The kind's settings, keyed as list_integration_kinds shows them. A secret setting may hold
+    /// `${secret:NAME}`, one of your own secrets, alone or inside other text
+    /// (`Bearer ${secret:NAME}`). Prefer it to a raw value.
     #[serde(default = "empty_object")]
     pub settings: Value,
     /// Start it enabled (default true).
@@ -360,7 +362,8 @@ pub struct UpdateArgs {
     /// The integration's id, from list_integrations.
     pub id: String,
     pub name: Option<String>,
-    /// Settings to change. A redacted secret sent back as it was shown is kept.
+    /// Settings to change. A redacted secret sent back as it was shown is kept. A secret setting
+    /// may hold `${secret:NAME}`, one of your own secrets; prefer it to a raw value.
     pub settings: Option<Value>,
     pub enabled: Option<bool>,
 }
@@ -547,5 +550,14 @@ mod tests {
         // An MCP server or addon has no platform.
         assert_eq!(lockout_warning(Some(Telegram), None), None);
         assert_eq!(lockout_warning(None, None), None);
+    }
+
+    /// The model learns the form from the inputs' descriptions.
+    #[test]
+    fn secret_refs_are_described_to_the_model() {
+        for schema in [schemars::schema_for!(CreateArgs), schemars::schema_for!(UpdateArgs)] {
+            let schema = serde_json::to_string(&schema).unwrap();
+            assert!(schema.contains("${secret:NAME}"), "{schema}");
+        }
     }
 }

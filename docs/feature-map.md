@@ -40,7 +40,7 @@ Path prefixes used below:
 | Custom tools (Functions) | `core/custom_tools/`, `core/service/custom_tools.rs`, `core/storage/custom_tool.rs` | `http/api/v1/agents/custom_tools.rs` | `ui/functions.tsx`, `ui/function.tsx`, `ui/function-edit.tsx` | `arch/tools.md` |
 | Generative UI & client tools | `core/ui_pages/`, `core/agents/tools/webui/` | `http/api/v1/agents/ui_pages.rs`, `http/ui_frame.rs` | `ui/chat.tsx` | `arch/tools.md` |
 | Artifacts & session files | `core/artifacts/`, `core/session_files/`, `core/file_manager/` | `http/api/v1/agents/artifacts.rs`, `http/api/v1/files.rs` | `ui/artifacts.tsx` | `arch/agents.md` |
-| Agent secrets | `core/secrets/` | `http/api/v1/agents/secrets.rs` | `ui/secrets.tsx` | `arch/tools.md` |
+| Agent & global secrets, secret references | `core/secrets/`, `core/service/secrets.rs`, `core/service/global_secrets.rs`, `core/integrations/resolve.rs`, `core/integrations/references.rs` | `http/api/v1/agents/secrets.rs`, `http/api/v1/global_secrets.rs` | `ui/secrets.tsx`, `ui/settings-secrets.tsx`, `webui/app/screens/secrets/`, `webui/app/lib/secretRefs.ts` | `arch/tools.md`, `arch/integrations.md` |
 | Addons (Office, SearXNG, Docker, Metavizier) | `core/metavizier/`, `core/agents/tools/metavizier/`, `core/integrations/` | `http/api/v1/agents/documents.rs`, `http/api/v1/integrations.rs` | `ui/integrations-addons.tsx`, `ui/settings-addons.tsx` | `arch/integrations.md`, `arch/tools.md` |
 
 ## Channels, WebUI & Voice

@@ -8423,6 +8423,234 @@
         }
       }
     },
+    "/global-secret-events": {
+      "get": {
+        "tags": [
+          "global_secrets"
+        ],
+        "operationId": "list_global_secret_events",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many changes, newest first. Default 20, max 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The change log. No value, mask or hash",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_SecretEventList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:secrets"
+          }
+        }
+      }
+    },
+    "/global-secrets": {
+      "get": {
+        "tags": [
+          "global_secrets"
+        ],
+        "operationId": "list_global_secrets",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "path",
+            "description": "Free-text search, matched by the entity's own rule.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "filter",
+            "in": "path",
+            "description": "One filter key (e.g. `active`); `all` or absent means no filter.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "path",
+            "description": "The entity's sort key; an unknown one uses the default.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SortOrder"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "offset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Present switches the response to a `Page`; clamped to 1..=100.",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Names, masks, last change and the servers that use each, sorted by name. With `limit`, one page with `total` and `counts`. No values",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_SecretList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:secrets"
+          }
+        }
+      }
+    },
+    "/global-secrets/{name}": {
+      "put": {
+        "tags": [
+          "global_secrets"
+        ],
+        "operationId": "set_global_secret",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Secret name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Replaced; created_at is preserved. Agents use the new value from their next turn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_SecretWriteResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_SecretWriteResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:secrets"
+          },
+          "422": {
+            "description": "The name or value fails validation"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "global_secrets"
+        ],
+        "operationId": "delete_global_secret",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Secret name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted. A server that refers to it stops working until there is one of that name again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_SecretDeleted"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:secrets"
+          },
+          "404": {
+            "description": "No secret with that name"
+          }
+        }
+      }
+    },
     "/hooks/{trigger_id}": {
       "post": {
         "tags": [
@@ -13705,7 +13933,8 @@
               "description",
               "enabled",
               "settings",
-              "agents"
+              "agents",
+              "missing_secrets"
             ],
             "properties": {
               "agents": {
@@ -13723,6 +13952,13 @@
               },
               "id": {
                 "type": "string"
+              },
+              "missing_secrets": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The global secrets it refers to that don't exist. It doesn't work until they do."
               },
               "name": {
                 "type": "string"
@@ -17432,7 +17668,8 @@
                 "description",
                 "enabled",
                 "settings",
-                "agents"
+                "agents",
+                "missing_secrets"
               ],
               "properties": {
                 "agents": {
@@ -17450,6 +17687,13 @@
                 },
                 "id": {
                   "type": "string"
+                },
+                "missing_secrets": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The global secrets it refers to that don't exist. It doesn't work until they do."
                 },
                 "name": {
                   "type": "string"
@@ -25039,7 +25283,8 @@
           "description",
           "enabled",
           "settings",
-          "agents"
+          "agents",
+          "missing_secrets"
         ],
         "properties": {
           "agents": {
@@ -25057,6 +25302,13 @@
           },
           "id": {
             "type": "string"
+          },
+          "missing_secrets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The global secrets it refers to that don't exist. It doesn't work until they do."
           },
           "name": {
             "type": "string"
@@ -25645,7 +25897,8 @@
         "description": "What an install-wide change was made to.",
         "enum": [
           "kind",
-          "server"
+          "server",
+          "secret"
         ]
       },
       "IntegrationDeleted": {
@@ -30326,7 +30579,8 @@
           "created_at",
           "updated_at",
           "updated_by",
-          "updated_by_name"
+          "updated_by_name",
+          "used_by"
         ],
         "properties": {
           "created_at": {
@@ -30350,6 +30604,13 @@
           "updated_by_name": {
             "type": "string",
             "description": "The username or the agent's name; the id when it cannot be resolved."
+          },
+          "used_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecretUse"
+            },
+            "description": "The connections that refer to it, on or off: what stops working without it."
           }
         }
       },
@@ -30414,6 +30675,34 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "SecretUse": {
+        "type": "object",
+        "description": "A connection that refers to a secret.",
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ],
+        "properties": {
+          "agents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "How many agents are connected to it, for a global server.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },

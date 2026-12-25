@@ -22,7 +22,7 @@ use crate::{
 };
 
 pub use service::{
-    SecretDeleted, SecretEventItem, SecretItem, SecretWriteResponse, SetSecretRequest,
+    SecretDeleted, SecretEventItem, SecretItem, SecretUse, SecretWriteResponse, SetSecretRequest,
 };
 
 pub fn secrets() -> Router<HTTPState> {
@@ -87,6 +87,11 @@ pub async fn list(
         Ok(items) => items,
         Err(e) => return fail(e),
     };
+    listed(items, &paging)
+}
+
+/// `items` as asked for: whole, or one page of them.
+pub(crate) fn listed(items: Vec<SecretItem>, paging: &ListQuery) -> Response {
     // Without `limit` the answer stays the unpaged list clients have always got; paging is opt-in.
     if !paging.is_paged() {
         return ok(
@@ -94,7 +99,7 @@ pub async fn list(
             SecretList { items, total: None, counts: None },
         );
     }
-    match page::paginate(items, &service::SecretListing, &paging) {
+    match page::paginate(items, &service::SecretListing, paging) {
         Ok(page) => ok(
             StatusCode::OK,
             SecretList {
@@ -210,6 +215,7 @@ mod tests {
             updated_at: vizier_core::time::now(),
             updated_by: Requester::Agent("dp-a".into()),
             updated_by_name: "dv-a".into(),
+            used_by: vec![],
         };
         let text = serde_json::to_string(&SecretList { items: vec![item], total: None, counts: None }).unwrap();
         assert!(text.contains("masked"));
@@ -227,6 +233,7 @@ mod tests {
             updated_at: at,
             updated_by: Requester::User("u".into()),
             updated_by_name: by.into(),
+            used_by: vec![],
         };
         let items = vec![
             item("TOKEN", "alice", now - chrono::Duration::hours(1)),

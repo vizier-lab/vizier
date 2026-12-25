@@ -82,7 +82,7 @@ impl VizierAgent {
             deadline: None,
             run_choice: Some(model.choice().clone()),
             dream_sources: vec![chat.clone()],
-            secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
+            secret_redactor: snapshot.integrations.redactor(),
             detached: false,
             parent_detached_id: None,
             custom: Default::default(),

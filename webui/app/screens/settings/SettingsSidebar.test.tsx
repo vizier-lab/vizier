@@ -31,6 +31,13 @@ describe('the Settings rail', () => {
         for (const page of pages) expect(hidden).not.toContain(page)
     })
 
+    it('shows Global secrets only to someone who manages them, and only that with nothing else', () => {
+        expect(render(['settings:integrations'])).not.toContain('/settings/secrets')
+        const shown = render(['settings:secrets'])
+        expect(shown).toContain('/settings/secrets')
+        expect(shown).not.toContain('/settings/mcp')
+    })
+
     it('shows Cleanup only to someone whose role has it, even with no other admin page', () => {
         const shown = render(['settings:cleanup'])
         expect(shown).toContain('/settings/cleanup')

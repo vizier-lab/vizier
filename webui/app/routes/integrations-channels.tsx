@@ -13,6 +13,7 @@ import { ConnectionsFrame } from '../screens/integrations/ConnectionsFrame'
 import { IntegrationChanges } from '../screens/integrations/IntegrationChanges'
 import { useTurnedOffLabel } from '../screens/integrations/TurnedOff'
 import { PageEmpty, useGo } from '../screens/shared/Entries'
+import { AgentSecretsProvider } from '../screens/secrets/SecretsProvider'
 import { useAgents } from '../stores/agents'
 import { hasCapability, useCapabilities } from '../stores/capabilities'
 import { toast } from '../stores/toasts'
@@ -43,7 +44,12 @@ const Opens = () => <Icon name="chevron-right" size={14} tone="faint" />
 export default function IntegrationsChannels() {
     const { agentId = '' } = useParams()
     const agent = useAgents((s) => s.agents.find((a) => a.agent_id === agentId))
-    return agent && !canManageIntegrations(agent) ? <ChatsOnly agentId={agentId} /> : <Channels agentId={agentId} />
+    if (agent && !canManageIntegrations(agent)) return <ChatsOnly agentId={agentId} />
+    return (
+        <AgentSecretsProvider agentId={agentId}>
+            <Channels agentId={agentId} />
+        </AgentSecretsProvider>
+    )
 }
 
 /** One row per platform: a connected one leads to its own page, another opens to be connected. */

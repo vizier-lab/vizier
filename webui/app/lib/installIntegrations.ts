@@ -72,3 +72,10 @@ export function findAddons(kinds: Listed[], filter: AddonFilter, query: string):
     const q = query.trim().toLowerCase()
     return kinds.filter((k) => FILTERS[filter](k) && `${k.name} ${k.description}`.toLowerCase().includes(q)).map((k) => k.id)
 }
+
+/** Why a global server can't work: the secrets it refers to that aren't there. */
+export function missingSecrets(server: { missing_secrets: string[] }): string | undefined {
+    const names = server.missing_secrets
+    if (names.length === 0) return undefined
+    return names.length === 1 ? `The global secret ${names[0]} doesn’t exist.` : `The global secrets ${names.join(', ')} don’t exist.`
+}

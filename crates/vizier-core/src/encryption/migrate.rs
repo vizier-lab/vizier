@@ -20,7 +20,7 @@ use crate::{
     encryption::{
         IntegrationSecretPaths, ProtectMode, SecretCipher,
         fields::{
-            protect_agent_config, protect_agent_secret, protect_custom_provider,
+            protect_agent_config, protect_agent_secret, protect_custom_provider, protect_global_secret,
             protect_global_config, protect_integration_settings, protect_provider_entry,
         },
     },
@@ -35,6 +35,7 @@ pub const MIGRATION_MARKER: &str = "migration.secrets_encrypted_v1";
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct ConversionCount {
     pub agent_secret: usize,
+    pub global_secret: usize,
     pub provider_config: usize,
     pub custom_provider: usize,
     pub integration: usize,
@@ -45,6 +46,7 @@ pub struct ConversionCount {
 impl ConversionCount {
     pub fn total(&self) -> usize {
         self.agent_secret
+            + self.global_secret
             + self.provider_config
             + self.custom_provider
             + self.integration
@@ -77,6 +79,7 @@ pub fn migrate_secrets_to_encrypted(
     {
         let tx = conn.unchecked_transaction()?;
         counts.agent_secret = convert_agent_secrets(&tx, cipher)?;
+        counts.global_secret = convert_global_secrets(&tx, cipher)?;
         counts.provider_config = convert_provider_config(&tx, cipher)?;
         counts.custom_provider = convert_custom_provider(&tx, cipher)?;
         counts.integration = convert_integrations(&tx, cipher, paths)?;
@@ -90,6 +93,7 @@ pub fn migrate_secrets_to_encrypted(
 
     tracing::info!(
         agent_secret = counts.agent_secret,
+        global_secret = counts.global_secret,
         provider_config = counts.provider_config,
         custom_provider = counts.custom_provider,
         integration = counts.integration,
@@ -138,6 +142,22 @@ fn convert_agent_secrets(conn: &Connection, cipher: &SecretCipher) -> Result<usi
                 "UPDATE agent_secret SET value = ?1 WHERE agent_id = ?2 AND name = ?3",
                 rusqlite::params![stored, agent_id, name],
             )?;
+            converted += 1;
+        }
+    }
+    Ok(converted)
+}
+
+fn convert_global_secrets(conn: &Connection, cipher: &SecretCipher) -> Result<usize> {
+    let rows: Vec<(String, String)> = {
+        let mut stmt = conn.prepare("SELECT name, value FROM global_secret ORDER BY name")?;
+        stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    let mut converted = 0;
+    for (name, value) in rows {
+        let (stored, changed) = protect_global_secret(cipher, &name, &value, ProtectMode::Migration)?;
+        if changed {
+            conn.execute("UPDATE global_secret SET value = ?1 WHERE name = ?2", rusqlite::params![stored, name])?;
             converted += 1;
         }
     }
@@ -361,6 +381,9 @@ mod tests {
             INSERT INTO agent_secret (agent_id, name, value, created_at, updated_at, updated_by)
             VALUES ('dp-b', 'AGENT_TOKEN', 'agent-token-abc123', 'now', 'now', '"admin"');
 
+            INSERT INTO global_secret (name, value, created_at, updated_at, updated_by)
+            VALUES ('SHARED_TOKEN', 'global-secret-abc123', 'now', 'now', 'root');
+
             INSERT INTO provider_config (variant, data) VALUES ('openai', json('{
                 "id":"openai",
                 "credentials":{"api_key":"provider-secret-abc123",
@@ -441,12 +464,13 @@ mod tests {
     }
 
     #[test]
-    fn converts_all_six_tables_and_writes_the_marker() {
+    fn converts_every_table_and_writes_the_marker() {
         let (storage, dir) = harness();
         seed_plaintext(&storage);
         on_raw(&storage, |conn| {
             let counts = migrate_secrets_to_encrypted(conn, &cipher(), &*paths()).unwrap();
             assert_eq!(counts.agent_secret, 2);
+            assert_eq!(counts.global_secret, 1);
             assert_eq!(counts.provider_config, 1);
             assert_eq!(counts.custom_provider, 1);
             assert_eq!(counts.integration, 4);
@@ -583,10 +607,12 @@ mod tests {
         // The agent_config row may legitimately re-serialize to the same bytes, so it is not
         // counted; nothing else changes.
         assert_eq!(counts.agent_secret, 0);
+        assert_eq!(counts.global_secret, 0);
         assert_eq!(counts.provider_config, 0);
         assert_eq!(counts.custom_provider, 0);
         assert_eq!(counts.integration, 0);
         assert_eq!(counts.global_config, 0);
+        assert!(!files_contain(dir.path(), "global-secret-abc123"));
         assert!(!files_contain(dir.path(), "agent-token-abc123"));
     }
 

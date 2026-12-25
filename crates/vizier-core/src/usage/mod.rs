@@ -1045,7 +1045,7 @@ impl NameBook {
             return Self::default();
         }
         // A channel turned off for the install is not asked for names either.
-        let integrations = crate::integrations::effective::in_use(storage, agent_id)
+        let integrations = crate::integrations::effective::in_use(storage, kinds, agent_id)
             .await
             .unwrap_or_default()
             .integrations;

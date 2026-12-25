@@ -4,7 +4,7 @@ import { cx } from "../../lib/cx";
 import { NavItem } from "../NavItem/NavItem";
 import { NavSection } from "../NavSection/NavSection";
 
-export type SettingsPage = "profile" | "appearance" | "shortcuts" | "api-keys" | "agent-changes" | "providers" | "users" | "roles" | "cleanup" | "channels" | "addons" | "mcp";
+export type SettingsPage = "profile" | "appearance" | "shortcuts" | "api-keys" | "agent-changes" | "providers" | "users" | "roles" | "cleanup" | "channels" | "addons" | "mcp" | "secrets";
 
 const GROUPS: { label: string; pages: { page: SettingsPage; label: string; icon: IconName }[] }[] = [
   {
@@ -32,6 +32,7 @@ const GROUPS: { label: string; pages: { page: SettingsPage; label: string; icon:
       { page: "channels", label: "Channels", icon: "chat" },
       { page: "addons", label: "Addons", icon: "addons" },
       { page: "mcp", label: "MCP servers", icon: "mcp" },
+      { page: "secrets", label: "Global secrets", icon: "key" },
     ],
   },
 ];
@@ -43,21 +44,29 @@ export type SettingsNavProps = {
   showAdministration?: boolean;
   /** What every agent on the install may use, for people who decide that. */
   showIntegrations?: boolean;
+  /** The secrets that global MCP servers use, for people who manage those. */
+  showGlobalSecrets?: boolean;
   /** Cleanup of old conversations, under Administration, for people whose role has it, even
    * when they see nothing else there. */
   showCleanup?: boolean;
 } & HTMLAttributes<HTMLElement>;
 
 /** The Settings rail. */
-export function SettingsNav({ active, hrefFor, showAdministration = true, showIntegrations = true, showCleanup = true, className, ...rest }: SettingsNavProps) {
-  const shown = (page: SettingsPage) => (page === "cleanup" ? showCleanup : true);
-  const hidden = [!showAdministration && !showCleanup && "Administration", !showIntegrations && "Connections"];
+export function SettingsNav({ active, hrefFor, showAdministration = true, showIntegrations = true, showGlobalSecrets = true, showCleanup = true, className, ...rest }: SettingsNavProps) {
+  const shown = (group: string, page: SettingsPage) => {
+    if (page === "cleanup") return showCleanup;
+    if (page === "secrets") return showGlobalSecrets;
+    if (group === "Administration") return showAdministration;
+    if (group === "Connections") return showIntegrations;
+    return true;
+  };
+  const groups = GROUPS.map((g) => ({ ...g, pages: g.pages.filter((p) => shown(g.label, p.page)) })).filter((g) => g.pages.length > 0);
   return (
     <nav aria-label="Settings" className={cx("flex h-full w-256 shrink-0 flex-col gap-4 bg-shell pr-12 pl-0 pt-32", className)} {...rest}>
       <h2 className="flex h-52 items-center px-14 type-title text-fg">Settings</h2>
-      {GROUPS.filter((g) => !hidden.includes(g.label)).map((g) => (
+      {groups.map((g) => (
         <NavSection key={g.label} label={g.label}>
-          {g.pages.filter((p) => shown(p.page) && (g.label !== "Administration" || showAdministration || p.page === "cleanup")).map((p) => (
+          {g.pages.map((p) => (
             <NavItem key={p.page} icon={p.icon} label={p.label} href={hrefFor(p.page)} active={active === p.page} />
           ))}
         </NavSection>

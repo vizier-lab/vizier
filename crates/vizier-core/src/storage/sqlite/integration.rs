@@ -13,6 +13,7 @@ use crate::{
         AgentId, EventAction, EventDraft, Integration, IntegrationEvent, IntegrationFamily,
         IntegrationGrant, Requester,
     },
+    secrets::reference::{self, Scope},
     storage::{
         integration::{IntegrationConflict, IntegrationStorage},
         sqlite::SqlStorage,
@@ -102,6 +103,7 @@ fn load(
             created_at: parse_time(&row.created_at),
             updated_at: parse_time(&row.updated_at),
             global: false,
+            secret_values: Default::default(),
         });
     }
 
@@ -311,6 +313,79 @@ fn channel_token(settings: &serde_json::Value) -> Option<&str> {
         .filter(|t| !t.is_empty())
 }
 
+/// Held by every write that can change which token a channel runs with: saving the channel, and
+/// setting a secret it may refer to.
+pub(super) const TOKEN_LOCK: &str = "channel_tokens";
+
+/// The token a channel of `agent_id` with these settings runs with, its secrets filled in. `None`
+/// when it has none yet, also because a secret it refers to doesn't exist.
+fn token_in_use(
+    conn: &Connection,
+    cipher: &SecretCipher,
+    settings: &serde_json::Value,
+    agent_id: Option<&AgentId>,
+) -> Result<Option<String>> {
+    let Some(text) = channel_token(settings) else {
+        return Ok(None);
+    };
+    let filled = reference::fill(text, |secret| match (secret.scope, agent_id) {
+        (Scope::Agent, Some(agent_id)) => {
+            super::secret::stored_value(conn, cipher, agent_id, &secret.name).map_err(Some)?.ok_or(None)
+        }
+        _ => Err(None),
+    });
+    match filled {
+        Ok(token) => Ok(Some(token)),
+        Err(None) => Ok(None),
+        Err(Some(e)) => Err(e),
+    }
+}
+
+/// Refuse the channel `integration` of `agent_id` if another of its kind runs with the same token.
+fn check_token(
+    conn: &Connection,
+    cipher: &SecretCipher,
+    paths: &dyn IntegrationSecretPaths,
+    integration: &Integration,
+    agent_id: Option<&AgentId>,
+) -> Result<()> {
+    let Some(token) = token_in_use(conn, cipher, &integration.settings, agent_id)? else {
+        return Ok(());
+    };
+    for other in load(conn, cipher, paths, "kind = ?1 AND id != ?2", &[&integration.kind, &integration.id])? {
+        if token_in_use(conn, cipher, &other.settings, other.owner_agent())?.as_ref() == Some(&token) {
+            return Err(IntegrationConflict::TokenInUse { integration_id: other.id, name: other.name }.into());
+        }
+    }
+    Ok(())
+}
+
+/// [`check_token`] for the channels of `agent_id` that refer to its secret `name`, after the
+/// secret changed on this connection.
+pub(super) fn check_tokens_of_secret(
+    conn: &Connection,
+    cipher: &SecretCipher,
+    paths: &dyn IntegrationSecretPaths,
+    agent_id: &str,
+    name: &str,
+) -> Result<()> {
+    let channels = load(
+        conn,
+        cipher,
+        paths,
+        "family = 'channel' AND id IN (SELECT integration_id FROM integration_attachment WHERE agent_id = ?1)",
+        &[&agent_id],
+    )?;
+    for channel in channels {
+        let refers = channel_token(&channel.settings)
+            .is_some_and(|text| reference::find(text).iter().any(|s| s.scope == Scope::Agent && s.name == name));
+        if refers {
+            check_token(conn, cipher, paths, &channel, channel.owner_agent())?;
+        }
+    }
+    Ok(())
+}
+
 fn union(lists: impl IntoIterator<Item = Vec<AgentId>>) -> Vec<AgentId> {
     lists
         .into_iter()
@@ -381,10 +456,15 @@ impl IntegrationStorage for SqlStorage {
         attach_to: Option<&str>,
         events: &[EventDraft],
     ) -> Result<Vec<AgentId>> {
+        if !integration.secret_values.is_empty() {
+            return Err(anyhow!("integration '{}' has its secrets filled in and must not be saved", integration.id));
+        }
         let conn = self.conn.lock()?;
         let tx = conn.transaction()?;
-        if integration.family == IntegrationFamily::Mcp {
-            tx.lock_key(super::install_integration::LOCK)?;
+        match integration.family {
+            IntegrationFamily::Mcp => tx.lock_key(super::install_integration::LOCK)?,
+            IntegrationFamily::Channel => tx.lock_key(TOKEN_LOCK)?,
+            IntegrationFamily::Addon => {}
         }
 
         if attach_to.is_some()
@@ -393,26 +473,14 @@ impl IntegrationStorage for SqlStorage {
             return Err(anyhow!("integration '{}' already exists", integration.id));
         }
 
-        if integration.family == IntegrationFamily::Channel
-            && let Some(token) = channel_token(&integration.settings)
-        {
-            let same_kind = load(
-                &tx,
-                &self.cipher,
-                &*self.secret_paths,
-                "kind = ?1 AND id != ?2",
-                &[&integration.kind, &integration.id],
-            )?;
-            if let Some(other) = same_kind
-                .iter()
-                .find(|other| channel_token(&other.settings) == Some(token))
-            {
-                return Err(IntegrationConflict::TokenInUse {
-                    integration_id: other.id.clone(),
-                    name: other.name.clone(),
-                }
-                .into());
-            }
+        if integration.family == IntegrationFamily::Channel {
+            let attached = attached_agents(&tx, &integration.id)?;
+            let agent_id = match (attach_to, attached.as_slice()) {
+                (Some(agent_id), _) => Some(agent_id.to_string()),
+                (None, [only]) => Some(only.clone()),
+                _ => None,
+            };
+            check_token(&tx, &self.cipher, &*self.secret_paths, integration, agent_id.as_ref())?;
         }
 
         let (protected_settings, _) = crate::encryption::fields::protect_integration_settings(
@@ -679,6 +747,7 @@ mod tests {
             created_at: crate::time::now(),
             updated_at: crate::time::now(),
             global: false,
+            secret_values: Default::default(),
         }
     }
 
@@ -893,6 +962,49 @@ mod tests {
         )
         .await
         .unwrap();
+    }
+
+    async fn secret(s: &SqlStorage, agent: &str, value: &str) -> Result<()> {
+        use crate::storage::secret::SecretStorage;
+        s.set_agent_secret(agent, "BOT", value, &Requester::User("ann".into())).await.map(|_| ())
+    }
+
+    #[tokio::test]
+    async fn secret_refs_count_as_the_token_they_name() {
+        let s = crate::encryption::storage_tests::file_backed().storage;
+        const REF: &str = "${secret:BOT}";
+        secret(&s, "a", "tok-a").await.unwrap();
+        secret(&s, "b", "tok-b").await.unwrap();
+        s.save_integration(&bot("t1", "telegram", REF), Some("a"), &[created()]).await.unwrap();
+        // The same text, another agent's secret.
+        s.save_integration(&bot("t2", "telegram", REF), Some("b"), &[created()]).await.unwrap();
+        // The token itself, typed.
+        let typed = s.save_integration(&bot("t3", "telegram", "tok-a"), Some("c"), &[created()]).await;
+        assert_eq!(conflict(typed.unwrap_err()).code(), "token_in_use");
+        s.save_integration(&bot("t3", "telegram", "tok-c"), Some("c"), &[created()]).await.unwrap();
+
+        // By replacing a secret: refused, and the old value kept.
+        for taken in ["tok-a", "tok-c"] {
+            assert_eq!(conflict(secret(&s, "b", taken).await.unwrap_err()).code(), "token_in_use");
+        }
+        use crate::storage::secret::SecretStorage;
+        assert_eq!(s.get_agent_secret("b", "BOT").await.unwrap().as_deref(), Some("tok-b"));
+        secret(&s, "b", "tok-new").await.unwrap();
+
+        // A secret that isn't there is nobody's token.
+        s.save_integration(&bot("t4", "telegram", REF), Some("d"), &[created()]).await.unwrap();
+        s.save_integration(&bot("t5", "telegram", REF), Some("e"), &[created()]).await.unwrap();
+        secret(&s, "d", "tok-d").await.unwrap();
+        assert_eq!(conflict(secret(&s, "e", "tok-d").await.unwrap_err()).code(), "token_in_use");
+    }
+
+    #[tokio::test]
+    async fn secret_refs_filled_in_are_never_saved() {
+        let s = storage();
+        let mut filled = bot("t1", "telegram", "tok");
+        filled.secret_values = vec!["tok".to_string()].into();
+        assert!(s.save_integration(&filled, Some("a"), &[created()]).await.is_err());
+        assert!(s.get_integration("t1").await.unwrap().is_none());
     }
 
     #[tokio::test]
@@ -1166,6 +1278,8 @@ mod tests {
         a_deleted_agent_takes_its_integrations_and_only_unlinks_legacy_ones,
         unlink_is_only_for_legacy_rows,
         a_token_is_used_once_per_platform,
+        secret_refs_count_as_the_token_they_name,
+        secret_refs_filled_in_are_never_saved,
         a_whatsapp_number_is_linked_once,
         one_connection_per_platform_per_agent,
         mcp_names_are_unique_per_agent_only,

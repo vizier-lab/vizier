@@ -11,6 +11,7 @@ pub const AVAILABLE_PERMISSIONS: &[&str] = &[
     "roles:manage",
     "settings:providers",
     "settings:integrations",
+    "settings:secrets",
     "settings:cleanup",
     "agents:view_all",
     "agents:manage_all",
@@ -256,7 +257,7 @@ mod tests {
 
     #[test]
     fn the_catalogue_is_install_wide_only() {
-        assert_eq!(AVAILABLE_PERMISSIONS.len(), 18);
+        assert_eq!(AVAILABLE_PERMISSIONS.len(), 19);
         assert!(!AVAILABLE_PERMISSIONS.iter().any(|p| p.starts_with("all_agents:") || p.starts_with("owned_agents:")));
         assert!(!AVAILABLE_PERMISSIONS.contains(&"all_agents:projects"));
         for (old, r) in RETIRED_PERMISSIONS {

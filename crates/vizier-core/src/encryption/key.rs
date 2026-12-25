@@ -332,6 +332,7 @@ pub(crate) fn scan_for_key_id(conn: &Connection) -> Result<Option<String>> {
 
 const PROTECTED_SCAN: &[(&str, &str)] = &[
     ("agent_secret", "value"),
+    ("global_secret", "value"),
     ("provider_config", "data"),
     ("custom_provider", "data"),
     ("integration", "settings"),

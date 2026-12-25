@@ -63,6 +63,34 @@ pub struct Integration {
     /// are the administrator's, so nothing about them may reach the agent or its people.
     #[serde(skip)]
     pub global: bool,
+    /// The secrets filled into `settings` for use, so they can be kept out of what is reported.
+    /// Empty on anything read for showing or saving.
+    #[serde(skip)]
+    pub secret_values: SecretValues,
+}
+
+/// Secrets in memory, never printed.
+#[derive(Clone, Default)]
+pub struct SecretValues(Vec<String>);
+
+impl From<Vec<String>> for SecretValues {
+    fn from(values: Vec<String>) -> Self {
+        Self(values)
+    }
+}
+
+impl std::ops::Deref for SecretValues {
+    type Target = [String];
+
+    fn deref(&self) -> &[String] {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for SecretValues {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} hidden", self.0.len())
+    }
 }
 
 impl Integration {
@@ -266,6 +294,7 @@ impl GlobalServer {
             created_at: self.created_at,
             updated_at: self.updated_at,
             global: true,
+            secret_values: Default::default(),
         }
     }
 }
@@ -288,6 +317,8 @@ pub enum InstallSubject {
     Kind,
     /// A global MCP server.
     Server,
+    /// A global secret. Listed on its own, not with the others.
+    Secret,
 }
 
 impl InstallSubject {
@@ -295,6 +326,7 @@ impl InstallSubject {
         match self {
             Self::Kind => "kind",
             Self::Server => "server",
+            Self::Secret => "secret",
         }
     }
 
@@ -302,6 +334,7 @@ impl InstallSubject {
         Some(match s {
             "kind" => Self::Kind,
             "server" => Self::Server,
+            "secret" => Self::Secret,
             _ => return None,
         })
     }
@@ -393,7 +426,7 @@ mod tests {
         ] {
             assert_eq!(InstallAction::parse(action.as_str()), Some(action));
         }
-        for subject in [InstallSubject::Kind, InstallSubject::Server] {
+        for subject in [InstallSubject::Kind, InstallSubject::Server, InstallSubject::Secret] {
             assert_eq!(InstallSubject::parse(subject.as_str()), Some(subject));
         }
         let status = serde_json::to_value(IntegrationStatus::TurnedOff).unwrap();

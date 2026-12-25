@@ -171,9 +171,12 @@ export function stillMissing(r: Requirement, entered: Entered | undefined): stri
     return paths.filter((path) => !filled(entered?.keys?.[path]) && !filled(at(entered?.settings, path)))
 }
 
-/** Whether something kept reads this secret: one that only a trigger left behind uses isn't asked for. */
+/** Whether something kept reads this secret: one that only a trigger or a connection left behind uses isn't asked for. */
 const wanted = (plan: ImportPlan, r: ImportPlan['secrets'][number], decisions: ImportDecisions) => {
-    const left = plan.triggers.map((t) => t.slug).filter((slug) => !decisions.triggers.includes(slug))
+    const left = [
+        ...plan.triggers.map((t) => t.slug).filter((slug) => !decisions.triggers.includes(slug)),
+        ...plan.integrations.map((i) => i.name).filter((name) => !decisions.integrations.includes(name)),
+    ]
     return r.used_by.length === 0 || !r.used_by.every((u) => left.includes(u))
 }
 

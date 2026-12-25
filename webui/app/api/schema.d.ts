@@ -1790,6 +1790,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/global-secret-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_global_secret_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global-secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_global_secrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/global-secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_global_secret"];
+        post?: never;
+        delete: operations["delete_global_secret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hooks/{trigger_id}": {
         parameters: {
             query?: never;
@@ -3317,6 +3365,8 @@ export interface components {
                 description: string;
                 enabled: boolean;
                 id: string;
+                /** @description The global secrets it refers to that don't exist. It doesn't work until they do. */
+                missing_secrets: string[];
                 name: string;
                 settings: Record<string, never>;
             };
@@ -4318,6 +4368,8 @@ export interface components {
                 description: string;
                 enabled: boolean;
                 id: string;
+                /** @description The global secrets it refers to that don't exist. It doesn't work until they do. */
+                missing_secrets: string[];
                 name: string;
                 settings: Record<string, never>;
             }[];
@@ -6562,6 +6614,8 @@ export interface components {
             description: string;
             enabled: boolean;
             id: string;
+            /** @description The global secrets it refers to that don't exist. It doesn't work until they do. */
+            missing_secrets: string[];
             name: string;
             settings: Record<string, never>;
         };
@@ -6742,7 +6796,7 @@ export interface components {
          * @description What an install-wide change was made to.
          * @enum {string}
          */
-        InstallSubject: "kind" | "server";
+        InstallSubject: "kind" | "server" | "secret";
         IntegrationDeleted: {
             affected_agents: components["schemas"]["String"][];
         };
@@ -8140,6 +8194,8 @@ export interface components {
             updated_by: components["schemas"]["Requester"];
             /** @description The username or the agent's name; the id when it cannot be resolved. */
             updated_by_name: string;
+            /** @description The connections that refer to it, on or off: what stops working without it. */
+            used_by: components["schemas"]["SecretUse"][];
         };
         SecretList: {
             /** @description With `limit`: matches per filter key (`all`). Always carries `all`. */
@@ -8157,6 +8213,14 @@ export interface components {
             needed?: boolean;
             purpose?: string | null;
             used_by?: string[];
+        };
+        /** @description A connection that refers to a secret. */
+        SecretUse: {
+            /** @description How many agents are connected to it, for a global server. */
+            agents?: number | null;
+            id: string;
+            kind: string;
+            name: string;
         };
         SecretWriteResponse: {
             secret: components["schemas"]["SecretItem"];
@@ -15434,6 +15498,161 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["APIResponse_String"];
                 };
+            };
+        };
+    };
+    list_global_secret_events: {
+        parameters: {
+            query?: {
+                /** @description How many changes, newest first. Default 20, max 100 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change log. No value, mask or hash */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_SecretEventList"];
+                };
+            };
+            /** @description Needs settings:secrets */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_global_secrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Free-text search, matched by the entity's own rule. */
+                q: string | null;
+                /** @description One filter key (e.g. `active`); `all` or absent means no filter. */
+                filter: string | null;
+                /** @description The entity's sort key; an unknown one uses the default. */
+                sort: string | null;
+                order: components["schemas"]["SortOrder"] | null;
+                offset: number | null;
+                /** @description Present switches the response to a `Page`; clamped to 1..=100. */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Names, masks, last change and the servers that use each, sorted by name. With `limit`, one page with `total` and `counts`. No values */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_SecretList"];
+                };
+            };
+            /** @description Needs settings:secrets */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_global_secret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Secret name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description Replaced; created_at is preserved. Agents use the new value from their next turn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_SecretWriteResponse"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_SecretWriteResponse"];
+                };
+            };
+            /** @description Needs settings:secrets */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The name or value fails validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_global_secret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Secret name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. A server that refers to it stops working until there is one of that name again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_SecretDeleted"];
+                };
+            };
+            /** @description Needs settings:secrets */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No secret with that name */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

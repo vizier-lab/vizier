@@ -154,7 +154,8 @@ pub struct AddArgs {
     pub kind: String,
     /// Its name. For an MCP server this names its tools: lowercase letters, digits, `-` and `_`.
     pub name: String,
-    /// The kind's settings, keyed as metavizier_list_options shows them.
+    /// The kind's settings, keyed as metavizier_list_options shows them. A secret setting may hold
+    /// `${secret:NAME}`, one of that agent's own secrets. Prefer it to a raw value.
     #[serde(default)]
     pub settings: Option<serde_json::Map<String, Value>>,
     /// Start it enabled (default true).
@@ -209,7 +210,8 @@ pub struct UpdateArgs {
     pub id: String,
     #[serde(default)]
     pub name: Option<String>,
-    /// Only the settings to change. A masked secret sent back as it was shown is kept.
+    /// Only the settings to change. A masked secret sent back as it was shown is kept. A secret
+    /// setting may hold `${secret:NAME}`, one of that agent's own secrets.
     #[serde(default)]
     pub settings: Option<serde_json::Map<String, Value>>,
     /// Turn it on or off.

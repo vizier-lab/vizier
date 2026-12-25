@@ -8,11 +8,29 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
+use crate::secrets::reference;
+
 /// `settings` with every secret path removed, and the paths that held a value.
 ///
 /// `paths` is `None` for a kind this build doesn't know: then nothing of its settings is trusted
 /// to be safe, and none of them leave.
 pub fn strip_secrets(paths: Option<&[String]>, settings: &Value) -> (Value, Vec<String>) {
+    strip_unless(paths, settings, |_| false)
+}
+
+/// The same for a connection, whose settings may name the agent's secrets in place of a value:
+/// a name travels, as the secret itself is listed by name.
+pub fn strip_but_references(paths: Option<&[String]>, settings: &Value) -> (Value, Vec<String>) {
+    strip_unless(paths, settings, reference::only_agent_refs)
+}
+
+/// `settings` with every reference to a secret removed, and the paths that held one.
+pub fn strip_references(paths: &[String], settings: &Value) -> (Value, Vec<String>) {
+    strip_unless(Some(paths), settings, |text| reference::find(text).is_empty())
+}
+
+fn strip_unless(paths: Option<&[String]>, settings: &Value, keep: impl Fn(&str) -> bool) -> (Value, Vec<String>) {
+    let keep = |value: &Value| value.as_str().is_some_and(&keep);
     let Some(paths) = paths else {
         return (Value::Object(Map::new()), Vec::new());
     };
@@ -27,6 +45,9 @@ pub fn strip_secrets(paths: Option<&[String]>, settings: &Value) -> (Value, Vec<
             Some(key) => {
                 if let Some(Value::Object(inner)) = map.get_mut(key) {
                     for (name, value) in inner.iter_mut() {
+                        if keep(value) {
+                            continue;
+                        }
                         if has_value(value) {
                             needs.push(format!("{key}.{name}"));
                         }
@@ -35,7 +56,8 @@ pub fn strip_secrets(paths: Option<&[String]>, settings: &Value) -> (Value, Vec<
                 }
             }
             None => {
-                if let Some(value) = map.remove(path.as_str())
+                if !map.get(path.as_str()).is_some_and(keep)
+                    && let Some(value) = map.remove(path.as_str())
                     && has_value(&value)
                 {
                     needs.push(path.clone());
@@ -115,6 +137,31 @@ mod tests {
         assert_eq!(out["command"], "github-mcp");
         assert_eq!(out["env"]["GITHUB_TOKEN"], "");
         assert_eq!(needs, vec!["api_key".to_string(), "env.GITHUB_TOKEN".to_string()]);
+    }
+
+    #[test]
+    fn secret_refs_stay_unless_something_is_typed_beside_them() {
+        let paths = vec!["api_key".to_string(), "headers.*".to_string()];
+        let settings = json!({
+            "api_key": "${secret:KEY}",
+            "headers": { "Authorization": "Bearer ${secret:TOKEN}", "X-Mixed": "typed-${secret:TOKEN}", "X-Global": "${global:secret:G}" }
+        });
+        let (out, needs) = strip_but_references(Some(&paths), &settings);
+        assert_eq!(
+            out,
+            json!({
+                "api_key": "${secret:KEY}",
+                "headers": { "Authorization": "Bearer ${secret:TOKEN}", "X-Mixed": "", "X-Global": "" }
+            })
+        );
+        assert_eq!(needs, ["headers.X-Global", "headers.X-Mixed"]);
+
+        // Elsewhere, such as a trigger's settings, text that looks like a reference is a value.
+        assert_eq!(strip_secrets(Some(&paths), &settings).1.len(), 4);
+
+        let (out, asked) = strip_references(&paths, &out);
+        assert_eq!(out, json!({ "headers": { "Authorization": "", "X-Mixed": "", "X-Global": "" } }));
+        assert_eq!(asked, ["api_key", "headers.Authorization"]);
     }
 
     #[test]

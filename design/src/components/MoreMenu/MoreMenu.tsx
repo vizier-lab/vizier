@@ -3,7 +3,7 @@ import { cx } from "../../lib/cx";
 import { useDismiss } from "../../lib/dismiss";
 import { Floating } from "../Floating/Floating";
 import { IconButton, type IconButtonProps } from "../IconButton/IconButton";
-import { Menu } from "../Menu/Menu";
+import { Menu, type MenuProps } from "../Menu/Menu";
 
 export type MoreMenuProps = {
   /** "More for orders.csv": names the button and the menu. */
@@ -15,6 +15,8 @@ export type MoreMenuProps = {
   icon?: IconButtonProps["icon"];
   /** A filter is narrowing the list: the button shows as on. */
   selected?: boolean;
+  /** A filter field above the items, for a list past about eight. It has the focus on opening. */
+  search?: MenuProps["search"];
   /** Which edge of the button the menu lines up with. */
   align?: "start" | "end";
   disabled?: boolean;
@@ -24,7 +26,7 @@ export type MoreMenuProps = {
 };
 
 /** The "…" beside a row, on a card or in a page's header: the actions that are not worth a button. */
-export function MoreMenu({ label, children, size = "md", icon = "more", selected, align = "end", disabled, className, buttonClassName, menuClassName = "w-200" }: MoreMenuProps) {
+export function MoreMenu({ label, children, size = "md", icon = "more", selected, search, align = "end", disabled, className, buttonClassName, menuClassName = "w-200" }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const popup = useRef<HTMLDivElement>(null);
@@ -36,7 +38,7 @@ export function MoreMenu({ label, children, size = "md", icon = "more", selected
   useEffect(() => {
     if (!open) return;
     // The popup is hidden until it has been placed, and a hidden item can't take the focus.
-    const frame = requestAnimationFrame(() => popup.current?.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus());
+    const frame = requestAnimationFrame(() => popup.current?.querySelector<HTMLElement>('input, [role^="menuitem"]:not(:disabled)')?.focus());
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
@@ -47,6 +49,7 @@ export function MoreMenu({ label, children, size = "md", icon = "more", selected
         <Floating ref={popup} anchor={anchor} align={align}>
           <Menu
             aria-label={label}
+            search={search}
             className={menuClassName}
             onKeyDown={(e) => {
               if (e.key === "Tab") return close();

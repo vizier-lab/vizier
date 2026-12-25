@@ -53,6 +53,14 @@ impl IntegrationKind for ShellKind {
         Ok(())
     }
 
+    /// The environment is one text of lines, so a line break would start another variable.
+    fn check_secret_value(&self, value: &str) -> Result<(), String> {
+        match value.contains(['\n', '\r']) {
+            true => Err("it has a line break".into()),
+            false => Ok(()),
+        }
+    }
+
     fn contribute(&self, integration: &Integration, _ctx: &AgentToolContext) -> Contribution {
         let env = integration
             .settings

@@ -19,6 +19,8 @@ pub mod effective;
 pub mod install;
 pub mod kind;
 pub mod kinds;
+pub mod references;
+pub mod resolve;
 pub mod service;
 
 use kind::{AgentToolContext, Contribution, IntegrationKind};
@@ -192,9 +194,18 @@ pub struct IntegrationTools {
     /// The install revision this was composed at: once a newer one exists, something here may
     /// have been turned off.
     pub revision: i64,
+    /// [`effective::InUse::secrets_seen`] of what this was composed from.
+    pub secrets_seen: Option<i64>,
+    /// The secrets filled into the connections in use.
+    secret_values: Vec<String>,
 }
 
 impl IntegrationTools {
+    /// The redactor work with these tools starts with: it knows what the connections were given.
+    pub fn redactor(&self) -> Arc<crate::secrets::SecretRedactor> {
+        Arc::new(crate::secrets::SecretRedactor::with_values(self.secret_values.iter().cloned()))
+    }
+
     /// Nothing, because storage gave no answer. Older than every revision, so the next start of
     /// work asks again.
     pub fn unread() -> Self {
@@ -213,6 +224,7 @@ impl IntegrationTools {
         ordered.sort_by(|a, b| a.id.cmp(&b.id));
 
         for integration in ordered {
+            tools.secret_values.extend(integration.secret_values.iter().cloned());
             let Some(kind) = kinds.get(&integration.kind) else {
                 tracing::warn!(
                     integration = %integration.id,
@@ -384,6 +396,7 @@ mod tests {
             created_at: crate::time::now(),
             updated_at: crate::time::now(),
             global: false,
+            secret_values: Default::default(),
         }
     }
 
