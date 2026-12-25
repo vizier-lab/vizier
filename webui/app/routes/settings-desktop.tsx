@@ -8,6 +8,7 @@ import { AccountsSection, CertificatesSection } from '../screens/accounts/Accoun
 import { Section, Sections } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { useDesktop } from '../stores/desktop'
+import { endRemote } from '../stores/ending'
 import { toast } from '../stores/toasts'
 
 export default function SettingsDesktop() {
@@ -82,7 +83,13 @@ export default function SettingsDesktop() {
                             <Section title="Workspace" description="Where this app keeps agents, memory and files.">
                                 <div className="flex flex-wrap items-center gap-12">
                                     <span className={`min-w-0 flex-1 break-all ${settings.workspace ? 'type-code text-fg' : 'type-ui text-fg'}`}>{settings.workspace ?? 'Default workspace'}</span>
-                                    <Button onClick={() => void shell.openWorkspace().catch((e) => setProblem(errorText(e, 'The workspace could not be opened.')))}>Open another</Button>
+                                    <Button
+                                        onClick={() =>
+                                            void endRemote({ kind: 'workspace' })
+                                                .then((yes) => (yes ? shell.openWorkspace() : undefined))
+                                                .catch((e) => setProblem(errorText(e, 'The workspace could not be opened.')))
+                                        }
+                                    >Open another</Button>
                                 </div>
                             </Section>
                         )}

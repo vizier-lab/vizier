@@ -29,11 +29,11 @@ To stop, open the panel again and choose **Turn off**. A step that is running fo
 - The app has to stay open. You can hide its window, look at another chat or lock the screen.
 - The computer does not go to sleep by itself while remote mode is on. Closing a laptop's lid or choosing Sleep still does it. The panel says so if the system didn't allow the app to keep it awake.
 - After a lost connection the app comes back by itself, and your next message has the tools again. Until then the chat goes on without them, and the agent knows the computer is offline.
-- Quitting or restarting the app turns remote mode off.
+- Quitting or restarting the app, installing an update, switching account and signing out turn remote mode off. The app asks first.
 - One computer at a time lends its tools to a chat. Turning remote mode on at another one asks before it takes over.
 
 If the connection drops in the middle of a step, the agent is told that the step may or may not have been done, so it looks before it tries again.
 
 ## What needs you at the computer
 
-The agent never types passwords and does not solve "prove you are human" checks. When it needs you for one, take over the browser at the computer, or tell the agent to go on without that step.
+The agent never types passwords and does not solve "prove you are human" checks. When it needs you for one, take over the browser at the computer. Your other devices show what it needs and which computer it is on; there you can only choose **Skip this step**, and the agent goes on without it.

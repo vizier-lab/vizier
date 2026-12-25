@@ -14,6 +14,8 @@ export type SessionItem = {
   time: string;
   /** A turn is running in it. */
   live?: boolean;
+  /** Other devices can use this computer in it. */
+  remote?: boolean;
   /** Replies not yet read in it. */
   unread?: number;
   href: string;
@@ -184,6 +186,11 @@ export function SessionList({ groups, onNew, newLabel = "New session", onDelete,
                           />
                         )}
                         <span className={cx("relative min-w-0 flex-1 truncate type-ui", s.active && "type-ui-medium")}>{s.title}</span>
+                        {s.remote && (
+                          <span role="img" aria-label="Remote mode is on" className="relative flex shrink-0 text-live">
+                            <Icon name="remote" size={14} />
+                          </span>
+                        )}
                         {s.live && <span role="img" aria-label="a turn is running" className="relative size-6 shrink-0 rounded-pill bg-live" />}
                         {s.unread ? (
                           <Badge

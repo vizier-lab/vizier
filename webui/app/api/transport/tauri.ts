@@ -279,6 +279,8 @@ export const tauriShell: DesktopShell = {
     chooseOwner: (userId) => invoke('desktop_choose_owner', { userId }),
     openWorkspace: (path) => invoke('desktop_open_workspace', { path }),
     restart: () => invoke('runtime_restart'),
+    onQuitAsked: (fn) => listen('desktop://quit-asked', () => fn()),
+    quit: (yes) => invoke('desktop_quit', { yes }),
     settingsGet: () => invoke('desktop_settings_get'),
     settingsSet: (settings) => invoke('desktop_settings_set', { patch: settings }),
     theme: (appearance, frame) => invoke('desktop_theme', { appearance, frame }),

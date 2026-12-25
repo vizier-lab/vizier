@@ -12,6 +12,7 @@ import { browserKey, patchBrowser, useBrowserLive, viewBrowser, watchBrowser } f
 import type { TrailGroup } from '../../../lib/clientTools'
 import { time } from '../../../lib/messages'
 import { topicKey } from '../../../stores/connection'
+import { useRemote } from '../../../stores/remote'
 import { useTurns } from '../../../stores/turns'
 import { FilePreviewModal, type PreviewFile } from '../../shared/FilePreviewModal'
 
@@ -67,10 +68,17 @@ export function BrowserTurnCard({ agentId, topicId, group }: { agentId: string; 
     const { calls, latest, running, contextFor } = group
     const key = { agentId, topicId }
     const files = useTurns((s) => s.topics[topicKey(agentId, topicId)]?.files) ?? NO_FILES
-    const live = latest && !!transport.desktop?.browser && !closedByAgent(calls)
-    const browser = useBrowserLive((s) => (live ? s.browsers[browserKey(key)] : undefined))
+    const open = latest && !closedByAgent(calls)
+    const host = useRemote((s) => s.seen[topicKey(agentId, topicId)])
+    const hostedElsewhere = useRemote((s) => !!host && host.host_id !== s.me?.host_id)
+    const browser = useBrowserLive((s) => (open ? s.browsers[browserKey(key)] : undefined))
+    // The browser is on another device: a phone has none, and a computer that only follows a
+    // conversation hosted by another has none open.
+    const elsewhere = !transport.desktop?.browser || (hostedElsewhere && (browser?.state ?? 'closed') === 'closed')
+    const live = open && !elsewhere
+    const watched = open && !!transport.desktop?.browser
 
-    useEffect(() => (live ? watchBrowser({ agentId, topicId }) : undefined), [live, agentId, topicId])
+    useEffect(() => (watched ? watchBrowser({ agentId, topicId }) : undefined), [watched, agentId, topicId])
     const card = useId()
     const onViewSize = useCallback(
         (size: { width: number; height: number }) => viewBrowser({ agentId, topicId }, card, size),
@@ -104,7 +112,11 @@ export function BrowserTurnCard({ agentId, topicId, group }: { agentId: string; 
         const previous = before.current
         before.current = state
         if (!live) return
-        if (ask?.handoff === 'driving' && browser?.releasedHere) saveHandoff(context, 'handed_back')
+        // Skipped on another device: the browser here still waits for the person.
+        if (ask?.handoff === 'declined' && state === 'waiting') {
+            patchBrowser(key, { state: 'idle', releasedHere: true })
+            void transport.desktop?.browser.handBack(key)
+        } else if (ask?.handoff === 'driving' && browser?.releasedHere) saveHandoff(context, 'handed_back')
         // The person closed the browser window instead of pressing Hand back.
         else if (!browser?.releasedHere && (wasReleased(previous, state) || (ask?.handoff === 'driving' && state === 'idle')))
             reportHandedBack(context, browser?.page)
@@ -112,17 +124,32 @@ export function BrowserTurnCard({ agentId, topicId, group }: { agentId: string; 
     }, [state, live, ask?.handoff])
 
     const mode = cardMode(state, ask?.handoff, running)
-    if (!live || mode === 'closed') return <Recorded records={pageRecords(calls)} files={files} />
-
     const records = pageRecords(calls)
+    const need = ask && ((h: string) => `${NEEDS[String(ask.call.args.need)] ?? 'Help with'} ${h}`)
+    if (open && elsewhere && need && ask.handoff === 'waiting') {
+        const at = site(records[records.length - 1]?.url ?? '')
+        return (
+            <BrowserCard
+                state="waiting"
+                host={at.host}
+                path={at.path}
+                ask={{ title: at.host ? need(at.host) : 'The agent needs you' }}
+                elsewhere={(hostedElsewhere && host?.name) || 'the computer the browser runs on'}
+                // Without a saved request there is nothing yet to answer.
+                onDecline={ask.call.state ? () => void decline(context, true) : undefined}
+            />
+        )
+    }
+    if (!live || mode === 'closed') return <Recorded records={records} files={files} />
+
     const url = browser?.page?.url || records[records.length - 1]?.url || String(lastCall.args.url ?? '')
-    const { host, path } = site(url.includes('://') ? url : `https://${url}`)
+    const { host: pageHost, path } = site(url.includes('://') ? url : `https://${url}`)
     const acted = calls.find((c) => c.callId === browser?.action?.callId)
 
     return (
         <BrowserCard
             state={mode}
-            host={host}
+            host={pageHost}
             path={path}
             tabs={browser?.tabs}
             muted={browser?.muted}
@@ -134,7 +161,7 @@ export function BrowserTurnCard({ agentId, topicId, group }: { agentId: string; 
             frame={browser?.frame && { src: browser.frame.src, width: browser.frame.w, height: browser.frame.h }}
             target={browser?.action?.target ?? undefined}
             caption={running ? caption(lastCall.outcome?.status === 'pending' ? lastCall : (acted ?? lastCall)) : undefined}
-            ask={ask && mode === 'waiting' ? { title: `${NEEDS[String(ask.call.args.need)] ?? 'Help with'} ${host}`, detail: ask.reason } : undefined}
+            ask={ask && mode === 'waiting' ? { title: need!(pageHost), detail: ask.reason } : undefined}
             onTakeOver={() => void takeOver(context)}
             onDecline={ask?.handoff === 'waiting' ? () => void decline(context) : undefined}
             onHandBack={() => void handBack(context)}

@@ -3,6 +3,7 @@ import { setToken, getToken, setUnauthorizedHandler, redirectToLogin } from '../
 import { transport, transportReady, type AccountsView, type DesktopState } from '../api/transport'
 import { currentUser, login as apiLogin, type CurrentUser } from '../api/endpoints/auth'
 import { clearRecent } from '../screens/search/recent'
+import { endRemote } from './ending'
 
 type SessionStore = {
     token: string | null
@@ -87,11 +88,11 @@ export const useSession = create<SessionStore>()((set, get) => ({
             // The shell forgets the session and moves to another account; the page then reloads there.
             const accounts = transport.desktop!.accounts
             void accounts.list().then(async ({ active }) => {
-                if (!active) return
+                if (!active || !(await endRemote({ kind: 'sign_out' }))) return
+                set({ user: null })
                 await accounts.signOut(active)
                 location.replace('/')
             })
-            set({ user: null })
             return
         }
         const who = get().user?.user_id

@@ -170,6 +170,28 @@ async fn quit(app: AppHandle) {
     app.exit(0);
 }
 
+/// Quits, or first asks in the window while other devices use this computer. Asked for again before
+/// the window answers, it quits: the page may be unable to show the question.
+fn ask_to_quit(app: &AppHandle) {
+    let remote = app.state::<Remote>();
+    if remote.quit_needs_asking() {
+        focus_main(app);
+        let _ = app.emit_to(MAIN, "desktop://quit-asked", ());
+        return;
+    }
+    tauri::async_runtime::spawn(quit(app.clone()));
+}
+
+/// The person's answer to `desktop://quit-asked`.
+#[tauri::command]
+async fn desktop_quit(yes: bool, app: AppHandle, remote: State<'_, Remote>) -> Result<(), ()> {
+    remote.quit_answered();
+    if yes {
+        quit(app).await;
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------- commands: api, assets, topics
 
 #[tauri::command]
@@ -843,7 +865,7 @@ pub fn run() {
         desktop_account_sign_in, desktop_account_switch, desktop_account_remember_route, desktop_account_sign_out,
         desktop_account_remove, desktop_account_apps, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
         desktop_local_setup, desktop_setup_owner,
-        desktop_choose_owner, desktop_open_workspace, runtime_restart,
+        desktop_choose_owner, desktop_open_workspace, runtime_restart, desktop_quit,
         desktop_theme, desktop_settings_get,
         desktop_settings_set, shortcut::host::desktop_shortcut_get, shortcut::host::desktop_shortcut_set, desktop_ready, desktop_take_import, save_file, save_text, open_file, notify, update_check,
         update_install, runtime_debug_stop_scheduler, desktop_parity_capture,
@@ -864,7 +886,7 @@ pub fn run() {
         desktop_account_sign_in, desktop_account_switch, desktop_account_remember_route, desktop_account_sign_out,
         desktop_account_remove, desktop_account_apps, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
         desktop_local_setup, desktop_setup_owner,
-        desktop_choose_owner, desktop_open_workspace, runtime_restart,
+        desktop_choose_owner, desktop_open_workspace, runtime_restart, desktop_quit,
         desktop_theme, desktop_settings_get,
         desktop_settings_set, shortcut::host::desktop_shortcut_get, shortcut::host::desktop_shortcut_set, desktop_ready, desktop_take_import, save_file, save_text, open_file, notify, update_check,
         update_install,
@@ -1005,10 +1027,7 @@ pub fn run() {
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open" => focus_main(app),
                     "companion" => shortcut::open_companion(app),
-                    "quit" => {
-                        let app = app.clone();
-                        tauri::async_runtime::spawn(quit(app));
-                    }
+                    "quit" => ask_to_quit(app),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
@@ -1050,8 +1069,7 @@ pub fn run() {
                         let _ = window.hide();
                     } else {
                         api.prevent_close();
-                        let app = app.clone();
-                        tauri::async_runtime::spawn(quit(app));
+                        ask_to_quit(app);
                     }
                 }
                 WindowEvent::Focused(true) => {

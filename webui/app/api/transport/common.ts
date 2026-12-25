@@ -342,6 +342,10 @@ export interface DesktopShell {
     chooseOwner(userId: string): Promise<void>
     openWorkspace(path?: string): Promise<void>
     restart(): Promise<void>
+    /** The person asked to quit while other devices use this computer; answer with `quit`. */
+    onQuitAsked(fn: () => void): Promise<() => void>
+    /** Quit, or not after all. */
+    quit(yes: boolean): Promise<void>
     settingsGet(): Promise<DesktopSettings>
     settingsSet(settings: DesktopSettings): Promise<DesktopSettings>
     /** Paint the window frame (the title bar) in this appearance's shell colour. */

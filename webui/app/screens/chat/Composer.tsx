@@ -4,6 +4,7 @@ import {
     DropZone,
     VoiceRecorder,
     type ComposerCompanion,
+    type ComposerRemote,
     type ComposerOpened,
     type ComposerWork,
     type MentionMenuItem,
@@ -81,6 +82,7 @@ type Props = {
     /** Just left of Send, in the context ring's place: the model picker. */
     beforeSend?: ReactNode
     companion?: ComposerCompanion
+    remote?: ComposerRemote
     /** Work running behind the conversation, and what is open above the text. */
     work?: ComposerWork
     opened?: ComposerOpened | null
@@ -110,6 +112,7 @@ export function Composer({
     onSideChat,
     context,
     companion,
+    remote,
     work,
     opened,
     bare,
@@ -537,6 +540,7 @@ export function Composer({
                 busy={busy}
                 uploading={uploading}
                 companion={companion}
+                remote={remote}
                 work={work}
                 opened={opened}
                 phone={mobile}

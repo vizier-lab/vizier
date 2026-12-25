@@ -1,7 +1,7 @@
 //! Remote mode, as far as the shell has a part in it: who this computer is, whether it is kept
 //! awake, and how many conversations it lends its tools to. The hosting itself is the window's.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use crate::awake::Awake;
 
@@ -10,17 +10,24 @@ const NAME_CHARS: usize = 64;
 #[derive(Default)]
 pub struct Remote {
     chats: AtomicUsize,
+    /// The window was asked whether to quit and has not answered.
+    quit_asked: AtomicBool,
     awake: tokio::sync::Mutex<Option<Awake>>,
 }
 
 impl Remote {
-    /// How many conversations use this computer now. Ending the app asks first unless it is none.
-    pub fn chats(&self) -> usize {
-        self.chats.load(Ordering::SeqCst)
-    }
-
     pub fn set_chats(&self, chats: usize) {
         self.chats.store(chats, Ordering::SeqCst);
+    }
+
+    /// Whether the person has to say so before the app quits: other devices use this computer, and
+    /// the question is not already open.
+    pub fn quit_needs_asking(&self) -> bool {
+        self.chats.load(Ordering::SeqCst) > 0 && !self.quit_asked.swap(true, Ordering::SeqCst)
+    }
+
+    pub fn quit_answered(&self) {
+        self.quit_asked.store(false, Ordering::SeqCst);
     }
 
     /// Hold the computer awake, or let it sleep again. `Err` says why the system refused.
@@ -96,6 +103,20 @@ pub mod commands {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quitting_asks_once_while_other_devices_use_this_computer() {
+        let remote = Remote::default();
+        assert!(!remote.quit_needs_asking());
+        remote.set_chats(2);
+        assert!(remote.quit_needs_asking());
+        assert!(!remote.quit_needs_asking(), "asked again without an answer, it quits");
+        remote.quit_answered();
+        assert!(remote.quit_needs_asking());
+        remote.set_chats(0);
+        remote.quit_answered();
+        assert!(!remote.quit_needs_asking());
+    }
 
     #[test]
     fn a_host_name_is_shown_without_what_only_the_network_needs() {
