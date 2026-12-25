@@ -2,7 +2,7 @@ import { AGENT_SLOTS } from '@vizier/design'
 import { describe, expect, it } from 'vitest'
 import type { AgentDetail } from '../api/endpoints/agents'
 import type { ModelSummary } from '../api/endpoints/catalogue'
-import { EMBEDDING_DEFAULT_MODELS, EMBEDDING_PROVIDERS, IMAGE_GEN_DEFAULT_MODELS, IMAGE_GEN_PROVIDERS, LOCAL_EMBEDDING_DEFAULT, LOCAL_EMBEDDING_MODELS, STT_DEFAULT_MODELS, STT_PROVIDERS, TTS_DEFAULT_MODELS, TTS_DEFAULT_VOICES, TTS_PROVIDERS, configChanged, emptyForm, faceChanged, fromDetail, modelLimits, newAgentForm, problems, refilledLimits, slugOf, toInput } from './agentForm'
+import { EMBEDDING_DEFAULT_MODELS, EMBEDDING_PROVIDERS, IMAGE_GEN_DEFAULT_MODELS, IMAGE_GEN_PROVIDERS, activitySummary, LOCAL_EMBEDDING_DEFAULT, LOCAL_EMBEDDING_MODELS, STT_DEFAULT_MODELS, STT_PROVIDERS, TTS_DEFAULT_MODELS, TTS_DEFAULT_VOICES, TTS_PROVIDERS, configChanged, emptyForm, faceChanged, fromDetail, modelLimits, newAgentForm, problems, refilledLimits, slugOf, toInput } from './agentForm'
 
 const detail = (patch: Partial<AgentDetail> = {}): AgentDetail => ({
     agent_id: 'archivist',
@@ -280,17 +280,39 @@ describe('model limits', () => {
     })
 })
 
-describe('the dream model follows the language model', () => {
-    it('is sent as none while it is the language model, so it keeps following it', () => {
-        const f = { ...emptyForm(), provider: 'anthropic', model: 'claude-haiku-5-5', dreamProvider: 'anthropic', dreamModel: 'claude-haiku-5-5' }
-        expect(toInput(f).dream_provider).toBeNull()
-        expect(toInput(f).dream_model).toBeNull()
+describe('a model and an effort for each activity', () => {
+    const same = { provider: '', model: '', effort: '' as const }
+
+    it('sends what follows the chat as cleared, and never the old dream names', () => {
+        const input = toInput({ ...emptyForm(), provider: 'anthropic', model: 'claude-haiku-5-5' })
+        expect(input.effort).toBeNull()
+        const cleared = { provider: null, model: null, effort: null }
+        expect(input.activities).toEqual({ learning: cleared, scheduled: cleared, triggers: cleared })
+        expect(input).not.toHaveProperty('dream_model')
     })
 
-    it('is sent as chosen once it is a model of its own', () => {
-        const f = { ...emptyForm(), provider: 'anthropic', model: 'claude-haiku-5-5', dreamProvider: 'openai', dreamModel: 'gpt-5-mini' }
-        expect(toInput(f).dream_provider).toBe('openai')
-        expect(toInput(f).dream_model).toBe('gpt-5-mini')
+    it('reads back what it sends', () => {
+        const f = {
+            ...emptyForm(),
+            effort: 'high' as const,
+            activities: { learning: { provider: 'openai', model: 'gpt-5-mini', effort: 'low' as const }, scheduled: same, triggers: { ...same, effort: 'off' as const } },
+        }
+        const { effort, activities } = toInput(f)
+        const back = fromDetail(detail({ effort, activities: activities ?? undefined }))
+        expect([back.effort, back.activities]).toEqual([f.effort, f.activities])
+    })
+
+    it('says in a few words what each one uses', () => {
+        expect(activitySummary(same)).toBe('Same as chat')
+        expect(activitySummary({ ...same, effort: 'low' })).toBe('Chat’s model, Low')
+        const own = { provider: 'anthropic', model: 'claude-haiku-5-5', effort: '' as const }
+        expect(activitySummary(own, 'Claude Haiku 5.5')).toBe('Claude Haiku 5.5')
+        expect(activitySummary({ ...own, effort: 'max' })).toBe('claude-haiku-5-5, Max')
+    })
+
+    it('asks for the model of a provider that was chosen without one', () => {
+        const f = { ...emptyForm(), activities: { learning: same, scheduled: { ...same, provider: 'openai' }, triggers: same } }
+        expect(problems(f, 'models')).toHaveProperty('activity:scheduled')
     })
 })
 

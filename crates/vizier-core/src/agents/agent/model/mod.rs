@@ -8,10 +8,11 @@ use crate::{
     config::provider::ProviderId,
     dependencies::VizierDependencies,
     llm::{
-        self, CompletionModel, CompletionRequest, CompletionResponse, ContextSource, RetryingModel,
+        self, Effort, CompletionModel, CompletionRequest, CompletionResponse, ContextSource, RetryingModel,
         resolve::ModelOverrides,
+        types::Message,
     },
-    schema::{AgentConfig, AgentId, metrics::TokenCounts, usage::UsageEvent},
+    schema::{AgentActivity, AgentConfig, AgentId, ModelRef, RunChoice, SessionHistory, history_entries_for_model, metrics::TokenCounts, usage::UsageEvent},
     storage::{VizierStorage, usage::UsageStorage},
 };
 
@@ -32,6 +33,10 @@ pub struct ModelInfo {
     pub context_source: ContextSource,
     pub caps: Capabilities,
     pub cost: Option<crate::catalogue::data::Cost>,
+    /// The effort requests ask for; `None` when the model is left at its own default.
+    pub effort: Option<Effort>,
+    /// Whether the model is sent the reasoning it wrote in earlier turns.
+    pub reads_reasoning_back: bool,
 }
 
 /// An agent's completion model: `llm::resolve`, then `llm::build`, behind one cheap handle.
@@ -42,6 +47,7 @@ pub struct ModelInfo {
 pub struct VizierModel {
     inner: Arc<dyn CompletionModel>,
     info: Arc<ModelInfo>,
+    choice: Arc<RunChoice>,
     agent_id: AgentId,
     storage: Arc<VizierStorage>,
 }
@@ -53,6 +59,23 @@ impl VizierModel {
 
     pub fn info(&self) -> &ModelInfo {
         &self.info
+    }
+
+    /// The setting this model was built from, as chosen: `info().effort` is what the model was
+    /// able to take of it.
+    pub fn choice(&self) -> &RunChoice {
+        &self.choice
+    }
+
+    /// How history names this model.
+    pub fn model_ref(&self) -> ModelRef {
+        ModelRef { provider: self.info.provider.to_string(), model: self.info.model.clone() }
+    }
+
+    /// The turns in `entries` as this model is sent them.
+    pub fn replay(&self, entries: &[SessionHistory]) -> Vec<Message> {
+        let writer = self.info.reads_reasoning_back.then(|| self.model_ref());
+        history_entries_for_model(entries, writer.as_ref())
     }
 
     pub async fn complete(
@@ -121,6 +144,12 @@ impl VizierModel {
     /// A model over a test's own `CompletionModel` (`specs/033-btw-side-chat` T011 runs
     /// `run_btw` against scripted ones). Not compiled into the binary.
     #[cfg(test)]
+    pub(crate) fn chosen_as(mut self, choice: RunChoice) -> Self {
+        self.choice = Arc::new(choice);
+        self
+    }
+
+    #[cfg(test)]
     pub(crate) fn scripted(
         agent_id: AgentId,
         storage: Arc<crate::storage::VizierStorage>,
@@ -136,58 +165,53 @@ impl VizierModel {
             context_source: ContextSource::Unknown,
             caps: Capabilities::default(),
             cost: None,
+            effort: None,
+            reads_reasoning_back: false,
+        };
+        let choice = RunChoice {
+            provider: info.provider.clone(),
+            model: info.model.clone(),
+            effort: None,
         };
         Self {
             inner,
             info: Arc::new(info),
+            choice: Arc::new(choice),
             agent_id,
             storage,
         }
     }
 
+    /// The agent's chat model.
     pub async fn new(
         agent_id: AgentId,
         deps: VizierDependencies,
         agent_config: &AgentConfig,
     ) -> Result<Self> {
-        Self::build(
-            &agent_id,
-            &deps,
-            agent_config,
-            agent_config.provider.clone(),
-            agent_config.model.clone(),
-        )
-        .await
+        let choice = agent_config.choice_for(AgentActivity::Chat);
+        Self::for_choice(&agent_id, &deps, agent_config, choice).await
     }
 
-    pub async fn new_with_override(
+    pub async fn for_choice(
         agent_id: &AgentId,
         deps: &VizierDependencies,
         agent_config: &AgentConfig,
-        model_override: Option<(ProviderId, String)>,
-    ) -> Result<Self> {
-        let (provider, model) = model_override
-            .unwrap_or_else(|| (agent_config.provider.clone(), agent_config.model.clone()));
-        Self::build(agent_id, deps, agent_config, provider, model).await
-    }
-
-    async fn build(
-        agent_id: &AgentId,
-        deps: &VizierDependencies,
-        agent_config: &AgentConfig,
-        provider: ProviderId,
-        model: String,
+        choice: RunChoice,
     ) -> Result<Self> {
         let retry = agent_config.completion_retry.clone();
 
+        // The agent's own size limits were set for its chat model.
+        let sized = agent_config.is_chat_model(&choice.provider, &choice.model);
         let overrides = ModelOverrides {
-            context_window: agent_config.context_window,
-            max_tokens: agent_config.max_tokens,
+            context_window: agent_config.context_window.filter(|_| sized),
+            max_tokens: agent_config.max_tokens.filter(|_| sized),
+            effort: choice.effort,
         };
-        let mut resolved = llm::resolve::resolve(deps, &provider, &model, &overrides).await?;
-        llm::resolve::fill_context_from_provider(&mut resolved, &deps.http).await;
+        let mut resolved =
+            llm::resolve::resolve(deps, &choice.provider, &choice.model, &overrides).await?;
+        llm::resolve::fill_from_provider(&mut resolved, &deps.http, overrides.effort).await;
         if resolved.context_window.is_none()
-            && let Some(window) = registry::detect_context_window(&model)
+            && let Some(window) = registry::detect_context_window(&choice.model)
         {
             resolved.context_window = Some(window);
             resolved.context_source = ContextSource::Name;
@@ -201,6 +225,8 @@ impl VizierModel {
             context_source: resolved.context_source,
             caps: resolved.caps.clone(),
             cost: resolved.cost.clone(),
+            effort: resolved.reasoning.level,
+            reads_reasoning_back: resolved.reads_reasoning_back(),
         };
         tracing::debug!(
             provider = %info.provider,
@@ -213,6 +239,7 @@ impl VizierModel {
         Ok(Self {
             inner: llm::build(resolved, deps.http.clone(), retry),
             info: Arc::new(info),
+            choice: Arc::new(choice),
             agent_id: agent_id.clone(),
             storage: deps.storage.clone(),
         })

@@ -14,7 +14,8 @@ export type ContextRingProps = {
   detail?: string;
 } & HTMLAttributes<HTMLSpanElement>;
 
-const compact = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+const compact = (n: number) =>
+  n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 const share = (used: number, window: number) => (window > 0 ? Math.min(1, used / window) : 0);
 
 function Ring({ used, window, warn }: { used: number; window: number; warn?: boolean }) {
@@ -74,17 +75,20 @@ export type ContextButtonProps = {
   context?: { used: number; window: number };
   /** The chosen model can't be used any more: the ring turns amber. */
   unavailable?: boolean;
+  /** How hard the model thinks, shown beside the ring: "High". Left out when the model decides. */
+  level?: string;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children">;
 
 /** The context ring as the button that opens the model picker (a `Picker`'s trigger). */
-export function ContextButton({ model, context, unavailable, className, "aria-label": name, ...rest }: ContextButtonProps) {
+export function ContextButton({ model, context, unavailable, level, className, "aria-label": name, ...rest }: ContextButtonProps) {
   const used = context && `${compact(context.used)} of ${compact(context.window)} tokens used`;
   const state = unavailable ? "Unavailable. Choose another model" : used;
+  const thinking = level && `${level} thinking effort`;
   return (
-    <Tooltip label={model} detail={state} side="top" quiet={rest["aria-expanded"] === true}>
+    <Tooltip label={model} detail={[thinking, state].filter(Boolean).join(" · ") || undefined} side="top" quiet={rest["aria-expanded"] === true}>
       <button
         type="button"
-        aria-label={[name ?? `Model: ${model}`, state].filter(Boolean).join(". ")}
+        aria-label={[name ?? `Model: ${model}`, thinking, state].filter(Boolean).join(". ")}
         className={cx(
           "flex h-34 shrink-0 items-center gap-6 rounded-md px-8 text-muted hover:bg-raised hover:text-fg aria-expanded:bg-raised aria-expanded:text-fg max-lg:h-44",
           className,
@@ -92,24 +96,27 @@ export function ContextButton({ model, context, unavailable, className, "aria-la
         {...rest}
       >
         <Ring used={context?.used ?? 0} window={context?.window ?? 0} warn={unavailable} />
+        {level && <span className="type-small whitespace-nowrap">{level}</span>}
         <Icon name="chevron-down" size={12} />
       </button>
     </Tooltip>
   );
 }
 
-/** The context in words and as a thin bar: the top of the model picker. */
+/** How much of the context is used, first as a share: the top of the model picker. */
 export function ContextMeter({ used, window, className, ...rest }: { used: number; window: number } & HTMLAttributes<HTMLDivElement>) {
+  const part = share(used, window) * 100;
   return (
-    <div className={cx("flex flex-col gap-8 px-14 pt-12 pb-12", className)} {...rest}>
-      <div className="flex items-baseline justify-between gap-12">
-        <span className="type-ui text-fg">Context</span>
-        <span className="type-small text-faint tabular-nums">
+    <div className={cx("flex flex-col gap-10 px-14 pt-12 pb-14", className)} {...rest}>
+      <div className="flex items-baseline gap-8 tabular-nums">
+        <span className="type-heading text-fg">{Math.round(part)}%</span>
+        <span className="type-ui text-muted">of context used</span>
+        <span className="ml-auto type-ui text-muted">
           {compact(used)} of {compact(window)}
         </span>
       </div>
-      <span aria-hidden className="h-4 overflow-hidden rounded-pill bg-raised">
-        <span className="block h-full rounded-pill bg-fg" style={{ width: `${share(used, window) * 100}%` }} />
+      <span aria-hidden className="h-6 overflow-hidden rounded-pill bg-pressed">
+        <span className="block h-full rounded-pill bg-fg" style={{ width: `${part}%` }} />
       </span>
     </div>
   );

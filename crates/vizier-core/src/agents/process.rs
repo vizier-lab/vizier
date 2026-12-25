@@ -25,9 +25,9 @@ use crate::{
     indexer::VizierIndexer,
     learning::run::Reflections,
     schema::{
-        AgentConfig, AgentId, DreamStage, ErrorKind, SessionHistoryContent, VizierChannelId,
+        AgentActivity, AgentConfig, AgentId, DreamStage, ErrorKind, SessionHistoryContent, VizierChannelId,
         VizierRequest, VizierRequestContent, VizierResponse, VizierResponseContent, VizierSession,
-        VizierSessionDetail, dream_journal::DreamJournalEntry, history_entries_to_messages,
+        VizierSessionDetail, dream_journal::DreamJournalEntry,
     },
     skill::invocation::{self, Invoked, Parsed},
     storage::{
@@ -825,6 +825,7 @@ async fn refresh_session_detail(
         subagent_depth: 0,
         consultation_chain: vec![],
         deadline: None,
+        run_choice: None,
         dream_sources: vec![],
         secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
         detached: false,
@@ -1336,7 +1337,7 @@ async fn run_checkpoint(
         }
     };
 
-    let messages = history_entries_to_messages(&history);
+    let messages = agent.replay(&history);
     let reactions = crate::agents::agent::system_prompt::reactions::reaction_digest(&history, 0);
     let ctx = ToolContext {
         direct_message: None,
@@ -1355,6 +1356,7 @@ async fn run_checkpoint(
         subagent_depth: 0,
         consultation_chain: vec![],
         deadline: None,
+        run_choice: None,
         dream_sources: vec![],
         secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
         detached: false,
@@ -2113,11 +2115,7 @@ async fn save_dream_entry(
 
     let now = crate::time::now();
     let duration_ms = (now - start_time).num_milliseconds().max(0) as u64;
-    // What `dream_chat` really ran on: the dream's own model only when both are set.
-    let (provider, model) = match (&agent_config.dream_provider, &agent_config.dream_model) {
-        (Some(provider), Some(model)) => (provider, model),
-        _ => (&agent_config.provider, &agent_config.model),
-    };
+    let ran_on = agent_config.choice_for(AgentActivity::Learning);
 
     let entry = DreamJournalEntry {
         id: uuid::Uuid::new_v4().to_string(),
@@ -2129,8 +2127,8 @@ async fn save_dream_entry(
         session_context: None,
         content,
         duration_ms: Some(duration_ms),
-        provider_used: Some(provider.to_string()),
-        model_used: Some(model.clone()),
+        provider_used: Some(ran_on.provider.to_string()),
+        model_used: Some(ran_on.model),
         failed: false,
     };
 

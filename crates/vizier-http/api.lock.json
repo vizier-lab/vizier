@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 2
+    "minor": 3
   },
   "openapi": {
     "components": {
@@ -197,6 +197,9 @@
                     }
                   ]
                 },
+                "activities": {
+                  "$ref": "#/components/schemas/Activities"
+                },
                 "agent_id": {
                   "type": "string"
                 },
@@ -241,6 +244,16 @@
                   "type": [
                     "string",
                     "null"
+                  ]
+                },
+                "effort": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Effort"
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "embedding": {
@@ -401,6 +414,7 @@
                 "name",
                 "provider",
                 "model",
+                "activities",
                 "thinking_depth",
                 "checkpoint_threshold",
                 "fetch",
@@ -8054,6 +8068,59 @@
           ],
           "type": "object"
         },
+        "Activities": {
+          "properties": {
+            "learning": {
+              "$ref": "#/components/schemas/ActivitySetting"
+            },
+            "scheduled": {
+              "$ref": "#/components/schemas/ActivitySetting"
+            },
+            "triggers": {
+              "$ref": "#/components/schemas/ActivitySetting"
+            }
+          },
+          "type": "object"
+        },
+        "ActivitiesPatch": {
+          "additionalProperties": false,
+          "properties": {
+            "learning": {
+              "default": null,
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityPatch"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "scheduled": {
+              "default": null,
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityPatch"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "triggers": {
+              "default": null,
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityPatch"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "type": "object"
+        },
         "Activity": {
           "properties": {
             "agent_total": {
@@ -8101,6 +8168,41 @@
           ],
           "type": "object"
         },
+        "ActivityPatch": {
+          "additionalProperties": false,
+          "properties": {
+            "effort": {
+              "default": null,
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Effort"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "model": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "provider": {
+              "default": null,
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ProviderId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "type": "object"
+        },
         "ActivityRow": {
           "properties": {
             "agent_id": {
@@ -8129,6 +8231,37 @@
             "turns",
             "live"
           ],
+          "type": "object"
+        },
+        "ActivitySetting": {
+          "properties": {
+            "effort": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Effort"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "provider": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ProviderId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
           "type": "object"
         },
         "AdmitOutcome": {
@@ -8327,6 +8460,9 @@
                 }
               ]
             },
+            "activities": {
+              "$ref": "#/components/schemas/Activities"
+            },
             "agent_id": {
               "type": "string"
             },
@@ -8371,6 +8507,16 @@
               "type": [
                 "string",
                 "null"
+              ]
+            },
+            "effort": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Effort"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "embedding": {
@@ -8531,6 +8677,7 @@
             "name",
             "provider",
             "model",
+            "activities",
             "thinking_depth",
             "checkpoint_threshold",
             "fetch",
@@ -8712,6 +8859,16 @@
               "type": [
                 "integer",
                 "null"
+              ]
+            },
+            "effort": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Effort"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "max_output": {
@@ -9871,6 +10028,16 @@
             },
             "content": {
               "type": "string"
+            },
+            "effort_override": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Effort"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "model_override": {
               "oneOf": [
@@ -11057,6 +11224,16 @@
         },
         "CreateAgentRequest": {
           "properties": {
+            "activities": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ActivitiesPatch"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "agent_id": {
               "type": "string"
             },
@@ -11107,6 +11284,16 @@
               "type": [
                 "string",
                 "null"
+              ]
+            },
+            "effort": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Effort"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "embedding": {
@@ -12631,6 +12818,19 @@
             "expected_version"
           ],
           "type": "object"
+        },
+        "Effort": {
+          "enum": [
+            "off",
+            "on",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "type": "string"
         },
         "EmbeddingConfig": {
           "properties": {
@@ -15359,6 +15559,12 @@
                 "null"
               ]
             },
+            "effort": {
+              "items": {
+                "$ref": "#/components/schemas/Effort"
+              },
+              "type": "array"
+            },
             "image_input": {
               "type": [
                 "boolean",
@@ -15378,6 +15584,9 @@
               ]
             }
           },
+          "required": [
+            "effort"
+          ],
           "type": "object"
         },
         "ModelOverride": {
@@ -16011,6 +16220,32 @@
               "required": [
                 "version",
                 "unknown_keys",
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "activity": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "activity_not_connected"
+                  ],
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "provider": {
+                  "$ref": "#/components/schemas/ProviderId"
+                }
+              },
+              "required": [
+                "activity",
+                "provider",
+                "model",
                 "kind"
               ],
               "type": "object"
@@ -18763,6 +18998,33 @@
               },
               "required": [
                 "ClientToolCall"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "Reasoning": {
+                  "properties": {
+                    "model": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "provider",
+                    "model"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "Reasoning"
               ],
               "type": "object"
             },
@@ -21543,6 +21805,16 @@
             },
             "content": {
               "$ref": "#/components/schemas/VizierRequestContent"
+            },
+            "effort_override": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Effort"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "expect_audio_reply": {
               "type": [

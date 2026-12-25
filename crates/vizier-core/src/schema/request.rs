@@ -369,6 +369,10 @@ pub struct VizierRequest {
     /// Explicit provider/model for this chat turn; absent means the configured agent model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_override: Option<ModelOverride>,
+    /// How hard the model thinks on this chat turn; absent means the agent's setting. May be
+    /// sent without `model_override`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort_override: Option<crate::llm::Effort>,
     #[serde(default)]
     pub platform_message_id: Option<PlatformMessageId>,
     pub metadata: serde_json::Value,

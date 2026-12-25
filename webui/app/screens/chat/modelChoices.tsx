@@ -1,22 +1,25 @@
-import { HighlightMatch, Icon, ProviderLogo, type PickerProps, type PickerSection } from '@vizier/design'
-import { useEffect, useMemo, useState } from 'react'
+import { EffortControl, HighlightMatch, Icon, ProviderLogo, type PickerProps, type PickerSection } from '@vizier/design'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type ModelSummary, type ProviderSummary } from '../../api/endpoints/catalogue'
 import { loadModels, loadProviders, logoOf } from '../../lib/catalogue'
+import { effortLabel, effortLevels, fitEffort, isEffort, replacedNote, type Effort } from '../../lib/effort'
+import { tidy, type ChatChoice } from '../../lib/modelOverride'
 import { useSession } from '../../stores/session'
-import type { ModelOverride } from '../../api/frames'
 
 const MEDIA_ONLY = new Set(['elevenlabs', 'voyageai', 'hyperbolic'])
-export type ModelChoice = { provider: string; model: string; name: string; providerInfo?: ProviderSummary; modelInfo?: ModelSummary; isDefault?: boolean; unavailable?: boolean }
+export type ModelChoice = { provider: string; model: string; name: string; providerInfo?: ProviderSummary; modelInfo?: ModelSummary }
 
-type AgentModel = { provider: string; model: string } | null | undefined
+/** The agent's own model and thinking effort. */
+export type AgentModel = { provider: string; model: string; effort?: Effort | null } | null | undefined
 
 export const modelLabel = (choice: Pick<ModelChoice, 'provider' | 'model'>) => `${choice.provider}/${choice.model}`
 
 /** The models a conversation can be switched to, and what its saved choice means now. */
-export function useModelChoices(value: ModelOverride | null, defaultModel: AgentModel) {
+export function useModelChoices(value: ChatChoice | null, own: AgentModel) {
     const [query, setQuery] = useState('')
-    const [providers, setProviders] = useState<ProviderSummary[]>()
-    const [choices, setChoices] = useState<ModelChoice[]>([])
+    // The provider picked on the rail; until then the one in use.
+    const [picked, setPicked] = useState<string>()
+    const [listed, setListed] = useState<ModelChoice[]>([])
     const [loading, setLoading] = useState(true)
     const [failed, setFailed] = useState(false)
     const userId = useSession((state) => state.user?.user_id)
@@ -36,9 +39,8 @@ export function useModelChoices(value: ModelOverride | null, defaultModel: Agent
                 models: await loadModels(provider.id).catch(() => null),
             })))
             if (!live) return
-            setProviders(eligible)
             if (lists.some((row) => row.models === null)) throw new Error('model catalogue request failed')
-            setChoices(lists.flatMap(({ provider, models }) => (models ?? []).map((model) => ({
+            setListed(lists.flatMap(({ provider, models }) => (models ?? []).map((model) => ({
                 provider: provider.id,
                 model: model.id,
                 name: model.name,
@@ -54,66 +56,132 @@ export function useModelChoices(value: ModelOverride | null, defaultModel: Agent
         return () => { live = false }
     }, [userId])
 
+    const ownProvider = own?.provider
+    const ownModel = own?.model
+    // The agent's own model is always there to go back to, even one the catalogue doesn't list.
+    const choices = useMemo(() => {
+        if (!ownProvider || !ownModel || listed.some((c) => c.provider === ownProvider && c.model === ownModel)) return listed
+        const providerInfo = listed.find((c) => c.provider === ownProvider)?.providerInfo
+        return [{ provider: ownProvider, model: ownModel, name: ownModel, providerInfo }, ...listed]
+    }, [listed, ownProvider, ownModel])
+
+    const chosen = value?.model ?? null
     const loaded = !loading && !failed
-    const saved = value && choices.find((choice) => choice.provider === value.provider && choice.model === value.model)
-    const stale: ModelChoice | null = value && loaded && !saved
-        ? { provider: value.provider, model: value.model, name: modelLabel(value), unavailable: true }
-        : null
-    const options = useMemo(() => {
+    const saved = chosen && choices.find((choice) => choice.provider === chosen.provider && choice.model === chosen.model)
+    const stale = !!chosen && loaded && !saved ? modelLabel(chosen) : null
+    const current = chosen ? (saved ?? undefined) : choices.find((c) => c.provider === ownProvider && c.model === ownModel)
+
+    const providers = useMemo(() => [...new Map(choices.map((c) => [c.provider, c.providerInfo])).entries()].map(([id, info]) => ({ id, info })), [choices])
+    const inUse = chosen?.provider ?? ownProvider
+    const tab = picked ?? (providers.some((p) => p.id === inUse) ? inUse : providers[0]?.id)
+    const sections: PickerSection<ModelChoice>[] = useMemo(() => {
         const q = query.trim().toLowerCase()
-        const matching = choices.filter((choice) => !q || modelLabel(choice).toLowerCase().includes(q) || choice.name.toLowerCase().includes(q))
-        return [{ provider: '', model: '', name: 'Agent default', isDefault: true }, ...matching]
-    }, [choices, query])
-    const sections: PickerSection<ModelChoice>[] = [{ items: options }]
-    // A saved choice missing from the list stays on the trigger, but as a refused row it is not
-    // offered again as if it could be picked.
-    const selectedProvider = providers?.find((provider) => provider.id === value?.provider)
-    const shownProvider = value ? selectedProvider : providers?.find((provider) => provider.id === defaultModel?.provider)
-    const available = value === null || !loaded || (!!saved && !failed)
-    return { value, defaultModel, query, setQuery, choices, sections, loading, failed, loaded, saved, stale, shownProvider, available }
+        const items = q
+            ? choices.filter((c) => `${modelLabel(c)} ${c.name} ${c.providerInfo?.name ?? ''}`.toLowerCase().includes(q))
+            : choices.filter((c) => c.provider === tab)
+        return [{ items }]
+    }, [choices, query, tab])
+    /** Names that more than one model of a provider has, so its id is needed to tell them apart. */
+    const shared = useMemo(() => {
+        const seen = new Set<string>()
+        const twice = new Set<string>()
+        for (const c of choices) {
+            const name = `${c.provider}/${c.name}`
+            if (seen.has(name)) twice.add(name)
+            seen.add(name)
+        }
+        return twice
+    }, [choices])
+
+    const offered = current?.modelInfo?.caps.effort ?? []
+    const wanted = value?.effort ?? own?.effort ?? null
+    const reset = useCallback(() => {
+        setQuery('')
+        setPicked(undefined)
+    }, [])
+    const available = chosen === null || !loaded || !!saved
+    return { value, own, query, setQuery, choices, sections, shared, providers, tab, setTab: setPicked, reset, loading, failed, loaded, saved, stale, current, offered, wanted, available }
 }
 
+export type ModelChoices = ReturnType<typeof useModelChoices>
+
+/** The level in force for this conversation, by name; nothing when the model decides. */
+export function levelInForce({ wanted, offered }: Pick<ModelChoices, 'wanted' | 'offered'>): string | undefined {
+    const level = fitEffort(wanted, offered)
+    return level && effortLabel(level)
+}
+
+type ModelList = Pick<
+    PickerProps<ModelChoice>,
+    'label' | 'itemHeight' | 'search' | 'rail' | 'stayOpen' | 'selectedKey' | 'sections' | 'getKey' | 'loading' | 'empty' | 'onSelect' | 'renderItem' | 'footer'
+>
+
 /** The list of models as a Picker shows it, for a picker that opens from a button and for one in place. */
-export function modelList(
-    { value, defaultModel, query, setQuery, choices, sections, loading, failed }: ReturnType<typeof useModelChoices>,
-    onChange: (choice: ModelOverride | null) => void
-): Pick<PickerProps<ModelChoice>, 'label' | 'itemHeight' | 'search' | 'sections' | 'getKey' | 'loading' | 'empty' | 'onSelect' | 'renderItem'> {
+export function modelList(models: ModelChoices, onChange: (choice: ChatChoice | null) => void, touch = false): ModelList {
+    const { value, own, query, setQuery, choices, sections, shared, providers, tab, setTab, reset, loading, failed, current, offered, wanted } = models
+    const isOwn = (c: Pick<ModelChoice, 'provider' | 'model'>) => c.provider === own?.provider && c.model === own.model
+    const fitted = fitEffort(wanted, offered)
     return {
         label: 'Chat model',
-        itemHeight: 48,
-        search: { placeholder: 'Search provider and model', value: query, onChange: setQuery, total: loading ? undefined : `${choices.length}` },
+        itemHeight: touch ? 44 : 36,
+        search: { placeholder: loading || choices.length === 0 ? 'Search models' : `Search ${choices.length} models`, value: query, onChange: setQuery },
+        rail:
+            providers.length > 1
+                ? {
+                      label: 'Providers',
+                      items: providers.map(({ id, info }) => ({
+                          id,
+                          label: info?.name ?? id,
+                          icon: <ProviderLogo provider={id} name={info?.name ?? id} size="sm" {...logoOf(info)} />,
+                      })),
+                      value: query.trim() ? undefined : tab,
+                      onChange: (id) => {
+                          setQuery('')
+                          setTab(id)
+                      },
+                  }
+                : undefined,
+        stayOpen: true,
+        selectedKey: current && modelLabel(current),
         sections,
-        getKey: (choice) => (choice.isDefault ? 'agent-default' : modelLabel(choice)),
+        getKey: modelLabel,
         loading,
         empty: failed ? 'The model catalogue could not be loaded.' : choices.length === 0 ? 'No eligible chat models are available.' : 'No matching models.',
         onSelect: (choice) => {
-            if (choice.unavailable) return
-            setQuery('')
-            onChange(choice.isDefault ? null : { provider: choice.provider, model: choice.model })
+            reset()
+            onChange(tidy({ model: isOwn(choice) ? undefined : { provider: choice.provider, model: choice.model }, effort: value?.effort }))
         },
-        renderItem: (choice, { query, active }) => <ModelChoiceRow choice={choice} query={query} active={active} current={choice.isDefault ? !value : modelLabel(choice) === (value && modelLabel(value))} own={defaultModel ? modelLabel(defaultModel) : undefined} />,
+        renderItem: (choice, { query }) => {
+            const providerName = choice.providerInfo?.name ?? choice.provider
+            return (
+                <span title={modelLabel(choice)} className="flex min-w-0 flex-1 items-center gap-10">
+                    <span className="min-w-0 truncate type-ui text-fg">
+                        <HighlightMatch text={choice.name} query={query} />
+                    </span>
+                    {shared.has(`${choice.provider}/${choice.name}`) && <span className="min-w-0 truncate type-mono-xs text-faint">{choice.model}</span>}
+                    <span className="ml-auto shrink-0 type-small text-faint">
+                        {[query.trim() && providerName, isOwn(choice) && 'Agent default'].filter(Boolean).join(' · ')}
+                    </span>
+                    {current && modelLabel(choice) === modelLabel(current) && <Icon name="check" size={14} className="shrink-0" />}
+                </span>
+            )
+        },
+        footer: (
+            <EffortControl
+                levels={effortLevels(offered)}
+                value={fitted}
+                note={replacedNote(wanted, offered)}
+                onChange={(effort) => isEffort(effort) && onChange(tidy({ model: value?.model, effort }))}
+                onReset={
+                    value
+                        ? () => {
+                              reset()
+                              onChange(null)
+                          }
+                        : undefined
+                }
+                resetTitle="Back to the agent’s model and effort"
+            />
+        ),
     }
-}
-
-/** `own` is the agent's own model, which Agent default stands for. */
-function ModelChoiceRow({ choice, query, active, current, own }: { choice: ModelChoice; query: string; active: boolean; current: boolean; own?: string }) {
-    return choice.isDefault ? (
-        <div className="flex min-w-0 flex-1 items-center gap-10">
-            <div className="flex min-w-0 flex-1 flex-col">
-                <span className="type-ui text-fg">Agent default</span>
-                {own && <span className="truncate type-small text-faint">{own}</span>}
-            </div>
-            {current && <Icon name="check" size={14} className="shrink-0" />}
-        </div>
-    ) : (
-        <div className={`flex min-w-0 flex-1 items-center gap-10 ${choice.unavailable && !active ? 'opacity-50' : ''}`}>
-            <ProviderLogo provider={choice.provider} name={choice.providerInfo?.name ?? choice.provider} size="sm" {...logoOf(choice.providerInfo)} />
-            <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate type-ui text-fg"><HighlightMatch text={modelLabel(choice)} query={query} /></span>
-                <span className="truncate type-small text-faint">{choice.name}</span>
-            </div>
-            {choice.unavailable && <span className="shrink-0 type-small text-retrying">unavailable</span>}
-            {current && <Icon name="check" size={14} className="shrink-0" />}
-        </div>
-    )
 }

@@ -13,6 +13,28 @@ message AccountView {
   optional string email = 3;
 }
 
+// The settings of the agent's work besides chat.
+message Activities {
+  ActivitySetting learning = 1;
+  ActivitySetting scheduled = 2;
+  ActivitySetting triggers = 3;
+}
+
+// Changes to the agent's work besides chat. What is left out stays as it is.
+message ActivitiesPatch {
+  ActivityPatch learning = 1;
+  ActivityPatch scheduled = 2;
+  ActivityPatch triggers = 3;
+}
+
+// A change to one kind of work. What is left out stays as it is; `null` goes back to chat's.
+message ActivityPatch {
+  optional Effort.Enum effort = 1;
+  // Its own model; `null`, with `provider`, for the chat model.
+  optional string model = 2;
+  optional string provider = 3;
+}
+
 message ActivityRow {
   // `null` for the "All N" row.
   optional string agent_id = 1;
@@ -20,6 +42,14 @@ message ActivityRow {
   bool live = 3;
   // Turns started in each of the 24 hours of [`Activity::hours`].
   repeated uint64 turns = 4;
+}
+
+// The model and effort of one kind of work. Whatever is left out follows chat.
+message ActivitySetting {
+  optional Effort.Enum effort = 1;
+  // Its own model. Left out, it uses the chat model.
+  optional string model = 2;
+  optional string provider = 3;
 }
 
 // How an event was received, as the webhook answers its sender.
@@ -125,6 +155,7 @@ message AgentModelInfo {
   optional uint64 max_output = 3;
   string model = 4;
   string provider = 5;
+  optional Effort.Enum effort = 6;
 }
 
 // How an agent's face is drawn when it has no uploaded picture. Every member is optional: an
@@ -527,6 +558,7 @@ message CreateAgentRequest {
   optional uint64 context_window = 4;
   optional string description = 5;
   optional bool dream_enabled = 6;
+  // The learning model, under its old name. Ignored beside `activities.learning`.
   optional string dream_model = 7;
   optional string dream_provider = 8;
   optional string dream_schedule = 9;
@@ -545,6 +577,8 @@ message CreateAgentRequest {
   // Whether it learns from each chat once the chat is quiet. On for a new agent; a save that
   // leaves it out keeps what it was.
   optional bool reflection_enabled = 22;
+  ActivitiesPatch activities = 23;
+  optional Effort.Enum effort = 24;
 }
 
 message CreateAgentTools {
@@ -764,6 +798,23 @@ message DreamStage {
     extraction = 1;
     consolidation = 2;
     review = 3;
+  }
+}
+
+// How hard the model thinks before it answers. A level the model doesn't have is replaced by
+// the nearest lower one it has, or by its lowest. `off` and `on` are for models that only
+// switch thinking off or on.
+message Effort {
+  enum Enum {
+    EFFORT_UNSPECIFIED = 0;
+    off = 1;
+    on = 2;
+    minimal = 3;
+    low = 4;
+    medium = 5;
+    high = 6;
+    xhigh = 7;
+    max = 8;
   }
 }
 
@@ -1270,6 +1321,8 @@ message ModelCaps {
   optional bool image_input = 2;
   optional bool reasoning = 3;
   optional bool tool_call = 4;
+  // The thinking levels this provider and model offer, in order. Empty when there are none.
+  repeated Effort.Enum effort = 5;
 }
 
 // An explicit per-chat model choice. Provider and complete model id remain separate.
@@ -1411,16 +1464,13 @@ message PeriodTotals {
 
 // A note about the file as a whole.
 message PlanNote {
-  PlanNoteKind.Enum kind = 1;
+  // Which variant this is: `newer_vizier`, `activity_not_connected`.
+  string kind = 1;
   repeated string unknown_keys = 2;
-  string version = 3;
-}
-
-message PlanNoteKind {
-  enum Enum {
-    PLAN_NOTE_KIND_UNSPECIFIED = 0;
-    newer_vizier = 1;
-  }
+  optional string version = 3;
+  optional string activity = 4;
+  optional string model = 5;
+  optional string provider = 6;
 }
 
 // A named set of grants. Shares store grants; the preset is read back from them.

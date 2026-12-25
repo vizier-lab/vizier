@@ -11079,6 +11079,7 @@
               "name",
               "provider",
               "model",
+              "activities",
               "thinking_depth",
               "checkpoint_threshold",
               "fetch",
@@ -11106,6 +11107,10 @@
                     "type": "null"
                   }
                 ]
+              },
+              "activities": {
+                "$ref": "#/components/schemas/Activities",
+                "description": "The models the agent's other work runs on, where they differ from chat."
               },
               "agent_id": {
                 "type": "string"
@@ -11141,12 +11146,14 @@
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "description": "The learning model, under its old name. Use `activities.learning`."
               },
               "dream_provider": {
                 "oneOf": [
                   {
-                    "$ref": "#/components/schemas/ProviderId"
+                    "$ref": "#/components/schemas/ProviderId",
+                    "description": "The learning model's provider, under its old name. Use `activities.learning`."
                   },
                   {
                     "type": "null"
@@ -11157,6 +11164,17 @@
                 "type": [
                   "string",
                   "null"
+                ]
+              },
+              "effort": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Effort",
+                    "description": "How hard the chat model thinks. Absent: the model's own default."
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "embedding": {
@@ -19346,6 +19364,67 @@
           }
         }
       },
+      "Activities": {
+        "type": "object",
+        "description": "The settings of the agent's work besides chat.",
+        "properties": {
+          "learning": {
+            "$ref": "#/components/schemas/ActivitySetting",
+            "description": "Reflections and dreams."
+          },
+          "scheduled": {
+            "$ref": "#/components/schemas/ActivitySetting",
+            "description": "Runs of scheduled tasks."
+          },
+          "triggers": {
+            "$ref": "#/components/schemas/ActivitySetting",
+            "description": "Runs started by triggers."
+          }
+        }
+      },
+      "ActivitiesPatch": {
+        "type": "object",
+        "description": "Changes to the agent's work besides chat. What is left out stays as it is.",
+        "properties": {
+          "learning": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivityPatch",
+                "description": "Reflections and dreams."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "scheduled": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivityPatch",
+                "description": "Runs of scheduled tasks."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "triggers": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivityPatch",
+                "description": "Runs started by triggers."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
       "Activity": {
         "type": "object",
         "required": [
@@ -19397,6 +19476,45 @@
           }
         }
       },
+      "ActivityPatch": {
+        "type": "object",
+        "description": "A change to one kind of work. What is left out stays as it is; `null` goes back to chat's.",
+        "properties": {
+          "effort": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Effort",
+                "description": "How hard it thinks. `null` for the chat effort on the chat model, or the model's own\ndefault on another model."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its own model; `null`, with `provider`, for the chat model.",
+            "default": null
+          },
+          "provider": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProviderId",
+                "description": "The provider of its own model. Change it together with `model`."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
       "ActivityRow": {
         "type": "object",
         "required": [
@@ -19426,6 +19544,41 @@
               "minimum": 0
             },
             "description": "Turns started in each of the 24 hours of [`Activity::hours`]."
+          }
+        }
+      },
+      "ActivitySetting": {
+        "type": "object",
+        "description": "The model and effort of one kind of work. Whatever is left out follows chat.",
+        "properties": {
+          "effort": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Effort",
+                "description": "How hard it thinks. Left out, it is the chat effort on the chat model, and the model's\nown default on another model."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its own model. Left out, it uses the chat model."
+          },
+          "provider": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProviderId",
+                "description": "The provider of its own model. Given together with `model`, or not at all."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -19634,6 +19787,7 @@
           "name",
           "provider",
           "model",
+          "activities",
           "thinking_depth",
           "checkpoint_threshold",
           "fetch",
@@ -19661,6 +19815,10 @@
                 "type": "null"
               }
             ]
+          },
+          "activities": {
+            "$ref": "#/components/schemas/Activities",
+            "description": "The models the agent's other work runs on, where they differ from chat."
           },
           "agent_id": {
             "type": "string"
@@ -19696,12 +19854,14 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The learning model, under its old name. Use `activities.learning`."
           },
           "dream_provider": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ProviderId"
+                "$ref": "#/components/schemas/ProviderId",
+                "description": "The learning model's provider, under its old name. Use `activities.learning`."
               },
               {
                 "type": "null"
@@ -19712,6 +19872,17 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "effort": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Effort",
+                "description": "How hard the chat model thinks. Absent: the model's own default."
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "embedding": {
@@ -20061,6 +20232,17 @@
             ],
             "format": "int64",
             "minimum": 0
+          },
+          "effort": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Effort",
+                "description": "The thinking effort chosen for chats. Absent when the model is left at its own default."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "max_output": {
             "type": [
@@ -21278,6 +21460,17 @@
           },
           "content": {
             "type": "string"
+          },
+          "effort_override": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Effort",
+                "description": "How hard the model thinks on this turn. Follows the rules of `model_override`, and may be\nsent without it."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "model_override": {
             "oneOf": [
@@ -22543,6 +22736,17 @@
           "model"
         ],
         "properties": {
+          "activities": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivitiesPatch",
+                "description": "The models the agent's other work runs on. What a save leaves out keeps what it was."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "agent_id": {
             "type": "string"
           },
@@ -22583,12 +22787,14 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The learning model, under its old name. Ignored beside `activities.learning`."
           },
           "dream_provider": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ProviderId"
+                "$ref": "#/components/schemas/ProviderId",
+                "description": "The learning model's provider, under its old name. Ignored beside `activities.learning`."
               },
               {
                 "type": "null"
@@ -22599,6 +22805,17 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "effort": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Effort",
+                "description": "How hard the chat model thinks. A save that leaves it out keeps what it was; `null` is\nthe model's own default."
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "embedding": {
@@ -24213,6 +24430,20 @@
             ]
           }
         }
+      },
+      "Effort": {
+        "type": "string",
+        "description": "How hard the model thinks before it answers. A level the model doesn't have is replaced by\nthe nearest lower one it has, or by its lowest. `off` and `on` are for models that only\nswitch thinking off or on.",
+        "enum": [
+          "off",
+          "on",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       "EmbeddingConfig": {
         "type": "object",
@@ -27153,12 +27384,22 @@
       },
       "ModelCaps": {
         "type": "object",
+        "required": [
+          "effort"
+        ],
         "properties": {
           "attachment": {
             "type": [
               "boolean",
               "null"
             ]
+          },
+          "effort": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Effort"
+            },
+            "description": "The thinking levels this provider and model offer, in order. Empty when there are none."
           },
           "image_input": {
             "type": [
@@ -27848,6 +28089,33 @@
               },
               "version": {
                 "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "`activity` (`learning`, `scheduled` or `triggers`) has a model of its own from a provider\nthat isn't connected here. The agent imports, but that work fails until it is.",
+            "required": [
+              "activity",
+              "provider",
+              "model",
+              "kind"
+            ],
+            "properties": {
+              "activity": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "activity_not_connected"
+                ]
+              },
+              "model": {
+                "type": "string"
+              },
+              "provider": {
+                "$ref": "#/components/schemas/ProviderId"
               }
             }
           }
@@ -30800,6 +31068,35 @@
                   },
                   "state": {},
                   "tool": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What the model was thinking before the narration, tool calls or reply that follow, in the\nform its provider gives out. Only the chat's own page shows it: it is never searched,\nshared or posted to a channel, and only the model that wrote it may be sent it back.",
+            "required": [
+              "Reasoning"
+            ],
+            "properties": {
+              "Reasoning": {
+                "type": "object",
+                "description": "What the model was thinking before the narration, tool calls or reply that follow, in the\nform its provider gives out. Only the chat's own page shows it: it is never searched,\nshared or posted to a channel, and only the model that wrote it may be sent it back.",
+                "required": [
+                  "text",
+                  "provider",
+                  "model"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "text": {
                     "type": "string"
                   }
                 }
@@ -33821,6 +34118,17 @@
           },
           "content": {
             "$ref": "#/components/schemas/VizierRequestContent"
+          },
+          "effort_override": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Effort",
+                "description": "How hard the model thinks on this chat turn; absent means the agent's setting. May be\nsent without `model_override`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "expect_audio_reply": {
             "type": [

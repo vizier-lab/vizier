@@ -51,8 +51,7 @@ pub struct AffectedAgent {
 /// The features of `config` that use `provider`.
 fn features(config: &AgentConfig, provider: &ProviderId) -> Vec<&'static str> {
     let tools = &config.tools;
-    let chat = config.provider == *provider
-        || config.dream_provider.as_ref() == Some(provider)
+    let chat = config.providers_in_use().contains(provider)
         || (tools.read_image.enabled
             && tools.read_image.settings.provider.as_ref() == Some(provider));
     let mut out = vec![];
@@ -85,8 +84,7 @@ pub async fn used_by_all(deps: &VizierDependencies) -> HashMap<ProviderId, (Used
     let agents = deps.storage.list_agents().await.unwrap_or_default();
     let mut out: HashMap<ProviderId, (UsedBy, Vec<AffectedAgent>)> = HashMap::new();
     for (agent_id, config) in &agents {
-        let mut ids: Vec<ProviderId> = vec![config.provider.clone()];
-        ids.extend(config.dream_provider.clone());
+        let mut ids: Vec<ProviderId> = config.providers_in_use();
         ids.extend(config.tools.read_image.settings.provider.clone());
         ids.extend(config.tools.stt.settings.provider.credentials());
         ids.extend(config.tools.tts.settings.provider.credentials());
@@ -714,6 +712,8 @@ mod tests {
             context_source: ContextSource::Unknown,
             max_tokens: None,
             max_output: None,
+            reasoning: Default::default(),
+            refusals: Default::default(),
             caps: Capabilities::default(),
             cost: None,
             stream_required: false,
@@ -982,8 +982,8 @@ mod tests {
 
         let mut dream = agent_config();
         dream.name = "Acme Dream".into();
-        dream.dream_provider = Some(ProviderId::AMAZON_BEDROCK_SSO);
-        dream.dream_model = Some(PROFILE_ARN.into());
+        dream.activities.learning.provider = Some(ProviderId::AMAZON_BEDROCK_SSO);
+        dream.activities.learning.model = Some(PROFILE_ARN.into());
         deps.storage
             .create_agent("acme-dream", &dream)
             .await

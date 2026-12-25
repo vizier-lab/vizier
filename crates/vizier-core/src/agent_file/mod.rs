@@ -382,6 +382,9 @@ pub struct LeftOut {
 pub enum PlanNote {
     /// Written by a newer Vizier in a format this one reads; these settings are left out.
     NewerVizier { version: String, unknown_keys: Vec<String> },
+    /// `activity` (`learning`, `scheduled` or `triggers`) has a model of its own from a provider
+    /// that isn't connected here. The agent imports, but that work fails until it is.
+    ActivityNotConnected { activity: String, provider: crate::config::provider::ProviderId, model: String },
 }
 
 /// What an import would do with a file: the answer to inspecting it, and the dry run.

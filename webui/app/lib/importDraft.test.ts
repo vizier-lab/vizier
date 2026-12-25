@@ -6,7 +6,7 @@ import { ApiError } from '../api/client'
 const inspectImport = vi.fn()
 vi.mock('../api/endpoints/agentFile', () => ({ inspectImport: (f: File, init?: UploadInit) => inspectImport(f, init) }))
 
-import { choicesOf, draftOf, heldParts, leftOutItems, nothingToSetUp, requirementOf, setUpOf, startingDecisions, stepOf, stillMissing, unreadableReason, useImport } from './importDraft'
+import { choicesOf, draftOf, heldParts, leftOutItems, modelNotes, nothingToSetUp, requirementOf, setUpOf, startingDecisions, stepOf, stillMissing, unreadableReason, useImport } from './importDraft'
 
 const plan: ImportPlan = {
     file: { form: 'archive', bytes: 4800, vizier_version: '0.18.0' },
@@ -86,6 +86,23 @@ describe('importDraft', () => {
         expect(
             unreadableReason(new ApiError(403, 'forbidden', 'Not allowed'))
         ).toBe('Not allowed')
+    })
+
+    it('notes each model whose provider isn’t connected, until another is chosen', () => {
+        const odd: ImportPlan = {
+            ...plan,
+            agent: { ...plan.agent, activities: { learning: { provider: 'acme', model: 'small' } } },
+            notes: [
+                { kind: 'newer_vizier', version: '9.0.0', unknown_keys: [] },
+                { kind: 'activity_not_connected', activity: 'learning', provider: 'acme', model: 'small' },
+            ],
+        }
+        const { form } = draftOf(odd)
+        expect(modelNotes(odd, form)).toEqual(['Learning uses small, but acme isn’t connected here. Until it is, that work fails.'])
+        expect(modelNotes(odd, form, ['acme'])).toEqual([])
+        form.activities.learning = { ...form.activities.learning, provider: 'dummyplug', model: 'dummyplug' }
+        expect(modelNotes(odd, form)).toEqual([])
+        expect(modelNotes(plan, draftOf(plan).form)).toEqual([])
     })
 
     it('says what is left out and why', () => {

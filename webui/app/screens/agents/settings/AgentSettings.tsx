@@ -53,6 +53,7 @@ const ADVANCED_FIELDS = ['promptTimeout', 'toolsTimeout', 'checkpointPercent', '
 /** The folded part a field's problem is in, to open it: a fold, or an ability's settings. */
 export function foldOf(field: string): string | undefined {
     if (field === 'contextWindow' || field === 'maxTokens' || field === 'vision') return 'limits'
+    if (field.startsWith('activity:')) return field
     if (field === 'ttsSpeed') return 'voice'
     if (field === 'dreamSchedule') return 'dream'
     if (field === 'imageGen') return 'draw'
@@ -82,11 +83,13 @@ type Props = {
     exporting?: ReactNode
     /** Import: the file's connections are chosen and set up in their own steps, so Addons isn't shown. */
     importing?: boolean
+    /** Import: what to know about the file's models, under the Model section. */
+    modelNote?: ReactNode
     remove?: ReactNode
 }
 
 /** Every setting of an agent on one page: Config for one that exists, Custom for a new one. */
-export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = true, maySelfManage, selfManageReadOnly, kinds, permissions = [], reveal, sharing, exporting, importing, remove }: Props) {
+export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = true, maySelfManage, selfManageReadOnly, kinds, permissions = [], reveal, sharing, exporting, importing, modelNote, remove }: Props) {
     const f = draft.form
     const set = (patch: Partial<AgentForm>) => onDraft({ ...draft, form: { ...f, ...patch } })
     const selfManage = (next: SelfManage) => onDraft({ ...draft, selfManage: next })
@@ -152,7 +155,8 @@ export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = tr
             </SettingsSection>
 
             <SettingsSection id={SECTIONS.model} title="Model">
-                <ModelSection form={f} errors={errors} set={set} limitsOpen={!!open.limits} onLimitsOpen={(o) => toggle('limits', o)} />
+                <ModelSection form={f} errors={errors} set={set} open={open} onOpen={toggle} />
+                {modelNote && <div className="type-small text-faint empty:hidden">{modelNote}</div>}
             </SettingsSection>
 
             <SettingsSection id={SECTIONS.abilities} title="What it can do" description="It always remembers, can keep a schedule and learns skills.">

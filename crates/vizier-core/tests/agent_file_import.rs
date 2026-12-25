@@ -57,8 +57,8 @@ fn agent_config() -> AgentConfig {
         reflection_enabled: None,
         dream_enabled: false,
         dream_schedule: None,
-        dream_provider: None,
-        dream_model: None,
+        effort: None,
+        activities: Default::default(),
         avatar_url: None,
         profile: None,
         embedding: None,
@@ -626,7 +626,6 @@ async fn an_integration_comes_with_the_key_the_importer_gives() {
     assert_eq!(to.deps().storage.get_agent_secret("pele", "OPENWEATHER_KEY").await.unwrap().as_deref(), Some("k-987654321"));
 }
 
-
 fn connection(kind: &str, name: &str, settings: serde_json::Value) -> vizier_core::schema::Integration {
     let now = vizier_core::time::now();
     vizier_core::schema::Integration {
@@ -814,4 +813,36 @@ async fn the_command_line_sets_any_field_of_a_connection() {
     assert_eq!(of("github")["env"]["GITHUB_TOKEN"], "t");
     assert_eq!(of("brave")["api_key"], "123", "text stays text");
     assert_eq!(of("brave")["safesearch"], false);
+}
+
+/// A file from before learning had a setting of its own names a dream model. It arrives as the
+/// learning model, with a note when its provider isn't connected here, and doesn't stop the import.
+#[tokio::test]
+async fn an_old_dream_model_arrives_as_the_learning_model() {
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(
+        file.path(),
+        "format: 1\nvizier_version: 0.18.3\nagent:\n  agent_id: pele\n  name: Pele\n  provider: dummyplug\n  model: dummyplug\n  \
+         dream_provider: not-connected\n  dream_model: small\nrequires:\n  model:\n    provider: dummyplug\n    model: dummyplug\n",
+    )
+    .unwrap();
+    let (to, _dir) = install().await;
+    let s = to.services();
+    let plan = agent_file::inspect(&s, &importer(), file.path()).await.unwrap();
+    let notes = serde_json::to_value(&plan.notes).unwrap();
+    assert_eq!(
+        notes,
+        serde_json::json!([{ "kind": "activity_not_connected", "activity": "learning", "provider": "not-connected", "model": "small" }])
+    );
+    agent_file::import(&s, &importer(), file.path(), choices(&plan)).await.unwrap();
+    let config = to.deps().storage.get_agent("pele").await.unwrap().unwrap();
+    assert_eq!(config.activities.learning.model.as_deref(), Some("small"));
+
+    // Exported again, it goes under the new name only.
+    let owner = person("importer-q1", &[]);
+    let again = agent_file::export(&s, &owner, "pele", &ExportChoice::default()).await.unwrap().file;
+    let plan = agent_file::inspect(&s, &importer(), again.path()).await.unwrap();
+    let agent = serde_json::to_value(&plan.agent).unwrap();
+    assert_eq!(agent["activities"]["learning"]["model"], "small", "{agent}");
+    assert!(agent["dream_model"].is_null(), "{agent}");
 }

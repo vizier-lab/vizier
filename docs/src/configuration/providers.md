@@ -1,6 +1,6 @@
 # Providers
 
-A provider is an LLM backend. Providers are shared across all agents; each agent picks one `provider` + `model` (and optionally a different `dream_provider`/`dream_model` for its reflections and dreams, and a vision model for read-image).
+A provider is an LLM backend. Providers are shared across all agents; each agent picks one `provider` + `model` for chat, and optionally others for [learning, scheduled tasks and triggers](./agents.md#a-model-for-each-kind-of-work) and a vision model for read-image.
 
 ![Settings → Providers](../images/providers.png)
 
@@ -35,6 +35,12 @@ vizier:
     refresh: true   # default
     ttl: 24h        # default; how often a person's visit may trigger a check
 ```
+
+## Thinking
+
+Many models can think before they answer, and you can choose [how hard](./agents.md#thinking-effort). Vizier sends the choice in each provider's own form. On Azure OpenAI's own models it isn't offered, because Vizier can't tell which deployment accepts it; Amazon Bedrock offers it for Claude models.
+
+What a provider lets Vizier read of that thinking is saved with the conversation and shown as thoughts in its activity trail. Some providers return a summary and some nothing at all. The newest Claude models give a summary of their thinking, and their short notes between tool calls arrive as part of it. Thinking is never searched, sent to a chat platform or [shared](./sharing.md).
 
 ## Connecting a provider
 

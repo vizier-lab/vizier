@@ -2576,6 +2576,8 @@ export interface components {
         APIResponse_AgentDetail: {
             data?: {
                 access?: components["schemas"]["AgentAccess"] | null;
+                /** @description The models the agent's other work runs on, where they differ from chat. */
+                activities: components["schemas"]["Activities"];
                 agent_id: string;
                 avatar_url?: string | null;
                 /** Format: double */
@@ -2584,9 +2586,11 @@ export interface components {
                 context_window?: number | null;
                 description?: string | null;
                 dream_enabled: boolean;
+                /** @description The learning model, under its old name. Use `activities.learning`. */
                 dream_model?: string | null;
                 dream_provider?: components["schemas"]["ProviderId"] | null;
                 dream_schedule?: string | null;
+                effort?: components["schemas"]["Effort"] | null;
                 embedding?: components["schemas"]["EmbeddingConfig"] | null;
                 fetch: boolean;
                 http_client: boolean;
@@ -4848,6 +4852,24 @@ export interface components {
             account_name: string;
             email?: string | null;
         };
+        /** @description The settings of the agent's work besides chat. */
+        Activities: {
+            /** @description Reflections and dreams. */
+            learning?: components["schemas"]["ActivitySetting"];
+            /** @description Runs of scheduled tasks. */
+            scheduled?: components["schemas"]["ActivitySetting"];
+            /** @description Runs started by triggers. */
+            triggers?: components["schemas"]["ActivitySetting"];
+        };
+        /** @description Changes to the agent's work besides chat. What is left out stays as it is. */
+        ActivitiesPatch: {
+            /** @default null */
+            learning: components["schemas"]["ActivityPatch"] | null;
+            /** @default null */
+            scheduled: components["schemas"]["ActivityPatch"] | null;
+            /** @default null */
+            triggers: components["schemas"]["ActivityPatch"] | null;
+        };
         Activity: {
             agent_total: number;
             all?: components["schemas"]["ActivityRow"] | null;
@@ -4857,6 +4879,18 @@ export interface components {
             rows: components["schemas"]["ActivityRow"][];
             today_by_kind?: components["schemas"]["TodayByKind"] | null;
         };
+        /** @description A change to one kind of work. What is left out stays as it is; `null` goes back to chat's. */
+        ActivityPatch: {
+            /** @default null */
+            effort: components["schemas"]["Effort"] | null;
+            /**
+             * @description Its own model; `null`, with `provider`, for the chat model.
+             * @default null
+             */
+            model: string | null;
+            /** @default null */
+            provider: components["schemas"]["ProviderId"] | null;
+        };
         ActivityRow: {
             /** @description `null` for the "All N" row. */
             agent_id?: string | null;
@@ -4864,6 +4898,13 @@ export interface components {
             live: boolean;
             /** @description Turns started in each of the 24 hours of [`Activity::hours`]. */
             turns: number[];
+        };
+        /** @description The model and effort of one kind of work. Whatever is left out follows chat. */
+        ActivitySetting: {
+            effort?: components["schemas"]["Effort"] | null;
+            /** @description Its own model. Left out, it uses the chat model. */
+            model?: string | null;
+            provider?: components["schemas"]["ProviderId"] | null;
         };
         /**
          * @description How an event was received, as the webhook answers its sender.
@@ -4923,6 +4964,8 @@ export interface components {
         };
         AgentDetail: {
             access?: components["schemas"]["AgentAccess"] | null;
+            /** @description The models the agent's other work runs on, where they differ from chat. */
+            activities: components["schemas"]["Activities"];
             agent_id: string;
             avatar_url?: string | null;
             /** Format: double */
@@ -4931,9 +4974,11 @@ export interface components {
             context_window?: number | null;
             description?: string | null;
             dream_enabled: boolean;
+            /** @description The learning model, under its old name. Use `activities.learning`. */
             dream_model?: string | null;
             dream_provider?: components["schemas"]["ProviderId"] | null;
             dream_schedule?: string | null;
+            effort?: components["schemas"]["Effort"] | null;
             embedding?: components["schemas"]["EmbeddingConfig"] | null;
             fetch: boolean;
             http_client: boolean;
@@ -5046,6 +5091,7 @@ export interface components {
             context_source: components["schemas"]["ContextSource"];
             /** Format: int64 */
             context_window?: number | null;
+            effort?: components["schemas"]["Effort"] | null;
             /** Format: int64 */
             max_output?: number | null;
             model: string;
@@ -5439,6 +5485,7 @@ export interface components {
             attachments?: components["schemas"]["VizierAttachment"][] | null;
             channel_id: string;
             content: string;
+            effort_override?: components["schemas"]["Effort"] | null;
             model_override?: components["schemas"]["ModelOverrideRequest"] | null;
             topic_id: string;
         };
@@ -5822,6 +5869,7 @@ export interface components {
             output: number;
         };
         CreateAgentRequest: {
+            activities?: components["schemas"]["ActivitiesPatch"] | null;
             agent_id: string;
             avatar_url?: string | null;
             /** Format: double */
@@ -5830,9 +5878,11 @@ export interface components {
             context_window?: number | null;
             description?: string | null;
             dream_enabled?: boolean | null;
+            /** @description The learning model, under its old name. Ignored beside `activities.learning`. */
             dream_model?: string | null;
             dream_provider?: components["schemas"]["ProviderId"] | null;
             dream_schedule?: string | null;
+            effort?: components["schemas"]["Effort"] | null;
             embedding?: components["schemas"]["EmbeddingConfig"] | null;
             indexer?: components["schemas"]["IndexerConfig"] | null;
             /** Format: int64 */
@@ -6297,6 +6347,13 @@ export interface components {
             reason?: string | null;
             script?: string | null;
         };
+        /**
+         * @description How hard the model thinks before it answers. A level the model doesn't have is replaced by
+         *     the nearest lower one it has, or by its lowest. `off` and `on` are for models that only
+         *     switch thinking off or on.
+         * @enum {string}
+         */
+        Effort: "off" | "on" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
         EmbeddingConfig: {
             model: string;
             provider: components["schemas"]["EmbeddingProvider"];
@@ -7190,6 +7247,8 @@ export interface components {
         };
         ModelCaps: {
             attachment?: boolean | null;
+            /** @description The thinking levels this provider and model offer, in order. Empty when there are none. */
+            effort: components["schemas"]["Effort"][];
             image_input?: boolean | null;
             reasoning?: boolean | null;
             tool_call?: boolean | null;
@@ -7405,6 +7464,12 @@ export interface components {
             kind: "newer_vizier";
             unknown_keys: string[];
             version: string;
+        } | {
+            activity: string;
+            /** @enum {string} */
+            kind: "activity_not_connected";
+            model: string;
+            provider: components["schemas"]["ProviderId"];
         };
         /** @description An integration the file names, as the import page shows it. */
         PlannedIntegration: components["schemas"]["IntegrationRequirement"] & components["schemas"]["RequirementState"];
@@ -8258,6 +8323,17 @@ export interface components {
                 outcome?: components["schemas"]["ClientCallOutcome"] | null;
                 state?: unknown;
                 tool: string;
+            };
+        } | {
+            /**
+             * @description What the model was thinking before the narration, tool calls or reply that follow, in the
+             *     form its provider gives out. Only the chat's own page shows it: it is never searched,
+             *     shared or posted to a channel, and only the model that wrote it may be sent it back.
+             */
+            Reasoning: {
+                model: string;
+                provider: string;
+                text: string;
             };
         } | {
             /**
@@ -9248,6 +9324,7 @@ export interface components {
              */
             consultation_chain?: components["schemas"]["String"][];
             content: components["schemas"]["VizierRequestContent"];
+            effort_override?: components["schemas"]["Effort"] | null;
             expect_audio_reply?: boolean | null;
             metadata: unknown;
             /**

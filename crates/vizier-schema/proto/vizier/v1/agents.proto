@@ -211,6 +211,7 @@ message CreateAgentRpcRequest {
   optional uint64 context_window = 4;
   optional string description = 5;
   optional bool dream_enabled = 6;
+  // The learning model, under its old name. Ignored beside `activities.learning`.
   optional string dream_model = 7;
   optional string dream_provider = 8;
   optional string dream_schedule = 9;
@@ -229,6 +230,8 @@ message CreateAgentRpcRequest {
   // Whether it learns from each chat once the chat is quiet. On for a new agent; a save that
   // leaves it out keeps what it was.
   optional bool reflection_enabled = 22;
+  ActivitiesPatch activities = 23;
+  optional Effort.Enum effort = 24;
 }
 
 message DeleteAgentRequest {
@@ -286,6 +289,7 @@ message GetAgentResponseData {
   optional uint64 context_window = 5;
   optional string description = 6;
   bool dream_enabled = 7;
+  // The learning model, under its old name. Use `activities.learning`.
   optional string dream_model = 8;
   optional string dream_provider = 9;
   optional string dream_schedule = 10;
@@ -332,6 +336,8 @@ message GetAgentResponseData {
   bool tts = 35;
   TtsToolSettings tts_settings = 36;
   bool reflection_enabled = 37;
+  Activities activities = 38;
+  optional Effort.Enum effort = 39;
 }
 
 message GetAgentSharingRequest {

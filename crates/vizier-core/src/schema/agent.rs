@@ -7,10 +7,15 @@ use serde::{Deserialize, Serialize};
 use crate::config::{ChunkLimits, MemoryLimits};
 use crate::config::provider::ProviderId;
 use crate::config::shell::ShellConfig;
+use crate::llm::Effort;
+use crate::schema::VizierChannelId;
 
 pub type AgentConfigs = HashMap<String, AgentConfig>;
 
+/// `remote = "Self"` gives the derived code to the hand-written impls below, which first read
+/// the names an older build stored.
 #[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(remote = "Self")]
 pub struct AgentConfig {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -21,6 +26,12 @@ pub struct AgentConfig {
     pub description: Option<String>,
     pub provider: ProviderId,
     pub model: String,
+    /// How hard the chat model thinks. `None` leaves it at the model's own default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<Effort>,
+    /// The models the agent's other work runs on, where they differ from chat.
+    #[serde(default, skip_serializing_if = "Activities::is_empty")]
+    pub activities: Activities,
     pub thinking_depth: usize,
     #[serde(default = "default_checkpoint_threshold")]
     pub checkpoint_threshold: f64,
@@ -46,10 +57,6 @@ pub struct AgentConfig {
     pub dream_enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dream_schedule: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dream_provider: Option<ProviderId>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dream_model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub avatar_url: Option<String>,
     /// How the agent's generated face looks. Absent means the plain sigil drawn from its id.
@@ -78,6 +85,315 @@ impl AgentConfig {
     /// Whether it learns from its chats. A config without the setting follows dreaming.
     pub fn reflects(&self) -> bool {
         self.reflection_enabled.unwrap_or(self.dream_enabled)
+    }
+
+    /// What a run of `activity` uses. A setting that names no model follows chat, and so does
+    /// its effort unless it has one of its own; one that names a model never borrows chat's
+    /// effort, which was chosen for another model.
+    pub fn choice_for(&self, activity: AgentActivity) -> RunChoice {
+        let chat = || RunChoice {
+            provider: self.provider.clone(),
+            model: self.model.clone(),
+            effort: self.effort,
+        };
+        let Some(setting) = self.activities.get(activity) else {
+            return chat();
+        };
+        match setting.model() {
+            Some((provider, model)) => RunChoice {
+                provider: provider.clone(),
+                model: model.to_string(),
+                effort: setting.effort,
+            },
+            None => RunChoice { effort: setting.effort.or(self.effort), ..chat() },
+        }
+    }
+
+    /// Whether `provider` and `model` are the chat model, whose size limits the agent sets.
+    pub fn is_chat_model(&self, provider: &ProviderId, model: &str) -> bool {
+        self.provider == *provider && self.model == model
+    }
+
+    /// Each model the agent's own turns run on, once, with the activities that use it. The chat
+    /// model comes first.
+    pub fn models_in_use(&self) -> Vec<(ProviderId, String, Vec<AgentActivity>)> {
+        let mut out: Vec<(ProviderId, String, Vec<AgentActivity>)> = vec![];
+        for activity in AgentActivity::ALL {
+            let choice = self.choice_for(activity);
+            match out.iter_mut().find(|(p, m, _)| *p == choice.provider && *m == choice.model) {
+                Some((.., used_by)) => used_by.push(activity),
+                None => out.push((choice.provider, choice.model, vec![activity])),
+            }
+        }
+        out
+    }
+
+    /// Each provider the agent's own turns run on, once. Tools name theirs separately.
+    pub fn providers_in_use(&self) -> Vec<ProviderId> {
+        let mut out = vec![];
+        for (provider, ..) in self.models_in_use() {
+            if !out.contains(&provider) {
+                out.push(provider);
+            }
+        }
+        out
+    }
+}
+
+impl Serialize for AgentConfig {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        AgentConfig::serialize(self, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for AgentConfig {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        /// The dream model an agent had before learning had a setting of its own (#82).
+        #[derive(Deserialize)]
+        struct Stored {
+            #[serde(default)]
+            dream_provider: Option<ProviderId>,
+            #[serde(default)]
+            dream_model: Option<String>,
+            #[serde(flatten)]
+            rest: serde_json::Value,
+        }
+        let stored = Stored::deserialize(deserializer)?;
+        let mut config =
+            AgentConfig::deserialize(stored.rest).map_err(serde::de::Error::custom)?;
+        config.activities.adopt_dream_model(stored.dream_provider, stored.dream_model);
+        Ok(config)
+    }
+}
+
+/// The kinds of work an agent's turns do, each with its own model setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AgentActivity {
+    Chat,
+    Learning,
+    Scheduled,
+    Triggers,
+}
+
+impl AgentActivity {
+    pub const ALL: [Self; 4] = [Self::Chat, Self::Learning, Self::Scheduled, Self::Triggers];
+
+    /// The activity a conversation belongs to. Exhaustive on purpose, so a new channel has to
+    /// be placed.
+    pub fn of(channel: &VizierChannelId) -> Self {
+        match channel {
+            VizierChannelId::Dream(..) | VizierChannelId::Reflection(_) => Self::Learning,
+            VizierChannelId::Task(..) => Self::Scheduled,
+            VizierChannelId::Trigger(..) => Self::Triggers,
+            // A temporary worker keeps the choice of the turn that hired it, recorded on its
+            // row; this is only what it falls back to.
+            VizierChannelId::Subagent
+            | VizierChannelId::DiscordChanel(_)
+            | VizierChannelId::TelegramChannel(_)
+            | VizierChannelId::WhatsApp(_)
+            | VizierChannelId::HTTP(..)
+            | VizierChannelId::Project(..)
+            | VizierChannelId::Workspace(_)
+            | VizierChannelId::Consultation(_)
+            | VizierChannelId::InterAgent(_)
+            | VizierChannelId::System
+            | VizierChannelId::App(..) => Self::Chat,
+        }
+    }
+
+    /// Its key in the agent's settings.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Chat => "chat",
+            Self::Learning => "learning",
+            Self::Scheduled => "scheduled",
+            Self::Triggers => "triggers",
+        }
+    }
+
+    /// Its name in messages to people.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Chat => "chat",
+            Self::Learning => "learning",
+            Self::Scheduled => "scheduled tasks",
+            Self::Triggers => "triggers",
+        }
+    }
+}
+
+/// What a run uses: its model, and how hard it thinks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunChoice {
+    pub provider: ProviderId,
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<Effort>,
+}
+
+/// The model and effort of one kind of work. Whatever is left out follows chat.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct ActivitySetting {
+    /// The provider of its own model. Given together with `model`, or not at all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<ProviderId>,
+    /// Its own model. Left out, it uses the chat model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// How hard it thinks. Left out, it is the chat effort on the chat model, and the model's
+    /// own default on another model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<Effort>,
+}
+
+impl ActivitySetting {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Its own model, when it names a whole one.
+    pub fn model(&self) -> Option<(&ProviderId, &str)> {
+        let model = self.model.as_deref().filter(|m| !m.trim().is_empty())?;
+        Some((self.provider.as_ref()?, model))
+    }
+
+    /// Whether only half of a model is given.
+    pub fn is_half_a_model(&self) -> bool {
+        self.model().is_none() && (self.provider.is_some() || self.model.is_some())
+    }
+}
+
+/// The settings of the agent's work besides chat.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct Activities {
+    /// Reflections and dreams.
+    #[serde(default, skip_serializing_if = "ActivitySetting::is_empty")]
+    pub learning: ActivitySetting,
+    /// Runs of scheduled tasks.
+    #[serde(default, skip_serializing_if = "ActivitySetting::is_empty")]
+    pub scheduled: ActivitySetting,
+    /// Runs started by triggers.
+    #[serde(default, skip_serializing_if = "ActivitySetting::is_empty")]
+    pub triggers: ActivitySetting,
+}
+
+impl Activities {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The setting of `activity`; `None` for chat, whose setting is the agent's own.
+    pub fn get(&self, activity: AgentActivity) -> Option<&ActivitySetting> {
+        match activity {
+            AgentActivity::Chat => None,
+            AgentActivity::Learning => Some(&self.learning),
+            AgentActivity::Scheduled => Some(&self.scheduled),
+            AgentActivity::Triggers => Some(&self.triggers),
+        }
+    }
+
+    /// Take over a dream model saved or sent under its old names (#82). Learning's own model
+    /// wins, and half a pair never meant anything.
+    pub fn adopt_dream_model(&mut self, provider: Option<ProviderId>, model: Option<String>) {
+        let old = ActivitySetting { provider, model, effort: self.learning.effort };
+        if self.learning.model().is_none() && old.model().is_some() {
+            self.learning = old;
+        }
+    }
+}
+
+/// A field that was sent, `null` included, as opposed to one left out.
+pub fn given<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
+/// A change to one kind of work. What is left out stays as it is; `null` goes back to chat's.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(default, deny_unknown_fields)]
+pub struct ActivityPatch {
+    /// The provider of its own model. Change it together with `model`.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "given")]
+    #[cfg_attr(feature = "utoipa", schema(value_type = Option<ProviderId>))]
+    pub provider: Option<Option<ProviderId>>,
+    /// Its own model; `null`, with `provider`, for the chat model.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "given")]
+    #[cfg_attr(feature = "utoipa", schema(value_type = Option<String>))]
+    pub model: Option<Option<String>>,
+    /// How hard it thinks. `null` for the chat effort on the chat model, or the model's own
+    /// default on another model.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "given")]
+    #[cfg_attr(feature = "utoipa", schema(value_type = Option<Effort>))]
+    pub effort: Option<Option<Effort>>,
+}
+
+impl ActivityPatch {
+    pub fn of(setting: &ActivitySetting) -> Self {
+        Self {
+            provider: Some(setting.provider.clone()),
+            model: Some(setting.model.clone()),
+            effort: Some(setting.effort),
+        }
+    }
+
+    fn apply(self, setting: &mut ActivitySetting) {
+        if let Some(provider) = self.provider {
+            setting.provider = provider;
+        }
+        if let Some(model) = self.model {
+            setting.model = model.filter(|m| !m.trim().is_empty());
+        }
+        if let Some(effort) = self.effort {
+            setting.effort = effort;
+        }
+    }
+}
+
+/// Changes to the agent's work besides chat. What is left out stays as it is.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(default, deny_unknown_fields)]
+pub struct ActivitiesPatch {
+    /// Reflections and dreams.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub learning: Option<ActivityPatch>,
+    /// Runs of scheduled tasks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scheduled: Option<ActivityPatch>,
+    /// Runs started by triggers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub triggers: Option<ActivityPatch>,
+}
+
+impl ActivitiesPatch {
+    pub fn of(activities: &Activities) -> Self {
+        Self {
+            learning: Some(ActivityPatch::of(&activities.learning)),
+            scheduled: Some(ActivityPatch::of(&activities.scheduled)),
+            triggers: Some(ActivityPatch::of(&activities.triggers)),
+        }
+    }
+
+    /// Put the changes into `activities`. The old names of the dream model (#82) count only
+    /// where the change says nothing about learning, so a whole agent read and sent back with
+    /// one new value isn't undone by its own echo of the old ones.
+    pub fn apply(
+        self,
+        dream_provider: Option<Option<ProviderId>>,
+        dream_model: Option<Option<String>>,
+        activities: &mut Activities,
+    ) {
+        self.learning
+            .unwrap_or(ActivityPatch { provider: dream_provider, model: dream_model, effort: None })
+            .apply(&mut activities.learning);
+        self.scheduled.unwrap_or_default().apply(&mut activities.scheduled);
+        self.triggers.unwrap_or_default().apply(&mut activities.triggers);
     }
 }
 
@@ -825,5 +1141,109 @@ mod profile_tests {
             assert!(serde_json::from_str::<AgentProfile>(bad).is_err(), "{bad}");
         }
         assert!(AgentProfile::default().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod activity_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn agent(extra: serde_json::Value) -> AgentConfig {
+        let mut config = json!({
+            "name": "a", "system_prompt": null, "description": null, "provider": "dummyplug",
+            "model": "m", "thinking_depth": 1, "silent_read_initiative_chance": 0.0,
+            "prompt_timeout": "1m", "heartbeat_interval": "1m", "tools": {"timeout": "30s"}
+        });
+        config.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        serde_json::from_value(config).unwrap()
+    }
+
+    fn provider(id: &str) -> ProviderId {
+        id.parse().unwrap()
+    }
+
+    fn choice(provider: &str, model: &str, effort: Option<Effort>) -> RunChoice {
+        RunChoice { provider: provider.parse().unwrap(), model: model.into(), effort }
+    }
+
+    #[test]
+    fn what_an_activity_leaves_out_follows_chat() {
+        let config = agent(json!({
+            "effort": "high",
+            "activities": {
+                "learning": { "effort": "low" },
+                "scheduled": { "provider": "openai", "model": "small" },
+            }
+        }));
+        assert_eq!(config.choice_for(AgentActivity::Chat), choice("dummyplug", "m", Some(Effort::High)));
+        assert_eq!(config.choice_for(AgentActivity::Learning), choice("dummyplug", "m", Some(Effort::Low)));
+        // Chat's effort was picked for chat's model.
+        assert_eq!(config.choice_for(AgentActivity::Scheduled), choice("openai", "small", None));
+        assert_eq!(config.choice_for(AgentActivity::Triggers), choice("dummyplug", "m", Some(Effort::High)));
+
+        let own = agent(json!({
+            "activities": { "triggers": { "provider": "openai", "model": "small", "effort": "max" } }
+        }));
+        assert_eq!(own.choice_for(AgentActivity::Triggers), choice("openai", "small", Some(Effort::Max)));
+    }
+
+    #[test]
+    fn each_model_and_provider_in_use_is_listed_once() {
+        let config = agent(json!({ "activities": {
+            "learning": { "provider": "openai", "model": "small" },
+            "triggers": { "provider": "openai", "model": "small", "effort": "low" },
+        }}));
+        assert_eq!(
+            config.models_in_use(),
+            [
+                (provider("dummyplug"), "m".to_string(), vec![AgentActivity::Chat, AgentActivity::Scheduled]),
+                (provider("openai"), "small".to_string(), vec![AgentActivity::Learning, AgentActivity::Triggers]),
+            ]
+        );
+        assert_eq!(config.providers_in_use(), [provider("dummyplug"), provider("openai")]);
+    }
+
+    #[test]
+    fn a_stored_dream_model_becomes_the_learning_model() {
+        let config = agent(json!({ "dream_provider": "openai", "dream_model": "dreamer" }));
+        assert_eq!(config.choice_for(AgentActivity::Learning), choice("openai", "dreamer", None));
+
+        let saved = serde_json::to_value(&config).unwrap();
+        assert!(saved.get("dream_model").is_none() && saved.get("dream_provider").is_none());
+        assert_eq!(saved["activities"], json!({ "learning": { "provider": "openai", "model": "dreamer" } }));
+
+        let both = agent(json!({
+            "dream_provider": "openai", "dream_model": "old",
+            "activities": { "learning": { "provider": "openai", "model": "new" } }
+        }));
+        assert_eq!(both.choice_for(AgentActivity::Learning).model, "new");
+
+        // Half a pair was never used.
+        let half = agent(json!({ "dream_provider": "openai", "dream_model": null }));
+        assert!(half.activities.is_empty());
+    }
+
+    #[test]
+    fn nothing_is_stored_for_an_agent_that_sets_none_of_it() {
+        let saved = serde_json::to_value(agent(json!({}))).unwrap();
+        assert!(saved.get("effort").is_none() && saved.get("activities").is_none());
+    }
+
+    #[test]
+    fn a_change_touches_only_what_it_names() {
+        let mut activities = agent(json!({ "activities": {
+            "learning": { "provider": "openai", "model": "small", "effort": "low" },
+            "scheduled": { "effort": "max" },
+        }})).activities;
+        let patch: ActivitiesPatch =
+            serde_json::from_value(json!({ "learning": { "effort": null } })).unwrap();
+        // The old names are an echo here, and don't count.
+        patch.apply(Some(None), Some(None), &mut activities);
+        assert_eq!(activities.learning.model(), Some((&provider("openai"), "small")));
+        assert_eq!((activities.learning.effort, activities.scheduled.effort), (None, Some(Effort::Max)));
+
+        ActivitiesPatch::default().apply(Some(None), Some(None), &mut activities);
+        assert_eq!(activities.learning, ActivitySetting::default());
     }
 }

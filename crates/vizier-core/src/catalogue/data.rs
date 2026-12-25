@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::provider::ProviderId;
 use crate::llm::dialect::DialectKind;
+use crate::llm::effort::ReasoningOption;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -105,6 +106,12 @@ pub struct Capabilities {
     /// Set directly for custom models, which state it instead of listing modalities.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_input_override: Option<bool>,
+    /// How a request can steer this model's thinking; empty when nothing is known.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reasoning_options: Vec<ReasoningOption>,
+    /// The message field that carries the model's earlier reasoning back to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interleaved: Option<String>,
 }
 
 impl Capabilities {
@@ -199,6 +206,11 @@ struct RawModel {
     status: Option<String>,
     canonical_model_id: Option<String>,
     provider: Option<RouteOverride>,
+    #[serde(default)]
+    reasoning_options: serde_json::Value,
+    /// `true`, or `{"field": name}`.
+    #[serde(default)]
+    interleaved: serde_json::Value,
 }
 
 #[derive(Deserialize)]
@@ -305,6 +317,12 @@ fn to_model(key: String, m: RawModel) -> CatalogueModel {
             input,
             output,
             image_input_override: None,
+            reasoning_options: ReasoningOption::parse_all(&m.reasoning_options),
+            interleaved: m
+                .interleaved
+                .get("field")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string),
         },
         limit: m
             .limit
@@ -486,6 +504,34 @@ mod tests {
         assert_eq!(m.lab.as_deref(), Some("acmelab"));
         assert_eq!(m.release_date, NaiveDate::from_ymd_opt(2025, 1, 2));
         assert_eq!(acme.models["claude-ish"].caps.image_input(), None);
+    }
+
+    #[test]
+    fn reads_how_a_model_can_be_steered() {
+        use crate::llm::Effort;
+        let d = parse(
+            br#"{"p": {"id": "p", "npm": "@ai-sdk/openai-compatible", "models": {
+              "all": {"id": "all", "interleaved": {"field": "reasoning_content"}, "reasoning_options": [
+                {"type": "toggle"}, {"type": "effort", "values": ["none", "high"]},
+                {"type": "budget_tokens", "min": 0, "max": 100}]},
+              "empty": {"id": "empty", "interleaved": true, "reasoning_options": []},
+              "silent": {"id": "silent"}}}}"#,
+        )
+        .unwrap();
+        let models = &d.providers[&id("p")].models;
+        assert_eq!(
+            models["all"].caps.reasoning_options,
+            vec![
+                ReasoningOption::Toggle,
+                ReasoningOption::Effort { values: vec![Effort::Off, Effort::High] },
+                ReasoningOption::BudgetTokens { min: Some(0), max: Some(100) },
+            ]
+        );
+        assert_eq!(models["all"].caps.interleaved.as_deref(), Some("reasoning_content"));
+        for name in ["empty", "silent"] {
+            assert!(models[name].caps.reasoning_options.is_empty());
+            assert_eq!(models[name].caps.interleaved, None);
+        }
     }
 
     #[test]

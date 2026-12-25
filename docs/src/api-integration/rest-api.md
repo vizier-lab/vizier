@@ -450,7 +450,7 @@ Each frame:
 | `content` key | Payload | When |
 |---------------|---------|------|
 | `thinking_start` | `null` | The model began a turn |
-| `thinking` | string | Reasoning text (if the model exposes it) |
+| `thinking` | string | A thought the agent wrote down with its `think` tool. The model's own reasoning is a `Reasoning` step, below |
 | `tool_choice` | `{ "name", "args" }` | About to call a tool |
 | `tool_response` | `{ "response" }` | Tool result |
 | `message` | `{ "content", "stats" }` | **Final answer**. `stats`: `input_tokens`, `cached_input_tokens`, `cache_creation_input_tokens`, `total_*`, `duration`, `current_context_size`, `context_window` |
@@ -472,7 +472,9 @@ As a turn runs, each step it takes is saved to history and pushed as its own fra
 { "history_entry": { "uid": "…", "vizier_session": [ … ], "timestamp": "…", "content": { "ToolCall": { "call_id": "…", "name": "execute_python", "arguments": { … } } } } }
 ```
 
-The payload has the shape of one element of `GET …/topic/{topic_id}/history`. It is sent for `AssistantMessage`, `ToolCall` and `ToolResult` entries, including the results that close a call a stop cut off (their text starts `Stopped:` or `Interrupted:`). The `thinking`, `tool_choice` and `tool_response` frames above are unchanged.
+The payload has the shape of one element of `GET …/topic/{topic_id}/history`. It is sent for `Reasoning`, `AssistantMessage`, `ToolCall` and `ToolResult` entries, including the results that close a call a stop cut off (their text starts `Stopped:` or `Interrupted:`). The `thinking`, `tool_choice` and `tool_response` frames above are unchanged.
+
+`Reasoning` is what the model was thinking, where its provider lets it be read: `{ "Reasoning": { "text": "…", "provider": "…", "model": "…" } }`. It comes before the text, calls or reply of its own step, and may be absent.
 
 To build a turn's activity without gaps or repeats, **open the socket first, then read history, and merge the two by `uid`**: every step is then in the read, in a frame, or in both. Do the same after a reconnect.
 

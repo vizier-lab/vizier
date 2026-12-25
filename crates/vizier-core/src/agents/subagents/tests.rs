@@ -146,6 +146,7 @@ mod service {
             consultation_chain: vec![],
             // The wait returns 2 s (its grace) before this.
             deadline: Some(tokio::time::Instant::now() + Duration::from_secs(2 + wait_secs)),
+            run_choice: None,
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             detached: false,
@@ -471,6 +472,7 @@ fn who_is_offered_which_subagent_tool() {
         subagent_depth: depth,
         consultation_chain: vec![],
         deadline: None,
+        run_choice: None,
         dream_sources: vec![],
         secret_redactor: std::sync::Arc::new(crate::secrets::SecretRedactor::default()),
         detached: false,

@@ -1,3 +1,4 @@
+import type { Effort } from '../../lib/effort'
 import type { AgentProfile, AgentState } from '@vizier/design'
 import { api } from '../client'
 import type { AgentAccess } from '../../lib/access'
@@ -28,7 +29,7 @@ export type AgentHealth = {
     failures: number
     next_retry_at?: string
     warnings?: string[]
-    model?: { provider: string; model: string; context_window?: number | null; max_output?: number | null }
+    model?: { provider: string; model: string; context_window?: number | null; max_output?: number | null; effort?: Effort | null }
 }
 
 export type SetupDownload = {
@@ -74,6 +75,10 @@ export type ShellConfig =
 export type ReadImageSettings = { provider?: string | null; model?: string | null }
 
 /** `GET /agents/{id}`. */
+/** One activity's own model and thinking effort; what is left out follows the chat's. */
+export type ActivitySetting = { provider?: string | null; model?: string | null; effort?: Effort | null }
+export type Activities = { learning?: ActivitySetting | null; scheduled?: ActivitySetting | null; triggers?: ActivitySetting | null }
+
 export type AgentDetail = {
     agent_id: string
     access?: AgentAccess | null
@@ -94,8 +99,9 @@ export type AgentDetail = {
     reflection_enabled: boolean
     dream_enabled: boolean
     dream_schedule?: string | null
-    dream_provider?: string | null
-    dream_model?: string | null
+    /** How hard the model thinks in chats. */
+    effort?: Effort | null
+    activities?: Activities
     tools_timeout: string
     avatar_url?: string | null
     profile?: AgentProfile | null
@@ -137,8 +143,9 @@ export type AgentInput = {
     reflection_enabled?: boolean
     dream_enabled?: boolean
     dream_schedule?: string | null
-    dream_provider?: string | null
-    dream_model?: string | null
+    /** How hard the model thinks in chats. */
+    effort?: Effort | null
+    activities?: Activities
     avatar_url?: string | null
     /** Only on create: a saved agent's face changes through `updateProfile`. */
     profile?: AgentProfile | null

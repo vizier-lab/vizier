@@ -1,10 +1,10 @@
 import { ConversationRow, IslandList, Picker } from '@vizier/design'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { listConversations, type ConversationItem } from '../../api/endpoints/conversations'
-import type { ModelOverride } from '../../api/frames'
 import { conversationTitle, rowTime, sections } from '../../lib/conversations'
 import { count } from '../../lib/format'
-import { modelList, type useModelChoices } from '../chat/modelChoices'
+import type { ChatChoice } from '../../lib/modelOverride'
+import { modelList, type ModelChoices } from '../chat/modelChoices'
 
 const SEARCH_MS = 250
 
@@ -79,8 +79,8 @@ export function Conversations({ agentId, agentName, topicId, onSelect }: { agent
     )
 }
 
-/** The models this chat can use instead of the agent's own. */
-export function Models({ models, agentName, onChange }: { models: ReturnType<typeof useModelChoices>; agentName: string; onChange: (choice: ModelOverride | null) => void }) {
+/** The models this chat can use instead of the agent's own, and how hard the one in use thinks. */
+export function Models({ models, agentName, onChange }: { models: ModelChoices; agentName: string; onChange: (choice: ChatChoice | null) => void }) {
     const list = modelList(models, onChange)
     return (
         <IslandList>

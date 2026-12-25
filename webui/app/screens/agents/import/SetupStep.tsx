@@ -33,7 +33,7 @@ const onlyKeys = (r: Requirement, kind: Kind | undefined) =>
 
 /** Set up: only what still needs something here. */
 export function SetupStep({ plan, setUp, kinds, draft, onDraft, decisions, onDecisions, open, onOpen, problems }: Props) {
-    const [limits, setLimits] = useState(false)
+    const [folds, setFolds] = useState<Record<string, boolean>>({})
     const [ready, setReady] = useState(false)
     const problem = (name: string) => Object.entries(problems).find(([field]) => isAbout(field, name))?.[1]
     const enter = (name: string, entered: Entered) => onDecisions({ ...decisions, entered: { ...decisions.entered, [name]: entered } })
@@ -41,7 +41,7 @@ export function SetupStep({ plan, setUp, kinds, draft, onDraft, decisions, onDec
         <>
             {setUp.model && (
                 <SettingsSection id="import-model" title="Model" description={`${plan.agent.provider} isn’t connected here.`}>
-                    <ModelSection form={draft.form} errors={problems} set={(patch) => onDraft({ ...draft, form: { ...draft.form, ...patch } })} limitsOpen={limits} onLimitsOpen={setLimits} />
+                    <ModelSection form={draft.form} errors={problems} set={(patch) => onDraft({ ...draft, form: { ...draft.form, ...patch } })} open={folds} onOpen={(key, on) => setFolds((f) => ({ ...f, [key]: on }))} />
                 </SettingsSection>
             )}
             {setUp.connections.length > 0 && (

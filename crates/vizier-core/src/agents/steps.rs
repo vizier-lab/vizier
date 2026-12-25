@@ -7,8 +7,8 @@
 use crate::{
     llm::types::Message,
     schema::{
-        SessionHistory, SessionHistoryContent, VizierSession, messages_to_history_entries,
-        open_tool_calls,
+        SessionHistory, SessionHistoryContent, VizierSession, ModelRef,
+        messages_to_history_entries, open_tool_calls,
     },
     storage::{VizierStorage, history::HistoryStorage},
     transport::{SessionEvent, SessionFrame, VizierTransport},
@@ -160,8 +160,8 @@ pub async fn seal_open_calls(
 }
 
 /// The history entries one model message produces.
-pub fn entries_for(messages: &[Message]) -> Vec<SessionHistoryContent> {
-    messages_to_history_entries(messages)
+pub fn entries_for(messages: &[Message], by: &ModelRef) -> Vec<SessionHistoryContent> {
+    messages_to_history_entries(messages, by)
 }
 
 /// Records a turn's messages one at a time as the model loop produces them, and at the end
@@ -169,12 +169,29 @@ pub fn entries_for(messages: &[Message]) -> Vec<SessionHistoryContent> {
 /// messages (a message may make several, or none), so `flush` can tell what is left.
 pub struct StepRecorder {
     session: VizierSession,
+    /// The model the turn runs on, which its thoughts are saved under.
+    by: ModelRef,
     pub recorded: usize,
 }
 
 impl StepRecorder {
-    pub fn new(session: VizierSession, recorded: usize) -> Self {
-        Self { session, recorded }
+    pub fn new(session: VizierSession, by: ModelRef, recorded: usize) -> Self {
+        Self { session, by, recorded }
+    }
+
+    /// Saves what the model thought before its closing reply. The reply itself is saved apart,
+    /// with the turn's numbers.
+    pub async fn record_closing_thought(
+        &mut self,
+        storage: &VizierStorage,
+        transport: &VizierTransport,
+        reply: &Message,
+    ) {
+        for content in entries_for(std::slice::from_ref(reply), &self.by) {
+            if matches!(content, SessionHistoryContent::Reasoning { .. }) {
+                record_step(storage, transport, &self.session, content).await;
+            }
+        }
     }
 
     /// Saves the entries of `message` and returns the uids they were saved under, in entry
@@ -187,7 +204,7 @@ impl StepRecorder {
         message: &Message,
     ) -> Vec<String> {
         let mut uids = Vec::new();
-        for content in entries_for(std::slice::from_ref(message)) {
+        for content in entries_for(std::slice::from_ref(message), &self.by) {
             uids.extend(record_step(storage, transport, &self.session, content).await);
             self.recorded += 1;
         }
@@ -213,7 +230,7 @@ impl StepRecorder {
         transport: &VizierTransport,
         delta: &[Message],
     ) {
-        let entries = entries_for(delta);
+        let entries = entries_for(delta, &self.by);
         for content in entries.into_iter().skip(self.recorded) {
             record_step(storage, transport, &self.session, content).await;
             self.recorded += 1;
@@ -242,7 +259,9 @@ mod tests {
 
     #[test]
     fn recording_message_by_message_equals_converting_the_whole_delta() {
-        let delta = [Message::Assistant(vec![AssistantPart::Text("narration".into()), call("a"), call("b")]),
+        let by = ModelRef { provider: "p".into(), model: "m".into() };
+        let thought = || AssistantPart::Reasoning { text: "why".into(), provider_data: None };
+        let delta = [Message::Assistant(vec![thought(), AssistantPart::Text("narration".into()), call("a"), call("b")]),
             Message::tool_result("a".to_string(), "ra".to_string()),
             Message::tool_result("b".to_string(), "rb".to_string()),
             Message::Assistant(vec![call("c")]),
@@ -251,13 +270,13 @@ mod tests {
         let body = &delta[..delta.len() - 1];
         let one_by_one: Vec<_> = body
             .iter()
-            .flat_map(|m| entries_for(std::slice::from_ref(m)))
+            .flat_map(|m| entries_for(std::slice::from_ref(m), &by))
             .collect();
-        let whole = entries_for(body);
+        let whole = entries_for(body, &by);
         assert_eq!(kinds(&one_by_one), kinds(&whole));
         assert_eq!(
             kinds(&whole),
-            vec!["AssistantMessage", "ToolCall", "ToolCall", "ToolResult", "ToolResult", "ToolCall", "ToolResult"]
+            vec!["Reasoning", "AssistantMessage", "ToolCall", "ToolCall", "ToolResult", "ToolResult", "ToolCall", "ToolResult"]
         );
     }
 

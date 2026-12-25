@@ -13,12 +13,12 @@ use crate::{
     catalogue::{
         Catalogue, POPULAR, ProviderListing, ProviderOrigin,
         builtin::CredentialField,
-        data::{CatalogueModel, Cost, Limits, ModelStatus, ProviderKind},
+        data::{Capabilities, CatalogueModel, Cost, Limits, ModelStatus, ProviderKind},
         seed,
     },
     config::provider::ProviderId,
     dependencies::VizierDependencies,
-    llm::DialectKind,
+    llm::{DialectKind, Effort, effort::Target},
     schema::{CustomProvider, ProfileEntry},
     service::ServiceError,
     storage::provider::{CustomProviderStorage, ProviderStorage},
@@ -326,6 +326,8 @@ pub struct ModelCaps {
     pub reasoning: Option<bool>,
     pub image_input: Option<bool>,
     pub attachment: Option<bool>,
+    /// The thinking levels this provider and model offer, in order. Empty when there are none.
+    pub effort: Vec<Effort>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -354,7 +356,25 @@ pub struct ModelSummary {
     pub pricing: Option<EntryPricingView>,
 }
 
-fn summarize(provider: &str, m: &CatalogueModel) -> ModelSummary {
+/// The thinking levels to offer for a model with these `caps`.
+fn levels(
+    catalogue: &Catalogue,
+    provider: &ProviderId,
+    model: &str,
+    dialect: Option<DialectKind>,
+    caps: &Capabilities,
+) -> Vec<Effort> {
+    dialect.map_or_else(Vec::new, |dialect| {
+        Target { provider, model, dialect, caps }.offer(catalogue.refusals())
+    })
+}
+
+fn summarize(catalogue: &Catalogue, id: &ProviderId, m: &CatalogueModel) -> ModelSummary {
+    let provider = id.as_str();
+    let dialect = catalogue
+        .provider(id)
+        .and_then(|p| crate::catalogue::data::dialect_for(&p, Some(m)))
+        .map(|(dialect, _)| dialect);
     let logo_id = m
         .lab
         .as_deref()
@@ -372,6 +392,7 @@ fn summarize(provider: &str, m: &CatalogueModel) -> ModelSummary {
             reasoning: m.caps.reasoning,
             image_input: m.caps.image_input(),
             attachment: m.caps.attachment,
+            effort: levels(catalogue, id, &m.id, dialect, &m.caps),
         },
         cost: m.cost.clone(),
         status: m.status,
@@ -399,6 +420,7 @@ fn bare(provider: &str, id: &str, context: Option<u64>, origin: &str) -> ModelSu
             reasoning: None,
             image_input: None,
             attachment: None,
+            effort: vec![],
         },
         cost: None,
         status: ModelStatus::Active,
@@ -454,6 +476,8 @@ pub fn custom_models(deps: &VizierDependencies, custom: &CustomProvider) -> Vec<
                     reasoning,
                     image_input,
                     attachment: b.and_then(|m| m.caps.attachment),
+                    // A custom endpoint's own fields for it aren't known, so none is offered.
+                    effort: vec![],
                 },
                 cost: b.and_then(|m| m.cost.clone()),
                 status: ModelStatus::Active,
@@ -480,6 +504,30 @@ async fn live_models(deps: &VizierDependencies, provider: &ProviderId) -> Vec<cr
         .ok()
         .and_then(Result::ok)
         .unwrap_or_default()
+}
+
+/// How each installed Ollama model thinks, which only its own server says. One that doesn't
+/// answer in time is listed without levels.
+async fn fill_ollama_levels(deps: &VizierDependencies, models: &mut [ModelSummary]) {
+    let Ok(server) =
+        crate::llm::resolve::resolve(deps, &ProviderId::OLLAMA, "", &Default::default()).await
+    else {
+        return;
+    };
+    let ask = |model: String| {
+        let (http, base_url) = (deps.http.clone(), server.base_url.clone());
+        async move {
+            let show = crate::llm::dialect::ollama::show(&http, &base_url, &model);
+            tokio::time::timeout(Duration::from_secs(2), show).await.ok().flatten()
+        }
+    };
+    let shown = futures::future::join_all(models.iter().map(|m| ask(m.id.clone()))).await;
+    for (model, shown) in models.iter_mut().zip(shown) {
+        let Some(shown) = shown else { continue };
+        let caps = Capabilities { reasoning_options: shown.reasoning_options, ..Default::default() };
+        model.caps.effort =
+            levels(&deps.catalogue, &ProviderId::OLLAMA, &model.id, Some(DialectKind::Ollama), &caps);
+    }
 }
 
 /// What a picker is choosing a model for (contracts `media-and-test.md` §2–§3, FR-033a).
@@ -567,7 +615,7 @@ pub async fn models_for(
         .catalogue
         .models(id, all)
         .iter()
-        .map(|m| summarize(id.as_str(), m))
+        .map(|m| summarize(&deps.catalogue, id, m))
         .collect();
     let local = catalogue
         .as_ref()
@@ -579,9 +627,19 @@ pub async fn models_for(
                 models.push(bare(id.as_str(), &live.id, live.context, "server"));
             }
         }
+        if *id == ProviderId::OLLAMA {
+            fill_ollama_levels(deps, &mut models).await;
+        }
     }
     if *id == ProviderId::DUMMYPLUG {
         models.push(bare("dummyplug", "dummyplug", None, "builtin"));
+    }
+    // A built-in's models are listed live, by id alone.
+    if let Some(b) = builtin.filter(|b| b.model_source.is_none()) {
+        for model in models.iter_mut().filter(|m| m.caps.effort.is_empty()) {
+            let caps = crate::catalogue::builtin::caps(&deps.catalogue, id, &model.id);
+            model.caps.effort = levels(&deps.catalogue, id, &model.id, b.dialect, &caps);
+        }
     }
     if is_bedrock(id) && !capability.offers_entries() {
         // A media capability never sees the entries and never sees a chat model: what it offers is
@@ -848,6 +906,7 @@ fn entry_model(catalogue: &Catalogue, entry: &ProfileEntry) -> ModelSummary {
             reasoning: None,
             image_input: entry.image_input,
             attachment: None,
+            effort: vec![],
         },
         cost: pricing.cost().cloned(),
         status: ModelStatus::Active,

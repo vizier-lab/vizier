@@ -44,14 +44,16 @@ fn reply(status: u16, body: serde_json::Value) -> Scripted {
 struct Server {
     script: VecDeque<Scripted>,
     seen: Vec<(String, HeaderMap)>,
+    bodies: Vec<serde_json::Value>,
 }
 
 type Shared = Arc<Mutex<Server>>;
 
-async fn handle(State(s): State<Shared>, uri: Uri, headers: HeaderMap, _body: Bytes) -> Response {
+async fn handle(State(s): State<Shared>, uri: Uri, headers: HeaderMap, body: Bytes) -> Response {
     let next = {
         let mut s = s.lock().unwrap();
         s.seen.push((uri.path().to_string(), headers));
+        s.bodies.push(serde_json::from_slice(&body).unwrap_or_default());
         s.script.pop_front().unwrap_or_else(|| reply(500, json!({"error": "script empty"})))
     };
     tokio::time::sleep(next.delay).await;
@@ -69,6 +71,7 @@ async fn server(script: Vec<Scripted>) -> (String, Shared) {
     let state: Shared = Arc::new(Mutex::new(Server {
         script: script.into(),
         seen: vec![],
+        bodies: vec![],
     }));
     let app = Router::new().fallback(handle).with_state(state.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -141,6 +144,65 @@ async fn server_errors_are_retried_and_a_400_is_not() {
     let err = chat_model(&url, retry(5)).complete_until(hello(), None).await.unwrap_err();
     assert!(err.0.contains("400"), "{err}");
     assert_eq!(state.lock().unwrap().seen.len(), 1);
+}
+
+/// A provider that refuses the effort still answers, and isn't asked with it again: not by this
+/// model, and not by one built later, whose offer is then empty.
+#[tokio::test]
+async fn a_refused_effort_is_left_out_and_remembered() {
+    use super::effort::{Effort, ReasoningOption};
+
+    let refusal = || reply(400, json!({"error": {"message": "Unsupported parameter: 'reasoning_effort'"}}));
+    let (url, state) = server(vec![refusal(), ok_chat(), ok_chat()]).await;
+    let mut resolved = ResolvedModel {
+        base_url: url,
+        ..ResolvedModel::test("m")
+    };
+    resolved.caps.reasoning_options =
+        vec![ReasoningOption::Effort { values: vec![Effort::Low, Effort::High] }];
+    assert_eq!(resolved.target().offer(&resolved.refusals), [Effort::Low, Effort::High]);
+    resolved.reasoning = resolved.target().plan(Some(Effort::High), None, &resolved.refusals);
+    let resolved = Arc::new(resolved);
+    let model = RetryingModel::new(
+        HttpModel::new(OpenAiChat, resolved.clone(), reqwest::Client::new()),
+        retry(1),
+    );
+    for _ in 0..2 {
+        model.complete_until(hello(), None).await.unwrap();
+    }
+    let sent: Vec<_> = state
+        .lock()
+        .unwrap()
+        .bodies
+        .iter()
+        .map(|b| b["reasoning_effort"].clone())
+        .collect();
+    assert_eq!(sent, [json!("high"), json!(null), json!(null)]);
+    assert!(resolved.target().offer(&resolved.refusals).is_empty());
+}
+
+/// The error that named the effort may have had another cause: nothing is remembered unless
+/// leaving it out worked.
+#[tokio::test]
+async fn an_effort_is_remembered_as_refused_only_when_leaving_it_out_worked() {
+    use super::effort::{Effort, ReasoningOption};
+
+    let bad = || reply(400, json!({"error": {"message": "bad request near reasoning_effort"}}));
+    let (url, state) = server(vec![bad(), bad()]).await;
+    let mut resolved = ResolvedModel {
+        base_url: url,
+        ..ResolvedModel::test("m")
+    };
+    resolved.caps.reasoning_options = vec![ReasoningOption::Effort { values: vec![Effort::Low] }];
+    resolved.reasoning = resolved.target().plan(Some(Effort::Low), None, &resolved.refusals);
+    let resolved = Arc::new(resolved);
+    let model = RetryingModel::new(
+        HttpModel::new(OpenAiChat, resolved.clone(), reqwest::Client::new()),
+        retry(1),
+    );
+    assert!(model.complete_until(hello(), None).await.is_err());
+    assert_eq!(state.lock().unwrap().bodies.len(), 2);
+    assert_eq!(resolved.target().offer(&resolved.refusals), [Effort::Low]);
 }
 
 #[tokio::test]
@@ -250,7 +312,7 @@ async fn a_missing_context_window_is_read_from_the_model_listing() {
         base_url: url,
         ..ResolvedModel::test("m")
     };
-    super::resolve::fill_context_from_provider(&mut resolved, &reqwest::Client::new()).await;
+    super::resolve::fill_from_provider(&mut resolved, &reqwest::Client::new(), None).await;
     assert_eq!(resolved.context_window, Some(131072));
     assert_eq!(resolved.context_source, super::resolve::ContextSource::Listing);
     assert_eq!(state.lock().unwrap().seen[0].0, "/models");
@@ -262,7 +324,7 @@ async fn a_missing_context_window_is_read_from_the_model_listing() {
         context_window: Some(5),
         ..ResolvedModel::test("m")
     };
-    super::resolve::fill_context_from_provider(&mut known, &reqwest::Client::new()).await;
+    super::resolve::fill_from_provider(&mut known, &reqwest::Client::new(), None).await;
     assert!(state.lock().unwrap().seen.is_empty());
 }
 

@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::dependencies::VizierDependencies;
 use crate::integrations::kind::{FieldType, IntegrationKind, KindListing};
+use crate::schema::agent::ActivitiesPatch;
 use crate::schema::{AgentConfig, Artifact, ArtifactCursor, ArtifactFilters, TaskSchedule};
 use crate::service::agents::{CreateAgentRequest, CreateAgentTools, LiveVoiceInput};
 use crate::skill::scopes::SkillScope;
@@ -78,6 +79,8 @@ pub fn definition(agent_id: &str, config: &AgentConfig) -> CreateAgentRequest {
         description: config.description.clone(),
         provider: config.provider.clone(),
         model: config.model.clone(),
+        effort: config.effort.map(Some),
+        activities: (!config.activities.is_empty()).then(|| ActivitiesPatch::of(&config.activities)),
         system_prompt: config.system_prompt.clone(),
         thinking_depth: Some(config.thinking_depth),
         checkpoint_threshold: Some(config.checkpoint_threshold),
@@ -105,8 +108,8 @@ pub fn definition(agent_id: &str, config: &AgentConfig) -> CreateAgentRequest {
         reflection_enabled: Some(config.reflects()),
         dream_enabled: Some(config.dream_enabled),
         dream_schedule: config.dream_schedule.clone(),
-        dream_provider: config.dream_provider.clone(),
-        dream_model: config.dream_model.clone(),
+        dream_provider: None,
+        dream_model: None,
         avatar_url: config.avatar_url.clone().filter(|url| travels(url)),
         profile: config.profile.clone(),
         silent_read_initiative_chance: Some(config.silent_read_initiative_chance),

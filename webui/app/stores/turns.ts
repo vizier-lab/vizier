@@ -10,9 +10,9 @@ import {
 } from '../api/endpoints/chat'
 import { appChannel } from '../api/endpoints/apps'
 import { forwardLiveVoiceFrame } from '../lib/liveVoice/control'
-import { classifyFrame, type ChatMessage, type ModelOverride, type QuestionAnswerPayload, type VizierAttachment, type VizierRequestContent } from '../api/frames'
+import { classifyFrame, type ChatMessage, type QuestionAnswerPayload, type VizierAttachment, type VizierRequestContent } from '../api/frames'
 import { emptyTopic, reduce, type Action, type QueuedMessage, type TopicState } from '../lib/frames'
-import { modelOverridePayload } from '../lib/modelOverride'
+import { chatChoicePayload, type ChatChoice } from '../lib/modelOverride'
 import { releaseForMessage } from '../lib/browser/handoff'
 import { handleClientCall } from '../lib/clientTools'
 import { isInIsland } from '../lib/companion'
@@ -50,13 +50,13 @@ type TurnStore = {
         text: string,
         attachments?: object[],
         spoken?: boolean,
-        modelOverride?: ModelOverride | null,
+        choice?: ChatChoice | null,
         /** Run as a new turn after the one in progress instead of steering it. */
         queue?: boolean
     ) => void
     /** Moves a queued message into the turn in progress: the agent reads it at its next step. */
     sendNow: (agentId: string, topicId: string, sentAt: string | undefined) => void
-    sendAudio: (agentId: string, topicId: string, attachment: object, modelOverride?: ModelOverride | null) => void
+    sendAudio: (agentId: string, topicId: string, attachment: object, choice?: ChatChoice | null) => void
     /** A person's turn from a client tool's drawing (`sourceCallId`) or from an agent page (`page`, spec 063). */
     clientEvent: (agentId: string, topicId: string, text: string, data?: unknown, sourceCallId?: string, page?: { page_id: string; version: number }, attachments?: object[]) => void
     /** Save an agent page's state: one value per page, shared by its versions. */
@@ -121,13 +121,13 @@ function request(
     content: VizierRequestContent,
     attachments?: object[],
     spoken?: boolean,
-    modelOverride?: ModelOverride | null
+    choice?: ChatChoice | null
 ) {
     return {
         timestamp: new Date().toISOString(),
         user: useSession.getState().user?.username ?? '',
         content,
-        ...modelOverridePayload(modelOverride ?? null),
+        ...chatChoicePayload(choice ?? null),
         metadata: null,
         ...(attachments?.length ? { attachments } : {}),
         ...(spoken ? { expect_audio_reply: true } : {}),
@@ -367,13 +367,13 @@ export const useTurns = create<TurnStore>()((set, get) => {
             drop(agentId, topicId)
         },
 
-        send: (agentId, topicId, text, attachments, spoken, modelOverride, queue) => {
+        send: (agentId, topicId, text, attachments, spoken, choice, queue) => {
             releaseForMessage({ agentId, topicId })
             const id = String(nextId++)
             // Sent whether or not a turn is running: the agent queues it the same way, and a
             // message held in this tab is gone the moment the page is left. The wait is drawn
             // until the server stores it (`sent`, or the next history read).
-            const frame = { ...request({ chat: text }, attachments, spoken, modelOverride), ...(queue ? { queue: true } : {}) }
+            const frame = { ...request({ chat: text }, attachments, spoken, choice), ...(queue ? { queue: true } : {}) }
             const sent = useConnection.getState().send(agentId, topicId, frame)
             if (sent) dispatch(agentId, topicId, { type: 'send', id, text, attachments: attachments as never, spoken, now: frame.timestamp, queue })
         },
@@ -383,10 +383,10 @@ export const useTurns = create<TurnStore>()((set, get) => {
             dispatch(agentId, topicId, { type: 'send_now', sentAt, failed: !sent })
         },
 
-        sendAudio: (agentId, topicId, attachment, modelOverride) => {
+        sendAudio: (agentId, topicId, attachment, choice) => {
             // A recording is a message like any other: it goes now, and waits its turn at the agent.
             releaseForMessage({ agentId, topicId })
-            const frame = { ...request({ audio_chat: [attachment, null] } as never, undefined, undefined, modelOverride), expect_audio_reply: true }
+            const frame = { ...request({ audio_chat: [attachment, null] } as never, undefined, undefined, choice), expect_audio_reply: true }
             if (useConnection.getState().send(agentId, topicId, frame)) {
                 dispatch(agentId, topicId, {
                     type: 'send',

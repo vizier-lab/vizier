@@ -1,7 +1,7 @@
 //! The agent side of `/btw`:
 //! one tool-less completion beside the host conversation. The prompt prefix is what the
 //! next host turn would see — the same system prompts, the checkpoint handover, the host
-//! history replayed through `history_entries_to_messages` — then the exchange's earlier
+//! history replayed through `VizierModel::replay` — then the exchange's earlier
 //! turns, then the question. Nothing here touches history, hooks, storage writes, session
 //! events or the tool loop: no tools run, no trace is left.
 
@@ -16,7 +16,7 @@ use crate::agents::agent::{VizierAgent, checkpoint_context, pruned_completion_re
 use crate::llm::types::{AssistantPart, Message, Part};
 use crate::schema::{
     SessionHistory, VizierRequest, VizierResponse, VizierResponseContent, VizierResponseStats,
-    VizierSession, history_entries_to_messages,
+    VizierSession,
 };
 use crate::storage::history::HistoryStorage;
 
@@ -52,7 +52,7 @@ impl VizierAgent {
         if let Some(handover) = handover {
             messages.push(checkpoint_context(handover));
         }
-        messages.extend(history_entries_to_messages(&history));
+        messages.extend(self.replay(&history));
         // The side exchange's earlier turns, oldest first, exactly as they happened above.
         if let crate::schema::VizierRequestContent::Btw(exchange) = &req.content {
             for turn in &exchange.turns {

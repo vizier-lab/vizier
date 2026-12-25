@@ -9,7 +9,7 @@ import { useCatalogueProviders } from '../lib/catalogue'
 import { importFromFile } from '../lib/createAgent'
 import { isExportGroup, type ExportGroup } from '../lib/exportChoice'
 import { bytes, count } from '../lib/format'
-import { choicesOf, draftOf, nothingToSetUp, requirementOf, setUpOf, startingDecisions, stepOf, useImport, type HeldImport, type ImportDecisions } from '../lib/importDraft'
+import { choicesOf, draftOf, modelNotes, nothingToSetUp, requirementOf, setUpOf, startingDecisions, stepOf, useImport, type HeldImport, type ImportDecisions } from '../lib/importDraft'
 import { isConnected } from '../lib/mediaProviders'
 import { GroupList, PickAll } from '../screens/agents/export/GroupList'
 import { GROUPS } from '../screens/agents/export/groups'
@@ -108,6 +108,7 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
 
     const connected = !!providers?.some((p) => p.id === draft.form.provider && isConnected(p))
     const setUp = useMemo(() => setUpOf(plan, draft, decisions, connected), [plan, draft, decisions, connected])
+    const notes = modelNotes(plan, draft.form, providers?.filter(isConnected).map((p) => p.id))
     const settings = useMemo(() => customProblems(draft, undefined), [draft])
     const skip = nothingToSetUp(setUp)
     const left = Object.keys(setUp.problems).length
@@ -249,6 +250,7 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
                     <AgentSettings
                         mode="create"
                         importing
+                        modelNote={notes.map((note) => <span key={note} className="block">{note}</span>)}
                         draft={draft}
                         onDraft={edit(setDraft)}
                         errors={{ ...(tried.review ? settings : {}), ...refusal }}

@@ -832,8 +832,10 @@ impl TopicConnection {
                             // the client's to set.
                             stamp_on_receipt(&mut request, &self.principal);
                             request.client_timestamp = sent_at.as_str().map(str::to_string);
+                            let overrides = request.model_override.is_some()
+                                || request.effort_override.is_some();
                             let Some(channel_id) = self.session.1.web_channel_id() else {
-                                if request.model_override.is_some() {
+                                if overrides {
                                     refuse(client_error(
                                         "model_override_unsupported",
                                         None,
@@ -843,7 +845,7 @@ impl TopicConnection {
                                 }
                                 return;
                             };
-                            if request.model_override.is_some() {
+                            if overrides {
                                 let supported_channel = self
                                     .session
                                     .1

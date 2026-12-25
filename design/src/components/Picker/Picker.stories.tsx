@@ -3,9 +3,12 @@ import { useMemo, useState } from "react";
 import { Sigil } from "../../brand/Sigil/Sigil";
 import { Icon } from "../../icons/Icon";
 import { Badge } from "../Badge/Badge";
+import { ContextMeter } from "../ContextRing/ContextRing";
 import { ConversationRow } from "../ConversationRow/ConversationRow";
+import { EffortControl } from "../EffortControl/EffortControl";
 import { Kbd } from "../Kbd/Kbd";
 import { ListItem } from "../ListItem/ListItem";
+import { ProviderLogo } from "../ProviderLogo/ProviderLogo";
 import { Segment } from "../Segment/Segment";
 import { Status, agentStatusLabel } from "../Status/Status";
 import { bundles, conversations, manyAgents, recentAgents, type AgentItem } from "./fixtures";
@@ -287,6 +290,66 @@ export const Scoped: Story = {
           />
         )}
         onSelect={() => {}}
+      />
+    );
+  },
+};
+
+const models = {
+  anthropic: ["Claude Opus 5.6", "Claude Sonnet 5.6", "Claude Haiku 5.5", "Claude Fable 5.2"],
+  openai: ["GPT-6.3 Astra", "GPT-6.3 mini"],
+  google: ["Gemini 3.5 Pro", "Gemini 3.5 Flash"],
+  deepseek: ["DeepSeek V4.1 Flash"],
+};
+type Provider = keyof typeof models;
+const providerNames: Record<Provider, string> = { anthropic: "Anthropic", openai: "OpenAI", google: "Google", deepseek: "DeepSeek" };
+const levels = ["Low", "Medium", "High", "XHigh", "Max"].map((label) => ({ value: label.toLowerCase(), label }));
+
+/** The chat's model picker: a rail of providers beside the list, and the panel stays open after a
+ * choice so that the thinking effort can be set. A search covers every provider. */
+export const WithRail: Story = {
+  args: {} as never,
+  render: function Render() {
+    const [q, setQ] = useState("");
+    const [tab, setTab] = useState<Provider>("anthropic");
+    const [model, setModel] = useState("Claude Sonnet 5.6");
+    const [effort, setEffort] = useState<string>();
+    const sections = useMemo(() => {
+      const of = q ? (Object.keys(models) as Provider[]) : [tab];
+      return [{ items: of.flatMap((p) => models[p].map((name) => ({ name, provider: p }))).filter((m) => m.name.toLowerCase().includes(q.toLowerCase())) }];
+    }, [q, tab]);
+    return (
+      <Picker
+        label="Models"
+        width={400}
+        maxHeight={252}
+        itemHeight={36}
+        header={<ContextMeter used={241000} window={1000000} className="border-b border-border" />}
+        search={{ placeholder: "Search 9 models", value: q, onChange: setQ }}
+        rail={{
+          label: "Providers",
+          items: (Object.keys(models) as Provider[]).map((p) => ({ id: p, label: providerNames[p], icon: <ProviderLogo provider={p} name={providerNames[p]} size="sm" /> })),
+          value: q ? undefined : tab,
+          onChange: (id) => {
+            setQ("");
+            setTab(id as Provider);
+          },
+        }}
+        stayOpen
+        selectedKey={model}
+        sections={sections}
+        getKey={(m) => m.name}
+        renderItem={(m, { query }) => (
+          <span className="flex min-w-0 flex-1 items-center gap-10">
+            <span className="min-w-0 flex-1 truncate type-ui text-fg">
+              <HighlightMatch text={m.name} query={query} />
+            </span>
+            {q && <span className="shrink-0 type-small text-faint">{providerNames[m.provider]}</span>}
+            {m.name === model && <Icon name="check" size={14} />}
+          </span>
+        )}
+        onSelect={(m) => setModel(m.name)}
+        footer={<EffortControl levels={levels} value={effort} onChange={setEffort} onReset={effort ? () => setEffort(undefined) : undefined} />}
       />
     );
   },

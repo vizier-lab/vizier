@@ -12,12 +12,16 @@ use crate::{
     auth::Principal,
     channels::side_chat::SideChatOutcome,
     config::shell::ShellConfig,
+    llm::Effort,
     schema::{
         AgentConfig, AgentHealthStatus, AgentSummary,
         AgentToolsConfig, EmbeddingConfig, ImageGenToolSettings, IndexerConfig,
         ReadImageToolSettings, ToolConfig, TtsToolSettings, VizierAttachment, VizierChannelId,
         ModelOverride, VizierRequest, VizierRequestContent, VizierResponseStats, VizierSession,
-        agent::{AgentProfile, EmbeddingProvider, IndexerKind, SttToolSettings},
+        agent::{
+            ActivitiesPatch, Activities, AgentProfile, EmbeddingProvider, IndexerKind, SttToolSettings,
+            given,
+        },
     },
     storage::{
         agent::AgentStorage, history::HistoryStorage, session::SessionStorage, share::ShareStorage,
@@ -55,6 +59,11 @@ pub struct AgentDetail {
     pub description: Option<String>,
     pub provider: crate::config::provider::ProviderId,
     pub model: String,
+    /// How hard the chat model thinks. Absent: the model's own default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effort: Option<Effort>,
+    /// The models the agent's other work runs on, where they differ from chat.
+    pub activities: Activities,
     pub system_prompt: Option<String>,
     pub thinking_depth: usize,
     pub checkpoint_threshold: f64,
@@ -67,7 +76,9 @@ pub struct AgentDetail {
     pub reflection_enabled: bool,
     pub dream_enabled: bool,
     pub dream_schedule: Option<String>,
+    /// The learning model's provider, under its old name. Use `activities.learning`.
     pub dream_provider: Option<crate::config::provider::ProviderId>,
+    /// The learning model, under its old name. Use `activities.learning`.
     pub dream_model: Option<String>,
     pub tools_timeout: String,
     pub avatar_url: Option<String>,
@@ -117,6 +128,14 @@ pub struct CreateAgentRequest {
     pub description: Option<String>,
     pub provider: crate::config::provider::ProviderId,
     pub model: String,
+    /// How hard the chat model thinks. A save that leaves it out keeps what it was; `null` is
+    /// the model's own default.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "given")]
+    #[cfg_attr(feature = "utoipa", schema(value_type = Option<Effort>))]
+    pub effort: Option<Option<Effort>>,
+    /// The models the agent's other work runs on. What a save leaves out keeps what it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activities: Option<ActivitiesPatch>,
     #[serde(default)]
     pub system_prompt: Option<String>,
     #[serde(default)]
@@ -139,10 +158,14 @@ pub struct CreateAgentRequest {
     pub dream_enabled: Option<bool>,
     #[serde(default)]
     pub dream_schedule: Option<String>,
-    #[serde(default)]
-    pub dream_provider: Option<crate::config::provider::ProviderId>,
-    #[serde(default)]
-    pub dream_model: Option<String>,
+    /// The learning model's provider, under its old name. Ignored beside `activities.learning`.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "given")]
+    #[cfg_attr(feature = "utoipa", schema(value_type = Option<crate::config::provider::ProviderId>))]
+    pub dream_provider: Option<Option<crate::config::provider::ProviderId>>,
+    /// The learning model, under its old name. Ignored beside `activities.learning`.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "given")]
+    #[cfg_attr(feature = "utoipa", schema(value_type = Option<String>))]
+    pub dream_model: Option<Option<String>>,
     #[serde(default)]
     pub avatar_url: Option<String>,
     /// The generated face the agent starts with. Absent means the plain sigil.
@@ -233,6 +256,9 @@ impl CreateAgentRequest {
             live_voice: None,
         });
 
+        let mut activities = Activities::default();
+        self.activities.unwrap_or_default().apply(self.dream_provider, self.dream_model, &mut activities);
+
         AgentConfig {
             name: self.name,
             owner_id: None,
@@ -241,6 +267,8 @@ impl CreateAgentRequest {
             description: self.description,
             provider: self.provider,
             model: self.model,
+            effort: self.effort.flatten(),
+            activities,
             thinking_depth: self.thinking_depth.unwrap_or(100),
             checkpoint_threshold: self.checkpoint_threshold.unwrap_or(0.8).clamp(0.0, 1.0),
             max_tokens: self.max_tokens,
@@ -298,8 +326,6 @@ impl CreateAgentRequest {
             reflection_enabled: self.reflection_enabled,
             dream_enabled: self.dream_enabled.unwrap_or(false),
             dream_schedule: self.dream_schedule,
-            dream_provider: self.dream_provider,
-            dream_model: self.dream_model,
             avatar_url: self.avatar_url,
             profile: self.profile.map(clean_profile).filter(|profile| !profile.is_empty()),
             embedding: Some(self.embedding.unwrap_or(EmbeddingConfig {
@@ -401,6 +427,10 @@ pub struct ChatRequest {
     pub attachments: Option<Vec<VizierAttachment>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_override: Option<ModelOverrideRequest>,
+    /// How hard the model thinks on this turn. Follows the rules of `model_override`, and may be
+    /// sent without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort_override: Option<Effort>,
 }
 
 
@@ -728,8 +758,10 @@ pub async fn detail(
         reflection_enabled,
         dream_enabled: config.dream_enabled,
         dream_schedule: config.dream_schedule,
-        dream_provider: config.dream_provider,
-        dream_model: config.dream_model,
+        dream_provider: config.activities.learning.provider.clone(),
+        dream_model: config.activities.learning.model.clone(),
+        effort: config.effort,
+        activities: config.activities,
         tools_timeout: config.tools.timeout.to_string(),
         avatar_url: config.avatar_url,
         profile: config.profile,
@@ -788,15 +820,10 @@ pub async fn detail(
 pub(super) async fn saved_with_warnings(s: &Services, config: &AgentConfig, summary: AgentSummary) -> AgentSaved {
     use crate::storage::provider::CustomProviderStorage;
     let deps = s.deps();
-    let custom = deps
-        .storage
-        .get_custom_provider(&config.provider)
-        .await
-        .ok()
-        .flatten();
+    let custom = deps.storage.list_custom_providers().await.unwrap_or_default();
     AgentSaved {
         summary,
-        warnings: crate::catalogue::agent_warnings(&deps.catalogue, custom.as_ref(), config),
+        warnings: crate::catalogue::agent_warnings(&deps.catalogue, &custom, config),
     }
 }
 
@@ -890,6 +917,7 @@ pub(super) fn prepare_create(who: &Principal, body: CreateAgentRequest) -> Resul
         crate::access::require(who, crate::access::perm::SHELL)?;
     }
     check_capabilities(&config, None)?;
+    super::agent_patch::whole_models(&config.activities).map_err(ServiceError::invalid)?;
     config.owner_id = Some(who.user_id.clone());
     config.shared_to.clear();
     config.reflection_enabled.get_or_insert(true);
@@ -925,10 +953,19 @@ pub async fn update(
         .as_ref()
         .and_then(|tools| tools.live_voice.clone());
 
+    let effort = body.effort;
+    let activities = (body.activities.clone(), body.dream_provider.clone(), body.dream_model.clone());
+
     let mut config = body.into_config();
 
     // Preserve existing owner_id and shared_to when updating
     let existing = load(s, agent_id).await?;
+    // A client from before these settings says nothing about them, which must not clear them.
+    config.effort = effort.unwrap_or(existing.effort);
+    config.activities = existing.activities.clone();
+    let (patch, dream_provider, dream_model) = activities;
+    patch.unwrap_or_default().apply(dream_provider, dream_model, &mut config.activities);
+    super::agent_patch::whole_models(&config.activities).map_err(ServiceError::invalid)?;
     may(who, &existing, AgentAction::EditConfig)?;
     if config.tools.shell != existing.tools.shell {
         may(who, &existing, AgentAction::Shell)?;
@@ -1425,19 +1462,20 @@ pub async fn chat(
     body: ChatRequest,
 ) -> Result<ChatResponse, ServiceError> {
     let deps = s.deps();
-    let who = if body.model_override.is_some() {
+    let overrides = body.model_override.is_some() || body.effort_override.is_some();
+    let who = if overrides {
         s.resolve(&who.user_id, who.method.clone()).await?
     } else {
         who.clone()
     };
+    if overrides && !crate::schema::is_webui_channel(&body.channel_id) {
+        return Err(ServiceError::Invalid {
+            status: 422,
+            message: "model override is supported only for WebUI chat channels".into(),
+            code: Some("model_override_unsupported".into()),
+        });
+    }
     if let Some(choice) = &body.model_override {
-        if !crate::schema::is_webui_channel(&body.channel_id) {
-            return Err(ServiceError::Invalid {
-                status: 422,
-                message: "model override is supported only for WebUI chat channels".into(),
-                code: Some("model_override_unsupported".into()),
-            });
-        }
         let choice = ModelOverride { provider: choice.provider.clone(), model: choice.model.clone() };
         crate::service::catalogue::validate_chat_model_override(deps, &choice).await?;
     }
@@ -1449,7 +1487,7 @@ pub async fn chat(
     if !can_view_agent(&who, &config) {
         return Err(ServiceError::Forbidden("Access denied".into()));
     }
-    if body.model_override.is_some() {
+    if overrides {
         may(&who, &config, AgentAction::OverrideModel)?;
     }
     // A REST chat naming an app channel goes through the same check as its socket.
@@ -1511,6 +1549,7 @@ pub async fn chat(
         user: who.username.clone(),
         sender: Some(who.as_sender()),
         content: VizierRequestContent::Chat(body.content),
+        effort_override: body.effort_override,
         model_override: body.model_override.map(|choice| ModelOverride {
             provider: choice.provider,
             model: choice.model,

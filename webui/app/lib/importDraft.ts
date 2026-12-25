@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { ApiError, isAborted } from '../api/client'
 import type { AgentDetail, AgentInput } from '../api/endpoints/agents'
 import { inspectImport, type ExportPart, type ImportChoices, type ImportPlan, type IntegrationChoice, type SecretChoice } from '../api/endpoints/agentFile'
-import { emptyForm, fromDetail, toInput } from './agentForm'
+import { ACTIVITY_LABEL, emptyForm, fromDetail, toInput, type AgentForm } from './agentForm'
 import { newDraft, type AgentDraft } from './agentDraft'
 
 /**
@@ -82,8 +82,8 @@ export function detailOf(a: AgentInput): AgentDetail {
         reflection_enabled: a.reflection_enabled ?? true,
         dream_enabled: a.dream_enabled ?? false,
         dream_schedule: a.dream_schedule,
-        dream_provider: a.dream_provider,
-        dream_model: a.dream_model,
+        effort: a.effort,
+        activities: a.activities,
         tools_timeout: t.timeout ?? DEFAULTS.toolsTimeout,
         avatar_url: a.avatar_url,
         profile: a.profile,
@@ -108,6 +108,15 @@ export function draftOf(plan: ImportPlan): AgentDraft {
         idEdited: true,
         addons: [],
     }
+}
+
+/** Which of the file's activities use a provider that isn't connected here. A note leaves once its model is changed, or its provider is among `connected`. */
+export function modelNotes(plan: ImportPlan, form: AgentForm, connected: string[] = []): string[] {
+    return plan.notes.flatMap((note) =>
+        note.kind !== 'activity_not_connected' || form.activities[note.activity].provider !== note.provider || connected.includes(note.provider)
+            ? []
+            : [`${ACTIVITY_LABEL[note.activity]} uses ${note.model}, but ${note.provider} isn’t connected here. Until it is, that work fails.`]
+    )
 }
 
 /** Every part the file holds, which the page starts with all on. */

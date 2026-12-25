@@ -14,10 +14,17 @@ use crate::{
         record::{Done, recorded},
         target,
     },
-    schema::agent_change::AgentChangeAction,
+    llm::Effort,
+    schema::{
+        agent::{ActivitiesPatch, Activities, AgentActivity},
+        agent_change::AgentChangeAction,
+    },
     service::{
         Services,
-        agent_patch::{AgentPatch, AgentToolsPatch, chat_model, dreams, duration, fraction, patch, positive},
+        agent_patch::{
+            AgentPatch, AgentToolsPatch, chat_model, dreams, duration, fraction, patch, positive,
+            whole_models,
+        },
         agents::{CreateAgentRequest, CreateAgentTools},
         catalogue,
     },
@@ -333,6 +340,13 @@ pub struct CreateAgentArgs {
     /// Its standing instructions.
     #[serde(default)]
     pub system_prompt: Option<String>,
+    /// How hard the chat model thinks; leave out for the model's own default.
+    #[serde(default)]
+    pub effort: Option<Effort>,
+    /// A different model or effort for learning, scheduled tasks or triggers. What is left out
+    /// follows chat.
+    #[serde(default)]
+    pub activities: Option<ActivitiesPatch>,
     /// How many steps it may take in one turn (default 100).
     #[serde(default)]
     pub thinking_depth: Option<usize>,
@@ -360,10 +374,10 @@ pub struct CreateAgentArgs {
     /// When it dreams, as a cron expression.
     #[serde(default)]
     pub dream_schedule: Option<String>,
-    /// The provider of a different model to dream with. Give `dream_model` too, or neither.
+    /// The old name of `activities.learning.provider`; ignored when that is given.
     #[serde(default)]
     pub dream_provider: Option<ProviderId>,
-    /// A different model to dream with. Give `dream_provider` too, or neither.
+    /// The old name of `activities.learning.model`; ignored when that is given.
     #[serde(default)]
     pub dream_model: Option<String>,
     #[serde(default)]
@@ -411,12 +425,22 @@ impl CreateAgentArgs {
         dreams(
             self.dream_enabled == Some(true),
             self.dream_schedule.as_deref(),
-            self.dream_provider.is_some(),
-            self.dream_model.is_some(),
-        )
+        )?;
+        whole_models(&self.activities())
+    }
+
+    fn activities(&self) -> Activities {
+        let mut out = Activities::default();
+        self.activities.clone().unwrap_or_default().apply(
+            self.dream_provider.clone().map(Some),
+            self.dream_model.clone().map(Some),
+            &mut out,
+        );
+        out
     }
 
     fn into_request(self) -> CreateAgentRequest {
+        let activities = self.activities();
         let tools = self.tools.unwrap_or_default();
         CreateAgentRequest {
             agent_id: self.agent_id,
@@ -424,6 +448,8 @@ impl CreateAgentArgs {
             description: self.description,
             provider: self.provider,
             model: self.model,
+            effort: self.effort.map(Some),
+            activities: Some(ActivitiesPatch::of(&activities)),
             system_prompt: self.system_prompt,
             thinking_depth: self.thinking_depth,
             checkpoint_threshold: self.checkpoint_threshold,
@@ -449,8 +475,8 @@ impl CreateAgentArgs {
             reflection_enabled: self.reflection_enabled,
             dream_enabled: self.dream_enabled,
             dream_schedule: self.dream_schedule,
-            dream_provider: self.dream_provider,
-            dream_model: self.dream_model,
+            dream_provider: None,
+            dream_model: None,
             avatar_url: None,
             profile: None,
             silent_read_initiative_chance: self.silent_read_initiative_chance,
@@ -493,8 +519,11 @@ impl VizierTool for CreateAgent {
         acting.needs(perm::CREATE)?;
         args.check().map_err(VizierError)?;
         chat_model(&self.deps, &args.provider, &args.model).await.map_err(refused)?;
-        if let (Some(provider), Some(model)) = (&args.dream_provider, &args.dream_model) {
-            chat_model(&self.deps, provider, model).await.map_err(refused)?;
+        let activities = args.activities();
+        for activity in AgentActivity::ALL {
+            if let Some((provider, model)) = activities.get(activity).and_then(|setting| setting.model()) {
+                chat_model(&self.deps, provider, model).await.map_err(refused)?;
+            }
         }
 
         let (services, who) = (Services::new(self.deps.clone()), acting.who.clone());
@@ -546,7 +575,8 @@ mod tests {
             (json!({ "tools": { "timeout": "soon" } }), "tools.timeout"),
             (json!({ "dream_enabled": true }), "dream_schedule"),
             (json!({ "dream_schedule": "at night" }), "dream_schedule"),
-            (json!({ "dream_model": "m" }), "dream_provider"),
+            (json!({ "dream_model": "m" }), "learning"),
+            (json!({ "activities": { "scheduled": { "provider": "openai" } } }), "scheduled tasks"),
         ] {
             let problem = args(changes.clone()).check().expect_err("refused");
             assert!(problem.contains(named), "{changes}: {problem}");

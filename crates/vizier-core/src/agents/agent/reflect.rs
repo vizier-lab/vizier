@@ -15,8 +15,8 @@ use crate::agents::tools::ToolContext;
 use crate::learning::stretch::Stretch;
 use crate::llm::types::{Message, Part};
 use crate::schema::{
+    AgentActivity,
     VizierChannelId, VizierRequest, VizierRequestContent, VizierSession,
-    history_entries_to_messages,
 };
 use crate::storage::scratch::ScratchStorage;
 
@@ -53,6 +53,7 @@ impl VizierAgent {
         stretch: &Stretch,
         instruction: String,
     ) -> Result<String> {
+        let model = self.model_for(AgentActivity::Learning).await?;
         let snapshot = self.current_tools().await;
         // Every definition the chat's turns send, though fewer may be called: a shorter list
         // would break the cached prefix.
@@ -63,7 +64,7 @@ impl VizierAgent {
         if let Some(handover) = stretch.handover.clone() {
             history.push(checkpoint_context(handover));
         }
-        history.extend(history_entries_to_messages(&stretch.history));
+        history.extend(model.replay(&stretch.history));
 
         let ctx = ToolContext {
             direct_message: None,
@@ -79,6 +80,7 @@ impl VizierAgent {
             subagent_depth: 0,
             consultation_chain: vec![],
             deadline: None,
+            run_choice: Some(model.choice().clone()),
             dream_sources: vec![chat.clone()],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             detached: false,
@@ -98,7 +100,7 @@ impl VizierAgent {
         let answer = self
             .unattended_prompt(
                 &snapshot,
-                &self.model,
+                &model,
                 message,
                 history,
                 tools,

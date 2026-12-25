@@ -17,6 +17,7 @@ import { Presence, popoverMotion } from "../../lib/Motion";
 import { Floating, inFloating } from "../Floating/Floating";
 import { SlideOver } from "../SlideOver/SlideOver";
 import { Skeleton } from "../Skeleton/Skeleton";
+import { Tooltip } from "../Tooltip/Tooltip";
 
 export type PickerSection<T> = {
   label?: ReactNode;
@@ -25,6 +26,16 @@ export type PickerSection<T> = {
   loading?: boolean;
   /** A line of text under the section's rows. */
   note?: ReactNode;
+};
+
+/** Choices down the left of the list, each a logo: which provider's models to show. */
+export type PickerRail = {
+  /** Names the group for assistive tech: "Providers". */
+  label: string;
+  items: { id: string; label: string; icon: ReactNode }[];
+  /** Left out while a search covers them all. */
+  value?: string;
+  onChange: (id: string) => void;
 };
 
 export type PickerProps<T> = {
@@ -60,6 +71,12 @@ export type PickerProps<T> = {
   header?: ReactNode;
   /** Filter tabs under the search (the conversation picker). */
   filters?: ReactNode;
+  /** Narrows the list to one group at a time. The list then keeps one height. */
+  rail?: PickerRail;
+  /** Stay open after a choice, when there is more to set in the panel. */
+  stayOpen?: boolean;
+  /** The row that is chosen now, set apart from the highlighted one. */
+  selectedKey?: string;
   sections: PickerSection<T>[];
   getKey: (item: T) => string;
   renderItem: (item: T, state: { active: boolean; query: string }) => ReactNode;
@@ -109,6 +126,9 @@ export function Picker<T>({
   search,
   header,
   filters,
+  rail,
+  stayOpen,
+  selectedKey,
   sections,
   getKey,
   renderItem,
@@ -261,7 +281,7 @@ export function Picker<T>({
     } else if (e.key === "Enter" && items[active] !== undefined) {
       e.preventDefault();
       onSelect(items[active]);
-      if (trigger) setOpen(false);
+      if (trigger && !stayOpen) setOpen(false);
     } else if (e.key === "Escape" && trigger) {
       e.preventDefault();
       setOpen(false);
@@ -270,7 +290,7 @@ export function Picker<T>({
 
   // A filling list's height isn't known here, so it draws every row.
   const filled = fill || !!sheet;
-  const viewport = filled ? height : Math.min(height, maxHeight);
+  const viewport = filled ? height : rail ? maxHeight : Math.min(height, maxHeight);
   let first = 0;
   while (first < rows.length - 1 && offsets[first + 1] <= scrollTop) first++;
   let last = first;
@@ -279,6 +299,101 @@ export function Picker<T>({
   const to = Math.min(rows.length, last + OVERSCAN + 1);
   const listId = `${id}-list`;
   const optionId = (i: number) => `${id}-opt-${i}`;
+
+  const listbox = (
+    <div
+      ref={list}
+      id={listId}
+      role="listbox"
+      aria-label={label}
+      onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+      className={cx("relative overflow-y-auto", filled && "min-h-0 flex-1", rail && "min-w-0 flex-1")}
+      style={filled ? undefined : { height: viewport }}
+    >
+      <div style={{ height, position: "relative" }} className={rail && "mx-6 my-6"}>
+        {rows.slice(from, to).map((r, i) => {
+          const at = offsets[from + i];
+          if (r.kind === "label") {
+            return (
+              <div
+                key={r.key}
+                role="presentation"
+                className="absolute inset-x-0 flex items-end px-14 pb-4 type-label uppercase text-faint"
+                style={{ top: at, height: LABEL_HEIGHT }}
+              >
+                {r.label}
+              </div>
+            );
+          }
+          if (r.kind === "note") {
+            return (
+              <div
+                key={r.key}
+                role="presentation"
+                className="absolute inset-x-0 flex items-center px-14 type-small text-faint"
+                style={{ top: at, height: LABEL_HEIGHT }}
+              >
+                {r.note}
+              </div>
+            );
+          }
+          if (r.kind === "loading") {
+            return (
+              // A listbox may hold only options, so the placeholder is for the eye.
+              <Skeleton
+                key={r.key}
+                role="presentation"
+                aria-hidden
+                aria-label={undefined}
+                variant="lines"
+                lines={3}
+                className="absolute inset-x-0 px-14 py-14"
+                style={{ top: at, height: LOADING_HEIGHT }}
+              />
+            );
+          }
+          const isActive = r.index === active;
+          return (
+            <div
+              key={r.key}
+              id={optionId(r.index)}
+              role="option"
+              aria-selected={isActive}
+              onPointerMove={() => setActive(r.index)}
+              onClick={() => {
+                onSelect(r.item);
+                if (trigger && !stayOpen) setOpen(false);
+              }}
+              aria-current={r.key === selectedKey || undefined}
+              className={cx(
+                "absolute inset-x-0 flex cursor-pointer items-center transition-colors",
+                rail ? "rounded-md px-10" : "px-14",
+                r.key === selectedKey ? "bg-pressed" : isActive && "bg-raised",
+              )}
+              style={{ top: at, height: heights[from + i] }}
+            >
+              {renderItem(r.item, { active: isActive, query: search.value })}
+            </div>
+          );
+        })}
+      </div>
+      {loading && items.length === 0 ? (
+        <Skeleton variant="lines" lines={3} className="px-14 py-14" />
+      ) : loading ? (
+        <div role="status" className="flex justify-center py-10 type-small text-faint">
+          Loading…
+        </div>
+      ) : (
+        items.length === 0 &&
+        !sections.some((s) => s.loading) &&
+        empty && (
+          <div role="status" className="flex flex-col items-center gap-4 px-14 py-20 text-center type-small text-muted">
+            {empty}
+          </div>
+        )
+      )}
+    </div>
+  );
 
   const panel = (
     <motion.div
@@ -314,95 +429,18 @@ export function Picker<T>({
         {search.suffix}
       </label>
       {filters && <div className="flex shrink-0 gap-4 overflow-x-auto px-10 pt-8 *:shrink-0">{filters}</div>}
-      <div
-        ref={list}
-        id={listId}
-        role="listbox"
-        aria-label={label}
-        onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-        className={cx("relative overflow-y-auto", filled && "min-h-0 flex-1")}
-        style={filled ? undefined : { height: viewport }}
-      >
-        <div style={{ height, position: "relative" }}>
-          {rows.slice(from, to).map((r, i) => {
-            const at = offsets[from + i];
-            if (r.kind === "label") {
-              return (
-                <div
-                  key={r.key}
-                  role="presentation"
-                  className="absolute inset-x-0 flex items-end px-14 pb-4 type-label uppercase text-faint"
-                  style={{ top: at, height: LABEL_HEIGHT }}
-                >
-                  {r.label}
-                </div>
-              );
-            }
-            if (r.kind === "note") {
-              return (
-                <div
-                  key={r.key}
-                  role="presentation"
-                  className="absolute inset-x-0 flex items-center px-14 type-small text-faint"
-                  style={{ top: at, height: LABEL_HEIGHT }}
-                >
-                  {r.note}
-                </div>
-              );
-            }
-            if (r.kind === "loading") {
-              return (
-                // A listbox may hold only options, so the placeholder is for the eye.
-                <Skeleton
-                  key={r.key}
-                  role="presentation"
-                  aria-hidden
-                  aria-label={undefined}
-                  variant="lines"
-                  lines={3}
-                  className="absolute inset-x-0 px-14 py-14"
-                  style={{ top: at, height: LOADING_HEIGHT }}
-                />
-              );
-            }
-            const isActive = r.index === active;
-            return (
-              <div
-                key={r.key}
-                id={optionId(r.index)}
-                role="option"
-                aria-selected={isActive}
-                onPointerMove={() => setActive(r.index)}
-                onClick={() => {
-                  onSelect(r.item);
-                  if (trigger) setOpen(false);
-                }}
-                className={cx("absolute inset-x-0 flex cursor-pointer items-center px-14 transition-colors", isActive && "bg-raised")}
-                style={{ top: at, height: heights[from + i] }}
-              >
-                {renderItem(r.item, { active: isActive, query: search.value })}
-              </div>
-            );
-          })}
+      {rail ? (
+        <div className={cx("flex", filled && "min-h-0 flex-1")}>
+          <Rail {...rail} listId={listId} height={filled ? undefined : viewport} />
+          {listbox}
         </div>
-        {loading && items.length === 0 ? (
-          <Skeleton variant="lines" lines={3} className="px-14 py-14" />
-        ) : loading ? (
-          <div role="status" className="flex justify-center py-10 type-small text-faint">
-            Loading…
-          </div>
-        ) : (
-          items.length === 0 &&
-          !sections.some((s) => s.loading) &&
-          empty && (
-            <div role="status" className="flex flex-col items-center gap-4 px-14 py-20 text-center type-small text-muted">
-              {empty}
-            </div>
-          )
-        )}
-      </div>
+      ) : (
+        listbox
+      )}
       {remainder && <p className="px-14 pt-6 pb-10 type-small text-faint">{remainder}</p>}
-      {footer && <div className="flex items-center gap-16 border-t border-border px-14 py-10">{footer}</div>}
+      {footer && (
+        <div className={cx("flex shrink-0 items-center gap-16 border-t border-border px-14", !rail && "py-10")}>{footer}</div>
+      )}
     </motion.div>
   );
 
@@ -427,6 +465,53 @@ export function Picker<T>({
           )}
         </Presence>
       )}
+    </div>
+  );
+}
+
+/** The rail's logos: one tab stop, and ↑ ↓ move along it. */
+function Rail({ label, items, value, onChange, listId, height }: PickerRail & { listId: string; height?: number }) {
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const chosen = items.findIndex((item) => item.id === value);
+  // The one in use is in view when the list opens.
+  useEffect(() => {
+    // In braces: newer browsers return a promise here, which React would call as the cleanup.
+    buttons.current[chosen]?.scrollIntoView?.({ block: "nearest" });
+  }, [chosen]);
+  const onKeyDown = (e: KeyboardEvent, i: number) => {
+    const last = items.length - 1;
+    const to = { ArrowDown: Math.min(last, i + 1), ArrowUp: Math.max(0, i - 1), Home: 0, End: last }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    buttons.current[to]?.focus();
+    onChange(items[to].id);
+  };
+  return (
+    <div
+      role="tablist"
+      aria-orientation="vertical"
+      aria-label={label}
+      className="flex shrink-0 flex-col gap-2 overflow-y-auto border-r border-border p-6 [scrollbar-width:none]"
+      style={{ height }}
+    >
+      {items.map((item, i) => (
+        <Tooltip key={item.id} label={item.label} side="right">
+          <button
+            ref={(el) => void (buttons.current[i] = el)}
+            type="button"
+            role="tab"
+            aria-label={item.label}
+            aria-selected={i === chosen}
+            aria-controls={listId}
+            tabIndex={i === Math.max(chosen, 0) ? 0 : -1}
+            onClick={() => onChange(item.id)}
+            onKeyDown={(e) => onKeyDown(e, i)}
+            className="grid size-36 shrink-0 place-items-center rounded-md text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-live aria-selected:bg-pressed aria-selected:text-fg max-lg:size-44"
+          >
+            {item.icon}
+          </button>
+        </Tooltip>
+      ))}
     </div>
   );
 }

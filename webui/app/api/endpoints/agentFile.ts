@@ -103,6 +103,11 @@ export interface LeftOut {
 }
 
 /** What importing a file would do: the answer to inspecting it. */
+export type PlanNote =
+    | { kind: 'newer_vizier'; version: string; unknown_keys: string[] }
+    /** An activity has a model of its own from a provider that isn't connected here. */
+    | { kind: 'activity_not_connected'; activity: 'learning' | 'scheduled' | 'triggers'; provider: string; model: string }
+
 export interface ImportPlan {
     file: { form: 'archive' | 'vizierfile' | 'folder'; bytes: number; vizier_version: string; written_at?: string }
     agent: AgentInput
@@ -113,7 +118,7 @@ export interface ImportPlan {
     schedules: ScheduleDefinition[]
     triggers: TriggerDefinition[]
     left_out: LeftOut[]
-    notes: { kind: 'newer_vizier'; version: string; unknown_keys: string[] }[]
+    notes: PlanNote[]
 }
 
 export type IntegrationChoice = { action: 'keep'; keys?: Record<string, string>; settings?: Record<string, unknown> } | { action: 'removed' }

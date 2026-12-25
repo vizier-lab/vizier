@@ -14,6 +14,7 @@ use crate::storage::agent::AgentStorage;
 
 use super::archive::AgentFile;
 use super::vizierfile::{IntegrationRequirement, Vizierfile};
+use crate::schema::AgentActivity;
 use super::{ImportPlan, LeftOut, PlanNote, PlannedIntegration, PlannedSecret, RequirementState};
 
 pub async fn plan(deps: &VizierDependencies, who: &Principal, file: &AgentFile) -> Result<ImportPlan> {
@@ -60,6 +61,19 @@ pub async fn plan(deps: &VizierDependencies, who: &Principal, file: &AgentFile) 
     let mut notes = Vec::new();
     if !file.unknown_keys.is_empty() {
         notes.push(PlanNote::NewerVizier { version: vf.vizier_version.clone(), unknown_keys: file.unknown_keys.clone() });
+    }
+    let config = vf.agent.clone().into_config();
+    for activity in AgentActivity::ALL {
+        let own = config.activities.get(activity).and_then(|setting| setting.model());
+        if let Some((provider, model)) = own
+            && model_state(deps, provider).await != RequirementState::Met
+        {
+            notes.push(PlanNote::ActivityNotConnected {
+                activity: activity.as_str().into(),
+                provider: provider.clone(),
+                model: model.into(),
+            });
+        }
     }
     Ok(ImportPlan {
         file: file.facts.clone(),

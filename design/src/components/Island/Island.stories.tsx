@@ -67,7 +67,7 @@ function Head({ busy, open }: { busy?: boolean; open?: "agents" | "conversations
   );
 }
 
-function Box({ busy, shared = "Budget.xlsx", more, screen, model = "claude-sonnet-5.6", unavailable }: { busy?: boolean; shared?: string; more?: number; screen?: boolean; model?: string; unavailable?: boolean }) {
+function Box({ busy, shared = "Budget.xlsx", more, screen, model = "claude-sonnet-5.6", level, unavailable }: { level?: string; busy?: boolean; shared?: string; more?: number; screen?: boolean; model?: string; unavailable?: boolean }) {
   const [value, setValue] = useState("");
   return (
     <Composer
@@ -83,7 +83,7 @@ function Box({ busy, shared = "Budget.xlsx", more, screen, model = "claude-sonne
       skills={[{ name: "tidy", description: "Put a sheet in order" }]}
       context={{ used: 38000, window: 200000 }}
       beforeTools={<SharedTool name={shared} more={more} screen={screen} onClick={noop} />}
-      beforeSend={<IslandModel name={model} unavailable={unavailable} disabled={busy} onClick={noop} />}
+      beforeSend={<IslandModel name={model} level={level} unavailable={unavailable} disabled={busy} onClick={noop} />}
     />
   );
 }
@@ -94,7 +94,7 @@ export const Ready: Story = {
     <div className="flex flex-col gap-24">
       <Island>
         <Head />
-        <Box more={1} />
+        <Box more={1} level="High" />
       </Island>
       <Island>
         <IslandHead agent={linus} about="A conversation with a title far too long to fit beside the name of the agent and the buttons" onPick={noop} onAbout={noop}>
