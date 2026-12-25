@@ -56,6 +56,7 @@ export default [
             // Connections: Channels, Addons and MCP as tabs of one page, each tab its own address.
             route(':agentId/connections', 'routes/redirect-connections.tsx', { id: 'connections' }),
             route(':agentId/connections/channels', 'routes/integrations-channels.tsx'),
+            route(':agentId/connections/channels/:kind', 'routes/integrations-channel.tsx'),
             route(':agentId/connections/addons', 'routes/integrations-addons.tsx'),
             route(':agentId/connections/mcp', 'routes/integrations-mcp.tsx'),
             // The tabs' addresses before they were one page; older links and bookmarks still name them.

@@ -63,12 +63,15 @@ export const canWriteMemory = (agent: WithAccess) => allows(agent, 'write_memory
 export const canReadTasks = (agent: WithAccess) => allows(agent, 'read_tasks')
 export const canManageTasks = (agent: WithAccess) => allows(agent, 'manage_tasks')
 
+/** Connections is also where chats from other channels and consultations are read, by who may not manage them. */
+const canOpenConnections = (agent: WithAccess) => canManageIntegrations(agent) || allows(agent, 'read_platform_chats') || canEditAgent(agent)
+
 /** The agent's column pages the person's access doesn't cover. */
 export function hiddenEssentialPages(agent: WithAccess): EssentialPage[] {
     const hidden: EssentialPage[] = []
     if (!canViewArtifacts(agent)) hidden.push('artifacts')
     if (!canReadTasks(agent)) hidden.push('tasks', 'triggers')
-    if (!canManageIntegrations(agent)) hidden.push('connections')
+    if (!canOpenConnections(agent)) hidden.push('connections')
     return hidden
 }
 

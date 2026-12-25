@@ -6,6 +6,12 @@ Vizier exposes agents over four channels. The HTTP channel is process-wide and c
 
 Add a Discord, Telegram or WhatsApp connection from the agent's **Channels** (agent menu → Connections) page. The sections below explain what each platform needs. An administrator can [turn a platform off for every agent](./install-integrations.md).
 
+### Reading what was said there
+
+A connected channel opens a page with two tabs. **Settings** holds its token or number and the switch. **Conversations** lists every channel or chat the agent has talked in, newest first, to read but not to answer. Search looks through messages, and on Discord and Telegram through channel and server names too; on Discord you can also narrow the list to one server, and pin the ones you check often. Names come from the platform and are looked up as the page opens, so on an agent with hundreds of channels some may be missing from a first search.
+
+Consultations from other agents are listed under **Other agents** on the same page. Someone who may read the agent's platform chats but not manage its connections sees only the conversations.
+
 ## HTTP (REST + WebSocket + WebUI)
 
 ```yaml

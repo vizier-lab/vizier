@@ -23,6 +23,8 @@ export function useModelChoices(value: ChatChoice | null, own: AgentModel) {
     const [loading, setLoading] = useState(true)
     const [failed, setFailed] = useState(false)
     const userId = useSession((state) => state.user?.user_id)
+    const ownProvider = own?.provider
+    const chosenProvider = value?.model?.provider
 
     useEffect(() => {
         let live = true
@@ -30,7 +32,9 @@ export function useModelChoices(value: ChatChoice | null, own: AgentModel) {
         void loadProviders().then(async (all) => {
             const eligible = all.filter((provider) =>
                 provider.dialect != null && provider.kind !== 'media' && !MEDIA_ONLY.has(provider.id) &&
-                (provider.connection.status === 'connected' || provider.kind === 'local') &&
+                // A local server needs no key, so it counts as set up only once saved or already in use.
+                (provider.connection.status === 'connected' ||
+                    (provider.kind === 'local' && (provider.id === ownProvider || provider.id === chosenProvider))) &&
                 (provider.id !== 'dummyplug' || provider.origin === 'builtin') &&
                 (provider.id !== 'dummyplug' || !!userId)
             )
@@ -54,9 +58,8 @@ export function useModelChoices(value: ChatChoice | null, own: AgentModel) {
             if (live) setLoading(false)
         })
         return () => { live = false }
-    }, [userId])
+    }, [userId, ownProvider, chosenProvider])
 
-    const ownProvider = own?.provider
     const ownModel = own?.model
     // The agent's own model is always there to go back to, even one the catalogue doesn't list.
     const choices = useMemo(() => {
@@ -74,13 +77,17 @@ export function useModelChoices(value: ChatChoice | null, own: AgentModel) {
     const providers = useMemo(() => [...new Map(choices.map((c) => [c.provider, c.providerInfo])).entries()].map(([id, info]) => ({ id, info })), [choices])
     const inUse = chosen?.provider ?? ownProvider
     const tab = picked ?? (providers.some((p) => p.id === inUse) ? inUse : providers[0]?.id)
+    const currentKey = current && modelLabel(current)
     const sections: PickerSection<ModelChoice>[] = useMemo(() => {
         const q = query.trim().toLowerCase()
         const items = q
             ? choices.filter((c) => `${modelLabel(c)} ${c.name} ${c.providerInfo?.name ?? ''}`.toLowerCase().includes(q))
             : choices.filter((c) => c.provider === tab)
+        // The model in use comes first, so it never has to be looked for in a long list.
+        const first = items.findIndex((c) => modelLabel(c) === currentKey)
+        if (first > 0) items.unshift(...items.splice(first, 1))
         return [{ items }]
-    }, [choices, query, tab])
+    }, [choices, query, tab, currentKey])
     /** Names that more than one model of a provider has, so its id is needed to tell them apart. */
     const shared = useMemo(() => {
         const seen = new Set<string>()
@@ -124,7 +131,7 @@ export function modelList(models: ModelChoices, onChange: (choice: ChatChoice | 
     return {
         label: 'Chat model',
         itemHeight: touch ? 44 : 36,
-        search: { placeholder: loading || choices.length === 0 ? 'Search models' : `Search ${choices.length} models`, value: query, onChange: setQuery },
+        search: { placeholder: loading || choices.length === 0 ? 'Search models' : `Search ${choices.length} ${choices.length === 1 ? 'model' : 'models'}`, value: query, onChange: setQuery },
         rail:
             providers.length > 1
                 ? {
@@ -168,6 +175,7 @@ export function modelList(models: ModelChoices, onChange: (choice: ChatChoice | 
         },
         footer: (
             <EffortControl
+                segmented={touch}
                 levels={effortLevels(offered)}
                 value={fitted}
                 note={replacedNote(wanted, offered)}

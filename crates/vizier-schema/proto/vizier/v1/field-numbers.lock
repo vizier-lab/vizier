@@ -347,6 +347,8 @@ ConversationKind.Enum.telegram 3
 ConversationKind.Enum.whatsapp 4
 ConversationKind.Enum.consultation 5
 ConversationKind.Enum.app 6
+ConversationPlace.count 1
+ConversationPlace.name 2
 ConversationRow.activity 1
 ConversationRow.channel 2
 ConversationRow.cost_usd 3
@@ -1456,11 +1458,13 @@ ListAgentConversationsRequest.channel 3
 ListAgentConversationsRequest.cursor 4
 ListAgentConversationsRequest.limit 5
 ListAgentConversationsRequest.pinned 6
+ListAgentConversationsRequest.place 7
 ListAgentConversationsResponse.data 1
 ListAgentConversationsResponseData.counts 1
 ListAgentConversationsResponseData.items 2
 ListAgentConversationsResponseData.next 3
 ListAgentConversationsResponseData.total 4
+ListAgentConversationsResponseData.places 5
 ListAgentCoreHistoryRequest.agent_id 1
 ListAgentCoreHistoryRequest.offset 2
 ListAgentCoreHistoryRequest.limit 3

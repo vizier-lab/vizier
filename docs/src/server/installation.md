@@ -2,7 +2,7 @@
 
 > **Server edition.** Looking for the desktop app? See [Install the Desktop App](../app/installation.md). Not sure which one? See [Choose an Edition](../getting-started/editions.md).
 
-The server is one `vizier` binary with the WebUI built in. It runs on Linux and macOS (x86_64 and aarch64), in Docker, and on Kubernetes. Windows is supported through the [desktop app](../app/installation.md) only.
+The server is one `vizier` binary with the WebUI built in. It runs on Linux (x86_64 and aarch64), macOS (Apple silicon), in Docker, and on Kubernetes. Intel Macs have no prebuilt binary. Windows is supported through the [desktop app](../app/installation.md) only.
 
 ## Prerequisites
 

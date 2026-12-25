@@ -32,3 +32,9 @@ export const Default: Story = {
 
 export const Open: Story = { args: { open: true } };
 export const NoRecent: Story = { args: { open: true, recent: [] } };
+
+/** No room below: it opens above the trigger, clear of what sits under it. */
+export const AtTheBottom: Story = {
+  args: { open: true },
+  decorators: [(Story) => <div className="fixed bottom-80 left-24">{Story()}</div>],
+};

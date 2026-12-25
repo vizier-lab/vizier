@@ -459,7 +459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and message text. */
+        /** @description The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and message text, and for one platform its channel and server names. */
         get: operations["list_agent_conversations"];
         put?: never;
         post?: never;
@@ -3062,6 +3062,8 @@ export interface components {
                 items: components["schemas"]["ConversationItem"][];
                 /** @description Pass as `cursor` for the next page. */
                 next?: string | null;
+                /** @description Asked for Discord: the servers its conversations are in, for `place`. */
+                places?: components["schemas"]["ConversationPlace"][];
                 /** @description Matches after `q` and `channel`, before paging. */
                 total: number;
             };
@@ -5832,8 +5834,15 @@ export interface components {
             items: components["schemas"]["ConversationItem"][];
             /** @description Pass as `cursor` for the next page. */
             next?: string | null;
+            /** @description Asked for Discord: the servers its conversations are in, for `place`. */
+            places?: components["schemas"]["ConversationPlace"][];
             /** @description Matches after `q` and `channel`, before paging. */
             total: number;
+        };
+        ConversationPlace: {
+            count: number;
+            /** @description A server's name, as `place` on its conversations. */
+            name: string;
         };
         ConversationRow: {
             /** @description The activity, and the model, that cost the most in this conversation. */
@@ -11102,12 +11111,18 @@ export interface operations {
     };
     list_agent_conversations: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only conversations in this server, as `places` names it. With `channel` `discord`. */
+                place?: string;
+            };
             header?: never;
             path: {
                 /** @description Agent ID */
                 agent_id: string;
-                /** @description Matches titles and message text. */
+                /**
+                 * @description Matches titles and message text; with `channel` `discord` or `telegram`, channel and
+                 *     server names too.
+                 */
                 q: string | null;
                 channel: components["schemas"]["ConversationKind"] | null;
                 /** @description The `next` of the previous page. */

@@ -4,7 +4,7 @@ import { Sigil } from "../../brand/Sigil/Sigil";
 import { cx } from "../../lib/cx";
 import { Avatar } from "../Avatar/Avatar";
 import { HighlightMatch } from "../Picker/Picker";
-import { DeckFrame } from "../DeckFrame/DeckFrame";
+import { suggestRow, useActiveInView } from "../../lib/suggestList";
 
 /** An agent or person to mention, or an entity of the chat's agent. */
 export type MentionMenuItem = MentionMenuMember | MentionMenuEntity;
@@ -46,45 +46,49 @@ export type MentionMenuProps = {
   /** Index of the highlighted row. */
   active: number;
   onPick: (item: MentionMenuItem) => void;
+  /** The pointer moved onto a row: it takes the highlight from the keys. */
+  onActiveChange?: (index: number) => void;
+  /** Rows a thumb can hit. */
+  touch?: boolean;
   /** Said when nothing matches, before "Enter sends it as text". */
   emptyText?: string;
-  /** The footer line; defaults to the mention wording. */
-  footer?: string;
   /** The composer's text field controls this list via aria-activedescendant. */
   id: string;
 } & Omit<HTMLAttributes<HTMLDivElement>, "id">;
 
 /**
- * The menu above the composer while a mention or a "[[" link is typed, filtered as you type. Built
- * like the slash menu (SkillMenu); the composer owns the keys (↑ ↓ Tab Enter Esc).
+ * The menu the composer opens while a mention or a "[[" link is typed, filtered as you type. Built
+ * like the slash menu (SkillMenu); the composer is its frame and owns the keys (↑ ↓ Tab Enter Esc).
  */
-export function MentionMenu({ label, items, query, active, onPick, id, emptyText, footer, className, ...rest }: MentionMenuProps) {
+export function MentionMenu({ label, items, query, active, onPick, onActiveChange, touch, id, emptyText, className, ...rest }: MentionMenuProps) {
+  const list = useActiveInView(active, items.length);
   return (
-    <DeckFrame label={label} footer={footer ?? "↑↓ to move · Tab or Enter to mention · Esc to close"} className={className} {...rest}>
+    <div className={cx("flex min-h-0 flex-col", className)} {...rest}>
       {items.length === 0 ? (
-        <p id={id} role="status" className="px-8 py-8 type-small text-muted">
+        <p id={id} role="status" className="px-14 py-12 type-small text-muted">
           {emptyText ?? `Nothing matches “${query}”.`} Enter sends it as text.
         </p>
       ) : (
-        <div id={id} role="listbox" aria-label={label} className="flex max-h-240 flex-col overflow-y-auto">
+        <div ref={list} id={id} role="listbox" aria-label={label} className="relative flex max-h-240 flex-col overflow-y-auto p-6">
           {items.map((item, i) => (
             <div
               key={keyOf(item)}
               id={`${id}-${i}`}
               role="option"
               aria-selected={i === active}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                onPick(item);
-              }}
-              className={cx("flex cursor-pointer items-center gap-8 rounded-sm px-8 py-6", i === active && "bg-live text-on-live [&_*]:text-on-live!")}
+              // The text field keeps the focus; the pick waits for the click, so a finger can scroll.
+              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
+              onPointerMove={() => i !== active && onActiveChange?.(i)}
+              onClick={() => onPick(item)}
+              className={cx("flex shrink-0 gap-8", suggestRow(i === active, touch))}
             >
               {isMember(item) ? <MemberRow item={item} query={query} /> : <EntityRow item={item} query={query} />}
             </div>
           ))}
         </div>
       )}
-    </DeckFrame>
+    </div>
   );
 }
 

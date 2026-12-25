@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
 import { Attachment } from "../Attachment/Attachment";
-import { ContextButton, ContextMeter } from "../ContextRing/ContextRing";
+import { ContextButton, ContextFact, ContextMeter } from "../ContextRing/ContextRing";
+import { EffortControl } from "../EffortControl/EffortControl";
 import { Picker } from "../Picker/Picker";
+import { ProviderLogo } from "../ProviderLogo/ProviderLogo";
 import { WorkPanel } from "../WorkPanel/WorkPanel";
 import { WorkAsked, WorkFace, WorkRow } from "../WorkRow/WorkRow";
 import { VoiceRecorder } from "../VoiceRecorder/VoiceRecorder";
@@ -24,7 +26,7 @@ const meta = {
   tags: ["approved"],
   parameters: {
     vizier: { id: "D46", replaces: null },
-    docs: { description: { component: "One row until there is more to write; then the text goes on top and the tools under it. Enter sends, Shift+Enter breaks the line. Type / for the skill menu: ↑ ↓ move, Tab completes, Enter runs. Send stays disabled until there is text or an attachment; while the agent works it becomes Stop, and once you type, Send adds the message to the turn in progress (Ctrl+Enter or Cmd+Enter queues it as a new turn instead)." } },
+    docs: { description: { component: "The text on top, the tools in a row under it. Enter sends, Shift+Enter breaks the line. Type / for the skill menu: ↑ ↓ move, Tab completes, Enter runs. Send stays disabled until there is text or an attachment; while the agent works it becomes Stop, and once you type, Send adds the message to the turn in progress (Ctrl+Enter or Cmd+Enter queues it as a new turn instead)." } },
   },
   args: { agentName: "Archivist", value: "", onValueChange: () => {}, onSend: () => {}, onAttach: () => {}, onMic: () => {}, skills: SKILLS, context: CONTEXT },
   decorators: [(Story) => <div className="flex min-h-260 w-720 max-w-full flex-col justify-end">{Story()}</div>],
@@ -44,16 +46,34 @@ function Model({ phone }: { phone?: boolean }) {
   const [query, setQuery] = useState("");
   const [model, setModel] = useState("Agent default");
   const box = useRef<HTMLElement | null>(null);
+  const [provider, setProvider] = useState("anthropic");
+  const [effort, setEffort] = useState("high");
   return (
-    <span ref={(el) => void (box.current = el?.closest<HTMLElement>("[data-composer-box]") ?? null)}>
+    <span className="inline-flex min-w-0" ref={(el) => void (box.current = el?.closest<HTMLElement>("[data-composer-box]") ?? null)}>
       <Picker
         label="Model"
-        header={<ContextMeter used={71000} window={200000} className="border-b border-border" />}
+        header={phone ? undefined : <ContextMeter used={71000} window={200000} className="border-b border-border" />}
+        sheetFact={<ContextFact used={71000} window={200000} />}
+        rail={{
+          label: "Providers",
+          value: provider,
+          onChange: setProvider,
+          items: ["OpenRouter", "Anthropic", "OpenAI", "Google"].map((name) => ({ id: name.toLowerCase(), label: name, icon: <ProviderLogo provider={name.toLowerCase()} name={name} size="sm" /> })),
+        }}
+        footer={
+          <EffortControl
+            segmented={phone}
+            levels={["Off", "Low", "Medium", "High"].map((label) => ({ value: label.toLowerCase(), label }))}
+            value={effort}
+            onChange={setEffort}
+            onReset={() => setEffort("high")}
+          />
+        }
         width={320}
         sheet={phone ? "Model" : undefined}
         align="end"
         anchor={box}
-        trigger={<ContextButton model={model} context={{ used: 71000, window: 200000 }} />}
+        trigger={<ContextButton model={model} label={model} level={effort[0].toUpperCase() + effort.slice(1)} context={{ used: 71000, window: 200000 }} />}
         search={{ placeholder: "Search models", value: query, onChange: setQuery }}
         sections={[{ items: MODELS.filter((m) => m.name.toLowerCase().includes(query.toLowerCase())) }]}
         itemHeight={40}
@@ -135,7 +155,7 @@ export const BusyWithText: Story = {
 
 const LONG = "Compare the timeouts with the deploys of the last two weeks. Group them by upstream, and tell me which ones started right after a release so we know what to roll back first.";
 
-/** More than one row holds: the text on top, the tools under it. */
+/** The text grows upward; the tools stay in their row under it. */
 export const LongText: Story = {
   render: function Render(args) {
     const [v, setV] = useState(LONG);
@@ -296,7 +316,7 @@ export const Companion: Story = {
   },
 };
 
-/** With longer text the companion button goes under it with the other tools. */
+/** With longer text the companion button stays in the row under it, beside the plus. */
 export const CompanionLongText: Story = {
   args: {
     value: "Compare the timeouts with the deploys of the last two weeks. Group them by upstream, and tell me which ones started right after a release so we know what to roll back first.",
@@ -323,8 +343,7 @@ export const LinkingAnEntity: Story = {
       ],
       onPick: () => {},
       onDismiss: () => {},
-      footer: "↑↓ to move · Tab or Enter to insert · Esc to close",
     },
   },
-  decorators: [(Story) => <div className="flex h-240 items-end">{Story()}</div>],
+  decorators: [(Story) => <div className="flex h-240 w-720 max-w-full items-end *:w-full">{Story()}</div>],
 };

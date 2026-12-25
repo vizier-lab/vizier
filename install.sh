@@ -53,6 +53,15 @@ case "$(uname -m)" in
     *) error "Unsupported architecture: $(uname -m)";;
 esac
 
+if [ "$OS" = macos ] && [ "$ARCH" = x86_64 ]; then
+    # A shell running under Rosetta reports x86_64 on Apple silicon.
+    if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then
+        ARCH="aarch64"
+    else
+        error "Intel Macs have no prebuilt binary. Build from source: cargo install vizier"
+    fi
+fi
+
 case "$OS" in
     linux) TARGET="${ARCH}-unknown-linux-gnu";;
     macos) TARGET="${ARCH}-apple-darwin";;

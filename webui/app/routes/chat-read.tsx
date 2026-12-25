@@ -1,4 +1,4 @@
-import { Notice } from '@vizier/design'
+import { Notice, TextLink } from '@vizier/design'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { topicHistory } from '../api/endpoints/chat'
@@ -131,7 +131,10 @@ export default function ChatRead() {
                     <Notice tone="info">
                         {consultation
                             ? `Another agent consulted ${agentName} here. You can read it; only that agent writes in it.`
-                            : `This conversation happens on ${platform}. You can read it here; to reply, talk to ${agentName} there.`}
+                            : `This conversation happens on ${platform}. You can read it here; to reply, talk to ${agentName} there.`}{' '}
+                        <TextLink href={`/${agentId}/connections/channels/${platform.toLowerCase()}?tab=conversations`}>
+                            {consultation ? 'All consultations' : `All ${platform} conversations`}
+                        </TextLink>
                     </Notice>
                 </div>
             </TopOverlay>

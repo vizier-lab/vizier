@@ -529,6 +529,12 @@ message ConversationKind {
   }
 }
 
+message ConversationPlace {
+  uint64 count = 1;
+  // A server's name, as `place` on its conversations.
+  string name = 2;
+}
+
 message ConversationRow {
   UsageActivity.Enum activity = 1;
   string channel = 2;

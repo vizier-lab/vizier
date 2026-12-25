@@ -249,7 +249,7 @@ impl Agents for AgentsRpcs {
         request: Request<proto::ListAgentConversationsRequest>,
     ) -> Result<Response<proto::ListAgentConversationsResponse>, Status> {
         let (user, msg_in) = self.0.caller(request, "list_agent_conversations").await?;
-        let query: ConversationQuery = pick(&msg_in, &["q", "channel", "cursor", "limit", "pinned"])?;
+        let query: ConversationQuery = pick(&msg_in, &["q", "channel", "place", "cursor", "limit", "pinned"])?;
         let agent_id = msg_in.agent_id;
         serve(async {
             vizier_core::service::conversations::list_where(
@@ -258,6 +258,7 @@ impl Agents for AgentsRpcs {
                 &agent_id,
                 query.q.as_deref(),
                 query.channel,
+                query.place.as_deref(),
                 query.cursor.as_deref(),
                 query.limit,
                 query.pinned.unwrap_or(false),

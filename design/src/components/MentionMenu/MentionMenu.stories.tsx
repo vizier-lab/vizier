@@ -15,8 +15,8 @@ const meta = {
   component: MentionMenu,
   tags: ["needs-review"],
   parameters: { vizier: { id: "X88", replaces: null } },
-  args: { id: "mentions", label: "Links", items: ENTITIES, query: "", active: 0, onPick: () => {}, footer: "↑↓ to move · Tab or Enter to insert · Esc to close" },
-  decorators: [(Story) => <div className="w-480">{Story()}</div>],
+  args: { id: "mentions", label: "Links", items: ENTITIES, query: "", active: 0, onPick: () => {} },
+  decorators: [(Story) => <div className="w-480 rounded-xl surface-lifted shadow-lift">{Story()}</div>],
 } satisfies Meta<typeof MentionMenu>;
 
 export default meta;

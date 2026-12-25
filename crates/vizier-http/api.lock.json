@@ -1701,6 +1701,12 @@
                     "null"
                   ]
                 },
+                "places": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationPlace"
+                  },
+                  "type": "array"
+                },
                 "total": {
                   "minimum": 0,
                   "type": "integer"
@@ -10935,6 +10941,12 @@
                 "null"
               ]
             },
+            "places": {
+              "items": {
+                "$ref": "#/components/schemas/ConversationPlace"
+              },
+              "type": "array"
+            },
             "total": {
               "minimum": 0,
               "type": "integer"
@@ -10944,6 +10956,22 @@
             "items",
             "counts",
             "total"
+          ],
+          "type": "object"
+        },
+        "ConversationPlace": {
+          "properties": {
+            "count": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "count"
           ],
           "type": "object"
         },
@@ -24542,6 +24570,14 @@
                   "boolean",
                   "null"
                 ]
+              }
+            },
+            {
+              "in": "query",
+              "name": "place",
+              "required": false,
+              "schema": {
+                "type": "string"
               }
             }
           ],

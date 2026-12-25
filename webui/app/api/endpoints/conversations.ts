@@ -22,17 +22,20 @@ export type ConversationPage = {
     counts: { all: number; webui: number; discord: number; telegram: number; whatsapp: number; consultation?: number; app?: number }
     total: number
     next?: string | null
+    /** Asked for Discord: the servers its conversations are in. */
+    places?: { name: string; count: number }[]
 }
 
 export function listConversations(
     agentId: string,
-    query: { q?: string; channel?: ConversationKind | 'all'; cursor?: string; limit?: number; pinned?: boolean },
+    query: { q?: string; channel?: ConversationKind | 'all'; /** Only this Discord server. */ place?: string; cursor?: string; limit?: number; pinned?: boolean },
     signal?: AbortSignal
 ) {
     const qs = new URLSearchParams()
     if (query.pinned) qs.set('pinned', 'true')
     if (query.q) qs.set('q', query.q)
     if (query.channel && query.channel !== 'all') qs.set('channel', query.channel)
+    if (query.place) qs.set('place', query.place)
     if (query.cursor) qs.set('cursor', query.cursor)
     qs.set('limit', String(query.limit ?? 25))
     return api.get<ConversationPage>(`/agents/${encodeURIComponent(agentId)}/conversations?${qs}`, signal)

@@ -19,6 +19,8 @@ export type EffortControlProps = {
   resetTitle?: string;
   /** Under the slider, in amber: the chosen level isn't on this model. */
   note?: ReactNode;
+  /** Each level a button, for a finger, in place of the slider. */
+  segmented?: boolean;
   className?: string;
 };
 
@@ -26,16 +28,53 @@ export type EffortControlProps = {
 const at = (i: number, count: number) => `calc(7px + (100% - 14px) * ${count > 1 ? i / (count - 1) : 0})`;
 
 /** How hard the model thinks: the level's name and a thin slider with one dot per level. */
-export function EffortControl({ levels, value, onChange, onReset, resetTitle, note, className }: EffortControlProps) {
+export function EffortControl({ levels, value, onChange, onReset, resetTitle, note, segmented, className }: EffortControlProps) {
   const index = levels.findIndex((level) => level.value === value);
   const current = levels[index];
   const pick = (i: number) => levels[i] && onChange(levels[i].value);
   const glide = "transition-[left,width] ease-arrive motion-reduce:transition-none";
+  const reset = onReset && (
+    <button
+      type="button"
+      title={resetTitle}
+      onClick={onReset}
+      className="-mr-8 h-28 shrink-0 rounded-sm px-8 type-small-medium text-muted hover:bg-raised hover:text-fg max-lg:h-44"
+    >
+      Reset
+    </button>
+  );
+  const none = <span className="min-w-0 flex-1 type-ui text-faint">No thinking effort on this model</span>;
+  if (segmented) {
+    return (
+      <div className={cx("flex w-full flex-col pb-8", className)}>
+        <div className="flex min-h-44 items-center gap-12">
+          {levels.length === 0 ? none : <span className="min-w-0 flex-1 type-ui-medium text-fg">Thinking effort</span>}
+          {reset}
+        </div>
+        {levels.length > 0 && (
+          <div role="group" aria-label="Thinking effort" className="flex flex-wrap gap-4">
+            {levels.map((level) => (
+              <button
+                key={level.value}
+                type="button"
+                aria-pressed={level.value === value}
+                onClick={() => onChange(level.value)}
+                className="h-44 min-w-56 flex-1 rounded-md px-8 type-ui text-muted inset-ring inset-ring-border-strong aria-pressed:bg-pressed aria-pressed:text-fg"
+              >
+                {level.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {note && <p className="pt-8 type-small text-retrying">{note}</p>}
+      </div>
+    );
+  }
   return (
     <div className={cx("flex w-full flex-col", className)}>
       <div className="flex h-44 items-center gap-12 max-lg:h-52">
         {levels.length === 0 ? (
-          <span className="min-w-0 flex-1 type-ui text-faint">No thinking effort on this model</span>
+          none
         ) : (
           <>
             <span aria-hidden className={cx("w-56 shrink-0", current ? "type-ui-medium text-fg" : "type-ui text-faint")}>
@@ -91,16 +130,7 @@ export function EffortControl({ levels, value, onChange, onReset, resetTitle, no
             </span>
           </>
         )}
-        {onReset && (
-          <button
-            type="button"
-            title={resetTitle}
-            onClick={onReset}
-            className="-mr-8 h-28 shrink-0 rounded-sm px-8 type-small-medium text-muted hover:bg-raised hover:text-fg max-lg:h-44"
-          >
-            Reset
-          </button>
-        )}
+        {reset}
       </div>
       {note && <p className="-mt-4 pb-12 type-small text-retrying">{note}</p>}
     </div>
