@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - 'charts/**'
-      - 'crates/vizier-http/**'
       - 'crates/vizier/src/cli/**'
       - 'Dockerfile'
       - 'docker-entrypoint.sh'
