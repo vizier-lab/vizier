@@ -8,18 +8,18 @@ All need `settings:secrets`. An agent acting for a person is refused.
 
 | Operation | Request | Response |
 |---|---|---|
-| `GET /global-secrets` `list_global_secrets` | paging, `q`, `sort=name\|updated` as `GET /agents/{id}/secrets` | page of `GlobalSecretItem` |
-| `PUT /global-secrets/{name}` `set_global_secret` | `{ "value": "…" }` | `{ "status": "created\|replaced", "secret": GlobalSecretItem }` |
+| `GET /global-secrets` `list_global_secrets` | paging, `q`, `sort=name\|updated` as `GET /agents/{id}/secrets` | page of `SecretItem` |
+| `PUT /global-secrets/{name}` `set_global_secret` | `{ "value": "…" }` | `{ "status": "created\|replaced", "secret": SecretItem }` |
 | `DELETE /global-secrets/{name}` `delete_global_secret` | | `{ "name", "deleted": true }`; `404` if absent |
 | `GET /global-secret-events` `list_global_secret_events` | `limit` 1–100 | newest first: name, action, actor, time |
 
-`GlobalSecretItem`: `name`, `masked`, `created_at`, `updated_at`, `updated_by`, `updated_by_name`, `used_by`. No field holds a value.
+The shapes are those of `/agents/{id}/secrets`, not a second set. `SecretItem`: `name`, `masked`, `created_at`, `updated_at`, `updated_by`, `updated_by_name`, `used_by`. No field holds a value.
 
 The event list has a path of its own, so a secret may be named `events`. (`/agents/{id}/secrets/events` hides an agent secret of that name today; that is left alone here.)
 
 ## Added fields
 
-- `SecretItem.used_by` and `GlobalSecretItem.used_by`: `[{ id, kind, name, agents }]`, the connections that refer to it. `agents` is how many agents a global server serves, absent for an agent's own.
+- `SecretItem.used_by`, in both lists: `[{ id, kind, name, agents }]`, the connections that refer to it. `agents` is how many agents a global server serves, absent for an agent's own.
 - `GlobalServerView.missing_secrets`: names of global secrets it refers to that don't exist.
 
 ## Settings
