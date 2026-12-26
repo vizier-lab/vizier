@@ -1519,24 +1519,11 @@ pub async fn chat(
     }
     let mut attachments = body.attachments.unwrap_or_default();
     for attachment in attachments.iter_mut() {
-        match transport.send_file_resolve(attachment.clone()).await {
-            Ok(content) => {
-                match transport
-                    .send_file_upload(attachment.filename.clone(), content)
-                    .await
-                {
-                    Ok(file_record) => {
-                        attachment.content =
-                            crate::schema::VizierAttachmentContent::Local(file_record.url);
-                    }
-                    Err(e) => {
-                        tracing::error!("failed to upload resolved attachment: {}", e);
-                    }
-                }
+        match s.deps().file_manager.adopt(attachment).await {
+            Ok(file) => {
+                attachment.content = crate::schema::VizierAttachmentContent::Local(file.url);
             }
-            Err(e) => {
-                tracing::error!("failed to resolve attachment: {}", e);
-            }
+            Err(e) => tracing::error!("failed to keep an attachment: {e}"),
         }
     }
 

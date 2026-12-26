@@ -58,8 +58,18 @@ metadata/events/references in SQLite (`ArtifactStorage`).
   `to_part`, `to_tool_result` and `FileManager::resolve`.
 - `SessionFiles` is the one clear/delete service used by the WebUI side panel, `/clear-files`
   (`/clear_files` on Telegram), conversation deletion and agent deletion. Refuses while a turn is
-  running/queued; deletes records first, then an `uploads/<file_id>/` blob only when its
-  reference count is zero (`json_extract`). **No automatic GC or retention.**
+  running/queued; deletes records first, then an `uploads/<file_id>/` blob only when nothing
+  uses it any more (`is_upload_referenced`: a message that shows it keeps it). Deleting the
+  conversation then removes what its messages kept.
+- **One upload, one object.** A file already stored is never stored again: whatever takes an
+  attachment in (a message, a session file, a script's result) calls `FileManager::adopt`, which
+  returns an existing upload as it is and stores anything else. Every node calls its own
+  `FileManager` on the shared blob store; files never cross the bus.
+- **Stored files are untrusted and share the WebUI's origin**, where its sign-in token is. Every
+  route that serves one takes its headers from `service::files::file_headers`: `nosniff`, a
+  sandboxing CSP and `attachment`, with `inline` only for types a browser merely shows. HTML and
+  SVG are not among them, and an unknown type is a download. The interactive-page frames
+  (`ui_pages.rs`) are the one exception, with a policy of their own.
 - Deletion is reference-only both ways: deleting a conversation/memory keeps the artifact;
   deleting an artifact keeps message/memory bodies (messages read `available: false`).
 - Reads need `AgentAction::ReadArtifacts`, promote/delete need `ManageArtifacts`

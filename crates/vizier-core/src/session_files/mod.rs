@@ -1,8 +1,8 @@
 //! The transient session-file tier's one service.
 //!
 //! Clear, conversation deletion and agent deletion all share these rules: refuse while a turn is
-//! active, delete records before blobs, and remove an upload directory only when no other
-//! session-file record references its `file_id`. Artifacts live elsewhere and are never touched.
+//! active, delete records before blobs, and remove an upload only when nothing uses its
+//! `file_id` any more: a message, a recording and another conversation's record each keep it. Artifacts live elsewhere and are never touched.
 //! Cleanup (`crate::cleanup`) calls the same methods on a schedule, so a conversation is deleted
 //! and its files cleared one way, by hand or not.
 
@@ -11,9 +11,10 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
-use crate::file_manager::FileManager;
+use crate::file_manager::{FileManager, UPLOAD_URL};
 use crate::schema::{SessionFileRecord, VizierSession};
 use crate::storage::VizierStorage;
+use crate::storage::history::HistoryStorage;
 use crate::storage::session::SessionStorage;
 use crate::storage::session_file::SessionFileStorage;
 use crate::storage::share::ShareStorage;
@@ -93,8 +94,8 @@ impl SessionFiles {
         }
     }
 
-    /// Remove one conversation's session-file records and any upload blob no longer referenced
-    /// by another record. Returns the count and the sum of the records' sizes.
+    /// Remove one conversation's session-file records, and every upload nothing uses any more:
+    /// a file a message still shows stays. Returns the count and the sum of the records' sizes.
     pub async fn clear(&self, session: &VizierSession) -> Result<ClearResult, ClearError> {
         if self.has_active_turn(session).await {
             return Err(ClearError::TurnActive);
@@ -102,23 +103,11 @@ impl SessionFiles {
         let records = self.storage.list_session_files(session).await?;
         let bytes = records.iter().map(|r| r.size).sum();
         let removed = records.len();
-        let file_ids: BTreeSet<String> = records.iter().map(|r| r.file_id.clone()).collect();
+        let file_ids: Vec<String> = records.into_iter().map(|r| r.file_id).collect();
 
         self.storage.delete_session_files(session).await?;
 
-        for file_id in file_ids {
-            match self.storage.session_file_reference_count(&file_id).await {
-                Ok(0) => {
-                    if let Err(e) = self.file_manager.delete_upload(&file_id).await {
-                        tracing::warn!(file_id, "failed to remove upload after clear: {e}");
-                    }
-                }
-                Ok(_) => {}
-                Err(e) => {
-                    tracing::warn!(file_id, "failed to count upload references: {e}");
-                }
-            }
-        }
+        self.delete_unused_uploads(&file_ids).await;
 
         Ok(ClearResult { removed, bytes })
     }
@@ -132,6 +121,8 @@ impl SessionFiles {
         if self.has_active_turn(session).await {
             return Err(ClearError::TurnActive);
         }
+        // Files a message shows outlive a clear, so the messages say what may go with them.
+        let shown = self.shown_uploads(session).await?;
         let result = self.clear(session).await?;
         self.storage
             .delete_session(
@@ -140,6 +131,7 @@ impl SessionFiles {
                 session.2.clone().unwrap_or_default(),
             )
             .await?;
+        self.delete_unused_uploads(&shown).await;
         Ok(result)
     }
 
@@ -181,36 +173,28 @@ impl SessionFiles {
         removed
     }
 
-    /// Remove the upload blobs of records collected before an agent's storage delete. A blob
-    /// still referenced by another agent's record is kept. Best effort; returns how many blobs
-    /// were removed.
+    /// Remove the uploads of records collected before an agent's storage delete, unless
+    /// something else still uses them. Best effort; returns how many were removed.
     pub async fn delete_blobs(&self, files: &[SessionFileRecord]) -> usize {
-        let mut removed = 0;
-        let mut seen = BTreeSet::new();
-        for file in files {
-            if !seen.insert(file.file_id.clone()) {
-                continue;
-            }
-            match self
-                .storage
-                .session_file_reference_count(&file.file_id)
-                .await
-            {
-                Ok(0) => match self.file_manager.delete_upload(&file.file_id).await {
-                    Ok(()) => removed += 1,
-                    Err(e) => tracing::warn!(
-                        file_id = %file.file_id,
-                        "failed to remove upload after agent delete: {e}"
-                    ),
-                },
-                Ok(_) => {}
-                Err(e) => tracing::warn!(
-                    file_id = %file.file_id,
-                    "failed to count upload references: {e}"
-                ),
+        let ids: Vec<String> = files.iter().map(|file| file.file_id.clone()).collect();
+        self.delete_unused_uploads(&ids).await
+    }
+
+    /// The uploads a conversation's messages show.
+    async fn shown_uploads(&self, session: &VizierSession) -> Result<Vec<String>> {
+        let history = self.storage.list_session_history(session.clone(), None, None, None).await?;
+        let mut ids = BTreeSet::new();
+        for entry in history {
+            let entry = serde_json::to_string(&entry)?;
+            for rest in entry.split(UPLOAD_URL).skip(1) {
+                let id: String =
+                    rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+                if !id.is_empty() {
+                    ids.insert(id);
+                }
             }
         }
-        removed
+        Ok(ids.into_iter().collect())
     }
 }
 
@@ -435,5 +419,37 @@ mod tests {
         assert_eq!(h.session_files.count(&second).await.unwrap(), 1);
         assert!(!h.dir.path().join("uploads").join("f1").exists());
         assert!(h.dir.path().join("uploads").join("f2").exists());
+    }
+
+    /// A message keeps the files it shows, until the conversation goes.
+    #[tokio::test]
+    async fn a_file_a_message_shows_outlives_the_clear_but_not_the_conversation() {
+        use crate::schema::{SessionHistoryContent, VizierAttachment, VizierAttachmentContent, VizierRequest};
+
+        let h = setup();
+        let (s, other) = (session("t"), session("other"));
+        for (session, id) in [(&s, "shown-1"), (&s, "both-2"), (&other, "both-2")] {
+            add_file(&h, session, "a.png", id, 1).await;
+            let request = VizierRequest {
+                attachments: vec![VizierAttachment {
+                    filename: "a.png".into(),
+                    content: VizierAttachmentContent::Local(format!("/api/v1/files/{id}")),
+                }],
+                ..Default::default()
+            };
+            h.storage
+                .save_session_history(session.clone(), SessionHistoryContent::Request(request))
+                .await
+                .unwrap();
+        }
+        let kept = |id: &str| h.dir.path().join("uploads").join(id).exists();
+
+        h.session_files.clear(&s).await.unwrap();
+        assert_eq!(h.session_files.count(&s).await.unwrap(), 0);
+        assert!(kept("shown-1") && kept("both-2"));
+
+        h.session_files.delete_conversation(&s).await.unwrap();
+        assert!(!kept("shown-1"), "nothing shows it any more");
+        assert!(kept("both-2"), "the other conversation still does");
     }
 }

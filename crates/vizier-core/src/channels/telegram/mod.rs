@@ -924,8 +924,8 @@ impl TelegramChannelReader {
                     let bytes = reqwest::get(&url).await?.bytes().await?.to_vec();
                     let file_record = self
                         .deps
-                        .transport
-                        .send_file_upload(format!("photo_{}.jpg", file_id), bytes)
+                        .file_manager
+                        .upload(&format!("photo_{}.jpg", file_id), bytes)
                         .await
                         .map_err(|e| VizierError(e.to_string()))?;
                     attachments.push(VizierAttachment {
@@ -949,8 +949,8 @@ impl TelegramChannelReader {
                 let bytes = reqwest::get(&url).await?.bytes().await?.to_vec();
                 let file_record = self
                     .deps
-                    .transport
-                    .send_file_upload(filename.clone(), bytes)
+                    .file_manager
+                    .upload(&filename, bytes)
                     .await
                     .map_err(|e| VizierError(e.to_string()))?;
                 attachments.push(VizierAttachment {

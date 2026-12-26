@@ -22,7 +22,6 @@ pub const EVERY_NODE_SUBSCRIBES: &[&str] = &[
     "app.>",
     "integration.changed",
     "skill.changed",
-    "files.cmd",
     "process.*.cmd",
 ];
 

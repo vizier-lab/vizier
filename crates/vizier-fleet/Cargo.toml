@@ -29,6 +29,7 @@ uuid.workspace = true
 [dev-dependencies]
 async-trait.workspace = true
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "time", "test-util", "net"] }
+base64.workspace = true
 # The gateway tests serve the real router and talk to it as a browser would.
 vizier-http.workspace = true
 futures.workspace = true

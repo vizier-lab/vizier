@@ -11,8 +11,6 @@ pub const MAX_SUBJECT_LEN: usize = 255;
 
 /// Subject for agent lifecycle commands.
 pub const AGENTS_CMD: &str = "agents.cmd";
-/// Subject for file upload/resolve requests.
-pub const FILES_CMD: &str = "files.cmd";
 /// Subject for dream triggers.
 pub const DREAM_CMD: &str = "dream.cmd";
 /// Subject for cleanup runs, answered by the node that runs the scheduler.
@@ -152,10 +150,6 @@ impl Subject {
 
     pub fn agents_cmd() -> Self {
         Self(AGENTS_CMD.into())
-    }
-
-    pub fn files_cmd() -> Self {
-        Self(FILES_CMD.into())
     }
 
     pub fn dream_cmd() -> Self {

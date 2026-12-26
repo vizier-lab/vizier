@@ -110,7 +110,6 @@ identifier is written as one token by percent-encoding every byte outside `[A-Za
 | `reply.{uuid}` | the frames of one request, then an end frame | back to the requester, who subscribes first |
 | `agent.{id}.memop` | a memory operation | request and reply |
 | `agents.cmd` | the fleet-wide agent commands, the create among them | request and reply |
-| `files.cmd` | a file upload or read | request and reply (bytes are staged in the blob store) |
 | `dream.cmd` | a dream trigger | fire and forget |
 | `cleanup.cmd` | a cleanup run or preview | request and reply, to the scheduler |
 | `process.{node}.cmd` | a command from that node's command socket | request and reply, to that node only |
@@ -174,22 +173,24 @@ version bump.
 A reply stream ends with an explicit end frame when the sender goes away, which is how a requester
 learns its agent stopped.
 
+Files never cross the bus: every node reads and writes the shared blob store itself.
+
 ## Per-role contract
 
 Each role has a `RoleContract` constant listing the patterns it subscribes to, the subjects it
 publishes and the leases it takes, with a `validate()` that checks any entry added. On top of its
 own row, **every node** subscribes to `session.>`, `inbox.events`, `app.>`, `integration.changed`,
-`skill.changed`, `files.cmd` and its own `process.{node}.cmd` (each engine's event pump, file
-commands and command socket), and may publish the event families and `process.*.cmd`
+`skill.changed` and its own `process.{node}.cmd` (each engine's event pump and command
+socket), and may publish the event families and `process.*.cmd`
 (`EVERY_NODE_SUBSCRIBES`, `EVERY_NODE_PUBLISHES`). `crates/vizier-fleet/tests/contracts.rs` runs
 each role on a recording bus and fails on any subject outside its contract, and
 `vizier fleet nats-permissions` turns the contracts into NATS permissions.
 
 | Role | Needs from the bus | Subscribes | Publishes | Leases |
 |---|---|---|---|---|
-| `gateway-http` | messaging, leases, shared state | `session.>`, `inbox.events`, `gateway.*.client` | `agent.*.req`, `agent.*.cmd`, `agents.cmd`, `integration.changed`, `skill.changed`, `files.cmd`, `dream.cmd`, `cleanup.cmd` | none |
+| `gateway-http` | messaging, leases, shared state | `session.>`, `inbox.events`, `gateway.*.client` | `agent.*.req`, `agent.*.cmd`, `agents.cmd`, `integration.changed`, `skill.changed`, `dream.cmd`, `cleanup.cmd` | none |
 | `gateway-grpc` | messaging, leases, shared state | as `gateway-http` | as `gateway-http` | none |
-| `worker` | messaging, leases, shared state | `agent.*.req`, `agent.*.cmd`, `dream.cmd`, `integration.changed`, `skill.changed`, `files.cmd` | `session.*.events`, `inbox.events`, `gateway.*.client` | `lease.agent.*` |
+| `worker` | messaging, leases, shared state | `agent.*.req`, `agent.*.cmd`, `dream.cmd`, `integration.changed`, `skill.changed` | `session.*.events`, `inbox.events`, `gateway.*.client` | `lease.agent.*` |
 | `channels` | messaging, leases, shared state | `session.>`, `integration.changed` | `agent.*.req`, `agent.*.cmd` | `lease.reader.*` |
 | `control` | messaging, leases, shared state | `agents.cmd`, `dream.cmd`, `cleanup.cmd` | `agent.*.req`, `agent.*.cmd`, `dream.cmd`, `cleanup.cmd`, `inbox.events` | `lease.leader` |
 

@@ -23,7 +23,6 @@ pub const CONTRACT: RoleContract = RoleContract {
         "dream.cmd",
         "integration.changed",
         "skill.changed",
-        "files.cmd",
     ],
     publishes: &["session.*.events", "inbox.events", "gateway.*.client"],
     leases: &["lease.agent.*"],

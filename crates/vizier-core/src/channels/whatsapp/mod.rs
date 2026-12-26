@@ -488,8 +488,8 @@ impl Handler {
         let stored = match client.download(media).await {
             Ok(bytes) => {
                 self.deps
-                    .transport
-                    .send_file_upload(filename.clone(), bytes)
+                    .file_manager
+                    .upload(&filename, bytes)
                     .await
                     .map_err(|e| anyhow::anyhow!("{e}"))
             }

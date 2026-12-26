@@ -1404,8 +1404,8 @@ If I am halucinating, feel free to `/lobotomy` me
             if let Ok(bytes) = bytes_result
                 && let Ok(file_record) = self
                     .deps
-                    .transport
-                    .send_file_upload(attachment.filename.clone(), bytes.to_vec())
+                    .file_manager
+                    .upload(&attachment.filename, bytes.to_vec())
                     .await
                 {
                     attachments.push(VizierAttachment {

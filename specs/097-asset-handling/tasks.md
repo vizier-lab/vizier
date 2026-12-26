@@ -12,7 +12,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `just install` if `design/node_modules` or `webui/node_modules` is missing, then record a clean baseline: `cargo test --workspace`, `cargo clippy --workspace --all-targets` (root `Cargo.toml`), `just web-check` and the `app/` tests. Note failures that exist before any change
+- [X] T001 Run `just install` if `design/node_modules` or `webui/node_modules` is missing, then record a clean baseline: `cargo test --workspace`, `cargo clippy --workspace --all-targets` (root `Cargo.toml`), `just web-check` and the `app/` tests. Note failures that exist before any change
 
 ---
 
@@ -28,12 +28,12 @@ None. The stories share no unbuilt groundwork; User Story 4 builds on User Story
 
 **Independent Test**: Upload an HTML and an SVG file that read `localStorage`, open their addresses while signed in, and confirm neither runs (quickstart 1).
 
-- [ ] T002 [US1] Write failing tests in `crates/vizier-http/tests/file_safety.rs`: HTML, SVG, XHTML, JS and an unknown type through `/files/{id}` and artifact `/content`, on 200 and 206, must carry `nosniff`, `Referrer-Policy`, the sandbox policy and `attachment`; raster images, audio, video, PDF and `text/plain` must be `inline`; PDF must have no `sandbox`; an HTML file named `x.png` must be served as an image with `nosniff`
-- [ ] T003 [US1] Add the header policy as a pure function over type and file name in `crates/vizier-core/src/service/files.rs`, with an allowlist for `inline` and unit tests, per `contracts/files-api.md`
-- [ ] T004 [US1] Apply it to both downloads in `crates/vizier-http/src/api/v1/files.rs` and `crates/vizier-http/src/api/v1/agents/artifacts.rs`, moving `percent_encode` beside `blob_response` in `crates/vizier-http/src/api/v1/range.rs`; leave the app-frame route in `ui_pages.rs` on its own policy
+- [X] T002 [US1] Write failing tests in `crates/vizier-http/tests/file_safety.rs`: HTML, SVG, XHTML, JS and an unknown type through `/files/{id}` and artifact `/content`, on 200 and 206, must carry `nosniff`, `Referrer-Policy`, the sandbox policy and `attachment`; raster images, audio, video, PDF and `text/plain` must be `inline`; PDF must have no `sandbox`; an HTML file named `x.png` must be served as an image with `nosniff`
+- [X] T003 [US1] Add the header policy as a pure function over type and file name in `crates/vizier-core/src/service/files.rs`, with an allowlist for `inline` and unit tests, per `contracts/files-api.md`
+- [X] T004 [US1] Apply it to both downloads in `crates/vizier-http/src/api/v1/files.rs` and `crates/vizier-http/src/api/v1/agents/artifacts.rs`, moving `percent_encode` beside `blob_response` in `crates/vizier-http/src/api/v1/range.rs`; leave the app-frame route in `ui_pages.rs` on its own policy
 - [ ] T005 [P] [US1] Forward `x-content-type-options` in `ASSET_HEADERS` in `app/src-tauri/src/ipc.rs` and extend its test
 - [ ] T006 [US1] Check in a browser and in the desktop app that the T002 files don't run and that images, PDF, audio, video, CSV and markdown still preview and download (quickstart 1); check what `openFile` callers in `webui/app/` do with types that now download
-- [ ] T007 [P] [US1] Document how files are served in `docs/architecture/agents.md` and `docs/src/api-integration/rest-api.md`
+- [X] T007 [P] [US1] Document how files are served in `docs/architecture/agents.md` and `docs/src/api-integration/rest-api.md`
 
 **Checkpoint**: Mergeable alone. Ship before the spec is pushed to a public remote.
 
@@ -45,16 +45,16 @@ None. The stories share no unbuilt groundwork; User Story 4 builds on User Story
 
 **Independent Test**: `cargo test -p vizier-fleet --test files`, then attach a photo in chat and find one new upload (quickstart 2).
 
-- [ ] T008 [P] [US2] Write a failing test in `crates/vizier-fleet/tests/files.rs` with `testing::Harness`: three nodes on one bus and one blob store, 100 uploads and 100 reads spread over them; all succeed, `uploads/` holds 100 objects, `staging/` is empty. Record whether it fails as research R2 expects; if it doesn't, stop and correct the research
-- [ ] T009 [P] [US2] Write a failing test in `crates/vizier-core/src/file_manager/mod.rs` and `crates/vizier-core/src/agents/agent/mod.rs`: an uploaded attachment sent in a message keeps one `file_id` in the message and the session file, and one object
-- [ ] T010 [US2] Add `FileManager::adopt` in `crates/vizier-core/src/file_manager/mod.rs`: an existing upload is returned as it is, a missing one is an error, anything else is resolved and stored
-- [ ] T011 [US2] Use `adopt` for request attachments in `crates/vizier-http/src/topic.rs` and `crates/vizier-core/src/service/agents.rs`, and in `store_session_file` in `crates/vizier-core/src/agents/agent/mod.rs`
-- [ ] T012 [US2] In `crates/vizier-core/src/session_files/mod.rs`, remove an upload's bytes only when `is_upload_referenced` is false, with a test that clearing files keeps one a message still shows and that deleting the conversation then removes it
-- [ ] T013 [US2] Replace every `send_file_upload` and `send_file_resolve` with `FileManager` calls in `crates/vizier-core/src/agents/agent/mod.rs`, `agents/detached/mod.rs`, `live_voice/session.rs`, `channels/{discord,telegram,whatsapp}/mod.rs` and `crates/vizier-http/src/topic.rs`
-- [ ] T014 [US2] Remove the file commands, wire types, `Staging`, `with_blobs` and their tests from `crates/vizier-core/src/transport/`, the loop from `file_manager/mod.rs`, and the subscription from `crates/vizier-core/src/dependencies.rs`
-- [ ] T015 [US2] Remove `files.cmd` from `crates/vizier-schema/src/subject.rs`, `lib.rs` and `contracts/{mod,worker,gateway_http,gateway_grpc}.rs`, and update the contract tests in `crates/vizier-fleet/tests/contracts.rs`
+- [X] T008 [P] [US2] Write a failing test in `crates/vizier-fleet/tests/files.rs` with `testing::Harness`: three nodes on one bus and one blob store, 100 uploads and 100 reads spread over them; all succeed, `uploads/` holds 100 objects, `staging/` is empty. Record whether it fails as research R2 expects; if it doesn't, stop and correct the research
+- [X] T009 [P] [US2] Write a failing test in `crates/vizier-core/src/file_manager/mod.rs` and `crates/vizier-core/src/agents/agent/mod.rs`: an uploaded attachment sent in a message keeps one `file_id` in the message and the session file, and one object
+- [X] T010 [US2] Add `FileManager::adopt` in `crates/vizier-core/src/file_manager/mod.rs`: an existing upload is returned as it is, a missing one is an error, anything else is resolved and stored
+- [X] T011 [US2] Use `adopt` for request attachments in `crates/vizier-http/src/topic.rs` and `crates/vizier-core/src/service/agents.rs`, and in `store_session_file` in `crates/vizier-core/src/agents/agent/mod.rs`
+- [X] T012 [US2] In `crates/vizier-core/src/session_files/mod.rs`, remove an upload's bytes only when `is_upload_referenced` is false, with a test that clearing files keeps one a message still shows and that deleting the conversation then removes it
+- [X] T013 [US2] Replace every `send_file_upload` and `send_file_resolve` with `FileManager` calls in `crates/vizier-core/src/agents/agent/mod.rs`, `agents/detached/mod.rs`, `live_voice/session.rs`, `channels/{discord,telegram,whatsapp}/mod.rs` and `crates/vizier-http/src/topic.rs`
+- [X] T014 [US2] Remove the file commands, wire types, `Staging`, `with_blobs` and their tests from `crates/vizier-core/src/transport/`, the loop from `file_manager/mod.rs`, and the subscription from `crates/vizier-core/src/dependencies.rs`
+- [X] T015 [US2] Remove `files.cmd` from `crates/vizier-schema/src/subject.rs`, `lib.rs` and `contracts/{mod,worker,gateway_http,gateway_grpc}.rs`, and update the contract tests in `crates/vizier-fleet/tests/contracts.rs`
 - [ ] T016 [US2] Sweep `staging/` once at startup in `crates/vizier-core/src/dependencies.rs`, logging a failure and never blocking; ask the user before adding its entry to issue #82
-- [ ] T017 [P] [US2] Update `docs/architecture/runtime.md`, `docs/architecture/agents.md` and `docs/src/fleet/bus-contract.md`
+- [X] T017 [P] [US2] Update `docs/architecture/runtime.md`, `docs/architecture/agents.md` and `docs/src/fleet/bus-contract.md`
 
 **Checkpoint**: T008 and T009 pass; `cargo test -p vizier --no-default-features --features role-worker` and each other role alone still build.
 
