@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Live voice controls</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/schibsted-grotesk/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/jetbrains-mono/index.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 var(--font-sans,system-ui);color:var(--foreground,#171717);background:var(--background,#fff)}
+h2{font-size:14px;font-weight:600;margin:28px 0 2px}h2:first-child{margin-top:0}
+.sub{margin:0 0 12px;font-size:13px;color:var(--muted-foreground,#666)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.vz{font-family:"Schibsted Grotesk Variable",ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:normal;border-radius:var(--radius,10px);padding:20px 16px;background:var(--ground);color:var(--text);min-width:0}
+.vz.light{--ground:#fff;--lift:#fff;--raised:#e9e9ec;--pressed:#dcdce0;--border:#e4e4e7;--focus:#3f3f46;--unlit:#d4d4da;--faint:#6e6e78;--muted-t:#5b5b66;--text:#111114;--ink:#111114;--live:#059669;--failed:#c8371d;--shadow:0 1px 3px rgb(0 0 0/.08),0 8px 24px -6px rgb(0 0 0/.16);box-shadow:inset 0 0 0 1px #e4e4e7}
+.vz.dark{--ground:#0b0b0c;--lift:#171718;--raised:#1c1c20;--pressed:#26262b;--border:#242428;--focus:#d6d6dc;--unlit:#3a3a42;--faint:#8b8b96;--muted-t:#a0a0aa;--text:#ededef;--ink:#f2f2f5;--live:#10b981;--failed:#e5654b;--shadow:0 10px 28px -4px rgb(0 0 0/.7);box-shadow:inset 0 0 0 1px #242428}
+.box{background:var(--lift);border-radius:12px;box-shadow:var(--shadow)}
+.callwrap{padding:12px 14px 0}
+.row{display:flex;align-items:center;gap:10px;min-height:26px}
+.dot{width:8px;height:8px;border-radius:99px;background:var(--live);flex:none}.dot.off{background:var(--unlit)}
+.word{font-size:13px;font-weight:500;white-space:nowrap;flex:none}
+.time{font:500 12px "JetBrains Mono Variable",ui-monospace,Menlo,monospace;color:var(--muted-t);flex:none}
+.wave{flex:1 1 0;min-width:0;height:18px;display:flex;align-items:center;justify-content:flex-end;gap:2px;overflow:hidden}
+.wave i{width:2px;flex:none;border-radius:9px;background:var(--text)}.wave.flat i{background:var(--unlit)}
+.btns{display:flex;gap:2px;flex:none}
+.vz button{font:inherit;border:0;background:none;color:inherit;padding:0;cursor:pointer}
+.ib{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--muted-t)!important}
+.ib:hover{background:var(--raised)!important;color:var(--text)!important}.ib[aria-pressed=true]{background:var(--pressed)!important;color:var(--text)!important}.ib[aria-pressed=true]:hover{background:var(--pressed)!important}
+.vz button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.end{font-size:13px!important;font-weight:500!important;color:var(--failed)!important;flex:none}.end:hover{text-decoration:underline}
+.ph{padding:14px 14px 6px;color:var(--faint)}.tools{display:flex;align-items:center;padding:6px;color:var(--muted-t);font-size:13px;gap:2px}
+.tool{width:28px;height:28px;display:flex;align-items:center;justify-content:center;flex:none}.sp{flex:1}
+.send{width:34px;height:34px;border-radius:8px;background:var(--ink);color:var(--ground);display:flex;align-items:center;justify-content:center;margin-left:8px;flex:none}
+.st{padding:12px 0;border-top:1px solid var(--border)}.st:first-child{border:0;padding-top:0}.st:last-child{padding-bottom:0}
+.cap{font-size:12px;color:var(--faint);margin-bottom:6px;line-height:1.4}
+.phone{max-width:375px}.phone .row{gap:8px}.phone .ib{width:44px;height:44px;border-radius:10px}.phone .btns{gap:0}.phone .end{min-height:44px;min-width:32px}.phone .callwrap{padding-top:4px}
+.island{max-width:540px;padding:14px}.island .head{display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:14px}.face{width:20px;height:20px;border-radius:6px;background:var(--raised)}
+.island .ph{padding:10px 0}.island .tools{padding:0}
+svg{display:block}
+</style></head><body>
+<h2>Try it</h2><p class="sub">Click the mic and the speaker. Both boxes follow the same call.</p>
+<div class="pair" id="demo"></div>
+<h2>Every state</h2><p class="sub">An off control is filled and struck through, so it doesn't rely on color.</p>
+<div class="pair" id="states"></div>
+<h2>Phone, 375px</h2><p class="sub">Both controls grow to a 44px target. The waveform gives up the space.</p>
+<div class="pair" id="phone"></div>
+<h2>Companion island</h2><p class="sub">The same row, without the outer box.</p>
+<div class="pair" id="island"></div>
+<script>
+const spk='<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/>';
+const P={mic:'<path d="M12 19v3M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
+micoff:'<path d="M12 19v3M15 9.34V5a3 3 0 0 0-5.68-1.33M16.95 16.95A7 7 0 0 1 5 12v-2M18.89 13.23A7 7 0 0 0 19 12v-2M2 2l20 20M9 9v3a3 3 0 0 0 5.12 2.12"/>',
+vol:spk+'<path d="M16 9a5 5 0 0 1 0 6M19.364 18.364a9 9 0 0 0 0-12.728"/>',voloff:spk+'<path d="M22 9l-6 6M16 9l6 6"/>',
+plus:'<path d="M5 12h14M12 5v14"/>',up:'<path d="M5 12l7-7 7 7M12 19V5"/>'};
+const ic=(n,s=15)=>`<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+let t=0;const lv=i=>{const e=Math.max(0,Math.sin(i/9)+.35*Math.sin(i/3.7));return Math.min(1,.12+e*(.45+.45*Math.abs(Math.sin(i*2.3))))};
+const bars=(flat,o)=>Array.from({length:110},(_,i)=>`<i style="height:${flat?12:Math.round(lv(i+o)*100)}%"></i>`).join('');
+function row(s){const flat=s.muted&&!s.speaking;const w=s.speaking?'Speaking':s.muted?'Muted':'Listening';
+return `<div class="row" role="group" aria-label="Live voice"><span class="dot ${flat?'off':''}"></span><span class="word">${w}</span><span class="time">${s.time||'0:42'}</span><span class="wave ${flat?'flat':''}" data-flat="${flat?1:''}">${bars(flat,0)}</span><span class="btns"><button class="ib" data-k="muted" aria-label="Mute microphone" aria-pressed="${!!s.muted}" title="${s.muted?'Unmute microphone':'Mute microphone'}">${ic(s.muted?'micoff':'mic')}</button>${s.novoice?'':`<button class="ib" data-k="quiet" aria-label="Turn off spoken replies" aria-pressed="${!!s.quiet}" title="${s.quiet?'Turn on spoken replies':'Turn off spoken replies'}">${ic(s.quiet?'voloff':'vol')}</button>`}</span><button class="end" aria-label="End live voice">End</button></div>`}
+const tools=`<div class="tools"><span class="tool">${ic('plus',16)}</span><span class="sp"></span><span>Opus 5.6</span><span class="send">${ic('up',16)}</span></div>`;
+const comp=s=>`<div class="box"><div class="callwrap">${row(s)}</div><div class="ph">Message Ada</div>${tools}</div>`;
+const both=(id,f)=>document.getElementById(id).innerHTML=['light','dark'].map(c=>`<div class="vz ${c}">${f()}</div>`).join('');
+const S={muted:false,quiet:false};const draw=()=>both('demo',()=>comp(S));draw();
+document.getElementById('demo').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k,box=b.closest('.vz').classList.contains('dark')?1:0;S[k]=!S[k];draw();document.querySelectorAll('#demo .vz')[box].querySelector(`[data-k=${k}]`).focus()});
+const list=[['Listening. Both on, as a call starts',{}],['Muted. The agent hears nothing',{muted:1}],['Spoken replies off. Answers arrive as text in the chat',{quiet:1}],['Muted while the agent speaks. It keeps talking',{muted:1,speaking:1}],['Both off',{muted:1,quiet:1}],['The agent has no voice set up. There is no speaker button',{novoice:1}]];
+both('states',()=>list.map(([c,s])=>`<div class="st"><div class="cap">${c}</div>${row(s)}</div>`).join(''));
+both('phone',()=>`<div class="phone">${comp({muted:1,time:'12:42'})}</div>`);
+both('island',()=>`<div class="box island"><div class="head"><span class="face"></span>Ada</div>${row({quiet:1})}<div class="ph">Message Ada</div>${tools}</div>`);
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{t++;document.querySelectorAll('.wave').forEach(w=>{if(!w.dataset.flat)[...w.children].forEach((b,i)=>b.style.height=Math.round(lv(i+t)*100)+'%')})},90);
+</script></body></html>
