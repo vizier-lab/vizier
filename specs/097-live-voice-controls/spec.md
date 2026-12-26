@@ -178,7 +178,7 @@ A person has set up speech recognition for an agent but no voice. The talk butto
 - **SC-003**: Sound stops within 200 milliseconds of turning spoken replies off.
 - **SC-004**: A call with spoken replies off adds no speech generation to the usage record.
 - **SC-005**: A call left silent for 30 minutes answers the next sentence without being started again.
-- **SC-006**: A call whose client disappears is released within 60 seconds.
+- **SC-006**: A call whose tab or app is closed or crashes is released within 60 seconds. When the device loses power or its network without a word, it is released once the lost connection is noticed, plus 30 seconds.
 - **SC-007**: A person can start a call and get a text answer from an agent with recognition and no voice, with no change to its settings.
 
 ## Assumptions
