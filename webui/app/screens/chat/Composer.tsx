@@ -21,6 +21,7 @@ import { useFileDrop } from '../../lib/useFileDrop'
 import { useMobile } from '../../lib/useMobile'
 import { draftFiles, draftReferences, draftText, useDrafts, type DraftFile } from '../../stores/chatDrafts'
 import { toast } from '../../stores/toasts'
+import { leaveBox } from '../../lib/sendMotion'
 import { referenceLabel, type Reference } from '../../lib/references'
 import { fileSize, MAX_UPLOAD_BYTES, uploadEach, uploadFile } from '../../lib/upload'
 import { WavRecorder } from '../../lib/wavRecorder'
@@ -369,12 +370,14 @@ export function Composer({
                 toast.error("Couldn't upload the attachment", failed[0])
                 return
             }
+            // Only where the message is drawn above this box: Home leads to another page.
+            if (draft && here.current === key) leaveBox(text, box.current?.querySelector('textarea'))
             onSend(text, uploaded, spoken, queue, references)
             setReferences(key, draftReferences(useDrafts.getState().references, key).filter((r) => !references.includes(r)))
             // Only the text that was sent is cleared: what was typed meanwhile stays.
-            const draft = aside.current
+            const stepped = aside.current
             aside.current = ''
-            setValue((current) => (current === typed ? draft : current))
+            setValue((current) => (current === typed ? stepped : current))
             if (failed.length) {
                 toast.error(
                     failed.length === 1

@@ -94,6 +94,20 @@ describe('an empty chat', () => {
     })
 })
 
+describe('a message just sent', () => {
+    it('stays the same element when the stored one takes its place', () => {
+        const sent = '2026-10-23T10:00:00.120Z'
+        const drawn = said('live-req-1', 'hello')
+        drawn.content.Request!.timestamp = sent
+        const stored = said('u1', 'hello')
+        stored.content.Request!.client_timestamp = sent
+        draw([drawn], {})
+        const before = host.querySelector('[data-bubble]')
+        draw([stored], {})
+        expect(host.querySelector('[data-history-uid="u1"] [data-bubble]')).toBe(before)
+    })
+})
+
 describe('opening at a message', () => {
     it('marks an entry that is already on the page, once', () => {
         const onJumped = vi.fn()

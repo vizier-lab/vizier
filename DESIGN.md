@@ -459,6 +459,7 @@ An empty page says what would be there and gives the button that starts it, cent
 - **Fast** (120ms) for hover, press and small changes; **base** (180ms) for state changes; **slow** (280ms) for dialogs, panels and layout.
 - **Standard** easing is `cubic-bezier(0.2, 0, 0, 1)`; things that arrive use `cubic-bezier(0.16, 1, 0.3, 1)`.
 - New chat messages come into focus: they fade in while a 6px blur clears, without moving. History appears at once.
+- A message sent from the box on the page travels from its words there to its place (slow, arriving), and gains its bubble on the way. Files the agent hands over are set down just after its words, from 6px above.
 - Only running work loops. With reduced motion the change still happens, without the movement.
 
 ## Do's and Don'ts

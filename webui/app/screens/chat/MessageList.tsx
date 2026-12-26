@@ -18,7 +18,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Rea
 import { motion } from 'motion/react'
 import { Presence } from '@vizier/design'
 import type { ChatMessage, SessionFileRecord, Turn } from '../../api/frames'
-import { canSendNow, type TopicState } from '../../lib/frames'
+import { canSendNow, isLive, type TopicState } from '../../lib/frames'
 import {
     isBackgroundReport,
     isDetachedDelivery,
@@ -37,6 +37,7 @@ import { parseDelivery } from '../../lib/detached'
 import { splitDelivery } from '../../lib/subagents'
 import { dayOf, dayTitle } from '../../lib/learning'
 import { Focus } from '../../lib/motion'
+import { Sent } from '../../lib/sendMotion'
 import { prose, quote, referencesOf } from '../../lib/references'
 import { isWaiting } from '../../lib/browser/cards'
 import { usePrices } from '../../lib/prices'
@@ -299,7 +300,6 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
         const from = byPlatformName && request.user ? shownSender(request) : undefined
         return (
             <UserMessage
-                key={e.uid}
                 data-prompt-uid={e.uid}
                 data-history-uid={e.uid}
                 className="scroll-mt-24"
@@ -516,6 +516,25 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
             </Focus>
         )
     }
+    // The person's own words: from the message box to here, when they were just sent.
+    const send = (node: ReactNode, key: string, text: string) => {
+        newDay()
+        items.push(
+            <Sent key={key} text={text} instant={batch}>
+                {node}
+            </Sent>
+        )
+    }
+    // A message keeps its place on screen when the stored one takes over from the one drawn as it
+    // was sent: both carry the time this page gave it.
+    const keys = new Set<string>()
+    const sentKey = (e: ChatMessage) => {
+        const { client_timestamp, timestamp } = e.content.Request!
+        const at = client_timestamp ?? (isLive(e) ? timestamp : undefined)
+        const key = at && !keys.has(at) ? at : e.uid
+        keys.add(key)
+        return `sent-${key}`
+    }
     for (const e of entries) {
         const c = e.content
         const turn = byAnchor.get(e.uid)
@@ -578,7 +597,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
             }
             // Read mid-turn: it is drawn inside the turn that read it, between that turn's parts.
             if (steered.has(e.uid)) continue
-            arrive(personMessage(e), e.uid)
+            send(personMessage(e), sentKey(e), requestText(content))
             continue
         }
         if (turn && (c.Response || c.Checkpoint !== undefined || c.Command !== undefined)) {
@@ -648,7 +667,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
     }
 
     state.queued.forEach((q) =>
-        arrive(
+        send(
             <UserMessage
                 key={`q-${q.id}`}
                 data-prompt-uid={waitingUid(q.id)}
@@ -660,7 +679,8 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
             >
                 <Markdown size="document" slashWords>{q.text}</Markdown>
             </UserMessage>,
-            `q-${q.id}`
+            `q-${q.id}`,
+            q.text
         )
     )
     if (error) arrive(<div key="error">{error}</div>, 'error')

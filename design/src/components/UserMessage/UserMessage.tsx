@@ -52,7 +52,7 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
   ) : null;
   return (
     <div className={cx("flex flex-col gap-10", left ? "items-start" : "items-end", className)} {...rest}>
-      <div className="flex items-center gap-8">
+      <div data-meta className="flex items-center gap-8">
         {left && <Avatar name={seed ?? name} src={avatarSrc} size="xs" square />}
         {left ? (
           <>
@@ -74,6 +74,7 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
         {!left && <Avatar name={seed ?? name} src={avatarSrc} size="xs" square />}
       </div>
       <div
+        data-bubble
         className={cx(
           "flex max-w-480 min-w-0 flex-col items-start gap-6 rounded-lg px-14 py-10 [overflow-wrap:anywhere]",
           queued ? "border border-dashed border-border-strong" : "bg-surface",
@@ -82,7 +83,7 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
       >
         {references}
         {skill && <SkillChip skill={skill} />}
-        <div className={cx("type-prose min-w-0 max-w-full", queued ? "text-muted" : "text-fg")}>{children}</div>
+        <div data-words className={cx("type-prose min-w-0 max-w-full", queued ? "text-muted" : "text-fg")}>{children}</div>
         {attachments && <div className="mt-2 flex max-w-full min-w-0 flex-col gap-6">{attachments}</div>}
       </div>
       {queued?.failed && <SendNowFailed />}

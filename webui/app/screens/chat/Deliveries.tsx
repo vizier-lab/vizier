@@ -14,6 +14,7 @@ import { fileSize } from '../../lib/upload'
 import { FilePreviewModal, type PreviewFile } from '../shared/FilePreviewModal'
 import { kindOf, mimeOf, usePreview, type StripFile } from '../shared/FileStrip'
 import { Audio } from '../shared/Players'
+import { Settle } from '../../lib/motion'
 import { useReplyAbout } from '../shared/references'
 
 const EXT = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
@@ -146,7 +147,7 @@ export function Deliveries({ files }: { files: DeliveredFile[] }) {
 
     return (
         <>
-            {body}
+            <Settle>{body}</Settle>
             {open !== null && previews[open] && <FilePreviewModal files={previews} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
         </>
     )
