@@ -15,7 +15,7 @@ use serde::Deserialize;
 
 use vizier_core::{
     schema::ArtifactDeleteResult,
-    service::{ServiceError, artifacts as service},
+    service::{ServiceError, artifacts as service, files::file_headers},
 };
 use crate::{
     api::v1::{
@@ -157,20 +157,6 @@ pub async fn artifact_detail(
     }
 }
 
-/// `name` for a `filename*=UTF-8''` disposition.
-pub fn percent_encode(name: &str) -> String {
-    let mut out = String::new();
-    for byte in name.as_bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                out.push(*byte as char)
-            }
-            other => out.push_str(&format!("%{other:02X}")),
-        }
-    }
-    out
-}
-
 #[utoipa::path(
     get,
     tag = "agent_artifacts",
@@ -197,17 +183,13 @@ pub async fn artifact_content(
         Ok(content) => content,
         Err(e) => return refuse::<String>(e).into_response(),
     };
-    let disposition = format!("inline; filename*=UTF-8''{}", percent_encode(&content.name));
     let range = headers
         .get(header::RANGE)
         .and_then(|value| value.to_str().ok());
     match blob_response(
         &content.blob,
         range,
-        &[
-            (header::CONTENT_TYPE, content.mime_type),
-            (header::CONTENT_DISPOSITION, disposition),
-        ],
+        &file_headers(&content.mime_type, &content.name),
     )
     .await
     {

@@ -78,7 +78,7 @@ pub fn kept_headers(keep: &[&str], get: impl Fn(&str) -> Option<String>) -> Vec<
 /// The response headers an asset reply forwards. A page frame
 /// is sandboxed by its `content-security-policy`, so
 /// that header must reach the webview with the document.
-pub const ASSET_HEADERS: [&str; 8] = [
+pub const ASSET_HEADERS: [&str; 9] = [
     "content-type",
     "content-length",
     "content-range",
@@ -87,6 +87,7 @@ pub const ASSET_HEADERS: [&str; 8] = [
     "content-security-policy",
     "cache-control",
     "referrer-policy",
+    "x-content-type-options",
 ];
 
 #[derive(Debug, Clone)]

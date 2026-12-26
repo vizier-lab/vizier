@@ -281,6 +281,8 @@ See [Skills → HTTP API](../configuration/skills.md#http-api).
 
 Use the returned `url` as `{ "local": url }` in an attachment, or reference files the agent produced (TTS, image generation).
 
+A stored file is never run by the browser. Files and artifact content come with `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and a `Content-Security-Policy` that sandboxes them. Raster images, audio, video, PDF and plain text are `inline`; everything else, HTML and SVG included, is an `attachment` and downloads when its address is opened. `<img>`, `<audio>`, `<video>` and `fetch` are not affected.
+
 ## Artifacts
 
 Permanent, agent-owned files. Owners and `agents:manage_all` holders may read, promote and delete; `agents:view_all` holders may read; a sharee needs the `artifacts:read` or `artifacts:manage` grant. The system role bypasses.

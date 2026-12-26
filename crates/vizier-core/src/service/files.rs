@@ -33,7 +33,7 @@ pub async fn upload(
     if data.is_empty() {
         return Err(ServiceError::invalid("Empty file content"));
     }
-    match s.deps().transport.send_file_upload(filename, data).await {
+    match s.deps().file_manager.upload(&filename, data).await {
         Ok(record) => Ok(UploadResponse {
             file_id: record.id,
             filename: record.filename,
@@ -71,6 +71,79 @@ pub async fn download(s: &Services, file_id: &str) -> Result<Download, ServiceEr
         .first_or_octet_stream()
         .to_string();
     Ok(Download { blob, mime_type })
+}
+
+/// How a browser may treat a stored file, by response header name.
+pub type FileHeaders = Vec<(&'static str, String)>;
+
+const FILE_POLICY: &str =
+    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src 'self'";
+
+/// The headers every stored file is served with.
+///
+/// Files come from people, agents and the web, and are served from the WebUI's own origin, where
+/// a script could read its sign-in token. So the browser may not guess another type, a file
+/// opened as a page runs nothing, and only types a browser merely shows are shown at all: any
+/// other is downloaded, unknown ones included.
+pub fn file_headers(mime_type: &str, name: &str) -> FileHeaders {
+    // The type may come from an imported agent, and has to be a legal header.
+    let mime_type = if mime_type.bytes().all(|b| (b' '..0x7f).contains(&b)) && !mime_type.is_empty() {
+        mime_type
+    } else {
+        "application/octet-stream"
+    };
+    let essence = mime_type.split(';').next().unwrap_or_default().trim().to_ascii_lowercase();
+    // The browser's own PDF viewer does not load in a sandboxed document, and runs no script of
+    // the page's origin.
+    let policy = if essence == "application/pdf" {
+        FILE_POLICY.to_string()
+    } else {
+        format!("sandbox; {FILE_POLICY}")
+    };
+    let shown = if only_shown(&essence) { "inline" } else { "attachment" };
+    vec![
+        ("content-type", mime_type.to_string()),
+        ("content-disposition", format!("{shown}; filename*=UTF-8''{}", percent_encode(name))),
+        ("content-security-policy", policy),
+        ("x-content-type-options", "nosniff".into()),
+        ("referrer-policy", "no-referrer".into()),
+    ]
+}
+
+/// Whether a browser only ever shows or plays this type. SVG and HTML are documents that run
+/// scripts, so they are not among them.
+fn only_shown(essence: &str) -> bool {
+    matches!(
+        essence,
+        "image/png"
+            | "image/jpeg"
+            | "image/gif"
+            | "image/webp"
+            | "image/avif"
+            | "image/bmp"
+            | "image/x-icon"
+            | "image/vnd.microsoft.icon"
+            | "image/tiff"
+            | "image/heic"
+            | "image/heif"
+            | "application/pdf"
+            | "text/plain"
+    ) || essence.starts_with("audio/")
+        || essence.starts_with("video/")
+}
+
+/// `name` for a `filename*=UTF-8''` disposition.
+fn percent_encode(name: &str) -> String {
+    let mut out = String::new();
+    for byte in name.as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                out.push(*byte as char)
+            }
+            other => out.push_str(&format!("%{other:02X}")),
+        }
+    }
+    out
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -136,6 +209,35 @@ pub fn parse_range(header: &str, len: u64) -> RangeRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn header(mime_type: &str, name: &str, wanted: &str) -> String {
+        let headers = file_headers(mime_type, name);
+        headers.into_iter().find(|(n, _)| *n == wanted).unwrap().1
+    }
+
+    #[test]
+    fn only_types_a_browser_merely_shows_are_shown() {
+        for shown in ["image/png", "IMAGE/JPEG", "audio/mpeg", "video/mp4", "application/pdf", "text/plain; charset=utf-8"] {
+            assert!(header(shown, "a", "content-disposition").starts_with("inline;"), "{shown}");
+        }
+        for not in ["text/html", "image/svg+xml", "application/xhtml+xml", "text/xml", "text/javascript", "text/markdown", "x/y", "", "text/plainer"] {
+            assert!(header(not, "a", "content-disposition").starts_with("attachment;"), "{not}");
+        }
+    }
+
+    #[test]
+    fn a_file_opened_as_a_page_is_sandboxed_unless_it_is_a_pdf() {
+        assert!(header("text/html", "a", "content-security-policy").starts_with("sandbox; default-src 'none'"));
+        assert!(header("image/png", "a", "content-security-policy").starts_with("sandbox;"));
+        assert!(header("application/pdf", "a", "content-security-policy").starts_with("default-src 'none'"));
+    }
+
+    #[test]
+    fn a_name_or_type_cannot_add_a_header() {
+        let named = header("text/plain", "a\"\r\nset-cookie: x;é.txt", "content-disposition");
+        assert_eq!(named, "inline; filename*=UTF-8''a%22%0D%0Aset-cookie%3A%20x%3B%C3%A9.txt");
+        assert_eq!(header("text/html\r\nx: y", "a", "content-type"), "application/octet-stream");
+    }
 
     #[test]
     fn parses_the_single_range_forms() {

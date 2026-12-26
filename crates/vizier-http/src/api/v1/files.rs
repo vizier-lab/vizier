@@ -1,6 +1,6 @@
 use axum::{
     extract::{Extension, Json, Path, State},
-    http::{StatusCode, header::CONTENT_TYPE},
+    http::StatusCode,
     response::{IntoResponse, Response},
 };
 use serde::Deserialize;
@@ -84,7 +84,8 @@ pub async fn download_file(
         .get(axum::http::header::RANGE)
         .and_then(|v| v.to_str().ok());
 
-    blob_response(&download.blob, range, &[(CONTENT_TYPE, download.mime_type)])
+    let name = download.blob.meta.key.file_name();
+    blob_response(&download.blob, range, &service::file_headers(&download.mime_type, name))
         .await
         .unwrap_or_else(not_found)
 }

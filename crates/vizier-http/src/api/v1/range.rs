@@ -17,7 +17,7 @@ use vizier_core::{
 pub(crate) async fn blob_response(
     blob: &BlobRef,
     range: Option<&str>,
-    headers: &[(header::HeaderName, String)],
+    headers: &[(impl AsRef<str>, String)],
 ) -> Option<Response> {
     let len = blob.meta.size;
     let (status, span) = match range.map(|r| parse_range(r, len)) {
@@ -58,7 +58,7 @@ pub(crate) async fn blob_response(
         builder = builder.header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{len}"));
     }
     for (name, value) in headers {
-        builder = builder.header(name, value);
+        builder = builder.header(name.as_ref(), value);
     }
     let body = match stream {
         Some(stream) => Body::from_stream(stream),
