@@ -55,6 +55,19 @@ const draw = (entries: ChatMessage[], props: Partial<Parameters<typeof MessageLi
 
 const marked = () => [...host.querySelectorAll('[data-found]')].map((n) => n.getAttribute('data-history-uid'))
 
+describe('an empty chat', () => {
+    it('offers a few skills, and starts a message with one', () => {
+        const onStart = vi.fn()
+        const starters = [{ name: 'weekly-report', description: 'Write up the week' }]
+        draw([], { starters: { starters, onStart } })
+        const row = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Write up the week/weekly-report')!
+        act(() => row.click())
+        expect(onStart).toHaveBeenCalledWith(starters[0])
+        draw([said('a', 'first')], { starters: { starters, onStart } })
+        expect(host.textContent).not.toContain('weekly-report')
+    })
+})
+
 describe('opening at a message', () => {
     it('marks an entry that is already on the page, once', () => {
         const onJumped = vi.fn()

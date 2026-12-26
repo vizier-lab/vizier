@@ -13,3 +13,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+/** An agent with skills offers up to three of them. */
+export const Starters: Story = {
+  args: {
+    meta: undefined,
+    starters: [
+      { name: "weekly-report", description: "Write up what changed this week" },
+      { name: "review-pr", description: "Review a pull request" },
+      { name: "plan-day", description: "Plan the day around the calendar" },
+    ],
+  },
+};

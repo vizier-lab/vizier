@@ -11,13 +11,12 @@ import {
     type MentionMenuItem,
     type SkillMenuItem,
 } from '@vizier/design'
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { api } from '../../api/client'
 import { entityToken, insertEntityLink } from '../../lib/entityLinks'
 import { useAction } from '../../stores/actions'
 import { isEntitySuggestion, suggestionsFor, useLinkTargets, type EntitySuggestion } from '../../stores/linkTargets'
-import { skillDescription } from '../../lib/skillDescription'
+import { useAgentSkills } from './useAgentSkills'
 import { useFileDrop } from '../../lib/useFileDrop'
 import { useMobile } from '../../lib/useMobile'
 import { draftFiles, draftReferences, draftText, useDrafts, type DraftFile } from '../../stores/chatDrafts'
@@ -26,7 +25,6 @@ import { referenceLabel, type Reference } from '../../lib/references'
 import { fileSize, MAX_UPLOAD_BYTES, uploadEach, uploadFile } from '../../lib/upload'
 import { WavRecorder } from '../../lib/wavRecorder'
 import type { VizierAttachment } from '../../api/frames'
-import { useAgentAllows } from '../../lib/access'
 
 const BUILTIN: SkillMenuItem[] = [
     {
@@ -140,7 +138,6 @@ export function Composer({
     const setValue = useCallback((next: string | ((current: string) => string)) => setText(key, next), [setText, key])
     const setPending = useCallback((next: (current: DraftFile[]) => DraftFile[]) => setFiles(key, next), [setFiles, key])
     useEffect(() => () => forget(own), [forget, own])
-    const [skills, setSkills] = useState<SkillMenuItem[]>(BUILTIN)
     const [voice, setVoice] = useState<{
         mode: 'recording' | 'recorded'
         elapsed: number
@@ -226,39 +223,8 @@ export function Composer({
         }
     }, [recordedBlob])
 
-    // The agent's own skills are part of its memory: someone shared only Chat is not asked them.
-    const readsSkills = useAgentAllows(agentId, 'read_memory')
-    useEffect(() => {
-        let alive = true
-        // The agent's own copy wins a slug, exactly as `use_skill` resolves it.
-        const mine = readsSkills
-            ? api.get<{ name: string; description: string }[]>(`/agents/${agentId}/skills`)
-            : Promise.resolve([])
-        const global = api.get<{ name: string; description: string }[]>('/skills')
-        Promise.allSettled([mine, global]).then(
-            ([mineRes, globalRes]) => {
-                if (!alive) return
-                const list = [
-                    ...(mineRes.status === 'fulfilled' ? (mineRes.value ?? []) : []),
-                    ...(globalRes.status === 'fulfilled' ? (globalRes.value ?? []) : []),
-                ]
-                const seen = new Set<string>()
-                const skills = list
-                    .filter((s) =>
-                        seen.has(s.name) ? false : (seen.add(s.name), true)
-                    )
-                    // A catalogue paragraph, drawn on one line beside the name.
-                    .map((s) => ({
-                        name: s.name,
-                        description: skillDescription(s.description),
-                    }))
-                setSkills([...BUILTIN, ...skills])
-            }
-        )
-        return () => {
-            alive = false
-        }
-    }, [agentId, readsSkills])
+    const agentSkills = useAgentSkills(agentId)
+    const skills = useMemo(() => [...BUILTIN, ...agentSkills], [agentSkills])
 
     // The commands that put a slash command in the box. A side question is asked with what is typed
     // already; a checkpoint takes no words, so a draft steps aside until it has run or is cleared.
