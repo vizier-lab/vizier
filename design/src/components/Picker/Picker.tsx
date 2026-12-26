@@ -309,8 +309,9 @@ export function Picker<T>({
     <div
       ref={list}
       id={listId}
-      role="listbox"
-      aria-label={label}
+      // A listbox with no option in it is invalid, so while empty it is only a box.
+      role={items.length ? "listbox" : undefined}
+      aria-label={items.length ? label : undefined}
       onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
       className={cx("relative overflow-y-auto", filled && "min-h-0 flex-1", rail && "min-w-0 flex-1")}
       // With no rows, what stands in for them sets the height.

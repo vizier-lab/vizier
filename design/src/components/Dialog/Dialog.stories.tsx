@@ -76,7 +76,7 @@ export const Open: Story = {
     if (box.width < 200 || box.height < 200) {
       throw new Error(`the dialog has no size: ${box.width}x${box.height}`);
     }
-    const panel = dialog.querySelector("[role='dialog'], h2")?.getBoundingClientRect();
+    const panel = dialog.querySelector("h2")?.closest(".shadow-dialog")?.getBoundingClientRect();
     if (!panel || panel.width < 100 || panel.height < 40) {
       throw new Error("the dialog panel is not showing");
     }

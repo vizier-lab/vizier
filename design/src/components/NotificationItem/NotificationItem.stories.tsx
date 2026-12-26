@@ -6,6 +6,7 @@ const meta = {
   component: NotificationItem,
   tags: ["approved"],
   parameters: {
+    vizier: { id: "X135", replaces: null },
     docs: {
       description: {
         component:
