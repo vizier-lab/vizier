@@ -2698,7 +2698,7 @@ fn request_from(
 /// needs it, and **the agent decides** — there is no user-facing switch, mode or setting. The
 /// second sentence is the honest consequence the person accepted: the engine does not stream
 /// tokens, so a long answer is silence first, then speech.
-const SPOKEN_TURN_NOTE: &str = "This message came by speech in a live voice session, and your answer is read aloud as it is spoken. Answer for listening: keep it short and direct by default — a sentence or two — because a long answer is silence in the person's ear while you write it. If the question genuinely needs research or careful reasoning, take the time you need; the person is shown that you are thinking. Never ask them to pick a mode.";
+const SPOKEN_TURN_NOTE: &str = "This message came by speech in a live voice session, and your answer is read aloud as it is spoken. Answer for listening: keep it short and direct by default — a sentence or two — because a long answer is silence in the person's ear while you write it. If the question genuinely needs research or careful reasoning, take the time you need; the person is shown that you are thinking. Never ask them to pick a mode. They may not be looking at the screen: when you hand something to them, such as a sign-in in the browser, a question to answer or a window to share, say in words what you need from them in the same step as the tool call.";
 
 /// The result a timed-out tool call hands the model. The call is abandoned, but whatever it
 /// did before the deadline may already have happened.

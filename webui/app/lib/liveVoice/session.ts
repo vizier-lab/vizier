@@ -67,7 +67,7 @@ export const CONNECTING_DEADLINE_MS = 30_000
 /** One utterance, as the thread draws it. */
 export type UtteranceEvent =
     | { kind: 'heard'; id: string; filename: string; url: string }
-    | { kind: 'transcribed'; id: string; text: string }
+    | { kind: 'transcribed'; id: string; text: string; carried: boolean }
     | { kind: 'dropped'; id: string }
 
 type OpenCapture = Pick<Capture, 'stop' | 'setMuted' | 'open'>
@@ -89,6 +89,8 @@ export interface LiveVoiceDeps {
      * is kept, then `transcribed` with the text, or `dropped` when nothing was sent.
      */
     onUtterance?(event: UtteranceEvent): void
+    /** A sentence was not sent, and why, in the words a typed message is refused with. */
+    onRefused?(message: string): void
     /** The recognition language, if the agent names one. */
     language?: string
     /**
@@ -169,7 +171,10 @@ export class LiveVoiceClient {
     }
     private vad: EnergyVad
     private capture: OpenCapture | null = null
+    /** The utterance open now, 0 while there is none. */
     private utteranceId = 0
+    /** How many this client has opened: each has an id of its own, since several can be on their way. */
+    private utterances = 0
     private seq = 0
     private generation = 0
     /** When this turn was accepted: the elapsed counter starts here, per turn. */
@@ -378,7 +383,7 @@ export class LiveVoiceClient {
                 }
                 this.deps.onUtterance?.(
                     frame.submitted
-                        ? { kind: 'transcribed', id: frame.utterance_id, text: frame.text }
+                        ? { kind: 'transcribed', id: frame.utterance_id, text: frame.text, carried: frame.carried }
                         : { kind: 'dropped', id: frame.utterance_id }
                 )
                 // Settled: a later error is about the reply, not about this recording.
@@ -387,6 +392,7 @@ export class LiveVoiceClient {
                 break
             case 'error':
                 this.view.notice = frame.message
+                if (frame.kind === 'refused') this.deps.onRefused?.(frame.message)
                 // A recording that could not be understood, or whose recognition failed, was never
                 // sent: its bubble goes.
                 if (this.lastHeard && (frame.kind === 'unintelligible' || frame.kind === 'provider_failed')) {
@@ -555,7 +561,7 @@ export class LiveVoiceClient {
         // playing, and the only thing a voiced window does is open the utterance the following
         // chunks belong to.
         if (!this.utteranceId && decision.started) {
-            this.utteranceId += 1
+            this.utteranceId = ++this.utterances
             this.seq = 0
             this.deps.send(speechStartFrame(`u-${this.utteranceId}`))
             // The onset's own audio arrived before the utterance existed: send it first.
@@ -828,6 +834,8 @@ export function humanReason(reason: EndReason): string {
             // have, so this one ended — and the sentence has to say that, or it reads like
             // a failure they did not cause.
             return 'moved to another conversation'
+        case 'refused':
+            return 'the message was refused'
         case 'unsupported_audio':
             // T102: the client asked for audio this release does not carry. It must not read
             // as a provider failure, or a person goes looking at credentials for a format bug.

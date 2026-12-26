@@ -145,8 +145,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     }, [agentId])
 
 
-    const call = useLiveVoice({ agentId, topicId, endOfUtteranceMs: voice?.endOfUtteranceMs, hasVoice: voice?.tts })
-
     const [topics, setTopics] = useState<Topic[]>([])
     const userId = useSession((s) => s.user?.user_id)
     const canOverrideModel = useAgentAllows(agentId, 'override_model')
@@ -166,6 +164,16 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         setChatChoice(choice)
         if (preferenceKey) writeChatChoice(preferenceKey, choice)
     }, [preferenceKey])
+    // What the person may choose for this chat, typed or spoken.
+    const choice = canOverrideModel && channel && userId ? chatChoice : null
+    const call = useLiveVoice({
+        agentId,
+        topicId,
+        endOfUtteranceMs: voice?.endOfUtteranceMs,
+        hasVoice: voice?.tts,
+        message: { draft, choice },
+    })
+    const onCall = !!call.state && call.state !== 'ended' && call.state !== 'failed'
     // Stable, so the panel's Escape listener is not re-bound on every render.
     const closeSideChat = useCallback(() => setSideChat((s) => (s.open ? { ...s, open: false } : s)), [])
     const composerBox = useRef<HTMLDivElement>(null)
@@ -508,7 +516,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                 <PromotionContext.Provider value={promotion}>
                     <OpenWork.Provider value={openWork}>
                         <MessageList
-                            liveReplies={!!call.state && call.state !== 'ended' && call.state !== 'failed' && call.repliesSpoken}
+                            liveReplies={onCall && call.repliesSpoken}
                             liveSpeaking={call.speaking}
                             topicId={topicId}
                             topInset={stillTop ? 0 : topHeight}
@@ -613,6 +621,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     )}
                     <Composer
                         draft={draft}
+                        onCall={onCall}
                         context={usage ? { used: usage.used, window: usage.window, detail: modelName } : undefined}
                         companion={companion}
                         remote={remote}
@@ -672,7 +681,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 text,
                                 attachments,
                                 spoken,
-                                canOverrideModel && channel && userId ? chatChoice : null,
+                                choice,
                                 queue,
                                 references
                             )
@@ -682,7 +691,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 agentId,
                                 topicId ?? '',
                                 attachment,
-                                canOverrideModel && channel && userId ? chatChoice : null,
+                                choice,
                                 references
                             )
                         }

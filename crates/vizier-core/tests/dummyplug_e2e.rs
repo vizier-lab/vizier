@@ -1584,7 +1584,12 @@ impl VoiceCall {
         };
         let sent = self
             .session
-            .send_turn(text.into(), Some(recording), None)
+            .send_turn(VizierRequest {
+                user: "e2e".into(),
+                content: VizierRequestContent::AudioChat(recording, Some(text.into())),
+                timestamp: vizier_core::time::now(),
+                ..Default::default()
+            })
             .await
             .expect("the sentence is sent");
         tokio::spawn(vizier_core::live_voice::LiveVoiceSession::follow(sent));

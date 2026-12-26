@@ -505,4 +505,30 @@ describe('sending a message with files', () => {
         expect(onSend).toHaveBeenCalledTimes(2)
         expect(tiles()).toEqual([])
     })
+
+    it('stores files as they come while a call runs, so a sentence can take them', async () => {
+        const onSend = vi.fn()
+        await draw({ boxId: 'call', onSend })
+        await attach('a.txt')
+        expect(uploads).toHaveLength(0)
+        await draw({ boxId: 'call', onSend, onCall: true })
+        await attach('b.txt', 'big.mov')
+        expect(uploads.map((u) => u.name)).toEqual(['a.txt', 'b.txt'])
+        await latest('a.txt').arrive()
+        expect(useDrafts.getState().files.call.map((f) => !!f.attachment)).toEqual([true, false, false])
+        // Typed after all: the upload that is running is the message's too.
+        await press(button('Send'))
+        expect(onSend).not.toHaveBeenCalled()
+        await latest('b.txt').arrive()
+        expect(uploads).toHaveLength(2)
+        expect(sentWith(onSend)).toEqual([['', ['a.txt', 'b.txt']]])
+    })
+
+    it('does not try a file that failed again by itself during a call', async () => {
+        await draw({ onCall: true })
+        await attach('a.txt')
+        await latest('a.txt').fail(new Error('no room'))
+        expect(uploads).toHaveLength(1)
+        expect(tiles()).toEqual(['a.txt failed'])
+    })
 })

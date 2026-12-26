@@ -24956,7 +24956,8 @@
           "unsupported_audio",
           "key_revoked",
           "key_expired",
-          "moved"
+          "moved",
+          "refused"
         ]
       },
       "EntryPricingView": {
@@ -27138,6 +27139,10 @@
               "type"
             ],
             "properties": {
+              "carried": {
+                "type": "boolean",
+                "description": "The message went with everything the sentence's end frame carried. Without it the\nclient keeps its files and references: they were not used."
+              },
               "submitted": {
                 "type": "boolean"
               },

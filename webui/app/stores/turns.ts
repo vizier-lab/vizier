@@ -12,8 +12,9 @@ import { appChannel } from '../api/endpoints/apps'
 import { forwardLiveVoiceFrame } from '../lib/liveVoice/control'
 import { classifyFrame, type ChatMessage, type QuestionAnswerPayload, type VizierAttachment, type VizierRequestContent } from '../api/frames'
 import { emptyTopic, reduce, type Action, type QueuedMessage, type TopicState } from '../lib/frames'
-import { chatChoicePayload, type ChatChoice } from '../lib/modelOverride'
-import { referenceMetadata, type Reference } from '../lib/references'
+import { messageExtras } from '../lib/messageExtras'
+import type { ChatChoice } from '../lib/modelOverride'
+import type { Reference } from '../lib/references'
 import { releaseForMessage } from '../lib/browser/handoff'
 import { findClientTool, handleClientCall } from '../lib/clientTools'
 import { beginCall, cancelCall, endCall } from '../lib/clientTools/running'
@@ -135,9 +136,7 @@ function request(
         timestamp: new Date().toISOString(),
         user: useSession.getState().user?.username ?? '',
         content,
-        ...chatChoicePayload(choice ?? null),
-        metadata: referenceMetadata(references),
-        ...(attachments?.length ? { attachments } : {}),
+        ...messageExtras({ choice, attachments, references }),
         ...(spoken ? { expect_audio_reply: true } : {}),
     }
 }

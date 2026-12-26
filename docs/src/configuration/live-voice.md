@@ -102,6 +102,24 @@ finished; cutting the agent off at your first syllable would make a cough stop a
 
 A noise, or a sentence that could not be understood, never affects the work.
 
+## What goes with what you say
+
+A sentence you say is a message like any other, so it carries what the same message would if you typed
+it: the model and effort chosen for the chat, the files and quotes waiting in the message box, and, in
+the desktop app, the agent's use of the browser and of windows you share. All of it is read when you
+finish the sentence, so a change made during the call counts from the next one.
+
+- **Files** upload as soon as you attach them during a call. One that is still uploading goes with a
+  later sentence, so you never wait for it. Files and quotes leave the message box once your words were
+  understood; text you typed there stays.
+- **If you have taken over the browser**, what you say hands it back to the agent. A noise does not.
+- **A message that would be refused** when typed, such as for a model you may not use, is refused when
+  spoken too: you see why, nothing is sent, and the call goes on.
+
+Commands such as `/checkpoint` are typed: said aloud, they are words.
+
+When the agent needs you for something, such as signing in to a site, it is told to say so aloud.
+
 ## What audio goes where
 
 | Leg | Where it goes |
@@ -139,7 +157,8 @@ the key is made. Hand the scoped one to an outside system; never the other.
 
 The protocol a client implements — the frames, the lifecycle, the audio description and the reason
 words — is [`specs/055-live-voice/contracts/live-voice-frames.md`](https://github.com/vizier-lab/vizier/blob/master/specs/055-live-voice/contracts/live-voice-frames.md),
-with the newer frames in [`specs/097-live-voice-controls/contracts/live-voice-frames.md`](https://github.com/vizier-lab/vizier/blob/master/specs/097-live-voice-controls/contracts/live-voice-frames.md). The audio is base64 PCM16, 16 kHz,
+with the newer frames in [`specs/097-live-voice-controls/contracts/live-voice-frames.md`](https://github.com/vizier-lab/vizier/blob/master/specs/097-live-voice-controls/contracts/live-voice-frames.md)
+and what a sentence may carry in [`specs/099-desktop-agent-access/contracts/live-voice-sentence.md`](https://github.com/vizier-lab/vizier/blob/master/specs/099-desktop-agent-access/contracts/live-voice-sentence.md). The audio is base64 PCM16, 16 kHz,
 mono, in 100 ms chunks; a client that declares anything else is refused rather than converted.
 
 ## What is stored

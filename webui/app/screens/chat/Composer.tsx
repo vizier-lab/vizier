@@ -63,6 +63,10 @@ const files = (n: number) => (n === 1 ? '1 file' : `${n} files`)
 type Props = {
     /** The conversation what is typed here belongs to (`draftKey`). Left out, it lasts as long as the box. */
     draft?: string
+    /** The name of a box without a `draft`, for a host that reads what is in it. */
+    boxId?: string
+    /** A call runs beside the box: its files are stored as they come, so a sentence can take them. */
+    onCall?: boolean
     agentId: string
     agentName: string
     /** The agent has Speech-to-Text, so the mic is offered. */
@@ -118,6 +122,8 @@ const sending = new Set<string>()
 const calledOff = new Set<string>()
 /** Every file of a message on its way, so one taken out, or all of them, can be called off. */
 const aborts = new Map<number, AbortController>()
+/** Uploads that are running, so a send joins one that a call began. */
+const uploads = new Map<number, Promise<VizierAttachment | undefined>>()
 
 /** The library Composer wired to uploads, voice and the slash menu. */
 
@@ -126,6 +132,8 @@ const MAX_LEVELS = 400
 
 export function Composer({
     draft,
+    boxId,
+    onCall = false,
     agentId,
     agentName,
     sttEnabled,
@@ -150,7 +158,8 @@ export function Composer({
     beforeSend,
 }: Props) {
     const mobile = useMobile()
-    const own = useId()
+    const made = useId()
+    const own = boxId ?? made
     const key = draft ?? own
     // The conversation on screen; none once the box is gone.
     const here = useRef('')
@@ -357,7 +366,7 @@ export function Composer({
             return
         }
         // A refused file is not part of the message, and never holds it back.
-        const batch = pending.filter((p) => !p.refused).map((p) => ({ ...p, stop: new AbortController() }))
+        const batch = pending.filter((p) => !p.refused).map((p) => ({ ...p, stop: aborts.get(p.id) ?? new AbortController() }))
         if (!text && batch.length === 0) return
         sending.add(key)
         calledOff.delete(key)
@@ -400,7 +409,15 @@ export function Composer({
     }
 
     /** Uploads one file and says on its tile how that goes: where it is stored, or nothing. It never throws. */
-    const upload = async (p: DraftFile, stop: AbortController): Promise<VizierAttachment | undefined> => {
+    const upload = (p: DraftFile, stop: AbortController): Promise<VizierAttachment | undefined> => {
+        const running = uploads.get(p.id)
+        if (running) return running
+        const mine = store(p, stop).finally(() => uploads.delete(p.id))
+        uploads.set(p.id, mine)
+        return mine
+    }
+
+    const store = async (p: DraftFile, stop: AbortController): Promise<VizierAttachment | undefined> => {
         patch(p.id, { state: 'sending', sent: 0, reason: undefined })
         try {
             const attachment = await uploadFile(p.file, {
@@ -417,6 +434,17 @@ export function Composer({
             patch(p.id, isAborted(e) || stop.signal.aborted ? { state: 'ready', sent: 0 } : { state: 'failed', sent: 0, reason: failure(e) })
         }
     }
+
+    // One that failed waits for the person: Send tries it again.
+    const unstored = onCall ? pending.filter((p) => p.state === 'ready' && !p.refused && !p.attachment) : []
+    useEffect(() => {
+        for (const p of unstored) {
+            if (uploads.has(p.id)) continue
+            const stop = new AbortController()
+            aborts.set(p.id, stop)
+            void upload(p, stop).finally(() => aborts.get(p.id) === stop && !sending.has(key) && aborts.delete(p.id))
+        }
+    }, [unstored.map((p) => p.id).join()]) // eslint-disable-line react-hooks/exhaustive-deps
 
     /** Calls every upload of the message off. What is stored already stays so. */
     const cancel = () => {

@@ -6436,7 +6436,7 @@ export interface components {
          *     for `error.kind`, so the client has one vocabulary.
          * @enum {string}
          */
-        EndReason: "pressed_again" | "left_conversation" | "page_closed" | "permission_withdrawn" | "conversation_deleted" | "agent_changed" | "idle" | "connection_lost" | "server_restart" | "no_device" | "no_recognizer" | "no_voice" | "provider_failed" | "unintelligible" | "unsupported_audio" | "key_revoked" | "key_expired" | "moved";
+        EndReason: "pressed_again" | "left_conversation" | "page_closed" | "permission_withdrawn" | "conversation_deleted" | "agent_changed" | "idle" | "connection_lost" | "server_restart" | "no_device" | "no_recognizer" | "no_voice" | "provider_failed" | "unintelligible" | "unsupported_audio" | "key_revoked" | "key_expired" | "moved" | "refused";
         /**
          * @description One entry's `pricing` as the API reports it (contracts §4a): the state, the figure when there
          *     is one, and — for every absence — the label plus a cause-specific reason that carries the way
@@ -7095,6 +7095,11 @@ export interface components {
             url: string;
             utterance_id: string;
         } | {
+            /**
+             * @description The message went with everything the sentence's end frame carried. Without it the
+             *     client keeps its files and references: they were not used.
+             */
+            carried?: boolean;
             submitted: boolean;
             text: string;
             /** @enum {string} */

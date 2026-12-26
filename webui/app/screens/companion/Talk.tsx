@@ -13,7 +13,7 @@ import {
     IslandAsk,
     type IslandAgent,
 } from '@vizier/design'
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { getAgent, type Agent } from '../../api/endpoints/agents'
 import type { CompanionAbilities, CompanionStatus, DesktopCompanion } from '../../api/transport'
 import type { Turn, VizierAttachment } from '../../api/frames'
@@ -189,7 +189,8 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     const question = status.question
     const asksSecret = Object.keys(state.asks).length > 0
     // A sentence said while the agent waits for a click joins its work: the question stays.
-    const call = useLiveVoice({ agentId, topicId, hasVoice: voice?.tts, before: () => prepare() })
+    const draft = useId()
+    const call = useLiveVoice({ agentId, topicId, hasVoice: voice?.tts, message: { draft, choice: override }, before: () => prepare() })
     const onCall = !!call.state && call.state !== 'ended' && call.state !== 'failed'
 
     // ── A window the agent asked to see ────────────────────────────────────
@@ -415,6 +416,8 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
             <div hidden={!talking}>
                 <Composer
                     bare
+                    boxId={draft}
+                    onCall={onCall}
                     agentId={agentId}
                     agentName={name}
                     sttEnabled={voice?.stt ?? false}

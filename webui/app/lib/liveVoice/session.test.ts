@@ -584,6 +584,9 @@ describe('T045 — the interruption lands at the end of the utterance (C8)', () 
         h.voice(600)
         h.silence(900)
         expect(h.log.filter((entry) => entry === 'live_voice_speech_start')).toHaveLength(2)
+        // Two sentences can be on their way at once, so each has an id of its own.
+        const ended = h.sent.flatMap((frame) => ('live_voice_utterance_end' in frame ? [(frame.live_voice_utterance_end as { utterance_id: string }).utterance_id] : []))
+        expect(ended).toEqual(['u-1', 'u-2'])
         expect(h.log.filter((entry) => entry === 'live_voice_utterance_end')).toHaveLength(2)
     })
 

@@ -29,7 +29,7 @@ Adds to `specs/055-live-voice/contracts/live-voice-frames.md` and `specs/097-liv
 
 ## Refusals
 
-A sentence that a typed message's checks would refuse is not submitted. The client gets an `error` control with the same words, `transcript.submitted` is `false`, and **the call goes on**. No model is chosen in place of the refused one.
+A sentence that a typed message's checks would refuse is not submitted. The client gets `transcript` with `submitted: false`, then an `error` control of kind `refused` with the same words, and **the call goes on**. No model is chosen in place of the refused one.
 
 | Case | Typed | Spoken |
 |---|---|---|

@@ -23,7 +23,7 @@ fn only_a_speech_frame_counts_as_audio() {
 
     for control in [
         LiveVoiceControl::state(vizier_core::live_voice::SessionState::Waiting, 1, None),
-        LiveVoiceControl::Transcript { utterance_id: "u".into(), text: "hi".into(), submitted: true },
+        LiveVoiceControl::Transcript { utterance_id: "u".into(), text: "hi".into(), submitted: true, carried: false },
         LiveVoiceControl::Error {
             kind: vizier_core::live_voice::EndReason::ProviderFailed,
             message: "x".into(),
