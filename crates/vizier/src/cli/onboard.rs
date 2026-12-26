@@ -116,6 +116,7 @@ pub fn onboard(args: OnboardArgs) -> Result<()> {
         subagents: Default::default(),
         triggers: Default::default(),
         reflection: Default::default(),
+        uploads: Default::default(),
         cleanup: Default::default(),
     };
 

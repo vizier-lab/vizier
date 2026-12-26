@@ -383,6 +383,20 @@ pub(crate) mod conformance {
         assert!(store.put_stream(&k3, body, Some(10)).await.is_err());
         assert!(store.head(&k3).await.unwrap().is_none());
 
+        // a stream that breaks off leaves nothing behind, whether little or much of it came
+        for before in [1, 200] {
+            let chunk = || Ok(Bytes::from(vec![7u8; 100_000]));
+            let mut chunks: Vec<std::io::Result<Bytes>> = (0..before).map(|_| chunk()).collect();
+            chunks.push(Err(std::io::Error::other("the sender went away")));
+            let k4 = key("t/a/broken.bin");
+            let error = store
+                .put_stream(&k4, Box::pin(futures::stream::iter(chunks)), None)
+                .await
+                .unwrap_err();
+            assert!(format!("{error:#}").contains("the sender went away"), "{error:#}");
+            assert!(store.head(&k4).await.unwrap().is_none());
+        }
+
         // list
         store
             .put(&key("t/b/two.txt"), Bytes::from_static(b"2"))

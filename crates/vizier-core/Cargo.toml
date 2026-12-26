@@ -69,6 +69,7 @@ flate2.workspace = true
 flume.workspace = true
 form_urlencoded.workspace = true
 futures.workspace = true
+image.workspace = true
 glob.workspace = true
 hound = { workspace = true, optional = true }
 html2md.workspace = true

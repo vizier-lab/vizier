@@ -44,21 +44,22 @@ impl AgentArtifacts for AgentArtifactsRpcs {
         request: Request<proto::GetAgentArtifactContentRequest>,
     ) -> Result<Response<BoxStream<proto::BlobChunk>>, Status> {
         let (user, message) = self.0.caller(request, "get_agent_artifact_content").await?;
+        let ask = vizier_core::service::files::Ask {
+            size: message.size,
+            version: message.v,
+            known: None,
+        };
         let content = vizier_core::service::artifacts::content(
             &self.0.svc,
             &user,
             &message.agent_id,
             &message.artifact_id,
+            &ask,
         )
         .await
         .map_err(|e| crate::status::status(&e))?;
-        let stream = super::blob::blob(
-            &content.blob,
-            message.range.as_deref(),
-            &content.mime_type,
-            Some(content.name),
-        )
-        .await?;
+        let name = Some(content.name.clone());
+        let stream = super::blob::download(&content, message.range.as_deref(), name).await?;
         Ok(Response::new(stream))
     }
 

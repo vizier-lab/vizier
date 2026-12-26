@@ -38,7 +38,7 @@ use crate::channels::side_chat::{
     self, AbortOnDrop, ExchangeId, Lifetime, ReplyKind, SideChatError, SideChats,
 };
 use crate::channels::woken;
-use crate::channels::{FatalChannelError, VizierChannel};
+use crate::channels::{FatalChannelError, VizierChannel, over_limit_note, with_notes};
 use crate::dependencies::VizierDependencies;
 use crate::schema::{
     PlatformMessageId, SideChat, SideChatTurn, TopicId, VizierAttachment, VizierAttachmentContent, VizierChannelId,
@@ -1395,7 +1395,13 @@ If I am halucinating, feel free to `/lobotomy` me
         }
 
         let mut attachments = vec![];
+        let mut notes = vec![];
+        let limit = self.deps.config.uploads.max_bytes();
         for attachment in &msg.attachments {
+            if let Some(note) = over_limit_note(&attachment.filename, attachment.size, limit) {
+                notes.push(note);
+                continue;
+            }
             let bytes_result = async {
                 let resp = reqwest::get(&attachment.url).await?;
                 resp.bytes().await
@@ -1445,7 +1451,10 @@ If I am halucinating, feel free to `/lobotomy` me
             })
             .collect();
         // `@bot /release-notes x`: the agent must see the command first to resolve it.
-        let content = render_mentions(&command_text(&msg.content, bot.user_id), &mentions, bot);
+        let content = with_notes(
+            render_mentions(&command_text(&msg.content, bot.user_id), &mentions, bot),
+            &notes,
+        );
 
         let request_content = if !is_mention && !is_dm {
             VizierRequestContent::SilentRead(content)

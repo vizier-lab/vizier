@@ -16,6 +16,9 @@ message DownloadFileRequest {
   string file_id = 1;
   // An HTTP `Range` value (`bytes=0-1023`) to stream part of the content.
   optional string range = 2;
+  // `card` (480 px) or `screen` (2560 px): a smaller copy of an image. An image that already
+  // fits, or an animation at `screen`, comes as it is.
+  optional string size = 3;
 }
 
 message UploadFileRequest {

@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 5
+    "minor": 6
   },
   "openapi": {
     "components": {
@@ -1102,6 +1102,14 @@
                 },
                 "flavour": {
                   "$ref": "#/components/schemas/Flavour"
+                },
+                "max_upload_bytes": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 },
                 "version": {
                   "type": "string"
@@ -9891,6 +9899,14 @@
             },
             "flavour": {
               "$ref": "#/components/schemas/Flavour"
+            },
+            "max_upload_bytes": {
+              "format": "int64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "version": {
               "type": "string"
@@ -21344,6 +21360,18 @@
           },
           "type": "object"
         },
+        "UploadForm": {
+          "properties": {
+            "file": {
+              "format": "binary",
+              "type": "string"
+            }
+          },
+          "required": [
+            "file"
+          ],
+          "type": "object"
+        },
         "UploadRequest": {
           "properties": {
             "file": {
@@ -23273,6 +23301,24 @@
               "schema": {
                 "type": "string"
               }
+            },
+            {
+              "in": "query",
+              "name": "size",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "query",
+              "name": "v",
+              "required": false,
+              "schema": {
+                "format": "int32",
+                "minimum": 0,
+                "type": "integer"
+              }
             }
           ],
           "responses": {
@@ -23304,6 +23350,16 @@
                 }
               }
             },
+            "304": {},
+            "400": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            },
             "403": {
               "content": {
                 "application/json": {
@@ -23314,6 +23370,15 @@
               }
             },
             "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            },
+            "415": {
               "content": {
                 "application/json": {
                   "schema": {
@@ -29757,6 +29822,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/UploadRequest"
                 }
+              },
+              "multipart/form-data": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadForm"
+                }
               }
             },
             "required": true
@@ -29789,6 +29859,15 @@
                 }
               }
             },
+            "413": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            },
             "500": {
               "content": {
                 "application/json": {
@@ -29812,6 +29891,14 @@
               "schema": {
                 "type": "string"
               }
+            },
+            {
+              "in": "query",
+              "name": "size",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
             }
           ],
           "responses": {
@@ -29829,7 +29916,40 @@
                 }
               }
             },
+            "206": {
+              "content": {
+                "application/octet-stream": {
+                  "schema": {
+                    "items": {
+                      "format": "int32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            },
+            "304": {},
+            "400": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            },
             "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            },
+            "415": {
               "content": {
                 "application/json": {
                   "schema": {

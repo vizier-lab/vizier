@@ -675,6 +675,7 @@ DockerSourceConfig.name 2
 DockerSourceConfig.path 3
 DownloadFileRequest.file_id 1
 DownloadFileRequest.range 2
+DownloadFileRequest.size 3
 DownloadKind.Enum.model 1
 DownloadKind.Enum.embedding 2
 DownloadKind.Enum.stt 3
@@ -816,6 +817,8 @@ Flavour.Enum.custom 3
 GetAgentArtifactContentRequest.agent_id 1
 GetAgentArtifactContentRequest.artifact_id 2
 GetAgentArtifactContentRequest.range 3
+GetAgentArtifactContentRequest.size 4
+GetAgentArtifactContentRequest.v 5
 GetAgentArtifactRequest.agent_id 1
 GetAgentArtifactRequest.artifact_id 2
 GetAgentArtifactResponse.data 1
@@ -921,6 +924,7 @@ GetCapabilitiesResponseData.features 2
 GetCapabilitiesResponseData.flavour 3
 GetCapabilitiesResponseData.version 4
 GetCapabilitiesResponseData.api_version 5
+GetCapabilitiesResponseData.max_upload_bytes 6
 GetCatalogueLogoRequest.file 1
 GetCatalogueLogoRequest.range 2
 GetCatalogueModelRequest.id 1

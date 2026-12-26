@@ -7,20 +7,21 @@
 use axum::{
     Extension, Router,
     extract::{Path, Query, State},
-    http::{StatusCode, header},
-    response::{IntoResponse, Response},
+    http::StatusCode,
+    response::Response,
     routing::{delete, get},
 };
 use serde::Deserialize;
 
 use vizier_core::{
     schema::ArtifactDeleteResult,
-    service::{ServiceError, artifacts as service, files::file_headers},
+    service::{ServiceError, artifacts as service},
 };
 use crate::{
+    error::ApiError,
     api::v1::{
         integrations::svc,
-        range::blob_response,
+        range::{ask, download_response},
     },
     models::{
         self,
@@ -57,6 +58,17 @@ pub struct ArtifactListQuery {
 pub struct ArtifactActivityQuery {
     pub cursor: Option<String>,
     pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct ArtifactContentQuery {
+    /// `card` (480 px) or `screen` (2560 px): a smaller copy of an image. An image that already
+    /// fits, or an animation at `screen`, comes as it is.
+    pub size: Option<String>,
+    /// The artifact's `version`. While it is the current one the answer may be kept for good;
+    /// the current content is returned either way.
+    pub v: Option<u32>,
 }
 
 /// The service's refusal in this API's plain error shape.
@@ -164,41 +176,34 @@ pub async fn artifact_detail(
     path = "/agents/{agent_id}/artifacts/{artifact_id}/content",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
-        ("artifact_id" = String, Path, description = "Artifact ID")
+        ("artifact_id" = String, Path, description = "Artifact ID"),
+        ArtifactContentQuery
     ),
     responses(
         (status = 200, description = "Current artifact bytes", body = Vec<u8>, content_type = "application/octet-stream"),
         (status = 206, description = "A byte range of the current content", body = Vec<u8>, content_type = "application/octet-stream"),
+        (status = 304, description = "The copy named by `If-None-Match` is current"),
+        (status = 400, description = "Unknown size", body = APIResponse<String>),
         (status = 403, description = "No artifact view permission", body = APIResponse<String>),
-        (status = 404, description = "Artifact not found or content unavailable", body = APIResponse<String>)
+        (status = 404, description = "Artifact not found or content unavailable", body = APIResponse<String>),
+        (status = 415, description = "`no_preview`: a size was asked for and none can be made of this file", body = APIResponse<String>)
     )
 )]
 pub async fn artifact_content(
     Path((agent_id, artifact_id)): Path<(String, String)>,
+    Query(query): Query<ArtifactContentQuery>,
     State(state): State<HTTPState>,
     Extension(user): Extension<crate::auth::Principal>,
     headers: axum::http::HeaderMap,
 ) -> Response {
-    let content = match service::content(&svc(&state), &user, &agent_id, &artifact_id).await {
-        Ok(content) => content,
-        Err(e) => return refuse::<String>(e).into_response(),
+    let ask = ask(query.size, query.v, &headers);
+    let answer = match service::content(&svc(&state), &user, &agent_id, &artifact_id, &ask).await {
+        Ok(download) => download_response(download, &headers).await,
+        Err(e) => return ApiError(e).uncached(),
     };
-    let range = headers
-        .get(header::RANGE)
-        .and_then(|value| value.to_str().ok());
-    match blob_response(
-        &content.blob,
-        range,
-        &file_headers(&content.mime_type, &content.name),
-    )
-    .await
-    {
-        Some(response) => response,
-        None => refuse::<String>(ServiceError::NotFound(
-            "artifact content is unavailable".into(),
-        ))
-        .into_response(),
-    }
+    answer.unwrap_or_else(|| {
+        ApiError(ServiceError::NotFound("artifact content is unavailable".into())).uncached()
+    })
 }
 
 #[utoipa::path(

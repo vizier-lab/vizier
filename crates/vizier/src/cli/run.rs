@@ -162,6 +162,13 @@ pub struct RunArgs {
 
     #[arg(
         long,
+        value_name = "MB",
+        help = "the largest file people may upload, in MB (default 25; 0 for no limit); env VIZIER_MAX_UPLOAD_MB"
+    )]
+    max_upload_mb: Option<u64>,
+
+    #[arg(
+        long,
         value_name = "ROLE[,ROLE]",
         value_parser = parse_node_roles,
         help = "roles to run: all (default, one node on its own), master (gateway-http, gateway-grpc, channels, control and the bus: every role but the worker), bus (only the bus), or a comma list of gateway-http, gateway-grpc, worker, channels, control, bus; env VIZIER_ROLE"
@@ -289,6 +296,18 @@ fn reflection_env(name: &str) -> Result<Option<NonZeroUsize>> {
     reflection_limit(name, std::env::var(name).ok().as_deref())
 }
 
+/// `--max-upload-mb` wins over `VIZIER_MAX_UPLOAD_MB`. An empty variable is "not given", so the
+/// config file's limit still applies; one that is not a number is a startup error.
+fn max_upload_mb(cli: Option<u64>, env: Option<&str>) -> Result<Option<u64>> {
+    match (cli, env.map(str::trim).filter(|value| !value.is_empty())) {
+        (Some(mb), _) => Ok(Some(mb)),
+        (None, Some(value)) => value.parse().map(Some).map_err(|_| {
+            anyhow::anyhow!("VIZIER_MAX_UPLOAD_MB: '{value}' is not a whole number of megabytes")
+        }),
+        (None, None) => Ok(None),
+    }
+}
+
 pub fn run(args: RunArgs) -> Result<()> {
     let shutdown_grace = shutdown_grace(
         args.shutdown_grace,
@@ -330,6 +349,10 @@ pub fn run(args: RunArgs) -> Result<()> {
         base_url: base_url(args.base_url.as_deref(), std::env::var("VIZIER_BASE_URL").ok().as_deref())?,
         reflection_max_per_agent: reflection_env("VIZIER_REFLECTION_MAX_PER_AGENT")?,
         reflection_max_per_node: reflection_env("VIZIER_REFLECTION_MAX_PER_NODE")?,
+        max_upload_mb: max_upload_mb(
+            args.max_upload_mb,
+            std::env::var("VIZIER_MAX_UPLOAD_MB").ok().as_deref(),
+        )?,
     };
     config.apply_overrides(&overrides);
 
@@ -537,5 +560,16 @@ mod tests {
         );
         assert!(parse_node_roles("gateway").is_err());
         assert!(parse_node_roles("all,bus").is_err());
+    }
+
+    #[test]
+    fn the_upload_limit_comes_from_the_flag_then_the_environment() {
+        assert_eq!(max_upload_mb(Some(0), Some("9")).unwrap(), Some(0));
+        assert_eq!(max_upload_mb(None, Some(" 100 ")).unwrap(), Some(100));
+        assert_eq!(max_upload_mb(None, Some("")).unwrap(), None);
+        assert_eq!(max_upload_mb(None, None).unwrap(), None);
+        for wrong in ["-1", "2.5", "25MB"] {
+            assert!(max_upload_mb(None, Some(wrong)).unwrap_err().to_string().contains(wrong));
+        }
     }
 }

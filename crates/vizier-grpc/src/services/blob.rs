@@ -4,7 +4,7 @@
 use futures::StreamExt;
 use tonic::Status;
 use tonic::codegen::BoxStream;
-use vizier_core::service::files::{RangeRequest, parse_range};
+use vizier_core::service::files::{Body, Download, RangeRequest, parse_range};
 use vizier_core::storage::blob::BlobRef;
 
 use crate::proto::{BlobChunk, BlobHeader, blob_chunk::Part};
@@ -41,6 +41,45 @@ pub(crate) fn bytes(
     Box::pin(futures::stream::iter(std::iter::once(first).chain(chunks)))
 }
 
+/// A file the service answered with: the stored object or a preview, or the range of it.
+pub(crate) async fn download(
+    file: &Download,
+    range: Option<&str>,
+    name: Option<String>,
+) -> Result<BoxStream<BlobChunk>, Status> {
+    let small = match &file.body {
+        Body::Stored(stored) => return blob(stored, range, &file.mime_type, name).await,
+        Body::Small(small) => small,
+    };
+    let len = small.len() as u64;
+    let Some((start, end)) = span(range, len)? else {
+        return Ok(bytes(&file.mime_type, name, small.to_vec()));
+    };
+    let first = header(BlobHeader {
+        content_type: file.mime_type.clone(),
+        length: Some(end - start + 1),
+        name,
+        range: Some(format!("bytes {start}-{end}/{len}")),
+    });
+    let part = small.slice(start as usize..=end as usize);
+    let chunks: Vec<_> = part
+        .chunks(CHUNK)
+        .map(|c| Ok(BlobChunk { part: Some(Part::Data(c.to_vec())) }))
+        .collect();
+    Ok(Box::pin(futures::stream::iter(std::iter::once(first).chain(chunks))))
+}
+
+/// The inclusive range asked for of `len` bytes, `None` for all of them.
+fn span(range: Option<&str>, len: u64) -> Result<Option<(u64, u64)>, Status> {
+    match range.map(|r| parse_range(r, len)) {
+        None | Some(RangeRequest::Ignore) => Ok(None),
+        Some(RangeRequest::Unsatisfiable) => Err(Status::out_of_range(format!(
+            "the range cannot be satisfied: bytes */{len}"
+        ))),
+        Some(RangeRequest::Bytes { start, end }) => Ok(Some((start, end))),
+    }
+}
+
 /// A stored object, or the range a request names (`bytes=0-1023`), as a stream. `NOT_FOUND`
 /// when it vanished, `OUT_OF_RANGE` when the range cannot be satisfied.
 pub(crate) async fn blob(
@@ -50,15 +89,7 @@ pub(crate) async fn blob(
     name: Option<String>,
 ) -> Result<BoxStream<BlobChunk>, Status> {
     let len = blob.meta.size;
-    let span = match range.map(|r| parse_range(r, len)) {
-        None | Some(RangeRequest::Ignore) => None,
-        Some(RangeRequest::Unsatisfiable) => {
-            return Err(Status::out_of_range(format!(
-                "the range cannot be satisfied: bytes */{len}"
-            )));
-        }
-        Some(RangeRequest::Bytes { start, end }) => Some((start, end)),
-    };
+    let span = span(range, len)?;
     let first = header(BlobHeader {
         content_type: content_type.to_string(),
         length: Some(span.map_or(len, |(start, end)| end - start + 1)),

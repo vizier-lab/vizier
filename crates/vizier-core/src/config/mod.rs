@@ -181,6 +181,9 @@ pub struct VizierConfig {
     /// Learning from chats once they are quiet.
     #[serde(default)]
     pub reflection: ReflectionConfig,
+    /// Files people upload.
+    #[serde(default)]
+    pub uploads: UploadsConfig,
     /// Deleting old conversations and files. Off unless set; the desktop app keeps its own.
     #[serde(default)]
     pub cleanup: crate::schema::cleanup::CleanupConfig,
@@ -215,6 +218,31 @@ impl Default for SubagentsConfig {
         Self {
             max_depth: default_subagents_max_depth(),
         }
+    }
+}
+
+/// Files people upload.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+pub struct UploadsConfig {
+    /// The largest file accepted, in MB. `0`: no limit.
+    #[serde(default = "default_max_upload_mb")]
+    pub max_mb: u64,
+}
+
+fn default_max_upload_mb() -> u64 {
+    25
+}
+
+impl Default for UploadsConfig {
+    fn default() -> Self {
+        Self { max_mb: default_max_upload_mb() }
+    }
+}
+
+impl UploadsConfig {
+    /// The largest file accepted, in bytes; `None` for no limit.
+    pub fn max_bytes(&self) -> Option<u64> {
+        (self.max_mb > 0).then(|| self.max_mb.saturating_mul(1024 * 1024))
     }
 }
 
@@ -332,6 +360,7 @@ pub struct RunOverrides {
     pub base_url: Option<String>,
     pub reflection_max_per_agent: Option<NonZeroUsize>,
     pub reflection_max_per_node: Option<NonZeroUsize>,
+    pub max_upload_mb: Option<u64>,
 }
 
 impl VizierConfig {
@@ -447,6 +476,9 @@ impl VizierConfig {
         if let Some(n) = overrides.reflection_max_per_node {
             self.reflection.max_per_node = n;
         }
+        if let Some(mb) = overrides.max_upload_mb {
+            self.uploads.max_mb = mb;
+        }
     }
 }
 
@@ -476,6 +508,7 @@ impl Default for VizierConfig {
             subagents: SubagentsConfig::default(),
             triggers: TriggersConfig::default(),
             reflection: ReflectionConfig::default(),
+            uploads: UploadsConfig::default(),
             cleanup: Default::default(),
             trusted_proxies: Vec::new(),
             base_url: None,
@@ -587,6 +620,30 @@ mod learning_config_tests {
         });
 
         assert_eq!(limits(&config.reflection), (2, 40));
+    }
+}
+
+#[cfg(test)]
+mod uploads_config_tests {
+    use super::*;
+
+    #[test]
+    fn the_upload_limit_defaults_and_zero_means_none() {
+        let read = |yaml: &str| serde_yaml::from_str::<UploadsConfig>(yaml).unwrap().max_bytes();
+        assert_eq!(VizierConfig::default().uploads.max_bytes(), Some(25 * 1024 * 1024));
+        assert_eq!(read("{}"), Some(25 * 1024 * 1024));
+        assert_eq!(read("max_mb: 1"), Some(1024 * 1024));
+        assert_eq!(read("max_mb: 0"), None);
+        assert!(serde_yaml::from_str::<UploadsConfig>("max_mb: -1").is_err());
+    }
+
+    #[test]
+    fn a_limit_given_at_start_wins_over_the_file() {
+        let mut config = VizierConfig { uploads: UploadsConfig { max_mb: 5 }, ..Default::default() };
+        config.apply_overrides(&RunOverrides::default());
+        assert_eq!(config.uploads.max_mb, 5);
+        config.apply_overrides(&RunOverrides { max_upload_mb: Some(0), ..Default::default() });
+        assert_eq!(config.uploads.max_bytes(), None);
     }
 }
 

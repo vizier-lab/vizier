@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::{error::VizierError, utils::get_mime_type};
+use crate::{error::VizierError, file_manager::UPLOAD_URL, utils::get_mime_type};
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -287,7 +287,29 @@ pub trait AttachmentResolver: Send + Sync {
 
     /// The artifact's current bytes; `None` when its row or its content is gone.
     async fn artifact_bytes(&self, agent_id: &str, artifact_id: &str) -> Result<Option<Vec<u8>>>;
+
+    /// A smaller copy of upload `file_id` for a model, `None` when the original goes as it is.
+    async fn upload_image_for_model(&self, _file_id: &str) -> Option<ModelImage> {
+        None
+    }
+
+    /// [`Self::upload_image_for_model`] for an artifact's current version.
+    async fn artifact_image_for_model(
+        &self,
+        _agent_id: &str,
+        _artifact_id: &str,
+    ) -> Option<ModelImage> {
+        None
+    }
+
+    /// The bytes to send for an image that is not stored, and their type if they were remade.
+    async fn image_for_model(&self, bytes: Vec<u8>) -> (Vec<u8>, Option<&'static str>) {
+        (bytes, None)
+    }
 }
+
+/// An image remade within what providers take, and its MIME type.
+pub type ModelImage = (Vec<u8>, &'static str);
 
 /// A resolver for tests and the offline provider: no uploads, every artifact unavailable.
 pub struct NoopAttachmentResolver;
@@ -310,15 +332,48 @@ impl AttachmentResolver for NoopAttachmentResolver {
 impl VizierAttachment {
     /// The attachment as a message part. Whether the model gets it, or a note saying it was
     /// attached, is decided by capability in `llm::prepare`.
+    ///
+    /// An image too large for providers goes as a smaller copy, whose type may differ from the
+    /// file's.
     pub async fn to_part(&self, resolver: &dyn AttachmentResolver) -> Result<Part> {
         let mime = get_mime_type(&self.filename);
+        let is_image = mime.starts_with("image/");
+        let part = |mime: String, data: Vec<u8>| Part::Attachment {
+            mime,
+            data,
+            name: Some(self.filename.clone()),
+        };
+        if is_image {
+            let copy = match &self.content {
+                VizierAttachmentContent::Local(path) => {
+                    resolver.upload_image_for_model(path.trim_start_matches(UPLOAD_URL)).await
+                }
+                VizierAttachmentContent::Artifact { agent_id, artifact_id, .. } => {
+                    resolver.artifact_image_for_model(agent_id, artifact_id).await
+                }
+                _ => None,
+            };
+            if let Some((data, mime)) = copy {
+                return Ok(part(mime.to_string(), data));
+            }
+        }
+        let loose = async |data: Vec<u8>| {
+            if !is_image {
+                return part(mime.clone(), data);
+            }
+            let (data, remade) = resolver.image_for_model(data).await;
+            part(remade.map_or_else(|| mime.clone(), str::to_string), data)
+        };
         let data = match &self.content {
-            VizierAttachmentContent::Bytes(bytes) => bytes.clone(),
-            VizierAttachmentContent::Base64(b64) => base64::engine::general_purpose::STANDARD
-                .decode(b64)
-                .map_err(|e| VizierError(format!("attachment {}: {e}", self.filename)))?,
+            VizierAttachmentContent::Bytes(bytes) => return Ok(loose(bytes.clone()).await),
+            VizierAttachmentContent::Base64(b64) => {
+                let bytes = base64::engine::general_purpose::STANDARD
+                    .decode(b64)
+                    .map_err(|e| VizierError(format!("attachment {}: {e}", self.filename)))?;
+                return Ok(loose(bytes).await);
+            }
             VizierAttachmentContent::Local(path) => {
-                let file_id = path.trim_start_matches("/api/v1/files/");
+                let file_id = path.trim_start_matches(UPLOAD_URL);
                 resolver.upload_bytes(file_id).await.map_err(|e| {
                     VizierError(format!("failed to read attachment {}: {e}", self.filename))
                 })?
@@ -341,11 +396,7 @@ impl VizierAttachment {
                 }
             },
         };
-        Ok(Part::Attachment {
-            mime,
-            data,
-            name: Some(self.filename.clone()),
-        })
+        Ok(part(mime, data))
     }
 }
 
@@ -1051,6 +1102,10 @@ mod tests {
     }
 
     use super::*;
+    use crate::file_manager::FileManager;
+    use crate::previews::tests::{jpeg, noise, png};
+    use crate::storage::blob::LocalBlobStore;
+    use std::sync::Arc;
 
     fn scheduled() -> VizierRequest {
         VizierRequest {
@@ -1587,5 +1642,77 @@ mod tests {
             let frontmatter = request.generate_frontmatter().unwrap();
             assert!(!frontmatter.contains("verified"), "{frontmatter}");
         }
+    }
+
+    /// A turn's resolver over a real store, and the files behind it.
+    fn stored() -> (crate::artifacts::Artifacts, FileManager, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::storage::sqlite::init_artifact_schema(&conn).unwrap();
+        let storage = Arc::new(crate::storage::VizierStorage::new(
+            crate::storage::sqlite::SqlStorage::new(crate::storage::sql::SqlStore::sqlite(conn)),
+        ));
+        let files = FileManager::new(dir.path(), Arc::new(LocalBlobStore::new(dir.path())));
+        (crate::artifacts::Artifacts::new(storage, files.clone()), files, dir)
+    }
+
+    fn attached_as(filename: &str, content: VizierAttachmentContent) -> VizierAttachment {
+        VizierAttachment { filename: filename.into(), content }
+    }
+
+    async fn sent(attachment: &VizierAttachment, resolver: &dyn AttachmentResolver) -> (String, Vec<u8>) {
+        match attachment.to_part(resolver).await.unwrap() {
+            Part::Attachment { mime, data, .. } => (mime, data),
+            other => panic!("not sent as a file: {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn model_image_large_ones_go_smaller_and_the_file_stays_whole() {
+        let (artifacts, files, _dir) = stored();
+        // A type that changes with the bytes: this PNG has no transparency, so it goes as a JPEG.
+        let original = png(noise(3000, 1200));
+        let record = files.upload("wide.png", original.clone()).await.unwrap();
+        for content in [
+            VizierAttachmentContent::Local(record.url.clone()),
+            VizierAttachmentContent::Bytes(original.clone()),
+            VizierAttachmentContent::Base64(
+                base64::engine::general_purpose::STANDARD.encode(&original),
+            ),
+        ] {
+            let (mime, data) = sent(&attached_as("wide.png", content), &artifacts).await;
+            assert_eq!(mime, "image/jpeg");
+            assert!(data.starts_with(&[0xff, 0xd8]) && data.len() < 3_750_000);
+        }
+        let upload = attached_as("wide.png", VizierAttachmentContent::Local(record.url));
+        assert_eq!(files.resolve(&upload).await.unwrap().1, original, "tools read the original");
+    }
+
+    #[tokio::test]
+    async fn model_image_small_ones_and_other_files_go_as_they_are() {
+        let (artifacts, files, _dir) = stored();
+        for (name, bytes, mime) in [
+            ("small.png", png(noise(60, 40)), "image/png"),
+            ("broken.jpg", b"not a picture".to_vec(), "image/jpeg"),
+            ("notes.txt", b"words".to_vec(), "text/plain"),
+        ] {
+            let record = files.upload(name, bytes.clone()).await.unwrap();
+            for content in
+                [VizierAttachmentContent::Local(record.url), VizierAttachmentContent::Bytes(bytes.clone())]
+            {
+                assert_eq!(sent(&attached_as(name, content), &artifacts).await, (mime.to_string(), bytes.clone()));
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn model_image_is_made_once_for_every_turn_that_sends_it() {
+        let (artifacts, files, _dir) = stored();
+        let record = files.upload("wide.jpg", jpeg(noise(3000, 400))).await.unwrap();
+        let upload = attached_as("wide.jpg", VizierAttachmentContent::Local(record.url));
+        let first = sent(&upload, &artifacts).await;
+        assert_eq!(files.previews().made(), 1);
+        assert_eq!(sent(&upload, &artifacts).await, first);
+        assert_eq!(files.previews().made(), 1);
     }
 }

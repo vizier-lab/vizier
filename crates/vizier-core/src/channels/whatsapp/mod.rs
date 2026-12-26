@@ -44,7 +44,7 @@ use store::DeviceBackend;
 use crate::channels::commands::ClearConfirmations;
 use crate::channels::connections::Pairing;
 use crate::channels::woken;
-use crate::channels::{FatalChannelError, VizierChannel};
+use crate::channels::{FatalChannelError, VizierChannel, over_limit_note, with_notes};
 use crate::dependencies::VizierDependencies;
 use crate::platform_links::{
     self, PlatformPerson, PlatformSender,
@@ -430,6 +430,7 @@ impl WhatsAppChannelReader {
             replied_to: context.and_then(|context| context.stanza_id.clone()),
             text,
             attachments: vec![],
+            notes: vec![],
             answer: verdict == Verdict::Answer,
         };
         let chat_id = incoming.chat_id.clone();
@@ -456,12 +457,12 @@ impl Handler {
             media,
         } = job;
         if let Some(message) = media {
-            incoming.attachments = self
+            (incoming.attachments, incoming.notes) = self
                 .attachments(&client, &message, &incoming.message_id)
                 .await;
         }
         // Only a file was sent, and it could not be fetched.
-        if incoming.text.is_empty() && incoming.attachments.is_empty() {
+        if incoming.text.is_empty() && incoming.attachments.is_empty() && incoming.notes.is_empty() {
             return;
         }
         let outbox: Arc<dyn Outbox> = Arc::new(ClientOutbox(client));
@@ -471,19 +472,20 @@ impl Handler {
     }
 
     /// The message's picture or file, stored as a session upload. A failed fetch is logged and
-    /// the text still reaches the agent.
+    /// the text still reaches the agent. One too large is not fetched; the notes returned beside
+    /// the file say so.
     async fn attachments(
         &self,
         client: &Arc<Client>,
         message: &wa::Message,
         id: &str,
-    ) -> Vec<VizierAttachment> {
+    ) -> (Vec<VizierAttachment>, Vec<String>) {
         let Some((media, length, filename)) = media_of(message, id) else {
-            return vec![];
+            return (vec![], vec![]);
         };
-        if length > MAX_MEDIA_BYTES {
-            tracing::warn!("whatsapp file {filename} is too large to fetch");
-            return vec![];
+        let limit = self.deps.config.uploads.max_bytes().map_or(MAX_MEDIA_BYTES, |n| n.min(MAX_MEDIA_BYTES));
+        if let Some(note) = over_limit_note(&filename, length, Some(limit)) {
+            return (vec![], vec![note]);
         }
         let stored = match client.download(media).await {
             Ok(bytes) => {
@@ -495,7 +497,7 @@ impl Handler {
             }
             Err(e) => Err(e),
         };
-        match stored {
+        let attachments = match stored {
             Ok(record) => vec![VizierAttachment {
                 filename,
                 content: VizierAttachmentContent::Local(record.url),
@@ -504,7 +506,8 @@ impl Handler {
                 tracing::warn!("could not fetch the whatsapp file {filename}: {e:#}");
                 vec![]
             }
-        }
+        };
+        (attachments, vec![])
     }
 
     /// A built-in command, or a turn for the agent.
@@ -532,10 +535,11 @@ impl Handler {
             return Ok(());
         }
 
+        let said = with_notes(incoming.text.clone(), &incoming.notes);
         let content = if incoming.answer {
-            VizierRequestContent::Chat(incoming.text.clone())
+            VizierRequestContent::Chat(said)
         } else {
-            VizierRequestContent::SilentRead(incoming.text.clone())
+            VizierRequestContent::SilentRead(said)
         };
         let mut request = VizierRequest {
             timestamp: crate::time::now(),
@@ -735,6 +739,8 @@ struct Incoming {
     replied_to: Option<String>,
     text: String,
     attachments: Vec<VizierAttachment>,
+    /// What the agent is told of a file that was not fetched.
+    notes: Vec<String>,
     /// Somebody is talking to the agent, rather than near it.
     answer: bool,
 }

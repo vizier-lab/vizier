@@ -72,6 +72,26 @@ impl ChannelReaders {
     }
 }
 
+/// What the agent is told of a file nobody fetched because it is over the upload limit; `None`
+/// for one within it. `size` is what the platform says the file weighs.
+#[cfg(any(feature = "channel-discord", feature = "channel-telegram", feature = "channel-whatsapp"))]
+pub(crate) fn over_limit_note(filename: &str, size: u64, limit: Option<u64>) -> Option<String> {
+    let limit = limit.filter(|limit| size > *limit)?;
+    let mb = |bytes: u64| bytes as f64 / (1024.0 * 1024.0);
+    Some(format!(
+        "[The file {filename} ({:.1} MB) was not received: it is over this server's {:.0} MB limit]",
+        mb(size),
+        mb(limit)
+    ))
+}
+
+/// Say `notes` after what the person wrote.
+#[cfg(any(feature = "channel-discord", feature = "channel-telegram", feature = "channel-whatsapp"))]
+pub(crate) fn with_notes(text: String, notes: &[String]) -> String {
+    let said = (!text.is_empty()).then_some(text);
+    said.into_iter().chain(notes.iter().cloned()).collect::<Vec<_>>().join("\n\n")
+}
+
 /// The note put ahead of a reply to a turn that vizier's restart interrupted.
 pub fn continued_note(resumed: bool, content: String) -> String {
     if resumed {
@@ -95,5 +115,22 @@ mod continued_tests {
     fn only_a_resumed_reply_is_marked() {
         assert_eq!(continued_note(false, "hi".into()), "hi");
         assert!(continued_note(true, "hi".into()).starts_with("_continued after a restart_"));
+    }
+}
+
+#[cfg(all(test, any(feature = "channel-discord", feature = "channel-telegram", feature = "channel-whatsapp")))]
+mod over_limit_tests {
+    use super::{over_limit_note, with_notes};
+
+    #[test]
+    fn a_file_over_the_limit_is_named_with_both_sizes() {
+        let mb = 1024 * 1024;
+        assert_eq!(over_limit_note("a.mov", 25 * mb, Some(25 * mb)), None);
+        assert_eq!(over_limit_note("a.mov", u64::MAX, None), None);
+        let note = over_limit_note("a.mov", 40 * mb, Some(25 * mb)).unwrap();
+        assert!(note.contains("a.mov (40.0 MB)") && note.contains("25 MB limit"), "{note}");
+        assert_eq!(with_notes(String::new(), std::slice::from_ref(&note)), note);
+        assert_eq!(with_notes("look".into(), &[]), "look");
+        assert_eq!(with_notes("look".into(), std::slice::from_ref(&note)), format!("look\n\n{note}"));
     }
 }

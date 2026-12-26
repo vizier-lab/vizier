@@ -8,8 +8,9 @@ use chrono::Local;
 use parking_lot::RwLock;
 
 use crate::{
-    schema::{AttachmentResolver, FileRecord, VizierAttachment, VizierAttachmentContent},
-    storage::blob::{BlobKey, BlobMeta, BlobRef, BlobStore},
+    previews::{PreviewSource, Previews},
+    schema::{AttachmentResolver, FileRecord, ModelImage, VizierAttachment, VizierAttachmentContent},
+    storage::blob::{BlobKey, BlobMeta, BlobRef, BlobStore, ByteStream},
 };
 
 /// Where local copies handed to shell tools live (`get_session_file_path`), under the workspace.
@@ -61,6 +62,7 @@ pub struct FileManager {
     /// Local directory for materialized copies (shell tools need a real path).
     workspace: PathBuf,
     blobs: Arc<dyn BlobStore>,
+    previews: Previews,
     /// Installed by `VizierDependencies` after construction, because `Artifacts` and
     /// `FileManager` cannot own each other. Every clone shares the handle.
     artifact_resolver: Arc<RwLock<Option<Arc<dyn AttachmentResolver>>>>,
@@ -70,6 +72,7 @@ impl FileManager {
     pub fn new(workspace: impl Into<PathBuf>, blobs: Arc<dyn BlobStore>) -> Self {
         Self {
             workspace: workspace.into(),
+            previews: Previews::new(blobs.clone()),
             blobs,
             artifact_resolver: Arc::new(RwLock::new(None)),
         }
@@ -79,14 +82,21 @@ impl FileManager {
         &self.blobs
     }
 
+    /// Small copies of stored images.
+    pub fn previews(&self) -> &Previews {
+        &self.previews
+    }
+
     /// Install the artifact resolver used by `resolve`.
     pub fn install_artifact_resolver(&self, resolver: Arc<dyn AttachmentResolver>) {
         *self.artifact_resolver.write() = Some(resolver);
     }
 
-    /// Remove one upload (`uploads/<file_id>/`) and its materialized copy, best effort.
+    /// Remove one upload (`uploads/<file_id>/`), its previews and its materialized copy, best
+    /// effort.
     pub async fn delete_upload(&self, file_id: &str) -> Result<()> {
         self.blobs.delete_prefix(&upload_dir(file_id)?).await?;
+        self.previews.delete(&PreviewSource::Upload { file_id: file_id.to_string() }).await?;
         let copy = self.workspace.join(MATERIALIZED_DIR).join(file_id);
         match tokio::fs::remove_dir_all(&copy).await {
             Ok(()) => Ok(()),
@@ -104,6 +114,20 @@ impl FileManager {
         self.blobs.put(&key, Bytes::from(content)).await?;
 
         Ok(file_record(file_id, filename, size))
+    }
+
+    /// [`FileManager::upload`] from a stream. Nothing is kept of one that ends in an error.
+    pub async fn upload_stream(&self, filename: &str, body: ByteStream) -> Result<FileRecord> {
+        let file_id = uuid::Uuid::new_v4().to_string();
+        let key = upload_dir(&file_id)?.join(filename)?;
+        match self.blobs.put_stream(&key, body, None).await {
+            Ok(meta) => Ok(file_record(file_id, filename, meta.size)),
+            Err(e) => {
+                // The store keeps no part of the file; this takes the folder it was to be in.
+                let _ = self.blobs.delete_prefix(&upload_dir(&file_id)?).await;
+                Err(e)
+            }
+        }
     }
 
     /// Keep `attachment` as an upload: one that already is an upload stays the one it is, and
@@ -131,6 +155,14 @@ impl FileManager {
             })),
             Err(_) => Ok(None),
         }
+    }
+
+    /// A smaller copy of an uploaded image for a model, `None` when the original goes as it is.
+    /// Not being able to make one is no reason to fail the turn.
+    pub async fn image_for_model(&self, file_id: &str) -> Option<ModelImage> {
+        let meta = find_upload(self.blobs.as_ref(), file_id).await.ok()?;
+        let source = PreviewSource::Upload { file_id: file_id.to_string() };
+        self.previews.model_copy(&source, &meta).await
     }
 
     /// Whether upload `file_id` still has its bytes.
