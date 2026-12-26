@@ -36,7 +36,7 @@ A person on a voice call in a chat says "open the release page and tell me what 
 
 ### User Story 2 - Decide in the app what agents may do here (Priority: P1)
 
-A person opens Settings › Agent access and turns on the web browser. Every agent they chat with in this app can now browse. Nothing was changed on any agent, or on the server.
+Every agent a person chats with in the app can browse and join them on their screen, with nothing to set up. In Settings › Agent access they turn either off, for all agents at once. Nothing changes on any agent, or on the server.
 
 **Why this priority**: The browser and Companion act on the person's computer, but today whoever manages an agent decides on them.
 
@@ -44,11 +44,11 @@ A person opens Settings › Agent access and turns on the web browser. Every age
 
 **Acceptance Scenarios**:
 
-1. **Given** a new install, **When** the person opens Agent access, **Then** both features are off and no agent is offered their tools.
+1. **Given** a new install, **When** the person opens Agent access, **Then** both features are on and every agent is offered their tools.
 2. **Given** a feature is turned on, **When** the person writes to any agent, on this computer or a server, **Then** that agent is offered it.
 3. **Given** a feature is turned off while an agent is using it, **When** the switch moves, **Then** the use ends at once: the agent's browsers close, or companion mode ends.
 4. **Given** Companion is on, **When** the person chooses how far agents may go, **Then** the choice is one of Look and point, Click and type, or Borrow the mouse, each including the one before.
-5. **Given** two computers signed in to one account, **When** a feature is turned on on one, **Then** the other is unchanged.
+5. **Given** two computers signed in to one account, **When** a feature is turned off on one, **Then** the other is unchanged.
 6. **Given** a server account, **When** Companion is on, **Then** the page names the server where what agents read is saved.
 
 ---
@@ -74,7 +74,7 @@ A person sees which agents have a saved browser and when each was last used, and
 
 A person presses the companion button, or chooses Companion in the tray, while it is off. The island opens where they are, says that it is off, and offers to turn it on.
 
-**Why this priority**: Both features start off, so there must be a way to find them.
+**Why this priority**: Someone who turned it off, perhaps long ago, must not press a button that does nothing.
 
 **Independent Test**: With Companion off, open it in each way (message box, tray, keys, search) and turn it on from the island.
 
@@ -88,19 +88,20 @@ A person presses the companion button, or chooses Companion in the tray, while i
 
 ### User Story 5 - Upgrade from the addons (Priority: P2)
 
-A person who used the addons updates the app. Their agents' sign-ins are still there, and they turn the features on once.
+A person who used the addons updates the app. Their agents' sign-ins are still there, and both features work without setting anything up.
 
-**Why this priority**: An update must not sign anyone out, or widen what an agent may do without being asked.
+**Why this priority**: An update must not sign anyone out or take a feature away. It does offer both to agents that never had the addons, so people must be told.
 
 **Independent Test**: Update an install where one of two agents had both addons, and check the switches, the sign-ins and the pages where the addons were.
 
 **Acceptance Scenarios**:
 
-1. **Given** an install where some agents had the addons, **When** the app is updated, **Then** both features are off and every saved browser is kept.
-2. **Given** the update, **When** the person opens an agent's Connections or creates an agent, **Then** neither addon is there.
-3. **Given** an agent file or agent that still names one of the addons, **When** it is loaded or imported, **Then** it works, and the addon is ignored.
-4. **Given** an older app connected to a newer server, **When** its agents already have the addons, **Then** they go on working.
-5. **Given** a newer app connected to an older server, **When** a feature is on, **Then** it works, whatever addons the server's agents have.
+1. **Given** an install where some agents had the addons, **When** the app is updated, **Then** both features are on for all agents, and every saved browser is kept.
+2. **Given** a Companion addon that was limited to less than Borrow the mouse, **When** the app is updated, **Then** the level for all agents is the lowest one that any of the active account's agents had.
+3. **Given** the update, **When** the person opens an agent's Connections or creates an agent, **Then** neither addon is there.
+4. **Given** an agent file or agent that still names one of the addons, **When** it is loaded or imported, **Then** it works, and the addon is ignored.
+5. **Given** an older app connected to a newer server, **When** its agents already have the addons, **Then** they go on working.
+6. **Given** a newer app connected to an older server, **When** a feature is on, **Then** it works, whatever addons the server's agents have.
 
 ### Edge Cases
 
@@ -110,7 +111,7 @@ A person who used the addons updates the app. Their agents' sign-ins are still t
 - The person may no longer choose models for the agent: the sentence is answered as a typed message would be, with the reason shown.
 - The person chooses a lower level while the agent has their mouse: it is given back at once.
 - A deleted agent's saved browser is removed, as today. An agent whose server can't be reached keeps its own.
-- The settings can't be read: both features count as off.
+- The settings exist but can't be read: both features count as off, so that a choice to turn one off is never undone by a damaged file. No settings yet means on.
 - More than 12 saved browsers: 10 are shown, with "Show all".
 
 ## Requirements *(mandatory)*
@@ -131,13 +132,15 @@ A person who used the addons updates the app. Their agents' sign-ins are still t
 **Agent access**
 
 - **FR-009**: The desktop app MUST have a settings page, Agent access, for local and server accounts alike, as in the mockup.
-- **FR-010**: The web browser and Companion MUST each have one switch for the whole install, off by default, kept on this computer.
+- **FR-010**: The web browser and Companion MUST each have one switch for the whole install, on by default for new installs and upgrades alike, kept on this computer.
 - **FR-011**: Companion MUST have one level: Look and point, Click and type, or Borrow the mouse. It starts at Borrow the mouse, which is what the addon's defaults allowed.
 - **FR-012**: The app itself MUST enforce the switches and the level; a page or an agent can't get around them.
 - **FR-013**: The consents of companion mode MUST NOT change: once per session to act and to borrow, and every time before something that may send, buy, publish, delete or overwrite.
 - **FR-014**: The page MUST show the keys that open Companion and lead to Shortcuts, where they are set.
 - **FR-015**: The companion button MUST be shown in the app's message box whether or not Companion is on.
 - **FR-016**: Remote mode MUST stay as it is: turned on per conversation, lending only tools that are on here.
+
+- **FR-023**: The release notes MUST say that both features are now on for every agent, and where to turn them off.
 
 **Saved browsers**
 
@@ -161,13 +164,14 @@ A person who used the addons updates the app. Their agents' sign-ins are still t
 ### Measurable Outcomes
 
 - **SC-001**: For the same agent and conversation, the tools offered to a typed and a spoken message are identical, in the chat and in the island.
-- **SC-002**: A person can go from both features off to an agent browsing with one switch, without opening the agent's settings.
-- **SC-003**: After an update, no saved sign-in is lost and no agent can do anything on the computer that it could not do before.
+- **SC-002**: On a new install, an agent can browse and join the person with no setting changed. Either is turned off for all agents with one switch.
+- **SC-003**: After an update, no saved sign-in is lost, and no agent sees a window or uses the mouse or keyboard without the person sharing or allowing it in that session.
 - **SC-004**: With a feature off, no agent can use it, whatever its addons say.
 - **SC-005**: Companion can be turned on from every place it can be opened from.
 
 ## Assumptions
 
+- On by default is acceptable because Companion does nothing until the person opens it and shares something, and the browser is apart from the person's own and starts signed in to nothing.
 - An administrator can no longer turn these two off for everyone on a server. The person at the computer decides. A block on the server's side can be added if a team needs it.
 - "Whatever chat can" is about what the agent can do with a sentence. Commands such as `/checkpoint` stay typed: said aloud, they are words.
 - Sites an agent is signed in to are not listed, because the app does not know them.
