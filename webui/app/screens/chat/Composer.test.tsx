@@ -10,15 +10,25 @@ const uploadFile = vi.hoisted(() => vi.fn())
 vi.mock('../../lib/upload', async (original) => ({ ...(await original<object>()), uploadFile }))
 
 import { aborted, ApiError, type UploadInit } from '../../api/transport'
+import { offerOf } from '../../stores/actions'
 import { useCapabilities } from '../../stores/capabilities'
+import { draftKey, useDrafts } from '../../stores/chatDrafts'
+import { useToasts } from '../../stores/toasts'
 import { Composer } from './Composer'
 
 // Unmounting mid-animation cancels it, which happy-dom reports as an unhandled rejection.
 MotionGlobalConfig.skipAnimations = true
 
+const stored = new Map<string, string>()
 let host: HTMLElement
 let root: Root
 beforeEach(() => {
+    stored.clear()
+    ;(globalThis as { localStorage?: unknown }).localStorage = {
+        getItem: (k: string) => stored.get(k) ?? null,
+        setItem: (k: string, v: string) => void stored.set(k, v),
+        removeItem: (k: string) => void stored.delete(k),
+    }
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     host = document.body.appendChild(document.createElement('div'))
     root = createRoot(host)
@@ -160,6 +170,107 @@ describe('the message box', () => {
         expect(host.querySelector('#aside')).toBe(aside)
         expect(aside.parentElement!.className).toBe('contents')
         expect(onClose).not.toHaveBeenCalled()
+    })
+
+    const field = () => host.querySelector('textarea')!
+    const [first, second] = ['a', 'b'].map((topic) => draftKey('u', 'oz', 'web', topic))
+    const drop = (name: string) => drag('drop', host, new File(['x'], name))
+
+    it('keeps what is typed and attached with its conversation', async () => {
+        host.setAttribute('data-inset', '')
+        await draw({ draft: first })
+        await type('half a thought')
+        await drop('notes.md')
+        await draw({ draft: second })
+        expect(field().value).toBe('')
+        expect(host.textContent).not.toContain('notes.md')
+        await draw({ draft: first })
+        expect(field().value).toBe('half a thought')
+        expect(host.textContent).toContain('notes.md')
+        useDrafts.getState().forget(first)
+    })
+
+    it('reads the text back after a reload, and forgets it once sent', async () => {
+        await draw({ draft: first })
+        await type('half a thought')
+        await act(async () => useDrafts.setState({ text: {}, files: {} }))
+        expect(field().value).toBe('half a thought')
+        await press(button('Send'))
+        expect(field().value).toBe('')
+        expect(stored.has(first)).toBe(false)
+    })
+
+    it('carries what it is about with the message, and keeps it over a reload', async () => {
+        const onSend = vi.fn()
+        await draw({ draft: first, onSend })
+        const refer = (r: Parameters<ReturnType<typeof useDrafts.getState>['refer']>[1]) => act(async () => useDrafts.getState().refer(first, r))
+        await refer({ kind: 'file', name: 'counts.csv' })
+        await refer({ kind: 'file', name: 'counts.csv' })
+        await refer({ kind: 'quote', text: 'the counts match', uid: 'r1' })
+        await act(async () => useDrafts.setState({ text: {}, files: {}, references: {} }))
+        expect(host.textContent!.split('counts.csv')).toHaveLength(2)
+        // On their own they say nothing yet.
+        expect(button('Send')!.disabled).toBe(true)
+        await type('why?')
+        await press(button('Send'))
+        expect(onSend.mock.calls[0][4]).toEqual([
+            { kind: 'file', name: 'counts.csv' },
+            { kind: 'quote', text: 'the counts match', uid: 'r1' },
+        ])
+        expect(host.textContent).not.toContain('counts.csv')
+        expect(stored.size).toBe(0)
+    })
+
+    it('keeps everything when the message could not go out', async () => {
+        uploadFile.mockResolvedValue({ filename: 'notes.md', content: { local: 'x' } } as never)
+        host.setAttribute('data-inset', '')
+        const onSend = vi.fn((): boolean => false)
+        await draw({ draft: first, onSend })
+        await type('see this')
+        await drop('notes.md')
+        await act(async () => useDrafts.getState().refer(first, { kind: 'quote', text: 'the counts match' }))
+        await press(button('Send'))
+        expect(field().value).toBe('see this')
+        expect(host.textContent).toContain('notes.md')
+        expect(host.textContent).toContain('the counts match')
+        onSend.mockReturnValue(true)
+        await press(button('Send'))
+        expect(field().value).toBe('')
+        expect(host.textContent).not.toContain('notes.md')
+    })
+
+    it('puts back a draft that made way for a command', async () => {
+        await draw({ draft: first })
+        await type('half a thought')
+        await act(async () => offerOf('checkpoint')!.run())
+        expect(field().value).toBe('/checkpoint')
+        await draw({ draft: second })
+        await draw({ draft: first })
+        expect(field().value).toBe('half a thought')
+        await act(async () => useDrafts.getState().forget(first))
+    })
+
+    it('settles the conversation an upload was sent from, not the one on screen', async () => {
+        let done = (_: unknown) => {}
+        uploadFile.mockReturnValue(new Promise((resolve) => (done = resolve)) as never)
+        host.setAttribute('data-inset', '')
+        const sent = vi.fn()
+        const other = vi.fn()
+        await draw({ draft: first, onSend: sent })
+        await type('see this')
+        await drop('notes.md')
+        await press(button('Send'))
+        await draw({ draft: second, onSend: other })
+        expect(button('Uploading')).toBeNull()
+        await type('something else')
+        await act(async () => done({ filename: 'notes.md', content: { local: 'x' } }))
+        expect(sent).toHaveBeenCalledOnce()
+        expect(other).not.toHaveBeenCalled()
+        expect(field().value).toBe('something else')
+        await draw({ draft: first })
+        expect(field().value).toBe('')
+        expect(host.textContent).not.toContain('notes.md')
+        await act(async () => useDrafts.getState().forget(second))
     })
 
     it('is Stop while the agent works and nothing is typed', async () => {
@@ -358,5 +469,40 @@ describe('sending a message with files', () => {
         await latest('a.txt').arrive()
         expect(sentWith(onSend)).toEqual([['first', ['a.txt']]])
         expect(text()).toBe('second')
+    })
+
+    it('keeps a message that could not go in its own conversation, and says so in another', async () => {
+        const [a, b] = ['a', 'b'].map((topic) => draftKey('u', 'oz', 'web', topic))
+        const onSend = vi.fn()
+        await draw({ draft: a, onSend })
+        await type('for a')
+        await attach('a.txt', 'b.txt')
+        await press(button('Send'))
+        await latest('a.txt').arrive()
+        await draw({ draft: b, onSend })
+        await latest('b.txt').fail(new Error('no room'))
+        expect(useToasts.getState().items.map((t) => t.title)).toContain('Message not sent')
+        expect(host.textContent).not.toContain(HELD)
+        await draw({ draft: a, onSend })
+        expect(host.textContent).toContain(HELD)
+        expect(text()).toBe('for a')
+        await press(button('Send'))
+        await latest('b.txt').arrive()
+        expect(uploads).toHaveLength(3)
+        expect(sentWith(onSend)).toEqual([['for a', ['a.txt', 'b.txt']]])
+        for (const k of [a, b]) await act(async () => useDrafts.getState().forget(k))
+    })
+
+    it('does not upload again what is stored, when the chat was not connected', async () => {
+        const onSend = vi.fn((): boolean => false)
+        await draw({ onSend })
+        await attach('a.txt')
+        await press(button('Send'))
+        await latest('a.txt').arrive()
+        onSend.mockReturnValue(true)
+        await press(button('Send'))
+        expect(uploads).toHaveLength(1)
+        expect(onSend).toHaveBeenCalledTimes(2)
+        expect(tiles()).toEqual([])
     })
 })

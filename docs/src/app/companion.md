@@ -78,6 +78,6 @@ A program that runs as administrator on Windows cannot be read or used unless Vi
 
 ## Limits
 
-- During a live voice call, answer the island's questions with a click. What you say while one is open is not sent.
+- During a live voice call, answer the island's questions with a click. What you say while one is open does not answer it: the agent reads it after the click.
 - A secret an agent asks for is given in the chat, not in the island.
 - The agent works on one step at a time, in one conversation.

@@ -24,6 +24,8 @@ export type UserMessageProps = {
   skill?: string;
   /** An app's page sent it for the person: "from <app>" under the bubble. */
   from?: { name: string; icon?: string | null };
+  /** What it is about, over the text: `ReferenceLine`s. */
+  references?: ReactNode;
   /** Files under the text: an AttachmentStrip with `onSurface`. */
   attachments?: ReactNode;
   /**
@@ -38,7 +40,7 @@ export type UserMessageProps = {
 } & HTMLAttributes<HTMLDivElement>;
 
 /** A person's message, right-aligned: a meta row (time, name, avatar) above its container. */
-export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill, from, attachments, queued, side = "right", mentioned, className, children, ...rest }: UserMessageProps) {
+export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill, from, references, attachments, queued, side = "right", mentioned, className, children, ...rest }: UserMessageProps) {
   const left = side === "left";
   const tag = sender === "connected" ? (
     <span className="flex items-center gap-4 type-mono-xs text-live-text">
@@ -50,7 +52,7 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
   ) : null;
   return (
     <div className={cx("flex flex-col gap-10", left ? "items-start" : "items-end", className)} {...rest}>
-      <div className="flex items-center gap-8">
+      <div data-meta className="flex items-center gap-8">
         {left && <Avatar name={seed ?? name} src={avatarSrc} size="xs" square />}
         {left ? (
           <>
@@ -72,14 +74,16 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
         {!left && <Avatar name={seed ?? name} src={avatarSrc} size="xs" square />}
       </div>
       <div
+        data-bubble
         className={cx(
           "flex max-w-480 min-w-0 flex-col items-start gap-6 rounded-lg px-14 py-10 [overflow-wrap:anywhere]",
           queued ? "border border-dashed border-border-strong" : "bg-surface",
           mentioned && "border-l-2 border-l-rank",
         )}
       >
+        {references}
         {skill && <SkillChip skill={skill} />}
-        <div className={cx("type-prose min-w-0 max-w-full", queued ? "text-muted" : "text-fg")}>{children}</div>
+        <div data-words className={cx("type-prose min-w-0 max-w-full", queued ? "text-muted" : "text-fg")}>{children}</div>
         {attachments && <div className="mt-2 flex max-w-full min-w-0 flex-col gap-6">{attachments}</div>}
       </div>
       {queued?.failed && <SendNowFailed />}

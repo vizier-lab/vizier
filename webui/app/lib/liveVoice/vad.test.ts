@@ -154,7 +154,7 @@ describe('the hangover a session uses', () => {
         const client = new LiveVoiceClient({
             send: () => true,
             player: new SilentPlayer(),
-            openCapture: async () => ({ stop: () => {}, open: true }),
+            openCapture: async () => ({ stop: () => {}, open: true, setMuted: () => {} }),
             onView: () => {},
             now: () => 1000,
             endOfUtteranceMs: 250,
@@ -163,7 +163,7 @@ describe('the hangover a session uses', () => {
         const plain = new LiveVoiceClient({
             send: () => true,
             player: new SilentPlayer(),
-            openCapture: async () => ({ stop: () => {}, open: true }),
+            openCapture: async () => ({ stop: () => {}, open: true, setMuted: () => {} }),
             onView: () => {},
             now: () => 1000,
         })

@@ -1,33 +1,34 @@
 import {
     Composer as LibraryComposer,
     DropZone,
+    ReferenceChip,
     UploadRow,
     UploadTile,
     VoiceRecorder,
     type ComposerCompanion,
-    type UploadTileState,
     type ComposerRemote,
     type ComposerOpened,
     type ComposerWork,
     type MentionMenuItem,
     type SkillMenuItem,
 } from '@vizier/design'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { api } from '../../api/client'
 import { aborted, ApiError, isAborted } from '../../api/transport'
 import { entityToken, insertEntityLink } from '../../lib/entityLinks'
 import { useAction } from '../../stores/actions'
 import { isEntitySuggestion, suggestionsFor, useLinkTargets, type EntitySuggestion } from '../../stores/linkTargets'
-import { skillDescription } from '../../lib/skillDescription'
+import { useAgentSkills } from './useAgentSkills'
 import { useFileDrop } from '../../lib/useFileDrop'
 import { useMobile } from '../../lib/useMobile'
 import { useCapabilities } from '../../stores/capabilities'
+import { draftFiles, draftReferences, draftText, useDrafts, type DraftFile } from '../../stores/chatDrafts'
 import { toast } from '../../stores/toasts'
+import { leaveBox } from '../../lib/sendMotion'
+import { referenceLabel, type Reference } from '../../lib/references'
 import { fileSize, overLimit, sentOf, uploadFile } from '../../lib/upload'
 import { WavRecorder } from '../../lib/wavRecorder'
 import type { VizierAttachment } from '../../api/frames'
-import { useAgentAllows } from '../../lib/access'
 
 const BUILTIN: SkillMenuItem[] = [
     {
@@ -42,23 +43,6 @@ const BUILTIN: SkillMenuItem[] = [
     { name: 'skills', description: "List this agent's skills" },
     { name: 'btw', description: 'Ask a side question that is never saved' },
 ]
-
-/** A file of the message being written. */
-type Pending = {
-    id: number
-    file: File
-    state: UploadTileState
-    /** How many of its bytes have gone. */
-    sent: number
-    /** Why it failed. */
-    reason?: string
-    /** Too large for this server when it was added: it is never sent. */
-    refused?: boolean
-    /** Where it is stored, once it is. */
-    attachment?: VizierAttachment
-    /** The picture itself, for its tile. */
-    picture?: string
-}
 
 const DRAWN = /^image\/(png|jpe?g|gif|webp|avif|svg\+xml)$/
 
@@ -77,6 +61,8 @@ function failure(e: unknown): string {
 const files = (n: number) => (n === 1 ? '1 file' : `${n} files`)
 
 type Props = {
+    /** The conversation what is typed here belongs to (`draftKey`). Left out, it lasts as long as the box. */
+    draft?: string
     agentId: string
     agentName: string
     /** The agent has Speech-to-Text, so the mic is offered. */
@@ -97,9 +83,12 @@ type Props = {
         attachments: VizierAttachment[],
         spoken: boolean,
         /** Run it as a new turn after the one in progress (Ctrl/Cmd+Enter while busy, spec 062). */
-        queue?: boolean
-    ) => void
-    onSendAudio: (attachment: VizierAttachment) => void
+        queue?: boolean,
+        /** What the message is about. */
+        references?: Reference[]
+    ) => boolean | void
+    /** False from either: it did not go out, so it stays in the box. */
+    onSendAudio: (attachment: VizierAttachment, references?: Reference[]) => boolean | void
     onCommand: (command: 'abort' | 'checkpoint' | 'lobotomy') => void
     onStop: () => void
     /** `/btw <question>`: opens the side chat window, which asks `question` at once. */
@@ -120,7 +109,15 @@ type Props = {
 
 let pendingId = 1
 
-const sum = (all: Pending[], of: (p: Pending) => number) => all.reduce((n, p) => n + of(p), 0)
+const sum = (all: DraftFile[], of: (p: DraftFile) => number) => all.reduce((n, p) => n + of(p), 0)
+
+// These outlive the box: a send can still be uploading when the person opens another conversation.
+/** Drafts with a send in flight: a second one would upload the same files and send the message twice. */
+const sending = new Set<string>()
+/** Drafts whose send the person called off. */
+const calledOff = new Set<string>()
+/** Every file of a message on its way, so one taken out, or all of them, can be called off. */
+const aborts = new Map<number, AbortController>()
 
 /** The library Composer wired to uploads, voice and the slash menu. */
 
@@ -128,6 +125,7 @@ const sum = (all: Pending[], of: (p: Pending) => number) => all.reduce((n, p) =>
 const MAX_LEVELS = 400
 
 export function Composer({
+    draft,
     agentId,
     agentName,
     sttEnabled,
@@ -152,28 +150,30 @@ export function Composer({
     beforeSend,
 }: Props) {
     const mobile = useMobile()
-    const [value, setValue] = useState('')
-    const [pending, setPending] = useState<Pending[]>([])
-    // The files as they are now, for a send that has been waiting for them.
-    const latest = useRef(pending)
-    const update = useCallback((next: (all: Pending[]) => Pending[]) => {
-        latest.current = next(latest.current)
-        setPending(latest.current)
-    }, [])
-    const patch = (id: number, change: Partial<Pending>) =>
-        update((all) => all.map((p) => (p.id === id ? { ...p, ...change } : p)))
+    const own = useId()
+    const key = draft ?? own
+    // The conversation on screen; none once the box is gone.
+    const here = useRef('')
+    useEffect(() => {
+        here.current = key
+        return () => {
+            here.current = ''
+        }
+    }, [key])
+    const { setText, setFiles, setReferences, setUploading, setHeld, forget } = useDrafts.getState()
+    const value = useDrafts((s) => draftText(s.text, key))
+    const pending = useDrafts((s) => draftFiles(s.files, key))
+    const references = useDrafts((s) => draftReferences(s.references, key))
     // A file is on its way: its tile shows it and Send waits for it.
-    const [uploading, setUploading] = useState(false)
+    const uploading = useDrafts((s) => !!s.uploading[key])
     // A file didn't arrive, so the message was not sent.
-    const [held, setHeld] = useState(false)
+    const held = useDrafts((s) => !!s.held[key])
     const maxUploadBytes = useCapabilities((s) => s.maxUploadBytes)
-    // A send in flight: a second one would upload the same files twice and send the message twice.
-    const sending = useRef(false)
-    // The upload of every file in flight, so one or all can be called off.
-    const aborts = useRef(new Map<number, AbortController>())
-    // The person called the whole send off.
-    const called = useRef(false)
-    const [skills, setSkills] = useState<SkillMenuItem[]>(BUILTIN)
+    const setValue = useCallback((next: string | ((current: string) => string)) => setText(key, next), [setText, key])
+    const setPending = useCallback((next: (current: DraftFile[]) => DraftFile[]) => setFiles(key, next), [setFiles, key])
+    const patch = (id: number, change: Partial<DraftFile>) =>
+        setPending((all) => all.map((p) => (p.id === id ? { ...p, ...change } : p)))
+    useEffect(() => () => forget(own), [forget, own])
     const [voice, setVoice] = useState<{
         mode: 'recording' | 'recorded'
         elapsed: number
@@ -259,39 +259,8 @@ export function Composer({
         }
     }, [recordedBlob])
 
-    // The agent's own skills are part of its memory: someone shared only Chat is not asked them.
-    const readsSkills = useAgentAllows(agentId, 'read_memory')
-    useEffect(() => {
-        let alive = true
-        // The agent's own copy wins a slug, exactly as `use_skill` resolves it.
-        const mine = readsSkills
-            ? api.get<{ name: string; description: string }[]>(`/agents/${agentId}/skills`)
-            : Promise.resolve([])
-        const global = api.get<{ name: string; description: string }[]>('/skills')
-        Promise.allSettled([mine, global]).then(
-            ([mineRes, globalRes]) => {
-                if (!alive) return
-                const list = [
-                    ...(mineRes.status === 'fulfilled' ? (mineRes.value ?? []) : []),
-                    ...(globalRes.status === 'fulfilled' ? (globalRes.value ?? []) : []),
-                ]
-                const seen = new Set<string>()
-                const skills = list
-                    .filter((s) =>
-                        seen.has(s.name) ? false : (seen.add(s.name), true)
-                    )
-                    // A catalogue paragraph, drawn on one line beside the name.
-                    .map((s) => ({
-                        name: s.name,
-                        description: skillDescription(s.description),
-                    }))
-                setSkills([...BUILTIN, ...skills])
-            }
-        )
-        return () => {
-            alive = false
-        }
-    }, [agentId, readsSkills])
+    const agentSkills = useAgentSkills(agentId)
+    const skills = useMemo(() => [...BUILTIN, ...agentSkills], [agentSkills])
 
     // The commands that put a slash command in the box. A side question is asked with what is typed
     // already; a checkpoint takes no words, so a draft steps aside until it has run or is cleared.
@@ -324,9 +293,9 @@ export function Composer({
 
     const add = useCallback(
         (added: File[]) =>
-            update((all) => [
+            setPending((all) => [
                 ...all,
-                ...added.map((file): Pending => {
+                ...added.map((file): DraftFile => {
                     const reason = overLimit(file.size, maxUploadBytes)
                     return {
                         id: pendingId++,
@@ -339,26 +308,25 @@ export function Composer({
                     }
                 }),
             ]),
-        [maxUploadBytes, update]
+        [maxUploadBytes, setPending]
     )
-
-    const forget = (p: Pending) => p.picture && URL.revokeObjectURL(p.picture)
-    useEffect(() => () => latest.current.forEach(forget), [])
 
     // The box is too small to aim at: the whole panel takes the files. The island is small itself.
     const drop = useFileDrop(box, add, bare)
     const dropZone = <DropZone look={bare ? 'overlay' : 'cover'} active={drop.over} hint="Files, images and audio" />
 
     /** Takes a file out of the message, calling off its upload when one is running. */
-    const remove = (p: Pending) => {
-        aborts.current.get(p.id)?.abort()
-        forget(p)
-        update((all) => all.filter((x) => x.id !== p.id))
+    const remove = (p: DraftFile) => {
+        aborts.get(p.id)?.abort()
+        if (p.picture) URL.revokeObjectURL(p.picture)
+        setPending((all) => all.filter((x) => x.id !== p.id))
     }
+
+    const notSent = () => toast.error('Not sent: this chat is still connecting', 'Your message is still in the box. Try again in a moment.')
 
     const send = async (queue = false) => {
         // One send at a time: a second one would upload the same files again and send the message twice.
-        if (sending.current) return
+        if (sending.has(key)) return
         const typed = value
         const text = typed.trim()
         // Before the command regex and before anything is uploaded or sent: a side chat is never saved.
@@ -389,40 +357,50 @@ export function Composer({
             return
         }
         // A refused file is not part of the message, and never holds it back.
-        const batch = pending.filter((p) => !p.refused).map((p) => p.id)
+        const batch = pending.filter((p) => !p.refused).map((p) => ({ ...p, stop: new AbortController() }))
         if (!text && batch.length === 0) return
-        sending.current = true
-        called.current = false
-        setHeld(false)
+        sending.add(key)
+        calledOff.delete(key)
+        setHeld(key, false)
         try {
-            if (batch.length > 0) {
-                setUploading(true)
-                // One that is stored already is not sent again.
-                await Promise.all(pending.filter((p) => batch.includes(p.id) && !p.attachment).map(upload))
-            }
+            for (const p of batch) aborts.set(p.id, p.stop)
+            // A message of its own goes out at once; only files take a moment.
+            if (batch.length > 0) setUploading(key, true)
+            // One that is stored already is not sent again.
+            const outcomes = batch.length > 0 ? await Promise.all(batch.map(async (p) => p.attachment ?? (await upload(p, p.stop)))) : []
             // Called off: the text and the files are as they were.
-            if (called.current) return
+            if (calledOff.has(key)) return
             // What is left of the message: a file taken out meanwhile doesn't go with it.
-            const files = latest.current.filter((p) => batch.includes(p.id))
-            if (files.some((p) => !p.attachment)) return setHeld(true)
-            if (!text && files.length === 0) return
-            onSend(text, files.map((p) => p.attachment!), spoken, queue)
-            files.forEach(forget)
-            update((all) => all.filter((p) => !batch.includes(p.id)))
+            const left = outcomes.filter((_, i) => !batch[i].stop.signal.aborted)
+            const attachments = left.filter((a) => a !== undefined)
+            if (attachments.length < left.length) {
+                setHeld(key, true)
+                // Its box says so; from anywhere else it would go unnoticed.
+                if (here.current !== key) toast.error('Message not sent', "A file didn't upload.")
+                return
+            }
+            if (!text && attachments.length === 0) return
+            // Only where the message is drawn above this box: Home leads to another page.
+            if (draft && here.current === key) leaveBox(text, box.current?.querySelector('textarea'))
+            // The files stay as stored, so trying again doesn't upload them again.
+            if (onSend(text, attachments, spoken, queue, references) === false) return notSent()
+            for (const p of batch) if (p.picture) URL.revokeObjectURL(p.picture)
+            setPending((all) => all.filter((p) => !batch.some((b) => b.id === p.id)))
+            setReferences(key, draftReferences(useDrafts.getState().references, key).filter((r) => !references.includes(r)))
             // Only the text that was sent is cleared: what was typed meanwhile stays.
-            const draft = aside.current
-            aside.current = ''
-            setValue((current) => (current === typed ? draft : current))
+            const stepped = here.current === key ? aside.current : ''
+            if (here.current === key) aside.current = ''
+            setValue((current) => (current === typed ? stepped : current))
         } finally {
-            sending.current = false
-            setUploading(false)
+            sending.delete(key)
+            calledOff.delete(key)
+            setUploading(key, false)
+            for (const p of batch) aborts.delete(p.id)
         }
     }
 
-    /** Uploads one file and says on its tile how that goes. It never throws. */
-    const upload = async (p: Pending) => {
-        const stop = new AbortController()
-        aborts.current.set(p.id, stop)
+    /** Uploads one file and says on its tile how that goes: where it is stored, or nothing. It never throws. */
+    const upload = async (p: DraftFile, stop: AbortController): Promise<VizierAttachment | undefined> => {
         patch(p.id, { state: 'sending', sent: 0, reason: undefined })
         try {
             const attachment = await uploadFile(p.file, {
@@ -434,17 +412,16 @@ export function Composer({
             // Called off as it arrived: it is stored, but it is not wanted.
             if (stop.signal.aborted) throw aborted()
             patch(p.id, { state: 'sent', sent: p.file.size, attachment })
+            return attachment
         } catch (e) {
             patch(p.id, isAborted(e) || stop.signal.aborted ? { state: 'ready', sent: 0 } : { state: 'failed', sent: 0, reason: failure(e) })
-        } finally {
-            aborts.current.delete(p.id)
         }
     }
 
     /** Calls every upload of the message off. What is stored already stays so. */
     const cancel = () => {
-        called.current = true
-        aborts.current.forEach((stop) => stop.abort())
+        calledOff.add(key)
+        for (const p of pending) aborts.get(p.id)?.abort()
     }
 
     const stopTimer = () => {
@@ -504,31 +481,40 @@ export function Composer({
         setVoice(null)
     }
 
+    // Another conversation: a recording isn't carried over, and a draft that stepped aside is put back.
+    useEffect(
+        () => () => {
+            discardVoice()
+            if (aside.current) setText(key, aside.current)
+            aside.current = ''
+        },
+        [key] // eslint-disable-line react-hooks/exhaustive-deps
+    )
+
     const sendVoice = async () => {
         // One send at a time, as with a message: a second one would upload the recording twice.
-        if (sending.current) return
+        if (sending.has(key)) return
         // Sending mid-recording stops it first and sends what was recorded.
         const blob =
             voice?.mode === 'recording' ? recorder.current?.stop() : voice?.blob
         if (!blob) return
-        sending.current = true
-        setUploading(true)
+        sending.add(key)
+        setUploading(key, true)
         player.current?.pause()
         try {
-            onSendAudio(
-                await uploadFile(
-                    new File([blob], 'voice-message.wav', { type: blob.type })
-                )
-            )
-            setVoice(null)
+            const recording = await uploadFile(new File([blob], 'voice-message.wav', { type: blob.type }))
+            if (onSendAudio(recording, references) === false) return notSent()
+            setReferences(key, [])
+            // Moved on meanwhile: what is recorded now belongs to another conversation.
+            if (here.current === key) setVoice(null)
         } catch (e) {
             toast.error(
                 "Couldn't send the voice message",
                 e instanceof Error ? e.message : undefined
             )
         } finally {
-            sending.current = false
-            setUploading(false)
+            sending.delete(key)
+            setUploading(key, false)
         }
     }
 
@@ -616,6 +602,19 @@ export function Composer({
                 spoken={ttsEnabled ? { on: spoken, onChange: setSpoken } : undefined}
                 onTalk={onTalk}
                 call={call}
+                references={
+                    references.length > 0
+                        ? references.map((r) => (
+                              <ReferenceChip
+                                  key={r.kind + referenceLabel(r)}
+                                  kind={r.kind}
+                                  label={referenceLabel(r)}
+                                  onRemove={() => setReferences(key, references.filter((x) => x !== r))}
+                              />
+                          ))
+                        : undefined
+                }
+                onDropReference={() => setReferences(key, references.slice(0, -1))}
                 attachments={
                     pending.length > 0 ? (
                         <UploadRow label={files(pending.length)} held={waiting}>

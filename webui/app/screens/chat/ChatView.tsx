@@ -31,10 +31,13 @@ import { useCompanionToggle } from './useCompanionToggle'
 import { useRemoteToggle } from './useRemoteToggle'
 import { promoteTopicFile } from '../../api/endpoints/artifacts'
 import { PromotionContext } from '../shared/filePromotion'
+import { ReferringContext } from '../shared/references'
 import { OpenWork } from './openWork'
+import { useAgentSkills } from './useAgentSkills'
 import { useLiveVoice } from './useLiveVoice'
 import { LiveCallRow } from './LiveCallRow'
 import { ModelOverridePicker } from './ModelOverridePicker'
+import type { Reference } from '../../lib/references'
 import { readChatChoice, writeChatChoice, type ChatChoice } from '../../lib/modelOverride'
 import type { SessionFileRecord } from '../../api/frames'
 import { useAction } from '../../stores/actions'
@@ -46,6 +49,7 @@ import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
 import { canManageArtifacts, useAgentAllows } from '../../lib/access'
 import { useTurns } from '../../stores/turns'
+import { draftKey, draftText, useDrafts } from '../../stores/chatDrafts'
 import { handoff } from '../../stores/handoff'
 import { usePin } from './usePin'
 import { conversationTitle, UNTITLED } from '../../lib/conversations'
@@ -115,7 +119,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
 
     // The mic needs the agent's Speech-to-Text and "Ask for a spoken reply" its Text-to-Speech;
     // each is offered only once the agent is known to have it.
-    // A live voice call needs the agent's switch plus both halves: `live_voice`.
+    // A live voice call needs Speech-to-Text alone: without a voice the agent answers in text.
     const [voice, setVoice] = useState<{ stt: boolean; tts: boolean; liveVoice: boolean; endOfUtteranceMs?: number }>()
     useEffect(() => {
         let alive = true
@@ -141,7 +145,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     }, [agentId])
 
 
-    const call = useLiveVoice({ agentId, topicId, endOfUtteranceMs: voice?.endOfUtteranceMs })
+    const call = useLiveVoice({ agentId, topicId, endOfUtteranceMs: voice?.endOfUtteranceMs, hasVoice: voice?.tts })
 
     const [topics, setTopics] = useState<Topic[]>([])
     const userId = useSession((s) => s.user?.user_id)
@@ -152,6 +156,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         channelId: channel,
         topicId,
     } : null, [userId, agentId, channel, topicId])
+    const draft = userId && topicId ? draftKey(userId, agentId, channel, topicId) : undefined
     const [chatChoice, setChatChoice] = useState<ChatChoice | null>(null)
     const [modelChoiceAvailable, setModelChoiceAvailable] = useState(true)
     useEffect(() => {
@@ -339,6 +344,36 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         [mayPromote, state.files, agentId, channel, topicId]
     )
 
+    const referring = useMemo(
+        () =>
+            draft
+                ? {
+                      files: state.files,
+                      refer: (reference: Reference) => {
+                          useDrafts.getState().refer(draft, reference)
+                          // After the preview it may have been pressed in has given the focus back.
+                          requestAnimationFrame(() => composerBox.current?.querySelector('textarea')?.focus())
+                      },
+                  }
+                : null,
+        [draft, state.files]
+    )
+
+    // An empty chat offers a few of the agent's skills. An app's chat has its own opening.
+    const empty = !!draft && !chrome && !!meta?.loaded && state.entries.length === 0
+    const skills = useAgentSkills(empty ? agentId : undefined)
+    const typing = useDrafts((s) => empty && !!draftText(s.text, draft))
+    const starters = empty
+        ? {
+              starters: skills.slice(0, 3),
+              typing,
+              onStart: ({ name }: { name: string }) => {
+                  useDrafts.getState().setText(draft, `/${name} `)
+                  composerBox.current?.querySelector('textarea')?.focus()
+              },
+          }
+        : undefined
+
     const lastRequestText = () => {
         for (let i = state.entries.length - 1; i >= 0; i--) {
             const r = state.entries[i].content.Request
@@ -469,10 +504,11 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     edge, so the messages' scroll bar sits at the panel's edge, not beside the card. */}
                 <div className="relative flex min-h-0 flex-1">
                 <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+                <ReferringContext.Provider value={referring}>
                 <PromotionContext.Provider value={promotion}>
                     <OpenWork.Provider value={openWork}>
                         <MessageList
-                            liveCall={!!call.state && call.state !== 'ended' && call.state !== 'failed'}
+                            liveReplies={!!call.state && call.state !== 'ended' && call.state !== 'failed' && call.repliesSpoken}
                             liveSpeaking={call.speaking}
                             topicId={topicId}
                             topInset={stillTop ? 0 : topHeight}
@@ -484,6 +520,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                             agent={{ id: agentId, name: agentName, image: agentImage, live: ['live', 'running'].includes(agentState(health)) }}
                             greeting={chrome?.greeting ?? opening}
                             greetingMeta={chrome?.greetingMeta}
+                            starters={starters}
                             hasOlder={!!meta?.loaded && !meta.exhausted}
                             loadingOlder={!!meta?.loadingOlder}
                             onLoadOlder={() => void loadOlder(agentId, topicId ?? '')}
@@ -553,6 +590,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         />
                     </OpenWork.Provider>
                 </PromotionContext.Provider>
+                </ReferringContext.Provider>
 
                 {/* The composer floats over the messages: a solid box, over a fade to the page colour so the line below it stays readable. */}
                 <div
@@ -574,6 +612,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         </HostLine>
                     )}
                     <Composer
+                        draft={draft}
                         context={usage ? { used: usage.used, window: usage.window, detail: modelName } : undefined}
                         companion={companion}
                         remote={remote}
@@ -599,6 +638,10 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                     state={call.state}
                                     elapsedSeconds={call.elapsedSeconds}
                                     reason={call.reason}
+                                    muted={call.muted}
+                                    onMutedChange={call.setMuted}
+                                    spokenReplies={call.spokenReplies}
+                                    onSpokenRepliesChange={call.setSpokenReplies}
                                     onEnd={call.end}
                                     onRestart={call.start}
                                     onDismiss={call.dismiss}
@@ -622,7 +665,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                     ? 'The selected model is unavailable. Choose another model.'
                                     : undefined
                         }
-                        onSend={(text, attachments, spoken, queue) =>
+                        onSend={(text, attachments, spoken, queue, references) =>
                             send(
                                 agentId,
                                 topicId ?? '',
@@ -630,15 +673,17 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 attachments,
                                 spoken,
                                 canOverrideModel && channel && userId ? chatChoice : null,
-                                queue
+                                queue,
+                                references
                             )
                         }
-                        onSendAudio={(attachment) =>
+                        onSendAudio={(attachment, references) =>
                             sendAudio(
                                 agentId,
                                 topicId ?? '',
                                 attachment,
-                                canOverrideModel && channel && userId ? chatChoice : null
+                                canOverrideModel && channel && userId ? chatChoice : null,
+                                references
                             )
                         }
                         onCommand={(c) => command(agentId, topicId ?? '', c)}

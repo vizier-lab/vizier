@@ -12,6 +12,8 @@ import { WORKLET_URL, WAV_SAMPLE_RATE } from '../wavRecorder'
 export interface Capture {
     /** Stop the microphone and release it: the OS indicator goes out here. */
     stop(): void
+    /** Silence the microphone, or hear it again. The device stays open. */
+    setMuted(muted: boolean): void
     /** Whether the microphone is still open. */
     get open(): boolean
 }
@@ -98,6 +100,9 @@ export async function startCapture(options: CaptureOptions): Promise<Capture> {
 
     return {
         stop: release,
+        setMuted: (muted) => {
+            for (const track of stream.getAudioTracks()) track.enabled = !muted
+        },
         get open() {
             return open
         },

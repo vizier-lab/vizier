@@ -5,6 +5,7 @@ import { downloadFile } from '../../lib/download'
 import { Focus } from '../../lib/motion'
 import { loadPicture, ORIGINAL_LIMIT } from '../../lib/pictures'
 import { fileSize } from '../../lib/upload'
+import { useReplyAbout } from './references'
 import { FilePreviewModal, parseCsv, type PreviewFile } from './FilePreviewModal'
 
 /** A file to show on a card, wherever it is kept. */
@@ -99,7 +100,7 @@ export function useFileCard(f: StripFile): { ref: RefObject<HTMLDivElement | nul
     return { ref, ...usePreview(f, kindOf(f), near) }
 }
 
-function Card({ file, onOpen, onDownload, opens }: { file: StripFile; onOpen: () => void; onDownload: () => void; opens: boolean }) {
+function Card({ file, onOpen, onDownload, onReply, opens }: { file: StripFile; onOpen: () => void; onDownload: () => void; onReply?: () => void; opens: boolean }) {
     const kind = kindOf(file)
     const { preview, loading } = usePreview(file, kind)
     return (
@@ -111,6 +112,7 @@ function Card({ file, onOpen, onDownload, opens }: { file: StripFile; onOpen: ()
             failed={file.failed}
             action={opens ? 'open' : 'download'}
             onOpen={opens ? onOpen : onDownload}
+            onReply={onReply}
         />
     )
 }
@@ -121,6 +123,7 @@ function Card({ file, onOpen, onDownload, opens }: { file: StripFile; onOpen: ()
  */
 export function FileStrip({ files, onSurface }: { files: StripFile[]; onSurface?: boolean }) {
     const [open, setOpen] = useState<number | null>(null)
+    const replyAbout = useReplyAbout()
     // Cards already here when the row was first drawn are simply drawn; later ones come into focus.
     const first = useRef<Set<string> | null>(null)
     if (first.current === null) first.current = new Set(files.map((f) => f.key))
@@ -140,7 +143,7 @@ export function FileStrip({ files, onSurface }: { files: StripFile[]; onSurface?
             <AttachmentStrip label={files.length === 1 ? '1 file' : `${files.length} files`} onSurface={onSurface}>
                 {files.map((f) => {
                     const at = previews.findIndex((p) => p.key === f.key)
-                    const card = <Card file={f} opens={at >= 0} onOpen={() => setOpen(at)} onDownload={() => download(f)} />
+                    const card = <Card file={f} opens={at >= 0} onOpen={() => setOpen(at)} onDownload={() => download(f)} onReply={replyAbout({ name: f.name, path: f.path, gone: f.failed })} />
                     return (
                         <Focus key={f.key} instant={first.current!.has(f.key)} className="shrink-0">
                             {card}

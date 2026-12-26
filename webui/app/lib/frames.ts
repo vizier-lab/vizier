@@ -6,6 +6,7 @@
 // `thinking`/`tool_choice`: those only set the live label. That is what lets a page reopened
 // mid-turn, or a second tab, draw the same trail as the tab that sent the message.
 
+import { referenceMetadata, type Reference } from './references'
 import type {
     DetachedScriptSnapshot,
     SubagentSnapshot,
@@ -36,6 +37,8 @@ export interface QueuedMessage {
     text: string
     attachments?: VizierAttachment[]
     spoken?: boolean
+    /** What it is about. */
+    references?: Reference[]
     /** When it was sent, to pair it with the stored request that ends the wait. */
     sentAt?: string
     /** Send now was pressed: the agent is about to read it. */
@@ -98,7 +101,7 @@ export type Action =
     | { type: 'frame'; frame: Frame; now?: string }
     | { type: 'history'; entries: ChatMessage[]; position?: 'latest' | 'older' }
     | { type: 'busy'; thinking: boolean }
-    | { type: 'send'; id: string; text: string; attachments?: VizierAttachment[]; spoken?: boolean; now?: string }
+    | { type: 'send'; id: string; text: string; attachments?: VizierAttachment[]; spoken?: boolean; references?: Reference[]; now?: string }
     /**
      * A turn nobody in this tab started, drawn in the thread the moment it is heard (a live voice
      * utterance). It is a stand-in like `send`'s: the stored request replaces it through
@@ -153,9 +156,10 @@ const live = (state: TopicState, uid: string, timestamp: string, content: ChatMe
     serverUid: false,
 })
 
-function requestEntry(state: TopicState, id: string, text: string, now: string, attachments?: VizierAttachment[]): ChatMessage {
+function requestEntry(state: TopicState, id: string, text: string, now: string, attachments?: VizierAttachment[], references?: Reference[]): ChatMessage {
+    const metadata = referenceMetadata(references)
     return live(state, `req-${id}`, now, {
-        Request: { timestamp: now, user: '', content: { chat: text }, ...(attachments?.length ? { attachments } : {}) },
+        Request: { timestamp: now, user: '', content: { chat: text }, ...(attachments?.length ? { attachments } : {}), ...(metadata ? { metadata } : {}) },
     })
 }
 
@@ -460,7 +464,7 @@ export function reduce(state: TopicState, action: Action): TopicState {
                     unsent: null,
                     queued: [
                         ...state.queued,
-                        { id: action.id, text: action.text, attachments: action.attachments, spoken: action.spoken, sentAt: action.now },
+                        { id: action.id, text: action.text, attachments: action.attachments, spoken: action.spoken, references: action.references, sentAt: action.now },
                     ],
                 }
             }
@@ -470,7 +474,7 @@ export function reduce(state: TopicState, action: Action): TopicState {
                 error: null,
                 unsent: null,
                 stopped: false,
-                entries: mergeEntries(state.entries, [requestEntry(state, action.id, action.text, now, action.attachments)]),
+                entries: mergeEntries(state.entries, [requestEntry(state, action.id, action.text, now, action.attachments, action.references)]),
             }
         }
 

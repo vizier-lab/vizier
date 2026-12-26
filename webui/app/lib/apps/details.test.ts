@@ -14,7 +14,7 @@ describe('iconChoices', () => {
         expect([icons[0], value, icons.length]).toEqual(['globe', 'globe', 40])
     })
     it('reads no icon, or a name nothing draws, as none', () => {
-        for (const icon of [null, undefined, '', 'heart']) expect(iconChoices(icon).value).toBeNull()
+        for (const icon of [null, undefined, '', 'rocket']) expect(iconChoices(icon).value).toBeNull()
     })
 })
 
@@ -29,7 +29,7 @@ describe('renamePatch', () => {
         expect(renamePatch(app, 'Habits ', 'wallet')).toBeNull()
     })
     it('leaves an icon nothing draws alone until another is chosen', () => {
-        const odd = { name: 'Habits', icon: 'heart' }
+        const odd = { name: 'Habits', icon: 'rocket' }
         expect(renamePatch(odd, 'Habits', null)).toBeNull()
         expect(renamePatch(odd, 'Habits', 'book')).toEqual({ icon: 'book' })
     })

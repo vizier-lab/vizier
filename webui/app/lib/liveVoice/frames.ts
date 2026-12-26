@@ -53,6 +53,8 @@ export type ControlFrame =
     | { type: 'transcript'; utterance_id: string; text: string; submitted: boolean }
     | { type: 'error'; kind: EndReason; message: string }
     | { type: 'stall'; dropped: number }
+    /** Whether the agent has a voice, and whether the server reads replies aloud. */
+    | { type: 'replies'; available: boolean; spoken: boolean }
 
 /** One segment of the reply, written per connection and never broadcast. */
 export interface SpeechFrame {
@@ -100,6 +102,8 @@ export function decodeServerFrame(raw: unknown): ServerFrame | null {
             return { type: 'error', kind: frame.kind as EndReason, message: String(frame.message ?? '') }
         case 'stall':
             return { type: 'stall', dropped: Number(frame.dropped ?? 0) }
+        case 'replies':
+            return { type: 'replies', available: Boolean(frame.available), spoken: Boolean(frame.spoken) }
         case 'speech':
             return {
                 type: 'speech',
@@ -115,9 +119,14 @@ export function decodeServerFrame(raw: unknown): ServerFrame | null {
     }
 }
 
-/** The six actions a client may send, exactly as the server recognises them. */
-export function startFrame(language?: string): Record<string, unknown> {
-    return { live_voice_start: language ? { language } : {} }
+/** The actions a client may send, exactly as the server recognises them. */
+export function startFrame(language: string | undefined, spokenReplies: boolean): Record<string, unknown> {
+    return { live_voice_start: { ...(language ? { language } : {}), spoken_replies: spokenReplies } }
+}
+
+/** Read replies aloud from the next one on, or stop doing it now. */
+export function repliesFrame(spoken: boolean): Record<string, unknown> {
+    return { live_voice_replies: { spoken } }
 }
 
 export function audioFrame(utteranceId: string, seq: number, base64: string): Record<string, unknown> {

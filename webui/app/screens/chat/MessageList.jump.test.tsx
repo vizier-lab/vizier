@@ -55,6 +55,59 @@ const draw = (entries: ChatMessage[], props: Partial<Parameters<typeof MessageLi
 
 const marked = () => [...host.querySelectorAll('[data-found]')].map((n) => n.getAttribute('data-history-uid'))
 
+describe('the days of a conversation', () => {
+    const on = (uid: string, d: Date): ChatMessage => {
+        const m = said(uid, uid)
+        m.timestamp = d.toISOString()
+        m.content.Request!.timestamp = m.timestamp
+        return m
+    }
+    const noon = (daysAgo: number) => {
+        const d = new Date()
+        d.setHours(12, 0, 0, 0)
+        d.setDate(d.getDate() - daysAgo)
+        return d
+    }
+    const days = () => [...host.querySelectorAll('[role=separator]')].map((n) => n.textContent)
+
+    it('are named where one begins, once each', () => {
+        draw([on('a', noon(1)), on('b', noon(1)), on('c', noon(0))], {})
+        expect(days()).toEqual(['Yesterday', 'Today'])
+    })
+
+    it('go unnamed when there is only today', () => {
+        draw([on('a', noon(0)), on('b', noon(0))], {})
+        expect(days()).toEqual([])
+    })
+})
+
+describe('an empty chat', () => {
+    it('offers a few skills, and starts a message with one', () => {
+        const onStart = vi.fn()
+        const starters = [{ name: 'weekly-report', description: 'Write up the week' }]
+        draw([], { starters: { starters, onStart } })
+        const row = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Write up the week/weekly-report')!
+        act(() => row.click())
+        expect(onStart).toHaveBeenCalledWith(starters[0])
+        draw([said('a', 'first')], { starters: { starters, onStart } })
+        expect(host.textContent).not.toContain('weekly-report')
+    })
+})
+
+describe('a message just sent', () => {
+    it('stays the same element when the stored one takes its place', () => {
+        const sent = '2026-10-23T10:00:00.120Z'
+        const drawn = said('live-req-1', 'hello')
+        drawn.content.Request!.timestamp = sent
+        const stored = said('u1', 'hello')
+        stored.content.Request!.client_timestamp = sent
+        draw([drawn], {})
+        const before = host.querySelector('[data-bubble]')
+        draw([stored], {})
+        expect(host.querySelector('[data-history-uid="u1"] [data-bubble]')).toBe(before)
+    })
+})
+
 describe('opening at a message', () => {
     it('marks an entry that is already on the page, once', () => {
         const onJumped = vi.fn()
@@ -88,5 +141,31 @@ describe('opening at a message', () => {
         draw([said('b', 'second')], { jump: { uid: 'gone' }, onJumped })
         expect(marked()).toEqual([])
         expect(onJumped).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('a reply given during a call', () => {
+    const spokenTo: ChatMessage = {
+        ...said('q', ''),
+        content: { Request: { timestamp: '2026-10-23T10:00:00Z', user: 'me', spoken: true, content: { chat: 'How is it?' } } },
+    }
+    const answer = (uid: string): ChatMessage => ({
+        ...said(uid, ''),
+        content: { Response: { timestamp: '2026-10-23T10:00:05Z', content: { message: { content: 'All good.' } } } },
+    })
+    const waiting = () => host.querySelectorAll('button[aria-label="Play"][disabled]').length
+
+    it('waits for its recording only when it is read aloud', () => {
+        draw([spokenTo, answer('a')], { liveReplies: true })
+        expect(waiting()).toBe(1)
+        draw([spokenTo, answer('b')], { liveReplies: false })
+        expect(waiting()).toBe(0)
+        expect(host.textContent).toContain('All good.')
+    })
+
+    it('stays text when spoken replies are turned on after it', () => {
+        draw([spokenTo, answer('a')], { liveReplies: false })
+        draw([spokenTo, answer('a')], { liveReplies: true })
+        expect(waiting()).toBe(0)
     })
 })

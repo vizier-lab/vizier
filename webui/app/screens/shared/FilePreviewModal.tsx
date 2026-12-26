@@ -5,6 +5,7 @@ import { downloadFile } from '../../lib/download'
 import { loadPicture } from '../../lib/pictures'
 import { Markdown } from './Markdown'
 import { usePromoteAction } from './filePromotion'
+import { useReplyAbout } from './references'
 import { Audio } from './Players'
 
 /** How much of a text file the preview reads. */
@@ -82,6 +83,7 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
     const file = files[index]
     const type = kind(file)
     const promote = usePromoteAction(file)
+    const reply = useReplyAbout()({ name: file.name, path: file.url, gone: file.gone })
     const [loaded, setLoaded] = useState<Loaded | null>(null)
     const [blobUrl, setBlobUrl] = useState<string | null>(null)
     const [failed, setFailed] = useState(false)
@@ -179,6 +181,14 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
             onPrevious={index > 0 ? () => onIndex(index - 1) : undefined}
             onNext={index < files.length - 1 ? () => onIndex(index + 1) : undefined}
             action={gone ? undefined : promote}
+            onReply={
+                gone || !reply
+                    ? undefined
+                    : () => {
+                          onClose()
+                          reply()
+                      }
+            }
             onDownload={gone ? undefined : () => void download()}
             onOpenInTab={gone ? undefined : () => void transport.openFile(url(file), file.name)}
             onClose={onClose}

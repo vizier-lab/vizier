@@ -188,9 +188,8 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
 
     const question = status.question
     const asksSecret = Object.keys(state.asks).length > 0
-    // A sentence interrupts the agent, so nothing said while it waits for a click is sent: the
-    // question would go away unanswered.
-    const call = useLiveVoice({ agentId, topicId, before: async () => !question && !asksSecret && prepare() })
+    // A sentence said while the agent waits for a click joins its work: the question stays.
+    const call = useLiveVoice({ agentId, topicId, hasVoice: voice?.tts, before: () => prepare() })
     const onCall = !!call.state && call.state !== 'ended' && call.state !== 'failed'
 
     // ── A window the agent asked to see ────────────────────────────────────
@@ -430,6 +429,10 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                                 state={call.state}
                                 elapsedSeconds={call.elapsedSeconds}
                                 reason={call.reason}
+                                muted={call.muted}
+                                onMutedChange={call.setMuted}
+                                spokenReplies={call.spokenReplies}
+                                onSpokenRepliesChange={call.setSpokenReplies}
                                 onEnd={call.end}
                                 onRestart={() => void prepare().then((ok) => ok && call.start())}
                                 onDismiss={call.dismiss}

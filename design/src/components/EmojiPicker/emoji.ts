@@ -1,85 +1,57 @@
-// A small bundled set, sized to what Discord and Telegram accept as reactions. No network.
-export type EmojiEntry = { emoji: string; name: string; keywords?: string };
+import type { IconName } from "../../icons/map";
 
-export const EMOJI: EmojiEntry[] = [
-  { emoji: "👍", name: "thumbs up", keywords: "yes ok good like +1" },
-  { emoji: "👎", name: "thumbs down", keywords: "no bad dislike -1" },
-  { emoji: "❤️", name: "red heart", keywords: "love" },
-  { emoji: "🔥", name: "fire", keywords: "hot lit" },
-  { emoji: "🎉", name: "party popper", keywords: "celebrate tada" },
-  { emoji: "😂", name: "tears of joy", keywords: "laugh lol funny" },
-  { emoji: "🤔", name: "thinking", keywords: "hmm wonder" },
-  { emoji: "👀", name: "eyes", keywords: "look watching" },
-  { emoji: "🙏", name: "folded hands", keywords: "thanks please pray" },
-  { emoji: "👏", name: "clapping hands", keywords: "applause bravo" },
-  { emoji: "🤯", name: "mind blown", keywords: "wow shocked" },
-  { emoji: "😍", name: "heart eyes", keywords: "love adore" },
-  { emoji: "😢", name: "crying face", keywords: "sad tear" },
-  { emoji: "😡", name: "angry face", keywords: "mad rage" },
-  { emoji: "🥰", name: "smiling with hearts", keywords: "love" },
-  { emoji: "😎", name: "sunglasses", keywords: "cool" },
-  { emoji: "😁", name: "grinning", keywords: "happy smile" },
-  { emoji: "🤩", name: "star struck", keywords: "amazed" },
-  { emoji: "😱", name: "screaming", keywords: "fear shock" },
-  { emoji: "🤬", name: "cursing", keywords: "angry" },
-  { emoji: "😭", name: "loudly crying", keywords: "sob" },
-  { emoji: "🤮", name: "vomiting", keywords: "sick gross" },
-  { emoji: "💩", name: "poop", keywords: "" },
-  { emoji: "🥱", name: "yawning", keywords: "tired bored" },
-  { emoji: "🥴", name: "woozy", keywords: "dizzy" },
-  { emoji: "😐", name: "neutral", keywords: "meh" },
-  { emoji: "🙄", name: "rolling eyes", keywords: "whatever" },
-  { emoji: "😴", name: "sleeping", keywords: "zzz" },
-  { emoji: "🤝", name: "handshake", keywords: "deal agree" },
-  { emoji: "✌️", name: "victory", keywords: "peace" },
-  { emoji: "👌", name: "ok hand", keywords: "perfect" },
-  { emoji: "🤞", name: "crossed fingers", keywords: "luck hope" },
-  { emoji: "💪", name: "flexed biceps", keywords: "strong" },
-  { emoji: "🫡", name: "salute", keywords: "respect" },
-  { emoji: "🙌", name: "raising hands", keywords: "hooray" },
-  { emoji: "🤗", name: "hugging", keywords: "hug" },
-  { emoji: "💯", name: "hundred", keywords: "100 perfect" },
-  { emoji: "⚡", name: "high voltage", keywords: "fast lightning" },
-  { emoji: "✅", name: "check mark", keywords: "done yes" },
-  { emoji: "❌", name: "cross mark", keywords: "no wrong" },
-  { emoji: "⚠️", name: "warning", keywords: "caution" },
-  { emoji: "❓", name: "question", keywords: "what" },
-  { emoji: "❗", name: "exclamation", keywords: "important" },
-  { emoji: "💡", name: "light bulb", keywords: "idea" },
-  { emoji: "🚀", name: "rocket", keywords: "launch ship" },
-  { emoji: "🏆", name: "trophy", keywords: "win" },
-  { emoji: "⭐", name: "star", keywords: "favorite" },
-  { emoji: "🌟", name: "glowing star", keywords: "shine" },
-  { emoji: "💔", name: "broken heart", keywords: "sad" },
-  { emoji: "🐛", name: "bug", keywords: "defect" },
-  { emoji: "🧠", name: "brain", keywords: "smart think" },
-  { emoji: "📌", name: "pushpin", keywords: "pin" },
-  { emoji: "📎", name: "paperclip", keywords: "attach" },
-  { emoji: "🔍", name: "magnifier", keywords: "search" },
-  { emoji: "🕐", name: "clock", keywords: "time wait" },
-  { emoji: "☕", name: "coffee", keywords: "break" },
-  { emoji: "🍕", name: "pizza", keywords: "food" },
-  { emoji: "🌙", name: "crescent moon", keywords: "night dream" },
-  { emoji: "👑", name: "crown", keywords: "king vizier" },
-  { emoji: "🐢", name: "turtle", keywords: "slow" },
-  { emoji: "🦄", name: "unicorn", keywords: "magic" },
-  { emoji: "🤖", name: "robot", keywords: "bot agent" },
-  { emoji: "👻", name: "ghost", keywords: "boo" },
-  { emoji: "🙈", name: "see no evil", keywords: "monkey" },
-  { emoji: "😈", name: "devil", keywords: "mischief" },
-  { emoji: "🤡", name: "clown", keywords: "" },
-  { emoji: "😇", name: "angel", keywords: "innocent" },
-  { emoji: "🥳", name: "partying face", keywords: "celebrate" },
-  { emoji: "🤓", name: "nerd", keywords: "geek" },
-  { emoji: "🧐", name: "monocle", keywords: "inspect" },
-  { emoji: "😬", name: "grimace", keywords: "awkward" },
-  { emoji: "🫠", name: "melting", keywords: "dissolve" },
-];
+export type EmojiEntry = { emoji: string; name: string; keywords: string };
+export type EmojiCategory = { name: string; icon: IconName; emoji: EmojiEntry[] };
 
 export const DEFAULT_RECENT = ["👍", "❤️", "🎉", "😂", "🤔", "👀"];
 
-export function searchEmoji(query: string): EmojiEntry[] {
+/** Each category and the Unicode groups it holds. Regional indicators have no group, so they are left out. */
+const CATEGORIES: { name: string; icon: IconName; groups: number[] }[] = [
+  { name: "Smileys & people", icon: "smile", groups: [0, 1] },
+  { name: "Animals & nature", icon: "paw", groups: [3] },
+  { name: "Food & drink", icon: "utensils", groups: [4] },
+  { name: "Activities", icon: "trophy", groups: [6] },
+  { name: "Travel & places", icon: "plane", groups: [5] },
+  { name: "Objects", icon: "lightbulb", groups: [7] },
+  { name: "Symbols", icon: "heart", groups: [8] },
+  { name: "Flags", icon: "flag", groups: [9] },
+];
+
+/**
+ * The data marks some emoji that already show as pictures with a variation
+ * selector. Without dropping it, a pick would not count with the same reaction
+ * sent without one.
+ */
+const plain = (emoji: string) => emoji.replace(/^(\p{Emoji_Presentation})\uFE0F$/u, "$1");
+
+let loading: Promise<EmojiCategory[]> | undefined;
+
+/** The whole set, fetched as its own chunk the first time a picker opens. */
+export function loadEmoji(): Promise<EmojiCategory[]> {
+  loading ??= import("emojibase-data/en/compact.json").then(
+    ({ default: data }) =>
+      CATEGORIES.map(({ name, icon, groups }) => ({
+        name,
+        icon,
+        emoji: data
+          .filter((e) => e.group !== undefined && groups.includes(e.group))
+          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+          .map((e) => ({ emoji: plain(e.unicode), name: e.label, keywords: (e.tags ?? []).join(" ") })),
+      })),
+    (err) => {
+      loading = undefined;
+      throw err;
+    },
+  );
+  return loading;
+}
+
+/** Every word of the query has to appear in the name or the keywords. */
+export function searchEmoji(all: EmojiEntry[], query: string): EmojiEntry[] {
   const q = query.trim().toLowerCase();
-  if (!q) return EMOJI;
-  return EMOJI.filter((e) => e.name.includes(q) || (e.keywords ?? "").includes(q) || e.emoji === q);
+  const words = q.split(/\s+/);
+  return all.filter((e) => {
+    const text = `${e.name} ${e.keywords}`.toLowerCase();
+    return e.emoji === q || words.every((w) => text.includes(w));
+  });
 }

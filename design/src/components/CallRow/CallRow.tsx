@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from "react";
 import { Icon } from "../../icons/Icon";
+import type { IconName } from "../../icons/map";
 import { DotLoader } from "../DotLoader/DotLoader";
 import { Waveform } from "../AudioPlayer/Waveform";
 import { cx } from "../../lib/cx";
@@ -25,6 +26,14 @@ export type CallRowProps = {
   levels?: number[];
   /** Why the call ended or failed, in a few words: "microphone blocked". */
   reason?: string;
+  /** The person can't be heard. */
+  muted?: boolean;
+  /** Mutes and unmutes. Without it there is no mic button. */
+  onMutedChange?: (muted: boolean) => void;
+  /** Replies are read aloud; otherwise they arrive as text only. */
+  spokenReplies?: boolean;
+  /** Turns spoken replies on and off. Without it, as for an agent with no voice, there is no speaker button. */
+  onSpokenRepliesChange?: (on: boolean) => void;
   /** Ends the call. Offered while it runs. */
   onEnd?: () => void;
   /** Starts a new call after an ending. */
@@ -43,9 +52,12 @@ const WORD: Record<CallState, string> = {
   failed: "Call failed",
 };
 
-/** The word a call's state is read as, here and wherever a host names it. */
-export function callWord(state: CallState): string {
-  return WORD[state];
+/**
+ * The word a call's state is read as, here and wherever a host names it. Muted takes the place of
+ * "Listening" only: while the agent speaks, that is still what is happening.
+ */
+export function callWord(state: CallState, muted = false): string {
+  return muted && state === "listening" ? "Muted" : WORD[state];
 }
 
 function clock(total: number): string {
@@ -55,11 +67,31 @@ function clock(total: number): string {
 
 const textButton = "shrink-0 rounded-xs type-ui-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
+/** One of the call's switches. Pressed is off: filled and struck through, so it never rests on color. */
+function Switch({ label, title, icon, off, onClick }: { label: string; title: string; icon: IconName; off: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={off}
+      title={title}
+      onClick={onClick}
+      // A thumb's size by pointer, not by width: the companion island is narrow and used with a mouse.
+      className={cx(
+        "flex size-26 shrink-0 items-center justify-center rounded-sm transition-colors pointer-coarse:size-44 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
+        off ? "bg-pressed text-fg" : "text-muted hover:bg-raised hover:text-fg",
+      )}
+    >
+      <Icon name={icon} size={15} />
+    </button>
+  );
+}
+
 /**
  * A live voice call, as a row in the composer above the text: drawn like the voice
  * recorder's row, so a call and a recording read as one family and the composer keeps
  * only the strip. While the call runs: a dot, the state word, the time, the sound as a waveform
- * filling the row, and End. After it ends: the reason, Start again and a close. What the agent does
+ * filling the row, the switches for the microphone and the spoken replies, and End. After it ends: the reason, Start again and a close. What the agent does
  * meanwhile shows in its activity trail, never here.
  */
 export function CallRow({
@@ -67,6 +99,10 @@ export function CallRow({
   elapsedSeconds = 0,
   levels = [],
   reason,
+  muted = false,
+  onMutedChange,
+  spokenReplies = true,
+  onSpokenRepliesChange,
   onEnd,
   onRestart,
   onDismiss,
@@ -110,20 +146,44 @@ export function CallRow({
     );
   }
 
-  const dot = state === "reconnecting" ? "bg-retrying animate-shimmer" : waiting ? "bg-live animate-shimmer" : "bg-live";
+  const silent = muted && state === "listening";
+  const dot = silent ? "bg-unlit" : state === "reconnecting" ? "bg-retrying animate-shimmer" : waiting ? "bg-live animate-shimmer" : "bg-live";
   return (
     <div className={cx("flex min-h-24 items-center gap-10", className)} {...rest}>
       <span aria-hidden className={cx("size-8 shrink-0 rounded-pill motion-reduce:animate-none", dot)} />
       <span role="status" data-state={state} className="shrink-0 type-ui-medium text-fg whitespace-nowrap">
-        {WORD[state]}
+        {callWord(state, muted)}
       </span>
       <span className="shrink-0 type-mono-sm-medium tabular-nums text-muted" aria-label={`${clock(elapsedSeconds)} elapsed`}>
         {clock(elapsedSeconds)}
       </span>
       {sounding ? (
-        <Waveform levels={levels} live />
+        // Nothing is heard, so nothing is lit.
+        <Waveform levels={silent ? [] : levels} progress={silent ? 0 : 1} live />
       ) : (
         <span className="flex min-w-0 flex-1 items-center">{waiting && <DotLoader className="text-faint" />}</span>
+      )}
+      {(onMutedChange || onSpokenRepliesChange) && (
+        <span className="flex shrink-0 items-center gap-2">
+          {onMutedChange && (
+            <Switch
+              label="Mute microphone"
+              title={muted ? "Unmute microphone" : "Mute microphone"}
+              icon={muted ? "mic-off" : "mic"}
+              off={muted}
+              onClick={() => onMutedChange(!muted)}
+            />
+          )}
+          {onSpokenRepliesChange && (
+            <Switch
+              label="Turn off spoken replies"
+              title={spokenReplies ? "Turn off spoken replies" : "Turn on spoken replies"}
+              icon={spokenReplies ? "volume-2" : "volume-x"}
+              off={!spokenReplies}
+              onClick={() => onSpokenRepliesChange(!spokenReplies)}
+            />
+          )}
+        </span>
       )}
       {onEnd && (
         <button type="button" aria-label="End live voice" onClick={onEnd} className={cx(textButton, "text-failed")}>

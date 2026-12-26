@@ -11561,7 +11561,7 @@
               },
               "live_voice": {
                 "type": "boolean",
-                "description": "Whether this agent can hold a live voice conversation: the switch is on **and**\nit has a usable recogniser and voice. Additive: an older client ignores it."
+                "description": "Whether this agent can hold a live voice conversation: it has speech recognition. With no\nvoice (`tts`) it answers in text."
               },
               "live_voice_end_of_utterance_ms": {
                 "type": "integer",
@@ -11574,7 +11574,7 @@
                   "string",
                   "null"
                 ],
-                "description": "Which half of a session is missing, named only while the switch is on.\n\n`null` when the switch is off, and when nothing is missing. The pill is drawn for every\nagent whose switch is off — the default — and naming a machine there would send a person to\nthe second step while the first (turning the switch on) is still undone.\n\nBecause it is `null` for both, a client **must not** read readiness from it: `null` does not\nmean \"ready\", only \"nothing to name\". Readiness is [`Self::live_voice`], which is false while\nthe switch is off; deciding `missing == null` is enough would offer a start button to every\nagent that never turned the feature on."
+                "description": "What a live voice conversation still needs: `recognizer`, or `null` when nothing is missing."
               },
               "max_tokens": {
                 "type": [
@@ -20301,7 +20301,7 @@
           },
           "live_voice": {
             "type": "boolean",
-            "description": "Whether this agent can hold a live voice conversation: the switch is on **and**\nit has a usable recogniser and voice. Additive: an older client ignores it."
+            "description": "Whether this agent can hold a live voice conversation: it has speech recognition. With no\nvoice (`tts`) it answers in text."
           },
           "live_voice_end_of_utterance_ms": {
             "type": "integer",
@@ -20314,7 +20314,7 @@
               "string",
               "null"
             ],
-            "description": "Which half of a session is missing, named only while the switch is on.\n\n`null` when the switch is off, and when nothing is missing. The pill is drawn for every\nagent whose switch is off — the default — and naming a machine there would send a person to\nthe second step while the first (turning the switch on) is still undone.\n\nBecause it is `null` for both, a client **must not** read readiness from it: `null` does not\nmean \"ready\", only \"nothing to name\". Readiness is [`Self::live_voice`], which is false while\nthe switch is off; deciding `missing == null` is enough would offer a start button to every\nagent that never turned the feature on."
+            "description": "What a live voice conversation still needs: `recognizer`, or `null` when nothing is missing."
           },
           "max_tokens": {
             "type": [
@@ -27195,6 +27195,29 @@
                 "type": "string",
                 "enum": [
                   "stall"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "How the call answers: whether the agent has a voice at all, and whether the person wants\nreplies read aloud.",
+            "required": [
+              "available",
+              "spoken",
+              "type"
+            ],
+            "properties": {
+              "available": {
+                "type": "boolean"
+              },
+              "spoken": {
+                "type": "boolean"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "replies"
                 ]
               }
             }
@@ -34705,7 +34728,7 @@
           },
           "spoken": {
             "type": "boolean",
-            "description": "The request came from speech in a live voice session.\n\n`#[serde(default)]` so a stored request from before this feature loads as `false`, and a\ntyped turn is unchanged: the only thing it changes is the note the turn is given about how\nits answer will be heard. It is never set by the client — the session sets it."
+            "description": "The request came from speech in a live voice session that reads its reply aloud.\n\n`#[serde(default)]` so a stored request from before this feature loads as `false`, and a\ntyped turn is unchanged: the only thing it changes is the note the turn is given about how\nits answer will be heard. It is never set by the client — the session sets it."
           },
           "subagent_depth": {
             "type": "integer",

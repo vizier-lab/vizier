@@ -6,6 +6,7 @@ const meta = {
   component: SetupItem,
   tags: ["approved"],
   parameters: {
+    vizier: { id: "X136", replaces: null },
     docs: {
       description: {
         component: "An agent's live setup, in the same card shape as a notification. No read state, never counted as unread.",

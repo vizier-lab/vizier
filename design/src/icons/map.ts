@@ -27,6 +27,7 @@ import {
   Code,
   Contrast,
   Copy,
+  CornerUpLeft,
   Ellipsis,
   ExternalLink,
   Eye,
@@ -61,6 +62,7 @@ import {
   MessageSquarePlus,
   GitPullRequest,
   Mic,
+  MicOff,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -149,6 +151,10 @@ import {
   Hand,
   Flag,
   Keyboard,
+  Smile,
+  PawPrint,
+  Trophy,
+  Heart,
   type LucideIcon,
 } from "lucide-react";
 
@@ -195,6 +201,7 @@ export const icons = {
   "mcp": Plug,
   "memory": Book,
   "mic": Mic,
+  "mic-off": MicOff,
   "at-sign": AtSign,
   "more": Ellipsis,
   "pencil": Pencil,
@@ -319,11 +326,17 @@ export const icons = {
   "flag": Flag,
   // The browser card's sound, and giving the browser back
   "volume-x": VolumeX,
+  "reply": CornerUpLeft,
   "undo": Undo2,
   // Companion mode: the chat header's button
   "companion": MousePointer2,
   // Remote mode: the chat uses this computer from another device
   "remote": MonitorSmartphone,
+  // The emoji picker's category tabs
+  "smile": Smile,
+  "paw": PawPrint,
+  "trophy": Trophy,
+  "heart": Heart,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
@@ -366,6 +379,7 @@ export const lucideNames: Record<IconName, string> = {
   "mcp": "plug",
   "memory": "book",
   "mic": "mic",
+  "mic-off": "mic-off",
   "at-sign": "at-sign",
   "more": "ellipsis",
   "pencil": "pencil",
@@ -480,9 +494,14 @@ export const lucideNames: Record<IconName, string> = {
   "keyboard": "keyboard",
   "flag": "flag",
   "volume-x": "volume-x",
+  "reply": "corner-up-left",
   "undo": "undo-2",
   "companion": "mouse-pointer-2",
   "remote": "monitor-smartphone",
+  "smile": "smile",
+  "paw": "paw-print",
+  "trophy": "trophy",
+  "heart": "heart",
 };
 
 export const iconNames = Object.keys(icons) as IconName[];

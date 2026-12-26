@@ -26,6 +26,7 @@ function harness(options: { captureFails?: string } = {}) {
                     released.count += 1
                 },
                 open: true,
+                setMuted: () => {},
             }
         },
         onView: (view) => views.push(view),
@@ -234,6 +235,7 @@ function driven(options: { sendReturns?: (frame: object) => boolean } = {}) {
     } | null = null
     /** How many times the session released the microphone; more than one is a leak. */
     let microphones = 0
+    const muted: boolean[] = []
     const client = new LiveVoiceClient({
         send: (frame) => {
             sent.push(frame)
@@ -247,6 +249,7 @@ function driven(options: { sendReturns?: (frame: object) => boolean } = {}) {
                     microphones += 1
                 },
                 open: true,
+                setMuted: (on) => muted.push(on),
             }
         },
         onView: (view) => views.push(view),
@@ -259,6 +262,9 @@ function driven(options: { sendReturns?: (frame: object) => boolean } = {}) {
         sent,
         player,
         views,
+        /** What the device was told, in order. */
+        muted,
+        chunk: () => capture?.onChunk(new Int16Array(1600)),
         microphones: () => microphones,
         /** The device is taken away mid-session, which is a local failure. */
         lost: (reason: string) => capture?.onLost(reason),
@@ -426,6 +432,9 @@ function h0(): LiveVoiceView {
         transcript: '',
         notice: null,
         micOpen: false,
+        muted: false,
+        spokenReplies: true,
+        canSpeak: null,
     }
 }
 
@@ -494,7 +503,7 @@ function ordered(options: { sendReturns?: (frame: object) => boolean } = {}) {
         player,
         openCapture: async (callbacks) => {
             capture = callbacks
-            return { stop: () => {}, open: true }
+            return { stop: () => {}, open: true, setMuted: () => {} }
         },
         onView: (view) => views.push(view),
         now: () => 1000,
@@ -696,6 +705,25 @@ describe('T045 — a silenced reply cannot come back to life', () => {
         // reconnect that stayed silent would look like a dead session.
         h.client.onFrame(audible)
         expect(h.player.playing, 'a reconnected session still speaks').toBe(true)
+    })
+})
+
+describe('a sentence said while the agent works', () => {
+    it('leaves it working, and the reply that follows is heard', async () => {
+        const h = ordered()
+        await h.client.start()
+        h.client.onFrame({ live_voice: { type: 'state', state: 'waiting', generation: 1 } })
+        h.voice(600)
+        h.chunk()
+        h.silence(900)
+        expect(h.log).toContain('live_voice_utterance_end')
+        expect(h.log, 'nothing is cancelled').not.toContain('live_voice_interrupt')
+        expect(h.client.currentState, 'the task is still running').toBe('waiting')
+
+        h.client.onFrame({ live_voice: { type: 'state', state: 'waiting', generation: 2 } })
+        h.client.onFrame({ live_voice: { ...audible.live_voice, generation: 2 } })
+        expect(h.player.playing).toBe(true)
+        expect(h.client.currentState).toBe('speaking')
     })
 })
 
@@ -1275,7 +1303,7 @@ describe('C5/A — an idle ending, a second visit, a hidden window', () => {
 
     it('T063: a new session reaches connecting before the device is open', async () => {
         // The permission prompt, held open: the promise resolves only when the test says so.
-        const pending: ((value: { stop(): void; open: boolean }) => void)[] = []
+        const pending: ((value: { stop(): void; open: boolean; setMuted(muted: boolean): void }) => void)[] = []
         const view: LiveVoiceView[] = []
         const client = new LiveVoiceClient({
             send: () => true,
@@ -1291,7 +1319,7 @@ describe('C5/A — an idle ending, a second visit, a hidden window', () => {
         // The permission prompt is still up: the person sees `connecting`, and nothing else.
         expect(client.currentState).toBe('connecting')
         expect(view[view.length - 1].notice).toBeNull()
-        pending[0]?.({ stop: () => {}, open: true })
+        pending[0]?.({ stop: () => {}, open: true, setMuted: () => {} })
     })
 
     it('T065: the microphone is taken away mid-session, and the reason is readable', async () => {
@@ -1363,7 +1391,7 @@ describe('C5/B — after a failure, the next attempt works', () => {
             openCapture: async () => {
                 attempts += 1
                 if (attempts === 1) throw new Error('no microphone found')
-                return { stop: () => {}, open: true }
+                return { stop: () => {}, open: true, setMuted: () => {} }
             },
             onView: (view) => views.push(view),
             now: () => 1000,
@@ -1417,7 +1445,7 @@ describe('N1 — a device that never opens does not hang the session', () => {
     function pendingCapture(deadlineMs: number) {
         const sent: object[] = []
         const views: LiveVoiceView[] = []
-        let settle: ((value: { stop(): void; open: boolean }) => void) | null = null
+        let settle: ((value: { stop(): void; open: boolean; setMuted(muted: boolean): void }) => void) | null = null
         let stopped = 0
         const client = new LiveVoiceClient({
             send: (frame) => {
@@ -1439,7 +1467,7 @@ describe('N1 — a device that never opens does not hang the session', () => {
             views,
             last: () => views[views.length - 1],
             stopped: () => stopped,
-            open: () => settle?.({ stop: () => (stopped += 1), open: true }),
+            open: () => settle?.({ stop: () => (stopped += 1), open: true, setMuted: () => {} }),
             keys: () => sent.map((frame) => Object.keys(frame)[0]),
         }
     }
@@ -1503,7 +1531,7 @@ describe('N1 regression — a listing echo that overtakes the device must not ki
     function slowDevice() {
         const sent: object[] = []
         const views: LiveVoiceView[] = []
-        let settle: ((value: { stop(): void; open: boolean }) => void) | null = null
+        let settle: ((value: { stop(): void; open: boolean; setMuted(muted: boolean): void }) => void) | null = null
         let stopped = 0
         let clock = 1000
         const client = new LiveVoiceClient({
@@ -1524,7 +1552,7 @@ describe('N1 regression — a listing echo that overtakes the device must not ki
             client,
             stopped: () => stopped,
             last: () => views[views.length - 1],
-            open: () => settle?.({ stop: () => (stopped += 1), open: true }),
+            open: () => settle?.({ stop: () => (stopped += 1), open: true, setMuted: () => {} }),
             advance: (ms: number) => {
                 clock += ms
             },
@@ -1580,7 +1608,7 @@ describe('D2 — a prompt nobody answers still ends, even after the listening ec
     function pendingDevice(deadlineMs: number) {
         const sent: object[] = []
         const views: LiveVoiceView[] = []
-        let settle: ((value: { stop(): void; open: boolean }) => void) | null = null
+        let settle: ((value: { stop(): void; open: boolean; setMuted(muted: boolean): void }) => void) | null = null
         const client = new LiveVoiceClient({
             send: (frame) => {
                 sent.push(frame)
@@ -1598,7 +1626,7 @@ describe('D2 — a prompt nobody answers still ends, even after the listening ec
         return {
             client,
             last: () => views[views.length - 1],
-            open: () => settle?.({ stop: () => {}, open: true }),
+            open: () => settle?.({ stop: () => {}, open: true, setMuted: () => {} }),
             stops: () => sent.filter((frame) => 'live_voice_stop' in frame).length,
         }
     }
@@ -1763,5 +1791,157 @@ describe('V9 — the meter returns between turns', () => {
             live_voice: { type: 'transcript', utterance_id: 'u-2', text: 'second', submitted: true },
         })
         expect(h.last().transcript).toBe('second')
+    })
+})
+
+describe('muting the microphone', () => {
+    const keys = (h: ReturnType<typeof driven>) => h.sent.map((frame) => Object.keys(frame)[0])
+
+    it('in the middle of a sentence, sends the sentence as far as it got', async () => {
+        const h = driven()
+        await h.client.start()
+        h.speak(400)
+        h.client.setMuted(true)
+        expect(keys(h).at(-1)).toBe('live_voice_utterance_end')
+        expect(h.last().muted).toBe(true)
+        expect(h.last().level).toBe(0)
+        expect(h.muted).toEqual([true])
+    })
+
+    it('between sentences, tells the server nothing, and nothing leaves the device', async () => {
+        const h = driven()
+        await h.client.start()
+        const before = h.sent.length
+        h.client.setMuted(true)
+        h.speak(1000)
+        h.chunk()
+        h.stopSpeaking()
+        expect(h.sent.length).toBe(before)
+        expect(h.last().level).toBe(0)
+        h.client.setMuted(false)
+        h.speak(400)
+        expect(keys(h).slice(before)).toContain('live_voice_speech_start')
+    })
+
+    it('leaves the reply playing to its end', async () => {
+        const h = driven()
+        await h.client.start()
+        h.client.onFrame(audible)
+        const stopped = h.player.stopped
+        h.client.setMuted(true)
+        expect(h.player.stopped).toBe(stopped)
+        expect(h.last().state).toBe('speaking')
+    })
+
+    it('does not teach the gate that the room is silent', async () => {
+        const h = driven()
+        await h.client.start()
+        // A room with a fan in it.
+        h.speak(4000, 0.004)
+        const before = h.sent.length
+        h.client.setMuted(true)
+        for (let i = 0; i < 300; i++) h.stopSpeaking()
+        h.client.setMuted(false)
+        h.speak(2000, 0.004)
+        expect(h.sent.length, 'the fan is still not a sentence').toBe(before)
+    })
+
+    it('before the device is open, applies once it is', async () => {
+        const muted: boolean[] = []
+        let open: (value: { stop(): void; open: boolean; setMuted(on: boolean): void }) => void = () => {}
+        const client = new LiveVoiceClient({
+            send: () => true,
+            player: new SilentPlayer(),
+            openCapture: () => new Promise((resolve) => (open = resolve)),
+            onView: () => {},
+        })
+        const started = client.start()
+        client.setMuted(true)
+        open({ stop: () => {}, open: true, setMuted: (on) => muted.push(on) })
+        await started
+        expect(muted).toEqual([true])
+        client.stop()
+    })
+
+    it('ends with the call: the next one is heard', async () => {
+        const h = driven()
+        await h.client.start()
+        h.client.setMuted(true)
+        h.client.stop()
+        await h.client.start()
+        expect(h.last().muted).toBe(false)
+    })
+
+    it('does not hide that the microphone was taken away', async () => {
+        const h = driven()
+        await h.client.start()
+        h.client.setMuted(true)
+        h.lost('microphone was taken away')
+        expect(h.last().state).toBe('failed')
+    })
+})
+
+describe('spoken replies', () => {
+    const choices = (h: ReturnType<typeof harness>) =>
+        h.sent.flatMap((frame) => ('live_voice_replies' in frame ? [frame.live_voice_replies] : []))
+    const starts = (h: ReturnType<typeof harness>) =>
+        h.sent.flatMap((frame) => ('live_voice_start' in frame ? [frame.live_voice_start] : []))
+
+    it('off: the sound stops before the server is told, and the call listens', async () => {
+        const h = ordered()
+        await h.client.start()
+        h.client.onFrame(audible)
+        h.log.length = 0
+        h.client.setSpokenReplies(false)
+        expect(h.log).toEqual(['stop', 'live_voice_replies'])
+        expect(h.client.currentState).toBe('listening')
+    })
+
+    it('off: a segment already on its way is not heard', async () => {
+        const h = harness()
+        await h.client.start()
+        h.client.setSpokenReplies(false)
+        h.client.onFrame({ live_voice: { ...audible.live_voice, generation: 5 } })
+        expect(h.player.playing).toBe(false)
+        expect(h.client.currentState).toBe('listening')
+    })
+
+    it('off while the agent works: it goes on working', async () => {
+        const h = harness()
+        await h.client.start()
+        h.client.onFrame({ live_voice: { type: 'state', state: 'waiting', generation: 1 } })
+        h.client.setSpokenReplies(false)
+        expect(h.client.currentState).toBe('waiting')
+        expect(h.keys()).not.toContain('live_voice_interrupt')
+        h.client.setSpokenReplies(true)
+        expect(choices(h)).toEqual([{ spoken: false }, { spoken: true }])
+    })
+
+    it('chosen before the call goes with its start, and sends nothing of its own', async () => {
+        const h = harness()
+        h.client.setSpokenReplies(false)
+        expect(h.sent).toEqual([])
+        await h.client.start()
+        expect(starts(h)).toEqual([{ spoken_replies: false }])
+    })
+
+    it('chosen while the connection is away goes with the start that brings it back', async () => {
+        const h = harness()
+        await h.client.start()
+        h.client.onSocketState('reconnecting')
+        h.client.setSpokenReplies(false)
+        expect(choices(h)).toEqual([])
+        h.client.onSocketState('open')
+        expect(starts(h).at(-1)).toEqual({ spoken_replies: false })
+    })
+
+    it('knows whether the agent has a voice from the server alone, and keeps the choice', async () => {
+        const h = harness()
+        await h.client.start()
+        expect(h.lastView().canSpeak).toBe(null)
+        h.client.onFrame({ live_voice: { type: 'replies', available: false, spoken: true } })
+        expect(h.lastView()).toMatchObject({ canSpeak: false, spokenReplies: true })
+        h.client.onFrame({ live_voice: { type: 'replies', available: true, spoken: false } })
+        expect(h.lastView()).toMatchObject({ canSpeak: true, spokenReplies: true })
     })
 })

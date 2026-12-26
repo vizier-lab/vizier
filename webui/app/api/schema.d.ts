@@ -2646,8 +2646,8 @@ export interface components {
                 image_gen_settings?: components["schemas"]["ImageGenToolSettings"] | null;
                 indexer?: components["schemas"]["IndexerConfig"] | null;
                 /**
-                 * @description Whether this agent can hold a live voice conversation: the switch is on **and**
-                 *     it has a usable recogniser and voice. Additive: an older client ignores it.
+                 * @description Whether this agent can hold a live voice conversation: it has speech recognition. With no
+                 *     voice (`tts`) it answers in text.
                  */
                 live_voice: boolean;
                 /**
@@ -2658,18 +2658,7 @@ export interface components {
                  *     hardcoded in the browser, so the setting was never read by anything.
                  */
                 live_voice_end_of_utterance_ms: number;
-                /**
-                 * @description Which half of a session is missing, named only while the switch is on.
-                 *
-                 *     `null` when the switch is off, and when nothing is missing. The pill is drawn for every
-                 *     agent whose switch is off — the default — and naming a machine there would send a person to
-                 *     the second step while the first (turning the switch on) is still undone.
-                 *
-                 *     Because it is `null` for both, a client **must not** read readiness from it: `null` does not
-                 *     mean "ready", only "nothing to name". Readiness is [`Self::live_voice`], which is false while
-                 *     the switch is off; deciding `missing == null` is enough would offer a start button to every
-                 *     agent that never turned the feature on.
-                 */
+                /** @description What a live voice conversation still needs: `recognizer`, or `null` when nothing is missing. */
                 live_voice_missing?: string | null;
                 /** Format: int64 */
                 max_tokens?: number | null;
@@ -5045,8 +5034,8 @@ export interface components {
             image_gen_settings?: components["schemas"]["ImageGenToolSettings"] | null;
             indexer?: components["schemas"]["IndexerConfig"] | null;
             /**
-             * @description Whether this agent can hold a live voice conversation: the switch is on **and**
-             *     it has a usable recogniser and voice. Additive: an older client ignores it.
+             * @description Whether this agent can hold a live voice conversation: it has speech recognition. With no
+             *     voice (`tts`) it answers in text.
              */
             live_voice: boolean;
             /**
@@ -5057,18 +5046,7 @@ export interface components {
              *     hardcoded in the browser, so the setting was never read by anything.
              */
             live_voice_end_of_utterance_ms: number;
-            /**
-             * @description Which half of a session is missing, named only while the switch is on.
-             *
-             *     `null` when the switch is off, and when nothing is missing. The pill is drawn for every
-             *     agent whose switch is off — the default — and naming a machine there would send a person to
-             *     the second step while the first (turning the switch on) is still undone.
-             *
-             *     Because it is `null` for both, a client **must not** read readiness from it: `null` does not
-             *     mean "ready", only "nothing to name". Readiness is [`Self::live_voice`], which is false while
-             *     the switch is off; deciding `missing == null` is enough would offer a start button to every
-             *     agent that never turned the feature on.
-             */
+            /** @description What a live voice conversation still needs: `recognizer`, or `null` when nothing is missing. */
             live_voice_missing?: string | null;
             /** Format: int64 */
             max_tokens?: number | null;
@@ -7132,6 +7110,11 @@ export interface components {
             dropped: number;
             /** @enum {string} */
             type: "stall";
+        } | {
+            available: boolean;
+            spoken: boolean;
+            /** @enum {string} */
+            type: "replies";
         };
         /** @description The body of a `live_voice` frame; `type` tells them apart. */
         LiveVoiceFrame: components["schemas"]["LiveVoiceSpeech"] | components["schemas"]["LiveVoiceControl"];
@@ -9468,7 +9451,7 @@ export interface components {
              */
             scheduled_task?: string | null;
             /**
-             * @description The request came from speech in a live voice session.
+             * @description The request came from speech in a live voice session that reads its reply aloud.
              *
              *     `#[serde(default)]` so a stored request from before this feature loads as `false`, and a
              *     typed turn is unchanged: the only thing it changes is the note the turn is given about how

@@ -1,1 +1,1 @@
-export { ChatGreeting, type ChatGreetingProps } from "./ChatGreeting";
+export { ChatGreeting, type ChatGreetingProps, type ChatStarter } from "./ChatGreeting";

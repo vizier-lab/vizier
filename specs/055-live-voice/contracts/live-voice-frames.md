@@ -2,6 +2,8 @@
 
 **Feature**: `specs/055-live-voice` | **Date**: 2026-11-08 | **Surface**: the existing topic WebSocket
 
+> **Changed by [097](../../097-live-voice-controls/contracts/live-voice-frames.md)**: `live_voice_replies` and the `replies` control are new, a finished sentence no longer cancels the running turn, and silence no longer ends a call.
+
 All frames travel on the socket the conversation already uses
 (`/api/v1/agents/{agent_id}/channel`, `crates/vizier-http/src/api/v1/agents/channel.rs`), as JSON
 text. No new endpoint, no new authentication, no binary frames (they are dropped today,

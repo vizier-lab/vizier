@@ -35,7 +35,6 @@ export function Reactions({ reactions, onToggle, disabled }: Props) {
             ))}
             {!disabled && (
                 <EmojiPicker
-                    recent={groups.map(([e]) => e)}
                     trigger={<AddReaction />}
                     onSelect={(emoji) => onToggle(emoji, 'added')}
                 />

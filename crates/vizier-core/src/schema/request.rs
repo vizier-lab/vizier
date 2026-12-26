@@ -431,7 +431,7 @@ pub struct VizierRequest {
     pub attachments: Vec<VizierAttachment>,
     #[serde(default)]
     pub expect_audio_reply: Option<bool>,
-    /// The request came from speech in a live voice session.
+    /// The request came from speech in a live voice session that reads its reply aloud.
     ///
     /// `#[serde(default)]` so a stored request from before this feature loads as `false`, and a
     /// typed turn is unchanged: the only thing it changes is the note the turn is given about how
