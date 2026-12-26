@@ -342,6 +342,7 @@ mod tests {
             reserved: Arc::new(vec![]),
         };
         let ctx = ToolContext {
+            handoff: Default::default(),
             direct_message: None,
             session: VizierSession(
                 "agent-1".into(),

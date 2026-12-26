@@ -189,6 +189,7 @@ mod tests {
 
     fn ctx(interactive: bool) -> ToolContext {
         ToolContext {
+            handoff: Default::default(),
             direct_message: None,
             session: VizierSession(
                 "agent-1".into(),

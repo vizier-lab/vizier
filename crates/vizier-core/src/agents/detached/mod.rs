@@ -130,7 +130,10 @@ pub struct DetachedScripts {
 pub struct Launch {
     pub intent: String,
     pub code: String,
+    /// The whole script's limit, counted from `started`.
     pub timeout_secs: u64,
+    /// Earlier than now for a script that was already running in the turn.
+    pub started: tokio::time::Instant,
 }
 
 impl DetachedScripts {
@@ -173,7 +176,8 @@ impl DetachedScripts {
             timeout_secs: launch.timeout_secs,
             code: redactor.text(&launch.code),
             tool_calls: serde_json::json!([]),
-            created_at: crate::time::now(),
+            created_at: crate::time::now()
+                - chrono::Duration::from_std(launch.started.elapsed()).unwrap_or_default(),
             finished_at: None,
             outcome: None,
             delivered_at: None,
@@ -186,7 +190,8 @@ impl DetachedScripts {
             .map_err(|e| VizierError(format!("could not record the detached script: {e}")))?;
         self.inner.publish(&script);
 
-        let task_ctx = detached_context(ctx, &script);
+        let deadline = launch.started + Duration::from_secs(script.timeout_secs);
+        let task_ctx = detached_context(ctx, &script.id, deadline);
         let (stop, stopped) = watch::channel(Stop::Run);
         self.inner.live.lock().insert(
             script.id.clone(),
@@ -336,7 +341,7 @@ impl crate::agents::delivery::DeliverySource for DetachedScripts {
 
 /// The context a detached script runs in: one level deeper, nobody to ask, no client, no turn
 /// to end, and its own containers so nothing it collects lands on the launching turn.
-fn detached_context(ctx: &ToolContext, script: &DetachedScript) -> ToolContext {
+pub fn detached_context(ctx: &ToolContext, id: &str, deadline: tokio::time::Instant) -> ToolContext {
     let mut task = ctx.clone();
     task.background_depth = ctx.background_depth.saturating_add(1);
     task.interactive = false;
@@ -344,10 +349,11 @@ fn detached_context(ctx: &ToolContext, script: &DetachedScript) -> ToolContext {
     task.asker = Default::default();
     task.client = None;
     task.detached = true;
-    task.parent_detached_id = Some(script.id.clone());
+    task.parent_detached_id = Some(id.to_string());
+    task.handoff = Default::default();
     task.pending_attachments = Default::default();
     task.loaded_images = Default::default();
-    task.deadline = Some(tokio::time::Instant::now() + Duration::from_secs(script.timeout_secs));
+    task.deadline = Some(deadline);
     task
 }
 
@@ -417,9 +423,11 @@ impl Inner {
         };
         let writer = tokio::spawn(self.clone().write_progress(script.clone(), latest.clone(), woken));
 
-        let limit = Duration::from_secs(script.timeout_secs);
+        let deadline = ctx
+            .deadline
+            .unwrap_or_else(|| tokio::time::Instant::now() + Duration::from_secs(script.timeout_secs));
         let outcome = tokio::select! {
-            ran = tokio::time::timeout(limit, run(ctx.clone(), progress)) => Some(ran),
+            ran = tokio::time::timeout_at(deadline, run(ctx.clone(), progress)) => Some(ran),
             _ = stopped(&mut stop) => None,
         };
         writer.abort();

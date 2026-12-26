@@ -89,6 +89,7 @@ fn fixture(interactive: bool) -> Fixture {
         ..ToolRouter::empty()
     };
     let ctx = ToolContext {
+        handoff: Default::default(),
         direct_message: None,
         session: VizierSession(
             "agent-1".into(),

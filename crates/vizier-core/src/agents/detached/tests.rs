@@ -51,6 +51,7 @@ fn chat() -> VizierSession {
 
 fn ctx(session: VizierSession, depth: u8) -> ToolContext {
     ToolContext {
+        handoff: Default::default(),
         direct_message: None,
         loaded_images: Default::default(),
         client: None,
@@ -74,7 +75,12 @@ fn ctx(session: VizierSession, depth: u8) -> ToolContext {
 }
 
 fn launch(code: &str, timeout_secs: u64) -> Launch {
-    Launch { intent: "test the thing".into(), code: code.into(), timeout_secs }
+    Launch {
+        intent: "test the thing".into(),
+        code: code.into(),
+        timeout_secs,
+        started: tokio::time::Instant::now(),
+    }
 }
 
 fn report(ok: bool, result: serde_json::Value) -> ExecutionReport {
@@ -213,6 +219,21 @@ async fn the_time_limit_stops_the_script() {
     assert_eq!(stored.outcome, Some(serde_json::json!("the script's time limit (1s) was reached")));
     assert!(dropped.load(Ordering::SeqCst), "the run was not stopped");
     assert_eq!(f.scripts.claim(&chat()).await.len(), 1, "a timed-out script is delivered");
+}
+
+/// A script that was already running when it was launched has only what is left of its limit.
+#[tokio::test]
+async fn the_time_limit_counts_from_when_the_script_started() {
+    let f = fixture();
+    let mut earlier = launch("1", 60);
+    earlier.started = tokio::time::Instant::now().checked_sub(Duration::from_secs(59)).unwrap();
+    let launched = std::time::Instant::now();
+    let script = f.scripts.launch(&ctx(chat(), 0), earlier, hanging(Default::default())).await.unwrap();
+    assert!(script.elapsed_secs(crate::time::now()) >= 59, "{:?}", script.created_at);
+
+    let stored = until_final(&f.storage, &script.id).await;
+    assert_eq!(stored.state, DetachedScriptState::TimedOut);
+    assert!(launched.elapsed() < Duration::from_secs(5), "{:?}", launched.elapsed());
 }
 
 #[tokio::test]

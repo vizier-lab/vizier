@@ -192,6 +192,7 @@ mod tests {
 
     fn ctx(channel: VizierChannelId, interactive: bool) -> ToolContext {
         ToolContext {
+            handoff: Default::default(),
             direct_message: None,
             session: VizierSession("agent-1".into(), channel, Some("t".into())),
             pending_attachments: Default::default(),

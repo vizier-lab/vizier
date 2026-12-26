@@ -135,6 +135,7 @@ mod service {
 
     fn ctx(session: VizierSession, wait_secs: u64) -> ToolContext {
         ToolContext {
+            handoff: Default::default(),
             direct_message: None,
             loaded_images: Default::default(),
             client: None,
@@ -639,6 +640,7 @@ mod service {
 fn who_is_offered_which_subagent_tool() {
     use crate::schema::{VizierChannelId, VizierSession};
     let base = |session: VizierSession, depth: u8| ToolContext {
+        handoff: Default::default(),
         direct_message: None,
         loaded_images: Default::default(),
         client: None,

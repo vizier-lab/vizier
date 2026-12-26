@@ -8,15 +8,15 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `git submodule update --init dummyplug` and check that `cargo test -p vizier-core --features full --test dummyplug_e2e -- send_now` passes and is not skipped, as the baseline for `crates/vizier-core/tests/dummyplug_e2e.rs`
+- [X] T001 Run `git submodule update --init dummyplug` and check that `cargo test -p vizier-core --features full --test dummyplug_e2e -- send_now` passes and is not skipped, as the baseline for `crates/vizier-core/tests/dummyplug_e2e.rs`
 
 ## Phase 2: Foundational
 
 **Purpose**: the pieces every story uses. Behaviour does not change yet.
 
-- [ ] T002 Create `crates/vizier-core/src/agents/handoff.rs` with `Handoff` (`new`, `offer`, `request`, `requested`, `complete`, `moved`, `hold`), `Hold` (`for_good`, release on drop) and `Moved`, per data-model.md, with unit tests: only an offered run without holds moves, one request wins, no hold after a request, a kept hold blocks for good, the default never moves; declare it in `crates/vizier-core/src/agents/mod.rs` (P)
-- [ ] T003 Add `handoff: Handoff` to `ToolContext` in `crates/vizier-core/src/agents/tools/mod.rs` and `Default::default()` to every `ToolContext` literal in `crates/vizier-core/src` (P)
-- [ ] T004 In `crates/vizier-core/src/agents/detached/mod.rs`, add `started` to `Launch`, count `created_at` and the time limit from it, and make `detached_context(ctx, id, deadline)` public and free of the launching call's handoff; update the callers in `agents/tools/python/mod.rs` and `agents/detached/tests.rs`, and add a unit test that a script started earlier times out counting from its start (P, except the test)
+- [X] T002 Create `crates/vizier-core/src/agents/handoff.rs` with `Handoff` (`new`, `offer`, `request`, `requested`, `complete`, `moved`, `hold`), `Hold` (`for_good`, release on drop) and `Moved`, per data-model.md, with unit tests: only an offered run without holds moves, one request wins, no hold after a request, a kept hold blocks for good, the default never moves; declare it in `crates/vizier-core/src/agents/mod.rs` (P)
+- [X] T003 Add `handoff: Handoff` to `ToolContext` in `crates/vizier-core/src/agents/tools/mod.rs` and `Default::default()` to every `ToolContext` literal in `crates/vizier-core/src` (P)
+- [X] T004 In `crates/vizier-core/src/agents/detached/mod.rs`, add `started` to `Launch`, count `created_at` and the time limit from it, and make `detached_context(ctx, id, deadline)` public and free of the launching call's handoff; update the callers in `agents/tools/python/mod.rs` and `agents/detached/tests.rs`, and add a unit test that a script started earlier times out counting from its start (P, except the test)
 
 **Checkpoint**: `cargo test -p vizier-core --features full --lib` passes; nothing behaves differently.
 

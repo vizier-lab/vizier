@@ -27,6 +27,7 @@ pub mod asker;
 pub mod client;
 pub mod delivery;
 pub mod detached;
+pub mod handoff;
 pub mod hook;
 pub mod mcp;
 pub mod memory_ops;

@@ -106,6 +106,7 @@ impl ExecutePython {
                     intent: args.intent,
                     code: args.code,
                     timeout_secs,
+                    started: tokio::time::Instant::now(),
                 },
                 run,
             )
@@ -349,6 +350,7 @@ mod tests {
             reserved: Arc::new(vec![]),
         };
         let ctx = ToolContext {
+            handoff: Default::default(),
             direct_message: None,
             session: session(),
             pending_attachments: Default::default(),

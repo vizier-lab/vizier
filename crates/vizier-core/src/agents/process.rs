@@ -809,6 +809,7 @@ async fn refresh_session_detail(
         request_prompt
     );
     let ctx = ToolContext {
+        handoff: Default::default(),
         direct_message: None,
         loaded_images: Default::default(),
         client: None,
@@ -1340,6 +1341,7 @@ async fn run_checkpoint(
     let messages = agent.replay(&history);
     let reactions = crate::agents::agent::system_prompt::reactions::reaction_digest(&history, 0);
     let ctx = ToolContext {
+        handoff: Default::default(),
         direct_message: None,
         loaded_images: Default::default(),
         client: None,

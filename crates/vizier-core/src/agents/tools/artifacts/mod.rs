@@ -392,6 +392,7 @@ mod tests {
 
     fn ctx(session: VizierSession, dream_sources: Vec<VizierSession>) -> ToolContext {
         ToolContext {
+            handoff: Default::default(),
             direct_message: None,
             session,
             pending_attachments: Default::default(),

@@ -409,6 +409,9 @@ pub struct ToolContext {
     /// onto its requests (`VizierRequest.parent_detached_id`), so a script launched by a
     /// sub-agent records its parent and a cancel cascades to it.
     pub parent_detached_id: Option<String>,
+    /// How the tool call this context belongs to can move to the background, when the person
+    /// has a message read before it ends.
+    pub handoff: crate::agents::handoff::Handoff,
     /// Set when this turn answers a direct message on a chat platform;
     /// `None` in a group and on every other turn.
     pub direct_message: Option<DirectMessage>,
@@ -1855,6 +1858,7 @@ pub(crate) mod tests_support {
     /// A plain turn's context on `session`: depth 0, nothing attached, no client.
     pub(crate) fn context(session: VizierSession) -> ToolContext {
         ToolContext {
+            handoff: Default::default(),
             direct_message: None,
             session,
             pending_attachments: Default::default(),
@@ -2869,6 +2873,7 @@ mod tests {
 
     fn ctx(client: Option<Arc<crate::agents::client::ClientTools>>) -> ToolContext {
         ToolContext {
+            handoff: Default::default(),
             direct_message: None,
             session: VizierSession("a".into(), crate::schema::VizierChannelId::System, None),
             pending_attachments: Default::default(),
@@ -2983,6 +2988,7 @@ mod tests {
 
         let source = chat.session.clone();
         let dream = ToolContext {
+            handoff: Default::default(),
             direct_message: None,
             session: VizierSession(
                 "a".into(),
@@ -3000,6 +3006,7 @@ mod tests {
 
         // A reflection's scripts reach the same list, and nothing beside it.
         let reflection = ToolContext {
+            handoff: Default::default(),
             session: VizierSession(
                 "a".into(),
                 crate::schema::VizierChannelId::Reflection(Box::new(chat.session.clone())),
