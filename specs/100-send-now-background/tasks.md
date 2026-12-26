@@ -26,11 +26,11 @@
 
 **Independent Test**: quickstart checks 1 to 3.
 
-- [ ] T005 [US1] In `crates/vizier-core/tests/dummyplug_e2e.rs`, replace `send_now_cuts_off_a_long_step` with `send_now_moves_a_running_script_to_the_background`: the message is read within 5 s, the row is `running` and counted from the script's start, then one delivery, one run and the end mark; absolute paths in the test's folder (P)
-- [ ] T006 [US1] In `crates/vizier-core/src/agents/tools/python/mod.rs`, run an inline script as an owned future raced against `handoff.requested()`, offer it only where `check_launch` allows, and on request give the same future to `DetachedScripts::launch` with the larger of 600 s and the tool timeout; relay the calls made so far to the background script's progress (P)
-- [ ] T007 [US1] In `prompt_with` in `crates/vizier-core/src/agents/agent/mod.rs`, give each tool call of a steerable turn its own `Handoff`; when a message is urgent, `request()` it and await the call if accepted, else drop the call before anything else runs and answer `StopReason::Interrupted` (P)
-- [ ] T008 [US1] In `crates/vizier-core/src/agents/tools/python/bridge.rs`, give a nested call in flight at the move the script's new deadline instead of the tool timeout, with a unit test (P, except the test)
-- [ ] T009 [US1] In `crates/vizier-core/tests/dummyplug_e2e.rs`, add a test with two scripts asked for in one round if dummyplug can send two calls in one reply, else a unit test beside `prompt_with`: the running one moves and the other is answered as interrupted without running
+- [X] T005 [US1] In `crates/vizier-core/tests/dummyplug_e2e.rs`, replace `send_now_cuts_off_a_long_step` with `send_now_moves_a_running_script_to_the_background`: the message is read within 5 s, the row is `running` and counted from the script's start, then one delivery, one run and the end mark; absolute paths in the test's folder (P)
+- [X] T006 [US1] In `crates/vizier-core/src/agents/tools/python/mod.rs`, run an inline script as an owned future raced against `handoff.requested()`, offer it only where `check_launch` allows, and on request give the same future to `DetachedScripts::launch` with the larger of 600 s and the tool timeout; relay the calls made so far to the background script's progress (P)
+- [X] T007 [US1] In `prompt_with` in `crates/vizier-core/src/agents/agent/mod.rs`, give each tool call of a steerable turn its own `Handoff`; when a message is urgent, `request()` it and await the call if accepted, else drop the call before anything else runs and answer `StopReason::Interrupted` (P)
+- [X] T008 [US1] In `crates/vizier-core/src/agents/tools/python/bridge.rs`, give a nested call in flight at the move the script's new deadline instead of the tool timeout, with a unit test (P, except the test)
+- [X] T009 [US1] In `crates/vizier-core/tests/dummyplug_e2e.rs`, add a test with two scripts asked for in one round if dummyplug can send two calls in one reply, else a unit test beside `prompt_with`: the running one moves and the other is answered as interrupted without running
 
 **Checkpoint**: a script moves, ends and is delivered once. Not mergeable alone: a script with an open question would move too until Phase 5.
 
@@ -40,9 +40,9 @@
 
 **Independent Test**: quickstart check 4.
 
-- [ ] T010 [US2] Extend the T005 test in `crates/vizier-core/tests/dummyplug_e2e.rs`: the tool result has the handle and `note` and stands before the `mid_turn` request; `cancel_detached_script` on a moved script gives `cancelled` and no delivery
-- [ ] T011 [US2] In `crates/vizier-core/src/agents/tools/python/mod.rs`, answer a moved script with the JSON in contracts/send-now.md, and a move that could not be recorded with an `Interrupted:` text that gives the reason (P)
-- [ ] T012 [P] [US2] In `webui/app/lib/trail.test.ts`, check that a result with `detached`, `id` and `note` reads as a background run, not as a report or a stopped step
+- [X] T010 [US2] Extend the T005 test in `crates/vizier-core/tests/dummyplug_e2e.rs`: the tool result has the handle and `note` and stands before the `mid_turn` request; `cancel_detached_script` on a moved script gives `cancelled` and no delivery
+- [X] T011 [US2] In `crates/vizier-core/src/agents/tools/python/mod.rs`, answer a moved script with the JSON in contracts/send-now.md, and a move that could not be recorded with an `Interrupted:` text that gives the reason (P)
+- [X] T012 [P] [US2] In `webui/app/lib/trail.test.ts`, check that a result with `detached`, `id` and `note` reads as a background run, not as a report or a stopped step
 
 **Checkpoint**: the agent never has a reason to run the script again.
 
@@ -52,9 +52,9 @@
 
 **Independent Test**: quickstart checks 8 to 10.
 
-- [ ] T013 [US3] In `crates/vizier-core/tests/dummyplug_e2e.rs`, add tests on a `webui` conversation: a waiting `ask_sensitive_input` is cut off and its ask closed; a script that asked with `ask_question` (question field `type`, not `kind`) and then runs a slow command is cut off, its questions withdrawn and the command killed; a script that moved and then asks is delivered with "is not available any more" (P, the second one failing)
-- [ ] T014 [US3] In `crates/vizier-core/src/agents/tools/python/bridge.rs`, hold the script while a call that needs the turn runs (turn-ending, client tool, or a native tool not `available` in the detached context) and for good once a turn-ending one succeeded; after the move refuse such calls and run every other under `detached_context` (P)
-- [ ] T015 [US3] Add unit tests in `crates/vizier-core/src/agents/tools/python/bridge.rs`: a client call holds the script, a hold taken inside a custom tool counts, and a call after the move sees no asker and `interactive: false`
+- [X] T013 [US3] In `crates/vizier-core/tests/dummyplug_e2e.rs`, add tests on a `webui` conversation: a waiting `ask_sensitive_input` is cut off and its ask closed; a script that asked with `ask_question` (question field `type`, not `kind`) and then runs a slow command is cut off, its questions withdrawn and the command killed; a script that moved and then asks is delivered with "is not available any more" (P, the second one failing)
+- [X] T014 [US3] In `crates/vizier-core/src/agents/tools/python/bridge.rs`, hold the script while a call that needs the turn runs (turn-ending, client tool, or a native tool not `available` in the detached context) and for good once a turn-ending one succeeded; after the move refuse such calls and run every other under `detached_context` (P)
+- [X] T015 [US3] Add unit tests in `crates/vizier-core/src/agents/tools/python/bridge.rs`: a client call holds the script, a hold taken inside a custom tool counts, and a call after the move sees no asker and `interactive: false`
 
 **Checkpoint**: every kind of step has the right answer to "Send now".
 
@@ -64,22 +64,22 @@
 
 **Independent Test**: quickstart checks 5 to 7.
 
-- [ ] T016 [P] [US4] In `crates/vizier-core/src/agents/detached/tests.rs`, add tests for `cancel_moved`: it cancels the session's moved scripts only, not those the agent detached, not another conversation's, and a second call does nothing
-- [ ] T017 [US4] In `crates/vizier-core/tests/dummyplug_e2e.rs`, add tests: `/abort` in the same turn, and with no turn running, leaves a moved script `cancelled`, its command killed and nothing delivered; `/abort` leaves a `detached: true` script running to its delivery; `/abort` without Send now creates no script row
-- [ ] T018 [US4] In `crates/vizier-core/src/agents/detached/mod.rs`, add `moved` to `Launch`, `session` and `moved` to `Live`, and `cancel_moved(session, by)` through the existing `cancel`; set `moved` from `agents/tools/python/mod.rs`
-- [ ] T019 [US4] In `crates/vizier-core/src/agents/process.rs`, call `cancel_moved` with `Canceller::Person(request.user)` in the `abort` branch, turn running or not, and again when an aborted turn comes out of `turns.join_next()` as not `current`
-- [ ] T020 [P] [US4] In `webui/app/lib/detached.ts` and `webui/app/screens/chat/WorkPanels.tsx`, change "Cancelled by the agent" to "Cancelled"; update `webui/app/lib/detached.test.ts` and the "only the agent cancels" comment
+- [X] T016 [P] [US4] In `crates/vizier-core/src/agents/detached/tests.rs`, add tests for `cancel_moved`: it cancels the session's moved scripts only, not those the agent detached, not another conversation's, and a second call does nothing
+- [X] T017 [US4] In `crates/vizier-core/tests/dummyplug_e2e.rs`, add tests: `/abort` in the same turn, and with no turn running, leaves a moved script `cancelled`, its command killed and nothing delivered; `/abort` leaves a `detached: true` script running to its delivery; `/abort` without Send now creates no script row
+- [X] T018 [US4] In `crates/vizier-core/src/agents/detached/mod.rs`, add `moved` to `Launch`, `session` and `moved` to `Live`, and `cancel_moved(session, by)` through the existing `cancel`; set `moved` from `agents/tools/python/mod.rs`
+- [X] T019 [US4] In `crates/vizier-core/src/agents/process.rs`, call `cancel_moved` with `Canceller::Person(request.user)` in the `abort` branch, turn running or not, and again when an aborted turn comes out of `turns.join_next()` as not `current`
+- [X] T020 [P] [US4] In `webui/app/lib/detached.ts` and `webui/app/screens/chat/WorkPanels.tsx`, change "Cancelled by the agent" to "Cancelled"; update `webui/app/lib/detached.test.ts` and the "only the agent cancels" comment
 
 **Checkpoint**: all four stories hold; the change can be merged.
 
 ## Phase 7: Polish
 
-- [ ] T021 [P] Update the steering and detached paragraphs of `docs/architecture/tools.md` (move, holds, Stop) and add `core/agents/handoff.rs` to `docs/feature-map.md` (P, except Stop)
-- [ ] T022 [P] Update "Send now" in `docs/src/configuration/channels.md` and `docs/src/api-integration/client-tools.md`, and `/abort` in `docs/src/configuration/agents.md` and `channels.md`: it also stops scripts Send now moved (P, except `/abort`)
-- [ ] T023 Run the full suites: `cargo test --workspace`, and `just web-check` for `webui/`
-- [ ] T024 Run `cargo clippy --workspace --all-targets` and fix every warning the change adds; check that the app still builds with `cargo clippy --all-targets` in `app/src-tauri`; check the new comments in `crates/vizier-core/src/agents` cite no spec or task ids
-- [ ] T025 Walk `specs/100-send-now-background/quickstart.md` on a running binary with a dummyplug agent, checks 2 and 11 by hand
-- [ ] T026 Confirm no route or payload type changed: `cargo test -p vizier-grpc --test proto_in_sync` passes with no diff in `crates/vizier-schema/proto`
+- [X] T021 [P] Update the steering and detached paragraphs of `docs/architecture/tools.md` (move, holds, Stop) and add `core/agents/handoff.rs` to `docs/feature-map.md` (P, except Stop)
+- [X] T022 [P] Update "Send now" in `docs/src/configuration/channels.md` and `docs/src/api-integration/client-tools.md`, and `/abort` in `docs/src/configuration/agents.md` and `channels.md`: it also stops scripts Send now moved (P, except `/abort`)
+- [X] T023 Run the full suites: `cargo test --workspace`, and `just web-check` for `webui/`
+- [X] T024 Run `cargo clippy --workspace --all-targets` and fix every warning the change adds; check that the app still builds with `cargo clippy --all-targets` in `app/src-tauri`; check the new comments in `crates/vizier-core/src/agents` cite no spec or task ids
+- [X] T025 Walk `specs/100-send-now-background/quickstart.md` on a running binary with a dummyplug agent, checks 2 and 11 by hand
+- [X] T026 Confirm no route or payload type changed: `cargo test -p vizier-grpc --test proto_in_sync` passes with no diff in `crates/vizier-schema/proto`
 
 ## Dependencies
 
