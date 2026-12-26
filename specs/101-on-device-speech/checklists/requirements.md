@@ -32,5 +32,5 @@
 ## Notes
 
 - Whisper and Kokoro are named once, to define "local speech model": people already choose them by name.
-- SC-003, SC-004 and SC-009 are targets that have not been measured; planning should measure them first.
+- SC-003 and SC-004 were met on one Apple M5 (research R10). Slower computers, and SC-009, are not measured yet.
 - Moving call speech to the worker was folded in on 2026-12-27, as story 1 and FR-027 to FR-031. The plan must update the "Audio never rides the bus" rule in `docs/architecture/live-voice.md`.

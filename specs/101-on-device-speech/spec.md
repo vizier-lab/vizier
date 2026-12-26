@@ -97,7 +97,7 @@ A person opens the same agent in a browser, or sends it a voice message from Tel
 **Acceptance Scenarios**:
 
 1. **Given** a browser, **When** the person looks for the microphone or the call button, **Then** speech is shown as unavailable, with the advice to use the desktop app or a hosted speech provider.
-2. **Given** a chat platform, **When** a person sends a voice message, **Then** they are told in that chat that the agent can't listen to voice messages here and asks them to type. The agent never receives an invented or empty transcript.
+2. **Given** a chat platform, **When** a person sends a voice message the agent receives, **Then** the agent knows it can't listen to it here and asks them to type. It never receives an invented or empty transcript.
 3. **Given** a scoped API key, **When** it starts a call, **Then** the call is refused with a reason a program can recognise.
 4. **Given** any turn, **When** the agent's tools are offered, **Then** tools that need a local speech model on the server are not among them.
 5. **Given** an administrator or owner is choosing an agent's speech model in device mode, **When** they look at the local models, **Then** the settings say these run in the desktop app only.
@@ -127,7 +127,7 @@ On a call, the agent's answer arrives and the person's computer speaks it, in th
 - The agent's speech model or voice is changed during a call: the call moves to the new one if it is ready, otherwise it says what is missing. It never uses another model unasked.
 - The person has two conversations open, or two computers: only the device that made the call or the request speaks.
 - The computer has too little free disk space: the app says so before downloading.
-- The computer is too slow to keep up: sentences are handled in order and none is lost.
+- The computer is too slow to keep up: sentences are handled in order and none is lost. If it can't speak in real time, replies are shown as text and the person is told why.
 - An agent moves to another worker during a call: the next sentence goes to the new worker, which may first have to load the models.
 - During an upgrade, gateways and workers run different versions: a call that can't do speech says so instead of hanging.
 - An agent mixes the two (hosted recognition with a local voice, or the reverse): each half follows its own rule.
@@ -179,7 +179,7 @@ On a call, the agent's answer arrives and the person's computer speaks it, in th
 **Where speech is unavailable**
 
 - **FR-020**: Every client that can't run local speech MUST show it as unavailable, with the advice to use the desktop app or a hosted provider.
-- **FR-021**: A voice message from a chat platform MUST be answered with a short explanation, and MUST NOT reach the agent as an invented or empty transcript.
+- **FR-021**: A voice message that reaches the agent from a chat platform MUST come with a note that it can't be listened to here and that the person should be asked to type. It MUST NOT carry an invented or empty transcript.
 - **FR-022**: Speech tools that would need a local model on the server MUST NOT be offered to the agent.
 - **FR-023**: The agent settings MUST say, beside local speech models, that they run in the desktop app only.
 
@@ -226,3 +226,4 @@ On a call, the agent's answer arrives and the person's computer speaks it, in th
 - Running speech models in a browser.
 - Where local embedding models run.
 - Deleting models already on a server's disk.
+- Receiving Telegram voice notes, which Vizier does not fetch today in any mode.

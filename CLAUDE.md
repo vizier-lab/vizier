@@ -104,5 +104,5 @@ Every UI change is designed and reviewed before UI code is written.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information for the current feature, read
-`specs/098-delegation-file-sharing/plan.md`.
+`specs/101-on-device-speech/plan.md`.
 <!-- SPECKIT END -->
