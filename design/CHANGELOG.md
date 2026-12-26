@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (full emoji set)
+
+- X78 EmojiPicker: every emoji, under category tabs, with a preview row, and it remembers what was picked. `EMOJI`, `searchEmoji` and `EmojiEntry` are no longer exported.
+
 ## Unreleased (slim composer)
 
 - Composer: one row until there is more to write, a square Send, the plus menu, `work`, `opened`, `companion`, `spoken` and `phone`. Removed `hint`, `footTrailing`, `afterTools` and `tokenText`.

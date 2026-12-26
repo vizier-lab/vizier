@@ -151,6 +151,10 @@ import {
   Hand,
   Flag,
   Keyboard,
+  Smile,
+  PawPrint,
+  Trophy,
+  Heart,
   type LucideIcon,
 } from "lucide-react";
 
@@ -328,6 +332,11 @@ export const icons = {
   "companion": MousePointer2,
   // Remote mode: the chat uses this computer from another device
   "remote": MonitorSmartphone,
+  // The emoji picker's category tabs
+  "smile": Smile,
+  "paw": PawPrint,
+  "trophy": Trophy,
+  "heart": Heart,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
@@ -489,6 +498,10 @@ export const lucideNames: Record<IconName, string> = {
   "undo": "undo-2",
   "companion": "mouse-pointer-2",
   "remote": "monitor-smartphone",
+  "smile": "smile",
+  "paw": "paw-print",
+  "trophy": "trophy",
+  "heart": "heart",
 };
 
 export const iconNames = Object.keys(icons) as IconName[];
