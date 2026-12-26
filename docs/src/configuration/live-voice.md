@@ -52,7 +52,7 @@ call (typing anything turns it back into Send). The call is a **row inside the c
 | `Muted` | Your microphone is off. The call goes on, and replies are still read aloud |
 | `Speaking` | The reply is being read aloud; speak to cut it short |
 | `Reconnecting` | The connection dropped; it stays open for 30 s before giving up |
-| `Call ended` / `Call failed` | Over, with a short reason, **Start again** and a close |
+| `Call ended` / `Call failed` | Over without you ending it, with a short reason, **Start again** and a close. A call you end yourself just goes away |
 
 Beside the word: the time (`0:42`), a level meter, two buttons and a stop button.
 
