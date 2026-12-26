@@ -23,6 +23,9 @@ function daysBetween(at: string, now: Date): number {
 export const clock = (at: string) => zoned(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 const date = (at: string) => zoned(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
+/** The day it falls on, as text that sorts: "2026-12-14". */
+export const dayOf = (at: string) => zoned(at).toLocaleDateString('en-CA')
+
 /** "Today", "Yesterday", "Mon 14 Dec". */
 export function dayTitle(at: string, now: Date = new Date()): string {
     const days = daysBetween(at, now)

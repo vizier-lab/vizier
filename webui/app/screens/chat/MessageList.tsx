@@ -4,6 +4,7 @@ import {
     IconButton,
     BackgroundReportCard,
     ChatGreeting,
+    DayDivider,
     type ChatGreetingProps,
     CheckpointDivider,
     HandoverSummary,
@@ -34,6 +35,7 @@ import {
 } from '../../lib/messages'
 import { parseDelivery } from '../../lib/detached'
 import { splitDelivery } from '../../lib/subagents'
+import { dayOf, dayTitle } from '../../lib/learning'
 import { Focus } from '../../lib/motion'
 import { prose, quote, referencesOf } from '../../lib/references'
 import { isWaiting } from '../../lib/browser/cards'
@@ -496,7 +498,18 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
     // page) was already there, so it is simply drawn.
     const fresh = entries.filter((e) => !shown.current.has(e.uid)).length
     const batch = fresh > 3
+    // Before the first thing drawn of a later day. A chat that only holds today says nothing.
+    let day = ''
+    let moment = ''
+    const newDay = () => {
+        const next = moment && dayOf(moment)
+        if (next <= day) return
+        const title = dayTitle(moment)
+        if (day || title !== 'Today') items.push(<DayDivider key={`day-${next}`}>{title}</DayDivider>)
+        day = next
+    }
     const arrive = (node: ReactNode, key: string) => {
+        newDay()
         items.push(
             <Focus key={key} instant={batch}>
                 {node}
@@ -505,6 +518,9 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
     }
     for (const e of entries) {
         const c = e.content
+        const turn = byAnchor.get(e.uid)
+        // An answer finished past midnight still belongs under its question.
+        moment = turn?.request?.timestamp ?? e.timestamp ?? ''
         if (c.Request) {
             const content = c.Request.content
             if ('woken' in content || 'app_scheduled' in content) {
@@ -565,15 +581,16 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
             arrive(personMessage(e), e.uid)
             continue
         }
-        const turn = byAnchor.get(e.uid)
         if (turn && (c.Response || c.Checkpoint !== undefined || c.Command !== undefined)) {
             // The finished turn settles in as one piece: the work it did and
             // what it said arrive together.
             if (c.Response || turn.blocks.length || turn.clientCalls.length || turn.questions.length || turn.pages.length) {
                 // Seen while it ran: the same element as the live turn, so what was already on
                 // screen stays put rather than arriving again.
-                if (seenLive.current.has(turnId(turn))) items.push(<div key={`turn-${turnId(turn)}`}>{block(turn, undefined, true)}</div>)
-                else arrive(block(turn, `turn-${e.uid}`), `turn-${e.uid}`)
+                if (seenLive.current.has(turnId(turn))) {
+                    newDay()
+                    items.push(<div key={`turn-${turnId(turn)}`}>{block(turn, undefined, true)}</div>)
+                } else arrive(block(turn, `turn-${e.uid}`), `turn-${e.uid}`)
             }
             // A trail already says it stopped; the note is left only for a turn stopped before any step.
             if (c.Command === 'abort' && turn.aborted && !turn.blocks.some((b) => b.kind === 'trail')) arrive(<StoppedNote key={`stop-${e.uid}`}>Stopped by you at {stopTime(e)}</StoppedNote>, `stop-${e.uid}`)
@@ -598,6 +615,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
         }
     }
 
+    moment = ''
     if (open && (running || open.blocks.length || open.clientCalls.length || open.questions.length || open.pages.length)) {
         seenLive.current.add(turnId(open))
         items.push(

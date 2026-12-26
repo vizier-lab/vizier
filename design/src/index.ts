@@ -74,6 +74,7 @@ export * from "./components/EntryList";
 export * from "./components/EntryRow";
 export * from "./components/Grid";
 export * from "./components/ChatGreeting";
+export * from "./components/DayDivider";
 export * from "./components/CleanupSettings";
 export * from "./components/ShortcutRow";
 export * from "./components/LeftOutNote";

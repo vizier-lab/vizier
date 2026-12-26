@@ -55,6 +55,32 @@ const draw = (entries: ChatMessage[], props: Partial<Parameters<typeof MessageLi
 
 const marked = () => [...host.querySelectorAll('[data-found]')].map((n) => n.getAttribute('data-history-uid'))
 
+describe('the days of a conversation', () => {
+    const on = (uid: string, d: Date): ChatMessage => {
+        const m = said(uid, uid)
+        m.timestamp = d.toISOString()
+        m.content.Request!.timestamp = m.timestamp
+        return m
+    }
+    const noon = (daysAgo: number) => {
+        const d = new Date()
+        d.setHours(12, 0, 0, 0)
+        d.setDate(d.getDate() - daysAgo)
+        return d
+    }
+    const days = () => [...host.querySelectorAll('[role=separator]')].map((n) => n.textContent)
+
+    it('are named where one begins, once each', () => {
+        draw([on('a', noon(1)), on('b', noon(1)), on('c', noon(0))], {})
+        expect(days()).toEqual(['Yesterday', 'Today'])
+    })
+
+    it('go unnamed when there is only today', () => {
+        draw([on('a', noon(0)), on('b', noon(0))], {})
+        expect(days()).toEqual([])
+    })
+})
+
 describe('an empty chat', () => {
     it('offers a few skills, and starts a message with one', () => {
         const onStart = vi.fn()
