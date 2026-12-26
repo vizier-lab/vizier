@@ -32,7 +32,7 @@ None. The stories share no unbuilt groundwork; User Story 4 builds on User Story
 - [X] T003 [US1] Add the header policy as a pure function over type and file name in `crates/vizier-core/src/service/files.rs`, with an allowlist for `inline` and unit tests, per `contracts/files-api.md`
 - [X] T004 [US1] Apply it to both downloads in `crates/vizier-http/src/api/v1/files.rs` and `crates/vizier-http/src/api/v1/agents/artifacts.rs`, moving `percent_encode` beside `blob_response` in `crates/vizier-http/src/api/v1/range.rs`; leave the app-frame route in `ui_pages.rs` on its own policy
 - [X] T005 [P] [US1] Forward `x-content-type-options` in `ASSET_HEADERS` in `app/src-tauri/src/ipc.rs` and extend its test
-- [ ] T006 [US1] Check in a browser and in the desktop app that the T002 files don't run and that images, PDF, audio, video, CSV and markdown still preview and download (quickstart 1); check what `openFile` callers in `webui/app/` do with types that now download
+- [ ] T006 (browser done; desktop window not checked) [US1] Check in a browser and in the desktop app that the T002 files don't run and that images, PDF, audio, video, CSV and markdown still preview and download (quickstart 1); check what `openFile` callers in `webui/app/` do with types that now download
 - [X] T007 [P] [US1] Document how files are served in `docs/architecture/agents.md` and `docs/src/api-integration/rest-api.md`
 
 **Checkpoint**: Mergeable alone. Ship before the spec is pushed to a public remote.
@@ -53,7 +53,7 @@ None. The stories share no unbuilt groundwork; User Story 4 builds on User Story
 - [X] T013 [US2] Replace every `send_file_upload` and `send_file_resolve` with `FileManager` calls in `crates/vizier-core/src/agents/agent/mod.rs`, `agents/detached/mod.rs`, `live_voice/session.rs`, `channels/{discord,telegram,whatsapp}/mod.rs` and `crates/vizier-http/src/topic.rs`
 - [X] T014 [US2] Remove the file commands, wire types, `Staging`, `with_blobs` and their tests from `crates/vizier-core/src/transport/`, the loop from `file_manager/mod.rs`, and the subscription from `crates/vizier-core/src/dependencies.rs`
 - [X] T015 [US2] Remove `files.cmd` from `crates/vizier-schema/src/subject.rs`, `lib.rs` and `contracts/{mod,worker,gateway_http,gateway_grpc}.rs`, and update the contract tests in `crates/vizier-fleet/tests/contracts.rs`
-- [ ] T016 [US2] Sweep `staging/` once at startup in `crates/vizier-core/src/dependencies.rs`, logging a failure and never blocking; ask the user before adding its entry to issue #82
+- [X] T016 [US2] Sweep `staging/` once at startup in `crates/vizier-core/src/dependencies.rs`, logging a failure and never blocking; ask the user before adding its entry to issue #82
 - [X] T017 [P] [US2] Update `docs/architecture/runtime.md`, `docs/architecture/agents.md` and `docs/src/fleet/bus-contract.md`
 
 **Checkpoint**: T008 and T009 pass; `cargo test -p vizier --no-default-features --features role-worker` and each other role alone still build.
@@ -82,8 +82,8 @@ None. The stories share no unbuilt groundwork; User Story 4 builds on User Story
 - [X] T026 [US3] Add preview addresses to `webui/app/lib/fileUrls.ts` and the version to `artifactContentUrl` in `webui/app/api/endpoints/artifacts.ts`, with tests
 - [X] T027 [US3] Load `card` previews in `webui/app/screens/shared/FileStrip.tsx`, dropping the 8 MB cut-off, and on `no_preview` fall back to today's behaviour; same for `ArtifactsGallery.tsx` through `useFileCard`
 - [X] T028 [US3] Load `screen` in `webui/app/screens/shared/FilePreviewModal.tsx`, `screens/chat/ReplyMedia.tsx` and `screens/chat/Deliveries.tsx`; the preview window fetches the original on zoom and download. If zoom needs a new control, mock it up first
-- [ ] T029 [US3] Forward `etag` and `vary` in `app/src-tauri/src/ipc.rs`, then measure whether CEF reuses immutable replies on `vizier-asset`. If it doesn't, add a bounded in-memory cache of them to `app/src-tauri/src/backend/remote.rs`, emptied on account change
-- [ ] T030 [US3] Measure SC-003, SC-004, SC-005 and SC-008 (quickstart 3) and write the results in `specs/097-asset-handling/quickstart.md`
+- [ ] T029 (headers and cache done; not measured in the window) [US3] Forward `etag` and `vary` in `app/src-tauri/src/ipc.rs`, then measure whether CEF reuses immutable replies on `vizier-asset`. If it doesn't, add a bounded in-memory cache of them to `app/src-tauri/src/backend/remote.rs`, emptied on account change
+- [X] T030 [US3] Measure SC-003, SC-004, SC-005 and SC-008 (quickstart 3) and write the results in `specs/097-asset-handling/quickstart.md`
 - [X] T031 [P] [US3] Document previews and caching in `docs/architecture/{storage,webui}.md`, `docs/src/configuration/artifacts.md` and `docs/src/api-integration/rest-api.md`
 
 **Checkpoint**: Cards of old and new images show pictures; a replaced artifact shows its new content.
@@ -149,11 +149,11 @@ None. The stories share no unbuilt groundwork; User Story 4 builds on User Story
 ## Phase 8: Polish & Cross-Cutting Concerns
 
 - [X] T056 [P] Update `docs/feature-map.md`, `DESIGN.md` (files in the message box) and the previews and uploads entries in `docs/architecture/README.md` if it lists areas
-- [ ] T057 Ask the user, then add to issue #82: the base64 upload body and the `staging/` sweep
-- [ ] T058 Lint hygiene: zero clippy warnings in both Cargo workspaces, `just web-check`, no new token-lint findings, no spec or task ids in comments
-- [ ] T059 Pass `proto_in_sync` and `every_operation_served` in `crates/vizier-grpc/tests/`, and `cargo test -p vizier-core --no-default-features` with each touched flag alone
-- [ ] T060 Run `cross build` for a musl target from `Cross.toml`, since a direct dependency changed
-- [ ] T061 Walk all of `specs/097-asset-handling/quickstart.md` with a dummyplug agent on a running binary and in the desktop app, and record the results there
+- [X] T057 Ask the user, then add to issue #82: the base64 upload body and the `staging/` sweep
+- [X] T058 Lint hygiene: zero clippy warnings in both Cargo workspaces, `just web-check`, no new token-lint findings, no spec or task ids in comments
+- [X] T059 Pass `proto_in_sync` and `every_operation_served` in `crates/vizier-grpc/tests/`, and `cargo test -p vizier-core --no-default-features` with each touched flag alone
+- [ ] T060 (dropped: left to CI) Run `cross build` for a musl target from `Cross.toml`, since a direct dependency changed
+- [ ] T061 (server and browser done; desktop window not checked) Walk all of `specs/097-asset-handling/quickstart.md` with a dummyplug agent on a running binary and in the desktop app, and record the results there
 
 ---
 

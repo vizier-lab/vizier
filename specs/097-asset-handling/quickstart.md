@@ -64,3 +64,7 @@ On a debug build on macOS, SQLite and local files, with the offline test model. 
 | 5. Ten files of 24.4 MB at once | server memory went from 54 MB to a 74 MB peak |
 | 5. Base64 body | stored |
 | 5. Connection cut mid-upload | the message stayed in the box, only the failed file was sent again, and the message went once |
+| 1. Opened in a tab | JPEG, WAV, WebM, PDF and text show; HTML, SVG, CSV and markdown download; no script ran |
+| 1. Shown in the page | the same pictures, sound and video load and play |
+
+Not checked: the desktop app's window (this machine's policy forbids remote debugging; its code is covered by `app/src-tauri/tests/remote.rs`), a stored file over 25 MB, replacing and deleting an artifact by hand (covered by tests), a live provider, and a `cross` build.
