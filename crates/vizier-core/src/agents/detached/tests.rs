@@ -392,6 +392,61 @@ fn a_huge_outcome_is_cut_to_fit() {
     assert_eq!(outcome["files"][0], "a.png");
 }
 
+/// A call that never returns.
+struct Forever;
+
+#[async_trait::async_trait]
+impl crate::agents::tools::VizierTool for Forever {
+    type Input = serde_json::Value;
+    type Output = String;
+    fn category() -> Option<crate::agents::tools::ToolCategory> {
+        Some(crate::agents::tools::ToolCategory::Time)
+    }
+    fn name() -> String {
+        "wait_forever".into()
+    }
+    fn description(&self) -> String {
+        "Test.".into()
+    }
+    async fn call(&self, _: Self::Input, _: &ToolContext) -> Result<Self::Output, VizierError> {
+        std::future::pending().await
+    }
+}
+
+/// The message is read whatever happens to the script, and the agent is told why it is gone.
+#[tokio::test]
+async fn a_script_whose_move_cannot_be_recorded_is_cut_off_with_the_reason() {
+    let f = fixture();
+    let empty = rusqlite::Connection::open_in_memory().unwrap();
+    let nowhere = Arc::new(VizierStorage::new(SqlStorage::new(crate::storage::sql::SqlStore::sqlite(empty))));
+    let scripts = DetachedScripts::new(
+        nowhere.clone(),
+        VizierTransport::new(),
+        crate::file_manager::FileManager::new(
+            f._dir.path(),
+            Arc::new(crate::storage::blob::LocalBlobStore::new(f._dir.path())),
+        ),
+        Notifications::new(nowhere),
+    );
+    let router = ToolRouter { default_toolset: VizierToolSet::new().tool(Forever), ..ToolRouter::empty() };
+    let limits = SandboxLimits { timeout: Duration::from_secs(20), tools_enabled: true };
+    let tool = crate::agents::tools::python_for_tests(router, limits, Some(scripts.clone()));
+    let handoff = crate::agents::handoff::Handoff::new();
+    let ctx = ToolContext { handoff: handoff.clone(), ..ctx(chat(), 0) };
+
+    let input = serde_json::json!({ "intent": "wait", "code": "wait_forever()" });
+    let call = tool.call(serde_json::from_value(input).unwrap(), &ctx);
+    let press = async {
+        while !handoff.request() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    let (answer, ()) = tokio::time::timeout(Duration::from_secs(5), async { tokio::join!(call, press) }).await.unwrap();
+    let err = answer.unwrap_err();
+    assert!(err.0.starts_with("Interrupted: ") && err.0.contains("could not record the detached script"), "{err}");
+    assert_eq!(scripts.live_count(), 0);
+}
+
 /// Through the real `execute_python`: the handle comes back at once, and a value the turn
 /// armed as secret is scrubbed from the stored intent, code and outcome.
 #[tokio::test]
