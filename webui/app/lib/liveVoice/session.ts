@@ -568,16 +568,9 @@ export class LiveVoiceClient {
 
     /** The person finished: stop the reply they heard, and hand over what they said. */
     private endUtterance(voicedForMs: number): void {
-        // A blip is not a person finishing a sentence (bro-pm's DoD for the lost-TTS report):
-        // a knock, a chair or an AGC step must not cut a reply that is being spoken. The
-        // utterance the server already has is abandoned rather than closed — the next
-        // `speech_start` replaces it, which `open_utterance` already does
-        // (`session.rs:300-306`), so no new contract and no new frame.
-        //
-        // The cost is stated rather than hidden: an utterance shorter than `MIN_VOICED_MS`
-        // leaves its audio on the server unclosed until the next one arrives. The server's
-        // own cap (`max_utterance_seconds`) still bounds it, and a blip that never repeats
-        // costs one abandoned buffer, not a lost sentence.
+        // A blip is not a person finishing a sentence: a knock, a chair or an AGC step must not cut
+        // a reply that is being spoken. The utterance the server already has is left open; the next
+        // `speech_start` replaces it, and `max_utterance_seconds` bounds it if none comes.
         if (this.replyAudible && voicedForMs < MIN_VOICED_MS) {
             if (this.utteranceId) {
                 this.utteranceId = 0
@@ -591,9 +584,8 @@ export class LiveVoiceClient {
         // immediately rather than after a round trip. The server goes
         // on with the work, which reads the sentence, and answers with the state word.
         //
-        // Both latency marks start here, and only here: the utterance closing is the
-        // event SC-001 and SC-002 time from, not the server's answer arriving. When the
-        // recorder is off this is one boolean read and no allocation.
+        // Both latency marks start here, and only here: at the utterance closing, not at the
+        // server's answer. When the recorder is off this is one boolean read and no allocation.
         const marking = liveVoiceMetricsEnabled()
         const endOfUtterance = marking ? this.now() : 0
         const stopping = this.now()
