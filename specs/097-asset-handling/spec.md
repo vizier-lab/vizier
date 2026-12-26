@@ -45,7 +45,7 @@ A person running Vizier on several machines attaches a file, or an agent reads o
 
 1. **Given** a cluster of three machines, **When** a file is uploaded, **Then** the upload succeeds and exactly one copy is stored.
 2. **Given** the same cluster, **When** an agent reads an attachment, **Then** no temporary copy remains afterwards.
-3. **Given** a single machine, **When** files are uploaded and read, **Then** behaviour is unchanged.
+3. **Given** a single machine, **When** a file is attached to a message and sent, **Then** one copy is stored, not one per step it passes through.
 
 ---
 
@@ -99,7 +99,7 @@ A person uploads a file and sees how far it has got. An administrator of a serve
 2. **Given** several maximum-size files uploaded at once, **When** they arrive, **Then** server memory does not grow in proportion to their total size.
 3. **Given** a client built for the current upload method, **When** it uploads an allowed file, **Then** it still works.
 4. **Given** the desktop app's local engine with no limit set, **When** a person attaches a 500 MB file, **Then** it uploads and the app stays responsive.
-5. **Given** an administrator or app owner changes the limit, **When** the next file is uploaded, **Then** the new limit applies and is the one shown.
+5. **Given** an administrator or app owner changes the limit, **When** Vizier has restarted, **Then** the new limit applies and is the one shown.
 6. **Given** a large file is uploading, **When** the person watches it, **Then** they see how much has been sent, and it shows as finished only once the file is stored.
 7. **Given** several files are uploading, **When** one is cancelled or fails, **Then** each file shows its own state and the others continue.
 8. **Given** one of several files failed, **When** the others finish, **Then** the message is not sent; sending again retries only the failed file, and removing it lets the message go without it.
@@ -119,7 +119,7 @@ A person uploads a file and sees how far it has got. An administrator of a serve
 - A preview must be no easier to obtain than its original.
 - An upload interrupted part way must leave nothing behind.
 - A very large upload that runs out of storage space must fail with a clear message and leave nothing behind.
-- During an upgrade, a cluster running old and new versions together must still handle files.
+- Clearing a conversation's files must not remove a file that one of its messages still shows.
 
 ## Requirements *(mandatory)*
 
@@ -133,7 +133,7 @@ A person uploads a file and sees how far it has got. An administrator of a serve
 
 **Cluster**
 
-- **FR-004**: Each upload MUST be stored exactly once, however many machines are running.
+- **FR-004**: Each upload MUST be stored exactly once, however many machines are running, including after it is sent in a message.
 - **FR-005**: Reading a file MUST NOT leave temporary copies behind, however many machines are running.
 - **FR-006**: An upload MUST NOT be reported as failed because another machine handled it.
 
@@ -195,7 +195,7 @@ A person uploads a file and sees how far it has got. An administrator of a serve
 ## Assumptions
 
 - Script in served files and repeated handling of file requests on a cluster were found by reading the code. Each must be reproduced by a failing test before it is fixed.
-- All machines in a cluster use the same file storage.
+- All machines in a cluster use the same file storage and run the same version, as Vizier already requires.
 - The existing 25 MB web limit is the right default for servers.
 - When the desktop app is connected to a server, the server's limit applies, not the app's.
 - With no limit, the free space in storage is the only bound. Limits on preview making and on what a model receives still apply.
