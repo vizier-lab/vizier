@@ -67,8 +67,9 @@ type Props = {
         queue?: boolean,
         /** What the message is about. */
         references?: Reference[]
-    ) => void
-    onSendAudio: (attachment: VizierAttachment, references?: Reference[]) => void
+    ) => boolean | void
+    /** False from either: it did not go out, so it stays in the box. */
+    onSendAudio: (attachment: VizierAttachment, references?: Reference[]) => boolean | void
     onCommand: (command: 'abort' | 'checkpoint' | 'lobotomy') => void
     onStop: () => void
     /** `/btw <question>`: opens the side chat window, which asks `question` at once. */
@@ -292,6 +293,8 @@ export function Composer({
         setPending((all) => all.filter((x) => x.id !== id))
     }
 
+    const notSent = () => toast.error('Not sent: this chat is still connecting', 'Your message is still in the box. Try again in a moment.')
+
     const send = async (queue = false) => {
         // One send at a time: a second one would upload the same files again and send the message twice.
         if (sending.has(key)) return
@@ -372,7 +375,11 @@ export function Composer({
             }
             // Only where the message is drawn above this box: Home leads to another page.
             if (draft && here.current === key) leaveBox(text, box.current?.querySelector('textarea'))
-            onSend(text, uploaded, spoken, queue, references)
+            if (onSend(text, uploaded, spoken, queue, references) === false) {
+                setPending((all) => [...ready.filter((p) => still.has(p.id) && !all.some((x) => x.id === p.id)), ...all])
+                notSent()
+                return
+            }
             setReferences(key, draftReferences(useDrafts.getState().references, key).filter((r) => !references.includes(r)))
             // Only the text that was sent is cleared: what was typed meanwhile stays.
             const stepped = aside.current
@@ -471,12 +478,8 @@ export function Composer({
         setUploading(key, true)
         player.current?.pause()
         try {
-            onSendAudio(
-                await uploadFile(
-                    new File([blob], 'voice-message.wav', { type: blob.type })
-                ),
-                references
-            )
+            const recording = await uploadFile(new File([blob], 'voice-message.wav', { type: blob.type }))
+            if (onSendAudio(recording, references) === false) return notSent()
             setReferences(key, [])
             // Moved on meanwhile: what is recorded now belongs to another conversation.
             if (here.current === key) setVoice(null)

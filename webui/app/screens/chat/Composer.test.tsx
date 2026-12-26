@@ -218,6 +218,24 @@ describe('the message box', () => {
         expect(stored.size).toBe(0)
     })
 
+    it('keeps everything when the message could not go out', async () => {
+        vi.mocked(uploadFile).mockResolvedValue({ filename: 'notes.md', content: { local: 'x' } } as never)
+        host.setAttribute('data-inset', '')
+        const onSend = vi.fn((): boolean => false)
+        await draw({ draft: first, onSend })
+        await type('see this')
+        await drop('notes.md')
+        await act(async () => useDrafts.getState().refer(first, { kind: 'quote', text: 'the counts match' }))
+        await press(button('Send'))
+        expect(field().value).toBe('see this')
+        expect(host.textContent).toContain('notes.md')
+        expect(host.textContent).toContain('the counts match')
+        onSend.mockReturnValue(true)
+        await press(button('Send'))
+        expect(field().value).toBe('')
+        expect(host.textContent).not.toContain('notes.md')
+    })
+
     it('puts back a draft that made way for a command', async () => {
         await draw({ draft: first })
         await type('half a thought')

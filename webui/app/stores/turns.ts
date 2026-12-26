@@ -47,6 +47,7 @@ type TurnStore = {
     open: (agentId: string, topicId: string, channel?: string) => Promise<void>
     /** Leaves a topic. One the agent is still working on stays connected until it is done. */
     close: (agentId: string, topicId: string) => void
+    /** False when the connection is not up, and nothing was sent. */
     send: (
         agentId: string,
         topicId: string,
@@ -58,10 +59,10 @@ type TurnStore = {
         queue?: boolean,
         /** What the message is about. */
         references?: Reference[]
-    ) => void
+    ) => boolean
     /** Has the agent read a waiting message at once, cutting off the step it is on. */
     sendNow: (agentId: string, topicId: string, sentAt: string | undefined) => void
-    sendAudio: (agentId: string, topicId: string, attachment: object, choice?: ChatChoice | null, references?: Reference[]) => void
+    sendAudio: (agentId: string, topicId: string, attachment: object, choice?: ChatChoice | null, references?: Reference[]) => boolean
     /** A person's turn from a client tool's drawing (`sourceCallId`) or from an agent page (`page`, spec 063). */
     clientEvent: (agentId: string, topicId: string, text: string, data?: unknown, sourceCallId?: string, page?: { page_id: string; version: number }, attachments?: object[]) => void
     /** Save an agent page's state: one value per page, shared by its versions. */
@@ -404,6 +405,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
             const frame = { ...request({ chat: text }, attachments, spoken, choice, references), ...(queue ? { queue: true } : {}) }
             const sent = useConnection.getState().send(agentId, topicId, frame)
             if (sent) dispatch(agentId, topicId, { type: 'send', id, text, attachments: attachments as never, spoken, references, now: frame.timestamp })
+            return sent
         },
 
         sendNow: (agentId, topicId, sentAt) => {
@@ -415,7 +417,8 @@ export const useTurns = create<TurnStore>()((set, get) => {
             // A recording is a message like any other: it goes now, and waits its turn at the agent.
             releaseForMessage({ agentId, topicId })
             const frame = { ...request({ audio_chat: [attachment, null] } as never, undefined, undefined, choice, references), expect_audio_reply: true }
-            if (useConnection.getState().send(agentId, topicId, frame)) {
+            const sent = useConnection.getState().send(agentId, topicId, frame)
+            if (sent) {
                 dispatch(agentId, topicId, {
                     type: 'send',
                     id: String(nextId++),
@@ -425,6 +428,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
                     now: frame.timestamp,
                 })
             }
+            return sent
         },
 
         react: (agentId, topicId, uid, emoji, action) => {
