@@ -27,6 +27,7 @@ import {
   Code,
   Contrast,
   Copy,
+  CornerUpLeft,
   Ellipsis,
   ExternalLink,
   Eye,
@@ -321,6 +322,7 @@ export const icons = {
   "flag": Flag,
   // The browser card's sound, and giving the browser back
   "volume-x": VolumeX,
+  "reply": CornerUpLeft,
   "undo": Undo2,
   // Companion mode: the chat header's button
   "companion": MousePointer2,
@@ -483,6 +485,7 @@ export const lucideNames: Record<IconName, string> = {
   "keyboard": "keyboard",
   "flag": "flag",
   "volume-x": "volume-x",
+  "reply": "corner-up-left",
   "undo": "undo-2",
   "companion": "mouse-pointer-2",
   "remote": "monitor-smartphone",

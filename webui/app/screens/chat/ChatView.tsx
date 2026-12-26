@@ -31,10 +31,12 @@ import { useCompanionToggle } from './useCompanionToggle'
 import { useRemoteToggle } from './useRemoteToggle'
 import { promoteTopicFile } from '../../api/endpoints/artifacts'
 import { PromotionContext } from '../shared/filePromotion'
+import { ReferringContext } from '../shared/references'
 import { OpenWork } from './openWork'
 import { useLiveVoice } from './useLiveVoice'
 import { LiveCallRow } from './LiveCallRow'
 import { ModelOverridePicker } from './ModelOverridePicker'
+import type { Reference } from '../../lib/references'
 import { readChatChoice, writeChatChoice, type ChatChoice } from '../../lib/modelOverride'
 import type { SessionFileRecord } from '../../api/frames'
 import { useAction } from '../../stores/actions'
@@ -46,7 +48,7 @@ import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
 import { canManageArtifacts, useAgentAllows } from '../../lib/access'
 import { useTurns } from '../../stores/turns'
-import { draftKey } from '../../stores/chatDrafts'
+import { draftKey, useDrafts } from '../../stores/chatDrafts'
 import { handoff } from '../../stores/handoff'
 import { usePin } from './usePin'
 import { conversationTitle, UNTITLED } from '../../lib/conversations'
@@ -341,6 +343,21 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         [mayPromote, state.files, agentId, channel, topicId]
     )
 
+    const referring = useMemo(
+        () =>
+            draft
+                ? {
+                      files: state.files,
+                      refer: (reference: Reference) => {
+                          useDrafts.getState().refer(draft, reference)
+                          // After the preview it may have been pressed in has given the focus back.
+                          requestAnimationFrame(() => composerBox.current?.querySelector('textarea')?.focus())
+                      },
+                  }
+                : null,
+        [draft, state.files]
+    )
+
     const lastRequestText = () => {
         for (let i = state.entries.length - 1; i >= 0; i--) {
             const r = state.entries[i].content.Request
@@ -471,6 +488,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     edge, so the messages' scroll bar sits at the panel's edge, not beside the card. */}
                 <div className="relative flex min-h-0 flex-1">
                 <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+                <ReferringContext.Provider value={referring}>
                 <PromotionContext.Provider value={promotion}>
                     <OpenWork.Provider value={openWork}>
                         <MessageList
@@ -555,6 +573,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         />
                     </OpenWork.Provider>
                 </PromotionContext.Provider>
+                </ReferringContext.Provider>
 
                 {/* The composer floats over the messages: a solid box, over a fade to the page colour so the line below it stays readable. */}
                 <div
@@ -629,7 +648,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                     ? 'The selected model is unavailable. Choose another model.'
                                     : undefined
                         }
-                        onSend={(text, attachments, spoken, queue) =>
+                        onSend={(text, attachments, spoken, queue, references) =>
                             send(
                                 agentId,
                                 topicId ?? '',
@@ -637,15 +656,17 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 attachments,
                                 spoken,
                                 canOverrideModel && channel && userId ? chatChoice : null,
-                                queue
+                                queue,
+                                references
                             )
                         }
-                        onSendAudio={(attachment) =>
+                        onSendAudio={(attachment, references) =>
                             sendAudio(
                                 agentId,
                                 topicId ?? '',
                                 attachment,
-                                canOverrideModel && channel && userId ? chatChoice : null
+                                canOverrideModel && channel && userId ? chatChoice : null,
+                                references
                             )
                         }
                         onCommand={(c) => command(agentId, topicId ?? '', c)}

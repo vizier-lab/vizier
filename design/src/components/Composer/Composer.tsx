@@ -89,6 +89,10 @@ export type ComposerProps = {
   onStop?: () => void;
   /** Can't send: the reason replaces the placeholder ("Archivist can't answer until it restarts"). */
   disabledReason?: string;
+  /** What the message is about: `ReferenceChip`s. They say nothing alone, so Send waits for words or a file. */
+  references?: ReactNode;
+  /** Backspace in an empty box: takes the last reference out. */
+  onDropReference?: () => void;
   /** Attachment chips above the text. */
   attachments?: ReactNode;
   onAttach?: () => void;
@@ -159,6 +163,8 @@ export function Composer({
   uploading,
   onStop,
   disabledReason,
+  references,
+  onDropReference,
   attachments,
   onAttach,
   onMic,
@@ -232,6 +238,11 @@ export function Composer({
   }, [remoteOpen]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Backspace" && !value && references && onDropReference) {
+      e.preventDefault();
+      onDropReference();
+      return;
+    }
     if (suggest && suggestOpen) {
       if (e.key === "Escape") {
         // `useDismiss` puts the menu away: doing it here too would let the same press reach what is open under it.
@@ -360,6 +371,7 @@ export function Composer({
             </Presence>
           )}
           {call && <div className={cx(!bare && "px-14 pt-12")}>{call}</div>}
+          {references && <div className={cx("flex flex-wrap gap-6", !bare && "px-10 pt-10")}>{references}</div>}
           {attachments && <div className={cx("flex flex-wrap gap-6", !bare && "px-10 pt-10")}>{attachments}</div>}
           {/* The text on a line of its own, the tools under it. A recording takes the text's place in the tools' line. */}
           <div className={cx("flex items-center", bare ? "gap-x-4 gap-y-10" : "gap-x-2 gap-y-6 p-6 max-lg:p-4", (bare || !voice) && "flex-wrap")}>

@@ -38,6 +38,9 @@ export const NoPreview: Story = { args: { name: "q3-vendor-spend.xlsx", size: "1
 /** A long name with no preview wraps, up to three lines. */
 export const LongName: Story = { args: { name: "invoices-q3-2026-all-vendors-reconciled-final.zip", size: "1.4 MB", preview: undefined, action: "download" } };
 
+/** In a conversation: hovering it offers to write about it, without opening it first. */
+export const Reply: Story = { args: { onReply: () => {} } };
+
 /** The preview is still loading. */
 export const Loading: Story = { args: { name: "vendors.csv", size: "6 KB", preview: undefined, loading: true } };
 

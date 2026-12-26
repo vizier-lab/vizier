@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { sameReference, type Reference } from '../lib/references'
 import { read, write } from '../lib/remember'
 
 /** A file waiting in the message box. */
@@ -12,10 +13,14 @@ export type DraftFile = {
 type DraftStore = {
     text: Record<string, string>
     files: Record<string, DraftFile[]>
+    references: Record<string, Reference[]>
     /** Conversations whose files or recording are on their way. */
     uploading: Record<string, boolean>
     setText: (key: string, next: string | ((current: string) => string)) => void
     setFiles: (key: string, next: (current: DraftFile[]) => DraftFile[]) => void
+    setReferences: (key: string, next: Reference[]) => void
+    /** Adds what the message is about; the same thing twice is once. */
+    refer: (key: string, reference: Reference) => void
     setUploading: (key: string, on: boolean) => void
     /** The conversation is gone, or its box was only ever this page's. */
     forget: (key: string) => void
@@ -23,6 +28,8 @@ type DraftStore = {
 
 const PREFIX = 'vizier.chat.draft.'
 const NO_FILES: DraftFile[] = []
+const NO_REFERENCES: Reference[] = []
+const referencesKey = (key: string) => `${key}.references`
 
 /** Names the draft of one person's conversation; kept in this browser across reloads. */
 export const draftKey = (userId: string, agentId: string, channel: string, topicId: string) =>
@@ -40,6 +47,20 @@ export function draftText(text: Record<string, string>, key: string): string {
 
 export const draftFiles = (files: Record<string, DraftFile[]>, key: string) => files[key] ?? NO_FILES
 
+// One array per stored value: a selector that hands back a new one each time never settles.
+const readBack = new Map<string, Reference[]>()
+
+export function draftReferences(references: Record<string, Reference[]>, key: string): Reference[] {
+    const held = references[key]
+    if (held) return held
+    if (!kept(key)) return NO_REFERENCES
+    if (!readBack.has(key)) {
+        const stored = read<unknown>(referencesKey(key), null)
+        readBack.set(key, Array.isArray(stored) ? (stored as Reference[]) : NO_REFERENCES)
+    }
+    return readBack.get(key)!
+}
+
 const without = <T>(all: Record<string, T>, key: string) => {
     const { [key]: _gone, ...rest } = all
     return rest
@@ -47,12 +68,13 @@ const without = <T>(all: Record<string, T>, key: string) => {
 
 /**
  * What is written but not sent, per conversation. It lives outside the message box, so an upload
- * that ends after the person moved on still settles the draft it belongs to. The text outlives a
- * reload; files can't be kept in browser storage and don't.
+ * that ends after the person moved on still settles the draft it belongs to. The text and what it is
+ * about outlive a reload; files can't be kept in browser storage and don't.
  */
 export const useDrafts = create<DraftStore>()((set, get) => ({
     text: {},
     files: {},
+    references: {},
     uploading: {},
     setText: (key, next) => {
         const value = typeof next === 'function' ? next(draftText(get().text, key)) : next
@@ -60,9 +82,22 @@ export const useDrafts = create<DraftStore>()((set, get) => ({
         set((s) => ({ text: { ...s.text, [key]: value } }))
     },
     setFiles: (key, next) => set((s) => ({ files: { ...s.files, [key]: next(draftFiles(s.files, key)) } })),
+    setReferences: (key, next) => {
+        readBack.delete(key)
+        if (kept(key)) write(referencesKey(key), next.length ? next : undefined)
+        set((s) => ({ references: { ...s.references, [key]: next } }))
+    },
+    refer: (key, reference) => {
+        const held = draftReferences(get().references, key)
+        if (!held.some((r) => sameReference(r, reference))) get().setReferences(key, [...held, reference])
+    },
     setUploading: (key, on) => set((s) => ({ uploading: { ...s.uploading, [key]: on } })),
     forget: (key) => {
-        if (kept(key)) write(key, undefined)
-        set((s) => ({ text: without(s.text, key), files: without(s.files, key), uploading: without(s.uploading, key) }))
+        if (kept(key)) {
+            write(key, undefined)
+            write(referencesKey(key), undefined)
+            readBack.delete(key)
+        }
+        set((s) => ({ text: without(s.text, key), files: without(s.files, key), references: without(s.references, key), uploading: without(s.uploading, key) }))
     },
 }))

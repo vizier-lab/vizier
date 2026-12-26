@@ -14,13 +14,15 @@ export type AgentReplyProps = {
   reactions?: ReactNode;
   /** "anthropic/claude-sonnet-5-5 · 6.1k in · 712 out · ~$0.03". */
   stats?: ReactNode;
+  /** Starts a message about the whole reply. */
+  onReply?: () => void;
   onCopy?: () => void;
   onMore?: () => void;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** An agent's reply with its meta row. Copy and ⋯ sit at the end of the meta row and show on hover or focus,
+/** An agent's reply with its meta row. Reply, Copy and ⋯ sit at the end of the meta row and show on hover or focus,
  *  so the text keeps the column's full width, as wide as the activity trail above it. */
-export function AgentReply({ children, state = "default", error, reactions, stats, onCopy, onMore, className, ...rest }: AgentReplyProps) {
+export function AgentReply({ children, state = "default", error, reactions, stats, onReply, onCopy, onMore, className, ...rest }: AgentReplyProps) {
   return (
     <div className={cx("group relative flex flex-col gap-4", className)} {...rest}>
       <div className="type-prose text-fg" aria-busy={state === "streaming" || undefined}>
@@ -35,11 +37,12 @@ export function AgentReply({ children, state = "default", error, reactions, stat
           {error}
         </p>
       )}
-      {state !== "streaming" && (reactions || stats || onCopy || onMore) && (
+      {state !== "streaming" && (reactions || stats || onReply || onCopy || onMore) && (
         <div className="flex min-h-34 items-center gap-12">
           {reactions && <div className="flex items-center gap-6">{reactions}</div>}
           {stats && <span className="min-w-0 truncate type-mono-xs text-faint">{stats}</span>}
-          <div className="ml-auto flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+          <div className="ml-auto flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
+            {onReply && <IconButton variant="ghost" size="sm" icon="reply" aria-label="Reply to this message" title="Reply" onClick={onReply} />}
             {onCopy && <IconButton variant="ghost" size="sm" icon="copy" aria-label="Copy reply" onClick={onCopy} />}
             {onMore && <IconButton variant="ghost" size="sm" icon="more" aria-label="More actions" onClick={onMore} />}
           </div>

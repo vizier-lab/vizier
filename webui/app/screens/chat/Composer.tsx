@@ -2,6 +2,7 @@ import {
     Attachment,
     Composer as LibraryComposer,
     DropZone,
+    ReferenceChip,
     VoiceRecorder,
     type ComposerCompanion,
     type ComposerRemote,
@@ -19,8 +20,9 @@ import { isEntitySuggestion, suggestionsFor, useLinkTargets, type EntitySuggesti
 import { skillDescription } from '../../lib/skillDescription'
 import { useFileDrop } from '../../lib/useFileDrop'
 import { useMobile } from '../../lib/useMobile'
-import { draftFiles, draftText, useDrafts, type DraftFile } from '../../stores/chatDrafts'
+import { draftFiles, draftReferences, draftText, useDrafts, type DraftFile } from '../../stores/chatDrafts'
 import { toast } from '../../stores/toasts'
+import { referenceLabel, type Reference } from '../../lib/references'
 import { fileSize, MAX_UPLOAD_BYTES, uploadEach, uploadFile } from '../../lib/upload'
 import { WavRecorder } from '../../lib/wavRecorder'
 import type { VizierAttachment } from '../../api/frames'
@@ -63,9 +65,11 @@ type Props = {
         attachments: VizierAttachment[],
         spoken: boolean,
         /** Run it as a new turn after the one in progress (Ctrl/Cmd+Enter while busy, spec 062). */
-        queue?: boolean
+        queue?: boolean,
+        /** What the message is about. */
+        references?: Reference[]
     ) => void
-    onSendAudio: (attachment: VizierAttachment) => void
+    onSendAudio: (attachment: VizierAttachment, references?: Reference[]) => void
     onCommand: (command: 'abort' | 'checkpoint' | 'lobotomy') => void
     onStop: () => void
     /** `/btw <question>`: opens the side chat window, which asks `question` at once. */
@@ -127,9 +131,10 @@ export function Composer({
     const key = draft ?? own
     const here = useRef(key)
     here.current = key
-    const { setText, setFiles, setUploading, forget } = useDrafts.getState()
+    const { setText, setFiles, setReferences, setUploading, forget } = useDrafts.getState()
     const value = useDrafts((s) => draftText(s.text, key))
     const pending = useDrafts((s) => draftFiles(s.files, key))
+    const references = useDrafts((s) => draftReferences(s.references, key))
     // A file is on its way: the chips show it and Send waits for it.
     const uploading = useDrafts((s) => !!s.uploading[key])
     const setValue = useCallback((next: string | ((current: string) => string)) => setText(key, next), [setText, key])
@@ -398,7 +403,8 @@ export function Composer({
                 toast.error("Couldn't upload the attachment", failed[0])
                 return
             }
-            onSend(text, uploaded, spoken, queue)
+            onSend(text, uploaded, spoken, queue, references)
+            setReferences(key, draftReferences(useDrafts.getState().references, key).filter((r) => !references.includes(r)))
             // Only the text that was sent is cleared: what was typed meanwhile stays.
             const draft = aside.current
             aside.current = ''
@@ -499,8 +505,10 @@ export function Composer({
             onSendAudio(
                 await uploadFile(
                     new File([blob], 'voice-message.wav', { type: blob.type })
-                )
+                ),
+                references
             )
+            setReferences(key, [])
             // Moved on meanwhile: what is recorded now belongs to another conversation.
             if (here.current === key) setVoice(null)
         } catch (e) {
@@ -594,6 +602,19 @@ export function Composer({
                 spoken={ttsEnabled ? { on: spoken, onChange: setSpoken } : undefined}
                 onTalk={onTalk}
                 call={call}
+                references={
+                    references.length > 0
+                        ? references.map((r) => (
+                              <ReferenceChip
+                                  key={r.kind + referenceLabel(r)}
+                                  kind={r.kind}
+                                  label={referenceLabel(r)}
+                                  onRemove={() => setReferences(key, references.filter((x) => x !== r))}
+                              />
+                          ))
+                        : undefined
+                }
+                onDropReference={() => setReferences(key, references.slice(0, -1))}
                 attachments={
                     pending.length > 0 ? (
                         <>

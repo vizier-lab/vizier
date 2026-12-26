@@ -32,6 +32,8 @@ export type FilePreviewProps = {
   onNext?: () => void;
   /** Dialog: a button in words before the icons, for the one thing to do with this file: Promote. */
   action?: ReactNode;
+  /** Dialog: starts a message about this file, where there is a conversation to write in. */
+  onReply?: () => void;
   /** Left out for a file that can't be reached. */
   onDownload?: () => void;
   onOpenInTab?: () => void;
@@ -81,6 +83,7 @@ function DialogPreview({
   onPrevious,
   onNext,
   action,
+  onReply,
   onDownload,
   onOpenInTab,
   onClose,
@@ -120,6 +123,7 @@ function DialogPreview({
       </div>
       {viewBar && <div className="flex shrink-0 items-center pr-4">{viewBar}</div>}
       {action && <div className="flex shrink-0 items-center pr-4">{action}</div>}
+      {onReply && <IconButton variant="ghost" icon="reply" aria-label="Reply about this file" title="Reply about this file" onClick={onReply} />}
       {details != null && (
         <IconButton variant="ghost" icon="info" aria-label="Details" title="Details" selected={shown} aria-expanded={shown} aria-controls={shown ? panel : undefined} onClick={toggle} />
       )}
@@ -233,6 +237,7 @@ function InlinePreview({
   onPrevious,
   onNext,
   action: _action,
+  onReply: _onReply,
   onDownload,
   onOpenInTab,
   onClose,

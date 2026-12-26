@@ -177,6 +177,7 @@ export * from "./components/Radio";
 export * from "./components/EmojiPicker";
 export * from "./components/Reaction";
 export * from "./components/RecalledMemoryRow";
+export * from "./components/Reference";
 export * from "./components/RevisionRow";
 export * from "./components/RoleRow";
 export * from "./components/Row";

@@ -197,6 +197,27 @@ describe('the message box', () => {
         expect(stored.has(first)).toBe(false)
     })
 
+    it('carries what it is about with the message, and keeps it over a reload', async () => {
+        const onSend = vi.fn()
+        await draw({ draft: first, onSend })
+        const refer = (r: Parameters<ReturnType<typeof useDrafts.getState>['refer']>[1]) => act(async () => useDrafts.getState().refer(first, r))
+        await refer({ kind: 'file', name: 'counts.csv' })
+        await refer({ kind: 'file', name: 'counts.csv' })
+        await refer({ kind: 'quote', text: 'the counts match', uid: 'r1' })
+        await act(async () => useDrafts.setState({ text: {}, files: {}, references: {} }))
+        expect(host.textContent!.split('counts.csv')).toHaveLength(2)
+        // On their own they say nothing yet.
+        expect(button('Send')!.disabled).toBe(true)
+        await type('why?')
+        await press(button('Send'))
+        expect(onSend.mock.calls[0][4]).toEqual([
+            { kind: 'file', name: 'counts.csv' },
+            { kind: 'quote', text: 'the counts match', uid: 'r1' },
+        ])
+        expect(host.textContent).not.toContain('counts.csv')
+        expect(stored.size).toBe(0)
+    })
+
     it('puts back a draft that made way for a command', async () => {
         await draw({ draft: first })
         await type('half a thought')
