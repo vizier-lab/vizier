@@ -28,6 +28,8 @@ import { useAgents } from './agents'
 import type { PromptMark, HistoryPoint } from '../lib/prompts'
 
 const PAGE = 50
+/** How many left conversations are kept to draw again. */
+const RECENT = 10
 
 interface Meta {
     /** No older entries to load above the oldest held. */
@@ -47,6 +49,8 @@ type TurnStore = {
     open: (agentId: string, topicId: string, channel?: string) => Promise<void>
     /** Leaves a topic. One the agent is still working on stays connected until it is done. */
     close: (agentId: string, topicId: string) => void
+    /** Keeps nothing of a deleted conversation to draw again. */
+    forget: (agentId: string, topicId: string, channel?: string) => void
     /** False when the connection is not up, and nothing was sent. */
     send: (
         agentId: string,
@@ -107,6 +111,31 @@ const opening = new Map<string, symbol>()
 const left = new Map<string, { queued: QueuedMessage[]; held: Set<string> }>()
 
 const leftKey = (key: string, channel: string) => `${channel}/${key}`
+
+type Snapshot = Pick<TopicState, 'entries' | 'files' | 'title' | 'context' | 'pageStates'> & { userId?: string }
+
+/**
+ * Conversations left idle, least recently left first. Reopening one draws it at once while it is
+ * read again: nothing is heard of a closed conversation, so what is kept is never taken as current.
+ * Memory only, so no chat content is left on disk.
+ */
+const recent = new Map<string, Snapshot>()
+
+function keep(key: string, { entries, files, title, context, pageStates }: TopicState) {
+    const user = useSession.getState().user
+    // Signed out: the screen closes after the person is gone.
+    if (!user) return
+    recent.delete(key)
+    recent.set(key, { userId: user.user_id, entries: entries.slice(-PAGE), files, title, context, pageStates })
+    if (recent.size > RECENT) recent.delete(recent.keys().next().value!)
+}
+
+function recall(key: string): Omit<Snapshot, 'userId'> | undefined {
+    const kept = recent.get(key)
+    if (!kept || kept.userId !== useSession.getState().user?.user_id) return
+    const { userId: _, ...snapshot } = kept
+    return snapshot
+}
 
 /**
  * Conversations left while the agent was still busy, each with what to undo once it closes. The
@@ -205,6 +234,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
         forgetRemote(agentId, topicId)
         const key = topicKey(agentId, topicId)
         const topic = get().topics[key]
+        if (topic && get().meta[key]?.loaded && !busy(topic)) keep(leftKey(key, channelOf(agentId, topicId)), topic)
         if (topic?.queued.length) {
             left.set(leftKey(key, channelOf(agentId, topicId)), {
                 queued: topic.queued,
@@ -236,6 +266,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
             const cut = key.indexOf('/')
             drop(key.slice(0, cut), key.slice(cut + 1))
         }
+        recent.clear()
     })
 
     return {
@@ -272,7 +303,9 @@ export const useTurns = create<TurnStore>()((set, get) => {
             const mine = Symbol()
             opening.set(key, mine)
             channels.set(key, channel)
-            update(key, (s) => (s.session.agent_id ? s : emptyTopic({ agent_id: agentId, channel, topic: topicId })))
+            const cached = recall(leftKey(key, channel))
+            const drawn = new Set(cached?.entries.map((e) => e.uid))
+            update(key, (s) => (s.session.agent_id ? s : { ...emptyTopic({ agent_id: agentId, channel, topic: topicId }), ...cached }))
 
             void refreshPrompts(agentId, topicId)
             const [history, detail, files, scripts, workers] = await Promise.allSettled([
@@ -285,7 +318,13 @@ export const useTurns = create<TurnStore>()((set, get) => {
             if (opening.get(key) !== mine) return
             if (history.status === 'fulfilled') {
                 const entries = history.value ?? []
-                update(key, (s) => reduce(s, { type: 'history', entries }))
+                // The page read replaces the cached one: merged, what was deleted meanwhile would stay.
+                update(key, (s) => {
+                    const base = cached
+                        ? { ...s, entries: s.entries.filter((e) => !drawn.has(e.uid)), context: null, error: null }
+                        : s
+                    return reduce(base, { type: 'history', entries })
+                })
                 setMeta(key, { exhausted: entries.length < PAGE })
             }
             if (detail.status === 'fulfilled' && detail.value?.is_thinking) {
@@ -394,6 +433,13 @@ export const useTurns = create<TurnStore>()((set, get) => {
                 return
             }
             drop(agentId, topicId)
+        },
+
+        forget: (agentId, topicId, channel = CHANNEL) => {
+            const key = topicKey(agentId, topicId)
+            recent.delete(leftKey(key, channel))
+            // Still on screen: closing it must not keep it again.
+            if (get().meta[key] && channelOf(agentId, topicId) === channel) setMeta(key, { loaded: false })
         },
 
         send: (agentId, topicId, text, attachments, spoken, choice, queue, references) => {
