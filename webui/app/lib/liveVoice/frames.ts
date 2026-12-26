@@ -45,12 +45,15 @@ export type EndReason =
     | 'key_revoked'
     | 'key_expired'
     | 'moved'
+    /** One sentence was refused, as a typed message would be; the call goes on. */
+    | 'refused'
 
 /** A control frame: the only family that arrives on the session socket's broadcast. */
 export type ControlFrame =
     | { type: 'state'; state: SessionState; generation: number; reason?: EndReason | null }
     | { type: 'heard'; utterance_id: string; filename: string; url: string }
-    | { type: 'transcript'; utterance_id: string; text: string; submitted: boolean }
+    /** `carried`: it went with what its end frame carried. An older server never says so. */
+    | { type: 'transcript'; utterance_id: string; text: string; submitted: boolean; carried: boolean }
     | { type: 'error'; kind: EndReason; message: string }
     | { type: 'stall'; dropped: number }
     /** Whether the agent has a voice, and whether the server reads replies aloud. */
@@ -97,6 +100,7 @@ export function decodeServerFrame(raw: unknown): ServerFrame | null {
                 utterance_id: String(frame.utterance_id ?? ''),
                 text: String(frame.text ?? ''),
                 submitted: Boolean(frame.submitted),
+                carried: Boolean(frame.carried),
             }
         case 'error':
             return { type: 'error', kind: frame.kind as EndReason, message: String(frame.message ?? '') }

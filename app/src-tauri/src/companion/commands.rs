@@ -6,8 +6,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, State, Webview, image::Image};
 
-use super::{Allowed, Companion, Event, platform::Permission, window};
+use super::{Companion, Event, platform::Permission, window};
 use crate::{
+    agent_access::commands as agent_access,
     browser::{
         Key,
         guard::{ISLAND, is_our_window},
@@ -161,23 +162,33 @@ pub async fn companion_wanted(host: Hosted<'_>, webview: Webview) -> Result<Opti
     Ok(host.wanted.lock().map_err(|e| e.to_string())?.take())
 }
 
-/// Starts the session on a conversation. `false` when the agent has no Companion connection.
+/// Starts the session on a conversation. `false` while the person has Companion off.
 #[tauri::command]
 pub async fn companion_begin(
     agent_id: String,
     topic_id: String,
     agent_name: String,
+    app: AppHandle,
     host: Hosted<'_>,
+    access: State<'_, agent_access::Host>,
     webview: Webview,
 ) -> Result<bool, String> {
     from_island(&webview)?;
+    if !access.companion_on() {
+        return Ok(false);
+    }
     let account = host.sessions.active_id().unwrap_or_default();
-    let Some(allowed) = Allowed::of(&*host.sessions.backend(), &agent_id).await? else { return Ok(false) };
+    let level = access.level(&app).await?;
     // The account may have been switched while its server answered.
     if host.sessions.active_id().unwrap_or_default() != account {
         return Ok(false);
     }
-    host.companion.open(Key { agent_id, topic_id }, account, agent_name, allowed);
+    host.companion.open(Key { agent_id, topic_id }, account, agent_name, level.into());
+    // Turned off while it opened, after the open sessions were ended.
+    if !access.companion_on() {
+        let _ = tauri::async_runtime::spawn_blocking(move || end(&app)).await;
+        return Ok(false);
+    }
     Ok(true)
 }
 
@@ -252,16 +263,23 @@ pub async fn companion_stop(host: Hosted<'_>, webview: Webview) -> Result<(), St
     tauri::async_runtime::spawn_blocking(move || companion.stop()).await.map_err(|e| e.to_string())
 }
 
-/// The person sends a message. Reads the connection again and gives the notes that go with it.
+/// The person sends a message: gives the notes that go with it, or `null` while Companion is off.
 #[tauri::command]
-pub async fn companion_message(wants_control: bool, app: AppHandle, host: Hosted<'_>, webview: Webview) -> Result<Option<Vec<String>>, String> {
+pub async fn companion_message(
+    wants_control: bool,
+    app: AppHandle,
+    host: Hosted<'_>,
+    access: State<'_, agent_access::Host>,
+    webview: Webview,
+) -> Result<Option<Vec<String>>, String> {
     from_island(&webview)?;
-    let Some(key) = host.companion.key() else { return Ok(None) };
-    let Some(allowed) = Allowed::of(&*host.sessions.backend(), &key.agent_id).await? else {
+    if host.companion.key().is_none() {
+        return Ok(None);
+    }
+    if !access.companion_on() {
         let _ = tauri::async_runtime::spawn_blocking(move || end(&app)).await;
         return Ok(None);
-    };
-    host.companion.set_allowed(allowed);
+    }
     if wants_control {
         host.companion.ask_control_again();
     }

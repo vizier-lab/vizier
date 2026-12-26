@@ -43,11 +43,12 @@ fn an_empty_transcript_is_the_too_short_outcome() {
         utterance_id: "u-7".into(),
         text: String::new(),
         submitted: false,
+        carried: false,
     };
     assert_eq!(
         serde_json::to_value(&frame).unwrap(),
         serde_json::json!({
-            "type": "transcript", "utterance_id": "u-7", "text": "", "submitted": false
+            "type": "transcript", "utterance_id": "u-7", "text": "", "submitted": false, "carried": false
         })
     );
 }

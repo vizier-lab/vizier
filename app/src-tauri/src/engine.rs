@@ -9,7 +9,6 @@ use std::{
 use serde::Serialize;
 use tokio::{sync::{Mutex, broadcast}, task::JoinHandle};
 use vizier_core::{
-    storage::integration::IntegrationStorage,
     config::{
         ReflectionConfig, VizierConfig,
         storage::{ObjectsConfig, StorageConfig},
@@ -23,7 +22,7 @@ use vizier_core::{
 use vizier_http::embedded::Dispatcher;
 
 use crate::{
-    settings::{DesktopSettings, WebAccess},
+    settings::{AgentAccess, DesktopSettings, WebAccess},
     web_access::{self, WebAccessHandle, WebAccessStatus},
 };
 
@@ -176,6 +175,21 @@ impl Engine {
         if let Err(e) = settings.save(&self.inner.config_dir) {
             tracing::warn!("cannot save desktop.json: {e}");
         }
+    }
+
+    pub fn agent_access(&self) -> AgentAccess {
+        self.inner.settings.lock().unwrap().agent_access.clone()
+    }
+
+    /// Changes agent access. Unlike the other settings it must reach the disk to count: a switch
+    /// that moved and came back at the next start would be a promise not kept.
+    pub fn set_agent_access(&self, edit: impl FnOnce(&mut AgentAccess)) -> std::io::Result<AgentAccess> {
+        let mut settings = self.inner.settings.lock().unwrap();
+        let mut changed = settings.clone();
+        edit(&mut changed.agent_access);
+        changed.save(&self.inner.config_dir)?;
+        *settings = changed;
+        Ok(settings.agent_access.clone())
     }
 
     pub fn set_companion_shortcut(&self, keys: Option<String>) {
@@ -432,16 +446,6 @@ impl Engine {
         let storage = self.inner.running.lock().await.runtime.as_ref()?.deps().storage.clone();
         let agents = storage.list_agents().await.ok()?;
         Some(agents.into_iter().map(|(id, _)| id).collect())
-    }
-
-    /// The agents that have the Web browser addon, switched on or off.
-    pub async fn browser_agent_ids(&self) -> Option<Vec<String>> {
-        if !self.state().is_serving() {
-            return None;
-        }
-        let storage = self.inner.running.lock().await.runtime.as_ref()?.deps().storage.clone();
-        let integrations = storage.list_integrations().await.ok()?;
-        Some(integrations.into_iter().filter(|i| i.kind == vizier_core::integrations::kinds::web_browser::ID).flat_map(|i| i.agents).collect())
     }
 
     /// The running engine's storage, for tests that need to set up an older workspace's state.

@@ -18,12 +18,18 @@ export const CLIENT_CONTEXT: string[] = [
     'This client is the Vizier WebUI. It renders Markdown in full: a ```mermaid fence is drawn as a diagram, $…$ and $$…$$ as LaTeX, and other fenced code with syntax highlighting, wrapping long lines instead of scrolling sideways. A diagram or a formula is welcome where it says something prose cannot.',
 ]
 
+/** A call says who its client is as it starts, and each sentence said in it is a request. */
+const CALL_FRAMES = ['live_voice_start', 'live_voice_utterance_end']
+
 /**
  * What every request frame carries: this client's tools and categories (client tools protocol
  * §1) and what it can render. Commands, reactions and tool results are not requests, so they
  * carry neither.
  */
 export function withClientExtras(frame: object, topic?: string): object {
+    for (const key of CALL_FRAMES) {
+        if (key in frame) return { [key]: { ...(frame as Record<string, object>)[key], ...clientExtras(topic) } }
+    }
     if (!('content' in frame) || (frame as { content: object }).content === null) return frame
     const content = (frame as { content: object }).content
     if ('command' in content) return frame

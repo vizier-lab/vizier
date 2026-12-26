@@ -13,7 +13,7 @@ import {
     IslandAsk,
     type IslandAgent,
 } from '@vizier/design'
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { getAgent, type Agent } from '../../api/endpoints/agents'
 import type { CompanionAbilities, CompanionStatus, DesktopCompanion } from '../../api/transport'
 import type { Turn, VizierAttachment } from '../../api/frames'
@@ -71,7 +71,7 @@ type Props = {
     status: Extract<CompanionStatus, { open: true }>
     agent: IslandAgent
     topicId: string
-    /** The agents that can be chosen: those with the Companion connection. */
+    /** The agents that can be chosen: every one the person may chat with. */
     agents: Agent[]
     serverName?: string
     onAgent: (agentId: string) => void
@@ -109,7 +109,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
 
     useEffect(() => void companion.abilities().then(setAbilities, () => {}), [companion])
 
-    // The agent's tools for this conversation, as far as its connection and this system allow.
+    // The agent's tools for this conversation, as far as the person and this system allow.
     const { act, borrow } = computerCan(status, abilities?.borrow.state === 'yes')
     useEffect(() => registerTopicClientTools(key, islandTools({ act, borrow })), [key, act, borrow])
 
@@ -126,7 +126,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     const last = turns[turns.length - 1]
     const shownTurn = before !== undefined && last && last.key !== before ? last : undefined
 
-    /** What goes with every message: the shell reads the connection again and says what is shared. */
+    /** What goes with every message: the shell says what is shared, and whether Companion is still on. */
     const prepare = useCallback(
         async (wantsControl = false) => {
             const lost = () => {
@@ -139,7 +139,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
             } catch {
                 return lost()
             }
-            // The agent has no Companion connection any more, so the shell ended companion mode.
+            // Companion was turned off meanwhile, so the shell ended it.
             if (notes === null) return false
             setTopicNotes(key, notes)
             setCutOff(false)
@@ -189,7 +189,8 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     const question = status.question
     const asksSecret = Object.keys(state.asks).length > 0
     // A sentence said while the agent waits for a click joins its work: the question stays.
-    const call = useLiveVoice({ agentId, topicId, hasVoice: voice?.tts, before: () => prepare() })
+    const draft = useId()
+    const call = useLiveVoice({ agentId, topicId, hasVoice: voice?.tts, message: { draft, choice: override }, before: () => prepare() })
     const onCall = !!call.state && call.state !== 'ended' && call.state !== 'failed'
 
     // ── A window the agent asked to see ────────────────────────────────────
@@ -415,6 +416,8 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
             <div hidden={!talking}>
                 <Composer
                     bare
+                    boxId={draft}
+                    onCall={onCall}
                     agentId={agentId}
                     agentName={name}
                     sttEnabled={voice?.stt ?? false}

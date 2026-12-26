@@ -2,7 +2,7 @@
 
 use std::{
     collections::HashMap,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -17,7 +17,6 @@ use super::{
 };
 use crate::{
     accounts::AccountKind,
-    backend::BrowserAgents,
     desktop::safe_filename,
     engine::Engine,
     sessions::Sessions,
@@ -26,6 +25,8 @@ use crate::{
 const HOUSEKEEPING: Duration = Duration::from_secs(30);
 /// Profiles of deleted agents are looked for every this many housekeeping rounds.
 const PROFILE_SWEEP_EVERY: u32 = 10;
+/// How long the calls under way get to end once the browser is turned off.
+const ENDING: Duration = Duration::from_secs(5);
 /// How long an action is given before what is on the page is reported.
 const ACT_SETTLE: Duration = Duration::from_secs(3);
 /// How long an address change inside one document is given.
@@ -34,7 +35,7 @@ const SAME_DOCUMENT: Duration = Duration::from_millis(1500);
 pub struct BrowserManager {
     pub(super) app: AppHandle,
     engine: Engine,
-    /// The active account: its backend names the profiles and says which agents have a browser.
+    /// The active account: its backend names the profiles and says which agents there are.
     sessions: Arc<Sessions>,
     registry: Mutex<Registry>,
     /// One tool call at a time per conversation.
@@ -136,37 +137,34 @@ impl BrowserManager {
         });
     }
 
-    /// Removes the profiles of the active account's agents that are gone or lost the browser.
-    /// Runs only for an account that answered: an unreachable server's profiles are kept.
+    /// Removes the profiles of the active account's agents that are gone. Runs only for an account that answered: an unreachable server's profiles are kept.
     async fn sweep_profiles(&self) {
         let backend = self.sessions.backend();
-        let Some(BrowserAgents { all: agents, with_browser }) = backend.browser_agents().await else { return };
+        let Some(agents) = backend.agent_ids().await else { return };
         if self.sessions.active_kind() == Some(AccountKind::Local) {
             let workspace = self.engine.settings().workspace;
             let webkit_stores = self.webkit_stores();
             crate::old_signins::remove(&workspace, &agents, webkit_stores.as_deref());
         }
-        // The addon can be removed from web access, by the agent itself or on the server, where
-        // no window forgets its sign-ins.
-        for agent in agents.iter().filter(|id| !with_browser.contains(id)) {
-            if self.profile_dir(agent).exists()
-                && let Err(e) = self.forget_signins(agent).await
-            {
-                tracing::warn!("could not remove the sign-ins of an agent without a browser: {}", e.message);
-            }
-        }
-        let kept: Vec<String> = agents.iter().map(|id| safe_filename(id)).collect();
-        let workspace = backend.browser_profile_key();
-        let Ok(entries) = std::fs::read_dir(self.profiles_dir()) else { return };
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            // Chromium's own folders and other workspaces' agents are left alone.
-            let Some(agent) = profile_agent(&name, &workspace) else { continue };
-            if !kept.iter().any(|kept| kept == agent)
-                && let Err(e) = std::fs::remove_dir_all(entry.path())
-            {
+        for profile in deleted_profiles(&self.profiles_dir(), &backend.browser_profile_key(), &agents) {
+            if let Err(e) = std::fs::remove_dir_all(profile) {
                 tracing::warn!("could not remove the browser profile of a deleted agent: {e}");
             }
+        }
+    }
+
+    fn allowed(&self) -> bool {
+        self.engine.agent_access().browser
+    }
+
+    /// The person turned the browser off, which is saved already: ends every call and closes every
+    /// browser. What the agents are signed in to is kept.
+    pub async fn turned_off(&self) {
+        self.calls.cancel_all();
+        self.close_all();
+        let started = tokio::time::Instant::now();
+        while !self.calls.is_empty() && started.elapsed() < ENDING {
+            tokio::time::sleep(Duration::from_millis(20)).await;
         }
     }
 
@@ -258,6 +256,15 @@ impl BrowserManager {
         for key in keys {
             self.close(&key);
         }
+    }
+
+    /// The active account's agents that have a profile here, the last used first. Whether they are
+    /// signed in anywhere is not known.
+    pub async fn saved(&self) -> Result<Vec<Saved>, String> {
+        let backend = self.sessions.backend();
+        let agents = backend.agent_ids().await.ok_or("the account's agents could not be listed")?;
+        let (profiles, workspace) = (self.profiles_dir(), backend.browser_profile_key());
+        tokio::task::spawn_blocking(move || saved_profiles(&profiles, &workspace, agents)).await.map_err(|e| e.to_string())
     }
 
     /// Close the agent's browsers and delete what its pages kept, so it is signed out
@@ -391,8 +398,13 @@ impl BrowserManager {
             .entry(key.clone())
             .or_default()
             .clone();
+        // Noted before it is asked whether the browser is on: turned off after that, this call is
+        // one of those ended.
         let (cancel, _running) = self.calls.begin(key, call_id);
-        let _turn = cancel.race(turn.lock()).await?;
+        if !self.allowed() {
+            return Err(Fail::turned_off());
+        }
+        let _turn = cancel.race(turn.lock()).await.map_err(|e| self.why_ended(e))?;
         {
             let mut registry = self.registry();
             if let Some(browser) = registry.get_mut(key) {
@@ -406,9 +418,14 @@ impl BrowserManager {
         }
         let result = self.run(key, tool, args, call_id, &cancel).await;
         self.registry().end_call(key, Instant::now());
-        let mut done = result?;
+        let mut done = result.map_err(|e| self.why_ended(e))?;
         self.hand_over_downloads(key, tool, &mut done);
         Ok(done)
+    }
+
+    /// A call that failed because the browser was turned off under it says so.
+    fn why_ended(&self, e: Fail) -> Fail {
+        if self.allowed() { e } else { Fail::turned_off() }
     }
 
     /// End a running call at its next wait.
@@ -468,6 +485,10 @@ impl BrowserManager {
             None => {
                 let (label, evicted) = {
                     let mut registry = self.registry();
+                    // Asked under the lock that closing them all takes, so none opens after that.
+                    if !self.allowed() {
+                        return Err(Fail::turned_off());
+                    }
                     let opened = registry.open(key, Instant::now())?;
                     registry.begin_call(key, Instant::now());
                     opened
@@ -789,6 +810,54 @@ fn profile_agent<'a>(name: &'a str, workspace: &str) -> Option<&'a str> {
     name.strip_prefix("agent-")?.strip_prefix(workspace)?.strip_prefix('-')
 }
 
+/// The profiles of `workspace` whose agent is not among `agents`. Chromium's own folders and other
+/// workspaces' agents are left alone.
+fn deleted_profiles(profiles: &Path, workspace: &str, agents: &[String]) -> Vec<PathBuf> {
+    let kept: Vec<String> = agents.iter().map(|id| safe_filename(id)).collect();
+    let Ok(entries) = std::fs::read_dir(profiles) else { return vec![] };
+    entries
+        .flatten()
+        .filter(|entry| {
+            let name = entry.file_name().to_string_lossy().to_string();
+            profile_agent(&name, workspace).is_some_and(|agent| !kept.iter().any(|kept| kept == agent))
+        })
+        .map(|entry| entry.path())
+        .collect()
+}
+
+/// An agent with a browser profile on this computer.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Saved {
+    pub agent_id: String,
+    /// Unix milliseconds.
+    pub last_used: u64,
+}
+
+/// Which of `agents` have a profile in this workspace, the last used first.
+fn saved_profiles(profiles: &Path, workspace: &str, agents: Vec<String>) -> Vec<Saved> {
+    let mut saved: Vec<Saved> = agents
+        .into_iter()
+        .filter_map(|agent_id| {
+            let last_used = last_change(&profiles.join(profile_name(workspace, &agent_id)))?;
+            Some(Saved { agent_id, last_used })
+        })
+        .collect();
+    saved.sort_by(|a, b| b.last_used.cmp(&a.last_used).then_with(|| a.agent_id.cmp(&b.agent_id)));
+    saved
+}
+
+/// When a profile folder last changed. Chromium writes to files inside it without touching the
+/// folder's own time, so its direct children count too.
+fn last_change(profile: &Path) -> Option<u64> {
+    let millis = |meta: std::fs::Metadata| {
+        let since = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+        u64::try_from(since.as_millis()).ok()
+    };
+    let meta = std::fs::metadata(profile).ok().filter(std::fs::Metadata::is_dir)?;
+    let inside = std::fs::read_dir(profile).into_iter().flatten().flatten().filter_map(|entry| millis(entry.metadata().ok()?));
+    Some(inside.chain(millis(meta)).max().unwrap_or(0))
+}
+
 fn blob(name: String, png: &[u8], see: bool) -> Blob {
     Blob {
         name,
@@ -809,5 +878,31 @@ mod tests {
         assert_eq!(profile_agent(&name, "777afa161485"), Some("oz"));
         assert_eq!(profile_agent(&name, "000000000000"), None, "another workspace's");
         assert_eq!(profile_agent("Default", "777afa161485"), None, "Chromium's own");
+    }
+    #[test]
+    fn only_a_deleted_agents_profile_goes() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["agent-w1-oz", "agent-w1-gone", "agent-w2-gone", "Default"] {
+            std::fs::create_dir(dir.path().join(name)).unwrap();
+        }
+        // `oz` keeps its sign-ins whatever addons it has.
+        assert_eq!(deleted_profiles(dir.path(), "w1", &["oz".into()]), [dir.path().join("agent-w1-gone")]);
+        assert!(deleted_profiles(&dir.path().join("none"), "w1", &[]).is_empty());
+    }
+
+    #[test]
+    fn saved_profiles_are_this_workspaces_existing_agents_newest_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |secs| std::time::UNIX_EPOCH + Duration::from_secs(secs);
+        // Far ahead of now, so the folders' own times never count.
+        for (name, secs) in [("agent-w1-oz", 5_000_000_000), ("agent-w1-ada", 6_000_000_000), ("agent-w1-gone", 7_000_000_000), ("agent-w2-linus", 8_000_000_000)] {
+            let profile = dir.path().join(name);
+            std::fs::create_dir(&profile).unwrap();
+            std::fs::File::create(profile.join("Cookies")).unwrap().set_modified(at(secs)).unwrap();
+        }
+        let agents = ["linus", "oz", "ada"].map(String::from).to_vec();
+        let saved = saved_profiles(dir.path(), "w1", agents);
+        assert_eq!(saved, [("ada", 6_000_000_000_000), ("oz", 5_000_000_000_000)].map(|(id, last_used)| Saved { agent_id: id.into(), last_used }));
+        assert!(saved_profiles(&dir.path().join("none"), "w1", vec!["oz".into()]).is_empty());
     }
 }

@@ -6,6 +6,7 @@ import { cx } from "../../lib/cx";
 import { AgentName } from "../AgentName/AgentName";
 import { Button } from "../Button/Button";
 import { compact, Ring } from "../ContextRing/ContextRing";
+import { TextLink } from "../TextLink/TextLink";
 import { SendNowFailed, WaitingNote } from "../SendNow/SendNow";
 
 /** An agent as the island draws it. */
@@ -343,6 +344,40 @@ export function IslandAsk({ title, children, yes, no, other }: IslandAskProps) {
         </div>
       )}
     </div>
+  );
+}
+
+export type IslandOffProps = {
+  onTurnOn: () => void;
+  busy?: boolean;
+  /** Why it could not be turned on. */
+  error?: ReactNode;
+  onSettings: () => void;
+  onClose: () => void;
+};
+
+/** What the island shows while Companion is switched off: it can be turned on right there. */
+export function IslandOff({ onTurnOn, busy, error, onSettings, onClose }: IslandOffProps) {
+  return (
+    <>
+      <div className="flex min-h-28 items-center gap-10 select-none" data-tauri-drag-region>
+        <Icon name="companion" tone="muted" className="pointer-events-none" />
+        <h2 className="pointer-events-none min-w-0 flex-1 truncate type-body-strong">Companion is off</h2>
+        <IslandTool icon="close" label="Close (Esc)" onClick={onClose} />
+      </div>
+      <p className="max-w-[62ch] type-ui-para text-muted">Turn it on to have an agent help you here. It sees only the windows you share, and asks before it clicks or types.</p>
+      {error && (
+        <p role="alert" className="type-small text-failed-text">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-14 pt-4">
+        <Button size="sm" variant="primary" loading={busy} onClick={onTurnOn}>
+          Turn on
+        </Button>
+        <TextLink onClick={onSettings}>Agent access settings</TextLink>
+      </div>
+    </>
   );
 }
 

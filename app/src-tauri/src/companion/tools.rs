@@ -482,10 +482,23 @@ impl Companion {
         Ok(())
     }
 
-    async fn act(self: &Arc<Self>, args: ActArgs) -> Result<Done, Fail> {
-        if !self.settings().click_and_type {
-            return Err(Fail::new("not_allowed", "clicking and typing are switched off for you"));
+    fn may_act(&self) -> Result<(), Fail> {
+        if self.settings().click_and_type {
+            return Ok(());
         }
+        Err(Fail::new("not_allowed", "the person does not let agents click and type"))
+    }
+
+    fn may_borrow(&self) -> Result<(), Fail> {
+        let settings = self.settings();
+        if settings.click_and_type && settings.borrow_input {
+            return Ok(());
+        }
+        Err(Fail::new("not_allowed", "the person does not let agents borrow the mouse and keyboard"))
+    }
+
+    async fn act(self: &Arc<Self>, args: ActArgs) -> Result<Done, Fail> {
+        self.may_act()?;
         // One step at a time: what the person was asked about is what happens next.
         let _turn = self.turn.lock().await;
         self.check_open()?;
@@ -528,6 +541,7 @@ impl Companion {
                     // Stop takes this lock too, so nothing starts after Stop has returned.
                     let _acting = me.acting();
                     me.check_open()?;
+                    me.may_act()?;
                     me.with(|s| s.known(&reference))??;
                     // The person may have taken a while to answer.
                     same(d, &control)?;
@@ -721,10 +735,7 @@ impl Companion {
     }
 
     async fn input(self: &Arc<Self>, args: InputArgs) -> Result<Done, Fail> {
-        let settings = self.settings();
-        if !settings.click_and_type || !settings.borrow_input {
-            return Err(Fail::new("not_allowed", "borrowing the mouse and keyboard is switched off for you"));
-        }
+        self.may_borrow()?;
         let able = self.on_desktop(|d| d.can().borrow).await?;
         if !able.is_yes() {
             return Err(Fail::new("not_allowed", able.reason()));
@@ -880,6 +891,7 @@ impl Companion {
     fn lend(&self, desktop: &dyn Desktop, handle: Handle, item: &str, focus: Option<&Control>, events: &[Input], types: bool) -> Result<Lent, Fail> {
         let _acting = self.acting();
         self.check_open()?;
+        self.may_borrow()?;
         let mut lent = desktop.borrow(handle).map_err(fail)?;
         if let Some(control) = focus {
             // The person may have taken a while to answer.
@@ -891,6 +903,7 @@ impl Companion {
         for event in events {
             // Stop sets this and then waits for the loop to notice and let go.
             self.check_open()?;
+            self.may_borrow()?;
             self.with(|s| s.item(item).map(|_| ()).ok_or_else(|| Fail::new("not_shared", "that window is no longer shared")))??;
             if lent.person_acted() {
                 return Ok(Lent { word: "interrupted", typed_into, keyboard_now: None });

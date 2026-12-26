@@ -13,16 +13,16 @@ use parking_lot::Mutex;
 use tokio::sync::{broadcast, watch};
 
 use crate::Result;
-use crate::agents::client::{ClientBinding, ClientConnection};
+use crate::agents::client::ClientConnection;
 use crate::live_voice::engines::SharedEngines;
 use crate::live_voice::frame::{
-    EndReason, InterruptReason, LiveVoiceControl, LiveVoiceSpeech, SAMPLE_RATE, SessionState,
+    CallClient, EndReason, InterruptReason, LiveVoiceControl, LiveVoiceSpeech, SAMPLE_RATE, SessionState,
 };
 use crate::live_voice::segmenter;
 use crate::live_voice::utterance::Utterance;
 use crate::schema::agent::LiveVoiceSettings;
 use crate::schema::{
-    Borrower, RequestSender, VizierAttachment, VizierAttachmentContent, VizierRequest, VizierRequestContent,
+    VizierAttachment, VizierAttachmentContent, VizierRequest, VizierRequestContent,
     VizierResponse, VizierResponseContent, VizierSession,
 };
 use crate::transport::{ResponseStream, SessionEvent, SessionFrame, VizierTransport};
@@ -79,12 +79,9 @@ pub struct LiveVoiceSession {
     pub session: VizierSession,
     /// Who may end it; everybody else is told it is active.
     pub owner: String,
-    /// Who the spoken messages are from.
-    sender: Mutex<Option<RequestSender>>,
-    /// The caller's own tools and notes, which every spoken turn carries as a typed message would.
-    client: Mutex<(Option<ClientBinding>, Vec<String>)>,
-    /// Whose lent tools the call's turns may use (remote mode).
-    borrower: Mutex<Option<Borrower>>,
+    /// The newest tools and notes the client declared, for a sentence that brings none: one the
+    /// length limit closed, or an older client's.
+    client: Mutex<CallClient>,
     /// The agent's own language, so recognition is asked in the language it is configured for.
     /// Replaced with the engines when the agent's speech settings change.
     language: Mutex<Option<String>>,
@@ -140,9 +137,7 @@ impl LiveVoiceSession {
         Arc::new(Self {
             session,
             owner,
-            sender: Mutex::new(None),
-            client: Mutex::new((None, Vec::new())),
-            borrower: Mutex::new(None),
+            client: Mutex::default(),
             language: Mutex::new(language),
             settings,
             state: Mutex::new(SessionState::Connecting),
@@ -239,17 +234,15 @@ impl LiveVoiceSession {
         *self.description.lock() = description;
     }
 
-    /// Record who is speaking. Until then the messages name nobody.
-    pub fn set_sender(&self, sender: RequestSender) {
-        *self.sender.lock() = Some(sender);
+    pub fn set_client(&self, client: CallClient) {
+        *self.client.lock() = client;
+    }
+
+    pub fn client(&self) -> CallClient {
+        self.client.lock().clone()
     }
 
     /// Record which key opened this session, if one did.
-    pub fn set_client(&self, tools: Option<ClientBinding>, notes: Vec<String>, borrower: Option<Borrower>) {
-        *self.borrower.lock() = borrower;
-        *self.client.lock() = (tools, notes);
-    }
-
     pub fn set_key_origin(&self, origin: Option<KeyOrigin>) {
         *self.key.lock() = origin;
     }
@@ -729,22 +722,25 @@ impl LiveVoiceSession {
     /// Send a spoken message and speak its answer: [`Self::send_turn`], then [`Self::follow`].
     pub async fn run_turn(self: Arc<Self>, engines: SharedEngines, transcript: String) {
         self.set_engines(engines);
-        if let Some(sent) = self.send_turn(transcript, None, None).await {
+        let request = VizierRequest {
+            timestamp: crate::time::now(),
+            user: self.owner.clone(),
+            content: VizierRequestContent::Chat(transcript),
+            ..Default::default()
+        };
+        if let Some(sent) = self.send_turn(request).await {
             Self::follow(sent).await;
         }
     }
 
-    /// Submit a transcript as an ordinary message, a voice message when its recording is given.
+    /// Submit a sentence: the person's message, checked by the caller as a typed one is. Only
+    /// whether its answer is read aloud is this session's to say.
     ///
     /// Awaited before the next sentence is heard, so two sentences reach the agent in the order
     /// they were said. `None` when there is nothing to follow.
     pub async fn send_turn(
         self: &Arc<Self>,
-        transcript: String,
-        audio: Option<VizierAttachment>,
-        // When the person finished saying it. The message is stamped with this, not with the
-        // moment recognition let it go, so the thread orders it by when it was said.
-        sent_at: Option<crate::time::Timestamp>,
+        mut request: VizierRequest,
     ) -> Option<SentTurn> {
         if self.is_stopped() {
             return None;
@@ -768,21 +764,7 @@ impl LiveVoiceSession {
                 return None;
             }
         };
-        let (client, client_context) = self.client.lock().clone();
-        let request = VizierRequest {
-            timestamp: sent_at.unwrap_or_else(crate::time::now),
-            user: self.owner.clone(),
-            sender: self.sender.lock().clone(),
-            content: match audio {
-                Some(audio) => VizierRequestContent::AudioChat(audio, Some(transcript)),
-                None => VizierRequestContent::Chat(transcript),
-            },
-            spoken: self.speaks(),
-            client,
-            client_context,
-            borrower: self.borrower.lock().clone(),
-            ..Default::default()
-        };
+        request.spoken = self.speaks();
         // Cancelled while the channel opened: the abort has already gone by.
         if self.following.borrow().epoch != guard.epoch {
             return None;
@@ -1619,7 +1601,6 @@ mod key_tests {
         let registry = LiveVoiceSessions::default();
         let session = session_on_transport("topic-a", transport.clone());
         session.set_key_origin(origin("key-a", Some(crate::time::now())));
-        session.set_sender(RequestSender { user_id: "u1".into(), limited: true });
         let key = session.session.clone();
         registry.start(key.clone(), || session.clone());
 
@@ -1634,11 +1615,6 @@ mod key_tests {
             request_kind(&submitted.request.content),
             "chat:hello",
             "the request in flight is the one the test is about to cancel"
-        );
-        assert_eq!(
-            submitted.request.sender,
-            Some(RequestSender { user_id: "u1".into(), limited: true }),
-            "what is spoken is from whoever opened the call, with their key's limits"
         );
         assert!(
             session.is_busy(),
@@ -2256,7 +2232,7 @@ mod follow_tests {
         async fn ask(&mut self, text: &str) -> (VizierRequest, ResponseSender) {
             let sent = self
                 .session
-                .send_turn(text.into(), None, None)
+                .send_turn(VizierRequest { content: VizierRequestContent::Chat(text.into()), ..Default::default() })
                 .await
                 .expect("the sentence is sent");
             tokio::spawn(LiveVoiceSession::follow(sent));

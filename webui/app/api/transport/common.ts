@@ -186,7 +186,32 @@ export interface DesktopBrowser {
     /** Also how a request to take over is declined. */
     handBack(key: BrowserKey): Promise<{ page: BrowserPage | null }>
     close(key: BrowserKey): Promise<void>
+    /** The account's agents that have browsed here, the latest first. */
+    saved(): Promise<SavedBrowser[]>
     forgetSignins(agentId: string): Promise<{ closed: number }>
+}
+
+/** An agent's browser as it was left, with what it is signed in to. */
+export type SavedBrowser = { agent_id: string; /** Unix milliseconds. */ last_used: number }
+
+/** How far Companion goes, from least to most. */
+export type CompanionLevel = 'point' | 'click' | 'borrow'
+
+/** What agents may do on this computer. The app enforces it; the page only shows it. */
+export type AgentAccess = {
+    browser: boolean
+    companion: boolean
+    /** Null until the app could ask the account which level its agents had. */
+    level: CompanionLevel | null
+}
+
+export interface DesktopAgentAccess {
+    get(): Promise<AgentAccess>
+    /** Answers once what was turned off is over. */
+    set(change: Partial<{ browser: boolean; companion: boolean; level: CompanionLevel }>): Promise<AgentAccess>
+    onChange(fn: (access: AgentAccess) => void): Promise<() => void>
+    /** Brings the main window to its settings page, and puts the island away. */
+    openSettings(): Promise<void>
 }
 
 /** What remote mode needs of the app; the main window only. */
@@ -266,7 +291,7 @@ export interface DesktopCompanion {
     onOpen(fn: () => void): Promise<() => void>
     /** What the island was asked to open, once. */
     wanted(): Promise<CompanionWanted | null>
-    /** False when the agent has no Companion connection. */
+    /** False while Companion is off. */
     begin(agentId: string, topicId: string, agentName: string): Promise<boolean>
     abilities(): Promise<CompanionAbilities>
     askPermission(which: CompanionPermission): Promise<void>
@@ -318,6 +343,7 @@ export type AppToolAnswer = { result: unknown; files: { name: string; content: s
 export interface DesktopShell {
     browser: DesktopBrowser
     companion: DesktopCompanion
+    agentAccess: DesktopAgentAccess
     remote: DesktopRemote
     shortcut: DesktopShortcut
     accounts: DesktopAccounts

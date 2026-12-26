@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClientHost } from '../api/frames'
 import { registerClientTool } from '../lib/clientTools'
-import { setAddons } from '../lib/clientTools/addons'
 import { beginCall } from '../lib/clientTools/running'
+import { useAgentAccess } from './agentAccess'
 import { useConnection } from './connection'
 import { forgetRemote, holdsSocket, isHosting, onRemoteEnded, remoteError, remoteFrame, remoteReconnected, useRemote } from './remote'
 
@@ -16,16 +16,17 @@ vi.mock('../api/transport', async (original) => ({
     transport: { desktop: { remote: shell } },
 }))
 
-let addons: string[] = []
+let offered: string[] = []
 const setOn = (...kinds: string[]) => {
-    addons = kinds
-    setAddons('oz', kinds.map((kind) => ({ kind, enabled: true })) as never)
+    offered = kinds
+    // What is offered is asked again when a switch moves.
+    useAgentAccess.setState({ browser: kinds.includes('web'), companion: kinds.includes('companion') })
 }
 const tool = (name: string, kind: string, remote: boolean) =>
     registerClientTool({
         definition: { name, category: kind, description: name, input_schema: { type: 'object' } } as never,
         handle: () => null,
-        offered: () => addons.includes(kind),
+        offered: () => offered.includes(kind),
         device: { label: kind, remote },
     })
 tool('open', 'web', true)
@@ -151,7 +152,7 @@ describe('while it is on', () => {
         expect(shell.awake).toHaveBeenLastCalledWith(false)
     })
 
-    it('follows the agent’s connections, and ends when nothing is left to lend', async () => {
+    it('follows the app’s switches, and ends when nothing is left to lend', async () => {
         await host()
         setOn('web', 'files')
         expect(frames.at(-1)!.on.lends).toEqual(['web', 'files'])

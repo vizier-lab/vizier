@@ -1,6 +1,6 @@
-//! The "Web browser" addon. It adds no tools here: the desktop app's window declares the browser's
-//! client tools on chat turns for agents that have it switched on, and runs the browser on the
-//! person's own machine, against this computer's engine or a server alike.
+//! The old "Web browser" addon. The browser is a feature of the desktop app now, switched in its
+//! settings. The kind stays for stored agents, agent files and older apps, which offer the browser
+//! only to agents that have it; it goes with the other compatibility code (#82).
 
 use serde_json::Value;
 
@@ -41,6 +41,11 @@ impl IntegrationKind for WebBrowserKind {
         }
     }
 
+    /// Nothing is gained by adding it any more.
+    fn agents_may_install(&self) -> bool {
+        false
+    }
+
     fn contribute(&self, _integration: &Integration, _ctx: &AgentToolContext) -> Contribution {
         Contribution::default()
     }
@@ -52,6 +57,11 @@ mod tests {
 
     use super::*;
     use crate::integrations::IntegrationKinds;
+
+    #[test]
+    fn agents_are_not_offered_it() {
+        assert!(!WebBrowserKind.agents_may_install());
+    }
 
     #[test]
     fn it_is_a_built_in_addon_without_settings_or_tools() {

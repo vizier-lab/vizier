@@ -19,7 +19,7 @@ vi.mock('../../api/transport', async (original) => ({
 }))
 
 import { registerClientTool } from '../../lib/clientTools'
-import { setAddons } from '../../lib/clientTools/addons'
+import { useAgentAccess } from '../../stores/agentAccess'
 import { useRemote, type TurnOnResult } from '../../stores/remote'
 import { useRemoteToggle } from './useRemoteToggle'
 
@@ -36,7 +36,7 @@ for (const [name, label, remote] of [['open', 'Web browser', true], ['click', 'C
 const connect = (...names: string[]) => {
     on.clear()
     names.forEach((name) => on.add(name))
-    setAddons('oz', names.map((kind) => ({ kind, enabled: true })) as never)
+    useAgentAccess.setState({ browser: on.has('open'), companion: on.has('click') })
 }
 
 const turnOn = vi.fn(async (_agent: string, _topic: string, _replace?: boolean): Promise<TurnOnResult> => ({ ok: true }))

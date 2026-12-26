@@ -73,6 +73,7 @@ export default [
                 route('settings/shortcuts', 'routes/settings-shortcuts.tsx'),
                 route('settings/password', 'routes/redirect-password.tsx'),
                 route('settings/desktop', 'routes/settings-desktop.tsx'),
+                route('settings/agent-access', 'routes/settings-agent-access.tsx'),
                 route('settings/cleanup', 'routes/settings-cleanup.tsx'),
                 route('settings/api-keys', 'routes/settings-api-keys.tsx'),
                 route('settings/agent-changes', 'routes/settings-agent-changes.tsx'),

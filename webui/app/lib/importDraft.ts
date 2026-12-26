@@ -4,6 +4,7 @@ import type { AgentDetail, AgentInput } from '../api/endpoints/agents'
 import { inspectImport, type ExportPart, type ImportChoices, type ImportPlan, type IntegrationChoice, type SecretChoice } from '../api/endpoints/agentFile'
 import { ACTIVITY_LABEL, emptyForm, fromDetail, toInput, type AgentForm } from './agentForm'
 import { newDraft, type AgentDraft } from './agentDraft'
+import { APP_FEATURE_KINDS } from './integrations'
 
 /**
  * The file being imported. It is held in memory, since a File can't travel in history, and is
@@ -140,11 +141,11 @@ export type ImportDecisions = {
     secrets: Record<string, string>
 }
 
-/** Everything in the file, and nothing set up yet. */
+/** Everything in the file but what became a feature of the app, and nothing set up yet. */
 export function startingDecisions(plan: ImportPlan): ImportDecisions {
     return {
         parts: heldParts(plan),
-        integrations: plan.integrations.map((r) => r.name),
+        integrations: plan.integrations.filter((r) => !APP_FEATURE_KINDS.has(r.kind)).map((r) => r.name),
         schedules: plan.schedules.map((s) => s.slug),
         triggers: plan.triggers.map((t) => t.slug),
         entered: {},

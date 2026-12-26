@@ -23,6 +23,7 @@ export function SettingsSidebar({ active, admin }: { active: string; admin: bool
                 <nav aria-label="Desktop settings" className="pr-12 pb-12">
                     <NavSection label="Desktop">
                         <NavItem icon="settings" label="Desktop" href="/settings/desktop" active={active === 'desktop'} />
+                        <NavItem icon="companion" label="Agent access" href="/settings/agent-access" active={active === 'agent-access'} />
                     </NavSection>
                 </nav>
             )}

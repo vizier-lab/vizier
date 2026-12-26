@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 7
+    "minor": 8
   },
   "openapi": {
     "components": {
@@ -12986,7 +12986,8 @@
             "unsupported_audio",
             "key_revoked",
             "key_expired",
-            "moved"
+            "moved",
+            "refused"
           ],
           "type": "string"
         },
@@ -15005,6 +15006,9 @@
             },
             {
               "properties": {
+                "carried": {
+                  "type": "boolean"
+                },
                 "submitted": {
                   "type": "boolean"
                 },

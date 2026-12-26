@@ -1,17 +1,16 @@
-import { Island, IslandAsk, IslandHead, IslandList, IslandTool, ListItem, Picker, Sigil, SigilProfilesProvider } from '@vizier/design'
+import { Island, IslandAsk, IslandHead, IslandList, IslandOff, IslandTool, ListItem, Picker, Sigil, SigilProfilesProvider } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Agent } from '../../api/endpoints/agents'
-import { integrationKinds } from '../../api/endpoints/integrations'
 import { getInstanceZone } from '../../api/endpoints/timezone'
-import { isDesktop, transport, type DesktopCompanion } from '../../api/transport'
-import { loadAddons, useAddons } from '../../lib/clientTools/addons'
-import { COMPUTER_ADDON } from '../../lib/clientTools/computer'
-import { bootstrapView } from '../../lib/desktop'
+import { isDesktop, transport, type CompanionWanted, type DesktopCompanion } from '../../api/transport'
+import { allows } from '../../lib/access'
+import { bootstrapView, errorText } from '../../lib/desktop'
 import { faceProfiles } from '../../lib/faces'
 import { assetSrc } from '../../lib/fileUrls'
 import { setInstanceZone } from '../../lib/timezone'
 import { activeAccount, useAccounts } from '../../stores/accounts'
+import { useAgentAccess } from '../../stores/agentAccess'
 import { useAgents } from '../../stores/agents'
 import { useCompanion } from '../../stores/companion'
 import { useDesktop } from '../../stores/desktop'
@@ -153,53 +152,67 @@ type Conversation = { agentId: string; topicId: string }
 /** Which conversation the island is on, and why there may be none. */
 function Opened({ companion, serverName }: { companion: DesktopCompanion; serverName?: string }) {
     const agents = useAgents((s) => s.agents)
-    const addons = useAddons((s) => s.byAgent)
     const status = useCompanion((s) => s.status)
+    const access = useAgentAccess()
     const [conversation, setConversation] = useState<Conversation | null>(null)
-    const [problem, setProblem] = useState<'which' | 'old_server' | 'no_agent' | null>(null)
+    const [problem, setProblem] = useState<'which' | 'no_agent' | 'no_answer' | null>(null)
     const [asked, setAsked] = useState(0)
-    const able = useMemo(() => agents.filter((a) => addons[a.agent_id]?.has(COMPUTER_ADDON)), [agents, addons])
+    /** What the island was asked to open while Companion was off, for when it is turned on. */
+    const waiting = useRef<CompanionWanted | null>(null)
+    const able = useMemo(() => agents.filter((a) => allows(a, 'chat')), [agents])
 
     const begin = useCallback(
         async (agentId: string, topicId: string) => {
             const name = useAgents.getState().agents.find((a) => a.agent_id === agentId)?.name ?? agentId
-            if (!(await companion.begin(agentId, topicId, name))) return false
+            if (!(await companion.begin(agentId, topicId, name))) return
             rememberAgent(agentId)
             setProblem(null)
             setConversation({ agentId, topicId })
-            return true
         },
         [companion]
     )
 
     const open = useCallback(async () => {
-        const wanted = await companion.wanted()
+        const wanted = (await companion.wanted()) ?? waiting.current
+        waiting.current = null
         const now = await companion.status()
         if (now.open && !(wanted?.agent_id && wanted.topic_id)) {
             setProblem(null)
             return setConversation({ agentId: now.agent_id, topicId: now.topic_id })
         }
         if (!wanted) return
-        // Read again each time: a connection may have been added since the page loaded.
-        await useAgents.getState().refresh()
-        const ids = useAgents.getState().agents.map((a) => a.agent_id)
-        if (wanted.agent_id && wanted.topic_id && (await begin(wanted.agent_id, wanted.topic_id))) return
-        await loadAddons(ids)
-        const on = ids.filter((id) => useAddons.getState().byAgent[id]?.has(COMPUTER_ADDON))
-        // With one agent there is nothing to ask.
-        if (on.length === 1 && on[0] !== wanted.agent_id && (await begin(on[0], nanoid(10)))) return
-        setConversation(null)
-        if (on.length > 1) {
-            // Summoned again it is a new question: nothing typed, the last agent first.
-            setAsked((n) => n + 1)
-            return setProblem('which')
+        if (!useAgentAccess.getState().companion) {
+            waiting.current = wanted
+            return
         }
-        const kinds = await integrationKinds('addon').catch(() => null)
-        setProblem(kinds && !kinds.some((k) => k.id === COMPUTER_ADDON) ? 'old_server' : 'no_agent')
+        // Read again each time: agents may have come since the page loaded.
+        await useAgents.getState().refresh()
+        const ids = useAgents.getState().agents.filter((a) => allows(a, 'chat')).map((a) => a.agent_id)
+        if (wanted.agent_id && wanted.topic_id && ids.includes(wanted.agent_id)) return begin(wanted.agent_id, wanted.topic_id)
+        // With one agent there is nothing to ask.
+        if (ids.length === 1) return begin(ids[0], nanoid(10))
+        setConversation(null)
+        // Summoned again it is a new question: nothing typed, the last agent first.
+        setAsked((n) => n + 1)
+        setProblem(ids.length ? 'which' : 'no_agent')
     }, [companion, begin])
 
+    const go = useCallback(() => {
+        void open().catch((e) => {
+            console.error('companion mode did not open', e)
+            setConversation(null)
+            setProblem('no_answer')
+        })
+    }, [open])
+
+    const start = (agentId: string, topicId = nanoid(10)) => void begin(agentId, topicId).catch(() => setProblem('no_answer'))
+
+    // Turned on, here or on the settings page: goes on with what it was opened for.
     useEffect(() => {
-        const go = () => void open().catch((e) => console.error('companion mode did not open', e))
+        if (access.companion && waiting.current) go()
+    }, [access.companion, go])
+
+    useEffect(() => {
         let off: (() => void) | undefined
         let gone = false
         void companion.onOpen(go).then((fn) => (gone ? fn() : (off = fn)))
@@ -208,27 +221,33 @@ function Opened({ companion, serverName }: { companion: DesktopCompanion; server
             gone = true
             off?.()
         }
-    }, [companion, open])
+    }, [companion, go])
 
     // Ended, from here or from the main window: the next opening starts anew.
     const isOpen = status?.open
     useEffect(() => {
         if (isOpen === false) setConversation(null)
     }, [isOpen])
+    // Put away while it was off: turning Companion on later opens nothing.
+    const visible = status?.visible
+    useEffect(() => {
+        if (visible === false) waiting.current = null
+    }, [visible])
 
-    if (problem === 'old_server')
+    if (access.ready && !access.companion) return <Off companion={companion} />
+    if (problem === 'no_answer')
         return (
-            <Said companion={companion} title={`${serverName ?? 'Vizier'} needs an update`}>
-                Companion mode needs a newer Vizier on the server. Ask whoever runs it to update, or switch to This computer.
+            <Said companion={companion} title={`${serverName ?? 'Vizier'} didn’t answer`}>
+                Close this and open Companion again in a moment.
             </Said>
         )
     if (problem === 'no_agent')
         return (
-            <Said companion={companion} title="No agent can see your computer yet">
-                In Vizier, open an agent, go to Connections, then Addons, and add Companion.
+            <Said companion={companion} title="No agent to chat with yet">
+                Create an agent in Vizier, then open Companion again.
             </Said>
         )
-    if (problem === 'which') return <Which key={asked} companion={companion} agents={able} onAgent={(agentId) => void begin(agentId, nanoid(10))} />
+    if (problem === 'which') return <Which key={asked} companion={companion} agents={able} onAgent={(agentId) => start(agentId)} />
     const agent = conversation && agents.find((a) => a.agent_id === conversation.agentId)
     if (!conversation || !status?.open) return <Blank companion={companion} />
     return (
@@ -240,9 +259,43 @@ function Opened({ companion, serverName }: { companion: DesktopCompanion; server
             topicId={conversation.topicId}
             agents={able}
             serverName={serverName}
-            onAgent={(agentId) => void begin(agentId, nanoid(10))}
-            onTopic={(topicId = nanoid(10)) => void begin(conversation.agentId, topicId)}
+            onAgent={(agentId) => start(agentId)}
+            onTopic={(topicId) => start(conversation.agentId, topicId)}
         />
+    )
+}
+
+/** Companion is switched off in this app. It can be turned on right here. */
+function Off({ companion }: { companion: DesktopCompanion }) {
+    const box = useMeasured(companion)
+    const [busy, setBusy] = useState(false)
+    const [error, setError] = useState<string>()
+    useEffect(() => {
+        const key = (e: KeyboardEvent) => e.key === 'Escape' && void companion.end()
+        window.addEventListener('keydown', key)
+        return () => window.removeEventListener('keydown', key)
+    }, [companion])
+    const turnOn = async () => {
+        setBusy(true)
+        setError(undefined)
+        try {
+            await useAgentAccess.getState().change({ companion: true })
+        } catch (e) {
+            setError(errorText(e, 'Companion could not be turned on.'))
+        } finally {
+            setBusy(false)
+        }
+    }
+    return (
+        <Island ref={box} windowed>
+            <IslandOff
+                busy={busy}
+                error={error}
+                onTurnOn={() => void turnOn()}
+                onSettings={() => void transport.desktop?.agentAccess.openSettings()}
+                onClose={() => void companion.end()}
+            />
+        </Island>
     )
 }
 

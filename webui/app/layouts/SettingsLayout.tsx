@@ -23,6 +23,10 @@ const INTEGRATIONS: { value: SettingsPage; label: string }[] = [
     { value: 'addons', label: 'Addons' },
     { value: 'mcp', label: 'MCP servers' },
 ]
+const DESKTOP: { value: SettingsPage | 'desktop' | 'agent-access'; label: string }[] = [
+    { value: 'desktop', label: 'Desktop' },
+    { value: 'agent-access', label: 'Agent access' },
+]
 
 /**
  * The panel beside the settings menu. Only the panel changes when the person
@@ -66,7 +70,7 @@ export default function SettingsLayout() {
                             ...(can('settings:cleanup') ? [{ value: 'cleanup' as SettingsPage, label: 'Cleanup' }] : []),
                             ...(can('settings:integrations') ? INTEGRATIONS : []),
                             ...(can('settings:secrets') ? [{ value: 'secrets' as SettingsPage, label: 'Global secrets' }] : []),
-                            ...(transport.authMode !== 'http' ? [{ value: 'desktop' as SettingsPage, label: 'Desktop' }] : []),
+                            ...(transport.authMode !== 'http' ? (DESKTOP as { value: SettingsPage; label: string }[]) : []),
                         ]}
                         value={active}
                         onChange={(page) => navigate(`/settings/${page}`)}

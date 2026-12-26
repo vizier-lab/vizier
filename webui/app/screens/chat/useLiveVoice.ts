@@ -11,12 +11,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import type { CallState } from '@vizier/design'
-import { clientExtras } from '../../lib/clientContext'
-import { topicKey, useConnection } from '../../stores/connection'
+import { releaseForMessage } from '../../lib/browser/handoff'
+import { CallBox } from '../../lib/liveVoice/box'
+import type { ChatChoice } from '../../lib/modelOverride'
+import { useConnection } from '../../stores/connection'
+import { toast } from '../../stores/toasts'
 import { useTurns } from '../../stores/turns'
 import { LiveVoiceClient, type LiveVoiceView, type UtteranceEvent } from '../../lib/liveVoice/session'
 import { WebAudioPlayer } from '../../lib/liveVoice/player'
-import { withClient } from '../../lib/liveVoice/outbox'
+import { withMessage } from '../../lib/liveVoice/outbox'
 import { startCapture } from '../../lib/liveVoice/capture'
 import { bindLiveVoice, endLiveVoice, followLiveVoiceConnection } from '../../lib/liveVoice/control'
 import { callState } from '../../lib/liveVoice/words'
@@ -80,6 +83,14 @@ const drawUtterance = (agentId: string, topicId: string, event: UtteranceEvent) 
     }
 }
 
+/** What the message box beside a call holds, for the sentences said in it. */
+export type CallDraft = {
+    /** The box's draft (`draftKey`): its files and references go with a sentence. */
+    draft: string | undefined
+    /** The model and effort chosen there; `null` for the agent's own. */
+    choice: ChatChoice | null
+}
+
 /** One client per open conversation; the session it drives lives on the server. */
 const makeClient = (
     agentId: string,
@@ -87,19 +98,34 @@ const makeClient = (
     player: WebAudioPlayer,
     onView: (view: LiveVoiceView) => void,
     onHeard: () => void,
+    message: () => CallDraft,
     endOfUtteranceMs?: number,
     before?: () => Promise<boolean>
 ) => {
-    const send = (frame: object) => useConnection.getState().send(agentId, topicId, frame)
+    const box = new CallBox()
+    const send = (frame: object) => {
+        // A new call, or a connection that came back: what was on its way before gets no answer now.
+        if ('live_voice_start' in frame) box.reset()
+        return useConnection.getState().send(agentId, topicId, frame)
+    }
     return new LiveVoiceClient({
-        send: before ? withClient(send, { before, extras: () => clientExtras(topicKey(agentId, topicId)) }) : send,
+        send: withMessage(send, {
+            before,
+            parts: (id) => ({ choice: message().choice, ...box.take(id, message().draft) }),
+        }),
         player,
         openCapture: startCapture,
         onView,
         onUtterance: (event) => {
-            if (event.kind === 'transcribed') onHeard()
+            if (event.kind === 'transcribed') {
+                onHeard()
+                // Only now is it a message: a cough takes the browser from nobody.
+                releaseForMessage({ agentId, topicId })
+            }
+            if (event.kind !== 'heard') box.settle(event.id, event.kind === 'transcribed' && event.carried, message().draft)
             drawUtterance(agentId, topicId, event)
         },
+        onRefused: (reason) => toast.error('Not sent', reason),
         endOfUtteranceMs,
     })
 }
@@ -130,6 +156,7 @@ export function useLiveVoice({
     topicId,
     endOfUtteranceMs,
     hasVoice = true,
+    message,
     before,
 }: {
     agentId: string
@@ -139,10 +166,9 @@ export function useLiveVoice({
     endOfUtteranceMs?: number
     /** The agent's own voice is on. Holds until the call's server says. */
     hasVoice?: boolean
-    /**
-     * Runs before each finished sentence is sent, which then carries this client's tools and notes
-     * as a typed message does. False drops the sentence.
-     */
+    /** What a message typed here now would carry, which a sentence carries too. */
+    message: CallDraft
+    /** Runs before each finished sentence is sent. False drops the sentence. */
     before?: () => Promise<boolean>
 }): LiveVoiceCall {
     const [view, setView] = useState<LiveVoiceView>(OFF)
@@ -152,6 +178,8 @@ export function useLiveVoice({
     const player = useRef<WebAudioPlayer | null>(null)
     const latest = useRef(before)
     latest.current = before
+    const latestMessage = useRef(message)
+    latestMessage.current = message
     const newClient = (topic: string) =>
         makeClient(
             agentId,
@@ -159,6 +187,7 @@ export function useLiveVoice({
             (player.current ??= new WebAudioPlayer()),
             setView,
             onHeard,
+            () => latestMessage.current,
             endOfUtteranceMs,
             before && (async () => latest.current?.() ?? true)
         )

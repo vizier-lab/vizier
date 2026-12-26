@@ -19,6 +19,7 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::{
+    agent_access,
     accounts::{Account, AccountKind, LOCAL},
     local_inbox::{Announce, LocalInbox},
     sessions::{AccountError, Keychain, Sessions},
@@ -906,12 +907,13 @@ pub fn run() {
         browser::commands::browser_call, browser::commands::browser_cancel, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
-        browser::commands::browser_forget_signins, browser::commands::browser_input,
+        browser::commands::browser_saved, browser::commands::browser_forget_signins, browser::commands::browser_input,
         companion::commands::companion_status, companion::commands::companion_open, companion::commands::companion_end, companion::commands::companion_wanted,
         companion::commands::companion_begin, companion::commands::companion_abilities, companion::commands::companion_windows, companion::commands::companion_thumbnail,
         companion::commands::companion_share, companion::commands::companion_unshare, companion::commands::companion_call, companion::commands::companion_answer,
         companion::commands::companion_stop, companion::commands::companion_message, companion::commands::companion_hide, companion::commands::companion_return,
-        companion::commands::companion_size, companion::commands::companion_permission, companion::commands::companion_open_chat
+        companion::commands::companion_size, companion::commands::companion_permission, companion::commands::companion_open_chat,
+        agent_access::commands::agent_access_get, agent_access::commands::agent_access_set, agent_access::commands::agent_access_open_settings
     ]);
     #[cfg(not(debug_assertions))]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
@@ -927,12 +929,13 @@ pub fn run() {
         browser::commands::browser_call, browser::commands::browser_cancel, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
-        browser::commands::browser_forget_signins, browser::commands::browser_input,
+        browser::commands::browser_saved, browser::commands::browser_forget_signins, browser::commands::browser_input,
         companion::commands::companion_status, companion::commands::companion_open, companion::commands::companion_end, companion::commands::companion_wanted,
         companion::commands::companion_begin, companion::commands::companion_abilities, companion::commands::companion_windows, companion::commands::companion_thumbnail,
         companion::commands::companion_share, companion::commands::companion_unshare, companion::commands::companion_call, companion::commands::companion_answer,
         companion::commands::companion_stop, companion::commands::companion_message, companion::commands::companion_hide, companion::commands::companion_return,
-        companion::commands::companion_size, companion::commands::companion_permission, companion::commands::companion_open_chat
+        companion::commands::companion_size, companion::commands::companion_permission, companion::commands::companion_open_chat,
+        agent_access::commands::agent_access_get, agent_access::commands::agent_access_set, agent_access::commands::agent_access_open_settings
     ]);
 
     let builder = builder
@@ -988,6 +991,7 @@ pub fn run() {
             app.manage(browsers);
             app.manage(engine.clone());
             app.manage(Remote::default());
+            agent_access::commands::setup(&handle, engine.clone(), sessions.clone());
             companion::commands::setup(&handle, sessions.clone());
             shortcut::setup(&handle, engine.clone(), sessions.clone());
             // The engine runs only once This computer is set up (FR-004a); it keeps running while

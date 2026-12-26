@@ -66,6 +66,17 @@ impl Calls {
         (Cancel(rx, Some(tx)), Running { calls: self, id })
     }
 
+    /// Cancel every call.
+    pub fn cancel_all(&self) {
+        for call in self.map().values() {
+            let _ = call.send(true);
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.map().is_empty()
+    }
+
     /// Cancel a call. One that is over, or never was, is no error.
     pub fn cancel(&self, key: &Key, call_id: &str) {
         if let Some(call) = self.map().get(&(key.clone(), call_id.to_string())) {
@@ -108,6 +119,18 @@ mod tests {
         assert_eq!(cancel.check().unwrap_err().code, "cancelled");
         // Nothing that waits later starts.
         assert!(cancel.race(async {}).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn every_call_can_be_ended_at_once() {
+        let calls = Calls::default();
+        let (one, first) = calls.begin(&key("t"), "c1");
+        let (other, second) = calls.begin(&key("other"), "c1");
+        calls.cancel_all();
+        assert!(one.check().is_err() && other.check().is_err());
+        assert!(!calls.is_empty(), "still under way until each has noticed");
+        drop((first, second));
+        assert!(calls.is_empty());
     }
 
     #[tokio::test]

@@ -377,6 +377,28 @@ async fn stop_ends_a_borrowed_step_in_the_middle() {
 }
 
 #[tokio::test]
+async fn lowering_the_level_gives_the_mouse_back_in_the_middle_of_a_step() {
+    let s = setup().await;
+    s.companion.with(|x| (x.control, x.borrowing) = (Consent::Allowed, Consent::Allowed)).unwrap();
+    let companion = s.companion.clone();
+    let long = "x".repeat(8 * 400);
+    let call = tokio::spawn(async move {
+        companion.call("input", &json!({ "item": "w1", "do": "type", "text": long, "why": "x", "effect": "none" })).await
+    });
+    while s.fake.state().sent < 5 {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    let companion = s.companion.clone();
+    tokio::task::spawn_blocking(move || companion.limit(Allowed { click_and_type: true, borrow_input: false })).await.unwrap();
+    let sent = s.fake.state().sent;
+    assert_eq!(call.await.unwrap().unwrap_err().code, "not_allowed");
+    assert_eq!(s.fake.state().sent, sent, "nothing after the change");
+    assert_eq!(s.fake.state().put_back, 1, "the mouse is back");
+    // The session goes on with what is still allowed.
+    assert!(s.code("act", press("c1")).await.starts_with("ok"));
+}
+
+#[tokio::test]
 async fn keys_that_send_delete_or_leave_the_window() {
     let s = setup().await;
     let person = s.person(&[QuestionKind::Control, QuestionKind::Borrow]);
@@ -398,18 +420,13 @@ async fn keys_that_send_delete_or_leave_the_window() {
 }
 
 #[tokio::test]
-async fn what_the_connection_switches_off_is_off() {
+async fn what_the_level_leaves_out_is_refused() {
     let s = setup().await;
     s.companion.set_allowed(Allowed { click_and_type: true, borrow_input: false });
     assert_eq!(s.code("input", click("c1")).await, "not_allowed");
     s.companion.set_allowed(Allowed::NOTHING);
     assert_eq!(s.code("act", press("c1")).await, "not_allowed");
     assert!(s.code("look", json!({})).await.starts_with("ok"));
-
-    let body = |settings: Value, enabled: bool| json!({ "data": { "items": [{ "kind": "computer_use", "enabled": enabled, "settings": settings }] } });
-    assert_eq!(Allowed::among(&body(json!({}), true)), Some(EVERYTHING));
-    assert_eq!(Allowed::among(&body(json!({ "borrow_input": false }), true)), Some(Allowed { click_and_type: true, borrow_input: false }));
-    assert_eq!(Allowed::among(&body(json!({}), false)), None);
 }
 
 #[tokio::test]

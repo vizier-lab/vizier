@@ -1,5 +1,6 @@
-//! The "Companion" addon. Like the web browser it adds no tools here: the desktop app's companion
-//! island declares them on its own conversation, and runs them on the person's own computer.
+//! The old "Companion" addon. Companion is a feature of the desktop app now, switched in its
+//! settings. The kind stays for stored agents, agent files and older apps, and a new app reads its
+//! first level from it; it goes with the other compatibility code (#82).
 
 use serde_json::{Value, json};
 
@@ -54,6 +55,11 @@ impl IntegrationKind for ComputerUseKind {
         Ok(())
     }
 
+    /// Nothing is gained by adding it any more.
+    fn agents_may_install(&self) -> bool {
+        false
+    }
+
     fn contribute(&self, _integration: &Integration, _ctx: &AgentToolContext) -> Contribution {
         Contribution::default()
     }
@@ -63,6 +69,11 @@ impl IntegrationKind for ComputerUseKind {
 mod tests {
     use super::*;
     use crate::integrations::IntegrationKinds;
+
+    #[test]
+    fn agents_are_not_offered_it() {
+        assert!(!ComputerUseKind.agents_may_install());
+    }
 
     #[test]
     fn it_is_a_built_in_addon_with_two_switches_and_no_tools() {

@@ -7,6 +7,12 @@ const TAKEN_CATEGORIES = new Set([
     'searxng',
 ])
 
+/**
+ * Addons that became features of the desktop app, switched in its Agent access settings. Agents may
+ * still have them stored, and servers still know them, but nobody is shown them.
+ */
+export const APP_FEATURE_KINDS: ReadonlySet<string> = new Set(['web_browser', 'computer_use'])
+
 /** The category an MCP server's tools are listed under. */
 export function mcpCategory(name: string): string {
     return TAKEN_CATEGORIES.has(name) ? `${name}_mcp` : name
@@ -98,14 +104,6 @@ export function eventText(e: IntegrationEvent): string {
     return `${ACTION_WORDS[e.action]} ${what}${fields}`
 }
 
-/** What an addon's switch means, under its label. */
-export const FIELD_HINTS: Record<string, Record<string, string>> = {
-    computer_use: {
-        click_and_type: 'Asks once per session. Off: only looks and points.',
-        borrow_input: 'For programs that ignore background clicks. Asks once per session.',
-    },
-}
-
 /** The tools an installed addon adds, until the API reports them itself. */
 export const ADDON_TOOLS: Record<string, { name: string; description: string }[]> = {
     brave_search: [
@@ -134,20 +132,6 @@ export const ADDON_TOOLS: Record<string, { name: string; description: string }[]
         { name: 'metavizier_update_integration', description: 'Change an integration, or turn it on or off.' },
         { name: 'metavizier_remove_integration', description: 'Remove an integration from an agent.' },
         { name: 'metavizier_connect_global_server', description: 'Connect an agent to a global MCP server, or disconnect it.' },
-    ],
-    web_browser: [
-        { name: 'browser_open', description: 'Open a web address.' },
-        { name: 'browser_read', description: 'Read the page and what can be acted on.' },
-        { name: 'browser_act', description: 'Click, type, select, press a key or scroll.' },
-        { name: 'browser_screenshot', description: 'Take a picture of the page.' },
-        { name: 'browser_ask_person', description: 'Ask you to take over, for a sign-in or a human check.' },
-    ],
-    computer_use: [
-        { name: 'computer_look', description: 'Read a window you share, or take a picture of it.' },
-        { name: 'computer_point', description: 'Mark a place on your screen.' },
-        { name: 'computer_act', description: 'Press, fill in or choose something in the background.' },
-        { name: 'computer_input', description: 'Borrow your mouse and keyboard for one step.' },
-        { name: 'computer_ask_step', description: 'Ask you to do one step.' },
     ],
     office: [
         { name: 'office_docx_read_as_md', description: 'Read a Word document as Markdown.' },

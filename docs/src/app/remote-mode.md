@@ -7,7 +7,7 @@ Remote mode is part of the desktop app on Windows, macOS and Linux. It works for
 ## Turn it on
 
 1. In the desktop app, open the chat.
-2. Press the remote button in the message box, next to the companion button. It is there when the agent has a tool that other devices can use, such as **Web browser** (see [The agent's browser](./browser.md)).
+2. Press the remote button in the message box, next to the companion button. It is there when there is a tool that other devices can use, such as the web browser, which is on unless you turned it off (see [The agent's browser](./browser.md)).
 3. The panel lists what your other devices can use and what stays on the computer. Choose **Turn on**.
 
 Now open the same chat on another device, signed in to the same account. A line above the message box names the computer, and tells you when it is offline.

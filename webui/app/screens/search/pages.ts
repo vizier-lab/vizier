@@ -37,6 +37,13 @@ export const SETTINGS_PAGES: SettingsEntry[] = [
     { path: '/settings/mcp', title: 'MCP servers', icon: 'mcp', keywords: 'connections tools model context protocol', allowed: installConnections },
     { path: '/settings/secrets', title: 'Global secrets', icon: 'key', keywords: 'connections api key token password credentials', allowed: ({ can }) => can('settings:secrets') },
     { path: '/settings/desktop', title: 'Desktop', icon: 'settings', keywords: 'app startup tray updates', allowed: ({ desktop }) => desktop },
+    {
+        path: '/settings/agent-access',
+        title: 'Agent access',
+        icon: 'companion',
+        keywords: 'web browser companion screen mouse keyboard sign-ins signins forget',
+        allowed: ({ desktop }) => desktop,
+    },
 ]
 
 type AgentEntry = { page: AgentPage; title: string; icon: IconName; keywords: string; tab?: boolean }

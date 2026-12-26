@@ -141,8 +141,8 @@ impl Backend for Engine {
         super::short_key(&canonical.to_string_lossy())
     }
 
-    async fn browser_agents(&self) -> Option<super::BrowserAgents> {
-        Some(super::BrowserAgents { all: self.agent_ids().await?, with_browser: self.browser_agent_ids().await? })
+    async fn agent_ids(&self) -> Option<Vec<String>> {
+        Engine::agent_ids(self).await
     }
 }
 

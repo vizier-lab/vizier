@@ -12,6 +12,7 @@ import {
     settle,
     type BrowserFrame,
     type AccountsView,
+    type AgentAccess,
     type AuthMode,
     type DesktopAccounts,
     type DesktopBrowser,
@@ -138,6 +139,7 @@ const tauriBrowser: DesktopBrowser = {
     handBack: (key) => invoke('browser_hand_back', { ...key }),
     mute: (key, muted) => invoke('browser_mute', { ...key, muted }),
     close: (key) => invoke('browser_close', { ...key }),
+    saved: () => invoke('browser_saved'),
     forgetSignins: (agentId) => invoke('browser_forget_signins', { agentId }),
 }
 
@@ -309,6 +311,12 @@ function openStream(
 export const tauriShell: DesktopShell = {
     browser: tauriBrowser,
     companion: tauriCompanion,
+    agentAccess: {
+        get: () => invoke('agent_access_get'),
+        set: (change) => invoke('agent_access_set', { change }),
+        onChange: (fn) => listen<AgentAccess>('agent-access://changed', (e) => fn(e.payload)),
+        openSettings: () => invoke('agent_access_open_settings'),
+    },
     remote: {
         host: () => invoke('remote_host'),
         awake: (on) => invoke('remote_awake', { on }),

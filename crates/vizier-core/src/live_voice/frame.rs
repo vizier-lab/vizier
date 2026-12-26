@@ -8,6 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::agents::client::{ClientCategoryDeclaration, ClientToolDeclaration};
+use crate::schema::{ModelOverride, VizierAttachment};
 
 /// The sample rate of every PCM payload in this release.
 pub const SAMPLE_RATE: u32 = 16_000;
@@ -101,6 +102,8 @@ pub enum EndReason {
     /// Its own reason: the socket is still open and the person did not switch
     /// anything off — the call simply went with them.
     Moved,
+    /// One sentence was refused, as the same message typed would be. The call goes on.
+    Refused,
 }
 
 impl EndReason {
@@ -124,6 +127,7 @@ impl EndReason {
             Self::KeyRevoked => "key_revoked",
             Self::KeyExpired => "key_expired",
             Self::Moved => "moved",
+            Self::Refused => "refused",
         }
     }
 }
@@ -159,6 +163,10 @@ pub enum LiveVoiceControl {
         utterance_id: String,
         text: String,
         submitted: bool,
+        /// The message went with everything the sentence's end frame carried. Without it the
+        /// client keeps its files and references: they were not used.
+        #[serde(default)]
+        carried: bool,
     },
     /// A failure the person must see. A `state` frame always follows, so the state word has one
     /// source of truth.
@@ -325,9 +333,8 @@ impl AudioDescription {
 }
 
 /// What the client says of itself, in the same fields as on a typed message: its tools, and notes
-/// for the agent. A start and the end of an utterance carry it, and a spoken turn goes to the agent
-/// with the newest.
-#[derive(Debug, Clone, Default, Deserialize)]
+/// for the agent.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 pub struct CallClient {
     #[serde(default)]
     pub client_tools: Vec<ClientToolDeclaration>,
@@ -342,6 +349,22 @@ impl CallClient {
     pub fn is_empty(&self) -> bool {
         self.client_tools.is_empty() && self.client_categories.is_empty() && self.client_context.is_empty()
     }
+}
+
+/// What one sentence carries beside its words, in the same fields as on a typed message. It belongs
+/// to that sentence alone.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct SentenceExtras {
+    #[serde(flatten)]
+    pub client: CallClient,
+    #[serde(default)]
+    pub model_override: Option<ModelOverride>,
+    #[serde(default)]
+    pub effort_override: Option<crate::llm::Effort>,
+    #[serde(default)]
+    pub attachments: Vec<VizierAttachment>,
+    #[serde(default)]
+    pub metadata: serde_json::Value,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -385,7 +408,7 @@ pub struct UtteranceIdFrame {
 pub struct UtteranceEndFrame {
     pub utterance_id: String,
     #[serde(flatten)]
-    pub client: CallClient,
+    pub extras: SentenceExtras,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -492,6 +515,36 @@ mod tests {
             };
             assert_eq!(start.spoken_replies, spoken);
         }
+    }
+
+    #[test]
+    fn a_sentence_carries_what_a_typed_message_does_and_may_carry_nothing() {
+        let end = |body: serde_json::Value| {
+            let frame = serde_json::json!({ "live_voice_utterance_end": body });
+            match ClientAction::parse("live_voice_utterance_end", &frame) {
+                Some(ClientAction::UtteranceEnd(end)) => end,
+                other => panic!("the frame parses: {other:?}"),
+            }
+        };
+        let full = end(serde_json::json!({
+            "utterance_id": "u-3",
+            "client_context": ["a note"],
+            "model_override": { "provider": "anthropic", "model": "m" },
+            "effort_override": "high",
+            "attachments": [{ "filename": "plan.pdf", "content": { "local": "/files/1" } }],
+            "metadata": { "replying_to": [{ "file": "plan.pdf" }] }
+        }));
+        assert_eq!(full.extras.client.client_context, ["a note"]);
+        assert_eq!(full.extras.model_override.unwrap().model, "m");
+        assert!(full.extras.effort_override.is_some());
+        assert_eq!(full.extras.attachments[0].filename, "plan.pdf");
+        assert_eq!(full.extras.metadata["replying_to"][0]["file"], "plan.pdf");
+
+        // A client from before sentences carried anything.
+        let bare = end(serde_json::json!({ "utterance_id": "u-1" }));
+        assert!(bare.extras.client.is_empty());
+        assert!(bare.extras.model_override.is_none() && bare.extras.attachments.is_empty());
+        assert!(bare.extras.metadata.is_null());
     }
 
     /// Contract §`live_voice_state`: the exact shape the client parses.

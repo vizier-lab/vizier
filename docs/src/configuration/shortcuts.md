@@ -34,7 +34,7 @@ The others, such as Pin or New trigger, have no keys until you choose some. Most
 
 In the desktop app, **Global › Open Companion** works while another program is in front, as long as Vizier is running. It has no keys at first, because the ones you choose no longer reach your other programs.
 
-With a chat open in Vizier, [Companion](../app/companion.md) opens on that chat. Otherwise it asks which agent.
+With a chat open in Vizier, [Companion](../app/companion.md) opens on that chat. Otherwise it asks which agent. While Companion is off, the keys still open it, and you can turn it on there. **Settings › Agent access** shows the keys too.
 
 If another program already uses the keys, the row says so. Choose others, or close that program and set them again. On Linux this needs an X11 session: Wayland doesn't let apps have such keys, and the row says that too.
 

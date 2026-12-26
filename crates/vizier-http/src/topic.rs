@@ -17,6 +17,7 @@ use vizier_core::{
         host::{ClientHosts, HostError, HostRecord},
     },
     auth::Principal,
+    live_voice::frame::{CallClient, SentenceExtras},
     schema::{
         Borrower, VizierAttachmentContent, VizierChannelId, VizierRequest, VizierRequestContent, VizierSession,
     },
@@ -65,6 +66,11 @@ fn stamp_on_receipt(request: &mut vizier_core::schema::VizierRequest, principal:
     request.app_origin = None;
     // Set by the socket from its own caller.
     request.borrower = None;
+}
+
+/// The words of a `client_error` frame, for a call: it has no message in the thread to mark.
+fn refusal_words(refused: &serde_json::Value) -> String {
+    refused["client_error"]["message"].as_str().unwrap_or("the message was refused").to_string()
 }
 
 /// Whether this caller is a person on a device of their own, who may lend that device's tools to
@@ -497,7 +503,7 @@ impl TopicConnection {
                     });
                     return;
                 }
-                let (tools, notes) = match self.call_client(start.client) {
+                let client = match self.check_client(start.client) {
                     Ok(said) => said,
                     Err(message) => {
                         self.send_live_voice(LiveVoiceControl::Error { kind: EndReason::ProviderFailed, message });
@@ -515,7 +521,7 @@ impl TopicConnection {
                         // Idempotent: the same person pressing start on a reconnected socket
                         // re-binds the lane, which is what keeps the session from going silent.
                         existing.rebind(self.connection.clone());
-                        existing.set_client(tools, notes, self.borrower());
+                        existing.set_client(client);
                         existing.settle();
                         existing.set_spoken_replies(start.spoken_replies);
                         return;
@@ -604,8 +610,7 @@ impl TopicConnection {
                 session.set_engines(engines);
                 session.set_storage(self.storage.clone(), self.services.deps().file_manager.clone());
                 session.set_description(description);
-                session.set_sender(self.principal.as_sender());
-                session.set_client(tools, notes, self.borrower());
+                session.set_client(client);
                 // T110: remember which key opened this call, so revoking or lapsing it can end the
                 // call later. `None` for a person signed in through the WebUI or the desktop app.
                 session.set_key_origin(match &self.principal.method {
@@ -656,22 +661,13 @@ impl TopicConnection {
                 // so a long answer cannot leave the session capturing forever.
                 if session.push_audio(&audio.utterance_id, &pcm) == Some(true)
                     && let vizier_core::live_voice::UtteranceOutcome::Speak(utterance) = session.close_utterance(&audio.utterance_id) {
-                        self.drive_utterance(session, utterance).await;
+                        self.drive_utterance(session, utterance, None).await;
                     }
             }
             ClientAction::UtteranceEnd(end) => {
                 let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
                     return;
                 };
-                if !end.client.is_empty() {
-                    match self.call_client(end.client) {
-                        Ok((tools, notes)) => session.set_client(tools, notes, self.borrower()),
-                        Err(message) => {
-                            self.send_live_voice(LiveVoiceControl::Error { kind: EndReason::ProviderFailed, message });
-                            return;
-                        }
-                    }
-                }
                 // The reply being spoken stops only now, because while the person speaks the agent
                 // is meant to keep speaking. The work goes on and reads the sentence. A burst too
                 // short to be a word stops nothing; that decision lives in the session, not here.
@@ -682,10 +678,11 @@ impl TopicConnection {
                             utterance_id: end.utterance_id.clone(),
                             text: String::new(),
                             submitted: false,
+                            carried: false,
                         });
                     }
                     vizier_core::live_voice::UtteranceOutcome::Speak(utterance) => {
-                        self.drive_utterance(session, utterance).await;
+                        self.drive_utterance(session, utterance, Some(end.extras)).await;
                     }
                 }
             }
@@ -730,33 +727,75 @@ impl TopicConnection {
         }
     }
 
-    /// What a call's client says of itself, checked and bound to this socket as a typed message's
-    /// is, or why it is refused. A scoped key declares no tools: it could not answer a call to one.
-    fn call_client(
-        &self,
-        said: vizier_core::live_voice::frame::CallClient,
-    ) -> Result<(Option<vizier_core::agents::client::ClientBinding>, Vec<String>), String> {
-        let scoped = matches!(self.principal.method, vizier_core::auth::AuthMethod::ApiKey { scoped: true, .. });
+    /// Whether this caller holds a scoped key, which opens this socket for live voice alone.
+    fn live_voice_only(&self) -> bool {
+        matches!(self.principal.method, vizier_core::auth::AuthMethod::ApiKey { scoped: true, .. })
+    }
+
+    /// What this caller may declare. A scoped key declares no tools: it could not answer a call to
+    /// one.
+    fn own_client(&self, said: CallClient) -> CallClient {
+        match self.live_voice_only() {
+            true => CallClient { client_context: said.client_context, ..Default::default() },
+            false => said,
+        }
+    }
+
+    /// What a call's client says of itself as it starts, or why it is refused.
+    fn check_client(&self, said: CallClient) -> Result<CallClient, String> {
+        let said = self.own_client(said);
         let mut request = VizierRequest {
             content: VizierRequestContent::Chat(String::new()),
-            client_tools: if scoped { Vec::new() } else { said.client_tools },
-            client_categories: said.client_categories,
-            client_context: said.client_context,
+            client_tools: said.client_tools.clone(),
+            client_categories: said.client_categories.clone(),
+            client_context: said.client_context.clone(),
             ..Default::default()
         };
         check_client_context(&mut request)
             .and_then(|()| bind_client_tools(&mut request, &self.connection, &self.connections))
-            .map_err(|refused| {
-                refused["client_error"]["message"].as_str().unwrap_or("what the client declared was refused").to_string()
-            })?;
-        Ok((request.client, request.client_context))
+            .map_err(|refused| refusal_words(&refused))?;
+        Ok(said)
     }
 
-    /// Recognise one closed utterance and, if it said anything, drive a spoken turn.
+    /// The message a sentence will be, without its words, checked as a typed one is. `Err` is why it
+    /// is refused, in the words a typed message is refused with.
+    async fn sentence(
+        &self,
+        session: &vizier_core::live_voice::LiveVoiceSession,
+        extras: SentenceExtras,
+    ) -> Result<VizierRequest, String> {
+        let mut extras = match self.live_voice_only() {
+            true => SentenceExtras { client: self.own_client(extras.client), ..Default::default() },
+            false => extras,
+        };
+        if extras.client.is_empty() {
+            extras.client = session.client();
+        }
+        let client = extras.client.clone();
+        let mut request = VizierRequest {
+            content: VizierRequestContent::Chat(String::new()),
+            client_tools: extras.client.client_tools,
+            client_categories: extras.client.client_categories,
+            client_context: extras.client.client_context,
+            model_override: extras.model_override,
+            effort_override: extras.effort_override,
+            attachments: extras.attachments,
+            metadata: extras.metadata,
+            ..Default::default()
+        };
+        stamp_on_receipt(&mut request, &self.principal);
+        let request = self.admit(request).await.map_err(|refused| refusal_words(&refused))?;
+        session.set_client(client);
+        Ok(request)
+    }
+
+    /// Recognise one closed utterance and, if it said anything, drive a spoken turn. `extras` is
+    /// what its end frame carried; one the length limit closed has none.
     async fn drive_utterance(
         &self,
         session: std::sync::Arc<vizier_core::live_voice::LiveVoiceSession>,
         utterance: vizier_core::live_voice::Utterance,
+        extras: Option<SentenceExtras>,
     ) {
         use vizier_core::live_voice::frame::{EndReason, LiveVoiceControl};
 
@@ -768,11 +807,27 @@ impl TopicConnection {
                 utterance_id: utterance.id.clone(),
                 text: String::new(),
                 submitted: false,
+                carried: false,
             });
             return;
         }
         let Some(engines) = session.engines() else {
             return;
+        };
+        let carried = extras.is_some() && !self.live_voice_only();
+        // Before recognition: nothing is transcribed for a sentence that can't be sent.
+        let mut request = match self.sentence(&session, extras.unwrap_or_default()).await {
+            Ok(request) => request,
+            Err(message) => {
+                self.send_live_voice(LiveVoiceControl::Transcript {
+                    utterance_id: utterance.id.clone(),
+                    text: String::new(),
+                    submitted: false,
+                    carried: false,
+                });
+                self.send_live_voice(LiveVoiceControl::Error { kind: EndReason::Refused, message });
+                return;
+            }
         };
         // What was said is kept and shown at once, as a voice message, before recognition has an
         // answer: the tab draws the recording now and the transcript when it arrives.
@@ -835,9 +890,16 @@ impl TopicConnection {
             utterance_id: utterance.id.clone(),
             text: text.clone(),
             submitted: true,
+            carried,
         });
+        // When it was said, not when recognition let it go, so the thread orders it by that.
+        request.timestamp = said_at;
+        request.content = match audio {
+            Some(audio) => VizierRequestContent::AudioChat(audio, Some(text)),
+            None => VizierRequestContent::Chat(text),
+        };
         // Sent before the next frame is read, so sentences keep the order they were said in.
-        if let Some(sent) = session.send_turn(text, audio, Some(said_at)).await {
+        if let Some(sent) = session.send_turn(request).await {
             tokio::spawn(vizier_core::live_voice::LiveVoiceSession::follow(sent));
         }
     }
@@ -849,6 +911,95 @@ impl TopicConnection {
         if let Err(e) = self.out.try_send(json) {
             tracing::debug!("live voice control frame not queued: {e}");
         }
+    }
+
+    /// Whether a person's message may go to the agent, typed or spoken: `request`, stamped, as the
+    /// agent gets it, or the `client_error` frame that says why not. Nothing was sent then, and no
+    /// turn starts.
+    async fn admit(&self, mut request: VizierRequest) -> Result<VizierRequest, serde_json::Value> {
+        if request.model_override.is_some() || request.effort_override.is_some() {
+            let supported_channel = self
+                .session
+                .1
+                .web_channel_id()
+                .is_some_and(|channel| vizier_core::schema::is_webui_channel(&channel));
+            let supported_kind = matches!(
+                &request.content,
+                VizierRequestContent::Chat(_) | VizierRequestContent::AudioChat(..)
+            );
+            if !supported_channel || !supported_kind {
+                return Err(client_error(
+                    "model_override_unsupported",
+                    None,
+                    "model override is supported only for WebUI chat and audio chat",
+                ));
+            }
+            let forbidden = |error: ServiceError| client_error("model_override_forbidden", None, error.message());
+            let principal = self
+                .services
+                .resolve(&self.principal.user_id, self.principal.method.clone())
+                .await
+                .map_err(forbidden)?;
+            vizier_core::service::topics::authorize_model_override(&self.services, &principal, &self.session.0)
+                .await
+                .map_err(forbidden)?;
+            if let Some(choice) = &request.model_override {
+                vizier_core::service::catalogue::validate_chat_model_override(self.services.deps(), choice)
+                    .await
+                    .map_err(|error| {
+                        client_error(
+                            error.code().unwrap_or("model_override_unavailable"),
+                            None,
+                            error.message(),
+                        )
+                    })?;
+            }
+        }
+        // What the client says it can render: checked here, like the tool declarations, so a
+        // malformed note is refused before a turn starts.
+        check_client_context(&mut request)?;
+        bind_client_tools(&mut request, &self.connection, &self.connections)?;
+        request.borrower = self.borrower().filter(|_| takes_client_tools(&request.content));
+        if let VizierRequestContent::ClientEvent(event) = &mut request.content {
+            check_client_event(&self.storage, &self.session, &self.limits, event).await?;
+        }
+        // A question answer is claimed before the turn is queued, so a second tab finds the set
+        // closed instead of starting a duplicate turn.
+        if matches!(request.content, VizierRequestContent::QuestionAnswer(_)) {
+            let VizierRequestContent::QuestionAnswer(answer) = std::mem::take(&mut request.content) else {
+                unreachable!("just matched a question answer")
+            };
+            let set_id = answer.set_id.clone();
+            let prepared = vizier_core::questions::submit::submit(
+                &self.storage,
+                &self.transport,
+                &self.questions,
+                &self.session,
+                answer,
+                &self.principal.username,
+            )
+            .await
+            .map_err(|error| question_error(&set_id, &error))?;
+            request = answer_turn(&mut request, prepared);
+        }
+        if request
+            .attachments
+            .iter()
+            .any(|attachment| matches!(attachment.content, VizierAttachmentContent::Artifact { .. }))
+        {
+            return Err(client_error(
+                "invalid_attachment",
+                None,
+                "request attachments must be uploads; artifact references are created by the agent",
+            ));
+        }
+        for attachment in request.attachments.iter_mut() {
+            match self.services.deps().file_manager.adopt(attachment).await {
+                Ok(file) => attachment.content = VizierAttachmentContent::Local(file.url),
+                Err(e) => tracing::error!("failed to keep an attachment: {e}"),
+            }
+        }
+        Ok(request)
     }
 
     pub async fn handle_inbound(&self, frame: serde_json::Value) {
@@ -868,10 +1019,7 @@ impl TopicConnection {
         }
         // A scoped key reaches this socket only for live voice (FR-062, `scoped_key_may_reach`):
         // anything else it sends is refused, so it cannot type to the agent.
-        if matches!(
-            self.principal.method,
-            vizier_core::auth::AuthMethod::ApiKey { scoped: true, .. }
-        ) {
+        if self.live_voice_only() {
             send_frame(client_error(
                 "live_voice_only",
                 None,
@@ -998,146 +1146,13 @@ impl TopicConnection {
                             // the client's to set.
                             stamp_on_receipt(&mut request, &self.principal);
                             request.client_timestamp = sent_at.as_str().map(str::to_string);
-                            let overrides = request.model_override.is_some()
-                                || request.effort_override.is_some();
-                            let Some(channel_id) = self.session.1.web_channel_id() else {
-                                if overrides {
-                                    refuse(client_error(
-                                        "model_override_unsupported",
-                                        None,
-                                        "model override is supported only for WebUI chat channels",
-                                    ))
-                                    .await;
+                            let request = match self.admit(request).await {
+                                Ok(request) => request,
+                                Err(error) => {
+                                    refuse(error).await;
+                                    return;
                                 }
-                                return;
                             };
-                            if overrides {
-                                let supported_channel = self
-                                    .session
-                                    .1
-                                    .web_channel_id()
-                                    .is_some_and(|channel| vizier_core::schema::is_webui_channel(&channel));
-                                let supported_kind = matches!(
-                                    &request.content,
-                                    VizierRequestContent::Chat(_) | VizierRequestContent::AudioChat(..)
-                                );
-                                if !supported_channel || !supported_kind {
-                                    refuse(client_error(
-                                        "model_override_unsupported",
-                                        None,
-                                        "model override is supported only for WebUI chat and audio chat",
-                                    ))
-                                    .await;
-                                    return;
-                                }
-                                let principal = match self
-                                    .services
-                                    .resolve(&self.principal.user_id, self.principal.method.clone())
-                                    .await
-                                {
-                                    Ok(principal) => principal,
-                                    Err(error) => {
-                                        refuse(client_error("model_override_forbidden", None, error.message()))
-                                            .await;
-                                        return;
-                                    }
-                                };
-                                if let Err(error) = vizier_core::service::topics::authorize_model_override(
-                                    &self.services,
-                                    &principal,
-                                    &self.session.0,
-                                )
-                                .await
-                                {
-                                    refuse(client_error("model_override_forbidden", None, error.message()))
-                                        .await;
-                                    return;
-                                }
-                                if let Some(choice) = &request.model_override
-                                    && let Err(error) = vizier_core::service::catalogue::validate_chat_model_override(
-                                        self.services.deps(),
-                                        choice,
-                                    )
-                                    .await
-                                {
-                                    refuse(client_error(
-                                        error.code().unwrap_or("model_override_unavailable"),
-                                        None,
-                                        error.message(),
-                                    ))
-                                    .await;
-                                    return;
-                                }
-                            }
-                            // What the client says it can render: checked here, like the tool
-                            // declarations, so a malformed note is refused before a turn starts.
-                            if let Err(error) = check_client_context(&mut request) {
-                                refuse(error).await;
-                                return;
-                            }
-
-                            // Refused before anything is sent, so no turn starts.
-                            if let Err(error) = bind_client_tools(&mut request, &self.connection, &self.connections) {
-                                refuse(error).await;
-                                return;
-                            }
-                            request.borrower = self.borrower().filter(|_| takes_client_tools(&request.content));
-                            if let VizierRequestContent::ClientEvent(event) = &mut request.content
-                                && let Err(error) = check_client_event(&self.storage, &self.session, &self.limits, event).await
-                            {
-                                refuse(error).await;
-                                return;
-                            }
-                            // A question answer is claimed before the turn is queued, so a
-                            // second tab finds the set closed instead of starting a duplicate
-                            // turn.
-                            if matches!(request.content, VizierRequestContent::QuestionAnswer(_))
-                            {
-                                let VizierRequestContent::QuestionAnswer(answer) =
-                                    std::mem::take(&mut request.content)
-                                else {
-                                    unreachable!("just matched a question answer")
-                                };
-                                let set_id = answer.set_id.clone();
-                                match vizier_core::questions::submit::submit(
-                                    &self.storage,
-                                    &self.transport,
-                                    &self.questions,
-                                    &self.session,
-                                    answer,
-                                    &self.principal.username,
-                                )
-                                .await
-                                {
-                                    Ok(prepared) => request = answer_turn(&mut request, prepared),
-                                    Err(error) => {
-                                        refuse(question_error(&set_id, &error)).await;
-                                        return;
-                                    }
-                                }
-                            }
-                            if request.attachments.iter().any(|attachment| {
-                                matches!(
-                                    attachment.content,
-                                    VizierAttachmentContent::Artifact { .. }
-                                )
-                            }) {
-                                refuse(client_error(
-                                    "invalid_attachment",
-                                    None,
-                                    "request attachments must be uploads; artifact references are created by the agent",
-                                ))
-                                .await;
-                                return;
-                            }
-                            for attachment in request.attachments.iter_mut() {
-                                match self.services.deps().file_manager.adopt(attachment).await {
-                                    Ok(file) => {
-                                        attachment.content = VizierAttachmentContent::Local(file.url);
-                                    }
-                                    Err(e) => tracing::error!("failed to keep an attachment: {e}"),
-                                }
-                            }
 
                             let not_sent = || client_error("not_sent", None, "the message could not be sent");
                             let (response_tx, response_rx) = match self.transport.reply_channel().await {

@@ -27,13 +27,12 @@ use std::{
 use serde_json::{Value, json};
 
 use crate::{
-    backend::Backend,
     browser::{Key, tools::Fail},
 };
 use platform::{Desktop, Handle, Piece, Rect, Window};
 use session::{Answer, Consent, Session};
 
-/// The agent's Companion connection.
+/// What the person allows agents to do with what is shared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Allowed {
     pub click_and_type: bool,
@@ -42,26 +41,6 @@ pub struct Allowed {
 
 impl Allowed {
     pub const NOTHING: Self = Self { click_and_type: false, borrow_input: false };
-
-    /// `None` when the agent has no Companion connection switched on. An error when the account
-    /// can't be asked right now, which says nothing about the agent.
-    pub async fn of(backend: &dyn Backend, agent_id: &str) -> Result<Option<Self>, String> {
-        let agent: String = url::form_urlencoded::byte_serialize(agent_id.as_bytes()).collect();
-        let path = format!("/agents/{agent}/integrations?family=addon");
-        let reply = crate::ipc::api(backend, "GET", &path, None, vec![]).await.map_err(|e| e.message)?;
-        if reply.status >= 500 {
-            return Err("the server did not answer".into());
-        }
-        Ok(Self::among(&reply.body))
-    }
-
-    fn among(body: &Value) -> Option<Self> {
-        let data = &body["data"];
-        let items = data["items"].as_array().or_else(|| data.as_array())?;
-        let ours = items.iter().find(|i| i["kind"] == vizier_core::integrations::kinds::computer_use::ID && i["enabled"] == true)?;
-        let on = |name: &str| ours["settings"][name].as_bool().unwrap_or(true);
-        Some(Self { click_and_type: on("click_and_type"), borrow_input: on("borrow_input") })
-    }
 }
 
 /// What the windows are told.
@@ -145,6 +124,13 @@ impl Companion {
     pub fn set_allowed(&self, allowed: Allowed) {
         *held(&self.allowed) = allowed;
         self.changed();
+    }
+
+    /// The person changed what is allowed. Returns once nothing it no longer covers can happen: a
+    /// step under way asks again before each thing it does.
+    pub fn limit(&self, allowed: Allowed) {
+        self.set_allowed(allowed);
+        drop(self.acting());
     }
 
     pub fn key(&self) -> Option<Key> {

@@ -260,8 +260,8 @@ impl Backend for Remote {
         profile_key(&self.base_url, &self.user_id)
     }
 
-    async fn browser_agents(&self) -> Option<super::BrowserAgents> {
-        super::browser_agents_over_api(self).await
+    async fn agent_ids(&self) -> Option<Vec<String>> {
+        super::agent_ids_over_api(self).await
     }
 }
 
