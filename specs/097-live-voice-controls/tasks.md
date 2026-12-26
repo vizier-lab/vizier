@@ -148,9 +148,9 @@
 - [X] T046 [P] Add `design/` `CallRow` and `webui/app/lib/liveVoice/` to the live voice row of `docs/feature-map.md` if they are missing there
 - [X] T047 Regenerate the proto with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync` and the API types in `webui/app/api/schema.d.ts`, and commit them with `field-numbers.lock`; `every_operation_served` passes
 - [X] T048 Update `webui/e2e/live-voice-lifecycle.spec.ts` and `webui/e2e/live-voice-failures.spec.ts` for the changed offer and row, and add muting and turning replies off to the lifecycle one
-- [ ] T049 Lint: zero clippy warnings from the change in both Cargo workspaces, `just web-check` with no new token findings, `cargo test --workspace`, and `cargo test -p vizier-core --no-default-features --features provider-media`. No spec or task ids and no commented-out code in comments, and none of the old rules left in the comments of `core/live_voice/`
+- [X] T049 Lint: zero clippy warnings from the change in both Cargo workspaces, `just web-check` with no new token findings, `cargo test --workspace`, and `cargo test -p vizier-core --no-default-features --features provider-media`. No spec or task ids and no commented-out code in comments, and none of the old rules left in the comments of `core/live_voice/`
 - [ ] T050 Walk the whole of quickstart.md on a running binary with a dummyplug agent, in the browser and in the desktop app's island (`just app-dev`), in both themes and at 375 px. Do the real-provider steps if a key is available, and say which were not done
-- [ ] T051 Ask the user, then add `idle_stop_seconds` to the live voice entry in issue #82
+- [X] T051 Ask the user, then add `idle_stop_seconds` to the live voice entry in issue #82
 
 ---
 
