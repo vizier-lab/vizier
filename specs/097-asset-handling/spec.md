@@ -85,19 +85,26 @@ A person sends a large photo to an agent. The agent can see it, without the requ
 
 ---
 
-### User Story 5 - Upload limits are enforced and clearly explained (Priority: P3)
+### User Story 5 - Uploads show progress and respect limits (Priority: P3)
 
-A person uploads a file. Large allowed files upload reliably; files over the limit are refused with a message that says the limit.
+A person uploads a file and sees how far it has got. An administrator of a server decides how large it may be, and files over that are refused with a message that says the limit. A person using the desktop app with its own local engine can attach a file of any size unless they set a limit themselves.
 
-**Why this priority**: The limit exists only in the web page, so anything else can send a file of any size and exhaust the server.
+**Why this priority**: The limit exists only in the web page, so anything else can send a file of any size and exhaust a server, while the desktop app is held to a limit its owner has no reason to need.
 
-**Independent Test**: Send files just under and just over the limit, both from the web page and directly to the server.
+**Independent Test**: On a server, send files just under and just over the limit, both from the web page and directly. On the desktop app's local engine, attach a very large file with no limit set, then set one and repeat.
 
 **Acceptance Scenarios**:
 
 1. **Given** a file over the limit, **When** it is sent by any client, **Then** the server refuses it, stores nothing and states the limit.
 2. **Given** several maximum-size files uploaded at once, **When** they arrive, **Then** server memory does not grow in proportion to their total size.
 3. **Given** a client built for the current upload method, **When** it uploads an allowed file, **Then** it still works.
+4. **Given** the desktop app's local engine with no limit set, **When** a person attaches a 500 MB file, **Then** it uploads and the app stays responsive.
+5. **Given** an administrator or app owner changes the limit, **When** the next file is uploaded, **Then** the new limit applies and is the one shown.
+6. **Given** a large file is uploading, **When** the person watches it, **Then** they see how much has been sent, and it shows as finished only once the file is stored.
+7. **Given** several files are uploading, **When** one is cancelled or fails, **Then** each file shows its own state and the others continue.
+8. **Given** one of several files failed, **When** the others finish, **Then** the message is not sent; sending again retries only the failed file, and removing it lets the message go without it.
+9. **Given** files are uploading, **When** the person cancels the whole send, **Then** the text and the files are back as they were before sending.
+10. **Given** more files than fit, **When** they are attached, **Then** the message box keeps the same height and a failed file is brought into view.
 
 ### Edge Cases
 
@@ -111,6 +118,7 @@ A person uploads a file. Large allowed files upload reliably; files over the lim
 - Deleting a file or artifact, or replacing an artifact, must remove its previews.
 - A preview must be no easier to obtain than its original.
 - An upload interrupted part way must leave nothing behind.
+- A very large upload that runs out of storage space must fail with a clear message and leave nothing behind.
 - During an upgrade, a cluster running old and new versions together must still handle files.
 
 ## Requirements *(mandatory)*
@@ -147,17 +155,21 @@ A person uploads a file. Large allowed files upload reliably; files over the lim
 
 **Uploads**
 
-- **FR-017**: The server MUST enforce a maximum upload size, 25 MB by default, which an administrator can change.
-- **FR-018**: A refused upload MUST say why and state the limit, and the web page MUST show that limit rather than its own fixed value.
+- **FR-017**: The maximum upload size MUST be configurable. The default MUST be 25 MB for a server and no limit for the desktop app's local engine. Whichever engine receives the file enforces its own limit.
+- **FR-018**: A refused upload MUST say why and state the limit. The web page and app MUST follow the engine's limit, including having none, rather than a fixed value of their own.
 - **FR-019**: Receiving a file MUST NOT require holding the whole file in memory.
 - **FR-020**: Existing upload clients MUST keep working.
+- **FR-021**: The web page and app MUST show the progress of each uploading file, and let the person cancel it.
+- **FR-022**: Progress MUST NOT show as complete before the file is stored.
+- **FR-023**: A message whose files did not all upload MUST wait with its text and files intact, and MUST NOT upload again those already stored.
+- **FR-024**: Uploading MUST start when the message is sent, not when a file is attached.
 
 ### Key Entities
 
 - **File**: a stored upload or agent output, with a name, type, size and content that never changes once stored.
 - **Artifact**: an agent-owned permanent file whose content is replaced as new versions.
 - **Preview**: a reduced copy tied to one exact content of one file; disposable and can be made again at any time.
-- **Upload limit**: the largest file the installation accepts.
+- **Upload limit**: the largest file an engine accepts; it may be unset, meaning no limit.
 
 ## Success Criteria *(mandatory)*
 
@@ -168,9 +180,10 @@ A person uploads a file. Large allowed files upload reliably; files over the lim
 - **SC-003**: Opening a gallery of 30 photos of 5 MB each transfers less than 10% of their total size.
 - **SC-004**: Once previews exist, every card on that gallery shows its picture within 2 seconds on a typical home network.
 - **SC-005**: Returning to a gallery already viewed transfers no image content.
-- **SC-006**: 100% of supported still images up to the upload limit can be discussed with an image-capable agent without a size refusal.
+- **SC-006**: 100% of supported still images up to 25 MB can be discussed with an image-capable agent without a size refusal.
 - **SC-007**: Ten simultaneous maximum-size uploads raise server memory by less than the size of two such files.
 - **SC-008**: While 30 previews are being made, chat responses show no noticeable delay.
+- **SC-009**: For an upload lasting more than 2 seconds, the shown progress updates at least once a second.
 
 ## Out of Scope
 
@@ -183,8 +196,11 @@ A person uploads a file. Large allowed files upload reliably; files over the lim
 
 - Script in served files and repeated handling of file requests on a cluster were found by reading the code. Each must be reproduced by a failing test before it is fixed.
 - All machines in a cluster use the same file storage.
-- The existing 25 MB web limit is the right default.
-- Files arriving from chat platforms stay bounded by each platform's own limits and the same server maximum.
-- Previews reuse the existing card and preview window designs. Any visible change, such as a new loading or refusal state, is mocked up before it is built.
+- The existing 25 MB web limit is the right default for servers.
+- When the desktop app is connected to a server, the server's limit applies, not the app's.
+- With no limit, the free space in storage is the only bound. Limits on preview making and on what a model receives still apply.
+- Files arriving from chat platforms stay bounded by each platform's own limits and the engine's upload limit.
+- Previews reuse the existing card and preview window designs. Uploading files look and behave as in the approved mockup, `design/mockups/upload-progress.html`. Any other visible change is mocked up before it is built.
 - The desktop app must get the same results, though how it reuses downloaded content may differ and needs its own check.
+- The desktop app hands each file to its engine in one piece today, which gives no progress and holds the whole file in memory. It must send large files in parts for FR-019 and FR-021 to hold there.
 - Delivery order follows priority, and the safety fix can ship on its own first.
