@@ -614,7 +614,7 @@ pub const OLD_END_OF_UTTERANCE_MS: u32 = 800;
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct LiveVoiceSettings {
-    /// FR-029: a session with no utterance for this long ends itself.
+    /// Not read: silence ends no call. Kept so saved settings load and save as before (#82).
     pub idle_stop_seconds: u64,
     /// FR-010: one utterance is capped here; the server enforces it.
     pub max_utterance_seconds: u32,

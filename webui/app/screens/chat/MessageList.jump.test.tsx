@@ -90,3 +90,29 @@ describe('opening at a message', () => {
         expect(onJumped).toHaveBeenCalledTimes(1)
     })
 })
+
+describe('a reply given during a call', () => {
+    const spokenTo: ChatMessage = {
+        ...said('q', ''),
+        content: { Request: { timestamp: '2026-10-23T10:00:00Z', user: 'me', spoken: true, content: { chat: 'How is it?' } } },
+    }
+    const answer = (uid: string): ChatMessage => ({
+        ...said(uid, ''),
+        content: { Response: { timestamp: '2026-10-23T10:00:05Z', content: { message: { content: 'All good.' } } } },
+    })
+    const waiting = () => host.querySelectorAll('button[aria-label="Play"][disabled]').length
+
+    it('waits for its recording only when it is read aloud', () => {
+        draw([spokenTo, answer('a')], { liveReplies: true })
+        expect(waiting()).toBe(1)
+        draw([spokenTo, answer('b')], { liveReplies: false })
+        expect(waiting()).toBe(0)
+        expect(host.textContent).toContain('All good.')
+    })
+
+    it('stays text when spoken replies are turned on after it', () => {
+        draw([spokenTo, answer('a')], { liveReplies: false })
+        draw([spokenTo, answer('a')], { liveReplies: true })
+        expect(waiting()).toBe(0)
+    })
+})

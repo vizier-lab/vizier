@@ -12,7 +12,7 @@ import type { SessionState } from './frames'
 export function callState(state: SessionState): CallState | null {
     if (state === 'off') return null
     // The agent working is the conversation's activity trail to show, not the call's: while it
-    // works the call is still listening (speaking over it interrupts), so the pill says so.
+    // works the call is still listening (what is said joins the work), so the pill says so.
     if (state === 'waiting') return 'listening'
     return state
 }

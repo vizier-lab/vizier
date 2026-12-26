@@ -1571,7 +1571,9 @@ impl VoiceCall {
             transport.clone(),
         );
         session.set_state(vizier_core::live_voice::SessionState::Listening);
-        Self { session, voice: Default::default(), _lane: lane }
+        let voice = std::sync::Arc::<ScriptedVoice>::default();
+        session.set_engines(voice.clone());
+        Self { session, voice, _lane: lane }
     }
 
     /// Say it as a voice message, the way the socket sends one.
@@ -1582,7 +1584,7 @@ impl VoiceCall {
         };
         let sent = self
             .session
-            .send_turn(self.voice.clone(), text.into(), Some(recording), None)
+            .send_turn(text.into(), Some(recording), None)
             .await
             .expect("the sentence is sent");
         tokio::spawn(vizier_core::live_voice::LiveVoiceSession::follow(sent));

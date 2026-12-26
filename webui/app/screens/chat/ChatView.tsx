@@ -115,7 +115,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
 
     // The mic needs the agent's Speech-to-Text and "Ask for a spoken reply" its Text-to-Speech;
     // each is offered only once the agent is known to have it.
-    // A live voice call needs the agent's switch plus both halves: `live_voice`.
+    // A live voice call needs Speech-to-Text alone: without a voice the agent answers in text.
     const [voice, setVoice] = useState<{ stt: boolean; tts: boolean; liveVoice: boolean; endOfUtteranceMs?: number }>()
     useEffect(() => {
         let alive = true
@@ -141,7 +141,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     }, [agentId])
 
 
-    const call = useLiveVoice({ agentId, topicId, endOfUtteranceMs: voice?.endOfUtteranceMs })
+    const call = useLiveVoice({ agentId, topicId, endOfUtteranceMs: voice?.endOfUtteranceMs, hasVoice: voice?.tts })
 
     const [topics, setTopics] = useState<Topic[]>([])
     const userId = useSession((s) => s.user?.user_id)
@@ -472,7 +472,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                 <PromotionContext.Provider value={promotion}>
                     <OpenWork.Provider value={openWork}>
                         <MessageList
-                            liveCall={!!call.state && call.state !== 'ended' && call.state !== 'failed'}
+                            liveReplies={!!call.state && call.state !== 'ended' && call.state !== 'failed' && call.repliesSpoken}
                             liveSpeaking={call.speaking}
                             topicId={topicId}
                             topInset={stillTop ? 0 : topHeight}
@@ -599,6 +599,10 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                     state={call.state}
                                     elapsedSeconds={call.elapsedSeconds}
                                     reason={call.reason}
+                                    muted={call.muted}
+                                    onMutedChange={call.setMuted}
+                                    spokenReplies={call.spokenReplies}
+                                    onSpokenRepliesChange={call.setSpokenReplies}
                                     onEnd={call.end}
                                     onRestart={call.start}
                                     onDismiss={call.dismiss}

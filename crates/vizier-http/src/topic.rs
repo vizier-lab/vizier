@@ -504,13 +504,20 @@ impl TopicConnection {
                         return;
                     }
                 };
-                if let Some(existing) = sessions.get(&self.session) {
-                    if owned(&existing) && !existing.is_stopped() {
+                if let Some(existing) = sessions.get(&self.session).filter(|call| {
+                    // One that ended without being cleared away is no reason to refuse a new one.
+                    if call.is_stopped() {
+                        sessions.remove(&self.session, call);
+                    }
+                    !call.is_stopped()
+                }) {
+                    if owned(&existing) {
                         // Idempotent: the same person pressing start on a reconnected socket
                         // re-binds the lane, which is what keeps the session from going silent.
                         existing.rebind(self.connection.clone());
                         existing.set_client(tools, notes, self.borrower());
-                        existing.set_state(SessionState::Listening);
+                        existing.settle();
+                        existing.set_spoken_replies(start.spoken_replies);
                         return;
                     }
                     self.send_live_voice(LiveVoiceControl::Error {
@@ -531,8 +538,8 @@ impl TopicConnection {
                     }
                 };
                 if !vizier_core::service::agents::live_voice_available(&config) {
-                    // FR-041: an agent that cannot both hear and speak holds no call; the frame is
-                    // ignored and the socket stays open.
+                    // An agent that cannot hear holds no call; the frame is ignored and the socket
+                    // stays open.
                     return;
                 }
                 let settings = config.tools.live_voice.settings.clone();
@@ -544,16 +551,15 @@ impl TopicConnection {
                     agent_id = %self.session.0,
                     stt_provider = ?stt.provider,
                     stt_model = stt.model.as_deref().unwrap_or("-"),
+                    voice = config.tools.tts.enabled,
                     tts_provider = ?tts.provider,
                     tts_model = tts.model.as_deref().unwrap_or("-"),
                     tts_voice = tts.voice.as_deref().unwrap_or("-"),
                     "live voice engines chosen for this call"
                 );
-                let engines = match vizier_core::live_voice::CascadeEngines::new(
-                    &stt,
-                    &tts,
+                let engines = match vizier_core::live_voice::CascadeEngines::of_agent(
+                    &config,
                     self.services.deps(),
-                    &self.services.deps().config.workspace,
                     &self.session.0,
                 )
                 .await
@@ -612,6 +618,7 @@ impl TopicConnection {
                     _ => None,
                 });
                 session.set_state(SessionState::Listening);
+                session.set_spoken_replies(start.spoken_replies);
             }
             ClientAction::Audio(audio) => {
                 let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
@@ -707,6 +714,11 @@ impl TopicConnection {
                     _ => vizier_core::live_voice::InterruptReason::BargeIn,
                 };
                 session.abort_turn(reason).await;
+            }
+            ClientAction::Replies(replies) => {
+                if let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) {
+                    session.set_spoken_replies(replies.spoken);
+                }
             }
             ClientAction::Stop => {
                 let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
@@ -823,7 +835,7 @@ impl TopicConnection {
             submitted: true,
         });
         // Sent before the next frame is read, so sentences keep the order they were said in.
-        if let Some(sent) = session.send_turn(engines, text, audio, Some(said_at)).await {
+        if let Some(sent) = session.send_turn(text, audio, Some(said_at)).await {
             tokio::spawn(vizier_core::live_voice::LiveVoiceSession::follow(sent));
         }
     }
@@ -1784,6 +1796,15 @@ mod tests {
 
     /// One spoken sentence, its end carrying `client`, and the request the agent gets for it.
     async fn say(socket: &mut Socket, id: &str, client: serde_json::Value) -> VizierRequest {
+        ask(socket, id, client).await.0
+    }
+
+    /// [`say`], with the channel the agent answers on: while it is held, the agent is working.
+    async fn ask(
+        socket: &mut Socket,
+        id: &str,
+        client: serde_json::Value,
+    ) -> (VizierRequest, vizier_core::transport::ResponseSender) {
         let conn = &socket.conn;
         conn.handle_inbound(serde_json::json!({ "live_voice_speech_start": { "utterance_id": id } })).await;
         // 100 ms of silence each: enough of them to count as a sentence.
@@ -1797,16 +1818,11 @@ mod tests {
         let mut end = serde_json::json!({ "utterance_id": id });
         end.as_object_mut().unwrap().extend(client.as_object().unwrap().clone());
         conn.handle_inbound(serde_json::json!({ "live_voice_utterance_end": end })).await;
-        loop {
-            let sent = tokio::time::timeout(WAIT * 10, socket.inbox.recv_request())
-                .await
-                .expect("the turn submits its request")
-                .expect("the inbox is open");
-            // The sentence before is still being answered, so it is cancelled first.
-            if !matches!(sent.request.content, VizierRequestContent::Command(_)) {
-                return sent.request;
-            }
-        }
+        let envelope = tokio::time::timeout(WAIT * 10, socket.inbox.recv_request())
+            .await
+            .expect("the turn submits its request")
+            .expect("the inbox is open");
+        (envelope.request, envelope.response_tx.expect("the call waits for the answer"))
     }
 
     fn a_client(note: &str) -> serde_json::Value {
@@ -1835,6 +1851,41 @@ mod tests {
         let third = say(&mut socket, "u-3", serde_json::json!({})).await;
         assert_eq!(third.client_context, ["Nothing is shared."]);
         assert!(third.client.is_some());
+    }
+
+    /// The next `replies` frame of this conversation, as (available, spoken).
+    async fn told_replies(socket: &mut Socket) -> (bool, bool) {
+        loop {
+            let event = tokio::time::timeout(WAIT, socket.events.recv()).await.expect("it is answered").unwrap();
+            if let SessionFrame::LiveVoice(vizier_core::live_voice::LiveVoiceControl::Replies { available, spoken }) =
+                event.frame
+            {
+                return (available, spoken);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn the_owner_turns_spoken_replies_off_and_a_reconnect_brings_the_choice_again() {
+        // A key made only for calls may do it too.
+        let method = vizier_core::auth::AuthMethod::ApiKey { scoped: true, key_id: None, expires_at: None };
+        let mut socket = socket(who(method), "call-replies", None).await;
+        socket.session.set_engines(Arc::new(SilentVoice));
+
+        socket.conn.handle_inbound(serde_json::json!({ "live_voice_replies": { "spoken": false } })).await;
+        assert_eq!(told_replies(&mut socket).await, (true, false));
+        let (request, _working) = ask(&mut socket, "u-1", serde_json::json!({})).await;
+        assert!(!request.spoken);
+
+        socket.conn.handle_inbound(serde_json::json!({ "live_voice_start": {} })).await;
+        assert_eq!(told_replies(&mut socket).await, (true, true), "a client that does not say hears them");
+        assert_eq!(
+            socket.session.state(),
+            vizier_core::live_voice::SessionState::Waiting,
+            "and the sentence before is still being worked on"
+        );
+        socket.conn.handle_inbound(serde_json::json!({ "live_voice_start": { "spoken_replies": false } })).await;
+        assert_eq!(told_replies(&mut socket).await, (true, false));
     }
 
     #[tokio::test]

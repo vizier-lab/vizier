@@ -431,9 +431,9 @@ impl VizierRuntime {
         let transport = deps.clone();
         subsystems.spawn("command handler", async move { transport.run().await });
 
-        // Live voice calls are held wherever a chat socket is served, so their idle sweeper runs
+        // Live voice calls are held wherever a chat socket is served, so their sweeper runs
         // whatever the roles. It ends with `deps`.
-        deps.live_voice.spawn_sweeper(crate::live_voice::IDLE_SWEEP);
+        deps.live_voice.spawn_sweeper(crate::live_voice::ABANDONED_SWEEP);
 
         Ok(Self {
             deps,

@@ -1,12 +1,14 @@
 # Live Voice
 
-Live voice is a spoken conversation with an agent, held open: you talk, the agent answers aloud, and
-you can talk over it to cut it short. It is a capability of its own, separate from the `stt` and `tts`
+Live voice is a spoken conversation with an agent, held open: you talk, the agent answers aloud, you
+can talk over it to cut it short, and what you say while it works steers that work. It is a capability of its own, separate from the `stt` and `tts`
 tools — those transcribe a file and synthesise a file; live voice runs the whole loop.
 
-There is no switch for it. An agent offers live voice whenever it can both hear and speak: its
-**Speech-to-Text** and **Text-to-Speech** are both turned on (the agent's Models page). Turn either off
-and the voice icon goes from the composer.
+There is no switch for it. An agent offers live voice whenever it can hear: its **Speech-to-Text** is
+turned on (the agent's Models page). Turn it off and the voice icon goes from the composer.
+
+**Text-to-Speech** is optional. With it, replies are read aloud; without it, you talk and the answers
+come as text.
 
 ## Using it
 
@@ -33,9 +35,10 @@ optionally, a recogniser or voice that differs from the tools'. Its `enabled` fl
 
 | Setting | Default | What it does |
 |---|---:|---|
-| `idle_stop_seconds` | `180` | A session with nothing said for this long ends itself |
 | `max_utterance_seconds` | `60` | One utterance is capped here; the server enforces it |
 | `end_of_utterance_ms` | `1400` | How long a silence closes what you were saying (100–2000) |
+
+`idle_stop_seconds`, from older versions, is accepted and not read: silence does not end a call.
 
 ## The call
 
@@ -46,13 +49,20 @@ call (typing anything turns it back into Send). The call is a **row inside the c
 |---|---|
 | `Connecting` | The microphone is being opened; the browser may ask for permission now |
 | `Listening` | Open and waiting for you — also while the agent works on what you said; the conversation's activity trail shows that work, as for any message |
+| `Muted` | Your microphone is off. The call goes on, and replies are still read aloud |
 | `Speaking` | The reply is being read aloud; speak to cut it short |
-| `Interrupted` | You cut the reply short; the call is still listening |
 | `Reconnecting` | The connection dropped; it stays open for 30 s before giving up |
 | `Call ended` / `Call failed` | Over, with a short reason, **Start again** and a close |
 
-Beside the word: a level meter, the time (`0:42`) and a stop button. On a phone the meter gives way so
-the strip's counts still fit.
+Beside the word: the time (`0:42`), a level meter, two buttons and a stop button.
+
+- **Mute microphone** — nothing you say leaves your device until you unmute. Mute in the middle of a
+  sentence and what you had said so far is sent. Every call starts unmuted.
+- **Turn off spoken replies** — answers come as text only, and the agent writes them as it would write
+  any answer instead of keeping them short to be heard. Turn it off during a reply and the sound stops
+  at once; the agent's work goes on, and the whole text is in the conversation. Turn it on again and the
+  next reply is spoken. Your browser remembers the choice for every agent. While it is off no speech is
+  made, so none is billed. An agent without Text-to-Speech has no such button.
 
 ## How speech is heard
 
@@ -69,22 +79,28 @@ room is heard like you.
 - **Move** — starting a call in another conversation, or with another agent, does not fail and does not
   open a second one: the call **moves** there, and the conversation it left says why.
 - **End** — the stop button in the pill, or closing the tab. Both release the microphone.
-- **End by itself** — silence for `idle_stop_seconds`, the agent or conversation being deleted, the
-  microphone taken away by the browser or the operating system, or the connection staying down past
-  30 s. Every one of those leaves a readable reason in the pill.
+- **End by itself** — the agent or conversation being deleted, the agent's Speech-to-Text being turned
+  off, the microphone taken away by the browser or the operating system, or the connection staying down
+  past 30 s. Every one of those leaves a readable reason in the pill.
+
+Silence never ends a call: start a long task, wait as long as it takes, and speak when you want to. A
+task that is running when the connection is lost goes on, and its answer is in the conversation.
 
 There is **at most one live session per person**, across every conversation and every agent.
 
-## Interrupting
+## Speaking while the agent works
 
-**By speaking.** Talk over the agent and it stops — not when you start talking, but when you stop:
-the reply keeps playing while you speak, and once `end_of_utterance_ms` of silence has passed the audio
-stops and the running turn is cancelled. That is deliberate; cutting the agent off at your first
-syllable would make a cough stop an answer.
+What you say while the agent works **joins the work**, like a message typed meanwhile: the agent reads
+it when the step it is on ends, and goes on with it. Nothing is cancelled, and there is one answer at
+the end, spoken once. It makes no difference whether the task was started by voice or typed. If you
+speak just as the agent finishes, your words start a turn of their own.
 
-**There is no interrupt button in this release.** It is deferred, and the pill does not show a control
-that does not work. Where speaking over the agent does not work — a loud room, a poor microphone, a
-quiet voice — the only way to stop a reply is `End`.
+**To cut a reply short**, talk over it. The reply keeps playing while you speak and stops once you have
+finished; cutting the agent off at your first syllable would make a cough stop an answer.
+
+**To stop the work**, press **Stop** in the message box. The call goes on listening.
+
+A noise, or a sentence that could not be understood, never affects the work.
 
 ## What audio goes where
 
@@ -122,7 +138,8 @@ has always made: it reaches everything its owner can. An empty or unknown capabi
 the key is made. Hand the scoped one to an outside system; never the other.
 
 The protocol a client implements — the frames, the lifecycle, the audio description and the reason
-words — is [`specs/055-live-voice/contracts/live-voice-frames.md`](https://github.com/vizier-lab/vizier/blob/master/specs/055-live-voice/contracts/live-voice-frames.md). The audio is base64 PCM16, 16 kHz,
+words — is [`specs/055-live-voice/contracts/live-voice-frames.md`](https://github.com/vizier-lab/vizier/blob/master/specs/055-live-voice/contracts/live-voice-frames.md),
+with the newer frames in [`specs/097-live-voice-controls/contracts/live-voice-frames.md`](https://github.com/vizier-lab/vizier/blob/master/specs/097-live-voice-controls/contracts/live-voice-frames.md). The audio is base64 PCM16, 16 kHz,
 mono, in 100 ms chunks; a client that declares anything else is refused rather than converted.
 
 ## What is stored
@@ -131,8 +148,6 @@ mono, in 100 ms chunks; a client that declares anything else is refused rather t
   the recording appears as soon as you stop speaking, with *Transcribing* where *Show transcript*
   will be, and the transcript fills in when recognition finishes. An utterance that was too short or
   could not be understood is never sent, and its bubble goes.
-  If the agent is still answering something else in that conversation (a typed message, say), your
-  words wait for their own turn rather than joining the running one, so their answer is spoken.
 - **The reply** is stored as an ordinary agent message, and reads like a spoken reply: while it is
   being said it is already a player waiting for its recording, with the text behind *Show transcript*;
   once spoken the player plays what you heard (up to where you cut in, if you interrupted).
@@ -146,19 +161,17 @@ mono, in 100 ms chunks; a client that declares anything else is refused rather t
 
 | Limit | Value |
 |---|---|
-| Silence before a session ends itself | `idle_stop_seconds`, default 180 s |
 | One utterance | `max_utterance_seconds`, default 60 s |
 | Silence that closes an utterance | `end_of_utterance_ms`, default 1.4 s |
 | A dropped connection may stay open | 30 s |
 | Sessions at once | One per person, across every conversation and agent |
-| Total session length | No cap; the idle stop is what ends a quiet call |
+| Total session length | No cap, silent or not |
 
 ## When it will not start
 
 | Reason in the pill | What to fix |
 |---|---|
 | `no recogniser set up` | Turn on Speech-to-Text |
-| `no voice set up` | Turn on Text-to-Speech |
 | `microphone is blocked` | The browser refused the microphone; allow it and press *Start again* |
 | `no microphone found` | No input device, or the browser has none to offer |
 | `microphone was taken away` | Permission withdrawn mid-call; grant it and press *Start again* |
@@ -167,6 +180,6 @@ mono, in 100 ms chunks; a client that declares anything else is refused rather t
 ## In the composer
 
 While the message box is empty, Send shows the voice icon: press it to start a call. Typing anything
-turns it back into Send. A call is a row inside the composer (state, level, time, stop);
+turns it back into Send. A call is a row inside the composer (state, time, level, mute, spoken replies, stop);
 what the agent is doing meanwhile shows in the conversation's activity trail like any turn. The
 dictation mic and the spoken-reply toggle stay as they were.

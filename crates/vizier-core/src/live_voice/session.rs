@@ -68,7 +68,6 @@ impl Drop for FollowGuard {
 /// A message the agent has accepted, whose answer is still to be spoken.
 pub struct SentTurn {
     guard: FollowGuard,
-    engines: SharedEngines,
     stream: ResponseStream,
     /// The conversation's own events, subscribed before the message was sent: a message read into
     /// a running task is answered there, not on `stream`.
@@ -105,11 +104,10 @@ pub struct LiveVoiceSession {
     /// them waits for the same answer.
     delivered: Mutex<HashSet<String>>,
     stopped: AtomicBool,
-    /// When this session last did something that means a person is still there (`FR-029`, option
-    /// A). A `tokio::time::Instant`, never `std::time::Instant`: a deadline on the real clock costs
-    /// three minutes per test, so nobody runs more than one and "the clock resets on every path"
-    /// stays a claim (`specs/055-live-voice/checklists/verify-fr029-idle-option-a.md` section 0).
-    last_activity: Mutex<tokio::time::Instant>,
+    /// Whether the person wants replies read aloud.
+    spoken_replies: AtomicBool,
+    /// When the sweeper first found the client's connection closed; `None` while it is open.
+    lane_lost_at: Mutex<Option<tokio::time::Instant>>,
     /// The recogniser and voice this session speaks through; set once at start.
     engines: Mutex<Option<SharedEngines>>,
     /// The audio this conversation carries, as the client declared it at start. Every
@@ -155,7 +153,8 @@ impl LiveVoiceSession {
             voice: tokio::sync::Mutex::new(()),
             delivered: Mutex::new(HashSet::new()),
             stopped: AtomicBool::new(false),
-            last_activity: Mutex::new(tokio::time::Instant::now()),
+            spoken_replies: AtomicBool::new(true),
+            lane_lost_at: Mutex::new(None),
             engines: Mutex::new(None),
             description: Mutex::new(crate::live_voice::frame::AudioDescription::default()),
             key: Mutex::new(None),
@@ -187,6 +186,34 @@ impl LiveVoiceSession {
     pub fn replace_speech(&self, engines: SharedEngines, language: Option<String>) {
         *self.engines.lock() = Some(engines);
         *self.language.lock() = language;
+        self.publish_replies();
+    }
+
+    /// Whether the agent has a voice to answer with.
+    fn can_speak(&self) -> bool {
+        self.engines().is_some_and(|engines| engines.can_speak())
+    }
+
+    /// Whether a reply given now is read aloud.
+    pub fn speaks(&self) -> bool {
+        self.spoken_replies.load(Ordering::SeqCst) && self.can_speak()
+    }
+
+    /// Read replies aloud, or answer in text. Off silences the reply being spoken and cancels
+    /// nothing; on applies from the next reply.
+    pub fn set_spoken_replies(&self, spoken: bool) {
+        if self.spoken_replies.swap(spoken, Ordering::SeqCst) && !spoken {
+            self.hush();
+        }
+        self.publish_replies();
+    }
+
+    /// Tell the client whether there is a voice, and what was chosen.
+    pub fn publish_replies(&self) {
+        self.publish(LiveVoiceControl::Replies {
+            available: self.can_speak(),
+            spoken: self.spoken_replies.load(Ordering::SeqCst),
+        });
     }
 
     pub fn engines(&self) -> Option<SharedEngines> {
@@ -235,52 +262,10 @@ impl LiveVoiceSession {
         self.stopped.load(Ordering::SeqCst)
     }
 
-    /// How long this call has been quiet, measured against a clock the caller supplies.
-    ///
-    /// `now` is an argument, never a clock read inside, for the same reason `SideChats::sweep` takes
-    /// one: a deadline that reads its own clock cannot be tested without waiting for it.
-    pub fn idle_for(&self, now: tokio::time::Instant) -> Duration {
-        now.saturating_duration_since(*self.last_activity.lock())
-    }
-
     /// Whether a turn is running. Speech, tool calls and a synthesis in flight all count, because
     /// all three mean the person is waiting for something they asked for.
     pub fn is_busy(&self) -> bool {
         self.following.borrow().count > 0
-    }
-
-    /// The idle limit these session settings ask for, or `None` when the call must never end itself.
-    ///
-    /// `idle_stop_seconds: 0` is read as **off**, not as "end immediately". A server that ended every
-    /// call the tick after it began would make the field a trap: a person writing `0` means "no
-    /// limit" in every other configuration key of this file, and there is no second reading of it
-    /// that anyone could want. The value is not clamped to a minimum either — `5` means five
-    /// seconds, and the client's hangover (`vad.ts:24-36`) is what makes a shorter one unusable, not
-    /// the server's opinion.
-    pub fn idle_limit(&self) -> Option<Duration> {
-        match self.settings.idle_stop_seconds {
-            0 => None,
-            seconds => Some(Duration::from_secs(seconds)),
-        }
-    }
-
-    /// Note that something happened, naming the path it came from (`FR-029`, checklist §3).
-    ///
-    /// One function and six call sites, not a reset written inline five times: the inline version
-    /// loses one of them silently, and the symptom is a call that ends mid-sentence with `mic on` on
-    /// screen. `trigger` is not decoration — it is what turns the six paths into six counters in the
-    /// log, so a path that stops resetting shows up as a zero instead of a rumour
-    /// (`verify-fr029-idle-option-a.md` §8.1). A choke point was considered and rejected: `publish`
-    /// would not see `segment_sent`, because `send_speech` writes the per-connection lane.
-    fn touch(&self, trigger: &'static str) {
-        let now = tokio::time::Instant::now();
-        let mut last = self.last_activity.lock();
-        let idle_for_ms = now.saturating_duration_since(*last).as_millis() as u64;
-        *last = now;
-        // `topic=` rather than the `session=` of checklist §8.1: the reader the brief points at
-        // (`~/.qa055/read-idle.sh:47-57`) parses `topic=`, and a field name it cannot read is a
-        // field that does not exist. Same value, one name, the script's.
-        tracing::debug!(trigger, idle_for_ms, topic = %self.topic(), "lv_idle reset");
     }
 
     /// Say why a reply stopped before the person heard all of it.
@@ -305,11 +290,6 @@ impl LiveVoiceSession {
         );
     }
 
-    /// The topic this call is on, as the idle log names it. A call without one logs `-`.
-    fn topic(&self) -> &str {
-        self.session.2.as_deref().unwrap_or("-")
-    }
-
     /// Put a turn's reply on the conversation's broadcast, where every surface draws it from.
     ///
     /// The typed path does this in `topic.rs:1327-1333`: it takes the request's reply channel and
@@ -332,6 +312,18 @@ impl LiveVoiceSession {
     /// Re-bind the lane to the socket that just reconnected, without disturbing the session.
     pub fn rebind(&self, lane: Arc<ClientConnection>) {
         *self.lane.lock() = lane;
+        *self.lane_lost_at.lock() = None;
+    }
+
+    /// Whether the client's connection has been closed for as long as it may stay so. The first
+    /// look that finds it closed starts the count.
+    fn abandoned(&self, now: tokio::time::Instant) -> bool {
+        let mut lost_at = self.lane_lost_at.lock();
+        if self.lane.lock().is_open() {
+            *lost_at = None;
+            return false;
+        }
+        now.saturating_duration_since(*lost_at.get_or_insert(now)) >= super::RECONNECT_WINDOW
     }
 
     /// The control frames ride the session broadcast, so a second tab learns the session exists
@@ -375,7 +367,7 @@ impl LiveVoiceSession {
 
     /// The word that holds once a message has been answered. Read and written under one lock, so a
     /// message sent meanwhile cannot have its `waiting` overwritten.
-    fn settle(&self) {
+    pub fn settle(&self) {
         let mut state = self.state.lock();
         if self.is_stopped() {
             return;
@@ -482,6 +474,17 @@ impl LiveVoiceSession {
         self.generation()
     }
 
+    /// [`Self::silence_reply`], and say so: the state word is how the client, which has just
+    /// silenced the generation it knew, learns the one the next reply will carry.
+    fn hush(&self) {
+        self.silence_reply();
+        let mut state = self.state.lock();
+        if *state == SessionState::Speaking {
+            *state = SessionState::Listening;
+        }
+        self.publish(LiveVoiceControl::state(*state, self.generation(), None));
+    }
+
     /// Stop the audio now and drop what was being said.
     ///
     /// The generation moves first, so a segment still being synthesised is dropped rather than
@@ -497,7 +500,6 @@ impl LiveVoiceSession {
     /// Open an utterance, or replace the one already open: a second `speech_start` while one is
     /// open ends the first (data model §3).
     pub fn open_utterance(&self, id: &str) {
-        self.touch("open_utterance");
         let mut slot = self.utterance.lock();
         if let Some(mut previous) = slot.take() {
             previous.cancel();
@@ -507,9 +509,6 @@ impl LiveVoiceSession {
 
     /// Append audio; returns whether the cap was reached, which is what the client is told once.
     pub fn push_audio(&self, id: &str, pcm: &[u8]) -> Option<bool> {
-        // Any chunk is activity, including one belonging to an utterance that has already been
-        // replaced: audio arriving is a person talking, which is the whole question FR-029 asks.
-        self.touch("push_audio");
         let mut slot = self.utterance.lock();
         let utterance = slot.as_mut()?;
         if utterance.id != id {
@@ -536,48 +535,24 @@ impl LiveVoiceSession {
     ///
     /// A burst too short to be a word does not even stop the reply, so the length is decided first.
     pub fn close_utterance(&self, id: &str) -> UtteranceOutcome {
-        // Before the early returns: a close for an utterance this session no longer holds is still
-        // a person finishing a sentence, and the sweep must not fire on the recognition that follows.
-        self.touch("close_utterance");
         let Some(utterance) = self.take_utterance(id) else {
             return UtteranceOutcome::Unknown;
         };
         if utterance.too_short() {
             return UtteranceOutcome::TooShort;
         }
-        // Even with nothing being spoken: the client has just silenced the generation it knew, and
-        // the state word below is how it learns the one the next reply will carry.
-        self.silence_reply();
-        {
-            let mut state = self.state.lock();
-            if *state == SessionState::Speaking {
-                *state = SessionState::Listening;
-            }
-            self.publish(LiveVoiceControl::state(*state, self.generation(), None));
-        }
+        // Even with nothing being spoken: the client refuses the generation it silenced itself.
+        self.hush();
         UtteranceOutcome::Speak(utterance)
     }
 
 
-    /// Write one segment to the owning socket, and only to it.
-    ///
-    /// `false` from the lane is **two** events, not one: `try_send` reports `Full` and `Closed`
-    /// alike, so a full queue is one dropped audio frame — counted, never an ending — and only a
-    /// closed connection ends the session.
+    /// Write one segment to the owning socket, and only to it. `false` when it was dropped: the
+    /// queue is full, or the connection is closed.
     fn send_speech(&self, frame: LiveVoiceSpeech) -> bool {
-        let lane = self.lane.lock().clone();
         use crate::transport::frames::{LiveVoiceFrame, ServerFrame};
-        let json = ServerFrame::LiveVoice(LiveVoiceFrame::Speech(frame)).to_value();
-        let sent = lane.send(json);
-        if sent {
-            // `segment_sent` — the sixth path, and the one `publish()` would have missed.
-            self.touch("segment_sent");
-        }
-        if !sent && !lane.is_open() {
-            self.end(EndReason::PageClosed);
-            return false;
-        }
-        sent
+        let lane = self.lane.lock().clone();
+        lane.send(ServerFrame::LiveVoice(LiveVoiceFrame::Speech(frame)).to_value())
     }
 
     /// Speak `text` in segments, checking the generation between them so an interruption stops
@@ -681,7 +656,9 @@ impl LiveVoiceSession {
                 self.reply_segments.fetch_add(1, Ordering::SeqCst);
                 self.reply_pcm.lock().extend_from_slice(&pcm);
             }
-            if self.is_stopped() {
+            // Nobody to hear the rest. The client may come back, so this ends the reply, not the call.
+            if self.is_stopped() || !self.lane.lock().is_open() {
+                self.note_abandoned(generation, "the client is gone");
                 abort(pending.take());
                 return Ok(false);
             }
@@ -747,7 +724,8 @@ impl LiveVoiceSession {
 
     /// Send a spoken message and speak its answer: [`Self::send_turn`], then [`Self::follow`].
     pub async fn run_turn(self: Arc<Self>, engines: SharedEngines, transcript: String) {
-        if let Some(sent) = self.send_turn(engines, transcript, None, None).await {
+        self.set_engines(engines);
+        if let Some(sent) = self.send_turn(transcript, None, None).await {
             Self::follow(sent).await;
         }
     }
@@ -758,7 +736,6 @@ impl LiveVoiceSession {
     /// they were said. `None` when there is nothing to follow.
     pub async fn send_turn(
         self: &Arc<Self>,
-        engines: SharedEngines,
         transcript: String,
         audio: Option<VizierAttachment>,
         // When the person finished saying it. The message is stamped with this, not with the
@@ -769,7 +746,6 @@ impl LiveVoiceSession {
             return None;
         }
         let guard = self.follow_one();
-        self.touch("turn_start");
         {
             let mut state = self.state.lock();
             // An answer that arrived during recognition is being spoken; `settle` says `waiting`
@@ -797,7 +773,7 @@ impl LiveVoiceSession {
                 Some(audio) => VizierRequestContent::AudioChat(audio, Some(transcript)),
                 None => VizierRequestContent::Chat(transcript),
             },
-            spoken: true,
+            spoken: self.speaks(),
             client,
             client_context,
             borrower: self.borrower.lock().clone(),
@@ -815,19 +791,19 @@ impl LiveVoiceSession {
             self.fail(EndReason::ProviderFailed, format!("the turn was not accepted: {e}"));
             return None;
         }
-        Some(SentTurn { guard, engines, stream, events })
+        Some(SentTurn { guard, stream, events })
     }
 
     /// Wait for a sent message's answer and speak it, until the work is cancelled or the call ends.
     pub async fn follow(sent: SentTurn) {
-        let SentTurn { guard, engines, stream, events } = sent;
+        let SentTurn { guard, stream, events } = sent;
         let session = guard.session.clone();
         let epoch = guard.epoch;
         let mut following = session.following.subscribe();
         tokio::select! {
             biased;
             _ = following.wait_for(|f| f.epoch != epoch) => return,
-            _ = session.await_answer(&engines, stream, events) => {}
+            _ = session.await_answer(stream, events) => {}
         }
         // Under the lock no other reply is being spoken, so `speaking` is not overwritten.
         let _voice = session.voice.lock().await;
@@ -840,7 +816,6 @@ impl LiveVoiceSession {
 
     async fn await_answer(
         &self,
-        engines: &SharedEngines,
         stream: ResponseStream,
         events: broadcast::Receiver<SessionEvent>,
     ) {
@@ -848,7 +823,7 @@ impl LiveVoiceSession {
             if matches!(frame.content, VizierResponseContent::Steered) {
                 // Read into a task already running, whose answer goes to whoever started it. Not
                 // published: on the broadcast it would read as that task's end.
-                self.await_steered_answer(engines, events, frame.timestamp).await;
+                self.await_steered_answer(events, frame.timestamp).await;
                 return;
             }
             // Drawn first, spoken second: the person reads the answer while it is being said, and a
@@ -859,7 +834,7 @@ impl LiveVoiceSession {
             }
             match frame.content {
                 VizierResponseContent::Message { content, .. } => {
-                    self.deliver(engines, &content, frame.history_uid.as_deref()).await;
+                    self.deliver(&content, frame.history_uid.as_deref()).await;
                 }
                 VizierResponseContent::Error { message, .. } => {
                     self.publish(LiveVoiceControl::Error {
@@ -877,7 +852,6 @@ impl LiveVoiceSession {
     /// are published already, by whoever started the task.
     async fn await_steered_answer(
         &self,
-        engines: &SharedEngines,
         mut events: broadcast::Receiver<SessionEvent>,
         read_at: crate::time::Timestamp,
     ) {
@@ -902,14 +876,15 @@ impl LiveVoiceSession {
             if let (VizierResponseContent::Message { content, .. }, Some(uid)) =
                 (&response.content, response.history_uid.as_deref())
             {
-                self.deliver(engines, content, Some(uid)).await;
+                self.deliver(content, Some(uid)).await;
             }
             return;
         }
     }
 
-    /// Speak a reply and keep its recording, once however many sentences were waiting for it.
-    async fn deliver(&self, engines: &SharedEngines, content: &str, history_uid: Option<&str>) {
+    /// Speak a reply and keep its recording, once however many sentences were waiting for it. With
+    /// spoken replies off, or no voice, its text in the thread is the answer.
+    async fn deliver(&self, content: &str, history_uid: Option<&str>) {
         if let Some(uid) = history_uid
             && !self.delivered.lock().insert(uid.to_string())
         {
@@ -922,10 +897,15 @@ impl LiveVoiceSession {
             self.note_abandoned(generation, "before it was spoken");
             return;
         }
+        // Decided now, not when the message was sent: the choice or the agent's voice may have
+        // changed while it worked.
+        let Some(engines) = self.engines().filter(|_| self.speaks()) else {
+            return;
+        };
         self.turn_seq.store(0, Ordering::SeqCst);
         self.reply_segments.store(0, Ordering::SeqCst);
         self.reply_pcm.lock().clear();
-        let _ = self.speak_reply(engines, content, generation).await;
+        let _ = self.speak_reply(&engines, content, generation).await;
         // All of it, or the part before an interruption, so every spoken reply reads the same in
         // the thread. Nothing is kept when nothing was spoken.
         if let Some(uid) = history_uid {
@@ -1057,10 +1037,6 @@ impl LiveVoiceSessions {
             None => {
                 let new = make();
                 map.insert(session, new.clone());
-                // The clock starts when the call does, and it is set after the lock is dropped: a
-                // session that begins without a `last_activity` is ended by the first sweep.
-                drop(map);
-                new.touch("start");
                 Ok(new)
             }
         }
@@ -1077,8 +1053,8 @@ impl LiveVoiceSessions {
     }
 
     /// The agent was saved with other speech settings: its running calls hear and speak through
-    /// the new ones from their next utterance, and end (`agent_changed`) when the agent can no
-    /// longer hear and speak or the new engines cannot start.
+    /// the new ones from their next utterance. A voice may come and go; the calls end
+    /// (`agent_changed`) when the agent can no longer hear or the new engines cannot start.
     pub async fn follow_agent(
         &self,
         deps: &crate::dependencies::VizierDependencies,
@@ -1090,14 +1066,7 @@ impl LiveVoiceSessions {
             return;
         }
         let engines = if crate::service::agents::live_voice_available(config) {
-            match crate::live_voice::CascadeEngines::new(
-                &config.tools.stt.settings,
-                &config.tools.tts.settings,
-                deps,
-                &deps.config.workspace,
-                agent_id,
-            )
-            .await
+            match crate::live_voice::CascadeEngines::of_agent(config, deps, agent_id).await
             {
                 Ok(engines) => Some(Arc::new(engines) as SharedEngines),
                 Err(e) => {
@@ -1251,73 +1220,37 @@ impl LiveVoiceSessions {
         true
     }
 
-    /// End every call that has been quiet longer than **its own** settings allow (`FR-029`, option
-    /// A: the server closes an idle call — User's choice, 2026-11-10 10:20).
+    /// End every call whose client went away and did not come back in time. Silence ends nothing:
+    /// a person may wait for a long task without a word.
     ///
-    /// Three rules, each paid for by a specific failure:
+    /// A running task is not cancelled: the person asked for it, and its answer is saved as text.
     ///
-    /// - **A running turn pauses the clock.** `busy` means the agent is working, through tools or
-    ///   synthesis. Counting that as idleness cuts an answer in half while the bar still says
-    ///   `Speaking`, which is the one thing this timer must never do.
-    /// - **A stopped session is skipped**, so a tick cannot publish a second `ended`; `end_one`
-    ///   would also remove it, but skipping is what keeps that reason the first one that won.
-    /// - **The ending is `end_one(Idle)`** — never `end()` alone and never `set_state(Ended)`:
-    ///   `end()` leaves the agent writing an answer for a call that is over, and `set_state` stamps
-    ///   `PressedAgain`, telling a person who is in the kitchen that they ended their own call.
-    ///
-    /// The lock is dropped before anything is ended: `end_one` publishes, and a publish must never
-    /// happen while the registry is held. `now` is an argument rather than a clock read so a test
-    /// can move it (`verify-fr029-idle-option-a.md` sections 0 and 4). Returns how many it ended.
-    pub async fn sweep(&self, now: tokio::time::Instant) -> usize {
-        let mut due: Vec<(VizierSession, Arc<LiveVoiceSession>, Duration)> = Vec::new();
-        {
-            let map = self.map.lock();
-            for (conversation, session) in map.iter() {
-                if session.is_stopped() {
-                    continue;
-                }
-                let Some(limit) = session.idle_limit() else {
-                    continue;
-                };
-                let idle = session.idle_for(now);
-                if idle >= limit {
-                    due.push((conversation.clone(), session.clone(), idle));
-                }
-            }
-        }
+    /// The lock is dropped before anything is ended, since an ending publishes. `now` is an argument
+    /// rather than a clock read so a test can move it. Returns how many it ended.
+    pub fn sweep(&self, now: tokio::time::Instant) -> usize {
+        let calls: Vec<(VizierSession, Arc<LiveVoiceSession>)> =
+            self.map.lock().iter().map(|(on, session)| (on.clone(), session.clone())).collect();
         let mut ended = 0;
-        for (conversation, session, idle) in due {
-            let idle_for_ms = idle.as_millis() as u64;
-            if session.is_busy() {
-                // The guard was reached and refused: this line is how a person proving condition 4
-                // sees the difference between "held" and "never counted".
-                tracing::debug!(
-                    idle_for_ms,
-                    busy = true,
-                    topic = %session.topic(),
-                    "lv_idle held"
-                );
+        for (conversation, session) in calls {
+            if session.is_stopped() {
+                self.remove(&conversation, &session);
                 continue;
             }
-            if self.end_one(&conversation, &session, EndReason::Idle).await {
-                tracing::debug!(
-                    idle_for_ms,
-                    busy = false,
-                    topic = %session.topic(),
-                    "lv_idle end"
-                );
-                ended += 1;
+            if !session.abandoned(now) {
+                continue;
             }
+            tracing::info!(agent_id = %conversation.0, "live voice call ended: its client did not come back");
+            session.end(EndReason::ConnectionLost);
+            self.remove(&conversation, &session);
+            ended += 1;
         }
         ended
     }
 
     /// Sweep every `every`, forever, for the whole process.
     ///
-    /// The shape is `SideChats::spawn_sweeper`'s (`channels/side_chat.rs:438`) on purpose: one
-    /// interval owned by one task, and **no `sleep()` buried inside a per-session task**. A timer
-    /// that sleeps cannot be steered, so no test could prove the deadline without waiting for it —
-    /// and a deadline nobody tests is a deadline nobody has.
+    /// One interval owned by one task, as `SideChats::spawn_sweeper`'s: a timer sleeping inside each
+    /// call could not be steered by a test.
     ///
     /// Holds the registry weakly, so the task ends with the dependencies that own it.
     pub fn spawn_sweeper(self: &Arc<Self>, every: Duration) -> tokio::task::JoinHandle<()> {
@@ -1328,7 +1261,7 @@ impl LiveVoiceSessions {
             loop {
                 ticker.tick().await;
                 let Some(registry) = registry.upgrade() else { return };
-                registry.sweep(tokio::time::Instant::now()).await;
+                registry.sweep(tokio::time::Instant::now());
             }
         })
     }
@@ -1370,8 +1303,8 @@ pub enum UtteranceOutcome {
     Unknown,
     /// A burst too short to be a word: nothing submitted, nothing cancelled.
     TooShort,
-    /// Words worth acting on. The reply has already been stopped and its turn cancelled if one was
-    /// running; the caller recognises the audio and submits the result.
+    /// Words worth acting on. The reply being spoken has already been silenced; the caller
+    /// recognises the audio and submits the result.
     Speak(Utterance),
 }
 
@@ -2045,298 +1978,98 @@ mod pipeline_tests {
 }
 
 #[cfg(test)]
-mod idle_tests {
-    //! FR-029 option A — a call nobody is in ends itself, and says so with the right reason.
-    //!
-    //! Every test here runs under `start_paused = true` and moves the clock with
-    //! `tokio::time::advance`, because a 180 s deadline on the real clock means nobody runs more than
-    //! one case and "the clock resets on every path" stays a claim.
-    //!
-    //! What these tests cannot prove: that all six `trigger=` names reach the log. That is read from a
-    //! real run with `~/.qa055/read-idle.sh`, and the names are asserted here only as call sites.
+mod abandoned_tests {
+    //! Silence ends no call; a client that went away and stayed away does.
 
     use super::*;
-    use crate::schema::agent::LiveVoiceSettings;
-    use crate::schema::{VizierChannelId, VizierSession};
-    use crate::transport::VizierTransport;
-    use std::sync::Arc;
+    use crate::schema::VizierChannelId;
 
-    /// How long a test waits for something that must arrive before it decides it will not.
-    const WAIT: Duration = Duration::from_secs(5);
+    type Lane = tokio::sync::mpsc::Receiver<serde_json::Value>;
 
-    fn settings_after(seconds: u64) -> LiveVoiceSettings {
-        LiveVoiceSettings { idle_stop_seconds: seconds, ..Default::default() }
+    fn connection() -> (Arc<ClientConnection>, Lane) {
+        let (out, lane) = tokio::sync::mpsc::channel(64);
+        (ClientConnection::new(out), lane)
     }
 
-    /// A session on a transport the test keeps, so it can watch the frames and run turns.
-    ///
-    /// The lane's reader is returned rather than dropped: a closed lane makes `send` fail, and a
-    /// failed send ends the session with `PageClosed` — a test that let the receiver go
-    /// would be testing the closed-socket path without meaning to.
-    fn session_quiet_for(
-        seconds: u64,
-    ) -> (
-        Arc<LiveVoiceSession>,
-        VizierTransport,
-        tokio::sync::mpsc::Receiver<serde_json::Value>,
-    ) {
-        let transport = VizierTransport::new();
-        let (out_tx, lane) = tokio::sync::mpsc::channel::<serde_json::Value>(64);
+    fn call() -> (LiveVoiceSessions, Arc<LiveVoiceSession>, Lane) {
+        let (connection, lane) = connection();
         let session = LiveVoiceSession::new(
-            VizierSession(
-                "helper".into(),
-                VizierChannelId::from_web("olive", "web"),
-                Some("topic-idle".into()),
-            ),
+            VizierSession("helper".into(), VizierChannelId::from_web("olive", "web"), Some("t".into())),
             "olive".into(),
             None,
-            settings_after(seconds),
-            ClientConnection::new(out_tx),
-            transport.clone(),
+            // Saved by an older version, which ended a quiet call after it.
+            LiveVoiceSettings { idle_stop_seconds: 5, ..Default::default() },
+            connection,
+            VizierTransport::new(),
         );
         session.set_state(SessionState::Listening);
-        (session, transport, lane)
-    }
-
-    fn registry_with(session: &Arc<LiveVoiceSession>) -> LiveVoiceSessions {
         let registry = LiveVoiceSessions::default();
         let _ = registry.start(session.session.clone(), || session.clone());
-        registry
+        (registry, session, lane)
     }
 
-    /// The reason on the last `ended` frame the transport published.
-    ///
-    /// The control frames reach this bus through the transport's own pump task, so the reader
-    /// yields between reads: with a paused clock `try_recv` on its own sees an empty bus that fills
-    /// one yield later, and a test that read it once would call a published frame "never sent".
-    async fn ended_reason(
-        events: &mut tokio::sync::broadcast::Receiver<crate::transport::SessionEvent>,
-    ) -> Option<EndReason> {
-        for _ in 0..1000 {
-            let mut seen = None;
-            while let Ok(event) = events.try_recv() {
-                if let SessionFrame::LiveVoice(LiveVoiceControl::State { state, reason, .. }) =
-                    event.frame
-                    && state == SessionState::Ended
-                {
-                    seen = reason;
-                }
-            }
-            if seen.is_some() {
-                return seen;
-            }
-            tokio::task::yield_now().await;
+    /// Sweep once a second, as the runtime does, for `secs` seconds.
+    async fn sweep_for(registry: &LiveVoiceSessions, secs: u64) -> usize {
+        let mut ended = 0;
+        for _ in 0..secs {
+            tokio::time::advance(Duration::from_secs(1)).await;
+            ended += registry.sweep(tokio::time::Instant::now());
         }
-        None
+        ended
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_call_nobody_is_in_ends_itself_and_says_idle() {
-        let (session, _transport, _lane) = session_quiet_for(1);
-        let registry = registry_with(&session);
+    async fn a_silent_call_is_never_ended() {
+        let (registry, session, _lane) = call();
+        assert_eq!(sweep_for(&registry, 3600).await, 0);
+        assert!(!session.is_stopped());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_call_whose_client_is_gone_ends_and_its_task_goes_on() {
+        let (registry, session, _lane) = call();
+        let inbox = session.transport.register_agent("helper".into()).await;
         let mut events = session.transport.subscribe_session_events();
-        while events.try_recv().is_ok() {}
-
-        // Inside the limit nothing happens, not even on a sweep.
-        tokio::time::advance(Duration::from_millis(900)).await;
-        assert_eq!(registry.sweep(tokio::time::Instant::now()).await, 0);
-        assert!(!session.is_stopped(), "900 ms of a 1 s limit is not idle yet");
-
-        // Past it: one ending, through `end_one`, and the reason the person reads.
-        tokio::time::advance(Duration::from_millis(200)).await;
-        assert_eq!(registry.sweep(tokio::time::Instant::now()).await, 1);
-        assert_eq!(session.state(), SessionState::Ended);
-        assert!(registry.is_empty(), "an ended call leaves the map");
-        assert_eq!(
-            ended_reason(&mut events).await,
-            Some(EndReason::Idle),
-            "`idle`, never `pressed_again`: the person is not the one who ended this call"
-        );
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_person_still_talking_is_never_cut_mid_sentence() {
-        let (session, _transport, _lane) = session_quiet_for(1);
-        let registry = registry_with(&session);
-        session.open_utterance("u-1");
-
-        // Three seconds of talking against a one-second limit: the audio keeps the call alive.
-        for _ in 0..10 {
-            tokio::time::advance(Duration::from_millis(300)).await;
-            assert_eq!(session.push_audio("u-1", &[7u8; 32]), Some(false));
-            assert_eq!(
-                registry.sweep(tokio::time::Instant::now()).await,
-                0,
-                "the worst of the six: a call cut while the bar still says `mic on`"
-            );
-        }
-        assert!(!session.is_stopped());
-    }
-
-    /// The other five paths, one at a time, on a fresh call each time.
-    ///
-    /// `turn_start` is not here: it only happens inside a turn, and it is asserted in
-    /// [`a_running_turn_pauses_the_clock_and_the_call_ends_after_it`] where a turn can actually be
-    /// running. Each case advances nine tenths of the limit, calls one path, then advances another
-    /// nine tenths — 1800 ms against a 1000 ms limit, so a path that does not reset ends the call.
-    async fn a_path_restarts_the_clock(trigger: &str) {
-        let (session, _transport, _lane) = session_quiet_for(1);
-        let registry = registry_with(&session);
-        // An utterance is open before the quiet stretch wherever the path needs one, so the case
-        // tests the path named and not its neighbour.
-        if trigger != "open_utterance" {
-            session.open_utterance("u-1");
-        }
-        tokio::time::advance(Duration::from_millis(900)).await;
-        match trigger {
-            "open_utterance" => session.open_utterance("u-1"),
-            "push_audio" => {
-                assert_eq!(session.push_audio("u-1", &[3u8; 32]), Some(false));
-            }
-            "close_utterance" => {
-                let _ = session.close_utterance("u-1");
-            }
-            "segment_sent" => {
-                let frame = LiveVoiceSpeech::new(session.generation(), 0, &[1u8, 2, 3], true);
-                assert!(session.send_speech(frame), "the lane has room");
-            }
-            other => panic!("no such activity path: {other}"),
-        }
-        tokio::time::advance(Duration::from_millis(900)).await;
-        assert_eq!(
-            registry.sweep(tokio::time::Instant::now()).await,
-            0,
-            "`{trigger}` does not reset the clock, so the call was ended by a sweep"
-        );
-        assert!(!session.is_stopped(), "`{trigger}` is activity: the person was still there");
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn every_path_that_means_activity_restarts_the_clock() {
-        for trigger in ["open_utterance", "push_audio", "close_utterance", "segment_sent"] {
-            a_path_restarts_the_clock(trigger).await;
-        }
-    }
-
-    /// A voice that takes `delay` per segment: a turn has to be long enough to be worth pausing for.
-    struct PatientVoice {
-        delay: Duration,
-    }
-
-    #[async_trait::async_trait]
-    impl crate::live_voice::engines::LiveVoiceEngines for PatientVoice {
-        async fn transcribe(
-            &self,
-            _wav: &[u8],
-            _filename: &str,
-            _language: Option<&str>,
-        ) -> crate::Result<String> {
-            Ok("hello".into())
-        }
-
-        async fn speak(&self, _text: &str) -> crate::Result<Vec<u8>> {
-            tokio::time::sleep(self.delay).await;
-            Ok(vec![0xAB; 64])
-        }
-    }
-
-    /// Condition 4: the clock does not run while the agent is working, and the ending comes after
-    /// the turn rather than during it — with `idle`, not with the reason a person's own ending has.
-    #[tokio::test(start_paused = true)]
-    async fn a_running_turn_pauses_the_clock_and_the_call_ends_after_it() {
-        let (session, transport, _lane) = session_quiet_for(1);
-        let mut inbox = transport.register_agent("helper".into()).await;
-        let registry = registry_with(&session);
-
-        // Nine tenths of the limit has gone by when the turn is accepted.
-        tokio::time::advance(Duration::from_millis(900)).await;
-        let running = session.clone();
-        tokio::spawn(async move {
-            running
-                .run_turn(Arc::new(PatientVoice { delay: Duration::from_millis(200) }), "hello".into())
-                .await
-        });
-        let submitted = tokio::time::timeout(WAIT, inbox.recv_request())
-            .await
-            .expect("the turn submits its request")
-            .expect("the inbox is open");
-
-        assert!(session.is_busy(), "the agent is working");
-        assert!(
-            session.idle_for(tokio::time::Instant::now()) < Duration::from_millis(50),
-            "`turn_start` restarts the clock: 900 ms had gone by since the session started"
-        );
-
-        // Five seconds of a one-second limit, with a turn in flight: refused, not ended.
-        tokio::time::advance(Duration::from_secs(5)).await;
-        assert_eq!(
-            registry.sweep(tokio::time::Instant::now()).await,
-            0,
-            "a sweep that counted a running turn would cut the answer in half"
-        );
-        assert!(!session.is_stopped());
-        assert_eq!(session.state(), SessionState::Waiting, "still thinking, not ended");
-
-        // The turn is over (its reader went away), so the clock counts again.
-        drop(inbox);
-        drop(submitted);
-        for _ in 0..100 {
-            if !session.is_busy() {
-                break;
-            }
-            tokio::task::yield_now().await;
-        }
-        assert!(!session.is_busy(), "the turn finished rather than hanging");
-
-        tokio::time::advance(Duration::from_millis(1100)).await;
-        assert_eq!(registry.sweep(tokio::time::Instant::now()).await, 1);
+        let _task = session.follow_one();
+        session.lane.lock().close();
+        assert_eq!(sweep_for(&registry, 30).await, 0, "it may still come back");
+        assert_eq!(sweep_for(&registry, 2).await, 1);
         assert!(session.is_stopped());
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_session_that_already_stopped_is_skipped() {
-        let (session, _transport, _lane) = session_quiet_for(1);
-        let registry = registry_with(&session);
-        session.end(EndReason::PressedAgain);
-
-        tokio::time::advance(Duration::from_secs(10)).await;
-        assert_eq!(
-            registry.sweep(tokio::time::Instant::now()).await,
-            0,
-            "no second ending: the first reason is the one that won"
+        assert!(registry.is_empty(), "another call can start");
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), inbox.recv_request()).await.is_err(),
+            "the task is not cancelled"
         );
-        assert_eq!(session.state(), SessionState::Ended);
+        let reason = loop {
+            let event = events.recv().await.unwrap();
+            if let SessionFrame::LiveVoice(LiveVoiceControl::State { state: SessionState::Ended, reason, .. }) = event.frame {
+                break reason;
+            }
+        };
+        assert_eq!(reason, Some(EndReason::ConnectionLost));
     }
 
     #[tokio::test(start_paused = true)]
-    async fn the_limit_comes_from_the_settings_not_from_the_default() {
-        let (session, _transport, _lane) = session_quiet_for(20);
-        let registry = registry_with(&session);
-
-        tokio::time::advance(Duration::from_secs(19)).await;
-        assert_eq!(
-            registry.sweep(tokio::time::Instant::now()).await,
-            0,
-            "19 s of a 20 s limit is not idle"
-        );
-        tokio::time::advance(Duration::from_secs(2)).await;
-        assert_eq!(registry.sweep(tokio::time::Instant::now()).await, 1);
-    }
-
-    /// `idle_stop_seconds: 0` reads as **off**. A server that ended every call the tick after it
-    /// began would make the field a trap, and "no limit" is the only reading anyone could want.
-    #[tokio::test(start_paused = true)]
-    async fn zero_means_the_call_never_ends_itself() {
-        let (session, _transport, _lane) = session_quiet_for(0);
-        assert_eq!(session.idle_limit(), None);
-        let registry = registry_with(&session);
-
-        tokio::time::advance(Duration::from_secs(3600)).await;
-        assert_eq!(registry.sweep(tokio::time::Instant::now()).await, 0);
+    async fn a_client_that_comes_back_keeps_its_call() {
+        let (registry, session, _lane) = call();
+        session.lane.lock().close();
+        assert_eq!(sweep_for(&registry, 25).await, 0);
+        let (again, _lane) = connection();
+        session.rebind(again);
+        assert_eq!(sweep_for(&registry, 60).await, 0);
+        session.lane.lock().close();
+        assert_eq!(sweep_for(&registry, 25).await, 0, "a second drop starts its own count");
         assert!(!session.is_stopped());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_call_that_already_ended_keeps_its_reason() {
+        let (registry, session, _lane) = call();
+        session.lane.lock().close();
+        session.end(EndReason::PressedAgain);
+        assert_eq!(sweep_for(&registry, 40).await, 0);
     }
 }
-
 
 #[cfg(test)]
 mod reply_tests {
@@ -2491,7 +2224,9 @@ mod follow_tests {
             transport.clone(),
         );
         session.set_state(SessionState::Listening);
-        Call { session, voice: Arc::default(), transport, inbox, lane }
+        let voice = Arc::<Recorder>::default();
+        session.set_engines(voice.clone());
+        Call { session, voice, transport, inbox, lane }
     }
 
     fn response(content: VizierResponseContent, uid: Option<&str>) -> VizierResponse {
@@ -2510,14 +2245,19 @@ mod follow_tests {
     impl Call {
         /// Say one sentence; returns what it said and where the agent answers it.
         async fn say(&mut self, text: &str) -> (String, ResponseSender) {
+            let (request, reply) = self.ask(text).await;
+            (request.content.to_string(), reply)
+        }
+
+        async fn ask(&mut self, text: &str) -> (VizierRequest, ResponseSender) {
             let sent = self
                 .session
-                .send_turn(self.voice.clone(), text.into(), None, None)
+                .send_turn(text.into(), None, None)
                 .await
                 .expect("the sentence is sent");
             tokio::spawn(LiveVoiceSession::follow(sent));
             let envelope = tokio::time::timeout(WAIT, self.inbox.recv_request()).await.unwrap().unwrap();
-            (envelope.request.content.to_string(), envelope.response_tx.unwrap())
+            (envelope.request, envelope.response_tx.unwrap())
         }
 
         /// What another surface publishes for a task it started.
@@ -2675,6 +2415,113 @@ mod follow_tests {
             generations.extend(frame["live_voice"]["generation"].as_u64());
         }
         assert_eq!(generations, [before + 1], "in the generation the client was told of");
+    }
+
+    #[tokio::test]
+    async fn with_replies_off_the_answer_is_only_text() {
+        let mut call = call().await;
+        let mut events = call.transport.subscribe_session_events();
+        call.session.set_spoken_replies(false);
+        let (request, reply) = call.ask("go").await;
+        assert!(!request.spoken, "the agent is not told that it is read aloud");
+        reply.send_async(response(message("The answer."), Some("h1"))).await.unwrap();
+        call.answered().await;
+        assert!(call.spoken().is_empty());
+        assert_eq!(call.session.state(), SessionState::Listening);
+        let mut drawn = false;
+        while let Ok(event) = events.try_recv() {
+            match event.frame {
+                SessionFrame::Response(_) => drawn = true,
+                SessionFrame::LiveVoice(LiveVoiceControl::State { state, .. }) => {
+                    assert_ne!(state, SessionState::Speaking)
+                }
+                _ => {}
+            }
+        }
+        assert!(drawn, "its text is in the thread");
+    }
+
+    #[tokio::test]
+    async fn turning_replies_off_silences_the_reply_and_cancels_nothing() {
+        let mut call = call().await;
+        let (request, first) = call.ask("one").await;
+        assert!(request.spoken);
+        let long = "This is a sentence that is long enough to be spoken on its own. ".repeat(20);
+        first.send_async(response(message(&long), Some("h1"))).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(call.session.state(), SessionState::Speaking);
+        call.session.set_spoken_replies(false);
+        assert_eq!(call.session.state(), SessionState::Listening);
+        // Back on within the same reply: that one stays silent.
+        call.session.set_spoken_replies(true);
+        call.answered().await;
+        let said = call.spoken().len();
+        assert!((1..15).contains(&said), "the rest is not spoken: {said}");
+        assert!(
+            tokio::time::timeout(QUIET, call.inbox.recv_request()).await.is_err(),
+            "and no abort is sent"
+        );
+
+        let (_, second) = call.say("two").await;
+        second.send_async(response(message("Next."), Some("h2"))).await.unwrap();
+        call.answered().await;
+        assert_eq!(call.spoken().last().map(String::as_str), Some("Next."));
+    }
+
+    /// The choice in force when the task ends is the one that counts.
+    #[tokio::test]
+    async fn turning_replies_off_during_a_task_keeps_its_answer_silent() {
+        let mut call = call().await;
+        let (_, task) = call.say("look into it").await;
+        call.session.set_spoken_replies(false);
+        assert_eq!(call.session.state(), SessionState::Waiting, "the task goes on");
+        task.send_async(response(message("Done."), Some("h1"))).await.unwrap();
+        call.answered().await;
+        assert!(call.spoken().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_loses_its_voice_answers_in_text() {
+        struct Mute;
+        #[async_trait::async_trait]
+        impl crate::live_voice::LiveVoiceEngines for Mute {
+            async fn transcribe(&self, _: &[u8], _: &str, _: Option<&str>) -> crate::Result<String> {
+                Ok("hello".into())
+            }
+            async fn speak(&self, _: &str) -> crate::Result<Vec<u8>> {
+                panic!("there is no voice");
+            }
+            fn can_speak(&self) -> bool {
+                false
+            }
+        }
+        let mut call = call().await;
+        let mut events = call.transport.subscribe_session_events();
+        let (_, task) = call.say("look into it").await;
+        call.session.replace_speech(Arc::new(Mute), None);
+        task.send_async(response(message("Done."), Some("h1"))).await.unwrap();
+        call.answered().await;
+        assert!(call.spoken().is_empty());
+        assert_eq!(call.session.state(), SessionState::Listening);
+        let mut told = None;
+        while let Ok(event) = events.try_recv() {
+            if let SessionFrame::LiveVoice(LiveVoiceControl::Replies { available, spoken }) = event.frame {
+                told = Some((available, spoken));
+            }
+        }
+        assert_eq!(told, Some((false, true)), "the choice is kept for when the voice is back");
+    }
+
+    #[tokio::test]
+    async fn a_reply_spoken_while_the_client_is_away_does_not_end_the_call() {
+        let mut call = call().await;
+        let (_, task) = call.say("look into it").await;
+        call.session.lane.lock().close();
+        let long = "This is a sentence that is long enough to be spoken on its own. ".repeat(20);
+        task.send_async(response(message(&long), Some("h1"))).await.unwrap();
+        call.answered().await;
+        assert!(call.spoken().len() < 5, "the rest is not synthesised for nobody");
+        assert_eq!(call.session.state(), SessionState::Listening);
     }
 
     #[tokio::test]

@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use crate::Result;
-use crate::schema::agent::{SttToolSettings, TtsToolSettings};
+use crate::schema::AgentConfig;
 use crate::stt::VizierStt;
 use crate::tts::VizierTts;
 
@@ -20,36 +20,48 @@ pub trait LiveVoiceEngines: Send + Sync {
     -> Result<String>;
     /// The sentence as audio, in whatever container the provider returns.
     async fn speak(&self, text: &str) -> Result<Vec<u8>>;
+    /// Whether there is a voice at all. Without one a call answers in text.
+    fn can_speak(&self) -> bool {
+        true
+    }
 }
 
 /// The shipped implementation: the existing recogniser and voice, in sequence.
 pub struct CascadeEngines {
     stt: VizierStt,
+    voice: Option<Voice>,
+}
+
+struct Voice {
     tts: VizierTts,
-    voice: String,
+    name: String,
     speed: f32,
 }
 
 impl CascadeEngines {
-    /// Build from the agent's own Speech-to-Text and Text-to-Speech settings.
-    pub async fn new(
-        stt: &SttToolSettings,
-        tts: &TtsToolSettings,
+    /// Build from the agent's own Speech-to-Text and Text-to-Speech settings. An agent with
+    /// Text-to-Speech off has no voice; one whose voice is on but cannot start is an error.
+    pub async fn of_agent(
+        config: &AgentConfig,
         deps: &crate::dependencies::VizierDependencies,
-        workspace: &str,
         agent_id: &str,
     ) -> Result<Self> {
-        let stt = VizierStt::new(stt, deps, workspace, agent_id).await?;
-        let tts_model = VizierTts::new(tts, deps, workspace, agent_id).await?;
-        Ok(Self {
-            stt,
-            tts: tts_model,
-            voice: tts
-                .voice
-                .clone()
-                .unwrap_or_else(|| tts.provider.default_voice().to_string()),
-            speed: tts.speed.unwrap_or(1.0),
-        })
+        let workspace = &deps.config.workspace;
+        let stt = VizierStt::new(&config.tools.stt.settings, deps, workspace, agent_id).await?;
+        let voice = if config.tools.tts.enabled {
+            let settings = &config.tools.tts.settings;
+            Some(Voice {
+                tts: VizierTts::new(settings, deps, workspace, agent_id).await?,
+                name: settings
+                    .voice
+                    .clone()
+                    .unwrap_or_else(|| settings.provider.default_voice().to_string()),
+                speed: settings.speed.unwrap_or(1.0),
+            })
+        } else {
+            None
+        };
+        Ok(Self { stt, voice })
     }
 }
 
@@ -68,10 +80,15 @@ impl LiveVoiceEngines for CascadeEngines {
     }
 
     async fn speak(&self, text: &str) -> Result<Vec<u8>> {
+        let Some(voice) = &self.voice else {
+            return Err(crate::VizierError("the agent has no voice".into()));
+        };
         let scope = crate::agents::agent::model::usage::media_scope();
-        self.tts
-            .generate_speech(text, &self.voice, self.speed, &scope)
-            .await
+        voice.tts.generate_speech(text, &voice.name, voice.speed, &scope).await
+    }
+
+    fn can_speak(&self) -> bool {
+        self.voice.is_some()
     }
 }
 

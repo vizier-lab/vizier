@@ -27,3 +27,10 @@ const topicKey = (userId: string, agentId: string) => `vizier.chat.topic.${userI
 export const lastTopic = (userId: string, agentId: string) => read<string | null>(topicKey(userId, agentId), null)
 
 export const rememberTopic = (userId: string, agentId: string, topicId: string) => write(topicKey(userId, agentId), topicId)
+
+const SPOKEN_REPLIES = 'vizier.live-voice.spoken-replies'
+
+/** Whether this device wants a call's replies read aloud, whichever agent it calls. */
+export const spokenReplies = () => read(SPOKEN_REPLIES, true)
+
+export const rememberSpokenReplies = (spoken: boolean) => write(SPOKEN_REPLIES, spoken)
