@@ -851,6 +851,95 @@ impl TopicConnection {
         }
     }
 
+    /// Whether a person's message may go to the agent, typed or spoken: `request`, stamped, as the
+    /// agent gets it, or the `client_error` frame that says why not. Nothing was sent then, and no
+    /// turn starts.
+    async fn admit(&self, mut request: VizierRequest) -> Result<VizierRequest, serde_json::Value> {
+        if request.model_override.is_some() || request.effort_override.is_some() {
+            let supported_channel = self
+                .session
+                .1
+                .web_channel_id()
+                .is_some_and(|channel| vizier_core::schema::is_webui_channel(&channel));
+            let supported_kind = matches!(
+                &request.content,
+                VizierRequestContent::Chat(_) | VizierRequestContent::AudioChat(..)
+            );
+            if !supported_channel || !supported_kind {
+                return Err(client_error(
+                    "model_override_unsupported",
+                    None,
+                    "model override is supported only for WebUI chat and audio chat",
+                ));
+            }
+            let forbidden = |error: ServiceError| client_error("model_override_forbidden", None, error.message());
+            let principal = self
+                .services
+                .resolve(&self.principal.user_id, self.principal.method.clone())
+                .await
+                .map_err(forbidden)?;
+            vizier_core::service::topics::authorize_model_override(&self.services, &principal, &self.session.0)
+                .await
+                .map_err(forbidden)?;
+            if let Some(choice) = &request.model_override {
+                vizier_core::service::catalogue::validate_chat_model_override(self.services.deps(), choice)
+                    .await
+                    .map_err(|error| {
+                        client_error(
+                            error.code().unwrap_or("model_override_unavailable"),
+                            None,
+                            error.message(),
+                        )
+                    })?;
+            }
+        }
+        // What the client says it can render: checked here, like the tool declarations, so a
+        // malformed note is refused before a turn starts.
+        check_client_context(&mut request)?;
+        bind_client_tools(&mut request, &self.connection, &self.connections)?;
+        request.borrower = self.borrower().filter(|_| takes_client_tools(&request.content));
+        if let VizierRequestContent::ClientEvent(event) = &mut request.content {
+            check_client_event(&self.storage, &self.session, &self.limits, event).await?;
+        }
+        // A question answer is claimed before the turn is queued, so a second tab finds the set
+        // closed instead of starting a duplicate turn.
+        if matches!(request.content, VizierRequestContent::QuestionAnswer(_)) {
+            let VizierRequestContent::QuestionAnswer(answer) = std::mem::take(&mut request.content) else {
+                unreachable!("just matched a question answer")
+            };
+            let set_id = answer.set_id.clone();
+            let prepared = vizier_core::questions::submit::submit(
+                &self.storage,
+                &self.transport,
+                &self.questions,
+                &self.session,
+                answer,
+                &self.principal.username,
+            )
+            .await
+            .map_err(|error| question_error(&set_id, &error))?;
+            request = answer_turn(&mut request, prepared);
+        }
+        if request
+            .attachments
+            .iter()
+            .any(|attachment| matches!(attachment.content, VizierAttachmentContent::Artifact { .. }))
+        {
+            return Err(client_error(
+                "invalid_attachment",
+                None,
+                "request attachments must be uploads; artifact references are created by the agent",
+            ));
+        }
+        for attachment in request.attachments.iter_mut() {
+            match self.services.deps().file_manager.adopt(attachment).await {
+                Ok(file) => attachment.content = VizierAttachmentContent::Local(file.url),
+                Err(e) => tracing::error!("failed to keep an attachment: {e}"),
+            }
+        }
+        Ok(request)
+    }
+
     pub async fn handle_inbound(&self, frame: serde_json::Value) {
         let send_frame = |frame: serde_json::Value| {
             let out = self.out.clone();
@@ -998,146 +1087,13 @@ impl TopicConnection {
                             // the client's to set.
                             stamp_on_receipt(&mut request, &self.principal);
                             request.client_timestamp = sent_at.as_str().map(str::to_string);
-                            let overrides = request.model_override.is_some()
-                                || request.effort_override.is_some();
-                            let Some(channel_id) = self.session.1.web_channel_id() else {
-                                if overrides {
-                                    refuse(client_error(
-                                        "model_override_unsupported",
-                                        None,
-                                        "model override is supported only for WebUI chat channels",
-                                    ))
-                                    .await;
+                            let request = match self.admit(request).await {
+                                Ok(request) => request,
+                                Err(error) => {
+                                    refuse(error).await;
+                                    return;
                                 }
-                                return;
                             };
-                            if overrides {
-                                let supported_channel = self
-                                    .session
-                                    .1
-                                    .web_channel_id()
-                                    .is_some_and(|channel| vizier_core::schema::is_webui_channel(&channel));
-                                let supported_kind = matches!(
-                                    &request.content,
-                                    VizierRequestContent::Chat(_) | VizierRequestContent::AudioChat(..)
-                                );
-                                if !supported_channel || !supported_kind {
-                                    refuse(client_error(
-                                        "model_override_unsupported",
-                                        None,
-                                        "model override is supported only for WebUI chat and audio chat",
-                                    ))
-                                    .await;
-                                    return;
-                                }
-                                let principal = match self
-                                    .services
-                                    .resolve(&self.principal.user_id, self.principal.method.clone())
-                                    .await
-                                {
-                                    Ok(principal) => principal,
-                                    Err(error) => {
-                                        refuse(client_error("model_override_forbidden", None, error.message()))
-                                            .await;
-                                        return;
-                                    }
-                                };
-                                if let Err(error) = vizier_core::service::topics::authorize_model_override(
-                                    &self.services,
-                                    &principal,
-                                    &self.session.0,
-                                )
-                                .await
-                                {
-                                    refuse(client_error("model_override_forbidden", None, error.message()))
-                                        .await;
-                                    return;
-                                }
-                                if let Some(choice) = &request.model_override
-                                    && let Err(error) = vizier_core::service::catalogue::validate_chat_model_override(
-                                        self.services.deps(),
-                                        choice,
-                                    )
-                                    .await
-                                {
-                                    refuse(client_error(
-                                        error.code().unwrap_or("model_override_unavailable"),
-                                        None,
-                                        error.message(),
-                                    ))
-                                    .await;
-                                    return;
-                                }
-                            }
-                            // What the client says it can render: checked here, like the tool
-                            // declarations, so a malformed note is refused before a turn starts.
-                            if let Err(error) = check_client_context(&mut request) {
-                                refuse(error).await;
-                                return;
-                            }
-
-                            // Refused before anything is sent, so no turn starts.
-                            if let Err(error) = bind_client_tools(&mut request, &self.connection, &self.connections) {
-                                refuse(error).await;
-                                return;
-                            }
-                            request.borrower = self.borrower().filter(|_| takes_client_tools(&request.content));
-                            if let VizierRequestContent::ClientEvent(event) = &mut request.content
-                                && let Err(error) = check_client_event(&self.storage, &self.session, &self.limits, event).await
-                            {
-                                refuse(error).await;
-                                return;
-                            }
-                            // A question answer is claimed before the turn is queued, so a
-                            // second tab finds the set closed instead of starting a duplicate
-                            // turn.
-                            if matches!(request.content, VizierRequestContent::QuestionAnswer(_))
-                            {
-                                let VizierRequestContent::QuestionAnswer(answer) =
-                                    std::mem::take(&mut request.content)
-                                else {
-                                    unreachable!("just matched a question answer")
-                                };
-                                let set_id = answer.set_id.clone();
-                                match vizier_core::questions::submit::submit(
-                                    &self.storage,
-                                    &self.transport,
-                                    &self.questions,
-                                    &self.session,
-                                    answer,
-                                    &self.principal.username,
-                                )
-                                .await
-                                {
-                                    Ok(prepared) => request = answer_turn(&mut request, prepared),
-                                    Err(error) => {
-                                        refuse(question_error(&set_id, &error)).await;
-                                        return;
-                                    }
-                                }
-                            }
-                            if request.attachments.iter().any(|attachment| {
-                                matches!(
-                                    attachment.content,
-                                    VizierAttachmentContent::Artifact { .. }
-                                )
-                            }) {
-                                refuse(client_error(
-                                    "invalid_attachment",
-                                    None,
-                                    "request attachments must be uploads; artifact references are created by the agent",
-                                ))
-                                .await;
-                                return;
-                            }
-                            for attachment in request.attachments.iter_mut() {
-                                match self.services.deps().file_manager.adopt(attachment).await {
-                                    Ok(file) => {
-                                        attachment.content = VizierAttachmentContent::Local(file.url);
-                                    }
-                                    Err(e) => tracing::error!("failed to keep an attachment: {e}"),
-                                }
-                            }
 
                             let not_sent = || client_error("not_sent", None, "the message could not be sent");
                             let (response_tx, response_rx) = match self.transport.reply_channel().await {
