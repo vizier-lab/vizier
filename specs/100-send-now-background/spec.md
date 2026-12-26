@@ -64,6 +64,7 @@ Some steps cannot go on alone: one waiting for the person's answer, one that has
 - The step cannot be moved because background work is not allowed there or could not be recorded: it is cut off and the agent is told why.
 - The step had already changed something before moving: that stays, and the step goes on from there.
 - The server or agent restarts while the moved step runs: it is reported as interrupted, like other background work.
+- The person stops the turn after a step has moved: the turn ends, the step carries on, and its result arrives later.
 - The step runs past its time limit in the background: it is stopped and reported as timed out.
 
 ## Requirements *(mandatory)*
@@ -80,7 +81,7 @@ Some steps cannot go on alone: one waiting for the person's answer, one that has
 - **FR-008**: Once moved, a step MUST NOT be able to ask the person anything, use their device or end the turn. Such an attempt MUST fail with a reason that says the step is in the background.
 - **FR-009**: A moved step MUST be limited to 10 minutes from when it started, or to the agent's own step limit if that is longer.
 - **FR-010**: A moved step MUST NOT gain any permission it did not have in the turn.
-- **FR-011**: Stopping the turn after a step has moved MUST [NEEDS CLARIFICATION: does Stop / `/abort` leave a moved step running, as it does for work the agent started in the background itself, or stop it too?]
+- **FR-011**: Stopping the turn (Stop or `/abort`) after a step has moved MUST leave that step running, as it does for work the agent started in the background itself. Its result is still delivered.
 - **FR-012**: A message sent without pressing "Send now" MUST behave as today: it is read when the current step ends.
 - **FR-013**: The person's guide MUST describe what "Send now" does to a running step and when a step is cut off instead.
 
@@ -104,7 +105,7 @@ Some steps cannot go on alone: one waiting for the person's answer, one that has
 
 - This replaces the cut-off behaviour of spec 094 for steps that can be moved. There is no second button and no choice between moving and cutting off: the request was to do this "instead".
 - The button, its wording and the waiting message look the same. A moved step is drawn as background work already is, so no mockup is needed.
-- A person still cannot cancel background work from the WebUI; that was deferred in spec 058 and stays out of scope.
+- A person still cannot cancel background work from the WebUI; that was deferred in spec 058 and stays out of scope. To stop a moved step, they ask the agent.
 - Moving a step without sending a message is out of scope.
 - Discord and Telegram have no "Send now" button and are out of scope.
 - Builds on message steering (spec 062), background work (spec 058) and "Send now" (spec 094).
