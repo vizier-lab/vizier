@@ -811,6 +811,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "`card` (480 px) or `screen` (2560 px): a smaller copy of an image. An image that already\nfits, or an animation at `screen`, comes as it is.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "description": "The artifact's `version`. While it is the current one the answer may be kept for good;\nthe current content is returned either way.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
           }
         ],
         "responses": {
@@ -844,6 +864,19 @@
               }
             }
           },
+          "304": {
+            "description": "The copy named by `If-None-Match` is current"
+          },
+          "400": {
+            "description": "Unknown size",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
           "403": {
             "description": "No artifact view permission",
             "content": {
@@ -856,6 +889,16 @@
           },
           "404": {
             "description": "Artifact not found or content unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`no_preview`: a size was asked for and none can be made of this file",
             "content": {
               "application/json": {
                 "schema": {
@@ -8324,10 +8367,16 @@
         ],
         "operationId": "upload_file",
         "requestBody": {
+          "description": "A form with the file in it, which is stored as it arrives, or the file as base64 in JSON",
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UploadRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadForm"
               }
             }
           },
@@ -8335,7 +8384,7 @@
         },
         "responses": {
           "201": {
-            "description": "File uploaded successfully",
+            "description": "The file is stored",
             "content": {
               "application/json": {
                 "schema": {
@@ -8345,7 +8394,7 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "No file, no name, an empty file or bad base64",
             "content": {
               "application/json": {
                 "schema": {
@@ -8356,6 +8405,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`file_too_large`: over `max_upload_bytes` of `/utils/capabilities`",
             "content": {
               "application/json": {
                 "schema": {
@@ -8392,6 +8451,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "`card` (480 px) or `screen` (2560 px): a smaller copy of an image. An image that already\nfits, or an animation at `screen`, comes as it is.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8410,8 +8478,46 @@
               }
             }
           },
+          "206": {
+            "description": "A byte range of it",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The copy named by `If-None-Match` is current"
+          },
+          "400": {
+            "description": "Unknown size",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
           "404": {
             "description": "File not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`no_preview`: a size was asked for and none can be made of this file",
             "content": {
               "application/json": {
                 "schema": {
@@ -12279,6 +12385,15 @@
               "flavour": {
                 "$ref": "#/components/schemas/Flavour",
                 "description": "`full` (every optional flag), `default` (the shipped default build) or `custom`."
+              },
+              "max_upload_bytes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "The largest file `POST /files/upload` accepts, in bytes; null for no limit.",
+                "minimum": 0
               },
               "version": {
                 "type": "string",
@@ -21556,6 +21671,15 @@
           "flavour": {
             "$ref": "#/components/schemas/Flavour",
             "description": "`full` (every optional flag), `default` (the shipped default build) or `custom`."
+          },
+          "max_upload_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The largest file `POST /files/upload` accepts, in bytes; null for no limit.",
+            "minimum": 0
           },
           "version": {
             "type": "string",
@@ -33888,6 +34012,20 @@
               "$ref": "#/components/schemas/SetShare"
             },
             "description": "Shares to create or change, each at a preset."
+          }
+        }
+      },
+      "UploadForm": {
+        "type": "object",
+        "description": "The upload form.",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "The file, with its name."
           }
         }
       },

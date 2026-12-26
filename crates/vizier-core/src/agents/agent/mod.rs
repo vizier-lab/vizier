@@ -83,6 +83,7 @@ pub struct VizierAgent {
     pub global_workspace: String,
     pub storage: Arc<VizierStorage>,
     pub transport: VizierTransport,
+    files: crate::file_manager::FileManager,
     pub indexer: Option<crate::indexer::VizierIndexer>,
 
     agent_id: AgentId,
@@ -230,6 +231,7 @@ impl VizierAgent {
             global_workspace: deps.config.workspace.clone(),
             storage: deps.storage.clone(),
             transport: deps.transport.clone(),
+            files: deps.file_manager.clone(),
             indexer,
         })
     }
@@ -533,8 +535,8 @@ impl VizierAgent {
             Ok(audio_bytes) => {
                 let filename = format!("audio_reply_{}.wav", uuid::Uuid::new_v4());
                 match self
-                    .transport
-                    .send_file_upload(filename.clone(), audio_bytes)
+                    .files
+                    .upload(&filename, audio_bytes)
                     .await
                 {
                     Ok(file_record) => VizierResponse {
@@ -904,12 +906,12 @@ impl VizierAgent {
             };
             if let Some((att, _is_prompt)) = audio_att {
                 let language = self.config.tools.stt.settings.language.as_deref();
-                let text = match self.transport.send_file_resolve(att.clone()).await {
+                let text = match self.files.resolve(&att).await {
                     Err(e) => {
                         tracing::error!("failed to load voice message for transcription: {}", e);
                         "[Voice message - could not be loaded]".to_string()
                     }
-                    Ok(audio_bytes) => {
+                    Ok((_, audio_bytes)) => {
                         let scope = crate::agents::agent::model::usage::media_scope();
                         match stt
                             .transcribe(&audio_bytes, &att.filename, language, &scope)
@@ -2133,12 +2135,7 @@ impl VizierAgent {
         {
             Some(file) => (file.file_id, file.size),
             None => {
-                let content = self.transport.send_file_resolve(attachment.clone()).await.ok()?;
-                let record = self
-                    .transport
-                    .send_file_upload(attachment.filename.clone(), content)
-                    .await
-                    .ok()?;
+                let record = self.files.adopt(attachment).await.ok()?;
                 (record.id, record.size)
             }
         };
@@ -2172,16 +2169,7 @@ impl VizierAgent {
         {
             return Ok(held.filename);
         }
-        let content = self
-            .transport
-            .send_file_resolve(attachment.clone())
-            .await
-            .map_err(|e| anyhow::anyhow!(e))?;
-        let file_record = self
-            .transport
-            .send_file_upload(attachment.filename.clone(), content)
-            .await
-            .map_err(|e| anyhow::anyhow!(e))?;
+        let file_record = self.files.adopt(attachment).await?;
         let mime_type = get_mime_type(&attachment.filename);
         let saved = self
             .storage
@@ -3317,6 +3305,22 @@ mod attachment_note_tests {
             )
             .await
             .unwrap();
+    }
+
+    /// The conversation's file is the upload the person sent, not a copy of it.
+    #[tokio::test]
+    async fn a_sent_upload_is_stored_once() {
+        use crate::storage::session_file::SessionFileStorage;
+
+        let model = RecordingModel::new(vec![AssistantPart::Text("seen".into())]);
+        let (agent, storage, session, dir) = setup(model).await;
+        upload(&dir, "notes.txt", "the notes");
+        run(&agent, &session, request("read this", vec![attachment("notes.txt")])).await;
+
+        let files = storage.list_session_files(&session).await.unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!((files[0].file_id.as_str(), files[0].size), (FILE_ID, 9));
+        assert_eq!(std::fs::read_dir(dir.path().join("uploads")).unwrap().count(), 1);
     }
 
     /// The parts of the last user message in a completion's request.

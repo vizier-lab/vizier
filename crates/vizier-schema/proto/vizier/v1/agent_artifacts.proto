@@ -41,6 +41,12 @@ message GetAgentArtifactContentRequest {
   string artifact_id = 2;
   // An HTTP `Range` value (`bytes=0-1023`) to stream part of the content.
   optional string range = 3;
+  // `card` (480 px) or `screen` (2560 px): a smaller copy of an image. An image that already
+  // fits, or an animation at `screen`, comes as it is.
+  optional string size = 4;
+  // The artifact's `version`. While it is the current one the answer may be kept for good;
+  // the current content is returned either way.
+  optional uint32 v = 5;
 }
 
 message GetAgentArtifactRequest {

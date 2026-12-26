@@ -14,9 +14,10 @@ use uuid::Uuid;
 
 use crate::error::VizierError;
 use crate::file_manager::FileManager;
+use crate::previews::PreviewSource;
 use crate::schema::{
     Artifact, ArtifactEvent, ArtifactEventAction, ArtifactKind, ArtifactOrigin, AttachmentResolver,
-    Requester, VizierSession,
+    ModelImage, Requester, VizierSession,
 };
 use crate::storage::VizierStorage;
 use crate::storage::artifact::ArtifactStorage;
@@ -570,6 +571,29 @@ impl AttachmentResolver for Artifacts {
             .read_current(agent_id, artifact_id, &file)
             .await
             .map(Some)
+    }
+
+    async fn upload_image_for_model(&self, file_id: &str) -> Option<ModelImage> {
+        self.file_manager.image_for_model(file_id).await
+    }
+
+    async fn artifact_image_for_model(
+        &self,
+        agent_id: &str,
+        artifact_id: &str,
+    ) -> Option<ModelImage> {
+        let file = self.storage.artifact_content_file(agent_id, artifact_id).await.ok()??;
+        let content = self.paths.content_ref(agent_id, artifact_id, &file).await.ok()??;
+        let source = PreviewSource::Artifact {
+            agent_id: agent_id.to_string(),
+            artifact_id: artifact_id.to_string(),
+            file,
+        };
+        self.file_manager.previews().model_copy(&source, &content.meta).await
+    }
+
+    async fn image_for_model(&self, bytes: Vec<u8>) -> (Vec<u8>, Option<&'static str>) {
+        self.file_manager.previews().bytes_for_model(bytes).await
     }
 }
 

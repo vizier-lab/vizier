@@ -215,7 +215,7 @@ impl Engine {
             self.set_state(DesktopState::Failed { error: format!("cannot create {}: {e}", workspace.display()) });
             return;
         }
-        let mut config = desktop_config(workspace);
+        let mut config = desktop_config(workspace, self.settings().max_upload_mb);
         // Checked when saved; a hand-edited desktop.json may still hold a bad one.
         if let Some(raw) = self.settings().base_url {
             match vizier_core::config::base_url::normalize(&raw) {
@@ -530,7 +530,7 @@ pub struct SettingsPatch {
 }
 
 /// The engine's config on this computer, before the person's own settings.
-fn desktop_config(workspace: &Path) -> VizierConfig {
+fn desktop_config(workspace: &Path, max_upload_mb: Option<u64>) -> VizierConfig {
     let mut config = VizierConfig::with_workspace(workspace.to_path_buf());
     // Desktop is an embedded host: server-only environment variables must never select a
     // managed database or object store here.
@@ -541,6 +541,7 @@ fn desktop_config(workspace: &Path) -> VizierConfig {
         max_per_agent: NonZeroUsize::MIN,
         max_per_node: NonZeroUsize::MIN,
     };
+    config.uploads.max_mb = max_upload_mb.unwrap_or(0);
     config
 }
 
@@ -551,7 +552,14 @@ mod learning_tests {
     #[test]
     fn learning_runs_one_chat_at_a_time_on_this_computer() {
         let dir = std::env::temp_dir().join("vizier-desktop-config");
-        let limits = desktop_config(&dir).reflection;
+        let limits = desktop_config(&dir, None).reflection;
         assert_eq!((limits.max_per_agent.get(), limits.max_per_node.get()), (1, 1));
+    }
+
+    #[test]
+    fn a_file_has_no_size_limit_on_this_computer_unless_one_is_set() {
+        let dir = std::env::temp_dir().join("vizier-desktop-config");
+        assert_eq!(desktop_config(&dir, None).uploads.max_bytes(), None);
+        assert_eq!(desktop_config(&dir, Some(100)).uploads.max_bytes(), Some(100 * 1024 * 1024));
     }
 }

@@ -93,11 +93,12 @@ function abort() {
 ### Upload a file and attach it
 
 ```javascript
-const b64 = btoa(String.fromCharCode(...new Uint8Array(await file.arrayBuffer())));
+const form = new FormData();
+form.append('file', file);
 const up = await fetch(`${base}/files/upload`, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-  body: JSON.stringify({ file: b64, filename: file.name }),
+  headers: { Authorization: `Bearer ${token}` }, // the browser sets the form's own Content-Type
+  body: form,
 });
 const { data: { url } } = await up.json();
 

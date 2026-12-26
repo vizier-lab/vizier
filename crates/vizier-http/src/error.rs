@@ -1,6 +1,6 @@
 //! `ServiceError` as the API's JSON envelope.
 
-use axum::{Json, http::StatusCode, response::{IntoResponse, Response}};
+use axum::{Json, http::{HeaderValue, StatusCode, header::CACHE_CONTROL}, response::{IntoResponse, Response}};
 use vizier_core::service::ServiceError;
 
 pub struct ApiError(pub ServiceError);
@@ -24,6 +24,15 @@ pub fn envelope(e: &ServiceError) -> (u16, serde_json::Value) {
         body["data"] = d.clone();
     }
     (e.status(), body)
+}
+
+impl ApiError {
+    /// The answer to a file request: one no browser keeps, as it would the file.
+    pub fn uncached(self) -> Response {
+        let mut response = self.into_response();
+        response.headers_mut().insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        response
+    }
 }
 
 impl IntoResponse for ApiError {

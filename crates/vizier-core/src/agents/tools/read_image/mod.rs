@@ -1,7 +1,5 @@
 use std::sync::Arc;
 
-use base64::Engine;
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -9,7 +7,7 @@ use crate::{
     agents::agent::model::VizierModel,
     agents::tools::{ToolCategory, ToolContext, VizierTool},
     error::VizierError,
-    file_manager::FileManager,
+    file_manager::{FileManager, UPLOAD_URL},
     llm::types::{CompletionRequest, Message, Part},
     schema::{VizierResponse, VizierResponseContent},
     storage::{VizierStorage, session_file::SessionFileStorage},
@@ -96,15 +94,18 @@ impl VizierTool for ReadImageFile {
             )));
         }
 
-        let (_, content) = self
-            .file_manager
-            .get(&file.file_id)
-            .await
-            .map_err(|e| VizierError(e.to_string()))?;
-
-        let b64 = base64::engine::general_purpose::STANDARD.encode(&content);
-
         if let Some(vision) = &self.vision {
+            let (data, mime) = match self.file_manager.image_for_model(&file.file_id).await {
+                Some((data, mime)) => (data, mime.to_string()),
+                None => {
+                    let (_, data) = self
+                        .file_manager
+                        .get(&file.file_id)
+                        .await
+                        .map_err(|e| VizierError(e.to_string()))?;
+                    (data, file.mime_type.clone())
+                }
+            };
             let prompt = args
                 .prompt
                 .as_deref()
@@ -116,8 +117,8 @@ impl VizierTool for ReadImageFile {
             let message = Message::User(vec![
                 Part::Text(prompt),
                 Part::Attachment {
-                    mime: file.mime_type.clone(),
-                    data: content,
+                    mime,
+                    data,
                     name: Some(file.filename.clone()),
                 },
             ]);
@@ -145,13 +146,19 @@ impl VizierTool for ReadImageFile {
             });
         }
 
+        if !self.file_manager.exists(&file.file_id).await {
+            return Err(VizierError(format!("no file found for {}", file.filename)));
+        }
         let loaded = format!("Loaded {} into context.", file.filename);
         ctx.loaded_images
             .lock()
             .await
             .push(crate::schema::VizierAttachment {
                 filename: file.filename,
-                content: crate::schema::VizierAttachmentContent::Base64(b64),
+                content: crate::schema::VizierAttachmentContent::Local(format!(
+                    "{UPLOAD_URL}{}",
+                    file.file_id
+                )),
             });
         Ok(VizierResponse {
             timestamp: crate::time::now(),

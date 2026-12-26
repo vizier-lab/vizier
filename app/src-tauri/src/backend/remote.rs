@@ -13,7 +13,8 @@ use tokio_tungstenite::tungstenite::{self, Message, client::IntoClientRequest, h
 use vizier_http::ApiVersion;
 
 use super::{
-    Backend, Sink, Stream,
+    Backend, ByteStream, Sink, Stream, StreamReply,
+    kept::Kept,
     tls::{Certificate, Refusal, Trust},
 };
 use crate::{
@@ -47,12 +48,14 @@ pub struct Remote {
     on_health: OnHealth,
     /// The signed-in person's id, which names their browser profiles with the server's address.
     user_id: String,
+    /// Files that never change, already loaded in this window.
+    kept: Kept,
 }
 
 impl Remote {
     pub fn new(base_url: String, token: String, trust: Trust, on_unauthorized: OnUnauthorized) -> Result<Self, String> {
         let http = client(&trust)?;
-        Ok(Self { base_url, token, http, trust, on_unauthorized, on_health: Arc::new(|_| {}), user_id: String::new() })
+        Ok(Self { base_url, token, http, trust, on_unauthorized, on_health: Arc::new(|_| {}), user_id: String::new(), kept: Kept::default() })
     }
 
     pub fn with_user(mut self, user_id: String) -> Self {
@@ -74,6 +77,15 @@ impl Remote {
         if status == 401 {
             (self.on_unauthorized)();
         }
+    }
+
+    async fn reply(&self, request: reqwest::RequestBuilder) -> Result<ApiReply, IpcError> {
+        let response = self.answered(request.send().await).map_err(|e| unreachable(&e))?;
+        let status = response.status().as_u16();
+        self.unauthorized(status);
+        let content_type = response.headers().get("content-type").and_then(|v| v.to_str().ok()).map(str::to_owned);
+        let bytes = response.bytes().await.map_err(|e| unreachable(&e))?;
+        ipc::api_reply(status, content_type.as_deref(), &bytes)
     }
 
     fn socket_url(&self, path: &str) -> String {
@@ -160,16 +172,36 @@ impl Backend for Remote {
         if let Some(ct) = content_type {
             request = request.header("content-type", ct);
         }
+        self.reply(request).await
+    }
+
+    async fn upload(&self, path: &str, content_type: &str, length: u64, body: ByteStream) -> Result<ApiReply, IpcError> {
+        let request = self
+            .http
+            .post(format!("{}/api/v1{path}", self.base_url))
+            .bearer_auth(&self.token)
+            .header("content-type", content_type)
+            .header("content-length", length)
+            .body(reqwest::Body::wrap_stream(body));
+        self.reply(request).await
+    }
+
+    async fn download(&self, uri: &str) -> Result<StreamReply, IpcError> {
+        let request = self.http.get(format!("{}{uri}", self.base_url)).bearer_auth(&self.token);
         let response = self.answered(request.send().await).map_err(|e| unreachable(&e))?;
         let status = response.status().as_u16();
         self.unauthorized(status);
-        let content_type = response.headers().get("content-type").and_then(|v| v.to_str().ok()).map(str::to_owned);
-        let bytes = response.bytes().await.map_err(|e| unreachable(&e))?;
-        ipc::api_reply(status, content_type.as_deref(), &bytes)
+        let body = response.bytes_stream().map(|chunk| chunk.map_err(std::io::Error::other));
+        Ok(StreamReply { status, body: Box::pin(body) })
     }
 
     async fn get(&self, uri: &str, range: Option<&str>, extra: &[(&str, &str)], keep: &[&str])
     -> Result<AssetReply, IpcError> {
+        // The page's own files only: another caller asks for other headers.
+        let page = range.is_none() && extra.is_empty() && keep == ipc::ASSET_HEADERS;
+        if page && let Some(reply) = self.kept.get(uri) {
+            return Ok(reply);
+        }
         let mut request = self.http.get(format!("{}{uri}", self.base_url)).bearer_auth(&self.token);
         if let Some(range) = range {
             request = request.header("range", range);
@@ -184,7 +216,11 @@ impl Backend for Remote {
             response.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned)
         });
         let body = response.bytes().await.map_err(|e| unreachable(&e))?.to_vec();
-        Ok(AssetReply { status, headers, body })
+        let reply = AssetReply { status, headers, body };
+        if page {
+            self.kept.keep(uri, &reply);
+        }
+        Ok(reply)
     }
 
     async fn post_for_bytes(&self, uri: &str, json: Vec<u8>, keep: &[&str]) -> Result<AssetReply, IpcError> {

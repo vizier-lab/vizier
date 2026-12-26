@@ -6,11 +6,13 @@
 use chrono::{DateTime, NaiveDate, TimeZone, Local};
 use serde::Serialize;
 
+use super::files::{Ask, Download, Stored};
 use super::{ServiceError, Services};
 use crate::{
     access::{Caller, can_view_agent},
     artifacts::access as artifact_access,
     auth::Principal,
+    previews::PreviewSource,
     schema::{
         AgentConfig, Artifact, ArtifactCursor, ArtifactDeleteResult, ArtifactEvent, ArtifactFilters,
         ArtifactKind, ArtifactPage, ArtifactReference, Requester,
@@ -166,15 +168,6 @@ pub struct ArtifactQuery {
     pub limit: Option<usize>,
 }
 
-/// An artifact's current content object (stream it with [`crate::storage::blob::BlobRef::open`]) with what a
-/// download needs to describe it.
-#[derive(Clone)]
-pub struct ArtifactContent {
-    pub blob: crate::storage::blob::BlobRef,
-    pub mime_type: String,
-    pub name: String,
-}
-
 /// Resolve the agent and check artifact view permission.
 async fn require_view(s: &Services, who: &Principal, agent_id: &str) -> Result<AgentConfig, ServiceError> {
     let config = match s.deps().storage.get_agent(agent_id).await {
@@ -314,12 +307,14 @@ pub async fn detail(
     })
 }
 
+/// The artifact's current content, or a preview of it.
 pub async fn content(
     s: &Services,
     who: &Principal,
     agent_id: &str,
     artifact_id: &str,
-) -> Result<ArtifactContent, ServiceError> {
+    ask: &Ask,
+) -> Result<Download, ServiceError> {
     require_view(s, who, agent_id).await?;
     let detail = match s.deps().artifacts.detail(agent_id, artifact_id).await {
         Ok(Some(detail)) => detail,
@@ -334,11 +329,22 @@ pub async fn content(
         .await
         .map_err(|_| unavailable())?
         .ok_or_else(unavailable)?;
-    Ok(ArtifactContent {
+    // The object says which version this is, whatever the row has become meanwhile.
+    let file = blob.meta.key.file_name().to_string();
+    let stored = Stored {
+        tag: format!("{artifact_id}.{file}"),
+        lasts: ask.version.is_some_and(|version| file == format!("content.v{version}")),
+        source: PreviewSource::Artifact {
+            agent_id: agent_id.to_string(),
+            artifact_id: artifact_id.to_string(),
+            file,
+        },
         blob,
         mime_type: detail.artifact.mime_type,
         name: detail.artifact.name,
-    })
+        personal: true,
+    };
+    stored.serve(s, ask).await
 }
 
 pub async fn delete(

@@ -80,6 +80,22 @@ vizier:
 
 An environment variable wins over the file. A value that is not a whole number of at least 1 stops the server at start. The desktop app keeps the defaults. In a [cluster](../fleet/guide.md) each node has its own limits.
 
+### `uploads`
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `max_mb` | number | `25` | The largest file, in MB, that a person or a chat channel may send in. `0` removes the limit. |
+
+```yaml
+vizier:
+  uploads:
+    max_mb: 100
+```
+
+Also `--max-upload-mb` or `VIZIER_MAX_UPLOAD_MB`, which win over the file. A file over the limit is refused; one sent through Discord, Telegram or WhatsApp is left out, and the message says so. A proxy in front of Vizier may have a lower limit of its own, such as nginx's `client_max_body_size`. In a [cluster](../fleet/guide.md), give every node the same value.
+
+The desktop app has no limit on this computer. To set one, add `"max_upload_mb": 100` to its `desktop.json` and start the app again.
+
 ### `subagents`
 
 | Field | Type | Default | Description |
@@ -181,6 +197,7 @@ CLI flags win over the file (`VizierConfig::apply_overrides`):
 | `--catalogue-refresh <true\|false>` | `catalogue.refresh` |
 | `--catalogue-ttl <DURATION>` | `catalogue.ttl` |
 | `--base-url <URL>` / `VIZIER_BASE_URL` | `base_url` |
+| `--max-upload-mb <MB>` / `VIZIER_MAX_UPLOAD_MB` | `uploads.max_mb` |
 
 ## Ignored legacy keys
 

@@ -78,7 +78,7 @@ pub fn kept_headers(keep: &[&str], get: impl Fn(&str) -> Option<String>) -> Vec<
 /// The response headers an asset reply forwards. A page frame
 /// is sandboxed by its `content-security-policy`, so
 /// that header must reach the webview with the document.
-pub const ASSET_HEADERS: [&str; 8] = [
+pub const ASSET_HEADERS: [&str; 11] = [
     "content-type",
     "content-length",
     "content-range",
@@ -87,7 +87,21 @@ pub const ASSET_HEADERS: [&str; 8] = [
     "content-security-policy",
     "cache-control",
     "referrer-policy",
+    "x-content-type-options",
+    "etag",
+    "vary",
 ];
+
+/// The most of a file one open-ended range is answered with: a webview takes a reply whole, so a
+/// film would otherwise be read into memory from wherever the person seeks to.
+const RANGE_PIECE: u64 = 8 * 1024 * 1024;
+
+/// `bytes=N-`, as a player asks, narrowed to one piece; the player asks for the next itself.
+/// Any other range is left as it is.
+fn narrowed(range: &str) -> Option<String> {
+    let start: u64 = range.trim().strip_prefix("bytes=")?.strip_suffix('-')?.parse().ok()?;
+    Some(format!("bytes={start}-{}", start.checked_add(RANGE_PIECE - 1)?))
+}
 
 #[derive(Debug, Clone)]
 pub struct AssetReply {
@@ -109,7 +123,8 @@ pub async fn asset(
     if !path_and_query.starts_with("/api/v1/") {
         return Ok(AssetReply { status: 404, headers: vec![], body: vec![] });
     }
-    backend.get(path_and_query, range, &[], &ASSET_HEADERS).await
+    let piece = range.and_then(narrowed);
+    backend.get(path_and_query, piece.as_deref().or(range), &[], &ASSET_HEADERS).await
 }
 
 /// What an app frame's response carries back from the engine: [`ASSET_HEADERS`] without the
@@ -249,7 +264,24 @@ impl Inboxes {
 
 #[cfg(test)]
 mod tests {
-    use super::{APP_FRAME_ORIGIN, app_frame_ticket};
+    use super::{APP_FRAME_ORIGIN, ASSET_HEADERS, app_frame_ticket, narrowed};
+
+    #[test]
+    fn only_an_open_ended_range_is_narrowed() {
+        assert_eq!(narrowed("bytes=0-").as_deref(), Some("bytes=0-8388607"));
+        assert_eq!(narrowed("bytes=100-").as_deref(), Some("bytes=100-8388707"));
+        for kept in ["bytes=0-99", "bytes=-500", "bytes=0-,5-", "bytes=-", "bytes=18446744073709551615-", "nonsense"] {
+            assert_eq!(narrowed(kept), None, "{kept}");
+        }
+    }
+
+    /// What keeps a stored file from running in the webview has to reach it.
+    #[test]
+    fn an_asset_reply_keeps_the_headers_that_make_a_file_safe() {
+        for name in ["content-disposition", "content-security-policy", "referrer-policy", "x-content-type-options"] {
+            assert!(ASSET_HEADERS.contains(&name), "{name}");
+        }
+    }
 
     #[test]
     fn only_a_ticket_folder_is_an_app_frame_path() {

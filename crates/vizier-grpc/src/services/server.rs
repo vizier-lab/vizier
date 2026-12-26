@@ -20,6 +20,7 @@ impl Server for ServerRpcs {
             features: build.features,
             version: build.version,
             flavour: build.flavour,
+            max_upload_bytes: vizier_core::service::files::max_bytes(&self.0.svc),
             api_version: vizier_http::API_VERSION,
         }))
     }

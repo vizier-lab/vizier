@@ -31,6 +31,7 @@ use crate::{
     remote::{self, Remote},
     settings::DesktopSettings,
     shortcut,
+    uploads::{self, Uploads},
 };
 
 struct Shell {
@@ -47,6 +48,17 @@ struct Shell {
     /// A file opened with the app, kept until the WebUI asks for it.
     import: std::sync::Mutex<Option<std::path::PathBuf>>,
     quitting: std::sync::atomic::AtomicBool,
+    /// Files the window is sending.
+    uploads: Arc<Uploads>,
+}
+
+impl Shell {
+    /// Ends what the window has open on the running engine or the active account.
+    fn close_streams(&self) {
+        self.topics.close_all();
+        self.inboxes.close_all();
+        self.uploads.close_all();
+    }
 }
 
 fn focus_main(app: &AppHandle) {
@@ -163,8 +175,7 @@ fn close_agent_windows(app: &AppHandle) {
 async fn quit(app: AppHandle) {
     let shell = app.state::<Shell>();
     shell.quitting.store(true, std::sync::atomic::Ordering::SeqCst);
-    shell.topics.close_all();
-    shell.inboxes.close_all();
+    shell.close_streams();
     close_agent_windows(&app);
     shell.engine.shutdown().await;
     app.exit(0);
@@ -220,6 +231,32 @@ async fn api(request: Request<'_>, app: AppHandle, shell: State<'_, Shell>) -> R
         ipc::api(&*shell.sessions.backend(), &method, &path, content_type.as_deref(), body).await?
     };
     Ok(json!({ "status": reply.status, "body": reply.body }))
+}
+
+/// Starts sending a file in parts; the page then hands over the bytes with `upload_part`.
+#[tauri::command]
+async fn upload_begin(file: uploads::Begin, shell: State<'_, Shell>) -> Result<u64, IpcError> {
+    shell.uploads.begin(shell.sessions.backend(), file)
+}
+
+#[tauri::command]
+async fn upload_part(request: Request<'_>, shell: State<'_, Shell>) -> Result<(), IpcError> {
+    let id = request.headers().get("x-upload-id").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok());
+    let (Some(id), InvokeBody::Raw(bytes)) = (id, request.body()) else {
+        return Err(IpcError::other("a part is raw bytes with an x-upload-id"));
+    };
+    shell.uploads.part(id, bytes.clone()).await
+}
+
+#[tauri::command]
+async fn upload_finish(id: u64, shell: State<'_, Shell>) -> Result<Value, IpcError> {
+    let reply = shell.uploads.finish(id).await?;
+    Ok(json!({ "status": reply.status, "body": reply.body }))
+}
+
+#[tauri::command]
+fn upload_cancel(id: u64, shell: State<'_, Shell>) {
+    shell.uploads.cancel(id);
 }
 
 #[tauri::command]
@@ -328,8 +365,7 @@ async fn desktop_account_probe(address: String, shell: State<'_, Shell>) -> Resu
 
 /// Closes what the window has open on the account it leaves, so nothing streams across.
 fn leave_account(app: &AppHandle, shell: &Shell) {
-    shell.topics.close_all();
-    shell.inboxes.close_all();
+    shell.close_streams();
     close_agent_windows(app);
 }
 
@@ -573,8 +609,7 @@ async fn desktop_open_workspace(path: Option<String>, app: AppHandle, shell: Sta
         }
     };
     let Some(path) = chosen else { return Ok(()) };
-    shell.topics.close_all();
-    shell.inboxes.close_all();
+    shell.close_streams();
     close_agent_windows(&app);
     shell.engine.open_workspace(path).await;
     Ok(())
@@ -582,8 +617,7 @@ async fn desktop_open_workspace(path: Option<String>, app: AppHandle, shell: Sta
 
 #[tauri::command]
 async fn runtime_restart(app: AppHandle, shell: State<'_, Shell>) -> Result<(), ()> {
-    shell.topics.close_all();
-    shell.inboxes.close_all();
+    shell.close_streams();
     close_agent_windows(&app);
     shell.engine.restart().await;
     Ok(())
@@ -722,8 +756,7 @@ async fn update_install(progress: Channel<Value>, app: AppHandle, shell: State<'
         .await
         .map_err(|e| e.to_string())?;
     let _ = progress.send(json!({ "stage": "restarting" }));
-    shell.topics.close_all();
-    shell.inboxes.close_all();
+    shell.close_streams();
     close_agent_windows(&app);
     shell.engine.shutdown().await;
     app.restart();
@@ -861,7 +894,7 @@ pub fn run() {
 
     #[cfg(debug_assertions)]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        api, app_tool_declarations, app_tool_call, app_test_picture, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
+        api, upload_begin, upload_part, upload_finish, upload_cancel, app_tool_declarations, app_tool_call, app_test_picture, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
         desktop_account_sign_in, desktop_account_switch, desktop_account_remember_route, desktop_account_sign_out,
         desktop_account_remove, desktop_account_apps, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
         desktop_local_setup, desktop_setup_owner,
@@ -882,7 +915,7 @@ pub fn run() {
     ]);
     #[cfg(not(debug_assertions))]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        api, app_tool_declarations, app_tool_call, app_test_picture, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
+        api, upload_begin, upload_part, upload_finish, upload_cancel, app_tool_declarations, app_tool_call, app_test_picture, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
         desktop_account_sign_in, desktop_account_switch, desktop_account_remember_route, desktop_account_sign_out,
         desktop_account_remove, desktop_account_apps, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
         desktop_local_setup, desktop_setup_owner,
@@ -933,6 +966,7 @@ pub fn run() {
                 apps: Arc::new(AppsHost::new(data_dir.clone())),
                 import: Default::default(),
                 quitting: Default::default(),
+                uploads: Arc::default(),
             });
 
             // Engine state and web access changes go to the window as events.
@@ -1080,8 +1114,7 @@ pub fn run() {
                     }
                 }
                 WindowEvent::Destroyed => {
-                    shell.topics.close_all();
-                    shell.inboxes.close_all();
+                    shell.close_streams();
                 }
                 _ => {}
             }

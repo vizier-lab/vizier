@@ -304,8 +304,7 @@ impl VizierDependencies {
         let transport = match bus {
             Some(bus) => VizierTransport::with_bus(bus, storage.clone()),
             None => VizierTransport::durable(storage.clone()),
-        }
-        .with_blobs(blobs.clone());
+        };
         let transport = match &node {
             Some(node) => transport.for_node(node),
             None => transport,
@@ -313,11 +312,14 @@ impl VizierDependencies {
         let file_manager = FileManager::new(config.workspace.clone(), blobs.clone());
         let skills = crate::skill::source::open(&config, blobs.clone(), &transport).await;
 
-        let fm = file_manager.clone();
-        // Subscribed before the task starts, so a command sent right away is not lost.
-        let file_commands = transport.serve_file_commands().await?;
+        // Bytes older versions left on their way between two parts of the engine. Nothing reads
+        // them now, and what cannot be removed is tried again at the next start (#82).
+        let old = blobs.clone();
         tokio::spawn(async move {
-            fm.run(file_commands).await;
+            let swept = async { old.delete_prefix(&crate::storage::blob::BlobKey::new("staging")?).await };
+            if let Err(e) = swept.await {
+                tracing::warn!("could not remove files left staged by an older version: {e}");
+            }
         });
 
         // The refreshed catalogue cached in SQLite, when it's newer than the seed. Never
@@ -375,6 +377,7 @@ impl VizierDependencies {
         let detached = crate::agents::detached::DetachedScripts::new(
             storage.clone(),
             transport.clone(),
+            file_manager.clone(),
             notifications.clone(),
         );
 

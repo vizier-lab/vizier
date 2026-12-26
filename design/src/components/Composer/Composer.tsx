@@ -59,6 +59,16 @@ export type ComposerRemote = {
   panel: ReactNode;
 };
 
+/** Files on their way with the message. */
+export type ComposerSending = {
+  /** How many have yet to arrive. */
+  files: number;
+  /** All of them together: "12.4 of 38 MB". */
+  amount?: string;
+  /** Calls every upload off and leaves the message as it was. */
+  onCancel: () => void;
+};
+
 /** What is open inside the box: a `WorkPanel`. */
 export type ComposerOpened = {
   content: ReactNode;
@@ -93,8 +103,14 @@ export type ComposerProps = {
   references?: ReactNode;
   /** Backspace in an empty box: takes the last reference out. */
   onDropReference?: () => void;
-  /** Attachment chips above the text. */
+  /** The message's files above the text: an `UploadRow`. */
   attachments?: ReactNode;
+  /** Off when none of the files can go: they alone don't make a message to send. */
+  sendable?: boolean;
+  /** Shown beside the plus while the message's files are on their way. */
+  sending?: ComposerSending;
+  /** Why the message was not sent, in the same place: "Message not sent. Press Send to try again, or remove the file." */
+  held?: string;
   onAttach?: () => void;
   onMic?: () => void;
   /** Offer the mic button. Off for an agent that can't transcribe speech. */
@@ -166,6 +182,9 @@ export function Composer({
   references,
   onDropReference,
   attachments,
+  sendable = true,
+  sending,
+  held,
   onAttach,
   onMic,
   mic = true,
@@ -208,7 +227,7 @@ export function Composer({
   const suggestCount = suggest?.items.length ?? 0;
   const suggestIndex = Math.min(suggestActive, Math.max(0, suggestCount - 1));
   const listId = suggestOpen ? `${id}-mentions` : `${id}-skills`;
-  const hasContent = value.trim().length > 0 || !!attachments || !!voice;
+  const hasContent = value.trim().length > 0 || (!!attachments && sendable) || !!voice;
   // While the agent works, typing something turns Stop back into Send: the message queues.
   // An upload in flight holds Send back too: the message waits for its files.
   const canSend = !disabled && !uploading && hasContent;
@@ -372,7 +391,7 @@ export function Composer({
           )}
           {call && <div className={cx(!bare && "px-14 pt-12")}>{call}</div>}
           {references && <div className={cx("flex flex-wrap gap-6", !bare && "px-10 pt-10")}>{references}</div>}
-          {attachments && <div className={cx("flex flex-wrap gap-6", !bare && "px-10 pt-10")}>{attachments}</div>}
+          {attachments && <div className={cx("min-w-0", !bare && "px-10 pt-10")}>{attachments}</div>}
           {/* The text on a line of its own, the tools under it. A recording takes the text's place in the tools' line. */}
           <div className={cx("flex items-center", bare ? "gap-x-4 gap-y-10" : "gap-x-2 gap-y-6 p-6 max-lg:p-4", (bare || !voice) && "flex-wrap")}>
           {!bare && !voice && (
@@ -476,7 +495,8 @@ export function Composer({
                   {work && <WorkButton work={work} />}
                 </>
               )}
-              {bare && <span className="flex-1" />}
+              {!voice && (sending || held) && <SendingLine sending={sending} held={held} />}
+              {bare && !sending && !held && <span className="flex-1" />}
               {!bare && !voice && companion && (
                 <Tooltip label={companion.on ? "End companion mode" : "Companion mode"}>
                   <button
@@ -513,8 +533,8 @@ export function Composer({
                 </Tooltip>
               )}
               {/* On a wide box the key that queues takes the place of the model while there is something to queue. */}
-              {!bare && !voice && queueing && <QueueHint />}
-              <div className={cx("flex min-w-0 items-center", !bare && "flex-1 basis-0 justify-end", voice && !bare && "hidden", queueing && !bare && "@min-[480px]:hidden")}>
+              {!bare && !voice && queueing && !sending && !held && <QueueHint />}
+              <div className={cx("flex min-w-0 items-center", !bare && "justify-end", !bare && (sending || held ? "@max-[480px]:hidden" : "flex-1 basis-0"), voice && !bare && "hidden", queueing && !bare && "@min-[480px]:hidden")}>
                 {beforeSend ||
                   (!bare && context && (
                     <span className={cx("flex size-34 items-center justify-center", touch)}>
@@ -598,6 +618,33 @@ function useAccent(agentId: string): CSSProperties {
     "--composer-edge": shade,
     "--composer-light": shade,
   } as CSSProperties;
+}
+
+/** How the message's files are doing, in the tools' line. */
+function SendingLine({ sending, held }: Pick<ComposerProps, "sending" | "held">) {
+  const line = "flex min-w-0 flex-1 items-center gap-4 pl-4 type-small";
+  if (!sending)
+    return (
+      <p role="alert" className={cx(line, "text-failed-text")}>
+        {held}
+      </p>
+    );
+  const files = `Sending ${sending.files} ${sending.files === 1 ? "file" : "files"}`;
+  return (
+    <div className={cx(line, "text-muted")}>
+      {/* Said when the number of files changes, not with every byte. */}
+      <span role="status" className="sr-only">
+        {files}
+      </span>
+      <span aria-hidden className="min-w-0 truncate">
+        <span className="@max-[480px]:hidden">{files}{sending.amount && " · "}</span>
+        {sending.amount && <span className="type-mono-sm tabular-nums">{sending.amount}</span>}
+      </span>
+      <button type="button" onClick={sending.onCancel} className="flex h-28 shrink-0 items-center rounded-sm px-8 type-small-medium text-soft hover:bg-raised hover:text-fg max-lg:h-44">
+        Cancel
+      </button>
+    </div>
+  );
 }
 
 /** What can be added to a message. */

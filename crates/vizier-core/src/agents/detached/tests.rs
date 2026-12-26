@@ -32,6 +32,10 @@ fn fixture() -> Fixture {
     let scripts = DetachedScripts::new(
         storage.clone(),
         VizierTransport::new(),
+        crate::file_manager::FileManager::new(
+            dir.path(),
+            Arc::new(crate::storage::blob::LocalBlobStore::new(dir.path())),
+        ),
         Notifications::new(storage.clone()),
     );
     Fixture { scripts, storage, _dir: dir }

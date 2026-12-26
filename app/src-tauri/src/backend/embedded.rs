@@ -5,16 +5,27 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use axum::{body::Body, http::Request};
+use futures_util::StreamExt;
 use serde_json::Value;
 use tokio::task::JoinHandle;
 use vizier_core::service::ServiceError;
 use vizier_http::topic::TopicConnection;
 
-use super::{Backend, Sink, Stream};
+use super::{Backend, ByteStream, Sink, Stream, StreamReply};
 use crate::{
     engine::Engine,
     ipc::{self, ApiReply, AssetReply, IpcError, TopicRefused},
 };
+
+/// The window's reply for a response of the route table.
+async fn answered(response: axum::response::Response) -> Result<ApiReply, IpcError> {
+    let status = response.status().as_u16();
+    let content_type = response.headers().get("content-type").and_then(|v| v.to_str().ok()).map(str::to_owned);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .map_err(|e| IpcError::other(e.to_string()))?;
+    ipc::api_reply(status, content_type.as_deref(), &bytes)
+}
 
 #[async_trait]
 impl Backend for Engine {
@@ -28,13 +39,28 @@ impl Backend for Engine {
             request = request.header("content-type", ct);
         }
         let request = request.body(Body::from(body)).map_err(|e| IpcError::other(e.to_string()))?;
+        answered(dispatcher.dispatch(request).await).await
+    }
+
+    async fn upload(&self, path: &str, content_type: &str, length: u64, body: ByteStream) -> Result<ApiReply, IpcError> {
+        let dispatcher = self.dispatcher().await.ok_or_else(IpcError::not_ready)?;
+        let request = Request::builder()
+            .method("POST")
+            .uri(format!("/api/v1{path}"))
+            .header("content-type", content_type)
+            .header("content-length", length)
+            .body(Body::from_stream(body))
+            .map_err(|e| IpcError::other(e.to_string()))?;
+        answered(dispatcher.dispatch(request).await).await
+    }
+
+    async fn download(&self, uri: &str) -> Result<StreamReply, IpcError> {
+        let dispatcher = self.dispatcher().await.ok_or_else(IpcError::not_ready)?;
+        let request = Request::builder().uri(uri).body(Body::empty()).map_err(|e| IpcError::other(e.to_string()))?;
         let response = dispatcher.dispatch(request).await;
         let status = response.status().as_u16();
-        let content_type = response.headers().get("content-type").and_then(|v| v.to_str().ok()).map(str::to_owned);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-            .await
-            .map_err(|e| IpcError::other(e.to_string()))?;
-        ipc::api_reply(status, content_type.as_deref(), &bytes)
+        let body = response.into_body().into_data_stream().map(|chunk| chunk.map_err(std::io::Error::other));
+        Ok(StreamReply { status, body: Box::pin(body) })
     }
 
     async fn get(&self, uri: &str, range: Option<&str>, extra: &[(&str, &str)], keep: &[&str])

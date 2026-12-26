@@ -31,6 +31,8 @@ message GetCapabilitiesResponseData {
   // The server's version.
   string version = 4;
   ApiVersion api_version = 5;
+  // The largest file `POST /files/upload` accepts, in bytes; null for no limit.
+  optional uint64 max_upload_bytes = 6;
   reserved 1;
   reserved "apps";
 }

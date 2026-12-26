@@ -20,7 +20,7 @@ use crate::channels::side_chat::{
     self, AbortOnDrop, ExchangeId, Lifetime, ReplyKind, SideChatError, SideChats,
 };
 use crate::channels::woken;
-use crate::channels::{FatalChannelError, VizierChannel};
+use crate::channels::{FatalChannelError, VizierChannel, over_limit_note, with_notes};
 use crate::dependencies::VizierDependencies;
 use crate::error::VizierError;
 use crate::platform_links::{
@@ -870,14 +870,21 @@ impl TelegramChannelReader {
         // must not hold the poll loop, and with it every message after it, back.
         let this = self.clone();
         tokio::spawn(async move {
-            let attachments = match this.attachments_of(&msg).await {
-                Ok(attachments) => attachments,
+            let (attachments, notes) = match this.attachments_of(&msg).await {
+                Ok(found) => found,
                 Err(err) => {
                     tracing::error!("could not fetch the telegram attachments: {err}");
                     return;
                 }
             };
 
+            let request_content = match request_content {
+                VizierRequestContent::Chat(text) => VizierRequestContent::Chat(with_notes(text, &notes)),
+                VizierRequestContent::SilentRead(text) => {
+                    VizierRequestContent::SilentRead(with_notes(text, &notes))
+                }
+                other => other,
+            };
             let mut request = VizierRequest {
                 timestamp: crate::time::now(),
                 content: request_content,
@@ -909,14 +916,19 @@ impl TelegramChannelReader {
 
     /// The files a message carries, fetched from Telegram and uploaded for the agent to
     /// read. A photo is taken at its largest size; a document keeps the name it was sent
-    /// with. A file Telegram will not hand over is left out, not a failure of the message.
-    async fn attachments_of(&self, msg: &Message) -> Result<Vec<VizierAttachment>> {
+    /// with. A file Telegram will not hand over is left out, not a failure of the message. One
+    /// over the upload limit is not fetched; the notes returned beside the files say so.
+    async fn attachments_of(&self, msg: &Message) -> Result<(Vec<VizierAttachment>, Vec<String>)> {
         let mut attachments = vec![];
+        let mut notes = vec![];
+        let limit = self.deps.config.uploads.max_bytes();
 
         if let Some(photo) = msg.photo()
             && let Some(photo) = photo.iter().max_by_key(|p| p.width * p.height) {
                 let file_id = photo.file.id.clone();
-                if let Ok(file) = self.bot.get_file(file_id.clone()).await {
+                if let Some(note) = over_limit_note("photo.jpg", photo.file.size.into(), limit) {
+                    notes.push(note);
+                } else if let Ok(file) = self.bot.get_file(file_id.clone()).await {
                     let url = format!(
                         "https://api.telegram.org/file/bot{}/{}",
                         self.token, file.path
@@ -924,8 +936,8 @@ impl TelegramChannelReader {
                     let bytes = reqwest::get(&url).await?.bytes().await?.to_vec();
                     let file_record = self
                         .deps
-                        .transport
-                        .send_file_upload(format!("photo_{}.jpg", file_id), bytes)
+                        .file_manager
+                        .upload(&format!("photo_{}.jpg", file_id), bytes)
                         .await
                         .map_err(|e| VizierError(e.to_string()))?;
                     attachments.push(VizierAttachment {
@@ -937,20 +949,20 @@ impl TelegramChannelReader {
 
         if let Some(doc) = msg.document() {
             let file_id = doc.file.id.clone();
-            if let Ok(file) = self.bot.get_file(file_id.clone()).await {
+            let filename =
+                doc.file_name.clone().unwrap_or_else(|| format!("document_{}", file_id));
+            if let Some(note) = over_limit_note(&filename, doc.file.size.into(), limit) {
+                notes.push(note);
+            } else if let Ok(file) = self.bot.get_file(file_id.clone()).await {
                 let url = format!(
                     "https://api.telegram.org/file/bot{}/{}",
                     self.token, file.path
                 );
-                let filename = doc
-                    .file_name
-                    .clone()
-                    .unwrap_or_else(|| format!("document_{}", file_id));
                 let bytes = reqwest::get(&url).await?.bytes().await?.to_vec();
                 let file_record = self
                     .deps
-                    .transport
-                    .send_file_upload(filename.clone(), bytes)
+                    .file_manager
+                    .upload(&filename, bytes)
                     .await
                     .map_err(|e| VizierError(e.to_string()))?;
                 attachments.push(VizierAttachment {
@@ -960,7 +972,7 @@ impl TelegramChannelReader {
             }
         }
 
-        Ok(attachments)
+        Ok((attachments, notes))
     }
 
     /// Who the event is from, linked or not; `None` where Telegram names no person.

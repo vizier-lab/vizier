@@ -1,4 +1,6 @@
+import type { UploadTileState } from '@vizier/design'
 import { create } from 'zustand'
+import type { VizierAttachment } from '../api/frames'
 import { sameReference, type Reference } from '../lib/references'
 import { read, write } from '../lib/remember'
 
@@ -6,8 +8,17 @@ import { read, write } from '../lib/remember'
 export type DraftFile = {
     id: number
     file: File
-    state: 'ready' | 'uploading' | 'failed'
+    state: UploadTileState
+    /** How many of its bytes have gone. */
+    sent: number
+    /** Why it failed. */
     reason?: string
+    /** Too large for this server when it was added: it is never sent. */
+    refused?: boolean
+    /** Where it is stored, once it is. */
+    attachment?: VizierAttachment
+    /** The picture itself, for its tile: an object URL, let go with the file. */
+    picture?: string
 }
 
 type DraftStore = {
@@ -16,12 +27,15 @@ type DraftStore = {
     references: Record<string, Reference[]>
     /** Conversations whose files or recording are on their way. */
     uploading: Record<string, boolean>
+    /** Conversations whose message was not sent because a file didn't arrive. */
+    held: Record<string, boolean>
     setText: (key: string, next: string | ((current: string) => string)) => void
     setFiles: (key: string, next: (current: DraftFile[]) => DraftFile[]) => void
     setReferences: (key: string, next: Reference[]) => void
     /** Adds what the message is about; the same thing twice is once. */
     refer: (key: string, reference: Reference) => void
     setUploading: (key: string, on: boolean) => void
+    setHeld: (key: string, on: boolean) => void
     /** The conversation is gone, or its box was only ever this page's. */
     forget: (key: string) => void
 }
@@ -76,6 +90,7 @@ export const useDrafts = create<DraftStore>()((set, get) => ({
     files: {},
     references: {},
     uploading: {},
+    held: {},
     setText: (key, next) => {
         const value = typeof next === 'function' ? next(draftText(get().text, key)) : next
         if (kept(key)) write(key, value || undefined)
@@ -92,12 +107,20 @@ export const useDrafts = create<DraftStore>()((set, get) => ({
         if (!held.some((r) => sameReference(r, reference))) get().setReferences(key, [...held, reference])
     },
     setUploading: (key, on) => set((s) => ({ uploading: { ...s.uploading, [key]: on } })),
+    setHeld: (key, on) => set((s) => ({ held: { ...s.held, [key]: on } })),
     forget: (key) => {
         if (kept(key)) {
             write(key, undefined)
             write(referencesKey(key), undefined)
             readBack.delete(key)
         }
-        set((s) => ({ text: without(s.text, key), files: without(s.files, key), references: without(s.references, key), uploading: without(s.uploading, key) }))
+        for (const f of draftFiles(get().files, key)) if (f.picture) URL.revokeObjectURL(f.picture)
+        set((s) => ({
+            text: without(s.text, key),
+            files: without(s.files, key),
+            references: without(s.references, key),
+            uploading: without(s.uploading, key),
+            held: without(s.held, key),
+        }))
     },
 }))

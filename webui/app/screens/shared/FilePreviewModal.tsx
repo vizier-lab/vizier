@@ -2,6 +2,7 @@ import { Button, FilePreview, FilePreviewNote, FilterTabs, Modal, Table, TableRo
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { transport } from '../../api/transport'
 import { downloadFile } from '../../lib/download'
+import { loadPicture } from '../../lib/pictures'
 import { Markdown } from './Markdown'
 import { usePromoteAction } from './filePromotion'
 import { useReplyAbout } from './references'
@@ -100,13 +101,16 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
         let alive = true
         if (file.gone) return setFailed(true)
         if (type === 'image' || type === 'pdf') {
-            transport.fetchFile(url(file))
-                .then((r) => {
-                    if (!r.ok) throw new Error(String(r.status))
-                    return r.blob()
-                })
-                .then((b) => {
-                    if (!alive) return
+            const read =
+                type === 'image'
+                    ? // Downloading it or opening it in a tab still gives the original.
+                      loadPicture({ name: file.name, size: file.size, path: url(file) }, 'screen')
+                    : transport.fetchFile(url(file)).then((r) => {
+                          if (!r.ok) throw new Error(String(r.status))
+                          return r.blob()
+                      })
+            read.then((b) => {
+                    if (!alive || !b) return
                     // The stored type can be generic; a PDF only opens in the viewer as itself.
                     revoke = URL.createObjectURL(type === 'pdf' ? new Blob([b], { type: 'application/pdf' }) : b)
                     setBlobUrl(revoke)

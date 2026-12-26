@@ -16,16 +16,11 @@ impl Files for FilesRpcs {
         request: Request<proto::DownloadFileRequest>,
     ) -> Result<Response<BoxStream<proto::BlobChunk>>, Status> {
         let (_, req) = self.0.maybe_caller(request, "download_file").await?;
-        let download = service::download(&self.0.svc, &req.file_id)
+        let ask = service::Ask { size: req.size, ..Default::default() };
+        let download = service::download(&self.0.svc, &req.file_id, &ask)
             .await
-            .map_err(|_| Status::not_found("File not found"))?;
-        let stream = blob::blob(
-            &download.blob,
-            req.range.as_deref(),
-            &download.mime_type,
-            None,
-        )
-        .await?;
+            .map_err(|e| crate::status::status(&e))?;
+        let stream = blob::download(&download, req.range.as_deref(), None).await?;
         Ok(Response::new(stream))
     }
 

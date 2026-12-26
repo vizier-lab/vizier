@@ -173,7 +173,7 @@ To approve, change `tags: ["needs-review"]` to `["approved"]` in the story file 
 | ✅ | D54 | `Components/Chat/Fold` | approved |
 | ✅ | D55 | `Components/Chat/Reaction` | approved |
 | ✅ | D56 | `Components/Chat/SkillChip` | approved |
-| ✅ | D57 | `Components/Chat/Attachment` | approved |
+| ✅ | D76 | `Components/Chat/UploadTile` | approved |
 | ✅ | D58 | `Components/Chat/CallChip` | approved |
 | ✅ | D60 | `Components/Chat/JobsPill` | approved |
 | ⬜ | D61 | `Weekly report` | needs-review |

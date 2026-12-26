@@ -23,8 +23,8 @@ const KIND_NAMES: Record<ArtifactKind, string> = { image: 'Picture', pdf: 'PDF',
 /** What one file is: "Picture", "Table (CSV)". */
 export const kindName = (kind: ArtifactKind): string => KIND_NAMES[kind] ?? 'Other'
 
-/** Where the file's bytes are under the API. */
-export const artifactPath = (a: Pick<ArtifactItem, 'agent_id' | 'id'>): string => `/agents/${a.agent_id}/artifacts/${encodeURIComponent(a.id)}/content`
+/** Where the file's bytes are under the API. Its version is part of the address, so a copy can be kept until the file is replaced. */
+export const artifactPath = (a: Pick<ArtifactItem, 'agent_id' | 'id' | 'version'>): string => `/agents/${a.agent_id}/artifacts/${encodeURIComponent(a.id)}/content?v=${a.version}`
 
 /** The files in runs by when they changed, keeping their order: "Today", "This week", "Earlier in December", "November". */
 export function byDate<T extends { updated_at: string }>(items: T[], now: Date = new Date()): { title: string; items: T[] }[] {

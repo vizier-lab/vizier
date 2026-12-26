@@ -63,10 +63,12 @@ describe('attachments in the desktop app and the browser', () => {
         expect(attachmentUrl(remote)).toBe('https://cdn.example/cat.png')
     })
 
-    it('draws the picture at the address the window can load', () => {
+    it('draws a remote picture from its own address, and waits for the small copy of ours', () => {
         mode.desktop = true
+        expect(renderToString(<ReplyMedia attachments={[remote]} />)).toContain('src="https://cdn.example/cat.png"')
         const html = renderToString(<ReplyMedia attachments={[picture]} />)
-        expect(html).toContain('src="vizier-asset://localhost/api/v1/files/abc"')
+        expect(html).toContain('Loading image.png')
+        expect(html).not.toContain('/files/abc"')
     })
 })
 

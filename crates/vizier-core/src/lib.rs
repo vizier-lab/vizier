@@ -126,6 +126,7 @@ pub mod platform_links;
 pub(crate) mod provider_keys;
 pub(crate) mod provider_migration;
 #[doc(hidden)]
+pub mod previews;
 pub mod questions;
 pub(crate) mod scheduler;
 pub(crate) mod secrets;

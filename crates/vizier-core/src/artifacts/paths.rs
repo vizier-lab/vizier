@@ -9,6 +9,7 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow};
 use bytes::Bytes;
 
+use crate::previews;
 use crate::storage::blob::{BlobKey, BlobRef, BlobStore};
 
 #[derive(Clone)]
@@ -81,7 +82,7 @@ impl ArtifactPaths {
         }))
     }
 
-    /// Remove one version. Missing is fine.
+    /// Remove one version and its previews. Missing is fine.
     pub async fn delete_version(
         &self,
         agent_id: &str,
@@ -90,7 +91,8 @@ impl ArtifactPaths {
     ) -> Result<()> {
         self.blobs
             .delete(&Self::content_key(agent_id, artifact_id, file)?)
-            .await
+            .await?;
+        previews::delete_artifact_previews(self.blobs.as_ref(), agent_id, Some((artifact_id, Some(file)))).await
     }
 
     /// The version file names present for an artifact.
@@ -111,7 +113,8 @@ impl ArtifactPaths {
         self.blobs
             .delete_prefix(&key)
             .await
-            .map_err(|e| anyhow!("failed to remove artifact content {key}: {e}"))
+            .map_err(|e| anyhow!("failed to remove artifact content {key}: {e}"))?;
+        previews::delete_artifact_previews(self.blobs.as_ref(), agent_id, Some((artifact_id, None))).await
     }
 
     pub async fn delete_agent(&self, agent_id: &str) -> Result<()> {
@@ -119,7 +122,8 @@ impl ArtifactPaths {
         self.blobs
             .delete_prefix(&key)
             .await
-            .map_err(|e| anyhow!("failed to remove agent artifacts {key}: {e}"))
+            .map_err(|e| anyhow!("failed to remove agent artifacts {key}: {e}"))?;
+        previews::delete_artifact_previews(self.blobs.as_ref(), agent_id, None).await
     }
 
     pub async fn exists(&self, agent_id: &str, artifact_id: &str, file: &str) -> bool {
@@ -212,10 +216,27 @@ mod tests {
         assert!(!p.exists("a", "id1", "content.v1").await);
         assert!(p.exists("a", "id2", "content.v1").await);
         assert!(p.exists("b", "id3", "content.v1").await);
+        // Previews go with what they are of.
+        for key in ["a/id2/content.v1/card", "a/id2/content.v2/card", "a/id4/content.v1/card", "b/id3/content.v1/card"] {
+            let key = BlobKey::new(&format!("previews/artifacts/{key}")).unwrap();
+            p.blobs.put(&key, Bytes::from_static(b"small")).await.unwrap();
+        }
+        let previews = async || {
+            let all = p.blobs.list(&BlobKey::new("previews/artifacts").unwrap()).await.unwrap();
+            let mut names: Vec<_> = all.iter().map(|m| m.key.as_str().replace("previews/artifacts/", "")).collect();
+            names.sort();
+            names
+        };
+        p.delete_version("a", "id2", "content.v1").await.unwrap();
+        assert_eq!(previews().await, ["a/id2/content.v2/card", "a/id4/content.v1/card", "b/id3/content.v1/card"]);
+        p.write_version("a", "id2", 3, b"y").await.unwrap();
+        p.delete_artifact("a", "id4").await.unwrap();
+        assert_eq!(previews().await, ["a/id2/content.v2/card", "b/id3/content.v1/card"]);
         // Deleting again is fine.
         p.delete_artifact("a", "id1").await.unwrap();
         p.delete_agent("a").await.unwrap();
-        assert!(!p.exists("a", "id2", "content.v1").await);
+        assert!(!p.exists("a", "id2", "content.v3").await);
         assert!(p.exists("b", "id3", "content.v1").await);
+        assert_eq!(previews().await, ["b/id3/content.v1/card"]);
     }
 }

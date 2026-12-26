@@ -30,6 +30,8 @@ pub struct Capabilities {
     pub version: String,
     /// `full` (every optional flag), `default` (the shipped default build) or `custom`.
     pub flavour: vizier_core::build::Flavour,
+    /// The largest file `POST /files/upload` accepts, in bytes; null for no limit.
+    pub max_upload_bytes: Option<u64>,
 }
 
 #[utoipa::path(
@@ -50,6 +52,7 @@ pub async fn capabilities(State(state): State<HTTPState>) -> (StatusCode, axum::
             features: build.features,
             version: build.version,
             flavour: build.flavour,
+            max_upload_bytes: vizier_core::service::files::max_bytes(&super::auth::services(&state)),
         },
     )
 }

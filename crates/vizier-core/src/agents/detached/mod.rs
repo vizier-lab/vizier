@@ -114,6 +114,7 @@ struct Live {
 struct Inner {
     storage: Arc<VizierStorage>,
     transport: VizierTransport,
+    files: crate::file_manager::FileManager,
     notifications: Notifications,
     /// The tasks running in this process, by script id.
     live: Mutex<HashMap<DetachedScriptId, Live>>,
@@ -136,12 +137,14 @@ impl DetachedScripts {
     pub fn new(
         storage: Arc<VizierStorage>,
         transport: VizierTransport,
+        files: crate::file_manager::FileManager,
         notifications: Notifications,
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
                 storage,
                 transport,
+                files,
                 notifications,
                 live: Mutex::new(HashMap::new()),
             }),
@@ -512,11 +515,7 @@ impl Inner {
         let mut names = vec![];
         for attachment in attachments {
             let saved = async {
-                let content = self.transport.send_file_resolve(attachment.clone()).await?;
-                let record = self
-                    .transport
-                    .send_file_upload(attachment.filename.clone(), content)
-                    .await?;
+                let record = self.files.adopt(attachment).await?;
                 let saved = self
                     .storage
                     .add_session_file(

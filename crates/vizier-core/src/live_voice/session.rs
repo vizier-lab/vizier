@@ -123,7 +123,7 @@ pub struct LiveVoiceSession {
     /// recording can be stored with it once it finishes (spec 055: audio is kept).
     reply_pcm: Mutex<Vec<u8>>,
     /// Where a finished reply's recording is recorded; `None` keeps replies as text (tests).
-    storage: Mutex<Option<Arc<crate::storage::VizierStorage>>>,
+    storage: Mutex<Option<(Arc<crate::storage::VizierStorage>, crate::file_manager::FileManager)>>,
     transport: VizierTransport,
 }
 
@@ -167,8 +167,12 @@ impl LiveVoiceSession {
     }
 
     /// Where finished replies' recordings are recorded. Without it a reply stays text.
-    pub fn set_storage(&self, storage: Arc<crate::storage::VizierStorage>) {
-        *self.storage.lock() = Some(storage);
+    pub fn set_storage(
+        &self,
+        storage: Arc<crate::storage::VizierStorage>,
+        files: crate::file_manager::FileManager,
+    ) {
+        *self.storage.lock() = Some((storage, files));
     }
 
     /// Attach the engines at start.
@@ -688,7 +692,7 @@ impl LiveVoiceSession {
     /// text and is logged.
     async fn keep_reply_audio(&self, history_uid: &str) {
         use crate::storage::reaction::ReactionStorage;
-        let Some(storage) = self.storage.lock().clone() else {
+        let Some((storage, files)) = self.storage.lock().clone() else {
             return;
         };
         let pcm = std::mem::take(&mut *self.reply_pcm.lock());
@@ -698,7 +702,7 @@ impl LiveVoiceSession {
         let mut wav = crate::live_voice::utterance::wav_header(pcm.len() / 2).to_vec();
         wav.extend_from_slice(&pcm);
         let filename = format!("live_reply_{}.wav", uuid::Uuid::new_v4());
-        let audio = match self.transport.send_file_upload(filename.clone(), wav).await {
+        let audio = match files.upload(&filename, wav).await {
             Ok(record) => VizierAttachment {
                 filename,
                 content: VizierAttachmentContent::Local(record.url),

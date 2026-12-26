@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upload progress in the message box (spec 097)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600&display=swap">
+<style>
+/* Values copied from design/src/tokens. Scoped, so the host page keeps its own theme. */
+.vz{--panel:#fff;--surface:#f4f4f5;--raised:#e9e9ec;--pressed:#dcdce0;--deck:#e9e9ec;--border:#e4e4e7;--strong:#d4d4d8;--hover:#a1a1aa;
+--faint:#6e6e78;--muted:#5b5b66;--soft:#3f3f46;--text:#111114;--ink:#111114;--ink-hover:#2e2e33;--live:#059669;--failed:#c8371d;--failed-text:#b4321c;--failed-bg:#fdf1ee;--failed-line:#f5c9c0;--focus:#3f3f46;
+--lift:0 1px 3px rgb(0 0 0/.08),0 8px 24px -6px rgb(0 0 0/.16);
+--std:cubic-bezier(.2,0,0,1);--arrive:cubic-bezier(.16,1,.3,1);
+color-scheme:light;background:var(--panel);color:var(--text);font:400 13px/20px "Schibsted Grotesk",ui-sans-serif,system-ui,sans-serif;border-radius:16px;border:1px solid var(--border)}
+.vz.dark{--panel:#0b0b0c;--surface:#151518;--raised:#1c1c20;--pressed:#26262b;--deck:#1c1c20;--border:#242428;--strong:#303036;--hover:#45454d;
+--faint:#8b8b96;--muted:#a0a0aa;--soft:#d6d6dc;--text:#ededef;--ink:#f2f2f5;--ink-hover:#d6d6dc;--live:#10b981;--failed:#e5654b;--failed-text:#f0a394;--failed-bg:#2a1714;--failed-line:#4a2a26;--focus:#d6d6dc;
+--lift:0 10px 28px -4px rgb(0 0 0/.7);color-scheme:dark}
+.vz ::selection{background:#047857;color:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background,#fff);color:var(--foreground,#171717);font:400 13px/20px "Schibsted Grotesk",ui-sans-serif,system-ui,sans-serif}
+h2{margin:32px 0 2px;font-size:15px;font-weight:600;text-wrap:balance}
+.note{margin:0 0 12px;max-width:70ch;color:var(--muted-foreground,#5b5b66)}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--focus,#3f3f46);outline-offset:2px}
+svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+svg.scene{stroke:none}
+
+/* Mockup controls: the host's colours, not the product's. */
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.seg{display:flex;flex-wrap:wrap;gap:2px;padding:2px;border-radius:8px;background:var(--muted,#f1f1f3)}
+.seg button{height:28px;padding:0 10px;border-radius:6px;color:var(--muted-foreground,#5b5b66)}
+.seg button[aria-pressed=true]{background:var(--background,#fff);color:var(--foreground,#171717);font-weight:500}
+
+/* Chat around the box */
+.chat{padding:20px 16px 16px}
+.thread{display:flex;flex-direction:column;justify-content:flex-end;gap:20px;height:232px;overflow:hidden;max-width:768px;margin:0 auto 20px}
+.reply{font-size:15px;line-height:24px;max-width:65ch}
+.said{align-self:flex-end;max-width:min(480px,100%);padding:10px 14px;border-radius:10px;background:var(--surface);font-size:15px;line-height:24px;animation:focus-in .28s var(--std)}
+.said.old{animation:none}
+.cards{display:flex;gap:8px;margin-bottom:8px;overflow:hidden}
+.card{width:132px;flex:none;border:1px solid var(--strong);border-radius:10px;background:var(--panel);overflow:hidden}
+.card .pic{height:74px;display:grid;place-items:center;color:var(--faint);border-bottom:1px solid var(--border)}
+.card .pic svg.scene{width:100%;height:100%}
+.card div:last-child{padding:6px 8px;font-size:12.5px;line-height:17px}
+.card small{display:block;font:10.5px/14px "JetBrains Mono",ui-monospace,monospace;color:var(--faint)}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes focus-in{from{opacity:0;filter:blur(6px)}}
+
+/* The message box */
+.box{container-type:inline-size;max-width:788px;margin:0 auto;border-radius:12px;border:1px solid transparent;background:color-mix(in srgb,var(--panel) 95%,white);box-shadow:var(--lift)}
+.box:has(textarea:focus){border-color:var(--live)}
+.files{display:flex;gap:6px;padding:10px 10px 0;overflow-x:auto;scrollbar-width:none}
+.files.more{mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+textarea{display:block;width:100%;height:42px;padding:14px 14px 4px;border:0;outline:0;resize:none;background:none;color:var(--text);caret-color:var(--live);font:400 14px/22px "Schibsted Grotesk",ui-sans-serif,system-ui,sans-serif}
+textarea::placeholder{color:var(--faint);opacity:1}
+.tools{display:flex;align-items:center;gap:8px;padding:6px}
+.tool{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;color:var(--muted);flex:none}
+.tool:hover{background:var(--raised);color:var(--text)}
+.status{flex:1;min-width:0;display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted)}
+.status .n{font:400 11.5px/16px "JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+@container (max-width:480px){.sending .model,.sending .long,.held .model{display:none}}
+.status.bad{color:var(--failed-text)}
+.status button{height:28px;padding:0 8px;border-radius:6px;font-weight:500;color:var(--soft);flex:none}
+.status button:hover{background:var(--raised);color:var(--text)}
+.model{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.send{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;background:var(--ink);color:var(--panel);flex:none;margin-left:2px;transition:transform .12s var(--std),background .12s var(--std)}
+.send:hover:enabled{background:var(--ink-hover)}.send:active:enabled{transform:scale(.97)}
+.send:disabled{cursor:default}.send.idle:disabled{opacity:.4}.send.busy{cursor:wait}
+
+/* The file tile: one fixed width, so a changing number never moves its neighbours. */
+.tile{position:relative;display:flex;align-items:center;gap:8px;width:196px;height:44px;flex:none;padding:0 4px 0 6px;border-radius:8px;background:var(--surface);overflow:hidden;transition:background .18s var(--std)}
+.vz:not(.dark) .tile{background:#f4f4f5}.vz.dark .tile{background:var(--raised)}
+.thumb{width:32px;height:32px;border-radius:6px;overflow:hidden;display:grid;place-items:center;background:var(--deck);color:var(--muted);flex:none}
+.vz.dark .thumb{background:var(--pressed)}
+.thumb svg.scene{width:100%;height:100%}
+.what{flex:1;min-width:0}
+.what b{display:block;font-weight:500;font-size:12.5px;line-height:16px}
+.fact{display:flex;align-items:center;gap:4px;font:400 10.5px/15px "JetBrains Mono",ui-monospace,monospace;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.words{font:400 12px/15px "Schibsted Grotesk",ui-sans-serif,system-ui,sans-serif}
+.x{width:24px;height:24px;display:grid;place-items:center;border-radius:6px;color:var(--faint);flex:none}
+.x:hover{background:var(--pressed);color:var(--text)}
+.bar{position:absolute;inset:auto 0 0;height:3px;background:var(--strong)}
+.bar i{display:block;height:100%;background:var(--live);transform-origin:left;transition:transform .2s linear}
+.saving .bar{overflow:hidden}
+.saving .bar i{width:33%;animation:slide 1.4s ease-in-out infinite}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+.vz .tile.failed{background:var(--failed-bg);box-shadow:inset 0 0 0 1px var(--failed-line)}
+.failed .fact{color:var(--failed-text)}.failed .thumb{color:var(--failed)}
+.dots{display:flex;gap:2px}.dots i{width:4px;height:4px;border-radius:9px;background:currentColor;animation:wave 1.2s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes wave{0%,100%{opacity:.35}40%{opacity:1}}
+
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.states{padding:16px 20px;margin:0;display:grid;gap:10px}
+.states div.r{display:grid;grid-template-columns:196px 1fr;gap:16px;align-items:center}
+.states p{margin:0;color:var(--muted);font-size:12.5px;line-height:17px}
+.phone{width:min(375px,100%);padding:16px 12px 12px}
+.phone .tool,.phone .send{width:44px;height:44px}.phone .x{width:44px;height:44px;margin-right:-4px}
+.phone .tile{width:210px}.phone textarea{font-size:16px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.saving .bar i{width:100%}}
+</style>
+</head>
+<body>
+<div class="controls">
+  <div class="seg" id="scene" role="group" aria-label="What happens"></div>
+  <div class="seg" id="theme" role="group" aria-label="Theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+</div>
+<div class="vz" id="live"><div class="chat"><div class="thread" id="thread"></div><div id="box"></div></div></div>
+
+<h2>Every state of a file</h2>
+<p class="note">Each tile keeps one width and height, so nothing shifts while numbers change.</p>
+<div class="pair"><div class="vz states" data-states></div><div class="vz dark states" data-states></div></div>
+
+<h2>On a phone</h2>
+<p class="note">The same row, swiped sideways, with 44px targets. The model's name makes way while files are sending.</p>
+<div class="vz phone" id="phone"></div>
+
+<script>
+const svg=(d,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" stroke-width="${1.7*24/s}" aria-hidden="true">${d}</svg>`
+const I={x:'<path d="M18 6 6 18M6 6l12 12"/>',plus:'<path d="M5 12h14M12 5v14"/>',send:'<path d="m5 12 7-7 7 7M12 19V5"/>',check:'<path d="M20 6 9 17l-5-5"/>',
+alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01"/>',
+video:'<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>'}
+// Stand-in photographs.
+const P=[['#b9cfd8','#e9d8b8','#5f7a66','#34473d'],['#e8b98d','#f3dcc0','#8b5a4a','#4b3336'],['#9fb6cc','#dfe7ea','#77828b','#3c454d'],['#c7d3b0','#eef0d8','#7b8f55','#445235']]
+const scene=n=>{const c=P[n%4],o=(n*7)%16;return `<svg class="scene" viewBox="0 0 64 48" preserveAspectRatio="xMidYMid slice" stroke="none" aria-hidden="true"><path fill="${c[0]}" d="M0 0h64v48H0z"/><path fill="${c[1]}" d="M0 18h64v14H0z"/><circle cx="${14+o*2}" cy="14" r="4" fill="#fff8e6"/><path fill="${c[2]}" d="M0 32 ${12+o} 17l12 12 9-7 31 16v10H0z"/><path fill="${c[3]}" d="M0 40q20-9 38-3t26-2v13H0z"/></svg>`}
+const mb=n=>n>=100?Math.round(n)+' MB':n.toFixed(1)+' MB', num=n=>n>=100?Math.round(n):n.toFixed(1)
+const art=(f,s=16)=>f.pic!=null?scene(f.pic):svg(I[f.icon||'file'],s)
+const dots='<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>'
+
+function tile(f,i){
+  const s=f.state, sent=f.size*f.p
+  const fact={ready:mb(f.size),sending:`${num(sent)} of ${mb(f.size)}`,saving:'<span class="words">Saving…</span>',
+    sent:`${svg(I.check,12)}<span class="words">Uploaded</span>`,failed:`<span class="words">${f.why}</span>`}[s]
+  const act=s==='sending'||s==='saving'?'Cancel':'Remove'
+  const bar=s==='sending'?`<span class="bar" role="progressbar" aria-label="${f.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(f.p*100)}"><i style="transform:scaleX(${f.p})"></i></span>`
+    :s==='saving'?`<span class="bar" role="progressbar" aria-label="Saving ${f.name}"><i></i></span>`:''
+  return `<div class="tile ${s}" data-i="${i}"><span class="thumb">${s==='failed'&&f.pic==null?svg(I.alert):art(f)}</span><span class="what"><b class="cut" title="${f.name}">${f.name}</b><span class="fact">${fact}</span></span><button class="x" data-x="${i}" aria-label="${act} ${f.name}" title="${act}">${svg(I.x,13)}</button>${bar}</div>`
+}
+const total_=(left,done,total)=>`<span class="long">Sending ${left} ${left===1?'file':'files'} · </span><span class="n">${num(done)} of ${mb(total)}</span>`
+function box(st){
+  const {files,mode,text}=st, busy=mode==='sending'
+  const total=files.filter(f=>f.state!=='failed').reduce((a,f)=>a+f.size,0), done=files.filter(f=>f.state!=='failed').reduce((a,f)=>a+f.size*f.p,0)
+  const left=files.filter(f=>f.state!=='sent'&&f.state!=='failed').length
+  const say=busy?`<span class="cut">${total_(left,done,total)}</span><button data-cancel>Cancel</button>`
+    :mode==='held'?`<span>Message not sent. Press Send to try again, or remove the file.</span>`:''
+  const can=!busy&&(text||files.some(f=>f.state!=='failed'))
+  return `<div class="box ${mode}">${files.length?`<div class="files" role="group" aria-label="${files.length} files">${files.map(tile).join('')}</div>`:''}
+  <textarea rows="1" aria-label="Message Archivist" placeholder="Message Archivist">${text}</textarea>
+  <div class="tools"><button class="tool" aria-label="Add to the message">${svg(I.plus,17)}</button><span class="status ${mode==='held'?'bad':''}">${say}</span><span class="model">Sonnet · High</span>
+  <button class="send ${busy?'busy':'idle'}" data-send ${can?'':'disabled'} aria-label="${busy?'Uploading':'Send'}">${busy?dots:svg(I.send)}</button></div></div>`
+}
+const F=(name,size,o={})=>({name,size,p:0,state:'ready',speed:.03,...o})
+const SCENES={
+ ok:['All arrive',()=>[F('site-north.jpg',4.8,{pic:0,speed:.05}),F('site-gate.jpg',5.1,{pic:1,speed:.035}),F('walkthrough.mp4',212,{icon:'video',speed:.014})]],
+ drop:['Connection drops',()=>[F('site-north.jpg',4.8,{pic:0,speed:.05}),F('walkthrough.mp4',212,{icon:'video',speed:.014,drop:.42})]],
+ big:['Over the limit',()=>[F('site-north.jpg',4.8,{pic:0,speed:.05}),F('raw-footage.mov',212,{icon:'video',state:'failed',why:'Over the 25 MB limit',never:true})]],
+ many:['Twelve photos',()=>Array.from({length:12},(_,i)=>F(`site-${String(i+1).padStart(2,'0')}.jpg`,3.2+(i*1.7)%4,{pic:i,speed:.02+(i*3%5)*.007}))]}
+const $=s=>document.querySelector(s)
+let st,timer,cur='ok'
+function reset(k){clearInterval(timer);cur=k;st={files:SCENES[k][1](),mode:'idle',text:'Here is everything from the site visit.',out:null};draw(true)}
+function thread(){
+  $('#thread').innerHTML='<div class="said old">Just got back from the site.</div><div class="reply">Send me what you have from the visit and I’ll sort it by area.</div>'+(st.out?`<div class="said">${st.out.files.length?`<div class="cards">${st.out.files.slice(0,3).map(f=>`<div class="card"><div class="pic">${art(f,20)}</div><div><span class="cut" style="display:block">${f.name}</span><small>${mb(f.size)}</small></div></div>`).join('')}</div>`:''}${st.out.text}</div>`:'')
+}
+function draw(all){
+  if(all)thread()
+  const row=$('#box .files'),at=row?row.scrollLeft:0,typed=document.activeElement&&document.activeElement.matches('#box textarea')
+  $('#box').innerHTML=box(st)
+  const now=$('#box .files'); if(now){now.scrollLeft=at;const edge=()=>now.classList.toggle('more',now.scrollLeft+now.clientWidth<now.scrollWidth-2);edge();now.onscroll=edge}
+  if(typed)$('#box textarea').focus()
+}
+// While bytes go out only what changed is touched, so focus and hover hold.
+function step(){
+  let shape=false
+  st.files.forEach((f,i)=>{
+    if(f.state==='sending'){f.p=Math.min(1,f.p+f.speed)
+      if(f.drop&&f.p>=f.drop){f.state='failed';f.why='Connection dropped';f.p=0;f.drop=0;shape=true}
+      else if(f.p===1){f.state='saving';f.wait=8;shape=true}
+      else{const t=$(`#box [data-i="${i}"]`);t.querySelector('.fact').textContent=`${num(f.size*f.p)} of ${mb(f.size)}`;t.querySelector('.bar i').style.transform=`scaleX(${f.p})`;t.querySelector('.bar').setAttribute('aria-valuenow',Math.round(f.p*100))}
+    }else if(f.state==='saving'&&--f.wait<0){f.state='sent';shape=true}
+  })
+  if(!st.files.some(f=>f.state==='sending'||f.state==='saving'))return finish()
+  if(shape)draw()
+  else{const a=st.files.filter(f=>f.state!=='failed');$('#box .status .cut').innerHTML=total_(a.filter(f=>f.state!=='sent').length,a.reduce((n,f)=>n+f.size*f.p,0),a.reduce((n,f)=>n+f.size,0))}
+}
+function finish(){
+  clearInterval(timer)
+  if(st.files.some(f=>f.state==='failed'&&!f.never)){st.mode='held';draw();const row=$('#box .files');row.scrollLeft=row.querySelector('.failed').offsetLeft-10;return}
+  st.out={files:st.files.filter(f=>!f.never),text:st.text};st.files=[];st.text='';st.mode='idle';draw(true)
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return
+  if(b.closest('#scene'))return reset(b.dataset.v),marks()
+  if(b.closest('#theme')){$('#live').classList.toggle('dark',b.dataset.v==='dark');$('#phone').classList.toggle('dark',b.dataset.v==='dark');return marks()}
+  if(!b.closest('#box'))return
+  if(b.dataset.send!=null){st.text=$('#box textarea').value.trim();st.files.forEach(f=>{if(f.state==='ready'||(f.state==='failed'&&!f.never))f.state='sending'});st.mode='sending';draw();clearInterval(timer);timer=setInterval(step,120)}
+  else if(b.dataset.cancel!=null){clearInterval(timer);st.files.forEach(f=>{if(f.state==='sending'||f.state==='saving'){f.state='ready';f.p=0}});st.mode='idle';draw()}
+  else if(b.dataset.x!=null){st.files.splice(+b.dataset.x,1);if(st.mode==='held'&&!st.files.some(f=>f.state==='failed'))st.mode='idle';draw()}
+})
+$('#box').addEventListener('input',e=>{st.text=e.target.value;$('#box .send').disabled=st.mode==='sending'||!(st.text.trim()||st.files.some(f=>f.state!=='failed'))})
+const marks=()=>{document.querySelectorAll('#scene button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===cur));const d=$('#live').classList.contains('dark');document.querySelectorAll('#theme button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='dark')===d))}
+$('#scene').innerHTML=Object.entries(SCENES).map(([k,v])=>`<button data-v="${k}">${v[0]}</button>`).join('')
+const STATES=[[F('site-north.jpg',4.8,{pic:0}),'Attached. Pictures show themselves.'],[F('walkthrough.mp4',212,{icon:'video',p:.38,state:'sending'}),'Sending. × cancels this file only.'],[F('walkthrough.mp4',212,{icon:'video',p:1,state:'saving'}),'All sent, not stored yet. The bar never claims it is done.'],[F('site-gate.jpg',5.1,{pic:1,p:1,state:'sent'}),'Stored. It is not sent again on a retry.'],[F('walkthrough.mp4',212,{icon:'video',state:'failed',why:'Connection dropped'}),'Failed. The message waits.'],[F('raw-footage.mov',212,{icon:'video',state:'failed',why:'Over the 25 MB limit'}),'Refused when attached. Never appears where there is no limit.']]
+document.querySelectorAll('[data-states]').forEach(n=>n.innerHTML=STATES.map(([f,t])=>`<div class="r">${tile(f,0)}<p>${t}</p></div>`).join(''))
+$('#phone').innerHTML=box({files:[F('site-gate.jpg',5.1,{pic:1,p:.64,state:'sending'}),F('walkthrough.mp4',212,{icon:'video',p:.18,state:'sending'})],mode:'sending',text:'Here is everything from the visit.'})
+$('#phone .files').classList.add('more')
+const scheme=getComputedStyle(document.documentElement).colorScheme
+if(scheme==='dark'||(scheme!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches)){$('#live').classList.add('dark');$('#phone').classList.add('dark')}
+reset('ok');marks()
+</script>
+</body>
+</html>

@@ -276,10 +276,26 @@ See [Skills → HTTP API](../configuration/skills.md#http-api).
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| `POST` | `/files/upload` | required | `{ "file": "<base64>", "filename": "a.png" }` → `{ file_id, filename, url }` where `url` is `/api/v1/files/{file_id}` |
-| `GET` | `/files/{file_id}` | none | Download |
+| `POST` | `/files/upload` | required | A form (`multipart/form-data`) with the file in `file` → `{ file_id, filename, url }` where `url` is `/api/v1/files/{file_id}` |
+| `GET` | `/files/{file_id}` | none | Download; `Range` supported. `?size=card` or `?size=screen` for a smaller copy of an image |
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" -F file=@photo.jpg http://localhost:9999/api/v1/files/upload
+```
+
+The form is stored as it arrives, so a large file does not sit in the server's memory. The older JSON body, `{ "file": "<base64>", "filename": "a.png" }`, still works but is held in memory whole.
+
+A file over the server's [limit](../configuration/main-config.md#uploads) (25 MB unless changed) is refused with `413` and `code: "file_too_large"`. `max_upload_bytes` in [`/utils/capabilities`](#misc) is the limit in bytes, or `null` when there is none.
 
 Use the returned `url` as `{ "local": url }` in an attachment, or reference files the agent produced (TTS, image generation).
+
+A stored file is never run by the browser. Files and artifact content come with `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and a `Content-Security-Policy` that sandboxes them. Raster images, audio, video, PDF and plain text are `inline`; everything else, HTML and SVG included, is an `attachment` and downloads when its address is opened. `<img>`, `<audio>`, `<video>` and `fetch` are not affected.
+
+### Smaller copies and caching
+
+`?size=` on a file or on artifact content gives a smaller copy of an image: `card` is at most 480 px on its longer side, `screen` at most 2560 px. An image that already fits, or an animation at `screen`, comes as it is. A file that has no smaller copy (not an image, damaged, or too large to open) answers `415` with `code: "no_preview"`; any other size name is a `400`.
+
+An uploaded file never changes, so it may be cached for good. Artifact content may too when the request names the current version (`?v=3`); otherwise it is checked on each use. Every answer has an `ETag`, and a request with a matching `If-None-Match` gets `304`.
 
 ## Artifacts
 
@@ -290,7 +306,7 @@ Permanent, agent-owned files. Owners and `agents:manage_all` holders may read, p
 | `GET` | `/agents/{id}/artifacts` | List (`q`, `kind`, `from`, `to`, `cursor`, `limit`); returns items + `next` + filtered totals + the agent's unfiltered totals |
 | `GET` | `/agents/{id}/artifacts/activity` | Change log, newest first (`cursor`, `limit`) |
 | `GET` | `/agents/{id}/artifacts/{artifact_id}` | Detail: artifact, origin, references, events |
-| `GET` | `/agents/{id}/artifacts/{artifact_id}/content` | Current bytes; stored MIME type; `Range` supported; `404` when the content is unavailable |
+| `GET` | `/agents/{id}/artifacts/{artifact_id}/content` | Current bytes; stored MIME type; `Range`, `?size=` and `?v=` supported ([above](#smaller-copies-and-caching)); `404` when the content is unavailable |
 | `DELETE` | `/agents/{id}/artifacts/{artifact_id}` | Delete (manage); returns `{ removed, references }` |
 | `POST` | `/agents/{id}/channel/{channel}/topic/{topic}/files/promote` | Copy a session file into an artifact (`{ filename, name? }`) |
 | `DELETE` | `/agents/{id}/channel/{channel}/topic/{topic}/files` | Clear the conversation's session files (refused with `409` while a turn is active) |
@@ -390,7 +406,7 @@ An item is `{ id, at, action, agent_id, agent_name, agent_exists, via_agent_id, 
 | `GET` | `/utils/timezone` | The server's timezone `{ name, offset }` |
 | `GET` | `/inbox/stream` | WebSocket: live notifications and setup progress (frames `hello`, `notification`, `read`, `setup`, `setup_cleared`, `resync`) |
 | `GET` | `/status` | No auth. `{ online, version, setup_required }`: what the sign-in page shows before anyone has signed in |
-| `GET` | `/utils/capabilities` | No auth. `{ features, version, flavour }`: the sorted [capability names](../configuration/build-flavours.md#what-a-client-reads) of its build, and `full`, `default` or `custom`. A client hides what needs a capability that is not listed; a server that sends no `features` has them all |
+| `GET` | `/utils/capabilities` | No auth. `{ features, version, flavour, max_upload_bytes }`: the sorted [capability names](../configuration/build-flavours.md#what-a-client-reads) of its build, and `full`, `default` or `custom`. A client hides what needs a capability that is not listed; a server that sends no `features` has them all |
 
 ## WebSocket chat
 

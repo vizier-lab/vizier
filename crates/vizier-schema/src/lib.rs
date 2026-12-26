@@ -32,7 +32,7 @@ pub use leases::{FencingToken, Lease, LeaseEvent, LeaseWatch, Leases};
 pub use messaging::{Delivery, Messaging, SUBSCRIPTION_DEPTH, Subscription, SubscriptionSender, reply};
 pub use state::{Revision, SharedState, StateEvent, StateWatch, Versioned};
 pub use subject::{
-    AGENTS_CMD, CLEANUP_CMD, DREAM_CMD, FILES_CMD, INBOX_EVENTS, INTEGRATION_CHANGED, MAX_SUBJECT_LEN,
+    AGENTS_CMD, CLEANUP_CMD, DREAM_CMD, INBOX_EVENTS, INTEGRATION_CHANGED, MAX_SUBJECT_LEN,
     PROCESS_CMD, SKILL_CHANGED, Subject, SubjectPattern,
 };
 pub use version::FLEET_PROTOCOL;

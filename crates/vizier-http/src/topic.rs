@@ -602,7 +602,7 @@ impl TopicConnection {
                     })
                     .unwrap_or_else(|existing| existing);
                 session.set_engines(engines);
-                session.set_storage(self.storage.clone());
+                session.set_storage(self.storage.clone(), self.services.deps().file_manager.clone());
                 session.set_description(description);
                 session.set_sender(self.principal.as_sender());
                 session.set_client(tools, notes, self.borrower());
@@ -777,8 +777,10 @@ impl TopicConnection {
         // What was said is kept and shown at once, as a voice message, before recognition has an
         // answer: the tab draws the recording now and the transcript when it arrives.
         let audio = match self
-            .transport
-            .send_file_upload(utterance.filename(), utterance.wav())
+            .services
+            .deps()
+            .file_manager
+            .upload(&utterance.filename(), utterance.wav())
             .await
         {
             Ok(record) => {
@@ -1129,20 +1131,11 @@ impl TopicConnection {
                                 return;
                             }
                             for attachment in request.attachments.iter_mut() {
-                                match self.transport.send_file_resolve(attachment.clone()).await {
-                                    Ok(content) => {
-                                        match self.transport.send_file_upload(attachment.filename.clone(), content).await {
-                                            Ok(file_record) => {
-                                                attachment.content = VizierAttachmentContent::Local(file_record.url);
-                                            }
-                                            Err(e) => {
-                                                tracing::error!("failed to upload resolved attachment: {}", e);
-                                            }
-                                        }
+                                match self.services.deps().file_manager.adopt(attachment).await {
+                                    Ok(file) => {
+                                        attachment.content = VizierAttachmentContent::Local(file.url);
                                     }
-                                    Err(e) => {
-                                        tracing::error!("failed to resolve attachment: {}", e);
-                                    }
+                                    Err(e) => tracing::error!("failed to keep an attachment: {e}"),
                                 }
                             }
 

@@ -16,3 +16,11 @@ export function assetPath(path: string): string {
 export function assetSrc(path?: string | null): string | undefined {
     return path ? assetPath(path) : undefined
 }
+
+/** The smaller copies the server makes of a picture: `card` for a card, `screen` for a message or the preview window. */
+export type PreviewSize = 'card' | 'screen'
+
+/** The address of a picture's smaller copy, from the address of the picture. */
+export function withSize(path: string, size: PreviewSize): string {
+    return `${path}${path.includes('?') ? '&' : '?'}size=${size}`
+}

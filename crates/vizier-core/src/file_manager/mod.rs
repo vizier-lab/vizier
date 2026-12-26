@@ -8,12 +8,27 @@ use chrono::Local;
 use parking_lot::RwLock;
 
 use crate::{
-    schema::{AttachmentResolver, FileRecord, VizierAttachment, VizierAttachmentContent},
-    storage::blob::{BlobKey, BlobMeta, BlobRef, BlobStore},
+    previews::{PreviewSource, Previews},
+    schema::{AttachmentResolver, FileRecord, ModelImage, VizierAttachment, VizierAttachmentContent},
+    storage::blob::{BlobKey, BlobMeta, BlobRef, BlobStore, ByteStream},
 };
 
 /// Where local copies handed to shell tools live (`get_session_file_path`), under the workspace.
 const MATERIALIZED_DIR: &str = "tmp/session-files";
+
+/// The address of an upload, before its id.
+pub(crate) const UPLOAD_URL: &str = "/api/v1/files/";
+
+fn file_record(id: String, filename: &str, size: u64) -> FileRecord {
+    FileRecord {
+        url: format!("{UPLOAD_URL}{id}"),
+        id,
+        filename: filename.to_string(),
+        mime_type: mime_guess::from_path(filename).first_or_octet_stream().to_string(),
+        size,
+        created_at: crate::time::now(),
+    }
+}
 
 fn upload_dir(file_id: &str) -> Result<BlobKey> {
     BlobKey::new("uploads")?.join(file_id)
@@ -47,6 +62,7 @@ pub struct FileManager {
     /// Local directory for materialized copies (shell tools need a real path).
     workspace: PathBuf,
     blobs: Arc<dyn BlobStore>,
+    previews: Previews,
     /// Installed by `VizierDependencies` after construction, because `Artifacts` and
     /// `FileManager` cannot own each other. Every clone shares the handle.
     artifact_resolver: Arc<RwLock<Option<Arc<dyn AttachmentResolver>>>>,
@@ -56,6 +72,7 @@ impl FileManager {
     pub fn new(workspace: impl Into<PathBuf>, blobs: Arc<dyn BlobStore>) -> Self {
         Self {
             workspace: workspace.into(),
+            previews: Previews::new(blobs.clone()),
             blobs,
             artifact_resolver: Arc::new(RwLock::new(None)),
         }
@@ -65,14 +82,21 @@ impl FileManager {
         &self.blobs
     }
 
+    /// Small copies of stored images.
+    pub fn previews(&self) -> &Previews {
+        &self.previews
+    }
+
     /// Install the artifact resolver used by `resolve`.
     pub fn install_artifact_resolver(&self, resolver: Arc<dyn AttachmentResolver>) {
         *self.artifact_resolver.write() = Some(resolver);
     }
 
-    /// Remove one upload (`uploads/<file_id>/`) and its materialized copy, best effort.
+    /// Remove one upload (`uploads/<file_id>/`), its previews and its materialized copy, best
+    /// effort.
     pub async fn delete_upload(&self, file_id: &str) -> Result<()> {
         self.blobs.delete_prefix(&upload_dir(file_id)?).await?;
+        self.previews.delete(&PreviewSource::Upload { file_id: file_id.to_string() }).await?;
         let copy = self.workspace.join(MATERIALIZED_DIR).join(file_id);
         match tokio::fs::remove_dir_all(&copy).await {
             Ok(()) => Ok(()),
@@ -89,19 +113,33 @@ impl FileManager {
         let size = content.len() as u64;
         self.blobs.put(&key, Bytes::from(content)).await?;
 
-        let mime_type = mime_guess::from_path(filename)
-            .first_or_octet_stream()
-            .to_string();
-        let url = format!("/api/v1/files/{}", file_id);
+        Ok(file_record(file_id, filename, size))
+    }
 
-        Ok(FileRecord {
-            id: file_id,
-            filename: filename.to_string(),
-            mime_type,
-            size,
-            url,
-            created_at: crate::time::now(),
-        })
+    /// [`FileManager::upload`] from a stream. Nothing is kept of one that ends in an error.
+    pub async fn upload_stream(&self, filename: &str, body: ByteStream) -> Result<FileRecord> {
+        let file_id = uuid::Uuid::new_v4().to_string();
+        let key = upload_dir(&file_id)?.join(filename)?;
+        match self.blobs.put_stream(&key, body, None).await {
+            Ok(meta) => Ok(file_record(file_id, filename, meta.size)),
+            Err(e) => {
+                // The store keeps no part of the file; this takes the folder it was to be in.
+                let _ = self.blobs.delete_prefix(&upload_dir(&file_id)?).await;
+                Err(e)
+            }
+        }
+    }
+
+    /// Keep `attachment` as an upload: one that already is an upload stays the one it is, and
+    /// anything else is read and stored.
+    pub async fn adopt(&self, attachment: &VizierAttachment) -> Result<FileRecord> {
+        if let VizierAttachmentContent::Local(path) = &attachment.content {
+            let file_id = path.trim_start_matches(UPLOAD_URL);
+            let meta = find_upload(self.blobs.as_ref(), file_id).await?;
+            return Ok(file_record(file_id.to_string(), meta.key.file_name(), meta.size));
+        }
+        let (filename, content) = self.resolve(attachment).await?;
+        self.upload(&filename, content).await
     }
 
     pub async fn get(&self, file_id: &str) -> Result<(String, Vec<u8>)> {
@@ -117,6 +155,14 @@ impl FileManager {
             })),
             Err(_) => Ok(None),
         }
+    }
+
+    /// A smaller copy of an uploaded image for a model, `None` when the original goes as it is.
+    /// Not being able to make one is no reason to fail the turn.
+    pub async fn image_for_model(&self, file_id: &str) -> Option<ModelImage> {
+        let meta = find_upload(self.blobs.as_ref(), file_id).await.ok()?;
+        let source = PreviewSource::Upload { file_id: file_id.to_string() };
+        self.previews.model_copy(&source, &meta).await
     }
 
     /// Whether upload `file_id` still has its bytes.
@@ -159,7 +205,7 @@ impl FileManager {
     pub async fn resolve(&self, attachment: &VizierAttachment) -> Result<(String, Vec<u8>)> {
         match &attachment.content {
             VizierAttachmentContent::Local(path) => {
-                let file_id = path.trim_start_matches("/api/v1/files/");
+                let file_id = path.trim_start_matches(UPLOAD_URL);
                 let (filename, content) = self.get(file_id).await?;
                 Ok((filename, content))
             }
@@ -194,29 +240,46 @@ impl FileManager {
             }
         }
     }
+}
 
-    /// Serve file commands from the bus until it closes.
-    pub async fn run(&self, mut commands: crate::transport::FileCommands) {
-        use crate::transport::wire::{FileReply, FileRequest};
-        while let Some((request, replier)) = commands.recv().await {
-            let reply = match request {
-                FileRequest::Upload { filename, staged } => match replier.take_staged(&staged).await {
-                    Ok(content) => match self.upload(&filename, content).await {
-                        Ok(record) => FileReply::Record(record),
-                        Err(e) => FileReply::Err { message: e.to_string() },
-                    },
-                    Err(e) => FileReply::Err { message: e.to_string() },
-                },
-                FileRequest::Resolve { attachment } => match self.resolve(&attachment).await {
-                    Ok((_, content)) => match replier.stage(content).await {
-                        Ok(reply) => reply,
-                        Err(e) => FileReply::Err { message: e.to_string() },
-                    },
-                    Err(e) => FileReply::Err { message: e.to_string() },
-                },
-            };
-            replier.answer(reply).await;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::blob::LocalBlobStore;
+
+    fn manager() -> (FileManager, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let blobs = Arc::new(LocalBlobStore::new(dir.path()));
+        (FileManager::new(dir.path(), blobs), dir)
+    }
+
+    async fn uploads(files: &FileManager) -> usize {
+        files.blobs().list(&BlobKey::new("uploads").unwrap()).await.unwrap().len()
+    }
+
+    fn attachment(content: VizierAttachmentContent) -> VizierAttachment {
+        VizierAttachment { filename: "sent.txt".into(), content }
+    }
+
+    #[tokio::test]
+    async fn adopting_an_upload_keeps_it_and_anything_else_is_stored() {
+        let (files, _dir) = manager();
+        let sent = files.upload("notes.txt", b"the notes".to_vec()).await.unwrap();
+        let kept = files.adopt(&attachment(VizierAttachmentContent::Local(sent.url.clone()))).await.unwrap();
+        assert_eq!((&kept.id, &kept.url, kept.size), (&sent.id, &sent.url, 9));
+        assert_eq!(uploads(&files).await, 1);
+
+        let loose = files.adopt(&attachment(VizierAttachmentContent::Bytes(b"loose".to_vec()))).await.unwrap();
+        assert_eq!((loose.filename.as_str(), loose.size), ("sent.txt", 5));
+        assert_eq!(files.get(&loose.id).await.unwrap().1, b"loose");
+        assert_eq!(uploads(&files).await, 2);
+    }
+
+    #[tokio::test]
+    async fn adopting_an_upload_that_is_gone_or_never_was_fails() {
+        let (files, _dir) = manager();
+        for url in ["/api/v1/files/gone", "/api/v1/files/../artifacts", ""] {
+            assert!(files.adopt(&attachment(VizierAttachmentContent::Local(url.into()))).await.is_err(), "{url}");
         }
-        tracing::error!("the file command subscription closed");
     }
 }

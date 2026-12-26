@@ -16,6 +16,9 @@ the source conversation, deleting it, or deleting the agent therefore cannot aff
 - The display name is metadata only; the content file name is server-generated, so Unicode or
   Windows-reserved characters in a name never become a filesystem path.
 
+- Smaller copies of images, made when they are first shown, are kept under `<workspace>/previews/`. They
+  can be deleted at any time and are made again when needed; replacing or deleting an artifact removes its copies.
+
 ## Promoting and replacing
 
 - An agent promotes a file itself, or you open the file in the chat and press **Promote** at the top of its preview (you need the artifact **manage** permission).
