@@ -31,5 +31,5 @@
 
 ## Notes
 
-- FR-011 settled on 2026-12-26: Stop leaves a moved step running.
+- FR-011 settled on 2026-12-26: Stop also stops a moved step; only "Send now" moves one.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`

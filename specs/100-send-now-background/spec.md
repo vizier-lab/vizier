@@ -54,6 +54,22 @@ Some steps cannot go on alone: one waiting for the person's answer, one that has
 1. **Given** a step is waiting for the person's answer or for their device, **When** they press "Send now", **Then** the step is cut off, any open question is withdrawn, and the agent is told it was interrupted.
 2. **Given** a step already moved to the background, **When** it tries to ask the person something or use their device, **Then** that attempt fails with a clear reason, which the step can handle or report in its result.
 
+---
+
+### User Story 4 - Stop still stops everything (Priority: P2)
+
+A person presses Stop, or sends `/abort`, because they want the work to end. The step the agent is on stops, and so does any step an earlier "Send now" moved to the background.
+
+**Why this priority**: The person saw that step as part of what the agent was doing for them. Stop must not leave it running out of sight.
+
+**Independent Test**: Move a step to the background with "Send now", press Stop while the turn goes on, and check that the step ends early and no result arrives. Repeat with work the agent started in the background itself, and check that it carries on.
+
+**Acceptance Scenarios**:
+
+1. **Given** the agent is running a step, **When** the person presses Stop, **Then** the step is stopped and not moved to the background.
+2. **Given** a moved step is still running, **When** the person presses Stop, **Then** it is stopped too, is shown as cancelled, and delivers no result.
+3. **Given** the agent started background work itself, **When** the person presses Stop, **Then** that work keeps running, as today.
+
 ### Edge Cases
 
 - The step ends just as the button is pressed: its result is used normally and nothing is moved.
@@ -64,7 +80,7 @@ Some steps cannot go on alone: one waiting for the person's answer, one that has
 - The step cannot be moved because background work is not allowed there or could not be recorded: it is cut off and the agent is told why.
 - The step had already changed something before moving: that stays, and the step goes on from there.
 - The server or agent restarts while the moved step runs: it is reported as interrupted, like other background work.
-- The person stops the turn after a step has moved: the turn ends, the step carries on, and its result arrives later.
+- The person stops the turn after a step has moved: the turn and the moved step both stop, and no result arrives. This holds in a later turn too, if the step is still running.
 - The step runs past its time limit in the background: it is stopped and reported as timed out.
 
 ## Requirements *(mandatory)*
@@ -81,7 +97,7 @@ Some steps cannot go on alone: one waiting for the person's answer, one that has
 - **FR-008**: Once moved, a step MUST NOT be able to ask the person anything, use their device or end the turn. Such an attempt MUST fail with a reason that says the step is in the background.
 - **FR-009**: A moved step MUST be limited to 10 minutes from when it started, or to the agent's own step limit if that is longer.
 - **FR-010**: A moved step MUST NOT gain any permission it did not have in the turn.
-- **FR-011**: Stopping the turn (Stop or `/abort`) after a step has moved MUST leave that step running, as it does for work the agent started in the background itself. Its result is still delivered.
+- **FR-011**: Stop and `/abort` MUST NOT move anything to the background: the step the agent is on is stopped, as today. They MUST also stop every step of that conversation that "Send now" moved and that is still running, and no result is delivered for it. Background work the agent started itself MUST keep running, as today.
 - **FR-012**: A message sent without pressing "Send now" MUST behave as today: it is read when the current step ends.
 - **FR-013**: The person's guide MUST describe what "Send now" does to a running step and when a step is cut off instead.
 
@@ -96,7 +112,7 @@ Some steps cannot go on alone: one waiting for the person's answer, one that has
 ### Measurable Outcomes
 
 - **SC-001**: After "Send now", the agent starts reading the message within 3 seconds, however long the step still has to run.
-- **SC-002**: 100% of steps that do not need the person or their device finish the work they had begun, unless they are cancelled, time out or the server restarts.
+- **SC-002**: 100% of steps that do not need the person or their device finish the work they had begun, unless they are stopped, cancelled, time out or the server restarts.
 - **SC-003**: No moved step runs twice as a result of the move, and no result is lost or delivered twice.
 - **SC-004**: No question to the person is left open by a step that was moved or cut off.
 - **SC-005**: One press is always enough, whichever kind of step is running.
@@ -105,8 +121,8 @@ Some steps cannot go on alone: one waiting for the person's answer, one that has
 
 - This replaces the cut-off behaviour of spec 094 for steps that can be moved. There is no second button and no choice between moving and cutting off: the request was to do this "instead".
 - The button, its wording and the waiting message look the same. A moved step is drawn as background work already is, so no mockup is needed.
-- A person still cannot cancel background work from the WebUI; that was deferred in spec 058 and stays out of scope. To stop a moved step, they ask the agent.
-- Moving a step without sending a message is out of scope.
+- A person still cannot cancel background work from the WebUI; that was deferred in spec 058 and stays out of scope. Stopping the turn is how they stop a moved step themselves; they can also ask the agent.
+- Only "Send now" moves a step. Moving one in any other way is out of scope.
 - Discord and Telegram have no "Send now" button and are out of scope.
 - Builds on message steering (spec 062), background work (spec 058) and "Send now" (spec 094).
 - A prototype exists on the local branch `prototype/send-now-background`. It informs the plan and does not bind this spec.
