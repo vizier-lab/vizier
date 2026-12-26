@@ -1,6 +1,7 @@
 import { createContext, useContext, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
+import { IconButton } from "../IconButton/IconButton";
 import { DotLoader } from "../DotLoader/DotLoader";
 import { fileExtension } from "../FileTypeTag/FileTypeTag";
 
@@ -35,6 +36,8 @@ export type FileCardProps = {
   /** What to say when it failed: "couldn't load" by default. */
   failedLabel?: string;
   onOpen?: () => void;
+  /** Strip: a button in the corner that starts a message about this file. */
+  onReply?: () => void;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick">;
 
 /** Cards inside a person's bubble sit on the page colour, so they stand off the bubble. */
@@ -75,7 +78,7 @@ function Preview({ name, preview, loading, look }: Pick<FileCardProps, "name" | 
 }
 
 /** A file on a message, under the trail or in a gallery (D68): what it looks like, its name, type and size. */
-export function FileCard({ name, size, preview, loading, action, failed, untyped, look = "strip", meta, menu, failedLabel = "couldn't load", onOpen, className, ...rest }: FileCardProps) {
+export function FileCard({ name, size, preview, loading, action, failed, untyped, look = "strip", meta, menu, failedLabel = "couldn't load", onOpen, onReply, className, ...rest }: FileCardProps) {
   const onSurface = useContext(FileCardOnSurface);
   const named = !preview && !loading && !failed;
   const gallery = look === "gallery";
@@ -121,7 +124,17 @@ export function FileCard({ name, size, preview, loading, action, failed, untyped
       </span>
     </button>
   );
-  if (!gallery) return card;
+  if (!gallery) {
+    if (!onReply || failed) return card;
+    return (
+      <div className="group/file relative shrink-0 snap-start">
+        {card}
+        <span className="absolute top-4 right-4 flex rounded-sm bg-panel opacity-0 transition-opacity group-focus-within/file:opacity-100 group-hover/file:opacity-100 pointer-coarse:opacity-100">
+          <IconButton size="sm" icon="reply" aria-label={`Reply about ${name}`} title="Reply about this file" onClick={onReply} />
+        </span>
+      </div>
+    );
+  }
   return (
     <div className={cx("group/file relative flex min-w-0", className)}>
       {card}

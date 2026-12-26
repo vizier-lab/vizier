@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { CHANNEL, deleteTopic } from '../../api/endpoints/chat'
+import { draftKey, useDrafts } from '../../stores/chatDrafts'
+import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 
@@ -32,6 +34,8 @@ export function DeleteConversation({ agentId, target, channel = CHANNEL, onClose
                 setBusy(true)
                 try {
                     await deleteTopic(agentId, target.topic, channel)
+                    const user = useSession.getState().user?.user_id
+                    if (user) useDrafts.getState().forget(draftKey(user, agentId, channel, target.topic))
                     onClose()
                     onDeleted(target.topic)
                 } catch (e) {

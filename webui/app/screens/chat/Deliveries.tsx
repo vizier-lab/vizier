@@ -14,6 +14,8 @@ import { fileSize } from '../../lib/upload'
 import { FilePreviewModal, type PreviewFile } from '../shared/FilePreviewModal'
 import { kindOf, mimeOf, usePreview, type StripFile } from '../shared/FileStrip'
 import { Audio } from '../shared/Players'
+import { Settle } from '../../lib/motion'
+import { useReplyAbout } from '../shared/references'
 
 const EXT = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
 const AUDIO = new Set(['mp3', 'wav', 'ogg', 'oga', 'm4a', 'webm', 'opus', 'flac'])
@@ -40,6 +42,7 @@ function download(f: DeliveredFile) {
 }
 
 function Document({ file, onOpen }: { file: DeliveredFile; onOpen?: () => void }) {
+    const onReply = useReplyAbout()({ name: file.name, path: file.path, gone: file.failed })
     const { preview, loading } = usePreview(file, kindOf(file))
     return (
         <DeliveryDocument
@@ -49,12 +52,14 @@ function Document({ file, onOpen }: { file: DeliveredFile; onOpen?: () => void }
             loading={loading}
             failed={file.failed}
             onOpen={onOpen}
+            onReply={onReply}
             onDownload={() => download(file)}
         />
     )
 }
 
 function Row({ file, onOpen }: { file: DeliveredFile; onOpen?: () => void }) {
+    const onReply = useReplyAbout()({ name: file.name, path: file.path, gone: file.failed })
     const media = mediaOf(file)
     const kind = kindOf(file)
     const { preview, loading } = usePreview(file, kind, media === 'picture' || media === 'document')
@@ -66,21 +71,24 @@ function Row({ file, onOpen }: { file: DeliveredFile; onOpen?: () => void }) {
             loading={loading}
             failed={file.failed}
             onOpen={onOpen}
+            onReply={onReply}
             onDownload={() => download(file)}
         />
     )
 }
 
 function Recording({ file }: { file: DeliveredFile }) {
+    const onReply = useReplyAbout()({ name: file.name, path: file.path, gone: file.failed })
     return (
         <Delivery>
             {file.src && <Audio src={file.src} bare />}
-            <DeliveryFooter name={file.name} meta={metaOf(file)} onDownload={() => download(file)} />
+            <DeliveryFooter name={file.name} meta={metaOf(file)} onReply={onReply} onDownload={() => download(file)} />
         </Delivery>
     )
 }
 
 function Film({ file }: { file: DeliveredFile }) {
+    const onReply = useReplyAbout()({ name: file.name, path: file.path, gone: file.failed })
     const [on, setOn] = useState(false)
     return (
         <DeliveryVideo
@@ -88,6 +96,7 @@ function Film({ file }: { file: DeliveredFile }) {
             meta={metaOf(file)}
             onPlay={() => setOn(true)}
             playing={on && file.src ? <video src={file.src} controls autoPlay className="max-h-360 w-full bg-surface" /> : undefined}
+            onReply={onReply}
             onDownload={() => download(file)}
         />
     )
@@ -100,6 +109,7 @@ function Film({ file }: { file: DeliveredFile }) {
  */
 export function Deliveries({ files }: { files: DeliveredFile[] }) {
     const [open, setOpen] = useState<number | null>(null)
+    const replyAbout = useReplyAbout()
     if (files.length === 0) return null
     const previews: PreviewFile[] = files
         .filter((f) => !f.failed && f.path)
@@ -117,6 +127,7 @@ export function Deliveries({ files }: { files: DeliveredFile[] }) {
                 pictures={files.map((f) => ({ src: f.src ?? undefined, name: f.name }))}
                 meta={files.length === 1 ? metaOf(files[0]) : fileExtension(files[0].name)}
                 onOpen={(i) => opener(files[i])?.()}
+                onReply={files.length === 1 ? replyAbout({ name: files[0].name, path: files[0].path, gone: files[0].failed }) : undefined}
                 onDownload={() => files.forEach(download)}
             />
         )
@@ -136,7 +147,7 @@ export function Deliveries({ files }: { files: DeliveredFile[] }) {
 
     return (
         <>
-            {body}
+            <Settle>{body}</Settle>
             {open !== null && previews[open] && <FilePreviewModal files={previews} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
         </>
     )

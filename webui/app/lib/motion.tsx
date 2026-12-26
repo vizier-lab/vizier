@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { motionDurations, motionEases } from '@vizier/design'
 
@@ -63,6 +63,9 @@ export function Pop({ delay = 0, className, children }: Omit<EnterProps, 'y'>) {
     )
 }
 
+/** Whether what is around is arriving now, rather than already there when the page opened. */
+const Arriving = createContext(false)
+
 /**
  * A message that arrives in the chat: it comes into focus, fading in while a slight blur clears,
  * with no movement, so nothing shifts under the reader's eye. `instant`: it was already there
@@ -71,6 +74,7 @@ export function Pop({ delay = 0, className, children }: Omit<EnterProps, 'y'>) {
 export function Focus({ instant = false, className, children }: { instant?: boolean; className?: string; children: ReactNode }) {
     // The blur is motion too: under reduced motion only the fade is left.
     const still = useReducedMotion()
+    const [arriving] = useState(!instant)
     return (
         <motion.div
             className={className}
@@ -80,6 +84,19 @@ export function Focus({ instant = false, className, children }: { instant?: bool
                 filter: 'none',
                 transition: { duration: motionDurations.slow, ease: motionEases.arrive },
             }}
+        >
+            <Arriving.Provider value={arriving}>{children}</Arriving.Provider>
+        </motion.div>
+    )
+}
+
+/** Files an arriving message brings: they are set down just after its words, from slightly above. */
+export function Settle({ children }: { children: ReactNode }) {
+    const arriving = useContext(Arriving)
+    return (
+        <motion.div
+            initial={arriving ? { opacity: 0, y: -6 } : false}
+            animate={{ opacity: 1, y: 0, transition: { duration: motionDurations.slow, ease: motionEases.arrive, delay: motionDurations.fast } }}
         >
             {children}
         </motion.div>

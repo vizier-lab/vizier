@@ -22,6 +22,7 @@ const meta = {
       </>
     ),
     stats: "anthropic/claude-sonnet-5-5 · 6.1k in · 712 out · ~$0.03",
+    onReply: () => {},
     onCopy: () => {},
     onMore: () => {},
   },
@@ -39,7 +40,7 @@ export const Failed: Story = {
   args: { state: "failed", error: "Stopped: the provider didn't answer in 120 s. What arrived is kept; send again to retry." },
 };
 
-/** Hover shows Copy and ⋯. */
+/** Hover shows Reply, Copy and ⋯. */
 export const States: Story = {
   tags: ["!autodocs"],
   parameters: statePseudo,

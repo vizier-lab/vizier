@@ -27,22 +27,25 @@ export type DeliveryFooterProps = {
   name: string;
   /** "PNG · 1.2 MB". */
   meta?: string;
+  /** Starts a message about this file. */
+  onReply?: () => void;
   /** Left out, no download button. */
   onDownload?: () => void;
   downloadLabel?: string;
 };
 
 /** The line every delivery ends with: what it is, and the download. */
-export function DeliveryFooter({ name, meta, onDownload, downloadLabel }: DeliveryFooterProps) {
+export function DeliveryFooter({ name, meta, onReply, onDownload, downloadLabel }: DeliveryFooterProps) {
   return (
     <div className="flex min-w-0 items-center gap-8 border-t border-border py-8 pr-10 pl-14">
       <span className="min-w-0 truncate type-ui-medium text-fg" title={name}>
         {name}
       </span>
       {meta && <span className="shrink-0 type-mono-xs text-faint">{meta}</span>}
-      {onDownload && (
-        <IconButton icon="download" size="sm" variant="ghost" aria-label={downloadLabel ?? `Download ${name}`} onClick={onDownload} className="ml-auto shrink-0" />
-      )}
+      <span className="ml-auto flex shrink-0 gap-2">
+        {onReply && <IconButton icon="reply" size="sm" variant="ghost" aria-label={`Reply about ${name}`} title="Reply about this file" onClick={onReply} />}
+        {onDownload && <IconButton icon="download" size="sm" variant="ghost" aria-label={downloadLabel ?? `Download ${name}`} onClick={onDownload} />}
+      </span>
     </div>
   );
 }
@@ -81,11 +84,13 @@ export type DeliveryDocumentProps = {
   failed?: boolean;
   /** Left out, the file is downloaded rather than opened. */
   onOpen?: () => void;
+  /** Starts a message about this file. */
+  onReply?: () => void;
   onDownload?: () => void;
 } & Omit<HTMLAttributes<HTMLDivElement>, "children">;
 
 /** One document, or any single file that isn't a picture, a video or a recording. */
-export function DeliveryDocument({ name, size, preview, loading, failed, onOpen, onDownload, className, ...rest }: DeliveryDocumentProps) {
+export function DeliveryDocument({ name, size, preview, loading, failed, onOpen, onReply, onDownload, className, ...rest }: DeliveryDocumentProps) {
   const opens = !!onOpen && !failed;
   const meta = failed ? "couldn't load" : [fileExtension(name), size].filter(Boolean).join(" · ");
   return (
@@ -124,6 +129,7 @@ export function DeliveryDocument({ name, size, preview, loading, failed, onOpen,
                 </Button>
               )
             )}
+            {onReply && <IconButton icon="reply" size="sm" variant="ghost" aria-label={`Reply about ${name}`} title="Reply about this file" onClick={onReply} />}
           </span>
         )}
       </div>
@@ -138,6 +144,8 @@ export type DeliveryPicturesProps = {
   onOpen: (index: number) => void;
   /** "PNG · 1.2 MB" for one picture; for several, what they are together. */
   meta?: string;
+  /** Starts a message about this file. */
+  onReply?: () => void;
   onDownload?: () => void;
 } & Omit<HTMLAttributes<HTMLDivElement>, "children">;
 
@@ -149,7 +157,7 @@ const GRID: Record<number, string> = {
 };
 
 /** One to four pictures in one card; past four, the fourth counts the rest. Opening one browses them all. */
-export function DeliveryPictures({ pictures, onOpen, meta, onDownload, className, ...rest }: DeliveryPicturesProps) {
+export function DeliveryPictures({ pictures, onOpen, meta, onReply, onDownload, className, ...rest }: DeliveryPicturesProps) {
   const shown = pictures.slice(0, 4);
   const extra = pictures.length - shown.length;
   const one = pictures.length === 1;
@@ -180,6 +188,7 @@ export function DeliveryPictures({ pictures, onOpen, meta, onDownload, className
       <DeliveryFooter
         name={one ? pictures[0].name : `${pictures.length} pictures`}
         meta={meta}
+        onReply={one ? onReply : undefined}
         onDownload={onDownload}
         downloadLabel={one ? undefined : "Download all"}
       />
@@ -197,11 +206,13 @@ export type DeliveryVideoProps = {
   onPlay: () => void;
   /** The caller's `<video>`, once it plays. */
   playing?: ReactNode;
+  /** Starts a message about this file. */
+  onReply?: () => void;
   onDownload?: () => void;
 } & Omit<HTMLAttributes<HTMLDivElement>, "children">;
 
 /** A video, playing in place. */
-export function DeliveryVideo({ name, meta, poster, duration, onPlay, playing, onDownload, className, ...rest }: DeliveryVideoProps) {
+export function DeliveryVideo({ name, meta, poster, duration, onPlay, playing, onReply, onDownload, className, ...rest }: DeliveryVideoProps) {
   return (
     <Delivery className={className} {...rest}>
       {playing ?? (
@@ -213,7 +224,7 @@ export function DeliveryVideo({ name, meta, poster, duration, onPlay, playing, o
           {duration && <span className="absolute right-10 bottom-10 rounded-xs bg-ground/80 px-6 py-4 type-mono-xs text-fg">{duration}</span>}
         </button>
       )}
-      <DeliveryFooter name={name} meta={meta} onDownload={onDownload} />
+      <DeliveryFooter name={name} meta={meta} onReply={onReply} onDownload={onDownload} />
     </Delivery>
   );
 }
@@ -226,6 +237,8 @@ export type DeliveryRowProps = {
   loading?: boolean;
   failed?: boolean;
   onOpen?: () => void;
+  /** Starts a message about this file. */
+  onReply?: () => void;
   onDownload?: () => void;
 };
 
@@ -260,7 +273,7 @@ function Thumb({ name, thumb, loading }: Pick<DeliveryRowProps, "name" | "thumb"
 }
 
 /** One file in a bundle. */
-export function DeliveryRow({ name, meta, thumb, loading, failed, onOpen, onDownload }: DeliveryRowProps) {
+export function DeliveryRow({ name, meta, thumb, loading, failed, onOpen, onReply, onDownload }: DeliveryRowProps) {
   const body = (
     <>
       <Thumb name={name} thumb={thumb} loading={loading} />
@@ -279,6 +292,7 @@ export function DeliveryRow({ name, meta, thumb, loading, failed, onOpen, onDown
       ) : (
         <span className="flex min-w-0 flex-1 items-center gap-12">{body}</span>
       )}
+      {onReply && !failed && <IconButton icon="reply" size="sm" variant="ghost" aria-label={`Reply about ${name}`} title="Reply about this file" onClick={onReply} className="shrink-0" />}
       {onDownload && !failed && <IconButton icon="download" size="sm" variant="ghost" aria-label={`Download ${name}`} onClick={onDownload} className="shrink-0" />}
     </li>
   );

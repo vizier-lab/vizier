@@ -4,6 +4,8 @@ import {
     IconButton,
     BackgroundReportCard,
     ChatGreeting,
+    DayDivider,
+    type ChatGreetingProps,
     CheckpointDivider,
     HandoverSummary,
     JumpToLatest,
@@ -12,11 +14,11 @@ import {
     StoppedNote,
     UserMessage,
 } from '@vizier/design'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Presence } from '@vizier/design'
 import type { ChatMessage, SessionFileRecord, Turn } from '../../api/frames'
-import { canSendNow, type TopicState } from '../../lib/frames'
+import { canSendNow, isLive, type TopicState } from '../../lib/frames'
 import {
     isBackgroundReport,
     isDetachedDelivery,
@@ -33,7 +35,10 @@ import {
 } from '../../lib/messages'
 import { parseDelivery } from '../../lib/detached'
 import { splitDelivery } from '../../lib/subagents'
+import { dayOf, dayTitle } from '../../lib/learning'
 import { Focus } from '../../lib/motion'
+import { Sent } from '../../lib/sendMotion'
+import { prose, quote, referencesOf } from '../../lib/references'
 import { isWaiting } from '../../lib/browser/cards'
 import { usePrices } from '../../lib/prices'
 import { blockDurationMs, groupHistory, lastBlockOf, orderTurnsBySent, outcomeDurationMs } from '../../lib/trail'
@@ -48,6 +53,9 @@ import { Arrivals, Trail } from './Trail'
 import { FileStrip, type StripFile } from '../shared/FileStrip'
 import { filesByTrail, trailKey } from '../../lib/sessionFiles'
 import { DetachedSource } from './detachedSource'
+import { QuoteSelection } from './QuoteSelection'
+import { SentReferences } from './SentReferences'
+import { ReferringContext } from '../shared/references'
 import { collectEntityLinks, EntityBroken, rewriteEntityLinks } from '../../lib/entityLinks'
 import { useLinkTargets } from '../../stores/linkTargets'
 import { currentPrompt, markTime, promptIndex, waitingUid, withWaiting, type PromptMark, type HistoryPoint } from '../../lib/prompts'
@@ -69,6 +77,8 @@ type Props = {
     greeting?: string
     /** The line under it; "Nothing sent yet" by default. */
     greetingMeta?: string
+    /** What to offer under the greeting. */
+    starters?: Pick<ChatGreetingProps, 'starters' | 'onStart' | 'typing'>
     /** Older history can still be loaded above. */
     hasOlder: boolean
     /** Height of the composer floating over the bottom of the list, which the content scrolls clear of. */
@@ -156,9 +166,10 @@ function inParts(turn: Turn) {
 const sentByPage = (content: object) =>
     'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
 
-export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: target, onJumped }: Props) {
+export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, starters, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
+    const refer = useContext(ReferringContext)?.refer
     // The apps' names, for the mark on a message an app's page sent.
     const apps = useApps((s) => s.apps)
     const turns = useMemo(() => orderTurnsBySent(groupHistory(entries)), [entries])
@@ -285,10 +296,10 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
         const attachments = requestAttachments(content, request.attachments)
         const spoken = requestSpoken(content)
         const text = requestText(content)
+        const about = referencesOf(request.metadata)
         const from = byPlatformName && request.user ? shownSender(request) : undefined
         return (
             <UserMessage
-                key={e.uid}
                 data-prompt-uid={e.uid}
                 data-history-uid={e.uid}
                 className="scroll-mt-24"
@@ -297,6 +308,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                 sender={from?.sender}
                 time={time(request.timestamp)}
                 from={sentBy(request.app_origin?.app_id ?? sentByPage(content))}
+                references={about.length ? <SentReferences references={about} files={state.files} onShow={showEntry} /> : undefined}
                 attachments={
                     attachments.length ? (
                         <ReplyMedia
@@ -317,6 +329,13 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                 )}
             </UserMessage>
         )
+    }
+
+    // The words as they read, not their markdown.
+    const replyTo = (text: string, uid: string | undefined) => {
+        const drawn = uid && scroller.current?.querySelector<HTMLElement>(`[data-quotable="${CSS.escape(uid)}"]`)
+        const reference = quote((drawn && prose(drawn)) || text, uid)
+        if (reference) refer?.(reference)
     }
 
     // The agent's name line, once at the top of a turn (and again where it carries on after a
@@ -354,6 +373,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                 {(text != null || attachments.length > 0) && (
                     <AgentReply
                         stats={stats ? statsLine(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined) : undefined}
+                        onReply={refer && text ? () => replyTo(text, outcome?.uid) : undefined}
                         onCopy={text != null ? () => void navigator.clipboard?.writeText(text) : undefined}
                         reactions={
                             outcome && (
@@ -368,7 +388,9 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                         <div className="flex flex-col gap-16">
                             {/* A spoken reply's transcript is open in its player, read along as it is heard. */}
                             {text != null && text !== '' && !spoken && !waitingForAudio && (
-                                <Markdown>{rewriteEntityLinks(agent.id, text)}</Markdown>
+                                <div data-quotable={outcome?.uid}>
+                                    <Markdown>{rewriteEntityLinks(agent.id, text)}</Markdown>
+                                </div>
                             )}
                             {waitingForAudio && text && <PendingAudio transcript={text} speaking={liveSpeaking} />}
                             {/* A written reply's prose is the reply, not what an audio beside it says. */}
@@ -393,7 +415,9 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                     // Said on the way: no footer of its own, but it can be copied, from a button that
                     // shows on hover or focus in a gutter the text leaves free.
                     <div key={block.id} data-said data-history-uid={block.id} className="group relative pr-32">
-                        <Markdown>{rewriteEntityLinks(agent.id, block.text)}</Markdown>
+                        <div data-quotable={block.id}>
+                            <Markdown>{rewriteEntityLinks(agent.id, block.text)}</Markdown>
+                        </div>
                         {/* Placed by its wrapper: the button sets its own position, relative, for its badge. */}
                         <span className="absolute top-0 right-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                             <IconButton
@@ -474,15 +498,48 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
     // page) was already there, so it is simply drawn.
     const fresh = entries.filter((e) => !shown.current.has(e.uid)).length
     const batch = fresh > 3
+    // Before the first thing drawn of a later day. A chat that only holds today says nothing.
+    let day = ''
+    let moment = ''
+    const newDay = () => {
+        const next = moment && dayOf(moment)
+        if (next <= day) return
+        const title = dayTitle(moment)
+        if (day || title !== 'Today') items.push(<DayDivider key={`day-${next}`}>{title}</DayDivider>)
+        day = next
+    }
     const arrive = (node: ReactNode, key: string) => {
+        newDay()
         items.push(
             <Focus key={key} instant={batch}>
                 {node}
             </Focus>
         )
     }
+    // The person's own words: from the message box to here, when they were just sent.
+    const send = (node: ReactNode, key: string, text: string) => {
+        newDay()
+        items.push(
+            <Sent key={key} text={text} instant={batch}>
+                {node}
+            </Sent>
+        )
+    }
+    // A message keeps its place on screen when the stored one takes over from the one drawn as it
+    // was sent: both carry the time this page gave it.
+    const keys = new Set<string>()
+    const sentKey = (e: ChatMessage) => {
+        const { client_timestamp, timestamp } = e.content.Request!
+        const at = client_timestamp ?? (isLive(e) ? timestamp : undefined)
+        const key = at && !keys.has(at) ? at : e.uid
+        keys.add(key)
+        return `sent-${key}`
+    }
     for (const e of entries) {
         const c = e.content
+        const turn = byAnchor.get(e.uid)
+        // An answer finished past midnight still belongs under its question.
+        moment = turn?.request?.timestamp ?? e.timestamp ?? ''
         if (c.Request) {
             const content = c.Request.content
             if ('woken' in content || 'app_scheduled' in content) {
@@ -540,18 +597,19 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
             }
             // Read mid-turn: it is drawn inside the turn that read it, between that turn's parts.
             if (steered.has(e.uid)) continue
-            arrive(personMessage(e), e.uid)
+            send(personMessage(e), sentKey(e), requestText(content))
             continue
         }
-        const turn = byAnchor.get(e.uid)
         if (turn && (c.Response || c.Checkpoint !== undefined || c.Command !== undefined)) {
             // The finished turn settles in as one piece: the work it did and
             // what it said arrive together.
             if (c.Response || turn.blocks.length || turn.clientCalls.length || turn.questions.length || turn.pages.length) {
                 // Seen while it ran: the same element as the live turn, so what was already on
                 // screen stays put rather than arriving again.
-                if (seenLive.current.has(turnId(turn))) items.push(<div key={`turn-${turnId(turn)}`}>{block(turn, undefined, true)}</div>)
-                else arrive(block(turn, `turn-${e.uid}`), `turn-${e.uid}`)
+                if (seenLive.current.has(turnId(turn))) {
+                    newDay()
+                    items.push(<div key={`turn-${turnId(turn)}`}>{block(turn, undefined, true)}</div>)
+                } else arrive(block(turn, `turn-${e.uid}`), `turn-${e.uid}`)
             }
             // A trail already says it stopped; the note is left only for a turn stopped before any step.
             if (c.Command === 'abort' && turn.aborted && !turn.blocks.some((b) => b.kind === 'trail')) arrive(<StoppedNote key={`stop-${e.uid}`}>Stopped by you at {stopTime(e)}</StoppedNote>, `stop-${e.uid}`)
@@ -576,6 +634,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
         }
     }
 
+    moment = ''
     if (open && (running || open.blocks.length || open.clientCalls.length || open.questions.length || open.pages.length)) {
         seenLive.current.add(turnId(open))
         items.push(
@@ -608,18 +667,20 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
     }
 
     state.queued.forEach((q) =>
-        arrive(
+        send(
             <UserMessage
                 key={`q-${q.id}`}
                 data-prompt-uid={waitingUid(q.id)}
                 className="scroll-mt-24"
                 queued={{ sending: q.sending, failed: q.nowFailed, onSendNow: onSendNow && canSendNow(q) ? () => onSendNow(q.sentAt) : undefined }}
                 seed={me?.username}
+                references={q.references?.length ? <SentReferences references={q.references} files={state.files} onShow={showEntry} /> : undefined}
                 attachments={q.attachments?.length ? <ReplyMedia attachments={q.attachments} /> : undefined}
             >
                 <Markdown size="document" slashWords>{q.text}</Markdown>
             </UserMessage>,
-            `q-${q.id}`
+            `q-${q.id}`,
+            q.text
         )
     )
     if (error) arrive(<div key="error">{error}</div>, 'error')
@@ -696,8 +757,20 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
         if (pendingJump.current && scrollToPrompt(pendingJump.current)) pendingJump.current = null
     }, [entries, scrollToPrompt])
 
-    // Opening at one entry, from a search result: load back to it, put it on the reading line and
+    // Where a quote was said, marked for a moment. One further back than what is loaded has no
+    // time to load back to, so the older pages are walked, as for a search result.
+    const [shownFrom, setShownFrom] = useState<string | null>(null)
+    function showEntry(uid: string) {
+        setShownFrom(uid)
+    }
+    const target = useMemo(() => wanted ?? (shownFrom ? { uid: shownFrom } : undefined), [wanted, shownFrom])
+
+    // Opening at one entry, from a search result or a quote: load back to it, put it on the reading line and
     // mark it for a moment.
+    const onJumped = useCallback(() => {
+        setShownFrom(null)
+        onArrived?.()
+    }, [onArrived])
     const loadedTo = useRef<string | null>(null)
     useEffect(() => {
         if (!target) return
@@ -716,7 +789,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                 return
             }
             // It is gone: the chat stays at its end.
-            onJumped?.()
+            onJumped()
             return
         }
         // Let go of the end first, or the list scrolls straight back to it.
@@ -737,7 +810,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
             found.setAttribute('data-found', '')
             window.setTimeout(() => found.removeAttribute('data-found'), 1600)
         }
-        onJumped?.()
+        onJumped()
     }, [target, entries, pinned, hasOlder, loadingOlder, onLoadOlder, onLoadThrough, onJumped])
 
     useAction(
@@ -784,8 +857,8 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                 <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-20">
                     {hasOlder && <LoadMore look="auto" label="Load older" loading={loadingOlder} onLoad={onLoadOlder} />}
                     {items.length === 0 && !running ? (
-                        <div className="my-auto flex flex-col items-center gap-20">
-                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} />
+                        <div className="my-auto flex w-full flex-col items-center gap-20">
+                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} {...starters} />
                         </div>
                     ) : (
                         items
@@ -800,6 +873,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                     <PromptRuler className="pointer-events-auto" total={index.length} current={current} preview={describe} onJump={jump} />
                 </div>
             )}
+            {refer && <QuoteSelection scroller={scroller} topInset={topInset} onQuote={refer} />}
             <Presence>
                 {!pinned && (
                     <motion.div
