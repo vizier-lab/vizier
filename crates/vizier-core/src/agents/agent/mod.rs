@@ -1754,6 +1754,8 @@ impl VizierAgent {
                 let tool_server = snapshot.clone();
                 let mut ctx_clone = ctx.clone();
                 ctx_clone.deadline = Some(tokio::time::Instant::now() + *self.config.tools.timeout);
+                let handoff = steer.map(|_| crate::agents::handoff::Handoff::new()).unwrap_or_default();
+                ctx_clone.handoff = handoff.clone();
                 let traced_args = args.clone();
                 // What this call's media calls are recorded under.
                 let media = UsageScope::turn(Some(ctx.session.clone()), guard.turn(), turn_depth as u32)
@@ -1772,11 +1774,18 @@ impl VizierAgent {
                     }),
                 );
                 // Checked first, so once a message is urgent the calls left in the round are
-                // answered without running.
-                let outcome = tokio::select! {
-                    biased;
-                    _ = urgent(steer) => None,
-                    outcome = call => Some(outcome),
+                // answered without running. A call that can go on in the background answers at
+                // once with its handle; any other is dropped here.
+                let outcome = {
+                    let mut call = std::pin::pin!(call);
+                    tokio::select! {
+                        biased;
+                        _ = urgent(steer) => match handoff.request() {
+                            true => Some(call.await),
+                            false => None,
+                        },
+                        outcome = &mut call => Some(outcome),
+                    }
                 };
                 let interrupted = outcome.is_none();
                 let mut tool_res = match outcome.unwrap_or_else(|| Ok(Ok(interrupted_response()))) {
@@ -1838,6 +1847,17 @@ impl VizierAgent {
                     && let Some(set_id) = ctx.questions.asked()
                 {
                     self.withdraw_question_set(ctx, &set_id).await;
+                }
+                // A call cut off while it waited on the person leaves its dialog open: nothing
+                // is left to take the answer.
+                if interrupted {
+                    crate::questions::sensitive::abandon_session(
+                        &self.storage,
+                        &self.transport,
+                        ctx.questions.service(),
+                        &ctx.session,
+                    )
+                    .await;
                 }
 
                 let mut response_content = tool_res

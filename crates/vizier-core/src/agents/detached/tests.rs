@@ -80,6 +80,7 @@ fn launch(code: &str, timeout_secs: u64) -> Launch {
         code: code.into(),
         timeout_secs,
         started: tokio::time::Instant::now(),
+        moved: false,
     }
 }
 
@@ -280,6 +281,38 @@ async fn cancel_cascades_to_a_script_launched_beneath_it() {
     let outcome = f.scripts.cancel(&outer.id, Canceller::Agent("agent-1".into())).await.unwrap();
     assert_eq!(outcome, CancelOutcome::Cancelled(vec![outer.id.clone(), inner.id.clone()]));
     until(|| outer_dropped.load(Ordering::SeqCst) && inner_dropped.load(Ordering::SeqCst)).await;
+}
+
+/// Stopping a conversation stops what the person moved out of its turns, and nothing else.
+#[tokio::test]
+async fn stopping_a_conversation_cancels_only_its_moved_scripts() {
+    let f = fixture();
+    let elsewhere = VizierSession("agent-1".into(), chat().1, Some("other".into()));
+    let mut ids = vec![];
+    for (session, moved) in [(chat(), true), (chat(), false), (elsewhere, true)] {
+        let launch = Launch { moved, ..launch("1", 60) };
+        ids.push(f.scripts.launch(&ctx(session, 0), launch, hanging(Default::default())).await.unwrap().id);
+    }
+    let person = Canceller::Person("dani".into());
+    let states = async || {
+        let mut states = vec![];
+        for id in &ids {
+            states.push(f.storage.get_detached_script(id).await.unwrap().unwrap().state);
+        }
+        states
+    };
+    let expected =
+        [DetachedScriptState::Cancelled, DetachedScriptState::Running, DetachedScriptState::Running];
+
+    f.scripts.cancel_moved(&chat(), person.clone()).await;
+    assert_eq!(states().await, expected);
+    let stopped = f.storage.get_detached_script(&ids[0]).await.unwrap().unwrap();
+    assert_eq!(stopped.cancelled_by, Some(person));
+    until(|| f.scripts.live_count() == 2).await;
+    assert!(f.scripts.claim(&chat()).await.is_empty(), "nothing is delivered for it");
+
+    f.scripts.cancel_moved(&chat(), Canceller::Person("someone else".into())).await;
+    assert_eq!(states().await, expected);
 }
 
 /// Another process cancelled the row: the task sees it at its next progress write and stops.

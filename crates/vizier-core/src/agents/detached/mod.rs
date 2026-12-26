@@ -107,7 +107,10 @@ enum Stop {
 }
 
 struct Live {
-    agent_id: AgentId,
+    session: VizierSession,
+    /// Moved out of its turn by the person, not detached by the agent. Kept only here: a restart
+    /// interrupts every running script, so there is nothing to remember across one.
+    moved: bool,
     stop: watch::Sender<Stop>,
 }
 
@@ -134,6 +137,8 @@ pub struct Launch {
     pub timeout_secs: u64,
     /// Earlier than now for a script that was already running in the turn.
     pub started: tokio::time::Instant,
+    /// The person's "send now" moved it out of its turn: stopping the conversation stops it.
+    pub moved: bool,
 }
 
 impl DetachedScripts {
@@ -195,7 +200,7 @@ impl DetachedScripts {
         let (stop, stopped) = watch::channel(Stop::Run);
         self.inner.live.lock().insert(
             script.id.clone(),
-            Live { agent_id: script.agent_id.clone(), stop },
+            Live { session: script.session.clone(), moved: launch.moved, stop },
         );
 
         let span = tracing::info_span!(
@@ -233,6 +238,24 @@ impl DetachedScripts {
             }
         }
         Ok(outcome)
+    }
+
+    /// The person stopped the conversation: cancel the scripts they had moved out of its turns.
+    /// Those the agent detached itself keep running.
+    pub async fn cancel_moved(&self, session: &VizierSession, by: Canceller) {
+        let moved: Vec<DetachedScriptId> = self
+            .inner
+            .live
+            .lock()
+            .iter()
+            .filter(|(_, live)| live.moved && &live.session == session)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in moved {
+            if let Err(e) = self.cancel(&id, by.clone()).await {
+                tracing::warn!(script = %id, "could not stop a script with its conversation: {e}");
+            }
+        }
     }
 
     /// The agent's instance is stopping for an update or a restart: its scripts in this
@@ -362,7 +385,7 @@ impl Inner {
         self.live
             .lock()
             .iter()
-            .filter(|(_, live)| live.agent_id == agent_id)
+            .filter(|(_, live)| live.session.0 == agent_id)
             .map(|(id, _)| id.clone())
             .collect()
     }

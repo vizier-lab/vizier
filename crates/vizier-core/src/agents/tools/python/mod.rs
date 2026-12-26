@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-
+use futures::future::BoxFuture;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tracing::Instrument;
@@ -10,7 +10,7 @@ use tracing::Instrument;
 use crate::{
     agents::tools::{ToolCategory, ToolContext, ToolRouter, VizierTool},
     error::VizierError,
-    sandbox::{self, ExecutionReport, NoToolsBridge, SandboxBridge, SandboxLimits},
+    sandbox::{self, ExecutionReport, NoToolsBridge, SandboxBridge, SandboxLimits, ToolInvocationRecord},
     schema::{VizierAttachment, VizierResponse, VizierResponseContent},
 };
 
@@ -107,6 +107,7 @@ impl ExecutePython {
                     code: args.code,
                     timeout_secs,
                     started: tokio::time::Instant::now(),
+                    moved: false,
                 },
                 run,
             )
@@ -124,6 +125,130 @@ impl ExecutePython {
             attachments: vec![],
             ..Default::default()
         })
+    }
+
+    /// Run a script in the turn. If the person has a waiting message read meanwhile, the same
+    /// run goes on in the background and its handle is the answer.
+    async fn run_in_turn(
+        &self,
+        args: ExecutePythonInput,
+        ctx: &ToolContext,
+    ) -> Result<VizierResponse, VizierError> {
+        let started = tokio::time::Instant::now();
+        let progress = Arc::new(ProgressRelay::default());
+        let mut run: BoxFuture<'static, (ExecutionReport, Vec<VizierAttachment>)> = {
+            let (router, limits) = (self.router.clone(), self.limits);
+            let (code, ctx, progress) = (args.code.clone(), ctx.clone(), progress.clone());
+            Box::pin(async move {
+                let progress: ProgressFn = Arc::new(move |records| progress.report(records));
+                run_script(&router, &code, limits, limits.timeout, &ctx, Some(progress), None).await
+            })
+        };
+        let detached = self
+            .detached
+            .as_ref()
+            .filter(|_| crate::agents::detached::check_launch(ctx).is_ok());
+        if detached.is_some() {
+            ctx.handoff.offer();
+        }
+        let (report, attachments) = tokio::select! {
+            biased;
+            ran = &mut run => ran,
+            _ = ctx.handoff.requested() => {
+                let Some(detached) = detached else {
+                    return Err(VizierError("background work is not available".into()));
+                };
+                return move_to_background(detached, args, started, self.limits.timeout, run, progress, ctx).await;
+            }
+        };
+
+        Ok(VizierResponse {
+            timestamp: crate::time::now(),
+            content: VizierResponseContent::ToolResponse {
+                response: serde_json::to_value(report)
+                    .map_err(|err| VizierError(err.to_string()))?,
+            },
+            attachments,
+            ..Default::default()
+        })
+    }
+}
+
+/// Hand a running script to the background, where it has at least a detached script's default
+/// time, counted from when it started.
+async fn move_to_background(
+    detached: &crate::agents::detached::DetachedScripts,
+    args: ExecutePythonInput,
+    started: tokio::time::Instant,
+    turn_limit: std::time::Duration,
+    run: BoxFuture<'static, (ExecutionReport, Vec<VizierAttachment>)>,
+    progress: Arc<ProgressRelay>,
+    ctx: &ToolContext,
+) -> Result<VizierResponse, VizierError> {
+    let timeout_secs = turn_limit.as_secs().max(crate::schema::detached::DEFAULT_TIMEOUT_SECS);
+    let launch = crate::agents::detached::Launch {
+        intent: args.intent,
+        code: args.code,
+        timeout_secs,
+        started,
+        moved: true,
+    };
+    let runner: crate::agents::detached::ScriptRunner = Box::new(move |_ctx, sink| {
+        progress.attach(sink);
+        run
+    });
+    let script = detached.launch(ctx, launch, runner).await.map_err(|err| {
+        VizierError(format!(
+            "Interrupted: the person sent a message to be read now, and this script could not be \
+             moved to the background, so it was cut off partway: {err}"
+        ))
+    })?;
+    ctx.handoff.complete(crate::agents::handoff::Moved {
+        id: script.id.clone(),
+        deadline: started + std::time::Duration::from_secs(timeout_secs),
+    });
+    Ok(VizierResponse {
+        timestamp: crate::time::now(),
+        content: VizierResponseContent::ToolResponse {
+            response: serde_json::json!({
+                "detached": true,
+                "id": script.id,
+                "state": script.state,
+                "timeout_secs": script.timeout_secs,
+                "note": MOVED_NOTE,
+            }),
+        },
+        attachments: vec![],
+        ..Default::default()
+    })
+}
+
+/// What the agent is told about a script the person's message moved out of its turn.
+const MOVED_NOTE: &str = "The person sent a message to be read now, so this script was moved to \
+    the background and is still running: do not run it again. Its result arrives later as a \
+    `[Background work finished]` message. If their message makes it unnecessary, stop it with \
+    `cancel_detached_script`.";
+
+/// Passes a script's progress on once somebody wants it: nobody does until it is in the
+/// background.
+#[derive(Default)]
+struct ProgressRelay(parking_lot::Mutex<(Vec<ToolInvocationRecord>, Option<ProgressFn>)>);
+
+impl ProgressRelay {
+    fn report(&self, records: &[ToolInvocationRecord]) {
+        let mut relay = self.0.lock();
+        relay.0 = records.to_vec();
+        if let Some(sink) = &relay.1 {
+            sink(records);
+        }
+    }
+
+    fn attach(&self, sink: ProgressFn) {
+        let mut relay = self.0.lock();
+        if !relay.0.is_empty() {
+            sink(&relay.0);
+        }
+        relay.1 = Some(sink);
     }
 }
 
@@ -157,18 +282,7 @@ impl VizierTool for ExecutePython {
         if args.detached {
             return self.launch_detached(args, timeout_secs, ctx).await;
         }
-        let (report, attachments) =
-            run_script(&self.router, &args.code, self.limits, self.limits.timeout, ctx, None, None).await;
-
-        Ok(VizierResponse {
-            timestamp: crate::time::now(),
-            content: VizierResponseContent::ToolResponse {
-                response: serde_json::to_value(report)
-                    .map_err(|err| VizierError(err.to_string()))?,
-            },
-            attachments,
-            ..Default::default()
-        })
+        self.run_in_turn(args, ctx).await
     }
 }
 
