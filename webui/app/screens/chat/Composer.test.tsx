@@ -6,14 +6,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../api/client', async (original) => ({ ...(await original<object>()), api: { get: () => Promise.resolve([]) } }))
 
+vi.mock('../../lib/upload', async (original) => ({ ...(await original<object>()), uploadFile: vi.fn() }))
+
+import { uploadFile } from '../../lib/upload'
+import { draftKey, useDrafts } from '../../stores/chatDrafts'
+import { offerOf } from '../../stores/actions'
 import { Composer } from './Composer'
 
 // Unmounting mid-animation cancels it, which happy-dom reports as an unhandled rejection.
 MotionGlobalConfig.skipAnimations = true
 
+const stored = new Map<string, string>()
 let host: HTMLElement
 let root: Root
 beforeEach(() => {
+    stored.clear()
+    ;(globalThis as { localStorage?: unknown }).localStorage = {
+        getItem: (k: string) => stored.get(k) ?? null,
+        setItem: (k: string, v: string) => void stored.set(k, v),
+        removeItem: (k: string) => void stored.delete(k),
+    }
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     host = document.body.appendChild(document.createElement('div'))
     root = createRoot(host)
@@ -155,6 +167,68 @@ describe('the message box', () => {
         expect(host.querySelector('#aside')).toBe(aside)
         expect(aside.parentElement!.className).toBe('contents')
         expect(onClose).not.toHaveBeenCalled()
+    })
+
+    const field = () => host.querySelector('textarea')!
+    const [first, second] = ['a', 'b'].map((topic) => draftKey('u', 'oz', 'web', topic))
+    const drop = (name: string) => drag('drop', host, new File(['x'], name))
+
+    it('keeps what is typed and attached with its conversation', async () => {
+        host.setAttribute('data-inset', '')
+        await draw({ draft: first })
+        await type('half a thought')
+        await drop('notes.md')
+        await draw({ draft: second })
+        expect(field().value).toBe('')
+        expect(host.textContent).not.toContain('notes.md')
+        await draw({ draft: first })
+        expect(field().value).toBe('half a thought')
+        expect(host.textContent).toContain('notes.md')
+        useDrafts.getState().forget(first)
+    })
+
+    it('reads the text back after a reload, and forgets it once sent', async () => {
+        await draw({ draft: first })
+        await type('half a thought')
+        await act(async () => useDrafts.setState({ text: {}, files: {} }))
+        expect(field().value).toBe('half a thought')
+        await press(button('Send'))
+        expect(field().value).toBe('')
+        expect(stored.has(first)).toBe(false)
+    })
+
+    it('puts back a draft that made way for a command', async () => {
+        await draw({ draft: first })
+        await type('half a thought')
+        await act(async () => offerOf('checkpoint')!.run())
+        expect(field().value).toBe('/checkpoint')
+        await draw({ draft: second })
+        await draw({ draft: first })
+        expect(field().value).toBe('half a thought')
+        await act(async () => useDrafts.getState().forget(first))
+    })
+
+    it('settles the conversation an upload was sent from, not the one on screen', async () => {
+        let done = (_: unknown) => {}
+        vi.mocked(uploadFile).mockReturnValue(new Promise((resolve) => (done = resolve)) as never)
+        host.setAttribute('data-inset', '')
+        const sent = vi.fn()
+        const other = vi.fn()
+        await draw({ draft: first, onSend: sent })
+        await type('see this')
+        await drop('notes.md')
+        await press(button('Send'))
+        await draw({ draft: second, onSend: other })
+        expect(button('Uploading')).toBeNull()
+        await type('something else')
+        await act(async () => done({ filename: 'notes.md', content: { local: 'x' } }))
+        expect(sent).toHaveBeenCalledOnce()
+        expect(other).not.toHaveBeenCalled()
+        expect(field().value).toBe('something else')
+        await draw({ draft: first })
+        expect(field().value).toBe('')
+        expect(host.textContent).not.toContain('notes.md')
+        await act(async () => useDrafts.getState().forget(second))
     })
 
     it('is Stop while the agent works and nothing is typed', async () => {

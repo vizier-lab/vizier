@@ -46,6 +46,7 @@ import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
 import { canManageArtifacts, useAgentAllows } from '../../lib/access'
 import { useTurns } from '../../stores/turns'
+import { draftKey } from '../../stores/chatDrafts'
 import { handoff } from '../../stores/handoff'
 import { usePin } from './usePin'
 import { conversationTitle, UNTITLED } from '../../lib/conversations'
@@ -152,6 +153,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         channelId: channel,
         topicId,
     } : null, [userId, agentId, channel, topicId])
+    const draft = userId && topicId ? draftKey(userId, agentId, channel, topicId) : undefined
     const [chatChoice, setChatChoice] = useState<ChatChoice | null>(null)
     const [modelChoiceAvailable, setModelChoiceAvailable] = useState(true)
     useEffect(() => {
@@ -574,6 +576,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         </HostLine>
                     )}
                     <Composer
+                        draft={draft}
                         context={usage ? { used: usage.used, window: usage.window, detail: modelName } : undefined}
                         companion={companion}
                         remote={remote}

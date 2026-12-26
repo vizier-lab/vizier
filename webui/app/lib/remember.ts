@@ -13,9 +13,11 @@ export function read<T>(key: string, fallback: T): T {
     }
 }
 
+/** `undefined` forgets the key. */
 export function write(key: string, value: unknown) {
     try {
-        localStorage.setItem(key, JSON.stringify(value))
+        if (value === undefined) localStorage.removeItem(key)
+        else localStorage.setItem(key, JSON.stringify(value))
     } catch {
         /* not remembered */
     }
