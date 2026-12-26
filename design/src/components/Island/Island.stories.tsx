@@ -23,6 +23,7 @@ import {
   IslandList,
   IslandModel,
   IslandModels,
+  IslandOff,
   IslandRule,
   IslandSaid,
   IslandTool,
@@ -440,5 +441,19 @@ export const Permissions: Story = {
       <SystemPermission name="Accessibility" detail="Read windows, point, click and type" allowed={false} onOpen={noop} />
       <SystemPermission name="Screen recording" detail="See pictures of windows" allowed onOpen={noop} />
     </Island>
+  ),
+};
+
+/** Opened while Companion is switched off. */
+export const Off: Story = {
+  render: () => (
+    <div className="flex flex-col gap-24">
+      <Island>
+        <IslandOff onTurnOn={noop} onSettings={noop} onClose={noop} />
+      </Island>
+      <Island>
+        <IslandOff onTurnOn={noop} onSettings={noop} onClose={noop} error="The settings could not be saved: the disk is full" />
+      </Island>
+    </div>
   ),
 };

@@ -79,3 +79,26 @@ export const Steps: Story = {
     />
   ),
 };
+
+/** Across its row, for a level in Settings. */
+export const Fill: Story = {
+  args: Default.args,
+  render: function Render() {
+    const [v, setV] = useState("borrow");
+    return (
+      <div className="w-540 max-w-full">
+        <FilterTabs
+          fill
+          aria-label="How far they may go"
+          value={v}
+          onChange={setV}
+          options={[
+            { value: "point", label: "Look and point" },
+            { value: "click", label: "Click and type" },
+            { value: "borrow", label: "Borrow the mouse" },
+          ]}
+        />
+      </div>
+    );
+  },
+};
