@@ -88,6 +88,7 @@ struct Part {
 
 impl Part {
     /// `Err` holds the 416 answer.
+    #[allow(clippy::result_large_err)]
     fn of(range: Option<&str>, len: u64) -> Result<Self, Option<Response>> {
         match range.map(|r| parse_range(r, len)) {
             None | Some(RangeRequest::Ignore) => Ok(Self { len, span: None }),
