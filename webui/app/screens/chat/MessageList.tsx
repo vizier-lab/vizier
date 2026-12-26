@@ -675,9 +675,21 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                 queued={{ sending: q.sending, failed: q.nowFailed, onSendNow: onSendNow && canSendNow(q) ? () => onSendNow(q.sentAt) : undefined }}
                 seed={me?.username}
                 references={q.references?.length ? <SentReferences references={q.references} files={state.files} onShow={showEntry} /> : undefined}
-                attachments={q.attachments?.length ? <ReplyMedia attachments={q.attachments} /> : undefined}
+                attachments={
+                    q.recording ? (
+                        <ReplyMedia
+                            attachments={[q.recording]}
+                            spoken={{ attachment: q.recording, transcript: q.text || null }}
+                            onSurface
+                            transcribing={!q.text}
+                        />
+                    ) : q.attachments?.length ? (
+                        <ReplyMedia attachments={q.attachments} />
+                    ) : undefined
+                }
             >
-                <Markdown size="document" slashWords>{q.text}</Markdown>
+                {/* A voice message's transcript sits behind "Show transcript" in its player. */}
+                {!q.recording && <Markdown size="document" slashWords>{q.text}</Markdown>}
             </UserMessage>,
             `q-${q.id}`,
             q.text
