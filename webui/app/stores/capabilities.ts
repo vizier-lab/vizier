@@ -12,6 +12,8 @@ type CapabilitiesStore = {
     features: string[] | null
     /** The API contract the server speaks; `null` from a server before the field. */
     apiVersion: { major: number; minor: number } | null
+    /** The largest file the server accepts, in bytes; `null` for no limit, or when it did not say. */
+    maxUploadBytes: number | null
     loaded: boolean
     load: () => Promise<void>
     /** Whether the build has this capability. */
@@ -25,15 +27,16 @@ export const useCapabilities = create<CapabilitiesStore>()((set, get) => ({
     apps: isDesktop,
     features: null,
     apiVersion: null,
+    maxUploadBytes: null,
     loaded: false,
     load: async () => {
         try {
             const capabilities = await getCapabilities()
             const features = Array.isArray(capabilities?.features) ? capabilities.features : null
-            set({ features, apiVersion: capabilities?.api_version ?? null, loaded: true })
+            set({ features, apiVersion: capabilities?.api_version ?? null, maxUploadBytes: capabilities?.max_upload_bytes ?? null, loaded: true })
         } catch {
             // A server from before this route has every build feature it ever had.
-            set({ features: null, apiVersion: null, loaded: true })
+            set({ features: null, apiVersion: null, maxUploadBytes: null, loaded: true })
         }
     },
     has: (name) => hasCapability(get().features, name),

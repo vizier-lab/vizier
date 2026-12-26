@@ -10,6 +10,7 @@ import {
 } from '@vizier/design'
 import { useState } from 'react'
 import { downloadFile } from '../../lib/download'
+import { usePictures } from '../../lib/pictures'
 import { fileSize } from '../../lib/upload'
 import { FilePreviewModal, type PreviewFile } from '../shared/FilePreviewModal'
 import { kindOf, mimeOf, usePreview, type StripFile } from '../shared/FileStrip'
@@ -93,6 +94,19 @@ function Film({ file }: { file: DeliveredFile }) {
     )
 }
 
+function Pictures({ files, onOpen }: { files: DeliveredFile[]; onOpen: (f: DeliveredFile) => void }) {
+    // Past four, the grid only counts them.
+    const shown = usePictures(files.slice(0, 4), 'screen')
+    return (
+        <DeliveryPictures
+            pictures={files.map((f, i) => ({ ...shown[i], name: f.name }))}
+            meta={files.length === 1 ? metaOf(files[0]) : fileExtension(files[0].name)}
+            onOpen={(i) => onOpen(files[i])}
+            onDownload={() => files.forEach(download)}
+        />
+    )
+}
+
 /**
  * What the agent handed over in its reply, lifted off the page: one file as itself, two or more
  * pictures as one grid, anything else as one bundle with a row each. A press opens the preview,
@@ -112,14 +126,7 @@ export function Deliveries({ files }: { files: DeliveredFile[] }) {
 
     let body
     if (pictures)
-        body = (
-            <DeliveryPictures
-                pictures={files.map((f) => ({ src: f.src ?? undefined, name: f.name }))}
-                meta={files.length === 1 ? metaOf(files[0]) : fileExtension(files[0].name)}
-                onOpen={(i) => opener(files[i])?.()}
-                onDownload={() => files.forEach(download)}
-            />
-        )
+        body = <Pictures files={files} onOpen={(f) => opener(f)?.()} />
     else if (files.length === 1) {
         const f = files[0]
         const media = mediaOf(f)

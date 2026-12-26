@@ -21,7 +21,14 @@ vi.mock('../api/transport', async (importOriginal) => {
     }
 })
 
-import { assetPath, assetSrc } from './fileUrls'
+import { assetPath, assetSrc, withSize } from './fileUrls'
+
+describe('the address of a smaller copy', () => {
+    it('adds the size beside whatever the address already asks', () => {
+        expect(withSize('/files/abc', 'card')).toBe('/files/abc?size=card')
+        expect(withSize('/agents/oz/artifacts/a/content?v=3', 'screen')).toBe('/agents/oz/artifacts/a/content?v=3&size=screen')
+    })
+})
 
 describe('a server file as an element can load it', () => {
     it('uses the asset scheme in the app on a server too', () => {

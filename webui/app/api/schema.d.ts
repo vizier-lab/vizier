@@ -2891,6 +2891,11 @@ export interface components {
                 features: string[];
                 /** @description `full` (every optional flag), `default` (the shipped default build) or `custom`. */
                 flavour: components["schemas"]["Flavour"];
+                /**
+                 * Format: int64
+                 * @description The largest file `POST /files/upload` accepts, in bytes; null for no limit.
+                 */
+                max_upload_bytes?: number | null;
                 /** @description The server's version. */
                 version: string;
             };
@@ -5485,6 +5490,11 @@ export interface components {
             features: string[];
             /** @description `full` (every optional flag), `default` (the shipped default build) or `custom`. */
             flavour: components["schemas"]["Flavour"];
+            /**
+             * Format: int64
+             * @description The largest file `POST /files/upload` accepts, in bytes; null for no limit.
+             */
+            max_upload_bytes?: number | null;
             /** @description The server's version. */
             version: string;
         };
@@ -9206,6 +9216,14 @@ export interface components {
             /** @description Shares to create or change, each at a preset. */
             set?: components["schemas"]["SetShare"][];
         };
+        /** @description The upload form. */
+        UploadForm: {
+            /**
+             * Format: binary
+             * @description The file, with its name.
+             */
+            file: string;
+        };
         UploadRequest: {
             /** @description Base64-encoded file content */
             file: string;
@@ -10193,7 +10211,18 @@ export interface operations {
     };
     get_agent_artifact_content: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description `card` (480 px) or `screen` (2560 px): a smaller copy of an image. An image that already
+                 *     fits, or an animation at `screen`, comes as it is.
+                 */
+                size?: string;
+                /**
+                 * @description The artifact's `version`. While it is the current one the answer may be kept for good;
+                 *     the current content is returned either way.
+                 */
+                v?: number;
+            };
             header?: never;
             path: {
                 /** @description Agent ID */
@@ -10223,6 +10252,22 @@ export interface operations {
                     "application/octet-stream": number[];
                 };
             };
+            /** @description The copy named by `If-None-Match` is current */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown size */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
             /** @description No artifact view permission */
             403: {
                 headers: {
@@ -10234,6 +10279,15 @@ export interface operations {
             };
             /** @description Artifact not found or content unavailable */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description `no_preview`: a size was asked for and none can be made of this file */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15425,13 +15479,15 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description A form with the file in it, which is stored as it arrives, or the file as base64 in JSON */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UploadRequest"];
+                "multipart/form-data": components["schemas"]["UploadForm"];
             };
         };
         responses: {
-            /** @description File uploaded successfully */
+            /** @description The file is stored */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -15440,7 +15496,7 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_UploadResponse"];
                 };
             };
-            /** @description Bad request */
+            /** @description No file, no name, an empty file or bad base64 */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15451,6 +15507,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description `file_too_large`: over `max_upload_bytes` of `/utils/capabilities` */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15471,7 +15536,13 @@ export interface operations {
     };
     download_file: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description `card` (480 px) or `screen` (2560 px): a smaller copy of an image. An image that already
+                 *     fits, or an animation at `screen`, comes as it is.
+                 */
+                size?: string;
+            };
             header?: never;
             path: {
                 /** @description File ID to download */
@@ -15490,8 +15561,42 @@ export interface operations {
                     "application/octet-stream": number[];
                 };
             };
+            /** @description A byte range of it */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": number[];
+                };
+            };
+            /** @description The copy named by `If-None-Match` is current */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown size */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
             /** @description File not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description `no_preview`: a size was asked for and none can be made of this file */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

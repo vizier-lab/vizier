@@ -1,11 +1,7 @@
-import { api, request } from '../api/client'
 import type { VizierAttachment } from '../api/frames'
+import { transport, type UploadInit } from '../api/transport'
 
-/** 25 MiB of file, the limit the composer attaches under. The server has no cap of its own on
- * `/files/upload` yet; the apps route caps its body at 36 MiB, which is 25 MiB in base64. */
-export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
-
-/** The file's bytes as base64, which is how `/files/upload` takes them. */
+/** The file's bytes as base64, which is how an app's files are added. */
 export function fileToBase64(file: Blob): Promise<string> {
     return new Promise((resolve, reject) => {
         const reader = new FileReader()
@@ -15,59 +11,32 @@ export function fileToBase64(file: Blob): Promise<string> {
     })
 }
 
-export async function uploadFile(file: File, signal?: AbortSignal): Promise<VizierAttachment> {
-    const res = await request<{ url: string }>(
-        'POST',
-        '/files/upload',
-        { file: await fileToBase64(file), filename: file.name },
-        { signal }
-    )
+/** Uploads a file, as it is read: however large, it is never held in memory here. */
+export async function uploadFile(file: File, init?: UploadInit): Promise<VizierAttachment> {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    const res = await transport.upload<{ url: string }>('/files/upload', form, init)
     return { filename: file.name, content: { local: res.url } }
 }
 
-/** Uploads a file and answers its id, which a Workspace message refers to it by. */
-export async function uploadFileId(file: File): Promise<string> {
-    const res = await api.post<{ file_id: string }>('/files/upload', { file: await fileToBase64(file), filename: file.name })
-    return res.file_id
+/** "Over the 25 MB limit" for a file larger than `limit` bytes; nothing for one that may go. */
+export function overLimit(size: number, limit: number | null): string | undefined {
+    return limit !== null && size > limit ? `Over the ${Math.round(limit / MB)} MB limit` : undefined
 }
+
+const MB = 1024 * 1024
 
 /** "12 KB", "3.4 MB" */
 export function fileSize(bytes: number): string {
     if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+    if (bytes < MB) return `${Math.round(bytes / 1024)} KB`
+    return `${(bytes / MB).toFixed(1)} MB`
 }
 
-/** How one file of a batch ended. */
-export type UploadOutcome = {
-    id: number
-    /** The uploaded attachment, when the file made it. */
-    attachment?: VizierAttachment
-    /** Why it didn't, when it didn't. */
-    reason?: string
-}
-
-/**
- * Uploads each file on its own, so one that fails doesn't take the whole batch down with it.
- * A file whose upload was called off ends without a reason: it was taken out on purpose.
- */
-export async function uploadEach(
-    files: { id: number; file: File; signal: AbortSignal }[],
-    start: (file: File, signal: AbortSignal) => Promise<VizierAttachment>
-): Promise<UploadOutcome[]> {
-    const results = await Promise.allSettled(files.map((f) => start(f.file, f.signal)))
-    return results.map((result, i) => {
-        const id = files[i].id
-        if (result.status === 'fulfilled') return { id, attachment: result.value }
-        if (isAbort(result.reason)) return { id }
-        return { id, reason: message(result.reason) }
-    })
-}
-
-function isAbort(reason: unknown): boolean {
-    return typeof reason === 'object' && reason !== null && (reason as { name?: string }).name === 'AbortError'
-}
-
-function message(reason: unknown): string {
-    return reason instanceof Error ? reason.message : String(reason)
+/** "1.2 of 4.8 MB": both in the unit of the whole, so only one number moves. */
+export function sentOf(sent: number, total: number): string {
+    if (total < 1024) return `${sent} of ${total} B`
+    if (total < MB) return `${Math.round(sent / 1024)} of ${Math.round(total / 1024)} KB`
+    const mb = (bytes: number) => (total < 100 * MB ? (bytes / MB).toFixed(1) : String(Math.round(bytes / MB)))
+    return `${mb(sent)} of ${mb(total)} MB`
 }

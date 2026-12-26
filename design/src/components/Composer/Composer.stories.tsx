@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
-import { Attachment } from "../Attachment/Attachment";
+import flame from "../../stories/flame-after.svg";
+import { UploadRow, UploadTile } from "../UploadTile";
 import { ContextButton, ContextFact, ContextMeter } from "../ContextRing/ContextRing";
 import { EffortControl } from "../EffortControl/EffortControl";
 import { Picker } from "../Picker/Picker";
@@ -230,38 +231,85 @@ export const Phone: Story = { decorators: phoneBox, render: (args) => <Working {
 /** The skill menu, filtering as you type. */
 export const SkillsOpen: Story = { args: { value: "/co" } };
 
-export const WithAttachments: Story = {
+const files = (n: number) => (n === 1 ? "1 file" : `${n} files`);
+
+export const WithFiles: Story = {
   args: {
-    value: "What changed between these two runs?",
+    value: "Here is everything from the site visit.",
     attachments: (
-      <>
-        <Attachment name="bench-old.csv" detail="12 KB" onRemove={() => {}} />
-        <Attachment name="bench-new.csv" detail="9 KB" onRemove={() => {}} />
-        <Attachment name="flame.png" detail="88 KB" onRemove={() => {}} />
-      </>
+      <UploadRow label={files(2)}>
+        <UploadTile name="site-north.jpg" picture={flame} amount="4.8 MB" onRemove={() => {}} />
+        <UploadTile name="walkthrough.mp4" kind="video" amount="212 MB" onRemove={() => {}} />
+      </UploadRow>
     ),
   },
 };
 
+const sending = {
+  value: "Here is everything from the site visit.",
+  uploading: true,
+  sending: { files: 2, amount: "96.4 of 222 MB", onCancel: () => {} },
+  attachments: (
+    <UploadRow label={files(3)}>
+      <UploadTile name="site-north.jpg" picture={flame} state="sent" onRemove={() => {}} />
+      <UploadTile name="site-gate.jpg" picture={flame} state="saving" onRemove={() => {}} />
+      <UploadTile name="walkthrough.mp4" kind="video" state="sending" amount="86.5 of 212 MB" progress={0.41} onRemove={() => {}} />
+    </UploadRow>
+  ),
+};
+
 /**
- * An attachment is on its way: the chip shows the upload, and Send waits for it in place of its
- * icon, so a second send can't go out with the same files.
+ * The files are on their way: each tile shows its own, the line beside the plus all of them, and
+ * Send waits, so a second send can't go out with the same files.
  */
-export const Uploading: Story = {
-  args: {
-    value: "here is the diagram",
-    uploading: true,
-    attachments: (
-      <Attachment name="diagram.png" state="uploading" detail="88 KB" onRemove={() => {}} />
-    ),
-  },
+export const Sending: Story = {
+  args: { ...sending, beforeSend: <Model /> },
   play: async ({ canvasElement }) => {
     const send = canvasElement.querySelector<HTMLButtonElement>('button[aria-label="Uploading"]');
     if (!send) throw new Error("the send button is not showing the upload");
     if (!send.disabled) throw new Error("the send button can still be pressed");
-    if (!canvasElement.querySelector('[role="status"]')) {
-      throw new Error("the chip is not showing the upload");
+    if (canvasElement.querySelectorAll('[role="progressbar"]').length !== 2) {
+      throw new Error("the tiles are not showing the uploads");
     }
+  },
+};
+
+/** The model's name makes way while files are on their way. */
+export const SendingOnAPhone: Story = { decorators: phoneBox, args: { ...sending, phone: true, beforeSend: <Model phone /> } };
+
+/** One file did not arrive, so nothing was sent: the text and the files stay, and Send tries again. */
+export const Held: Story = {
+  args: {
+    value: "Here is everything from the site visit.",
+    held: "Message not sent. Press Send to try again, or remove the file.",
+    beforeSend: <Model />,
+    attachments: (
+      <UploadRow label={files(2)} held>
+        <UploadTile name="site-north.jpg" picture={flame} state="sent" onRemove={() => {}} />
+        <UploadTile name="walkthrough.mp4" kind="video" state="failed" reason="Connection dropped" onRemove={() => {}} />
+      </UploadRow>
+    ),
+  },
+};
+
+/** Many files stay on one line, which fades where there is more; a failed one comes into view. */
+export const TwelveFiles: Story = {
+  args: {
+    ...Held.args,
+    attachments: (
+      <UploadRow label={files(12)} held>
+        {Array.from({ length: 12 }, (_, i) => (
+          <UploadTile
+            key={i}
+            name={`site-${String(i + 1).padStart(2, "0")}.jpg`}
+            picture={flame}
+            state={i === 7 ? "failed" : "sent"}
+            reason="Connection dropped"
+            onRemove={() => {}}
+          />
+        ))}
+      </UploadRow>
+    ),
   },
 };
 

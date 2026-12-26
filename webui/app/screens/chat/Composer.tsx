@@ -1,9 +1,11 @@
 import {
-    Attachment,
     Composer as LibraryComposer,
     DropZone,
+    UploadRow,
+    UploadTile,
     VoiceRecorder,
     type ComposerCompanion,
+    type UploadTileState,
     type ComposerRemote,
     type ComposerOpened,
     type ComposerWork,
@@ -13,14 +15,16 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../api/client'
+import { aborted, ApiError, isAborted } from '../../api/transport'
 import { entityToken, insertEntityLink } from '../../lib/entityLinks'
 import { useAction } from '../../stores/actions'
 import { isEntitySuggestion, suggestionsFor, useLinkTargets, type EntitySuggestion } from '../../stores/linkTargets'
 import { skillDescription } from '../../lib/skillDescription'
 import { useFileDrop } from '../../lib/useFileDrop'
 import { useMobile } from '../../lib/useMobile'
+import { useCapabilities } from '../../stores/capabilities'
 import { toast } from '../../stores/toasts'
-import { fileSize, MAX_UPLOAD_BYTES, uploadEach, uploadFile } from '../../lib/upload'
+import { fileSize, overLimit, sentOf, uploadFile } from '../../lib/upload'
 import { WavRecorder } from '../../lib/wavRecorder'
 import type { VizierAttachment } from '../../api/frames'
 import { useAgentAllows } from '../../lib/access'
@@ -39,12 +43,38 @@ const BUILTIN: SkillMenuItem[] = [
     { name: 'btw', description: 'Ask a side question that is never saved' },
 ]
 
+/** A file of the message being written. */
 type Pending = {
     id: number
     file: File
-    state: 'ready' | 'uploading' | 'failed'
+    state: UploadTileState
+    /** How many of its bytes have gone. */
+    sent: number
+    /** Why it failed. */
     reason?: string
+    /** Too large for this server when it was added: it is never sent. */
+    refused?: boolean
+    /** Where it is stored, once it is. */
+    attachment?: VizierAttachment
+    /** The picture itself, for its tile. */
+    picture?: string
 }
+
+const DRAWN = /^image\/(png|jpe?g|gif|webp|avif|svg\+xml)$/
+
+/** What stands on a tile for a file without a picture. */
+const kindOf = (file: File): 'image' | 'video' | 'audio' | 'file' => {
+    const kind = file.type.split('/')[0]
+    return kind === 'image' || kind === 'video' || kind === 'audio' ? kind : 'file'
+}
+
+/** Why an upload failed, in the few words a tile has room for. */
+function failure(e: unknown): string {
+    if (e instanceof ApiError && e.code === 'unreachable') return 'Connection dropped'
+    return e instanceof Error && e.message ? e.message : 'Not uploaded'
+}
+
+const files = (n: number) => (n === 1 ? '1 file' : `${n} files`)
 
 type Props = {
     agentId: string
@@ -90,6 +120,8 @@ type Props = {
 
 let pendingId = 1
 
+const sum = (all: Pending[], of: (p: Pending) => number) => all.reduce((n, p) => n + of(p), 0)
+
 /** The library Composer wired to uploads, voice and the slash menu. */
 
 /** How many levels the recorder keeps: more than the widest composer has bars (a bar is 4px). */
@@ -122,14 +154,25 @@ export function Composer({
     const mobile = useMobile()
     const [value, setValue] = useState('')
     const [pending, setPending] = useState<Pending[]>([])
-    // A file is on its way: the chips show it and Send waits for it.
+    // The files as they are now, for a send that has been waiting for them.
+    const latest = useRef(pending)
+    const update = useCallback((next: (all: Pending[]) => Pending[]) => {
+        latest.current = next(latest.current)
+        setPending(latest.current)
+    }, [])
+    const patch = (id: number, change: Partial<Pending>) =>
+        update((all) => all.map((p) => (p.id === id ? { ...p, ...change } : p)))
+    // A file is on its way: its tile shows it and Send waits for it.
     const [uploading, setUploading] = useState(false)
+    // A file didn't arrive, so the message was not sent.
+    const [held, setHeld] = useState(false)
+    const maxUploadBytes = useCapabilities((s) => s.maxUploadBytes)
     // A send in flight: a second one would upload the same files twice and send the message twice.
     const sending = useRef(false)
-    // The upload of every file in flight, so a chip taken out mid-upload can be called off.
+    // The upload of every file in flight, so one or all can be called off.
     const aborts = useRef(new Map<number, AbortController>())
-    // The chips taken out while their upload ran: a finished upload isn't sent anyway.
-    const removed = useRef(new Set<number>())
+    // The person called the whole send off.
+    const called = useRef(false)
     const [skills, setSkills] = useState<SkillMenuItem[]>(BUILTIN)
     const [voice, setVoice] = useState<{
         mode: 'recording' | 'recorded'
@@ -279,41 +322,38 @@ export function Composer({
         }
     )
 
-    const add = useCallback((files: File[]) => {
-        const tooBig = files.filter((file) => file.size > MAX_UPLOAD_BYTES)
-        if (tooBig.length) {
-            toast.error(
-                tooBig.length === 1
-                    ? `${tooBig[0].name} is over 25 MB`
-                    : `${tooBig.length} files are over 25 MB`,
-                'They were not attached.'
-            )
-        }
-        setPending((p) => [
-            ...p,
-            ...files.map((file): Pending =>
-                file.size > MAX_UPLOAD_BYTES
-                    ? {
-                          id: pendingId++,
-                          file,
-                          state: 'failed',
-                          reason: 'over 25 MB',
-                      }
-                    : { id: pendingId++, file, state: 'ready' }
-            ),
-        ])
-    }, [])
+    const add = useCallback(
+        (added: File[]) =>
+            update((all) => [
+                ...all,
+                ...added.map((file): Pending => {
+                    const reason = overLimit(file.size, maxUploadBytes)
+                    return {
+                        id: pendingId++,
+                        file,
+                        sent: 0,
+                        state: reason ? 'failed' : 'ready',
+                        reason,
+                        refused: !!reason,
+                        picture: DRAWN.test(file.type) ? URL.createObjectURL(file) : undefined,
+                    }
+                }),
+            ]),
+        [maxUploadBytes, update]
+    )
+
+    const forget = (p: Pending) => p.picture && URL.revokeObjectURL(p.picture)
+    useEffect(() => () => latest.current.forEach(forget), [])
 
     // The box is too small to aim at: the whole panel takes the files. The island is small itself.
     const drop = useFileDrop(box, add, bare)
     const dropZone = <DropZone look={bare ? 'overlay' : 'cover'} active={drop.over} hint="Files, images and audio" />
 
-    /** Takes a chip out of the composer, calling off its upload when one is running. */
-    const remove = (id: number) => {
-        removed.current.add(id)
-        aborts.current.get(id)?.abort()
-        aborts.current.delete(id)
-        setPending((all) => all.filter((x) => x.id !== id))
+    /** Takes a file out of the message, calling off its upload when one is running. */
+    const remove = (p: Pending) => {
+        aborts.current.get(p.id)?.abort()
+        forget(p)
+        update((all) => all.filter((x) => x.id !== p.id))
     }
 
     const send = async (queue = false) => {
@@ -348,70 +388,63 @@ export function Composer({
             change('')
             return
         }
-        const ready = pending.filter((p) => p.state === 'ready')
-        if (!text && ready.length === 0) return
-        // A message of its own goes out at once; only files take a moment.
-        const hasFiles = ready.length > 0
+        // A refused file is not part of the message, and never holds it back.
+        const batch = pending.filter((p) => !p.refused).map((p) => p.id)
+        if (!text && batch.length === 0) return
         sending.current = true
-        if (hasFiles) setUploading(true)
-        removed.current.clear()
+        called.current = false
+        setHeld(false)
         try {
-            const uploads = ready.map((p) => {
-                const controller = new AbortController()
-                aborts.current.set(p.id, controller)
-                return { id: p.id, file: p.file, signal: controller.signal }
-            })
-            // The chips say the upload is running while it does.
-            setPending((all) =>
-                all.map((p) => (p.state === 'ready' ? { ...p, state: 'uploading' } : p))
-            )
-            const outcomes = await uploadEach(uploads, (file, signal) =>
-                uploadFile(file, signal)
-            )
-            const uploaded: VizierAttachment[] = []
-            const failed: string[] = []
-            for (const outcome of outcomes) {
-                if (outcome.attachment) {
-                    // A file taken out mid-upload isn't sent, even if its upload finished anyway.
-                    if (!removed.current.has(outcome.id)) uploaded.push(outcome.attachment)
-                } else if (outcome.reason) {
-                    failed.push(outcome.reason)
-                }
+            if (batch.length > 0) {
+                setUploading(true)
+                // One that is stored already is not sent again.
+                await Promise.all(pending.filter((p) => batch.includes(p.id) && !p.attachment).map(upload))
             }
-            // The files that made it leave the composer; the ones that didn't say why.
-            setPending((all) =>
-                all.flatMap((p) => {
-                    const outcome = outcomes.find((o) => o.id === p.id)
-                    if (!outcome) return [p]
-                    if (outcome.attachment && !removed.current.has(p.id)) return []
-                    if (outcome.reason)
-                        return [{ ...p, state: 'failed' as const, reason: outcome.reason }]
-                    return [p]
-                })
-            )
-            if (uploaded.length === 0 && failed.length > 0) {
-                // Nothing made it: the text and the files stay, so the send can be tried again.
-                toast.error("Couldn't upload the attachment", failed[0])
-                return
-            }
-            onSend(text, uploaded, spoken, queue)
+            // Called off: the text and the files are as they were.
+            if (called.current) return
+            // What is left of the message: a file taken out meanwhile doesn't go with it.
+            const files = latest.current.filter((p) => batch.includes(p.id))
+            if (files.some((p) => !p.attachment)) return setHeld(true)
+            if (!text && files.length === 0) return
+            onSend(text, files.map((p) => p.attachment!), spoken, queue)
+            files.forEach(forget)
+            update((all) => all.filter((p) => !batch.includes(p.id)))
             // Only the text that was sent is cleared: what was typed meanwhile stays.
             const draft = aside.current
             aside.current = ''
             setValue((current) => (current === typed ? draft : current))
-            if (failed.length) {
-                toast.error(
-                    failed.length === 1
-                        ? "Couldn't upload an attachment"
-                        : `Couldn't upload ${failed.length} attachments`,
-                    failed[0]
-                )
-            }
         } finally {
             sending.current = false
             setUploading(false)
-            aborts.current.clear()
         }
+    }
+
+    /** Uploads one file and says on its tile how that goes. It never throws. */
+    const upload = async (p: Pending) => {
+        const stop = new AbortController()
+        aborts.current.set(p.id, stop)
+        patch(p.id, { state: 'sending', sent: 0, reason: undefined })
+        try {
+            const attachment = await uploadFile(p.file, {
+                signal: stop.signal,
+                // The form around the file is counted too, so its total is a little over the file's.
+                onProgress: ({ sent, total }) =>
+                    !stop.signal.aborted && patch(p.id, sent >= total ? { state: 'saving', sent: p.file.size } : { sent: Math.min(sent, p.file.size) }),
+            })
+            // Called off as it arrived: it is stored, but it is not wanted.
+            if (stop.signal.aborted) throw aborted()
+            patch(p.id, { state: 'sent', sent: p.file.size, attachment })
+        } catch (e) {
+            patch(p.id, isAborted(e) || stop.signal.aborted ? { state: 'ready', sent: 0 } : { state: 'failed', sent: 0, reason: failure(e) })
+        } finally {
+            aborts.current.delete(p.id)
+        }
+    }
+
+    /** Calls every upload of the message off. What is stored already stays so. */
+    const cancel = () => {
+        called.current = true
+        aborts.current.forEach((stop) => stop.abort())
     }
 
     const stopTimer = () => {
@@ -499,6 +532,10 @@ export function Composer({
         }
     }
 
+    const going = pending.filter((p) => !p.refused)
+    // Taking out what failed lets the message go.
+    const waiting = held && going.some((p) => p.state === 'failed')
+
     return (
         <div
             ref={box}
@@ -581,19 +618,34 @@ export function Composer({
                 call={call}
                 attachments={
                     pending.length > 0 ? (
-                        <>
+                        <UploadRow label={files(pending.length)} held={waiting}>
                             {pending.map((p) => (
-                                <Attachment
+                                <UploadTile
                                     key={p.id}
                                     name={p.file.name}
                                     state={p.state}
-                                    detail={p.reason ?? fileSize(p.file.size)}
-                                    onRemove={() => remove(p.id)}
+                                    amount={p.state === 'sending' ? sentOf(p.sent, p.file.size) : fileSize(p.file.size)}
+                                    progress={p.file.size ? p.sent / p.file.size : 0}
+                                    reason={p.reason}
+                                    picture={p.picture}
+                                    kind={kindOf(p.file)}
+                                    onRemove={() => remove(p)}
                                 />
                             ))}
-                        </>
+                        </UploadRow>
                     ) : undefined
                 }
+                sendable={going.length > 0}
+                sending={
+                    uploading && going.length > 0
+                        ? {
+                              files: going.filter((p) => p.state === 'sending' || p.state === 'saving').length,
+                              amount: sentOf(sum(going, (p) => p.sent), sum(going, (p) => p.file.size)),
+                              onCancel: cancel,
+                          }
+                        : undefined
+                }
+                held={waiting ? 'Message not sent. Press Send to try again, or remove the file.' : undefined}
             />
             {!bare && drop.area && createPortal(dropZone, drop.area)}
             <input

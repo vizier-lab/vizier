@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { transport } from '../../api/transport'
 import { downloadFile } from '../../lib/download'
 import { Focus } from '../../lib/motion'
+import { loadPicture, ORIGINAL_LIMIT } from '../../lib/pictures'
 import { fileSize } from '../../lib/upload'
 import { FilePreviewModal, parseCsv, type PreviewFile } from './FilePreviewModal'
 
@@ -15,7 +16,7 @@ export type StripFile = {
     mimeType?: string
     /** Where its bytes are under the API, for the transport; null for one that isn't ours to fetch. */
     path: string | null
-    /** An address an `<img>` can load as it is. Left out, a picture is fetched through `path`. */
+    /** An address an `<img>` can load as it is, for a picture with no `path`. */
     src?: string | null
     /** It can't be reached (an artifact that has gone). */
     failed?: boolean
@@ -28,8 +29,6 @@ const MIME: Record<string, string> = { csv: 'text/csv', md: 'text/markdown', txt
 
 /** How much of a text file a card reads: a few lines are all it shows. */
 const HEAD_BYTES = 2048
-/** A picture bigger than this shows its name instead: a card isn't worth the download. */
-const THUMB_LIMIT = 8 * 1024 * 1024
 
 export type Kind = 'image' | 'table' | 'lines' | 'pdf' | 'none'
 
@@ -50,21 +49,21 @@ export function mimeOf(f: StripFile): string {
 
 /** What a card draws of its file: fetched once, through the transport, only as much as it shows. */
 export function usePreview(f: StripFile, kind: Kind, wanted = true): { preview?: FileCardPreview; loading: boolean } {
-    const [preview, setPreview] = useState<FileCardPreview | undefined>(kind === 'image' && f.src ? { kind: 'image', src: f.src } : undefined)
-    const [loading, setLoading] = useState(false)
+    const [preview, setPreview] = useState<FileCardPreview | undefined>(kind === 'image' && !f.path && f.src ? { kind: 'image', src: f.src } : undefined)
+    const [loading, setLoading] = useState(wanted && kind === 'image' && !f.failed && !!f.path)
     useEffect(() => {
-        if (!wanted || f.failed || !f.path || (kind === 'image' && f.src)) return
+        if (!wanted || f.failed || !f.path) return
         if (kind !== 'image' && kind !== 'table' && kind !== 'lines') return
-        if (kind === 'image' && f.size != null && f.size > THUMB_LIMIT) return
         let alive = true
+        const stop = new AbortController()
         let revoke: string | null = null
         setLoading(true)
         const path = f.path
         const read =
             kind === 'image'
-                ? transport.fetchFile(path).then(async (r) => {
-                      if (!r.ok) throw new Error(String(r.status))
-                      revoke = URL.createObjectURL(await r.blob())
+                ? loadPicture({ name: f.name, size: f.size, path }, 'card', { limit: ORIGINAL_LIMIT, signal: stop.signal }).then((blob) => {
+                      if (!blob || !alive) return undefined
+                      revoke = URL.createObjectURL(blob)
                       return { kind: 'image', src: revoke } as FileCardPreview
                   })
                 : transport.fetchFile(path, { range: [0, HEAD_BYTES - 1] }).then(async (r) => {
@@ -78,6 +77,7 @@ export function usePreview(f: StripFile, kind: Kind, wanted = true): { preview?:
             .finally(() => alive && setLoading(false))
         return () => {
             alive = false
+            stop.abort()
             if (revoke) URL.revokeObjectURL(revoke)
         }
     }, [f.key, f.path, f.src, kind, wanted])
