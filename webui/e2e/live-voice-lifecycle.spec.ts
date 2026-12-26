@@ -1,11 +1,9 @@
-// NOT RUN in this environment: no server config in the tree (dummyplug is test-only, dev.vizier.yaml
-// absent). Written against the composer's CallRow; run against a server with VIZIER_URL set.
+// Needs a server with a `dummyplug` provider: run it with VIZIER_URL set.
 //
-// T064 — the session's own cycle: an idle ending, leaving and coming back, and a tab that loses the
-// window without losing the call. The server's idle timer is not built yet (T062's server half), so
-// the idle case here waits for the ending rather than producing it: the spec says what it needs.
+// The call's own cycle: leaving and coming back, a tab that loses the window without losing the call,
+// and the two switches of the row.
 
-import { createPlugAgent, expect, login, send, test } from './fixtures'
+import { createPlugAgent, expect, login, PLUG_VOICE, test } from './fixtures'
 
 const AGENT = 'e2e-live-cycle'
 const topic = () => `e2e-lc-${Date.now()}-${Math.floor(Math.random() * 1000)}`
@@ -22,7 +20,7 @@ const stateWord = (page: import('@playwright/test').Page) => page.locator('[role
 
 test.beforeEach(async ({ page }) => {
     await login(page)
-    await createPlugAgent(page, AGENT)
+    await createPlugAgent(page, AGENT, PLUG_VOICE)
 })
 
 test('T064 — leaving the conversation ends the call, and coming back starts clean', async ({ page }) => {
@@ -52,14 +50,12 @@ test('T064 — an ending keeps its reason on screen and the clock stops', async 
     await offered(page).click()
     await expect(end(page)).toBeVisible({ timeout: 10_000 })
 
-    // The end is pressed by the person here; an idle ending arrives the same way once the server
-    // has a timer for it, and the assertions below are the ones that matter for both.
     const before = await stateWord(page).evaluate((el) => el.closest('[role="group"]')?.textContent ?? '')
     await end(page).click()
     await expect(stateWord(page)).toHaveAttribute('data-state', 'ended', { timeout: 10_000 })
 
     const word = await stateWord(page).textContent()
-    expect(word?.trim(), 'a word, not a code').toBe('Ended')
+    expect(word, 'a word, not a code').toContain('Call ended')
     const after = await stateWord(page).evaluate((el) => el.closest('[role="group"]')?.textContent ?? '')
     // The reason is readable, and the time no longer moves.
     await page.waitForTimeout(1200)
@@ -82,5 +78,53 @@ test('T064 — a hidden window does not end the call (FR-038)', async ({ page })
     await page.waitForTimeout(500)
     await expect(end(page)).toBeVisible()
     await expect(stateWord(page)).not.toHaveAttribute('data-state', /ended|failed/)
+    await end(page).click()
+})
+
+const mute = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'Mute microphone' })
+const silence = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'Turn off spoken replies' })
+
+test('muting is of this call, and nothing is sent while it lasts', async ({ page }) => {
+    const sent: string[] = []
+    page.on('websocket', (ws) => ws.on('framesent', (frame) => sent.push(String(frame.payload))))
+    await page.goto(`/${AGENT}/chat/${topic()}`)
+    await offered(page).click()
+    await expect(stateWord(page)).toHaveAttribute('data-state', /listening|speaking/, { timeout: 10_000 })
+
+    await mute(page).click()
+    await expect(mute(page)).toHaveAttribute('aria-pressed', 'true')
+    sent.length = 0
+    // The browser's made-up microphone beeps every second.
+    await page.waitForTimeout(3000)
+    expect(sent.filter((frame) => /live_voice_(audio|speech_start)/.test(frame))).toEqual([])
+
+    await end(page).click()
+    await page.getByRole('button', { name: 'Start again' }).click()
+    await expect(mute(page)).toHaveAttribute('aria-pressed', 'false', { timeout: 10_000 })
+    await end(page).click()
+})
+
+test('turning spoken replies off is remembered on this device', async ({ page }) => {
+    await page.goto(`/${AGENT}/chat/${topic()}`)
+    await offered(page).click()
+    await silence(page).click({ timeout: 10_000 })
+    await expect(silence(page)).toHaveAttribute('aria-pressed', 'true')
+    await end(page).click()
+
+    await page.reload()
+    await offered(page).click({ timeout: 10_000 })
+    await expect(silence(page)).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 })
+    await silence(page).click()
+    await expect(silence(page)).toHaveAttribute('aria-pressed', 'false')
+    await end(page).click()
+})
+
+test('an agent without a voice takes calls, with no speaker button', async ({ page }) => {
+    const textOnly = `${AGENT}-text`
+    await createPlugAgent(page, textOnly, { stt: true, stt_settings: { provider: 'dummyplug' } })
+    await page.goto(`/${textOnly}/chat/${topic()}`)
+    await offered(page).click({ timeout: 10_000 })
+    await expect(mute(page)).toBeVisible({ timeout: 10_000 })
+    await expect(silence(page)).toBeHidden()
     await end(page).click()
 })

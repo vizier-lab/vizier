@@ -1,5 +1,4 @@
-// NOT RUN in this environment: no server config in the tree (dummyplug is test-only, dev.vizier.yaml
-// absent). Written against the composer's CallRow; run against a server with VIZIER_URL set.
+// Needs a server with a `dummyplug` provider: run it with VIZIER_URL set.
 //
 // T072 — the failures someone meets, and what they are offered afterwards. Every case here ends
 // with the same question: can the person try again without reloading the page?
@@ -10,7 +9,7 @@
 // `crates/vizier-core/src/live_voice/session.rs` (FR-032: the error is published, the state returns
 // to `listening`, the session is not ended) — rather than pretended at this level.
 
-import { createPlugAgent, expect, login, test } from './fixtures'
+import { createPlugAgent, expect, login, PLUG_VOICE, test } from './fixtures'
 
 const AGENT = 'e2e-live-fail'
 const topic = () => `e2e-lf-${Date.now()}-${Math.floor(Math.random() * 1000)}`
@@ -21,7 +20,7 @@ const stateWord = (page: import('@playwright/test').Page) => page.locator('[role
 
 test.beforeEach(async ({ page }) => {
     await login(page)
-    await createPlugAgent(page, AGENT)
+    await createPlugAgent(page, AGENT, PLUG_VOICE)
 })
 
 test('T072 — a refused microphone is explained, and Start again works without a reload', async ({ page, context }) => {

@@ -27,7 +27,7 @@ async function token(page: Page): Promise<string> {
 }
 
 /** Creates an agent on the offline dummyplug provider through the API. */
-export async function createPlugAgent(page: Page, id: string) {
+export async function createPlugAgent(page: Page, id: string, tools?: object) {
     const headers = { Authorization: `Bearer ${await token(page)}` }
     const res = await page.request.post('/api/v1/agents', {
         headers,
@@ -37,6 +37,7 @@ export async function createPlugAgent(page: Page, id: string) {
             description: 'e2e dummyplug agent',
             provider: 'dummyplug',
             model: 'dummyplug',
+            tools,
         },
     })
     // 400 when the agent already exists: reused across runs.
@@ -46,6 +47,14 @@ export async function createPlugAgent(page: Page, id: string) {
         headers,
         data: { kind: 'shell', name: 'Shell', settings: { path: process.env.VIZIER_SHELL_DIR ?? '/tmp' } },
     })
+}
+
+/** Speech-to-Text and Text-to-Speech of the offline provider: what an agent needs for a spoken call. */
+export const PLUG_VOICE = {
+    stt: true,
+    stt_settings: { provider: 'dummyplug' },
+    tts: true,
+    tts_settings: { provider: 'dummyplug' },
 }
 
 /** Types into the chat composer and sends. */
