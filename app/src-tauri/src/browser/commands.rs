@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use tauri::{State, Webview, ipc::Channel};
 
-use super::{Key, handoff, live, manager::BrowserManager};
+use super::{Key, handoff, live, manager::{BrowserManager, Saved}};
 
 type Browsers<'a> = State<'a, Arc<BrowserManager>>;
 
@@ -167,6 +167,13 @@ pub async fn browser_close(
     from_our_window(&webview)?;
     browsers.close(&Key { agent_id, topic_id });
     Ok(())
+}
+
+/// The active account's agents that have browsed here, the last one first.
+#[tauri::command]
+pub async fn browser_saved(webview: Webview, browsers: Browsers<'_>) -> Result<Vec<Saved>, String> {
+    from_our_window(&webview)?;
+    browsers.saved().await
 }
 
 #[tauri::command]

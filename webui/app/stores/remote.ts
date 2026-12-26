@@ -8,8 +8,8 @@ import { create } from 'zustand'
 import type { ClientHost, ClientHostRequest } from '../api/frames'
 import { transport } from '../api/transport'
 import { remoteTools } from '../lib/clientTools'
-import { useAddons } from '../lib/clientTools/addons'
 import { cancelLentCalls } from '../lib/clientTools/running'
+import { useAgentAccess } from './agentAccess'
 import { isIsland } from './companion'
 import { topicKey, useConnection } from './connection'
 
@@ -53,7 +53,7 @@ type RemoteStore = {
 type Chat = { agentId: string; topicId: string }
 
 const chats = new Map<string, Chat>()
-/** What each hosted conversation last lent, so a change of the agent's connections is noticed. */
+/** What each hosted conversation last lent, so a change of what the app allows is noticed. */
 const lentNow = new Map<string, string>()
 const turningOn = new Map<string, (result: TurnOnResult) => void>()
 const turningOff = new Map<string, () => void>()
@@ -344,8 +344,8 @@ useConnection.subscribe((state, before) => {
     }
 })
 
-// An agent whose connection was turned off, or on, is lent that much from its next message.
-useAddons.subscribe(() => {
+// What the person turned off, or on, in the app is lent that much less, or more, at once.
+useAgentAccess.subscribe(() => {
     for (const key of Object.keys(useRemote.getState().hosted)) {
         const chat = chats.get(key)
         if (chat && lentNow.get(key) !== fingerprint(remoteTools(chat.agentId))) lendAgain(key)

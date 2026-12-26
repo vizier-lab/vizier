@@ -3,8 +3,6 @@ import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { isDesktop } from '../api/transport'
 import { allows, canEditAgent, canManageTasks, canManageTriggers, canWriteMemory } from '../lib/access'
-import { useAddons } from '../lib/clientTools/addons'
-import { COMPUTER_ADDON } from '../lib/clientTools/computer'
 import { useShortcutKeys } from '../lib/shortcuts/useShortcutKeys'
 import { withNewAgent } from '../screens/agents/NewAgent'
 import type { ShellView } from '../screens/shell/pages'
@@ -33,7 +31,6 @@ export function useAppActions({ agentId, view, mobile }: { agentId?: string; vie
     const appsOn = useCapabilities((s) => s.apps)
     const canSwitchTheme = useAppearance((s) => hasBothVariants(s.paint))
     const collapsed = useNav((s) => s.sidebarCollapsed)
-    const sees = useAddons((s) => !!agentId && !!s.byAgent[agentId]?.has(COMPUTER_ADDON))
     const { setOpen, pickAgent } = useOmnisearch.getState()
 
     useAction('search', { run: () => setOpen(!useOmnisearch.getState().open) })
@@ -52,7 +49,7 @@ export function useAppActions({ agentId, view, mobile }: { agentId?: string; vie
 
     // The agent's own conversation on screen goes into the island; without one, the person says whose.
     const topicId = search.includes('channel=') ? undefined : /^\/[^/]+\/chat\/([^/]+)$/.exec(pathname)?.[1]
-    const here = agentId && topicId && sees ? { agentId, topicId: decodeURIComponent(topicId) } : null
+    const here = agentId && topicId && allows(agent, 'chat') ? { agentId, topicId: decodeURIComponent(topicId) } : null
     useAction(
         'open-companion',
         isDesktop && {

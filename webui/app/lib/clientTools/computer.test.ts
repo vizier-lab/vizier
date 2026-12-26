@@ -8,7 +8,7 @@ vi.mock('../../api/transport', async (original) => ({
 }))
 vi.mock('../../api/client', async (original) => ({ ...(await original<object>()), request: upload }))
 
-const { setAddons } = await import('./addons')
+const { useAgentAccess } = await import('../../stores/agentAccess')
 const { computerCan, computerRequest, islandTools, recordedComputerTools } = await import('./computer')
 
 const names = (can: { act: boolean; borrow: boolean }) => islandTools(can).map((t) => t.definition.name)
@@ -24,7 +24,7 @@ describe('what an agent is offered', () => {
         expect(names({ act: true, borrow: true })).toContain('input')
     })
 
-    it('leaves out borrowing where the system or the connection does not allow it', () => {
+    it('leaves out borrowing where the system or the person does not allow it', () => {
         const status = { open: true, click_and_type: true, borrow_input: true } as Parameters<typeof computerCan>[0]
         expect(computerCan(status, true)).toEqual({ act: true, borrow: true })
         expect(computerCan(status, false).borrow).toBe(false)
@@ -35,12 +35,12 @@ describe('what an agent is offered', () => {
         expect(recordedComputerTools().every((t) => t.declare === false)).toBe(true)
     })
 
-    it('lets a chat ask only for an agent with the Companion connection', () => {
+    it('lets any chat ask, while Companion is on', () => {
         const request = computerRequest({})
-        setAddons('linus', [{ kind: 'computer_use', enabled: true }])
-        setAddons('ada', [{ kind: 'computer_use', enabled: false }])
+        useAgentAccess.setState({ companion: false })
+        expect(request.offered?.('linus')).toBe(false)
+        useAgentAccess.setState({ companion: true })
         expect(request.offered?.('linus')).toBe(true)
-        expect(request.offered?.('ada')).toBe(false)
         expect(request.definition.ends_turn).toBe(true)
     })
 })

@@ -9,11 +9,8 @@ import {
     type IntegrationItem,
     type Kind,
 } from '../api/endpoints/integrations'
-import { isDesktop, transport } from '../api/transport'
 import { mayAddAddon, offeredAddons, usePermissions } from '../lib/access'
-import { setAddons } from '../lib/clientTools/addons'
-import { WEB_BROWSER_ADDON } from '../lib/clientTools/browser'
-import { cardState, stateDetail } from '../lib/integrations'
+import { APP_FEATURE_KINDS, cardState, stateDetail } from '../lib/integrations'
 import { useIntegrationList } from '../lib/useIntegrationList'
 import { AddonDialog, AddonForm } from '../screens/integrations/AddonForm'
 import { AgentSecretsProvider } from '../screens/secrets/SecretsProvider'
@@ -44,25 +41,10 @@ export default function IntegrationsAddons() {
     const [installing, setInstalling] = useState<Kind | null>(null)
     const [warning, setWarning] = useState<Kind | null>(null)
     const [removing, setRemoving] = useState<IntegrationItem | null>(null)
-    const [forgetting, setForgetting] = useState(false)
 
     useEffect(() => {
         integrationKinds('addon').then(setKinds, () => setKinds([]))
     }, [])
-
-    // So the next message offers the browser or the computer, or stops offering it.
-    useEffect(() => {
-        if (isDesktop && data) setAddons(agentId, data.items)
-    }, [agentId, data])
-
-    const forgetSignins = async () => {
-        try {
-            await transport.desktop?.browser.forgetSignins(agentId)
-            toast.success('Sign-ins forgotten')
-        } catch (e) {
-            toast.error('The sign-ins were not forgotten', String(e))
-        }
-    }
 
     const kindOf = (id: string) => kinds?.find((k) => k.id === id)
     const nameOf = (item: IntegrationItem) => kindOf(item.kind)?.name ?? item.name
@@ -121,7 +103,6 @@ export default function IntegrationsAddons() {
                         mode="manage"
                         item={item}
                         onRemove={() => setRemoving(item)}
-                        onForgetSignins={() => setForgetting(true)}
                         onSave={async (_kind, settings) => {
                             await updateIntegration(item.id, { settings })
                             await reload()
@@ -143,7 +124,7 @@ export default function IntegrationsAddons() {
         )
     }
 
-    const items = data?.items ?? []
+    const items = (data?.items ?? []).filter((i) => !APP_FEATURE_KINDS.has(i.kind))
     const addButton = data?.can_manage && (
         <Button variant="primary" icon="plus" onClick={() => setChoosing(true)}>
             Add addon
@@ -225,34 +206,15 @@ export default function IntegrationsAddons() {
                 <ConfirmDialog
                     open={removing !== null}
                     title={`Remove ${kindOf(removing?.kind ?? '')?.name ?? 'addon'}?`}
-                    message={
-                        isDesktop && removing?.kind === WEB_BROWSER_ADDON
-                            ? 'The agent loses its tools from the next turn, and its browser is signed out of every site.'
-                            : 'The agent loses its tools from the next turn. Its settings are forgotten.'
-                    }
+                    message="The agent loses its tools from the next turn. Its settings are forgotten."
                     confirmLabel="Remove addon"
                     onConfirm={() => {
                         const target = removing
                         setRemoving(null)
                         if (!target) return
-                        void change(
-                            removeIntegration(agentId, target.id).then(() => (target.kind === WEB_BROWSER_ADDON ? forgetSignins() : undefined)),
-                            'Couldn’t remove the addon'
-                        )
+                        void change(removeIntegration(agentId, target.id), 'Couldn’t remove the addon')
                     }}
                     onCancel={() => setRemoving(null)}
-                />
-
-                <ConfirmDialog
-                    open={forgetting}
-                    title="Forget sign-ins?"
-                    message="This closes the agent’s open browsers and signs it out of every site. It cannot be undone."
-                    confirmLabel="Forget sign-ins"
-                    onConfirm={() => {
-                        setForgetting(false)
-                        void forgetSignins()
-                    }}
-                    onCancel={() => setForgetting(false)}
                 />
             </ConnectionsFrame>
         </AgentSecretsProvider>

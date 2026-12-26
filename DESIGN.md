@@ -450,6 +450,7 @@ A window of its own over other programs (`Island`), so it is the composer's box 
 - **The first line is where you are, the last is what you ask with.** Agent, conversation, New chat and Open in chat above; what is shared and the model beside the message box's own tools, in one line that never wraps: the names shorten and Send stays at the right. The agent, the conversation and the model can't be changed while the agent works.
 - **Nothing floats.** The window is as large as the box, so menus and choices open inside it and it grows; labels of icon buttons are the system's own tooltips.
 - **One thing at a time.** A question, a list of agents or conversations, the windows to choose from or a missing permission takes the composer's place. The models open under the message box instead, so what is being written stays in sight: search, the providers by name in a line, the rows, and thinking effort at the foot. "Waiting for you" is an amber dot at the end of the first line.
+- **Off is a state, not a dead end.** While Companion is off the island opens and says so, with Turn on, and the way to its settings.
 - **Close is ×, once.** It goes back from an open list; otherwise it ends companion mode, or hides the island while the agent works.
 
 ### Empty and failed states

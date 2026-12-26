@@ -15,6 +15,7 @@ use std::{
 use common::Dummyplug;
 use serde_json::{Value, json};
 use vizier_app::{
+    agent_access,
     backend::{
         Backend,
         remote::{self, Remote},
@@ -27,7 +28,7 @@ use vizier_app::{
     },
     engine::{Engine, SettingsPatch},
     ipc::Topics,
-    settings::{DesktopSettings, Updates, WebAccess},
+    settings::{DesktopSettings, Level, Updates, WebAccess},
 };
 
 /// The island: the conversation, the session and the person in front of it.
@@ -117,7 +118,7 @@ impl Island<'_> {
 
     /// A new session, as after ending companion mode and opening it again.
     async fn open(&self, topic: &str) {
-        let allowed = Allowed::of(self.backend, "plug").await.unwrap().expect("the agent has the Computer connection");
+        let allowed = Allowed::from(agent_access::first_level(self.backend).await.unwrap());
         self.companion.open(Key { agent_id: "plug".into(), topic_id: topic.into() }, "account".into(), "Plug".into(), allowed);
     }
 
@@ -245,10 +246,19 @@ async fn an_agent_uses_what_is_shared_with_it_here_and_on_a_server() {
     };
     send("PUT", "/providers/dummyplug", json!({ "base_url": format!("http://127.0.0.1:{}/v1", plug.port) })).await;
     send("POST", "/agents", json!({ "agent_id": "plug", "name": "Plug", "provider": "dummyplug", "model": "dummyplug" })).await;
-    assert_eq!(Allowed::of(&engine, "plug").await, Ok(None), "not before the connection is added");
-    send("POST", "/agents/plug/integrations", json!({ "kind": "computer_use", "name": "Computer", "settings": {} })).await;
-
     drive(&engine, "t1").await;
+
+    // Before a person chooses, the lowest level of the agents' old addons holds.
+    let first = async || agent_access::first_level(&engine).await;
+    assert_eq!(first().await, Ok(Level::Borrow), "no addon, no limit");
+    send("POST", "/agents", json!({ "agent_id": "other", "name": "Other", "provider": "dummyplug", "model": "dummyplug" })).await;
+    let addon = |settings: Value| json!({ "kind": "computer_use", "name": "Computer", "settings": settings });
+    send("POST", "/agents/other/integrations", addon(json!({}))).await;
+    assert_eq!(first().await, Ok(Level::Borrow));
+    send("POST", "/agents/plug/integrations", addon(json!({ "click_and_type": false }))).await;
+    assert_eq!(first().await, Ok(Level::Point));
+    send("DELETE", "/agents/plug", Value::Null).await;
+    send("POST", "/agents", json!({ "agent_id": "plug", "name": "Plug", "provider": "dummyplug", "model": "dummyplug" })).await;
 
     // The same island on a server account: this engine reached over its web access.
     let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
@@ -271,10 +281,10 @@ async fn an_agent_uses_what_is_shared_with_it_here_and_on_a_server() {
     let server = Remote::new(base, token, trust, Arc::new(|| {})).unwrap().with_user(me.user_id);
     drive(&server, "t2").await;
 
-    // A server that is gone is not an agent without the connection.
+    // A server that is gone says nothing about its agents.
     let nobody = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let gone = Remote::new(format!("http://127.0.0.1:{nobody}"), "token".into(), Trust::new(None).unwrap(), Arc::new(|| {})).unwrap();
-    let asked = Allowed::of(&gone, "plug").await;
+    let asked = agent_access::first_level(&gone).await;
     assert!(asked.is_err(), "{asked:?}");
     engine.shutdown().await;
 }

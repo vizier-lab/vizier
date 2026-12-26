@@ -12,11 +12,8 @@ import { BrowserTurnCard } from '../../screens/chat/client/BrowserTurnCard'
 import { ComputerRequestCard } from '../../screens/chat/client/ComputerRequestCard'
 import { GenerativeUi } from '../../screens/chat/client/GenerativeUi'
 import { InteractivePage } from '../../screens/chat/client/InteractivePage'
-import { useAgents } from '../../stores/agents'
 import { isIsland } from '../../stores/companion'
-import { useTurns } from '../../stores/turns'
 import { registerClientCategory, registerClientTool } from '../clientTools'
-import { loadAddons } from './addons'
 import { BROWSER_CATEGORY, browserTools } from './browser'
 import { COMPUTER_CATEGORY, computerRequest, recordedComputerTools } from './computer'
 import { INTERFACE_CATEGORY, INTERFACE_TOOLS } from './interface'
@@ -42,20 +39,6 @@ registerClientTool(
     })
 )
 registerClientCategory(COMPUTER_CATEGORY)
-
-if (isDesktop) {
-    const load = (agents: { agent_id: string }[]) => void loadAddons(agents.map((a) => a.agent_id))
-    load(useAgents.getState().agents)
-    useAgents.subscribe((state, before) => {
-        if (state.agents !== before.agents) load(state.agents)
-    })
-    // An agent may add or remove the addon itself, during a turn.
-    useTurns.subscribe((state, before) => {
-        for (const [key, topic] of Object.entries(state.topics)) {
-            if (topic.phase === 'idle' && (before.topics[key]?.phase ?? 'idle') !== 'idle') void loadAddons([key.split('/')[0]])
-        }
-    })
-}
 
 const retired = (name: string) => () => {
     throw new Error(`${name} was replaced by the built-in ui_render tool; see its guide.`)

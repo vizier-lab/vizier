@@ -4,8 +4,6 @@ import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'r
 import { useNavigate } from 'react-router'
 import { transport } from '../../api/transport'
 import { allows } from '../../lib/access'
-import { useAddons } from '../../lib/clientTools/addons'
-import { COMPUTER_ADDON } from '../../lib/clientTools/computer'
 import { assetSrc } from '../../lib/fileUrls'
 import { showKeys } from '../../lib/shortcuts/keys'
 import { useMobile } from '../../lib/useMobile'
@@ -73,7 +71,6 @@ function Panel({ agentId, picking, mobile, close }: { agentId?: string; picking:
     const apps = useApps((s) => s.apps)
     const userId = useSession((s) => s.user?.user_id)
     const can = useSession((s) => s.can)
-    const addons = useAddons((s) => s.byAgent)
     const offer = useActions()
     const changedKeys = useShortcuts((s) => s.changed)
 
@@ -108,13 +105,13 @@ function Panel({ agentId, picking, mobile, close }: { agentId?: string; picking:
         const row = (command: Command): Row => ({ type: 'command', key: `command:${command.id}`, command })
         if (mode === 'commands') return commandGroups(words, offer, currentName).map((g) => ({ label: g.label, rows: g.commands.map(row) }))
         if (picking) {
-            const pickable = everyAgent.filter((h) => allows(h.agent, 'chat') && (picking === 'chat' || addons[h.agent.agent_id]?.has(COMPUTER_ADDON)))
+            const pickable = everyAgent.filter((h) => allows(h.agent, 'chat'))
             if (!pickable.length) return []
             return [{ label: PICKING[picking], rows: pickable.map((hit): Row => ({ type: 'agent', key: `agent:${hit.agent.agent_id}`, hit })) }]
         }
         if (!typed) return emptyGroups(recent.slice(0, SHOWN), everyAgent)
         return typedGroups({ filter, answers: answers ?? {}, agents: everyAgent, pages })
-    }, [mode, picking, words, offer, currentName, addons, everyAgent, typed, recent, filter, answers, pages])
+    }, [mode, picking, words, offer, currentName, everyAgent, typed, recent, filter, answers, pages])
 
     const searching = mode === 'search' && server.pending && !answers
     const sections = useMemo(() => {
@@ -200,7 +197,7 @@ function Panel({ agentId, picking, mobile, close }: { agentId?: string; picking:
 
     let empty: ReactNode
     if (mode === 'commands') empty = `No command matches “${query.trim()}”`
-    else if (picking === 'companion' && !words.length) empty = 'No agent has Companion yet. Add it on an agent’s Connections page, under Addons.'
+    else if (picking && !words.length) empty = 'No agent to chat with yet.'
     else if (picking) empty = `No agent matches “${query.trim()}”`
     else if (words.length && Array.from(query.trim()).length < 2) empty = 'Keep typing to search.'
     else if (words.length && server.answered) {

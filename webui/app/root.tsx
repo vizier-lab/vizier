@@ -16,6 +16,7 @@ import { AccountDialogs } from './screens/accounts/AccountDialogs'
 import { RuntimeBanner } from './screens/desktop/RuntimeBanner'
 import { UpdateBanner } from './screens/desktop/UpdateBanner'
 import { activeAccount, useAccounts } from './stores/accounts'
+import { useAgentAccess } from './stores/agentAccess'
 import { useAppearance } from './stores/appearance'
 import { isIsland, useCompanion } from './stores/companion'
 import { useDesktop } from './stores/desktop'
@@ -68,6 +69,7 @@ function IslandApp() {
         init()
         useAccounts.getState().init()
         useCompanion.getState().init()
+        useAgentAccess.getState().init()
         return useAppearance.getState().init()
     }, [init])
     return ready && loaded ? <Outlet /> : null
@@ -80,6 +82,7 @@ function MainApp() {
     const accounts = useAccounts()
     useEffect(() => init(), [init])
     useEffect(() => useCompanion.getState().init(), [])
+    useEffect(() => useAgentAccess.getState().init(), [])
     useEffect(() => accounts.init(), []) // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => useAppearance.getState().init(), [])
 

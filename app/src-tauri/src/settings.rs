@@ -33,6 +33,44 @@ impl Default for Updates {
     }
 }
 
+/// How far Companion goes, from least to most.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "lowercase")]
+pub enum Level {
+    /// Look at what is shared, and point.
+    Point,
+    /// Click and type through the program itself.
+    Click,
+    /// Borrow the mouse and the keyboard too.
+    Borrow,
+}
+
+/// What agents may use on this computer, for every account and agent.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct AgentAccess {
+    pub browser: bool,
+    pub companion: bool,
+    /// Not decided yet when unset: see `agent_access::first_level`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level: Option<Level>,
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
+}
+
+impl Default for AgentAccess {
+    fn default() -> Self {
+        Self { browser: true, companion: true, level: None, extra: serde_json::Map::new() }
+    }
+}
+
+impl AgentAccess {
+    /// For settings that can't be read: what the person chose is unknown, and it may have been off.
+    fn off() -> Self {
+        Self { browser: false, companion: false, ..Self::default() }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct DesktopSettings {
@@ -56,6 +94,7 @@ pub struct DesktopSettings {
     /// the disk is the person's own. Set by hand in `desktop.json`; applies at the next start.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_upload_mb: Option<u64>,
+    pub agent_access: AgentAccess,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
@@ -72,6 +111,7 @@ impl DesktopSettings {
             companion_shortcut: None,
             remote_host_id: None,
             max_upload_mb: None,
+            agent_access: AgentAccess::default(),
             extra: serde_json::Map::new(),
         }
     }
@@ -80,16 +120,23 @@ impl DesktopSettings {
         app_config_dir.join("desktop.json")
     }
 
-    /// Loads settings; a missing or unreadable file yields defaults.
+    /// Loads settings; a missing or unreadable file yields defaults. Only a missing one leaves
+    /// agent access on.
     pub fn load(app_config_dir: &Path, app_data_dir: &Path) -> Self {
         let mut settings = Self::defaults(app_data_dir);
         match std::fs::read(Self::path(app_config_dir)) {
             Ok(bytes) => match serde_json::from_slice::<Self>(&bytes) {
                 Ok(s) => settings = s,
-                Err(err) => tracing::warn!("desktop.json is invalid, using defaults: {err}"),
+                Err(err) => {
+                    tracing::warn!("desktop.json is invalid, using defaults: {err}");
+                    settings.agent_access = AgentAccess::off();
+                }
             },
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-            Err(err) => tracing::warn!("cannot read desktop.json: {err}"),
+            Err(err) => {
+                tracing::warn!("cannot read desktop.json: {err}");
+                settings.agent_access = AgentAccess::off();
+            }
         }
         settings
     }
@@ -108,5 +155,47 @@ impl DesktopSettings {
 impl Default for DesktopSettings {
     fn default() -> Self {
         Self::defaults(Path::new("."))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn loaded(file: Option<&str>) -> (tempfile::TempDir, DesktopSettings) {
+        let dir = tempfile::tempdir().unwrap();
+        if let Some(text) = file {
+            std::fs::write(dir.path().join("desktop.json"), text).unwrap();
+        }
+        let settings = DesktopSettings::load(dir.path(), dir.path());
+        (dir, settings)
+    }
+
+    #[test]
+    fn agent_access_is_on_until_someone_turns_it_off() {
+        for file in [None, Some("{}"), Some(r#"{ "agent_access": {} }"#)] {
+            assert_eq!(loaded(file).1.agent_access, AgentAccess::default(), "{file:?}");
+        }
+        assert!(AgentAccess::default().browser && AgentAccess::default().companion);
+        let chosen = loaded(Some(r#"{ "agent_access": { "browser": false, "level": "click" } }"#)).1.agent_access;
+        assert_eq!((chosen.browser, chosen.companion, chosen.level), (false, true, Some(Level::Click)));
+    }
+
+    #[test]
+    fn a_damaged_file_leaves_agent_access_off() {
+        for file in ["{ \"agent_access\": { \"browser\"", "", r#"{ "agent_access": { "browser": "yes" } }"#] {
+            let access = loaded(Some(file)).1.agent_access;
+            assert!(!access.browser && !access.companion, "{file:?}");
+        }
+    }
+
+    #[test]
+    fn a_save_keeps_what_a_later_version_wrote() {
+        let (dir, mut settings) = loaded(Some(r#"{ "later": 1, "agent_access": { "companion": false, "camera": true } }"#));
+        settings.agent_access.browser = false;
+        settings.save(dir.path()).unwrap();
+        let written: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.path().join("desktop.json")).unwrap()).unwrap();
+        assert_eq!(written["later"], 1);
+        assert_eq!(written["agent_access"], serde_json::json!({ "browser": false, "companion": false, "camera": true }));
     }
 }

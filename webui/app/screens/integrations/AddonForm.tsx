@@ -2,11 +2,7 @@ import { Button, Dialog, IconButton, Select, SettingsFold, SwitchRow, Textarea, 
 import { useState } from 'react'
 import { ApiError } from '../../api/client'
 import type { IntegrationItem, Kind, KindField } from '../../api/endpoints/integrations'
-import { transport } from '../../api/transport'
-import { WEB_BROWSER_ADDON } from '../../lib/clientTools/browser'
-import { ADDON_TOOLS, FIELD_HINTS } from '../../lib/integrations'
-import { COMPUTER_ADDON } from '../../lib/clientTools/computer'
-import { useAccounts, activeAccount } from '../../stores/accounts'
+import { ADDON_TOOLS } from '../../lib/integrations'
 import { holdsRef } from '../../lib/secretRefs'
 import { SecretInput, SecretTextarea } from '../secrets/SecretInput'
 import { lockReason, useSecretSource } from '../secrets/SecretsProvider'
@@ -43,7 +39,6 @@ export function AddonForm({
     onClose,
     onSave,
     onRemove,
-    onForgetSignins,
 }: {
     kind: Kind
     mode: 'install' | 'manage'
@@ -53,8 +48,6 @@ export function AddonForm({
     onClose?: () => void
     onSave: SaveAddon
     onRemove?: () => void
-    /** For the Web browser addon, in the desktop app. */
-    onForgetSignins?: () => void
 }) {
     const [values, setValues] = useState<Record<string, unknown>>(() => {
         if (mode === 'manage' && item) {
@@ -70,11 +63,6 @@ export function AddonForm({
     const [problem, setProblem] = useState<string>()
     const ready = kind.fields.every((f) => !f.required || String(values[f.key] ?? '').trim() !== '')
     const tools = ADDON_TOOLS[kind.id]
-    const server = useAccounts((s) => {
-        const account = activeAccount(s)
-        return account?.kind === 'server' ? account.label : undefined
-    })
-    const signins = kind.id === WEB_BROWSER_ADDON && mode === 'manage' && transport.desktop ? onForgetSignins : undefined
 
     const secrets = kind.fields.filter((f) => f.type === 'secret')
     const locked = lockReason(useSecretSource(), kind.name, secrets.map((f) => values[f.key]))
@@ -107,23 +95,9 @@ export function AddonForm({
         >
             <p className="max-w-[60ch] type-ui-para text-muted">{kind.description}</p>
             {kind.fields.length === 0 ? (
-                !signins && <p className="type-small text-faint">{mode === 'install' ? 'It needs nothing else. Its tools are ready the moment it is added.' : 'Nothing to set up.'}</p>
+                <p className="type-small text-faint">{mode === 'install' ? 'It needs nothing else. Its tools are ready the moment it is added.' : 'Nothing to set up.'}</p>
             ) : (
                 <KindFields kind={kind} values={values} locked={locked} stored={mode === 'manage' ? item?.settings : undefined} onChange={(key, value) => setValues((s) => ({ ...s, [key]: value }))} />
-            )}
-            {kind.id === COMPUTER_ADDON && (
-                <p className="max-w-[60ch] type-small-para text-muted">
-                    Pictures and text it reads are saved with the conversation{server ? ` on ${server}` : ''}.
-                </p>
-            )}
-            {signins && (
-                <div className="flex flex-col items-start gap-8">
-                    <span className="type-ui-medium text-soft">Sign-ins</span>
-                    <span className="type-small text-muted">A site you sign in to stays signed in for this agent, in all its conversations.</span>
-                    <Button type="button" size="sm" onClick={signins}>
-                        Forget sign-ins
-                    </Button>
-                </div>
             )}
             {tools && (
                 <SettingsFold label="Its tools" summary={tools.length === 1 ? '1 tool' : `${tools.length} tools`}>
@@ -175,15 +149,15 @@ export function KindFields({
             {kind.fields
                 .filter((f) => !only || only.includes(f.key))
                 .map((f) => (
-                    <AddonField key={f.key} locked={!!locked} field={f} hint={FIELD_HINTS[kind.id]?.[f.key]} value={values[f.key]} stored={stored?.[f.key]} onChange={(value) => onChange(f.key, value)} />
+                    <AddonField key={f.key} locked={!!locked} field={f} value={values[f.key]} stored={stored?.[f.key]} onChange={(value) => onChange(f.key, value)} />
                 ))}
         </div>
     )
 }
 
-function AddonField({ field, hint, value, stored, locked, onChange }: { field: KindField; locked: boolean; hint?: string; value: unknown; stored: unknown; onChange: (value: unknown) => void }) {
+function AddonField({ field, value, stored, locked, onChange }: { field: KindField; locked: boolean; value: unknown; stored: unknown; onChange: (value: unknown) => void }) {
     if (field.type === 'bool') {
-        return <SwitchRow disabled={locked} label={field.label} helper={hint} checked={Boolean(value ?? field.default)} onCheckedChange={onChange} />
+        return <SwitchRow disabled={locked} label={field.label} checked={Boolean(value ?? field.default)} onCheckedChange={onChange} />
     }
     if (field.type === 'select' && field.options?.length) {
         return (

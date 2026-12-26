@@ -4,12 +4,19 @@ In companion mode an agent comes to you: a small island opens at the top of your
 
 Companion mode is part of the desktop app on Windows, macOS and Linux. It works with agents on this computer and on a server.
 
-## Add it to an agent
+## Turn it on or off
 
-Open the agent's **Connections**, then **Addons**, and add **Companion**. It has two switches:
+Companion is on from the start, for every agent you may chat with. **Settings › Agent access** has the switch, **Let agents join you**, and how far agents may go:
 
-- **Click and type**: off, the agent only looks and points.
-- **Borrow your mouse and keyboard**: for programs that ignore clicks made in the background.
+- **Look and point**: they read what you share and mark where to click. You do the clicking.
+- **Click and type**: they also work in the windows you share, in the background.
+- **Borrow the mouse**: they also take your mouse and keyboard, one step at a time, in programs that ignore clicks made in the background.
+
+This is a limit, not a permission: agents still ask you, as [below](#when-it-asks). A lower level applies at once, also to a step in progress. The settings are for this computer, whichever account you use.
+
+If you had set Companion up on an agent before, the app starts with the lowest level those agents had.
+
+While Companion is off you can still open the island, and turn it on there.
 
 ## Open the island
 

@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { isDesktop, transport } from '../../api/transport'
 import { deviceTools } from '../../lib/clientTools'
-import { useAddons } from '../../lib/clientTools/addons'
+import { useAgentAccess } from '../../stores/agentAccess'
 import { topicKey } from '../../stores/connection'
 import { useRemote, type TurnOnResult } from '../../stores/remote'
 
@@ -40,8 +40,8 @@ function useUnreachable(open: boolean): string | null {
  * other devices. Only the desktop app has one, and only for an agent with such a tool.
  */
 export function useRemoteToggle(agentId: string, topicId?: string): ComposerRemote | undefined {
-    // What this device offers follows the agent's connections.
-    useAddons((s) => s.byAgent[agentId])
+    // What this device offers follows what the person lets agents use here.
+    useAgentAccess((s) => s.browser)
     const key = topicId ? topicKey(agentId, topicId) : ''
     const hosted = useRemote((s) => s.hosted[key])
     const seen = useRemote((s) => s.seen[key])

@@ -49,5 +49,6 @@ Your agents, memory and files live on the server, so the app shows only what the
 
 - There's no workspace picker, owner setup or web access: those belong to the Vizier on this computer.
 - [Apps](../configuration/apps.md) work here too; they are kept on this computer, not on the server.
-- **Connections** are the server's. The **Web browser** connection still runs its browser on your computer, with your own sign-ins, kept apart for each server and person.
+- **Connections** are the server's.
+- **The agents' web browser and Companion** run on your computer, and are switched in **Settings › Agent access**. Sign-ins are kept apart for each server and person.
 - Links you share or copy (shared conversations, webhook addresses) use the server's address.

@@ -19,6 +19,10 @@ impl Fail {
         }
     }
 
+    pub fn turned_off() -> Self {
+        Self::new("not_allowed", "the person turned the web browser off in this app")
+    }
+
     pub fn no_browser() -> Self {
         Self::new("no_browser", "no browser is open in this conversation; open a page first")
     }
