@@ -3,6 +3,8 @@ import { cx } from "../../lib/cx";
 
 /** A bar is 2px wide with a 2px gap. */
 const PITCH = 4;
+/** The height of a bar with nothing to show. */
+const REST = 0.12;
 
 /** `levels` stretched or squeezed to `n` bars, so the shape survives any width. */
 export function resampleLevels(levels: number[], n: number): number[] {
@@ -27,9 +29,10 @@ export function tailLevels(levels: number[], n: number): number[] {
  * Bars for an audio level series (0–1); bars before `progress` (0–1) are lit. It fills the width
  * it is given, a bar every 4px, resampling `levels` to fit; with no room to grow it keeps one bar
  * per level. `live` draws a microphone as it is heard: one bar per level, the newest at the right,
- * scrolling left as levels arrive.
+ * scrolling left as levels arrive. `voice` says whose sound it is in a call: the agent's is
+ * live-colored, and silence is a faint line rather than lit dots.
  */
-export function Waveform({ levels, progress = 1, live, className }: { levels: number[]; progress?: number; live?: boolean; className?: string }) {
+export function Waveform({ levels, progress = 1, live, voice, className }: { levels: number[]; progress?: number; live?: boolean; voice?: "person" | "agent"; className?: string }) {
   const box = useRef<HTMLSpanElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -45,6 +48,7 @@ export function Waveform({ levels, progress = 1, live, className }: { levels: nu
   const natural = Math.max(0, levels.length * PITCH - 2);
   const fit = width ? Math.max(1, Math.floor((width + 2) / PITCH)) : levels.length;
   const bars = live ? tailLevels(levels, fit) : width ? resampleLevels(levels, fit) : levels;
+  const lit = voice === "agent" ? "bg-live" : live ? "bg-fg" : "bg-soft";
   return (
     <span
       ref={box}
@@ -56,8 +60,8 @@ export function Waveform({ levels, progress = 1, live, className }: { levels: nu
       {bars.map((l, i) => (
         <span
           key={i}
-          className={cx("w-2 shrink-0 rounded-pill", i / bars.length < progress ? (live ? "bg-fg" : "bg-soft") : "bg-unlit")}
-          style={{ height: `${Math.max(12, Math.round(l * 100))}%` }}
+          className={cx("w-2 shrink-0 rounded-pill", i / bars.length < progress && !(voice && l <= REST) ? lit : "bg-unlit")}
+          style={{ height: `${Math.max(REST * 100, Math.round(l * 100))}%` }}
         />
       ))}
     </span>
