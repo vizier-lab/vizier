@@ -2,6 +2,7 @@ import { Button, EmptyState, EntryList, FilterTabs, Skeleton } from '@vizier/des
 import { useMemo, useState } from 'react'
 import { PERMISSIONS, useCan } from '../lib/access'
 import { filterCount, findAddons, type AddonFilter } from '../lib/installIntegrations'
+import { APP_FEATURE_KINDS } from '../lib/integrations'
 import { LoadFailed, NoAccess, useQuestion } from '../screens/settings/integrations/InstallPage'
 import { KindRow } from '../screens/settings/integrations/KindRow'
 import { questionFor, useInstallKinds } from '../screens/settings/integrations/useInstallKinds'
@@ -22,7 +23,7 @@ export default function SettingsAddons() {
     const [filter, setFilter] = useState<AddonFilter>('all')
     const [query, setQuery] = useState('')
 
-    const addons = kinds?.filter((k) => k.family === 'addon')
+    const addons = kinds?.filter((k) => k.family === 'addon' && !APP_FEATURE_KINDS.has(k.id))
     const loaded = addons !== undefined
     // Found when the filter or search changes, not when a switch does: a row that no longer
     // matches stays where it is rather than leaving from under the pointer.

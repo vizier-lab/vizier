@@ -86,6 +86,9 @@ test('a new agent is offered addons and self-management only with agents:integra
     assert.equal(mayOfferAddon(shell, ['agents:integrations', 'agents:shell']), true)
     assert.equal(mayOfferAddon({ ...shell, turned_off: true }, ['agents:integrations', 'agents:shell']), false)
     assert.deepEqual(offeredAddons([{ ...brave, turned_off: true }], [], ['agents:integrations']), [])
+    const browser = { id: 'web_browser' }
+    assert.equal(mayOfferAddon(browser, ['agents:integrations']), false, 'a feature of the app now')
+    assert.deepEqual(offeredAddons([browser, { id: 'computer_use' }, brave], [], []), [brave])
     assert.equal(maySelfManage(['agents:create']), false)
     assert.equal(maySelfManage(['agents:integrations']), true)
 })

@@ -945,6 +945,19 @@ mod tests {
 
     const PERSON_ONLY: &str = "only a person can add or change Kept, from the agent's Addons page";
 
+    /// Older apps still add them for a person, and what is stored still works.
+    #[tokio::test]
+    async fn the_old_app_addons_are_added_by_people_only() {
+        let (deps, _dir, config) = with_kept_kind().await;
+        let mine = permissions(&[]);
+        for kind in ["web_browser", "computer_use"] {
+            assert!(refusal(create(&deps, &itself(), "a", &config, a_new(kind)).await).starts_with("only a person"));
+            create(&deps, &Actor::Person(ana(&mine)), "a", &config, a_new(kind)).await.unwrap();
+        }
+        let stored = deps.storage.list_agent_integrations("a").await.unwrap();
+        assert_eq!(stored.len(), 2);
+    }
+
     #[tokio::test]
     async fn a_person_needs_the_kinds_permission_to_add_enable_or_change_it() {
         let (deps, _dir, config) = with_kept_kind().await;

@@ -1,6 +1,7 @@
 import type { AgentDetailsPage, EssentialPage, MenuPage } from '@vizier/design'
 import { useAgents } from '../stores/agents'
 import { useSession } from '../stores/session'
+import { APP_FEATURE_KINDS } from './integrations'
 
 /** Install-wide role permissions the WebUI asks about. Per-agent rights come from `agent.access`. */
 export const PERMISSIONS = {
@@ -129,7 +130,7 @@ export function mayAddAddon(kind: Guarded | undefined, permissions: string[]): b
 
 /** The addons to offer: not on the agent yet, and the person may add them. */
 export function offeredAddons<K extends Guarded>(kinds: K[], installed: string[], permissions: string[]): K[] {
-    return kinds.filter((k) => !installed.includes(k.id) && mayAddAddon(k, permissions))
+    return kinds.filter((k) => !APP_FEATURE_KINDS.has(k.id) && !installed.includes(k.id) && mayAddAddon(k, permissions))
 }
 
 export function canViewUsage(): boolean {
@@ -156,7 +157,7 @@ export const INTEGRATIONS_PERMISSION = 'agents:integrations'
  * only for the person's sake: the server refuses either way.
  */
 export function mayOfferAddon(kind: Guarded | undefined, permissions: string[]): boolean {
-    return permissions.includes(INTEGRATIONS_PERMISSION) && mayAddAddon(kind, permissions)
+    return !APP_FEATURE_KINDS.has(kind?.id ?? '') && permissions.includes(INTEGRATIONS_PERMISSION) && mayAddAddon(kind, permissions)
 }
 
 /** Whether this person may let a new agent change its own connections. */

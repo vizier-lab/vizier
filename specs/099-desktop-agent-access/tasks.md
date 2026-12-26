@@ -129,9 +129,9 @@ No task blocks every story. Story 1 depends on nothing but Setup. Stories 3, 4 a
 
 **Independent Test**: Update an install where one of two agents had both addons, and check the switches, the sign-ins and the pages where the addons were.
 
-- [ ] T040 [P] [US5] Return `false` from `agents_may_install()` in `crates/vizier-core/src/integrations/kinds/{web_browser,computer_use}.rs` and keep both kinds registered. Tests: an agent's management tools don't offer them, and a stored agent and an agent file that name them load (FR-020, FR-021, R9)
-- [ ] T041 [US5] Hide the two kind ids with one constant in `webui/app/lib/integrations.ts`, used by `webui/app/lib/access.ts` (`offeredAddons`), `webui/app/routes/{integrations-addons,integrations-channels,agent-import}.tsx` and `webui/app/screens/agents/NewAgent.tsx`. Remove their settings from `webui/app/screens/integrations/AddonForm.tsx`. Update `webui/app/lib/access.test.ts` (depends on T027)
-- [ ] T042 [US5] Draft the entries for [#82](https://github.com/vizier-lab/vizier/issues/82) (the two kinds, the hidden ids, the first level read from addons, sentences without extras) in the pull request description of `specs/099-desktop-agent-access/`, and add them to the issue when the user agrees to it being edited
+- [ ] T040 [P] [US5] Return `false` from `agents_may_install()` in `crates/vizier-core/src/integrations/kinds/{web_browser,computer_use}.rs` and keep both kinds registered. Tests: an agent's management tools don't offer them, and a stored agent and an agent file that name them load (FR-020, FR-021, R9) (done but for one test: importing an agent file that names them)
+- [X] T041 [US5] Hide the two kind ids with one constant in `webui/app/lib/integrations.ts`, used by `webui/app/lib/access.ts` (`offeredAddons`), `webui/app/routes/{integrations-addons,integrations-channels,agent-import}.tsx` and `webui/app/screens/agents/NewAgent.tsx`. Remove their settings from `webui/app/screens/integrations/AddonForm.tsx`. Update `webui/app/lib/access.test.ts` (depends on T027)
+- [X] T042 [US5] Draft the entries for [#82](https://github.com/vizier-lab/vizier/issues/82) (the two kinds, the hidden ids, the first level read from addons, sentences without extras) in the pull request description of `specs/099-desktop-agent-access/`, and add them to the issue when the user agrees to it being edited (drafted in pull-request.md; the issue itself was not edited)
 - [ ] T043 [US5] Walk quickstart.md section 5: update from the last release, wait for the sweep, and check the last release's app on a new server and the new app on the last release's server (SC-003; depends on T021, T024, T040, T041)
 
 **Checkpoint**: All five stories work.
@@ -140,13 +140,13 @@ No task blocks every story. Story 1 depends on nothing but Setup. Stories 3, 4 a
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T044 [P] Update the user docs: `docs/src/app/{browser,companion,remote-mode}.md` and `docs/src/configuration/{shortcuts,search}.md`. Say that the switches live in the app and that both features start on (FR-022)
-- [ ] T045 [P] Update `docs/architecture/{companion,desktop,webui}.md` and `docs/feature-map.md` for the new module, store and page, and the entry points that went away (FR-022)
-- [ ] T046 Lint hygiene: `cargo clippy --workspace --all-targets` at the root (Linux/WSL) and in `app/` with zero warnings, `just web-check` with no new token findings, no spec or task ids and no commented-out code. No `cargo fmt` on the workspace
-- [ ] T047 Check that the REST API did not change: `cargo test -p vizier-grpc --test proto_in_sync`. If it did, regenerate with `UPDATE_PROTO=1` and add the gRPC handler
-- [ ] T048 Run the whole suite again and compare with T002: `cargo test --workspace`, `cargo test` in `app/`, `just web-check`, and the design stories' tests
-- [ ] T049 Compare the page and the island with `design/mockups/desktop-agent-access.html` in both themes and at 390 px, and go through every control with Tab and Space
-- [ ] T050 Write the release note in the pull request description: both features are now on for every agent, and are turned off in Settings › Agent access (FR-023). Label the pull request `full-ci`, since `app/` is built for macOS and Windows
+- [X] T044 [P] Update the user docs: `docs/src/app/{browser,companion,remote-mode}.md` and `docs/src/configuration/{shortcuts,search}.md`. Say that the switches live in the app and that both features start on (FR-022)
+- [X] T045 [P] Update `docs/architecture/{companion,desktop,webui}.md` and `docs/feature-map.md` for the new module, store and page, and the entry points that went away (FR-022)
+- [X] T046 Lint hygiene: `cargo clippy --workspace --all-targets` at the root (Linux/WSL) and in `app/` with zero warnings, `just web-check` with no new token findings, no spec or task ids and no commented-out code. No `cargo fmt` on the workspace (on macOS; Linux is left to CI)
+- [X] T047 Check that the REST API did not change: `cargo test -p vizier-grpc --test proto_in_sync`. If it did, regenerate with `UPDATE_PROTO=1` and add the gRPC handler
+- [X] T048 Run the whole suite again and compare with T002: `cargo test --workspace`, `cargo test` in `app/`, `just web-check`, and the design stories' tests
+- [X] T049 Compare the page and the island with `design/mockups/desktop-agent-access.html` in both themes and at 390 px, and go through every control with Tab and Space (against a real server, with a stand-in for the desktop shell)
+- [X] T050 Write the release note in the pull request description: both features are now on for every agent, and are turned off in Settings › Agent access (FR-023). Label the pull request `full-ci`, since `app/` is built for macOS and Windows (drafted in pull-request.md; the label goes on when the pull request is opened)
 
 ---
 
