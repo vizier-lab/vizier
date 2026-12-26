@@ -531,8 +531,8 @@ export class LiveVoiceClient {
             }
             // The end of the utterance is the interruption, and it has to be felt on this tick:
             // the audio stops locally *before* the frame leaves, so the person hears silence
-            // immediately rather than after a round trip. The server then
-            // cancels the turn and answers with the state word.
+            // immediately rather than after a round trip. The server goes
+            // on with the work, which reads the sentence, and answers with the state word.
             //
             // Both latency marks start here, and only here: the utterance closing is the
             // event SC-001 and SC-002 time from, not the server's answer arriving. When the
@@ -543,8 +543,9 @@ export class LiveVoiceClient {
             this.stopAudio()
             if (marking) this.pendingMetric = { endOfUtterance, silenceMs: this.now() - stopping }
             if (this.utteranceId) this.deps.send(utteranceEndFrame(`u-${this.utteranceId}`))
-            // The same tick: the person hears silence now, not after the server answers.
-            if (this.state === 'speaking' || this.state === 'waiting') this.move('listening')
+            // The same tick: the person hears silence now, not after the server answers. An agent
+            // that is working goes on working, so `waiting` stays.
+            if (this.state === 'speaking') this.move('listening')
             this.utteranceId = 0
             this.seq = 0
             this.vad.resetUtterance()

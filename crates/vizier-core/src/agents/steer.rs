@@ -177,17 +177,15 @@ fn make_urgent(
 }
 
 /// Whether a request sent while its session is busy steers the running turn.
-/// Only a person's typed message in a conversation with people on it steers; the person can opt
-/// out with `queue`, and commands, skill invocations, voice messages, client events, answers,
-/// workers' messages and transient requests keep their place in the queue.
+/// Only a person's message, typed or spoken, in a conversation with people on it steers; the person
+/// can opt out with `queue`, and commands, skill invocations, recordings without their words,
+/// client events, answers, workers' messages and transient requests keep their place in the queue.
 pub fn mode(request: &VizierRequest, session: &VizierSession) -> Mode {
-    let VizierRequestContent::Chat(text) = &request.content else {
+    let (VizierRequestContent::Chat(text) | VizierRequestContent::AudioChat(_, Some(text))) = &request.content
+    else {
         return Mode::Queue;
     };
-    // A spoken message waits for its own turn: its session speaks the reply that comes back on its
-    // own sender, and a steered message's sender only gets `Steered`.
     if request.queue
-        || request.spoken
         || request.transient
         || invocation::parse(text) != Parsed::Plain
         || !crate::agents::tools::session_has_person(session)
@@ -296,10 +294,25 @@ mod tests {
     }
 
     #[test]
-    fn a_spoken_message_waits_for_its_own_turn() {
-        let mut request = chat("and the weather?");
-        request.spoken = true;
-        assert_eq!(mode(&request, &web()), Mode::Queue);
+    fn a_voice_message_steers_by_its_words() {
+        let voice = |words: Option<&str>| VizierRequest {
+            content: VizierRequestContent::AudioChat(
+                crate::schema::VizierAttachment {
+                    filename: "u-1.wav".into(),
+                    content: crate::schema::VizierAttachmentContent::Local("/files/u-1".into()),
+                },
+                words.map(Into::into),
+            ),
+            ..Default::default()
+        };
+        assert_eq!(mode(&voice(Some("only the last week")), &web()), Mode::Steer);
+        assert_eq!(mode(&voice(None), &web()), Mode::Queue, "nobody knows what it says yet");
+        assert_eq!(mode(&voice(Some("/skill release-notes v2")), &web()), Mode::Queue);
+        let mut said_in_a_call = voice(Some("only the last week"));
+        said_in_a_call.spoken = true;
+        assert_eq!(mode(&said_in_a_call, &web()), Mode::Steer);
+        said_in_a_call.queue = true;
+        assert_eq!(mode(&said_in_a_call, &web()), Mode::Queue);
     }
 
     #[test]
@@ -390,14 +403,13 @@ mod tests {
     async fn a_plain_waiting_message_can_be_sent_now() {
         let mut plain = queued("s1", Mode::Steer);
         plain.request.client_timestamp = Some("t1".into());
-        let mut spoken = queued("aloud", Mode::Queue);
-        spoken.request.spoken = true;
-        spoken.request.client_timestamp = Some("t2".into());
-        let inbox = SteerInbox(waiting([plain, spoken]));
+        let mut skill = queued("/skill release-notes v2", Mode::Queue);
+        skill.request.client_timestamp = Some("t2".into());
+        let inbox = SteerInbox(waiting([plain, skill]));
         let pending = tokio::time::timeout(std::time::Duration::from_millis(20), inbox.urgent());
         assert!(pending.await.is_err(), "nothing is urgent yet");
 
-        assert!(!send_now(&inbox.0, "t2", &web()), "a spoken one waits");
+        assert!(!send_now(&inbox.0, "t2", &web()), "a skill waits");
         assert!(!send_now(&inbox.0, "gone", &web()));
         assert!(send_now(&inbox.0, "t1", &web()));
         assert!(!send_now(&inbox.0, "t1", &web()));

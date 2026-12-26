@@ -1530,6 +1530,167 @@ fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
         .collect()
 }
 
+/// A voice that remembers what it said.
+#[derive(Default)]
+struct ScriptedVoice(std::sync::Mutex<Vec<String>>);
+
+impl ScriptedVoice {
+    fn said(&self) -> String {
+        self.0.lock().unwrap().join("\n")
+    }
+}
+
+#[async_trait::async_trait]
+impl vizier_core::live_voice::LiveVoiceEngines for ScriptedVoice {
+    async fn transcribe(&self, _: &[u8], _: &str, _: Option<&str>) -> vizier_core::Result<String> {
+        Ok(String::new())
+    }
+
+    async fn speak(&self, text: &str) -> vizier_core::Result<Vec<u8>> {
+        self.0.lock().unwrap().push(text.into());
+        Ok(vec![0u8; 320])
+    }
+}
+
+/// A call in `conversation`, with nothing but the socket left out.
+struct VoiceCall {
+    session: std::sync::Arc<vizier_core::live_voice::LiveVoiceSession>,
+    voice: std::sync::Arc<ScriptedVoice>,
+    _lane: tokio::sync::mpsc::Receiver<serde_json::Value>,
+}
+
+impl VoiceCall {
+    fn open(transport: &VizierTransport, conversation: &VizierSession) -> Self {
+        let (out, lane) = tokio::sync::mpsc::channel(256);
+        let session = vizier_core::live_voice::LiveVoiceSession::new(
+            conversation.clone(),
+            "e2e".into(),
+            None,
+            Default::default(),
+            vizier_core::agents::client::ClientConnection::new(out),
+            transport.clone(),
+        );
+        session.set_state(vizier_core::live_voice::SessionState::Listening);
+        Self { session, voice: Default::default(), _lane: lane }
+    }
+
+    /// Say it as a voice message, the way the socket sends one.
+    async fn say(&self, text: &str) {
+        let recording = vizier_core::schema::VizierAttachment {
+            filename: "u-1.wav".into(),
+            content: vizier_core::schema::VizierAttachmentContent::Local("/files/u-1".into()),
+        };
+        let sent = self
+            .session
+            .send_turn(self.voice.clone(), text.into(), Some(recording), None)
+            .await
+            .expect("the sentence is sent");
+        tokio::spawn(vizier_core::live_voice::LiveVoiceSession::follow(sent));
+    }
+
+    async fn answered(&self) {
+        eventually(60, || async { !self.session.is_busy() }).await;
+        // Give a wrong extra turn or reply the chance to appear before counting.
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+}
+
+fn count_of(history: &[vizier_core::schema::SessionHistory], kind: &str) -> usize {
+    kinds(history).iter().filter(|k| **k == kind).count()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn live_voice_a_second_sentence_steers_the_calls_own_task() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+    let conversation = web_session("voice-own");
+    let call = VoiceCall::open(runtime.transport(), &conversation);
+
+    call.say(&slow_tool(2000)).await;
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    call.say("keep the old token format").await;
+    call.answered().await;
+
+    let history = history_of(&runtime, &conversation).await;
+    assert_eq!(
+        kinds(&history),
+        ["Request", "ToolCall", "ToolResult", "Request", "Response"],
+        "one task and one answer: {history:#?}"
+    );
+    assert_eq!(read_mid_turn(&history), ["keep the old token format"]);
+    assert_eq!(call.voice.said().matches("keep the old token format").count(), 1, "{}", call.voice.said());
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn live_voice_steers_a_typed_task_and_speaks_its_answer() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+    let transport = runtime.transport().clone();
+    let conversation = web_session("voice-typed");
+    let call = VoiceCall::open(&transport, &conversation);
+
+    let typed = send_message(&transport, &conversation, &slow_tool(2000), false).await;
+    // The topic socket republishes a typed message's replies on the conversation.
+    let (bus, on) = (transport.clone(), conversation.clone());
+    tokio::spawn(async move {
+        while let Ok(response) = typed.recv_async().await {
+            bus.publish_session_event(vizier_core::transport::SessionEvent {
+                session: on.clone(),
+                frame: vizier_core::transport::SessionFrame::Response(response),
+            });
+        }
+    });
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    call.say("only the last week").await;
+    call.answered().await;
+
+    let history = history_of(&runtime, &conversation).await;
+    assert_eq!(read_mid_turn(&history), ["only the last week"]);
+    assert_eq!(count_of(&history, "Response"), 1, "{history:#?}");
+    assert_eq!(call.voice.said().matches("only the last week").count(), 1, "{}", call.voice.said());
+    runtime.shutdown().await.unwrap();
+}
+
+/// No round boundary is left to read it at, so it becomes the next turn.
+#[tokio::test(flavor = "multi_thread")]
+async fn live_voice_a_sentence_said_as_the_task_ends_is_answered_once() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+    let conversation = web_session("voice-late");
+    let call = VoiceCall::open(runtime.transport(), &conversation);
+
+    call.say(&slow_answer("The first is done.", 1500)).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    call.say(&slow_answer("The second is done.", 0)).await;
+    call.answered().await;
+
+    let history = history_of(&runtime, &conversation).await;
+    assert_eq!(kinds(&history), ["Request", "Response", "Request", "Response"], "{history:#?}");
+    let said = call.voice.said();
+    assert_eq!(said.matches("The first is done.").count(), 1, "{said}");
+    assert_eq!(said.matches("The second is done.").count(), 1, "{said}");
+    assert_eq!(journal_rows(&runtime).await, 0);
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn live_voice_a_sound_nobody_understands_leaves_the_task_running() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+    let conversation = web_session("voice-noise");
+    let call = VoiceCall::open(runtime.transport(), &conversation);
+
+    call.say(&slow_tool(1500)).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    call.session.open_utterance("u-2");
+    call.session.push_audio("u-2", &[0u8; 16_000]);
+    // Recognition hears nothing in it, so nothing is sent.
+    let _ = call.session.close_utterance("u-2");
+    call.answered().await;
+
+    let history = history_of(&runtime, &conversation).await;
+    assert_eq!(kinds(&history), ["Request", "ToolCall", "ToolResult", "Response"], "{history:#?}");
+    assert!(!call.voice.said().is_empty(), "and its answer is spoken");
+    runtime.shutdown().await.unwrap();
+}
+
 /// A person's message the client named, so it can be sent now.
 async fn send_named(
     transport: &VizierTransport,

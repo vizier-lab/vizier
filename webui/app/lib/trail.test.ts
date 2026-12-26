@@ -791,6 +791,19 @@ test('a message read mid-turn splits the turn into two trails with one reply', (
   assert.ok(turns[0].outcome)
 })
 
+test('a voice message read mid-turn splits the turn like a typed one', () => {
+  const recording = { filename: 'u-1.wav', content: { local: '/files/u-1' } }
+  const spoken = entry({
+    Request: { timestamp: '2026-10-03T00:00:00Z', user: 'someone', content: { audio_chat: [recording, 'only the last week'] }, mid_turn: true },
+  })
+  const turns = groupHistory([request('go'), tool('fetch'), spoken, tool('fetch'), response('done')])
+  assert.equal(turns.length, 1, 'one turn, not two')
+  assert.deepEqual(turns[0].blocks.map((b) => b.kind), ['trail', 'steer', 'trail'])
+  const steer = turns[0].blocks[1]
+  assert.ok(steer.kind === 'steer' && steer.entry === spoken, 'the recording is kept with it')
+  assert.ok(turns[0].outcome)
+})
+
 test('two messages read at two boundaries make three trail parts', () => {
   const turns = groupHistory([
     request('go'),

@@ -648,7 +648,7 @@ impl TopicConnection {
                 // The cap closes the utterance the way a spoken end would: the same decision runs,
                 // so a long answer cannot leave the session capturing forever.
                 if session.push_audio(&audio.utterance_id, &pcm) == Some(true)
-                    && let vizier_core::live_voice::UtteranceOutcome::Speak(utterance) = session.close_utterance(&audio.utterance_id).await {
+                    && let vizier_core::live_voice::UtteranceOutcome::Speak(utterance) = session.close_utterance(&audio.utterance_id) {
                         self.drive_utterance(session, utterance).await;
                     }
             }
@@ -665,11 +665,10 @@ impl TopicConnection {
                         }
                     }
                 }
-                // The end of the utterance is the interruption (C8, FR-019): the reply stops and
-                // its turn is cancelled only now, because while the person speaks the agent is
-                // meant to keep speaking. A burst too short to be a word cancels nothing
-                // — that decision lives in the session, not here.
-                match session.close_utterance(&end.utterance_id).await {
+                // The reply being spoken stops only now, because while the person speaks the agent
+                // is meant to keep speaking. The work goes on and reads the sentence. A burst too
+                // short to be a word stops nothing; that decision lives in the session, not here.
+                match session.close_utterance(&end.utterance_id) {
                     vizier_core::live_voice::UtteranceOutcome::Unknown => {}
                     vizier_core::live_voice::UtteranceOutcome::TooShort => {
                         self.send_live_voice(LiveVoiceControl::Transcript {
@@ -823,8 +822,10 @@ impl TopicConnection {
             text: text.clone(),
             submitted: true,
         });
-        let engines = engines.clone();
-        tokio::spawn(async move { session.run_turn_with(engines, text, audio, Some(said_at)).await });
+        // Sent before the next frame is read, so sentences keep the order they were said in.
+        if let Some(sent) = session.send_turn(engines, text, audio, Some(said_at)).await {
+            tokio::spawn(vizier_core::live_voice::LiveVoiceSession::follow(sent));
+        }
     }
 
     /// Control frames go to this socket straight away (they are also on the broadcast, which is

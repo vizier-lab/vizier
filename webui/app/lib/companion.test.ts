@@ -128,6 +128,13 @@ describe('a turn in the island', () => {
         expect(turnWords(turn([steer('b', 'And make it bold')])).asked.map((a) => a.text)).toEqual(['Freeze the header', 'And make it bold'])
     })
 
+    it('shows the words of steering that was spoken', () => {
+        const recording = { filename: 'u-1.wav', content: { local: '/files/u-1' } }
+        const entry = { uid: 'b', content: { Request: { content: { audio_chat: [recording, 'And make it bold'] } } } } as unknown as ChatMessage
+        const spoken = { kind: 'steer', id: 'b', entry } as Turn['blocks'][number]
+        expect(turnWords(turn([spoken])).asked.map((a) => a.text)).toEqual(['Freeze the header', 'And make it bold'])
+    })
+
     it('leaves out what the agent said before it was steered', () => {
         const before = [message('Looking at the sheet'), steer('b', 'And make it bold')]
         expect(turnWords(turn(before)).answer).toBeNull()

@@ -205,8 +205,9 @@ export function groupHistory(entries: ChatMessage[]): Turn[] {
       const delivered = content.Request.content
       // A message the person sent while this turn ran, read at a round boundary: it
       // splits the turn's trail, so the work before it and after it are two parts of one turn
-      // with one reply. Only a chat splits; anything else read mid-turn stays out of the bubble.
-      if (open && content.Request.mid_turn && 'chat' in delivered) {
+      // with one reply. Only a typed or a voice message splits; anything else read mid-turn
+      // stays out of the bubble.
+      if (open && content.Request.mid_turn && ('chat' in delivered || 'audio_chat' in delivered)) {
         open.blocks.push({ kind: 'steer', id: entry.uid, entry })
         continue
       }

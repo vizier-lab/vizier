@@ -699,6 +699,25 @@ describe('T045 — a silenced reply cannot come back to life', () => {
     })
 })
 
+describe('a sentence said while the agent works', () => {
+    it('leaves it working, and the reply that follows is heard', async () => {
+        const h = ordered()
+        await h.client.start()
+        h.client.onFrame({ live_voice: { type: 'state', state: 'waiting', generation: 1 } })
+        h.voice(600)
+        h.chunk()
+        h.silence(900)
+        expect(h.log).toContain('live_voice_utterance_end')
+        expect(h.log, 'nothing is cancelled').not.toContain('live_voice_interrupt')
+        expect(h.client.currentState, 'the task is still running').toBe('waiting')
+
+        h.client.onFrame({ live_voice: { type: 'state', state: 'waiting', generation: 2 } })
+        h.client.onFrame({ live_voice: { ...audible.live_voice, generation: 2 } })
+        expect(h.player.playing).toBe(true)
+        expect(h.client.currentState).toBe('speaking')
+    })
+})
+
 describe('T045 — the word follows the audio', () => {
     it('refuses a stale speaking word after the cut, and keeps the answer to it', async () => {
         const h = ordered()
