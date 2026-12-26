@@ -614,6 +614,8 @@ pub fn init_subagent_schema(conn: &Connection) -> Result<()> {
     add_column_if_missing(conn, "subagent", "follow_ups", "INTEGER NOT NULL DEFAULT 0")?;
     // The model and effort of the hiring turn, as JSON (#82).
     add_column_if_missing(conn, "subagent", "run_choice", "TEXT")?;
+    // The files of the newest question or answer, as JSON (#82).
+    add_column_if_missing(conn, "subagent", "outcome_files", "TEXT")?;
     conn.execute_batch(
         "CREATE INDEX IF NOT EXISTS idx_subagent_consultee ON subagent(consultee_id) \
          WHERE consultee_id IS NOT NULL;",

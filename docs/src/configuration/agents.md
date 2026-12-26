@@ -192,6 +192,7 @@ For work with independent parts, an agent can hire **workers**: temporary copies
 
 - Workers live as long as the conversation that started them. They keep running if the agent's turn ends or you send `/abort`, and resume after an update or restart.
 - Workers are in the same **running** list as background work. A still ring in place of the spinner means one waits for an answer. Open a worker to read it as a short chat: its task, its steps and what it said. A finished worker is opened from its row in the conversation's activity trail. It is read-only.
+- The agent can give a worker files from the conversation, and gets back the files the worker attaches to its answer or question, up to ten per message. A worker sees only the files it was given.
 - Only the main agent hires workers by default. The [`subagents.max_depth`](./main-config.md#subagents) server setting raises the limit.
 
 ## Learning from chats

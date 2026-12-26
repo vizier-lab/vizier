@@ -1168,6 +1168,8 @@ GetSubagentResponseData.group 16
 GetSubagentResponseData.handed_over 17
 GetSubagentResponseData.parent_detached_id 18
 GetSubagentResponseData.updated_at 19
+GetSubagentResponseData.files 20
+GetSubagentResponseData.files_missing 21
 GetTaskRequest.agent_id 1
 GetTaskRequest.slug 2
 GetTaskResponse.data 1
@@ -1881,6 +1883,8 @@ ListSubagentsResponseData.group 16
 ListSubagentsResponseData.handed_over 17
 ListSubagentsResponseData.parent_detached_id 18
 ListSubagentsResponseData.updated_at 19
+ListSubagentsResponseData.files 20
+ListSubagentsResponseData.files_missing 21
 ListTaskRunsRequest.agent_id 1
 ListTaskRunsRequest.slug 2
 ListTaskRunsRequest.before 3
@@ -2039,6 +2043,8 @@ MemorySummary.title 7
 MemorySummary.updated_at 8
 MemoryTargets.bundles 1
 MemoryTargets.docs 2
+MissingFile.filename 1
+MissingFile.reason 2
 ModelCaps.attachment 1
 ModelCaps.image_input 2
 ModelCaps.reasoning 3
@@ -2103,6 +2109,9 @@ NotificationItem.tone 10
 NotificationTone.Enum.default 1
 NotificationTone.Enum.failed 2
 NotificationTone.Enum.success 3
+OutcomeFile.filename 1
+OutcomeFile.mime_type 2
+OutcomeFile.size 3
 OverlapPolicy.Enum.wait 1
 OverlapPolicy.Enum.drop 2
 PartSize.bytes 1

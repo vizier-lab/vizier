@@ -15,7 +15,8 @@ use crate::storage::fence::{FenceStorage, Scope, is_ownership_lost};
 use crate::storage::history::HistoryStorage;
 use crate::storage::question::SensitiveAskStorage;
 use crate::storage::sql::{SqlStore, params};
-use crate::storage::subagent::{Settled, StopOutcome, SubagentStorage};
+use crate::storage::session_file::SessionFileStorage;
+use crate::storage::subagent::{PreparedFile, PreparedFiles, Settled, StopOutcome, SubagentStorage};
 use crate::storage::task_run::TaskRunStorage;
 use crate::storage::turn::{TurnState, TurnStorage};
 use crate::storage::ui_page::{
@@ -310,6 +311,17 @@ async fn stale_detached_script_write_refused() {
     assert_eq!(n.b.interrupt_running_scripts("x", None, None).await.unwrap().len(), 1);
 }
 
+/// One file coming with an outcome.
+fn handed(file_id: &str) -> PreparedFiles {
+    let file = PreparedFile {
+        filename: format!("{file_id}.txt"),
+        mime_type: "text/plain".into(),
+        size: 1,
+        file_id: file_id.into(),
+    };
+    PreparedFiles { files: vec![file], missing: vec![] }
+}
+
 /// A consultation of `y` by `x`.
 fn consultation(id: &str) -> crate::schema::Subagent {
     let mut row = worker(id);
@@ -335,22 +347,24 @@ async fn consultation_sides_are_fenced_on_their_own_agent() {
         .unwrap();
     n.b_takes_over(&consultee).await;
     let now = crate::time::now();
-    let answered = || Settled::Answered { result: "done".into(), truncated: false };
+    let answered = || Settled::Answered { result: "done".into(), truncated: false, files: handed("f1") };
 
     // The consultee side, from the node that lost it, is refused.
     n.assert_refused(&consultee, n.a.settle_subagent("c_1", answered(), now).await);
-    n.assert_refused(&consultee, n.a.ask_subagent("c_2", "which?", 0, now).await);
+    n.assert_refused(&consultee, n.a.ask_subagent("c_2", "which?", handed("f2"), 0, now).await);
     n.assert_refused(
         &consultee,
         n.a.stop_subagent("c_3", SubagentStopReason::ConsulteeDeleted, now).await,
     );
     n.assert_refused(&consultee, n.a.stop_consultations_of(&"y".to_string(), now).await);
     assert_eq!(n.b.get_subagent("c_1").await.unwrap().unwrap().state, SubagentState::Running);
+    assert!(n.b.list_session_files(&session("x")).await.unwrap().is_empty(), "no refused outcome's file");
 
     // The consultee's new owner settles and asks; the consulting side, still held by A, stops,
     // follows up and replies.
     n.b.settle_subagent("c_1", answered(), now).await.unwrap().unwrap();
-    n.b.ask_subagent("c_2", "which?", 0, now).await.unwrap().unwrap();
+    n.b.ask_subagent("c_2", "which?", handed("f2"), 0, now).await.unwrap().unwrap();
+    assert_eq!(n.a.list_session_files(&session("x")).await.unwrap().len(), 2, "handed to the consulting side");
     assert!(!*n.a.ownership_lost(&consulting).borrow());
     n.a.follow_up_subagent("c_1", now, now).await.unwrap().unwrap();
     n.a.reply_subagent("c_2", now, now).await.unwrap().unwrap();
@@ -378,13 +392,13 @@ async fn stale_subagent_write_refused() {
     let scope = Scope::Agent("x".into());
     n.a_then_b(&scope).await;
     n.a.open_subagents(vec![worker("s_1"), worker("s_2"), worker("s_3")]).await.unwrap();
-    n.a.ask_subagent("s_2", "which?", 1_000, crate::time::now()).await.unwrap().unwrap();
+    n.a.ask_subagent("s_2", "which?", Default::default(), 1_000, crate::time::now()).await.unwrap().unwrap();
     n.b_takes_over(&scope).await;
     let now = crate::time::now();
-    let answered = || Settled::Answered { result: "done".into(), truncated: false };
+    let answered = || Settled::Answered { result: "done".into(), truncated: false, files: handed("f1") };
 
     n.assert_refused(&scope, n.a.open_subagents(vec![worker("s_4")]).await);
-    n.assert_refused(&scope, n.a.ask_subagent("s_1", "q", 0, now).await);
+    n.assert_refused(&scope, n.a.ask_subagent("s_1", "q", handed("f2"), 0, now).await);
     n.assert_refused(&scope, n.a.reply_subagent("s_2", now, now).await);
     n.assert_refused(&scope, n.a.settle_subagent("s_1", answered(), now).await);
     n.assert_refused(&scope, n.a.stop_subagent("s_3", SubagentStopReason::ByAgent, now).await);
@@ -397,12 +411,13 @@ async fn stale_subagent_write_refused() {
     );
     assert!(n.b.get_subagent("s_4").await.unwrap().is_none());
     assert_eq!(n.b.get_subagent("s_1").await.unwrap().unwrap().state, SubagentState::Running);
+    assert!(n.b.list_session_files(&session("x")).await.unwrap().is_empty(), "no refused outcome's file");
 
     // The same writes by the new owner succeed.
     n.b.open_subagents(vec![worker("s_4")]).await.unwrap();
     assert!(n.b.claim_subagent_deliveries(&session("x"), &[]).await.unwrap().len() == 1, "s_2's question");
     n.b.reply_subagent("s_2", now, now).await.unwrap().unwrap();
-    n.b.ask_subagent("s_2", "again?", 0, now).await.unwrap().unwrap();
+    n.b.ask_subagent("s_2", "again?", handed("f2"), 0, now).await.unwrap().unwrap();
     assert_eq!(n.b.mark_subagents_seen(&["s_2".into()]).await.unwrap(), vec!["s_2".to_string()]);
     n.b.settle_subagent("s_1", answered(), now).await.unwrap().unwrap();
     assert!(matches!(

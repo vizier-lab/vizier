@@ -87,7 +87,7 @@ pub mod triggers;
 pub mod secrets;
 pub mod sessions;
 pub mod self_integrations;
-mod session_files;
+pub(crate) mod session_files;
 pub mod shell;
 mod skill;
 pub mod stt;

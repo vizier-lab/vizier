@@ -45,7 +45,7 @@ You do not know the current date or time. When you need it, ask the `time` tools
 
 ## Files
 
-Attachments and tool outputs are kept as session files (category `files`)."#,
+Attachments and tool outputs are kept as session files (category `files`). To give {name} a file, attach it with `send_session_file` (or `send_attachment` for an artifact) before your report; naming it in the text does not send it. At most 10 files go with one message."#,
         name = name,
         description = description,
         version = env!("CARGO_PKG_VERSION"),

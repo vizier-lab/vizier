@@ -5958,3 +5958,221 @@ mod activity_models {
         runtime.shutdown().await.unwrap();
     }
 }
+
+// ---- Files between an agent and the workers or agents it asks ----------------------------------
+
+/// Put a file in a conversation the way an upload does; answers its upload id.
+async fn give_file(runtime: &VizierRuntime, session: &VizierSession, name: &str, text: &str) -> String {
+    use vizier_core::storage::session_file::SessionFileStorage;
+    let deps = runtime.deps();
+    let upload = deps.file_manager.upload(name, text.into()).await.unwrap();
+    deps.storage.save_session_file(session, name, "text/plain", upload.size, &upload.id).await.unwrap();
+    deps.storage.label_session_file(session, name, Some("e2e"), None).await.unwrap();
+    upload.id
+}
+
+/// A conversation's files as (name, upload id, sender), by name.
+async fn files_in(runtime: &VizierRuntime, session: &VizierSession) -> Vec<(String, String, String)> {
+    use vizier_core::storage::session_file::SessionFileStorage;
+    let mut files: Vec<_> = runtime
+        .deps()
+        .storage
+        .list_session_files(session)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|f| (f.filename, f.file_id, f.sender.unwrap_or_default()))
+        .collect();
+    files.sort();
+    files
+}
+
+async fn text_of(runtime: &VizierRuntime, file_id: &str) -> String {
+    String::from_utf8(runtime.deps().file_manager.get(file_id).await.unwrap().1).unwrap()
+}
+
+/// What the script in a reply returned.
+fn json_in(reply: &str) -> serde_json::Value {
+    let start = reply.find('{').unwrap_or_else(|| panic!("no JSON in {reply}"));
+    serde_json::Deserializer::from_str(&reply[start..])
+        .into_iter::<serde_json::Value>()
+        .next()
+        .unwrap()
+        .unwrap_or_else(|e| panic!("{e} in {reply}"))["result"]
+        .take()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_helper_gets_the_files_named_for_it_and_no_other() {
+    use vizier_core::storage::subagent::SubagentStorage;
+    let Some((_dummyplug, runtime, _dir)) = consultation_harness().await else { return };
+    let session = web_session("hand");
+    let notes = give_file(&runtime, &session, "notes.txt", "hello").await;
+    give_file(&runtime, &session, "other.txt", "private").await;
+    let list = run_python("list_session_files()", false, None);
+
+    let code = format!(
+        "r = spawn_subagents(tasks=[{{'task': {list:?}, 'files': ['notes.txt']}}, {{'task': {list:?}}}])
+w = wait_subagents(ids=[x['id'] for x in r['subagents']])
+c = consult_agent(consultations=[{{'agent': 'beta', 'request': {list:?}, 'files': ['notes.txt']}}])
+wait_consultations(ids=[x['id'] for x in c['consultations']])
+[x['state'] for x in w['subagents']]"
+    );
+    let reply = chat(runtime.transport(), &session, &run_python(&code, false, None)).await;
+    assert!(reply.contains("answered"), "{reply}");
+    let rows = runtime.deps().storage.list_subagents(&session, 50).await.unwrap();
+    assert_eq!(rows.len(), 3);
+    for row in &rows {
+        let result = row.result.clone().unwrap_or_default();
+        assert!(!result.contains("other.txt"), "{result}");
+        let named = row.consultee_id.is_some() || row.position == 1;
+        assert_eq!(result.contains("notes.txt"), named, "{result}");
+        let theirs = files_in(&runtime, &row.worker_session()).await;
+        let expected = vec![("notes.txt".to_string(), notes.clone(), "plug".to_string())];
+        assert_eq!(theirs, if named { expected } else { vec![] }, "the same upload, from plug");
+        let history = history_of(&runtime, &row.worker_session()).await;
+        let shown = history.iter().find_map(|h| match &h.content {
+            SessionHistoryContent::Request(r) => Some(r.attachments.len()),
+            _ => None,
+        });
+        assert_eq!(shown, Some(named as usize), "history shows what came with the request");
+    }
+
+    // One bad name starts nobody; access is settled before files are.
+    let refused = call_tool(&runtime, &session, "spawn_subagents", serde_json::json!({
+        "tasks": [{ "task": "a", "files": ["notes.txt"] }, { "task": "b", "files": ["nope.txt"] }]
+    })).await;
+    assert!(refused.contains("unknown_file") && refused.contains("nope.txt"), "{refused}");
+    let many: Vec<String> = (0..11).map(|n| format!("{n}.txt")).collect();
+    let refused = call_tool(&runtime, &session, "consult_agent", serde_json::json!({
+        "consultations": [{ "agent": "beta", "request": "a", "files": many }]
+    })).await;
+    assert!(refused.contains("invalid_input"), "{refused}");
+    let refused = call_tool(&runtime, &session, "consult_agent", serde_json::json!({
+        "consultations": [{ "agent": "gamma", "request": "a", "files": ["nope.txt"] }]
+    })).await;
+    assert!(refused.contains("unknown_agent"), "{refused}");
+    assert_eq!(runtime.deps().storage.list_subagents(&session, 50).await.unwrap().len(), 3);
+
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_a_helper_attaches_come_back_with_its_answer() {
+    use vizier_core::storage::{artifact::ArtifactStorage, subagent::SubagentStorage};
+    let Some((_dummyplug, runtime, dir)) = consultation_harness().await else { return };
+    let session = web_session("back");
+    let notes = give_file(&runtime, &session, "notes.txt", "hello").await;
+    let made = dir.path().join("made.txt");
+    std::fs::write(&made, "made by beta").unwrap();
+
+    // Its own file under a taken name, an artifact, and the file it was sent, unchanged.
+    let work = run_python(
+        &format!(
+            "send_session_file(filename='notes.txt')
+promote_artifact(filename='notes.txt', name='kept.txt')
+send_attachment(artifact='kept.txt')
+load_path_as_session_file(path={made:?}, filename='notes.txt')
+send_session_file(filename='notes.txt')"
+        ),
+        false,
+        None,
+    );
+    let started = call_tool(&runtime, &session, "consult_agent", serde_json::json!({
+        "consultations": [{ "agent": "beta", "request": work, "files": ["notes.txt"] }]
+    })).await;
+    let id = consultation_id(&started);
+    let waited = call_tool(&runtime, &session, "wait_consultations", serde_json::json!({ "ids": [id] })).await;
+    let waited = json_in(&waited);
+    let row = &waited["consultations"][0];
+    let names: Vec<&str> =
+        row["files"].as_array().unwrap_or_else(|| panic!("{row}")).iter().map(|f| f["filename"].as_str().unwrap()).collect();
+    assert_eq!(names, ["notes.txt", "kept.txt", "notes (2).txt"], "{row}");
+
+    let mine = files_in(&runtime, &session).await;
+    assert_eq!(mine.len(), 3, "{mine:?}");
+    let of = |name: &str| mine.iter().find(|f| f.0 == name).cloned().unwrap();
+    assert_eq!(of("notes.txt"), ("notes.txt".into(), notes, "e2e".into()), "the person's file is untouched");
+    assert_eq!(of("notes (2).txt").2, "beta");
+    assert_eq!(text_of(&runtime, &of("notes (2).txt").1).await, "made by beta");
+    assert_eq!(text_of(&runtime, &of("kept.txt").1).await, "hello");
+    assert!(runtime.deps().storage.get_artifact_by_name("plug", "kept.txt").await.unwrap().is_none());
+
+    // The agent can send what came back.
+    let sent = call_tool(&runtime, &session, "send_session_file", serde_json::json!({ "filename": "notes (2).txt" })).await;
+    assert!(sent.contains("sent"), "{sent}");
+
+    // Nobody waits: the delivery names the file, which is already there.
+    let later = web_session("back-later");
+    give_file(&runtime, &later, "a.txt", "a").await;
+    let slow = run_python(
+        &format!("load_path_as_session_file(path={made:?})\nsend_session_file(filename='made.txt')"),
+        false,
+        None,
+    );
+    call_tool(&runtime, &later, "consult_agent", serde_json::json!({
+        "consultations": [{ "agent": "beta", "request": slow }]
+    })).await;
+    eventually(30, || async { !consultation_deliveries(&history_of(&runtime, &later).await).is_empty() }).await;
+    let delivered = consultation_deliveries(&history_of(&runtime, &later).await);
+    assert!(delivered[0].contains("files added to this conversation: made.txt (text/plain)"), "{delivered:?}");
+    assert_eq!(files_in(&runtime, &later).await.len(), 2);
+
+    // One that is stopped after attaching a file hands nothing over.
+    let gone = web_session("back-stopped");
+    let endless = run_python(
+        &format!("load_path_as_session_file(path={made:?})\nsend_session_file(filename='made.txt')\nshell_exec(commands='sleep 20')"),
+        false,
+        None,
+    );
+    let started = json_in(&call_tool(&runtime, &gone, "spawn_subagents", serde_json::json!({ "tasks": [{ "task": endless }] })).await);
+    let id = started["subagents"][0]["id"].as_str().unwrap().to_string();
+    let worker = runtime.deps().storage.get_subagent(&id).await.unwrap().unwrap().worker_session();
+    eventually(20, || async { files_in(&runtime, &worker).await.len() == 1 }).await;
+    call_tool(&runtime, &gone, "stop_subagent", serde_json::json!({ "id": id })).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(files_in(&runtime, &gone).await.is_empty());
+
+    // Deleting the asking conversation takes beta's copies, and keeps uploads still in use.
+    let theirs = runtime.deps().storage.list_subagents(&session, 50).await.unwrap()[0].worker_session();
+    assert!(!files_in(&runtime, &theirs).await.is_empty());
+    let shared = of("notes (2).txt").1;
+    let workers = runtime.deps().subagents.delete_session(&session).await;
+    vizier_core::agents::subagents::delete_worker_conversations(&runtime.deps().session_files, workers).await;
+    assert!(files_in(&runtime, &theirs).await.is_empty());
+    assert_eq!(text_of(&runtime, &shared).await, "made by beta", "plug's conversation still holds it");
+
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_carries_a_file_and_so_does_its_reply() {
+    use vizier_core::storage::subagent::SubagentStorage;
+    let Some((_dummyplug, runtime, _dir)) = consultation_harness().await else { return };
+    let session = web_session("ask-file");
+    give_file(&runtime, &session, "notes.txt", "hello").await;
+    give_file(&runtime, &session, "other.txt", "more").await;
+    let ask = run_python("ask_main_agent(question='this one?', files=['notes.txt'])", false, None);
+    let started = json_in(&call_tool(&runtime, &session, "spawn_subagents", serde_json::json!({
+        "tasks": [{ "task": ask, "files": ["notes.txt"] }]
+    })).await);
+    let id = started["subagents"][0]["id"].as_str().unwrap().to_string();
+    let waited = json_in(&call_tool(&runtime, &session, "wait_subagents", serde_json::json!({ "ids": [id] })).await);
+    let row = &waited["subagents"][0];
+    assert_eq!(row["state"], "asking", "{row}");
+    assert_eq!(row["files"][0]["filename"], "notes.txt", "{row}");
+    assert_eq!(files_in(&runtime, &session).await.len(), 2, "its own file came back once");
+
+    call_tool(&runtime, &session, "reply_subagent", serde_json::json!({
+        "id": id, "text": run_python("list_session_files()", false, None), "files": ["other.txt"]
+    })).await;
+    let waited = json_in(&call_tool(&runtime, &session, "wait_subagents", serde_json::json!({ "ids": [id] })).await);
+    let row = &waited["subagents"][0];
+    assert_eq!(row["state"], "answered", "{row}");
+    assert!(row["result"].as_str().unwrap().contains("other.txt"), "{row}");
+    assert!(row.get("files").is_none(), "the question's files are not the answer's: {row}");
+    let worker = runtime.deps().storage.get_subagent(&id).await.unwrap().unwrap();
+    assert_eq!(files_in(&runtime, &worker.worker_session()).await.len(), 2);
+
+    runtime.shutdown().await.unwrap();
+}

@@ -4,11 +4,28 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    agents::tools::{ToolCategory, ToolContext, VizierTool},
+    agents::{
+        subagents::{is_consultee, is_worker},
+        tools::{ToolCategory, ToolContext, VizierTool},
+    },
     error::VizierError,
-    schema::{VizierAttachment, VizierAttachmentContent},
+    schema::{VizierAttachment, VizierAttachmentContent, subagent::MAX_DELEGATED_FILES},
     storage::{VizierStorage, artifact::ArtifactStorage, session_file::SessionFileStorage},
 };
+
+/// Queue a file for the turn's reply. A worker's or a consulted agent's reply is a delegated
+/// message with a limit, refused here while the agent can still act on it.
+async fn queue(ctx: &ToolContext, attachment: VizierAttachment) -> Result<(), VizierError> {
+    let mut pending = ctx.pending_attachments.lock().await;
+    if (is_worker(ctx) || is_consultee(ctx)) && pending.len() >= MAX_DELEGATED_FILES {
+        return Err(VizierError(format!(
+            "'{}' was not attached: a message to the agent you work for carries at most {MAX_DELEGATED_FILES} files",
+            attachment.filename
+        )));
+    }
+    pending.push(attachment);
+    Ok(())
+}
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 pub struct SendAttachmentArgs {
@@ -75,14 +92,12 @@ impl VizierTool for SendAttachment {
         };
 
         let filename = artifact.attachment_filename();
-        ctx.pending_attachments.lock().await.push(VizierAttachment {
-            filename: filename.clone(),
-            content: VizierAttachmentContent::Artifact {
-                agent_id: artifact.agent_id.clone(),
-                artifact_id: artifact.id.clone(),
-                available: None,
-            },
-        });
+        let content = VizierAttachmentContent::Artifact {
+            agent_id: artifact.agent_id.clone(),
+            artifact_id: artifact.id.clone(),
+            available: None,
+        };
+        queue(ctx, VizierAttachment { filename: filename.clone(), content }).await?;
 
         Ok(SendAttachmentOutput {
             filename,
@@ -136,10 +151,8 @@ impl VizierTool for SendSessionFile {
                 ))
             })?;
 
-        ctx.pending_attachments.lock().await.push(VizierAttachment {
-            filename: file.filename.clone(),
-            content: VizierAttachmentContent::Local(format!("/api/v1/files/{}", file.file_id)),
-        });
+        let content = VizierAttachmentContent::Local(format!("/api/v1/files/{}", file.file_id));
+        queue(ctx, VizierAttachment { filename: file.filename.clone(), content }).await?;
 
         Ok(SendAttachmentOutput {
             filename: file.filename,

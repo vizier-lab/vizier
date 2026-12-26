@@ -7328,6 +7328,11 @@ export interface components {
             bundles: string[];
             docs: components["schemas"]["DocTarget"][];
         };
+        /** @description A file that was attached to a question or an answer but could not be handed over. */
+        MissingFile: {
+            filename: string;
+            reason: string;
+        };
         ModelCaps: {
             attachment?: boolean | null;
             /** @description The thinking levels this provider and model offer, in order. Empty when there are none. */
@@ -7461,6 +7466,13 @@ export interface components {
          * @enum {string}
          */
         NotificationTone: "default" | "failed" | "success";
+        /** @description A file that came with a question or an answer, as the hiring conversation names it. */
+        OutcomeFile: {
+            filename: string;
+            mime_type: string;
+            /** Format: int64 */
+            size: number;
+        };
         /**
          * @description What happens to events that arrive while a run is in progress.
          * @enum {string}
@@ -8749,6 +8761,10 @@ export interface components {
             /** Format: date-time */
             ended_at?: string | null;
             error?: string | null;
+            /** @description Files that came with the question or the answer, already in the hiring conversation. */
+            files?: components["schemas"]["OutcomeFile"][];
+            /** @description Files that were attached but could not be handed over. */
+            files_missing?: components["schemas"]["MissingFile"][];
             /**
              * Format: int32
              * @description Follow-ups sent to a consultation after an answer.

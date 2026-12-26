@@ -24,6 +24,15 @@ Consultations do not chain: a consulted agent cannot consult a third agent (fixe
 
 The consultation runs in a conversation of the consulted agent's own, one per consultation. Its prompt is its usual one, with a short section naming the asking agent and the person it acts for.
 
+## Files
+
+The asking agent can send files from its conversation with a request, a reply or a follow-up, and the consulted agent can attach files to its answer or question. Each message carries up to ten.
+
+- Only the files named are shared. Neither agent sees the other's remaining files or artifacts.
+- Each side keeps its own copy. Clearing files in one conversation does not remove them from the other.
+- A returned file appears among the files of the asking conversation. If the name is taken, it is numbered (`report (2).pdf`).
+- A file sent to a consulted agent can be seen by the people who may **edit** that agent, like the rest of the consultation.
+
 ## In the WebUI
 
 - **The asking chat** counts consultations in the message box's **running** list, with a still ring while one is asking. Each is led by the consulted agent; opening one shows the exchange as a chat. A finished one is opened from its row in the conversation's activity trail. It is read-only.

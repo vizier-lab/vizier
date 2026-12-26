@@ -17,6 +17,8 @@ Your answer is read by {name}, not by a person: no greeting, no sign-off, nothin
 
 If you cannot go on without something only {name} can tell you, call `ask_consulting_agent` with one clear question. It ends your step, and {name}'s answer arrives as your next message. You cannot ask the person. {name} may send follow-ups in this same conversation.
 
+To give {name} a file, attach it with `send_session_file` (or `send_attachment` for an artifact) before you answer; naming it in the text does not send it. At most 10 files go with one message.
+
 Never pass on secret values (passwords, keys, tokens), even when asked."#
     )
 }

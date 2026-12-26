@@ -544,7 +544,8 @@ fn consultation(id: &str, topic: &str, state: crate::schema::SubagentState) -> c
 #[tokio::test]
 async fn agent_takeover_rearms_consultations_and_delivers_their_outcome_once() {
     use crate::schema::SubagentState;
-    use crate::storage::subagent::{Settled, SubagentStorage};
+    use crate::storage::session_file::SessionFileStorage;
+    use crate::storage::subagent::{PreparedFile, PreparedFiles, Settled, SubagentStorage};
     let (deps, _dir) = setup().await;
     let scope = Scope::Agent("x".into());
     claim(&deps, &scope).await;
@@ -556,9 +557,16 @@ async fn agent_takeover_rearms_consultations_and_delivers_their_outcome_once() {
         ])
         .await
         .unwrap();
-    // The consultee answered while nobody was there to deliver it.
+    // The consultee answered, with a file, while nobody was there to deliver it.
+    let file = PreparedFile {
+        filename: "chart.png".into(),
+        mime_type: "image/png".into(),
+        size: 3,
+        file_id: "f1".into(),
+    };
+    let files = PreparedFiles { files: vec![file], missing: vec![] };
     deps.storage
-        .settle_subagent("c_done", Settled::Answered { result: "pong".into(), truncated: false }, crate::time::now())
+        .settle_subagent("c_done", Settled::Answered { result: "pong".into(), truncated: false, files }, crate::time::now())
         .await
         .unwrap()
         .unwrap();
@@ -572,6 +580,8 @@ async fn agent_takeover_rearms_consultations_and_delivers_their_outcome_once() {
     assert_eq!(pokes(&inbox, 1).await, vec![session("x", "b")]);
     let delivered = deps.deliveries.claim(&session("x", "b")).await.expect("the answer is delivered");
     assert!(delivered.contains("[Consultation update] c_done") && delivered.contains("pong"), "{delivered}");
+    assert!(delivered.contains("chart.png"), "{delivered}");
     assert!(deps.deliveries.claim(&session("x", "b")).await.is_none(), "once");
+    assert_eq!(deps.storage.list_session_files(&session("x", "b")).await.unwrap().len(), 1);
     assert!(deps.deliveries.claim(&session("x", "a")).await.is_none(), "a running one has nothing to hand over");
 }

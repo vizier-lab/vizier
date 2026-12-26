@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 8
+    "minor": 9
   },
   "openapi": {
     "components": {
@@ -15688,6 +15688,21 @@
           ],
           "type": "object"
         },
+        "MissingFile": {
+          "properties": {
+            "filename": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "filename",
+            "reason"
+          ],
+          "type": "object"
+        },
         "ModelCaps": {
           "properties": {
             "attachment": {
@@ -16107,6 +16122,27 @@
             "success"
           ],
           "type": "string"
+        },
+        "OutcomeFile": {
+          "properties": {
+            "filename": {
+              "type": "string"
+            },
+            "mime_type": {
+              "type": "string"
+            },
+            "size": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "filename",
+            "mime_type",
+            "size"
+          ],
+          "type": "object"
         },
         "OverlapPolicy": {
           "enum": [
@@ -20143,6 +20179,18 @@
                 "string",
                 "null"
               ]
+            },
+            "files": {
+              "items": {
+                "$ref": "#/components/schemas/OutcomeFile"
+              },
+              "type": "array"
+            },
+            "files_missing": {
+              "items": {
+                "$ref": "#/components/schemas/MissingFile"
+              },
+              "type": "array"
             },
             "follow_ups": {
               "format": "int32",
