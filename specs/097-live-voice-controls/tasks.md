@@ -74,11 +74,11 @@
 
 **Independent Test**: mute, speak, unmute: nothing said while muted was sent or drawn, and the next sentence works.
 
-- [ ] T019 [P] [US2] In `webui/app/lib/liveVoice/session.test.ts`, test: muting in a sentence sends its end; muting with none open sends nothing; no chunk, `speech_start` or level while muted; a reply plays to its end; after minutes of zeros, room noise does not open a sentence on unmuting; muting before the device opens applies when it does; a new call starts unmuted; the lost-microphone path still ends the call
-- [ ] T020 [P] [US2] Add `setMuted(muted)` to `Capture` in `webui/app/lib/liveVoice/capture.ts`, setting `enabled` on the audio tracks; muting must not trigger `onLost`
-- [ ] T021 [US2] In `webui/app/lib/liveVoice/session.ts`, add `muted` to the view and `setMuted()` (R10): move the end-of-sentence code out of `onWindow` so muting runs the same code, then stop feeding `sendAudio` and the gate and clear the pre-roll. Reset on `start()` (depends on T019, T020)
-- [ ] T022 [US2] Expose `muted` and `setMuted` from `webui/app/screens/chat/useLiveVoice.ts`, with no microphone level while muted, and pass them to the row in `webui/app/screens/chat/ChatView.tsx` and `webui/app/screens/companion/Talk.tsx` (depends on T006, T021)
-- [ ] T023 [US2] Walk quickstart 4
+- [X] T019 [P] [US2] In `webui/app/lib/liveVoice/session.test.ts`, test: muting in a sentence sends its end; muting with none open sends nothing; no chunk, `speech_start` or level while muted; a reply plays to its end; after minutes of zeros, room noise does not open a sentence on unmuting; muting before the device opens applies when it does; a new call starts unmuted; the lost-microphone path still ends the call
+- [X] T020 [P] [US2] Add `setMuted(muted)` to `Capture` in `webui/app/lib/liveVoice/capture.ts`, setting `enabled` on the audio tracks; muting must not trigger `onLost`
+- [X] T021 [US2] In `webui/app/lib/liveVoice/session.ts`, add `muted` to the view and `setMuted()` (R10): move the end-of-sentence code out of `onWindow` so muting runs the same code, then stop feeding `sendAudio` and the gate and clear the pre-roll. Reset on `start()` (depends on T019, T020)
+- [X] T022 [US2] Expose `muted` and `setMuted` from `webui/app/screens/chat/useLiveVoice.ts`, with no microphone level while muted, and pass them to the row in `webui/app/screens/chat/ChatView.tsx` and `webui/app/screens/companion/Talk.tsx` (depends on T006, T021)
+- [X] T023 [US2] Walk quickstart 4
 
 **Checkpoint**: mute works in the chat and in the island.
 
@@ -92,22 +92,22 @@
 
 ### Tests (write first, see them fail)
 
-- [ ] T024 [P] [US3] In `core/live_voice/frame.rs`, test the shapes in the contract: `live_voice_replies`, `spoken_replies` in a start frame (absent is `true`), and the `replies` control
-- [ ] T025 [P] [US3] In `core/live_voice/session.rs`, test: off means `speak` is never called, the request goes without `spoken`, and the state never says `Speaking`; turning off during a reply sends no further segment and no `abort`, and the call listens again; off and on within one reply leaves it silent and speaks the next; a task that began with replies on and ends with them off is not spoken
+- [X] T024 [P] [US3] In `core/live_voice/frame.rs`, test the shapes in the contract: `live_voice_replies`, `spoken_replies` in a start frame (absent is `true`), and the `replies` control
+- [X] T025 [P] [US3] In `core/live_voice/session.rs`, test: off means `speak` is never called, the request goes without `spoken`, and the state never says `Speaking`; turning off during a reply sends no further segment and no `abort`, and the call listens again; off and on within one reply leaves it silent and speaks the next; a task that began with replies on and ends with them off is not spoken
 
 ### Engine
 
-- [ ] T026 [US3] Add the `live_voice_replies` client frame, `spoken_replies` on `StartFrame` and `LiveVoiceControl::Replies { available, spoken }` in `core/live_voice/frame.rs` (depends on T024)
-- [ ] T027 [US3] Add `can_speak()` to `LiveVoiceEngines` in `core/live_voice/engines.rs`, `true` by default. In `core/live_voice/session.rs` hold `spoken_replies`, add `set_spoken_replies()` (off calls `silence_reply()`) and `speaks()`, set the request's `spoken` from it when sending, and check it when a reply is delivered, using the session's current engines rather than those the turn began with (R6, R8). Update the doc of `VizierRequest.spoken` in `core/schema/request.rs` (depends on T025, T026)
-- [ ] T028 [US3] In `http/src/topic.rs`, take the choice from the start frame, first or repeated, handle `live_voice_replies` for the call's owner, and answer both with the `replies` control. Extend `http/tests/live_voice_frames.rs`, including that a scoped `live_voice` key may send it (depends on T027)
+- [X] T026 [US3] Add the `live_voice_replies` client frame, `spoken_replies` on `StartFrame` and `LiveVoiceControl::Replies { available, spoken }` in `core/live_voice/frame.rs` (depends on T024)
+- [X] T027 [US3] Add `can_speak()` to `LiveVoiceEngines` in `core/live_voice/engines.rs`, `true` by default. In `core/live_voice/session.rs` hold `spoken_replies`, add `set_spoken_replies()` (off calls `silence_reply()`) and `speaks()`, set the request's `spoken` from it when sending, and check it when a reply is delivered, using the session's current engines rather than those the turn began with (R6, R8). Update the doc of `VizierRequest.spoken` in `core/schema/request.rs` (depends on T025, T026)
+- [X] T028 [US3] In `http/src/topic.rs`, take the choice from the start frame, first or repeated, handle `live_voice_replies` for the call's owner, and answer both with the `replies` control. Extend `http/tests/live_voice_frames.rs`, including that a scoped `live_voice` key may send it (depends on T027)
 
 ### WebUI
 
-- [ ] T029 [P] [US3] In `webui/app/lib/liveVoice/frames.ts`, add `repliesFrame()`, `spoken_replies` in `startFrame()` and decoding of `replies`; add the type in `webui/app/api/frames.ts`
-- [ ] T030 [US3] In `webui/app/lib/liveVoice/session.ts`, add `spokenReplies` and `canSpeak` to the view and `setSpokenReplies()`: off stops the player before the frame leaves, and speech that arrives while off is dropped. Send the choice with every start, a reconnect's included. Check that `outbox.ts` lets the frame pass in order. Tests in `session.test.ts` (depends on T029)
-- [ ] T031 [US3] Remember the choice in `webui/app/lib/remember.ts` under `vizier.live-voice.spoken-replies`, and wire it through `useLiveVoice.ts` to the rows in `ChatView.tsx` and `Talk.tsx`, with no handler when the agent can't speak (depends on T006, T030)
-- [ ] T032 [US3] In `webui/app/screens/chat/MessageList.tsx`, don't draw `PendingAudio` when replies are not spoken; pass that from `ChatView.tsx` beside `liveCall` (depends on T031)
-- [ ] T033 [US3] Walk quickstart 5
+- [X] T029 [P] [US3] In `webui/app/lib/liveVoice/frames.ts`, add `repliesFrame()`, `spoken_replies` in `startFrame()` and decoding of `replies`; add the type in `webui/app/api/frames.ts`
+- [X] T030 [US3] In `webui/app/lib/liveVoice/session.ts`, add `spokenReplies` and `canSpeak` to the view and `setSpokenReplies()`: off stops the player before the frame leaves, and speech that arrives while off is dropped. Send the choice with every start, a reconnect's included. Check that `outbox.ts` lets the frame pass in order. Tests in `session.test.ts` (depends on T029)
+- [X] T031 [US3] Remember the choice in `webui/app/lib/remember.ts` under `vizier.live-voice.spoken-replies`, and wire it through `useLiveVoice.ts` to the rows in `ChatView.tsx` and `Talk.tsx`, with no handler when the agent can't speak (depends on T006, T030)
+- [X] T032 [US3] In `webui/app/screens/chat/MessageList.tsx`, don't draw `PendingAudio` when replies are not spoken; pass that from `ChatView.tsx` beside `liveCall` (depends on T031)
+- [X] T033 [US3] Walk quickstart 5
 
 **Checkpoint**: all three P1 stories work together: with replies off, a steered task answers once, in text.
 
@@ -119,10 +119,10 @@
 
 **Independent Test**: a call silent past the old limit answers the next sentence.
 
-- [ ] T034 [US4] In `core/live_voice/session.rs`, replace the idle tests: a silent call is never ended, also with `idle_stop_seconds: 5` saved; one whose lane has been closed for 30 s ends with `connection_lost`, sends no `abort`, and leaves the map; a rebind before that keeps it; a stopped one is skipped
-- [ ] T035 [US4] Rewrite `sweep` in `core/live_voice/session.rs` to that rule with `lane_lost_at`, cleared by `rebind`, and remove `last_activity`, `touch`, `idle_for` and `idle_limit`. Rename `IDLE_SWEEP` in `core/live_voice/mod.rs` and its use in `core/runtime.rs`. Keep `EndReason::Idle` on the wire (R9) (depends on T034)
-- [ ] T036 [P] [US4] In `core/schema/agent.rs`, keep `idle_stop_seconds` and say in its doc that it is not read (#82). The loading tests stay as they are
-- [ ] T037 [US4] Walk quickstart 7
+- [X] T034 [US4] In `core/live_voice/session.rs`, replace the idle tests: a silent call is never ended, also with `idle_stop_seconds: 5` saved; one whose lane has been closed for 30 s ends with `connection_lost`, sends no `abort`, and leaves the map; a rebind before that keeps it; a stopped one is skipped
+- [X] T035 [US4] Rewrite `sweep` in `core/live_voice/session.rs` to that rule with `lane_lost_at`, cleared by `rebind`, and remove `last_activity`, `touch`, `idle_for` and `idle_limit`. Rename `IDLE_SWEEP` in `core/live_voice/mod.rs` and its use in `core/runtime.rs`. Keep `EndReason::Idle` on the wire (R9) (depends on T034)
+- [X] T036 [P] [US4] In `core/schema/agent.rs`, keep `idle_stop_seconds` and say in its doc that it is not read (#82). The loading tests stay as they are
+- [X] T037 [US4] Walk quickstart 7
 
 ---
 
@@ -132,22 +132,22 @@
 
 **Independent Test**: with recognition on and no voice, a call is offered and answers in text, with no error about a voice.
 
-- [ ] T038 [P] [US5] In `core/service/agents.rs`, change the availability test, then `live_voice_available` (a recogniser is enough) and `live_voice_missing` (only `recognizer`), and the docs of the three `live_voice*` fields of the agent detail
-- [ ] T039 [US5] In `core/live_voice/engines.rs`, make the voice of `CascadeEngines` optional, built only when the agent's `tts` tool is on, with `can_speak()` saying so. Pass that from `http/src/topic.rs`; a voice that is on but can't start still fails the start (depends on T027)
-- [ ] T040 [US5] In `follow_agent` in `core/live_voice/session.rs`, keep the call when the voice goes or comes, publish `replies` after swapping the engines, and still end with `agent_changed` when the recogniser goes. Test all three, and a voice removed while the agent works: that reply is text (depends on T038, T039)
-- [ ] T041 [US5] In `webui/app/screens/chat/ChatView.tsx` and `webui/app/screens/companion/Talk.tsx`, correct the comment that a call needs both halves and pass the detail's `tts` as the first value of `canSpeak`. Look for text that says a call needs a voice in `webui/app/screens/agents/` and `webui/app/api/endpoints/agents.ts`, and correct it (depends on T031)
-- [ ] T042 [US5] Update `http/tests/live_voice_frames.rs`: a start is ignored without a recogniser and accepted without a voice, whose `replies` says `available: false` (depends on T039)
-- [ ] T043 [US5] Walk quickstart 6
+- [X] T038 [P] [US5] In `core/service/agents.rs`, change the availability test, then `live_voice_available` (a recogniser is enough) and `live_voice_missing` (only `recognizer`), and the docs of the three `live_voice*` fields of the agent detail
+- [X] T039 [US5] In `core/live_voice/engines.rs`, make the voice of `CascadeEngines` optional, built only when the agent's `tts` tool is on, with `can_speak()` saying so. Pass that from `http/src/topic.rs`; a voice that is on but can't start still fails the start (depends on T027)
+- [X] T040 [US5] In `follow_agent` in `core/live_voice/session.rs`, keep the call when the voice goes or comes, publish `replies` after swapping the engines, and still end with `agent_changed` when the recogniser goes. Test all three, and a voice removed while the agent works: that reply is text (depends on T038, T039)
+- [X] T041 [US5] In `webui/app/screens/chat/ChatView.tsx` and `webui/app/screens/companion/Talk.tsx`, correct the comment that a call needs both halves and pass the detail's `tts` as the first value of `canSpeak`. Look for text that says a call needs a voice in `webui/app/screens/agents/` and `webui/app/api/endpoints/agents.ts`, and correct it (depends on T031)
+- [X] T042 [US5] Update `http/tests/live_voice_frames.rs`: a start is ignored without a recogniser and accepted without a voice, whose `replies` says `available: false` (depends on T039)
+- [X] T043 [US5] Walk quickstart 6
 
 ---
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T044 [P] Rewrite the affected parts of `docs/src/configuration/live-voice.md`: what a call needs, the two controls, steering and how to stop a task, spoken words joining a typed task, no silence limit, a dropped connection, text-only calls, and the limits and reasons tables
-- [ ] T045 [P] Update `docs/architecture/live-voice.md` (generation is audio only, followers and `Steered`, the claim, the closed-lane sweep, `can_speak`) and the steering paragraph in `docs/architecture/agents.md`; add the call row's two controls to the message box in `DESIGN.md`; point `specs/055-live-voice/contracts/live-voice-frames.md` to this contract
-- [ ] T046 [P] Add `design/` `CallRow` and `webui/app/lib/liveVoice/` to the live voice row of `docs/feature-map.md` if they are missing there
-- [ ] T047 Regenerate the proto with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync` and the API types in `webui/app/api/schema.d.ts`, and commit them with `field-numbers.lock`; `every_operation_served` passes
-- [ ] T048 Update `webui/e2e/live-voice-lifecycle.spec.ts` and `webui/e2e/live-voice-failures.spec.ts` for the changed offer and row, and add muting and turning replies off to the lifecycle one
+- [X] T044 [P] Rewrite the affected parts of `docs/src/configuration/live-voice.md`: what a call needs, the two controls, steering and how to stop a task, spoken words joining a typed task, no silence limit, a dropped connection, text-only calls, and the limits and reasons tables
+- [X] T045 [P] Update `docs/architecture/live-voice.md` (generation is audio only, followers and `Steered`, the claim, the closed-lane sweep, `can_speak`) and the steering paragraph in `docs/architecture/agents.md`; add the call row's two controls to the message box in `DESIGN.md`; point `specs/055-live-voice/contracts/live-voice-frames.md` to this contract
+- [X] T046 [P] Add `design/` `CallRow` and `webui/app/lib/liveVoice/` to the live voice row of `docs/feature-map.md` if they are missing there
+- [X] T047 Regenerate the proto with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync` and the API types in `webui/app/api/schema.d.ts`, and commit them with `field-numbers.lock`; `every_operation_served` passes
+- [X] T048 Update `webui/e2e/live-voice-lifecycle.spec.ts` and `webui/e2e/live-voice-failures.spec.ts` for the changed offer and row, and add muting and turning replies off to the lifecycle one
 - [ ] T049 Lint: zero clippy warnings from the change in both Cargo workspaces, `just web-check` with no new token findings, `cargo test --workspace`, and `cargo test -p vizier-core --no-default-features --features provider-media`. No spec or task ids and no commented-out code in comments, and none of the old rules left in the comments of `core/live_voice/`
 - [ ] T050 Walk the whole of quickstart.md on a running binary with a dummyplug agent, in the browser and in the desktop app's island (`just app-dev`), in both themes and at 375 px. Do the real-provider steps if a key is available, and say which were not done
 - [ ] T051 Ask the user, then add `idle_stop_seconds` to the live voice entry in issue #82
