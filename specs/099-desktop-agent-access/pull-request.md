@@ -12,14 +12,9 @@ The agents' web browser and Companion are features of the desktop app now, not a
 
 > **The web browser and Companion are now on for every agent in the desktop app.** They used to be addons you added to an agent. Turn either off in **Settings › Agent access**. Agents still see only the windows you share, and ask before they click, type or borrow your mouse. If you had limited what Companion may do, the app keeps the lowest limit you had set. Sites your agents are signed in to stay signed in.
 
-## Compatibility: entries for #82
+## Compatibility
 
-To add to the issue once agreed:
-
-- [ ] The addon kinds `web_browser` and `computer_use` (`crates/vizier-core/src/integrations/kinds/`): they do nothing, and stay for stored agents, agent files and older apps. Remove them with their reserved ids.
-- [ ] `APP_FEATURE_KINDS` in `webui/app/lib/integrations.ts`: hides the two kinds, which a server may still list.
-- [ ] Companion's first level read from the old addons (`first_level` in `app/src-tauri/src/agent_access.rs`).
-- [ ] Spoken sentences without extras: a voice client that doesn't send its tools, notes and model with each sentence (`crates/vizier-http`, live voice frames).
+The four pieces kept for older installs and apps are listed in #82, section 4.
 
 ## Checked
 
