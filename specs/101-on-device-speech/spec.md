@@ -6,19 +6,37 @@
 
 **Status**: Draft
 
-**Input**: User description: have a setting that decides where local speech models run. When it is set to the device, local speech recognition and local voices are downloaded and run in the person's desktop app, not on the server, because running them on the server may not suit a cluster's performance and traffic. Where there is no desktop app, local speech is unavailable; the server never steps in.
+**Input**: User description: have a setting that decides where local speech models run. When it is set to the device, local speech recognition and local voices are downloaded and run in the person's desktop app, not on the server, because running them on the server may not suit a cluster's performance and traffic. When speech does run on the server, calls use the worker that runs the agent, not the gateway that holds the connection. Where there is no desktop app, local speech is unavailable; the server never steps in.
 
-**Changes**: [055-live-voice](../055-live-voice/spec.md) and [097-live-voice-controls](../097-live-voice-controls/spec.md), where the server always recognises and speaks.
+**Changes**: [055-live-voice](../055-live-voice/spec.md) and [097-live-voice-controls](../097-live-voice-controls/spec.md), where the server always recognises and speaks, and a call does so in the process that holds its connection.
 
-**Terms**: a *local speech model* is one Vizier runs itself (today Whisper for recognition and Kokoro for voices). A *hosted* one is reached with a provider's key. *Server mode* and *device mode* are the two values of the setting. The *server* is every process of a deployment, whatever its role.
+**Terms**: a *local speech model* is one Vizier runs itself (today Whisper for recognition and Kokoro for voices). A *hosted* one is reached with a provider's key. *Server mode* and *device mode* are the two values of the setting. The *server* is every process of a deployment, whatever its role. A *gateway* holds people's connections; a *worker* runs agents.
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Keep speech models off the servers (Priority: P1)
+### User Story 1 - Calls use the agent's worker for speech (Priority: P1)
+
+An operator runs gateways and workers on separate nodes, with gateways sized small because they only hold connections. A person calls an agent. The worker that runs the agent recognises and speaks, with the models it already has. The gateway only carries the call.
+
+**Why this priority**: Today a gateway loads its own copy of the speech models for calls, though it is sized for a fraction of their memory. This helps every split cluster, whatever the setting, and leaves one place where speech runs before that place becomes a choice. It is the first delivery step.
+
+**Independent Test**: In server mode, on a cluster with a separate gateway and worker, hold a call with an agent that uses the local models. Check that the gateway never has a speech model on disk or in memory, and that the call behaves as before.
+
+**Acceptance Scenarios**:
+
+1. **Given** separate gateways and workers, **When** a person holds a call, **Then** the agent's worker does all recognition and speech, local or hosted, and the gateway does none.
+2. **Given** a worker that already has the agent's models loaded, **When** a call starts, **Then** no second copy is loaded anywhere.
+3. **Given** the agent is working on a long task, **When** the person says something, **Then** it is recognised at once and steers the task; it does not wait for the task to end.
+4. **Given** the agent's worker goes away during a call, **When** the person speaks, **Then** they are told that sentence failed, the call stays open, and it works again once the agent runs on another worker.
+5. **Given** a single-process install, **When** a person holds a call, **Then** it works as it did before.
+
+---
+
+### User Story 2 - Keep speech models off the servers (Priority: P1)
 
 An operator runs a cluster for many people. Agents use the free local speech models, and every node that touches speech downloads and loads them. The operator sets local speech to run on the device. The servers no longer download or load a speech model, and the agents keep working.
 
-**Why this priority**: This is the reason for the feature. It has value even for deployments where few people speak to agents.
+**Why this priority**: This is the main reason for the feature. It has value even for deployments where few people speak to agents.
 
 **Independent Test**: In device mode, start agents that use the local models on a fresh deployment, chat, and try every way to use speech. Check that no server process has a speech model on disk or in memory.
 
@@ -32,11 +50,11 @@ An operator runs a cluster for many people. Agents use the free local speech mod
 
 ---
 
-### User Story 2 - Speak to an agent from the desktop app (Priority: P1)
+### User Story 3 - Speak to an agent from the desktop app (Priority: P1)
 
 A person signed in to that cluster from the desktop app records a voice message or starts a call. Their computer turns the speech into text, and the agent answers as it always did.
 
-**Why this priority**: Without it, device mode only takes speech away. This is the first delivery step.
+**Why this priority**: Without it, device mode only takes speech away. This is the second delivery step.
 
 **Independent Test**: In device mode, with the recognition model on the computer, send a voice message and hold a call. Check that the recordings and transcripts appear in the conversation, and the agent answers them.
 
@@ -50,7 +68,7 @@ A person signed in to that cluster from the desktop app records a voice message 
 
 ---
 
-### User Story 3 - Get the model onto the computer (Priority: P1)
+### User Story 4 - Get the model onto the computer (Priority: P1)
 
 A person uses speech for the first time with an agent whose model isn't on their computer. The app says what it needs to download and how large it is. They agree, see the progress, and speak when it is done.
 
@@ -68,7 +86,7 @@ A person uses speech for the first time with an agent whose model isn't on their
 
 ---
 
-### User Story 4 - Know why speech is unavailable (Priority: P2)
+### User Story 5 - Know why speech is unavailable (Priority: P2)
 
 A person opens the same agent in a browser, or sends it a voice message from Telegram. Speech can't work there. They are told so, and what would work.
 
@@ -86,11 +104,11 @@ A person opens the same agent in a browser, or sends it a voice message from Tel
 
 ---
 
-### User Story 5 - Hear the agent from the computer's own voice (Priority: P2)
+### User Story 6 - Hear the agent from the computer's own voice (Priority: P2)
 
 On a call, the agent's answer arrives and the person's computer speaks it, in the voice chosen for the agent. Later the person plays the same answer again on another device.
 
-**Why this priority**: This is the second delivery step. Until it lands, calls still work with answers in text.
+**Why this priority**: This is the third delivery step. Until it lands, calls still work with answers in text.
 
 **Independent Test**: In device mode with both models ready, hold a call, interrupt one reply, hear another in full, then replay both from a browser.
 
@@ -110,12 +128,22 @@ On a call, the agent's answer arrives and the person's computer speaks it, in th
 - The person has two conversations open, or two computers: only the device that made the call or the request speaks.
 - The computer has too little free disk space: the app says so before downloading.
 - The computer is too slow to keep up: sentences are handled in order and none is lost.
+- An agent moves to another worker during a call: the next sentence goes to the new worker, which may first have to load the models.
+- During an upgrade, gateways and workers run different versions: a call that can't do speech says so instead of hanging.
 - An agent mixes the two (hosted recognition with a local voice, or the reverse): each half follows its own rule.
 - The deployment is switched from server to device mode with models already on its disks: they are no longer loaded. They are not deleted automatically.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
+
+**Where the server does speech**
+
+- **FR-027**: Recognition and speech for a call MUST be done by the worker that runs the agent, for local and hosted providers alike, with the models that agent already uses. A process that only holds connections MUST NOT download or load a speech model, or need a speech provider's key.
+- **FR-028**: Speech for a call MUST NOT wait for the agent's running turn.
+- **FR-029**: When the worker can't be reached, or is too old to do speech for calls, the person MUST be told, and the call MUST stay open and recover when a capable worker runs the agent.
+- **FR-030**: A sentence or reply of any length a call allows today MUST still work, whatever the size limits between nodes.
+- **FR-031**: Call audio MUST reach only the process holding that call's connection, never everyone following the conversation.
 
 **The setting**
 
@@ -158,8 +186,8 @@ On a call, the agent's answer arrives and the person's computer speaks it, in th
 **Accounting and delivery**
 
 - **FR-024**: Speech done on a device MUST appear in usage as local and free, told apart from speech done on the server.
-- **FR-025**: The feature MUST be deliverable in two steps: recognition (stories 1 to 4), then voice (story 5). FR-005 holds from the first step; until the second, agents with a local voice answer in text in device mode.
-- **FR-026**: User documentation MUST describe the setting, what stops working in device mode, and that in server mode the nodes holding live calls load speech models as well as the workers.
+- **FR-025**: The feature MUST be deliverable in three steps: calls on the worker (story 1), then device mode with recognition (stories 2 to 5), then voice (story 6). FR-005 holds from the second step; until the third, agents with a local voice answer in text in device mode.
+- **FR-026**: User documentation MUST describe the setting, what stops working in device mode, and that in server mode workers carry the speech of live calls, so they are sized for it and gateways are not.
 
 ### Key Entities
 
@@ -177,7 +205,9 @@ On a call, the agent's answer arrives and the person's computer speaks it, in th
 - **SC-004**: On the same computer, the first sound of a spoken reply is heard within 2 seconds of the reply's text arriving, in 90% of replies.
 - **SC-005**: A person whose computer has no model gets from pressing the microphone to speaking with one confirmation and no visit to settings.
 - **SC-006**: In every place where speech is unavailable, the person is told what would work, in the place where they tried.
-- **SC-007**: Deployments that don't change the setting see no difference in speech.
+- **SC-007**: Deployments that don't change the setting hear and are heard as before, with no feature lost.
+- **SC-008**: In server mode, a gateway's memory does not grow by a speech model's size during calls, and each model is loaded at most once on the worker running the agent.
+- **SC-009**: Doing speech on the worker adds no more than 150 milliseconds per sentence, in 95% of sentences, on nodes in the same data centre.
 
 ## Assumptions
 
@@ -186,7 +216,8 @@ On a call, the agent's answer arrives and the person's computer speaks it, in th
 - The desktop app's own engine (*This computer*) already runs speech on the person's computer and is not affected by the setting.
 - Changing the setting takes effect when the server restarts.
 - The app gets the models from the same public sources the server uses today, so the computer needs internet access for the first download.
-- The timings in SC-003 and SC-004 are targets for the default models and are to be confirmed by measurement during planning.
+- The timings in SC-003, SC-004 and SC-009 are targets and are to be confirmed by measurement during planning.
+- Workers do more in server mode than before, because calls now use their processors. Operators who find that too much choose device mode or a hosted provider.
 - New interface states (download, unavailable, settings) are shown as a mockup before they are built.
 
 ## Out of Scope
