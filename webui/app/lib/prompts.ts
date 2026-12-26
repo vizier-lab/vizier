@@ -51,11 +51,11 @@ export function promptIndex(server: PromptMark[], entries: ChatMessage[]): Promp
 }
 
 /** Messages sent while the agent was busy, drawn as waiting: prompts already, last in order. */
-export function withWaiting(index: PromptMark[], waiting: { id: string; text: string; sentAt?: string }[]): PromptMark[] {
+export function withWaiting(index: PromptMark[], waiting: { id: string; text: string; sentAt?: string; recording?: unknown }[]): PromptMark[] {
     if (!waiting.length) return index
     return [
         ...index,
-        ...waiting.map((q) => ({ uid: waitingUid(q.id), seq: null, timestamp: q.sentAt ?? '', preview: previewOf(q.text) })),
+        ...waiting.map((q) => ({ uid: waitingUid(q.id), seq: null, timestamp: q.sentAt ?? '', preview: previewOf(q.text || (q.recording ? 'Voice message' : '')) })),
     ]
 }
 

@@ -146,7 +146,7 @@ No task blocks every story. Story 1 depends on nothing but Setup. Stories 3, 4 a
 - [X] T047 Check that the REST API did not change: `cargo test -p vizier-grpc --test proto_in_sync`. If it did, regenerate with `UPDATE_PROTO=1` and add the gRPC handler
 - [X] T048 Run the whole suite again and compare with T002: `cargo test --workspace`, `cargo test` in `app/`, `just web-check`, and the design stories' tests
 - [X] T049 Compare the page and the island with `design/mockups/desktop-agent-access.html` in both themes and at 390 px, and go through every control with Tab and Space (against a real server, with a stand-in for the desktop shell)
-- [X] T050 Write the release note in the pull request description: both features are now on for every agent, and are turned off in Settings › Agent access (FR-023). Label the pull request `full-ci`, since `app/` is built for macOS and Windows (drafted in pull-request.md; the label goes on when the pull request is opened)
+- [X] T050 Write the release note in the pull request description: both features are now on for every agent, and are turned off in Settings › Agent access (FR-023). Label the pull request `full-ci`, since `app/` is built for macOS and Windows (opened without the label)
 
 ---
 

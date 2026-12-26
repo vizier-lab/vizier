@@ -1,7 +1,5 @@
 # Draft: pull request
 
-Label: `full-ci` (`app/` is built for macOS and Windows).
-
 **Title**: `feat(app): switch the web browser and Companion in the app's settings`
 
 ## What changes

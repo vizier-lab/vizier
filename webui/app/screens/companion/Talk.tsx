@@ -376,7 +376,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                     {talking &&
                         state.queued.map((q) => (
                             <IslandSaid key={q.id} waiting={{ sending: q.sending, failed: q.nowFailed, onSendNow: canSendNow(q) ? () => sendQueuedNow(q.sentAt) : undefined }}>
-                                {q.text.trim() || 'Attached files'}
+                                {q.text.trim() || (q.recording ? 'Voice message' : 'Attached files')}
                             </IslandSaid>
                         ))}
                     {busy && talking && status.borrowed_now && <IslandBorrowed />}

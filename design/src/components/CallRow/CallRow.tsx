@@ -90,8 +90,10 @@ function Switch({ label, title, icon, off, onClick }: { label: string; title: st
 /**
  * A live voice call, as a row in the composer above the text: drawn like the voice
  * recorder's row, so a call and a recording read as one family and the composer keeps
- * only the strip. While the call runs: a dot, the state word, the time, the sound as a waveform
- * filling the row, the switches for the microphone and the spoken replies, and End. After it ends: the reason, Start again and a close. What the agent does
+ * only the strip. While the call runs: the sound as a waveform filling the row, live-colored while
+ * the agent speaks, then the time, the switches for the microphone and the spoken replies, and End.
+ * A word takes the waveform's place only when there is no sound to show: connecting, muted,
+ * reconnecting. After it ends: the reason, Start again and a close. What the agent does
  * meanwhile shows in its activity trail, never here.
  */
 export function CallRow({
@@ -110,9 +112,6 @@ export function CallRow({
   ...rest
 }: CallRowProps) {
   const over = state === "ended" || state === "failed";
-  const waiting = state === "connecting";
-  const sounding = state === "listening" || state === "speaking";
-
   if (over) {
     return (
       <div className={cx("flex min-h-24 items-center gap-10", className)} {...rest}>
@@ -146,23 +145,26 @@ export function CallRow({
     );
   }
 
-  const silent = muted && state === "listening";
-  const dot = silent ? "bg-unlit" : state === "reconnecting" ? "bg-retrying animate-shimmer" : waiting ? "bg-live animate-shimmer" : "bg-live";
+  const word = callWord(state, muted);
+  // While sound can move, the waveform says it; a word is left for what the waveform can't show.
+  const said = state === "connecting" || state === "reconnecting" || word === "Muted";
   return (
     <div className={cx("flex min-h-24 items-center gap-10", className)} {...rest}>
-      <span aria-hidden className={cx("size-8 shrink-0 rounded-pill motion-reduce:animate-none", dot)} />
-      <span role="status" data-state={state} className="shrink-0 type-ui-medium text-fg whitespace-nowrap">
-        {callWord(state, muted)}
+      <span
+        role="status"
+        data-state={state}
+        className={cx(said ? "shrink-0 type-ui-medium whitespace-nowrap" : "sr-only", state === "reconnecting" ? "text-retrying" : "text-fg")}
+      >
+        {word}
       </span>
+      {said ? (
+        <span className="flex min-w-0 flex-1 items-center">{state !== "listening" && <DotLoader className="text-faint" />}</span>
+      ) : (
+        <Waveform levels={levels} live voice={state === "speaking" ? "agent" : "person"} />
+      )}
       <span className="shrink-0 type-mono-sm-medium tabular-nums text-muted" aria-label={`${clock(elapsedSeconds)} elapsed`}>
         {clock(elapsedSeconds)}
       </span>
-      {sounding ? (
-        // Nothing is heard, so nothing is lit.
-        <Waveform levels={silent ? [] : levels} progress={silent ? 0 : 1} live />
-      ) : (
-        <span className="flex min-w-0 flex-1 items-center">{waiting && <DotLoader className="text-faint" />}</span>
-      )}
       {(onMutedChange || onSpokenRepliesChange) && (
         <span className="flex shrink-0 items-center gap-2">
           {onMutedChange && (

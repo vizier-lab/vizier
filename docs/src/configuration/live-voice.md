@@ -45,16 +45,16 @@ optionally, a recogniser or voice that differs from the tools'. Its `enabled` fl
 With the message box empty, the composer's Send button shows a **voice icon**: press it to start a
 call (typing anything turns it back into Send). The call is a **row inside the composer**:
 
-| The pill says | What is happening |
+| The row shows | What is happening |
 |---|---|
 | `Connecting` | The microphone is being opened; the browser may ask for permission now |
-| `Listening` | Open and waiting for you — also while the agent works on what you said; the conversation's activity trail shows that work, as for any message |
+| A waveform | Listening: open and waiting for you — also while the agent works on what you said; the conversation's activity trail shows that work, as for any message |
 | `Muted` | Your microphone is off. The call goes on, and replies are still read aloud |
-| `Speaking` | The reply is being read aloud; speak to cut it short |
+| A green waveform | Speaking: the reply is being read aloud; speak to cut it short |
 | `Reconnecting` | The connection dropped; it stays open for 30 s before giving up |
-| `Call ended` / `Call failed` | Over, with a short reason, **Start again** and a close |
+| `Call ended` / `Call failed` | Over without you ending it, with a short reason, **Start again** and a close. A call you end yourself just goes away |
 
-Beside the word: the time (`0:42`), a level meter, two buttons and a stop button.
+The waveform is a faint line until there is sound. After it come the time (`0:42`), two buttons and End.
 
 - **Mute microphone** — nothing you say leaves your device until you unmute. Mute in the middle of a
   sentence and what you had said so far is sent. Every call starts unmuted.

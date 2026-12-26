@@ -285,7 +285,11 @@ export function useLiveVoice({
             : undefined,
         repliesSpoken: canSpeak && view.spokenReplies,
         start,
-        end: () => client.current?.stop('pressed_again'),
+        // The person knows they ended it: only an ending they did not ask for is worth a row.
+        end: () => {
+            client.current?.stop('pressed_again')
+            setDismissed(true)
+        },
         dismiss: () => setDismissed(true),
     }
 }

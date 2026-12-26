@@ -541,22 +541,33 @@ describe('a turn this tab did not send (live voice)', () => {
         expect(s.phase).toBe(busy.phase)
     })
 
-    it('gives way to the request the running turn read, which goes on', () => {
+    it('waits below the running turn, and lands where that turn read it', () => {
         const audio = { filename: 'u-1.wav', content: { local: '/files/u-1' } }
-        const s = run(
-            start(),
-            { type: 'send', id: '1', text: 'typed' },
-            response('thinking_start'),
-            { type: 'adopt', id: 'u-1', text: '', audio },
-            { type: 'adopt', id: 'u-1', text: 'only the last week' }
-        )
+        const said = (uid: string, text: string) => entry(uid, { AssistantMessage: text })
+        const step = (s: TopicState, e: ChatMessage) => run(s, frame({ kind: 'history_entry', entry: e }))
+        let s = run(start(), { type: 'send', id: '1', text: 'typed' }, response('thinking_start'))
+        s = step(s, said('a-1', 'one'))
+        s = run(s, { type: 'adopt', id: 'u-1', text: '', audio }, { type: 'adopt', id: 'u-1', text: 'by voice' })
+        expect(s.queued).toMatchObject([{ text: 'by voice', recording: audio }])
+        expect(groupHistory(s.entries), 'the running turn is not split').toHaveLength(1)
+
+        s = step(s, said('a-2', 'two'))
+        // Stamped far from the drawing, as by a server whose clock differs.
         const read = entry('s-1', {
-            Request: { timestamp: '2026-10-23T10:00:05Z', user: 'me', content: { audio_chat: [audio, 'only the last week'] }, mid_turn: true },
+            Request: { timestamp: '2030-01-01T00:00:00Z', user: 'me', content: { audio_chat: [audio, 'by voice'] }, mid_turn: true },
         })
-        const after = run(s, frame({ kind: 'history_entry', entry: read }))
-        expect(after.entries.filter((e) => e.content.Request && 'audio_chat' in e.content.Request.content).map((e) => e.uid)).toEqual(['s-1'])
-        expect(after.phase, 'the turn is still running').toBe(s.phase)
-        expect(groupHistory(after.entries), 'and it is one turn').toHaveLength(1)
+        s = run(s, { type: 'sent', request: read.content.Request! })
+        s = step(s, read)
+        expect(s.queued).toEqual([])
+        expect(s.entries.slice(-3).map((e) => e.uid)).toEqual(['a-1', 'a-2', 's-1'])
+    })
+
+    it('takes back a waiting recording that was never sent', () => {
+        const audio = { filename: 'u-1.wav', content: { local: '/files/u-1' } }
+        const busy = run(start(), { type: 'send', id: '1', text: 'typed' }, response('thinking_start'))
+        const gone = run(busy, { type: 'adopt', id: 'u-1', text: '', audio }, { type: 'unadopt', id: 'u-1' })
+        expect(gone.queued).toEqual([])
+        expect(gone.phase).toBe(busy.phase)
     })
 
     it('lands below a reply that was already on screen', () => {

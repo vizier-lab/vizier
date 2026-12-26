@@ -314,6 +314,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                         <ReplyMedia
                             attachments={attachments}
                             spoken={spoken}
+                            openTranscript
                             onSurface
                             // A drawn voice message with no text yet is still being recognised.
                             transcribing={!!spoken && !spoken.transcript && e.uid.startsWith('live-')}
@@ -321,7 +322,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                     ) : undefined
                 }
             >
-                {/* A voice message's transcript sits behind "Show transcript" in its player. */}
+                {/* A voice message's words are its player's transcript. */}
                 {!spoken && text !== '' && (
                     <Markdown size="document" slashWords>
                         {rewriteEntityLinks(agent.id, text)}
@@ -675,9 +676,22 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                 queued={{ sending: q.sending, failed: q.nowFailed, onSendNow: onSendNow && canSendNow(q) ? () => onSendNow(q.sentAt) : undefined }}
                 seed={me?.username}
                 references={q.references?.length ? <SentReferences references={q.references} files={state.files} onShow={showEntry} /> : undefined}
-                attachments={q.attachments?.length ? <ReplyMedia attachments={q.attachments} /> : undefined}
+                attachments={
+                    q.recording ? (
+                        <ReplyMedia
+                            attachments={[q.recording]}
+                            spoken={{ attachment: q.recording, transcript: q.text || null }}
+                            openTranscript
+                            onSurface
+                            transcribing={!q.text}
+                        />
+                    ) : q.attachments?.length ? (
+                        <ReplyMedia attachments={q.attachments} />
+                    ) : undefined
+                }
             >
-                <Markdown size="document" slashWords>{q.text}</Markdown>
+                {/* A voice message's words are its player's transcript. */}
+                {!q.recording && <Markdown size="document" slashWords>{q.text}</Markdown>}
             </UserMessage>,
             `q-${q.id}`,
             q.text

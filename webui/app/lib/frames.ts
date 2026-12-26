@@ -37,6 +37,8 @@ export interface QueuedMessage {
     text: string
     attachments?: VizierAttachment[]
     spoken?: boolean
+    /** A live voice utterance's recording; its transcript is `text`, empty until recognised. */
+    recording?: VizierAttachment
     /** What it is about. */
     references?: Reference[]
     /** When it was sent, to pair it with the stored request that ends the wait. */
@@ -485,6 +487,9 @@ export function reduce(state: TopicState, action: Action): TopicState {
             // transcript arrives. The stored request replaces it (`coveredByStored`).
             const now = action.now ?? new Date(0).toISOString()
             const uid = `live-req-${action.id}`
+            if (state.queued.some((q) => q.id === uid)) {
+                return { ...state, queued: state.queued.map((q) => (q.id === uid ? { ...q, text: action.text } : q)) }
+            }
             const existing = state.entries.find((e) => e.uid === uid)
             if (existing) {
                 const request = existing.content.Request
@@ -500,6 +505,12 @@ export function reduce(state: TopicState, action: Action): TopicState {
                     ),
                 }
             }
+            // Said while a turn runs, it waits as a typed message does: drawn in the thread here, it
+            // would split that turn and keep this place once stored, not where the agent read it.
+            if (state.phase !== 'idle') {
+                const waiting = { id: uid, text: action.text, recording: action.audio, spoken: true, sentAt: now }
+                return { ...state, error: null, queued: [...state.queued, waiting] }
+            }
             const entry = requestEntry(state, action.id, action.text, now)
             if (action.audio && entry.content.Request) {
                 entry.content.Request.content = { audio_chat: [action.audio, action.text || null] }
@@ -508,7 +519,7 @@ export function reduce(state: TopicState, action: Action): TopicState {
                 ...state,
                 // The agent is working on it from here, as after a typed send: the activity trail,
                 // not the call row, says so. A turn already running keeps its phase.
-                phase: state.phase === 'idle' ? 'thinking' : state.phase,
+                phase: 'thinking',
                 error: null,
                 entries: mergeEntries(state.entries, [entry]),
             }
@@ -516,6 +527,7 @@ export function reduce(state: TopicState, action: Action): TopicState {
 
         case 'unadopt': {
             const uid = `live-req-${action.id}`
+            if (state.queued.some((q) => q.id === uid)) return { ...state, queued: state.queued.filter((q) => q.id !== uid) }
             if (!state.entries.some((e) => e.uid === uid)) return state
             const entries = state.entries.filter((e) => e.uid !== uid)
             const runs = entries.some((e) => e.uid.startsWith('live-req-'))
@@ -602,6 +614,11 @@ type StoredRequest = { content: VizierRequestContent; timestamp?: string; client
  * message, a page's event).
  */
 const isRequestOf = ({ content, timestamp, client_timestamp }: StoredRequest, q: QueuedMessage) => {
+    // The server stamps a spoken message and this page its drawing, by clocks that may differ:
+    // the recording is what both hold.
+    if (q.recording) {
+        return typeof content === 'object' && 'audio_chat' in content && JSON.stringify(content.audio_chat[0].content) === JSON.stringify(q.recording.content)
+    }
     if (client_timestamp && q.sentAt) return client_timestamp === q.sentAt
     return typeof content === 'object' && 'chat' in content ? content.chat === storedText(q.text) : stampedNear(timestamp, q.sentAt)
 }

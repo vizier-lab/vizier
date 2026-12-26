@@ -23,10 +23,13 @@ vi.mock('./connection', () => ({
 }))
 vi.mock('./agents', () => ({ useAgents: { getState: () => ({ refreshHealth: async () => {} }) } }))
 vi.mock('./apps', () => ({ useApps: { getState: () => ({}) } }))
-const signedOut = vi.hoisted(() => ({ notify: (_state: object, _before: object) => {} }))
+const signedOut = vi.hoisted(() => ({
+    user: { username: 'me', user_id: 'me' } as { username: string; user_id: string } | null,
+    notify: (_state: object, _before: object) => {},
+}))
 vi.mock('./session', () => ({
     useSession: {
-        getState: () => ({ user: { username: 'me' } }),
+        getState: () => ({ user: signedOut.user }),
         subscribe: (listener: (state: object, before: object) => void) => (signedOut.notify = listener),
     },
 }))
@@ -332,5 +335,77 @@ describe('a conversation that lends this computer’s tools', () => {
         finish({ ok: 1 })
         await settled()
         expect(results()).toEqual([])
+    })
+})
+
+describe('a conversation opened again', () => {
+    const shown = () => useTurns.getState().topics[`oz/${topic}`]?.entries.map((e) => e.uid)
+    const second = asked('r2', 'second', '2026-10-23T11:00:00Z')
+
+    const visit = async (history: ChatMessage[]) => {
+        server(false, history)
+        await open()
+        close()
+    }
+
+    it('is drawn at once, then replaced by what the server holds now', async () => {
+        await visit([first])
+        server(false, [second])
+        const loading = open()
+        expect(shown()).toEqual(['r1'])
+        expect(useTurns.getState().meta[`oz/${topic}`]?.loaded).toBeFalsy()
+        await loading
+        expect(shown()).toEqual(['r2'])
+    })
+
+    it('stays drawn when the read fails', async () => {
+        await visit([first])
+        vi.mocked(chat.topicHistory).mockRejectedValueOnce(new Error('offline'))
+        await open()
+        expect(shown()).toEqual(['r1'])
+    })
+
+    it('is not drawn from another channel', async () => {
+        await visit([first])
+        const loading = open('app__other')
+        expect(shown()).toEqual([])
+        await loading
+    })
+
+    it('is not drawn once deleted, though it closed after that', async () => {
+        server(false, [first])
+        await open()
+        useTurns.getState().forget('oz', topic, 'app__a')
+        close()
+        const loading = open()
+        expect(shown()).toEqual([])
+        await loading
+    })
+
+    it('is not drawn after a sign-out, even one that closes it late', async () => {
+        await visit([first])
+        server(false, [first])
+        await open()
+        const me = signedOut.user!
+        signedOut.user = null
+        signedOut.notify({ user: null }, { user: me })
+        close()
+        signedOut.user = me
+        const loading = open()
+        expect(shown()).toEqual([])
+        await loading
+    })
+
+    it('is let go once ten others were left after it', async () => {
+        await visit([first])
+        const oldest = topic
+        for (let i = 0; i < 10; i++) {
+            topic = `${oldest}-${i}`
+            await visit([first])
+        }
+        topic = oldest
+        const loading = open()
+        expect(shown()).toEqual([])
+        await loading
     })
 })

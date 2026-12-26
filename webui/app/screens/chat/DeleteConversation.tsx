@@ -3,6 +3,7 @@ import { CHANNEL, deleteTopic } from '../../api/endpoints/chat'
 import { draftKey, useDrafts } from '../../stores/chatDrafts'
 import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
+import { useTurns } from '../../stores/turns'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 
 export type DeleteTarget = { topic: string; title: string }
@@ -34,6 +35,7 @@ export function DeleteConversation({ agentId, target, channel = CHANNEL, onClose
                 setBusy(true)
                 try {
                     await deleteTopic(agentId, target.topic, channel)
+                    useTurns.getState().forget(agentId, target.topic, channel)
                     const user = useSession.getState().user?.user_id
                     if (user) useDrafts.getState().forget(draftKey(user, agentId, channel, target.topic))
                     onClose()

@@ -25,7 +25,10 @@ type Story = StoryObj<typeof meta>;
 /** Listening: the waveform is the microphone, newest at the right. */
 export const Listening: Story = {};
 
-/** Every state. Connecting waits with dots; reconnecting is amber. The agent working is not a call state: the activity trail shows it. */
+/** Nothing said yet: a faint line, waiting. */
+export const Quiet: Story = { args: { levels: [], elapsedSeconds: 1 } };
+
+/** Every state. The agent's voice is live-colored; a word shows only where there is no sound to draw. The agent working is not a call state: the activity trail shows it. */
 export const States: Story = {
   render: () => {
     const live: CallState[] = ["connecting", "listening", "speaking", "interrupted", "reconnecting"];
