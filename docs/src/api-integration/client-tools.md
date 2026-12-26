@@ -175,7 +175,9 @@ A tool whose answer is a file (a picture, a recording, an export) uploads it fir
 
 ```http
 POST /api/v1/files/upload
-{ "file": "<base64>", "filename": "page-3.png" }
+Content-Type: multipart/form-data; boundary=…
+
+(the file in the form field `file`, with its name)
 ```
 
 ```json

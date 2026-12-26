@@ -20,6 +20,7 @@ Previews sit outside `uploads/<file_id>/` because the one object there is the fi
 |---|---|---|
 | `card` | 480 px | cards, lists, message strips, upload tiles of stored files |
 | `screen` | 2560 px | preview window, chat pictures, models |
+| `model` | 2560 px, lower quality | models, only when `screen` is still over 3.75 MB; not offered over HTTP |
 
 ## Preview outcome
 

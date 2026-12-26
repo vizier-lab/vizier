@@ -31,7 +31,7 @@ None. The stories share no unbuilt groundwork; User Story 4 builds on User Story
 - [X] T002 [US1] Write failing tests in `crates/vizier-http/tests/file_safety.rs`: HTML, SVG, XHTML, JS and an unknown type through `/files/{id}` and artifact `/content`, on 200 and 206, must carry `nosniff`, `Referrer-Policy`, the sandbox policy and `attachment`; raster images, audio, video, PDF and `text/plain` must be `inline`; PDF must have no `sandbox`; an HTML file named `x.png` must be served as an image with `nosniff`
 - [X] T003 [US1] Add the header policy as a pure function over type and file name in `crates/vizier-core/src/service/files.rs`, with an allowlist for `inline` and unit tests, per `contracts/files-api.md`
 - [X] T004 [US1] Apply it to both downloads in `crates/vizier-http/src/api/v1/files.rs` and `crates/vizier-http/src/api/v1/agents/artifacts.rs`, moving `percent_encode` beside `blob_response` in `crates/vizier-http/src/api/v1/range.rs`; leave the app-frame route in `ui_pages.rs` on its own policy
-- [ ] T005 [P] [US1] Forward `x-content-type-options` in `ASSET_HEADERS` in `app/src-tauri/src/ipc.rs` and extend its test
+- [X] T005 [P] [US1] Forward `x-content-type-options` in `ASSET_HEADERS` in `app/src-tauri/src/ipc.rs` and extend its test
 - [ ] T006 [US1] Check in a browser and in the desktop app that the T002 files don't run and that images, PDF, audio, video, CSV and markdown still preview and download (quickstart 1); check what `openFile` callers in `webui/app/` do with types that now download
 - [X] T007 [P] [US1] Document how files are served in `docs/architecture/agents.md` and `docs/src/api-integration/rest-api.md`
 
@@ -68,23 +68,23 @@ None. The stories share no unbuilt groundwork; User Story 4 builds on User Story
 
 ### Engine
 
-- [ ] T018 [US3] Make `image` 0.25 (`jpeg`, `png`, `gif`, `webp`, no default features) a direct dependency of `crates/vizier-core/Cargo.toml` through the root `Cargo.toml`; confirm neither lockfile changes version
-- [ ] T019 [US3] Create `crates/vizier-core/src/previews/mod.rs`: `PreviewSize`, `PreviewSource`, type from bytes, dimensions read before decoding, 128 megapixel cap, orientation, reduction, JPEG or PNG output, and the `Made`/`Original`/`None` outcomes of `data-model.md`
-- [ ] T020 [US3] Unit-test T019 with small generated images: rotated photo, transparency, animated GIF at both sizes, a wrong extension, a truncated file, a header claiming 60000 × 60000, an image already within the size
-- [ ] T021 [US3] Add the blob-store cache, the 512 MB weighted budget, `spawn_blocking` and one job per missing preview to `crates/vizier-core/src/previews/mod.rs`; test 20 concurrent requests for one preview and that the budget is never exceeded
-- [ ] T022 [US3] Remove previews with their source in `crates/vizier-core/src/file_manager/mod.rs` and `crates/vizier-core/src/artifacts/{mod,paths}.rs` (version, artifact, agent), with tests
-- [ ] T023 [US3] Accept `size` and `v`, answer `415 no_preview`, and set `Cache-Control`, `ETag`, `Vary` and `304` in `crates/vizier-core/src/service/{files,artifacts}.rs` and `crates/vizier-http/src/api/v1/{files,range}.rs`, `agents/artifacts.rs`
-- [ ] T024 [US3] Test every row of the header table in `contracts/files-api.md`, access checks on previews, and replaced artifacts, in `crates/vizier-http/tests/file_previews.rs`
-- [ ] T025 [US3] Regenerate the proto and serve the new fields in `crates/vizier-grpc/src/services/{files,agent_artifacts}.rs`; regenerate `webui/app/api/schema.d.ts`
+- [X] T018 [US3] Make `image` 0.25 (`jpeg`, `png`, `gif`, `webp`, no default features) a direct dependency of `crates/vizier-core/Cargo.toml` through the root `Cargo.toml`; confirm neither lockfile changes version
+- [X] T019 [US3] Create `crates/vizier-core/src/previews/mod.rs`: `PreviewSize`, `PreviewSource`, type from bytes, dimensions read before decoding, 128 megapixel cap, orientation, reduction, JPEG or PNG output, and the `Made`/`Original`/`None` outcomes of `data-model.md`
+- [X] T020 [US3] Unit-test T019 with small generated images: rotated photo, transparency, animated GIF at both sizes, a wrong extension, a truncated file, a header claiming 60000 × 60000, an image already within the size
+- [X] T021 [US3] Add the blob-store cache, the 512 MB weighted budget, `spawn_blocking` and one job per missing preview to `crates/vizier-core/src/previews/mod.rs`; test 20 concurrent requests for one preview and that the budget is never exceeded
+- [X] T022 [US3] Remove previews with their source in `crates/vizier-core/src/file_manager/mod.rs` and `crates/vizier-core/src/artifacts/{mod,paths}.rs` (version, artifact, agent), with tests
+- [X] T023 [US3] Accept `size` and `v`, answer `415 no_preview`, and set `Cache-Control`, `ETag`, `Vary` and `304` in `crates/vizier-core/src/service/{files,artifacts}.rs` and `crates/vizier-http/src/api/v1/{files,range}.rs`, `agents/artifacts.rs`
+- [X] T024 [US3] Test every row of the header table in `contracts/files-api.md`, access checks on previews, and replaced artifacts, in `crates/vizier-http/tests/file_previews.rs`
+- [X] T025 [US3] Regenerate the proto and serve the new fields in `crates/vizier-grpc/src/services/{files,agent_artifacts}.rs`; regenerate `webui/app/api/schema.d.ts`
 
 ### WebUI and app
 
-- [ ] T026 [US3] Add preview addresses to `webui/app/lib/fileUrls.ts` and the version to `artifactContentUrl` in `webui/app/api/endpoints/artifacts.ts`, with tests
-- [ ] T027 [US3] Load `card` previews in `webui/app/screens/shared/FileStrip.tsx`, dropping the 8 MB cut-off, and on `no_preview` fall back to today's behaviour; same for `ArtifactsGallery.tsx` through `useFileCard`
-- [ ] T028 [US3] Load `screen` in `webui/app/screens/shared/FilePreviewModal.tsx`, `screens/chat/ReplyMedia.tsx` and `screens/chat/Deliveries.tsx`; the preview window fetches the original on zoom and download. If zoom needs a new control, mock it up first
+- [X] T026 [US3] Add preview addresses to `webui/app/lib/fileUrls.ts` and the version to `artifactContentUrl` in `webui/app/api/endpoints/artifacts.ts`, with tests
+- [X] T027 [US3] Load `card` previews in `webui/app/screens/shared/FileStrip.tsx`, dropping the 8 MB cut-off, and on `no_preview` fall back to today's behaviour; same for `ArtifactsGallery.tsx` through `useFileCard`
+- [X] T028 [US3] Load `screen` in `webui/app/screens/shared/FilePreviewModal.tsx`, `screens/chat/ReplyMedia.tsx` and `screens/chat/Deliveries.tsx`; the preview window fetches the original on zoom and download. If zoom needs a new control, mock it up first
 - [ ] T029 [US3] Forward `etag` and `vary` in `app/src-tauri/src/ipc.rs`, then measure whether CEF reuses immutable replies on `vizier-asset`. If it doesn't, add a bounded in-memory cache of them to `app/src-tauri/src/backend/remote.rs`, emptied on account change
 - [ ] T030 [US3] Measure SC-003, SC-004, SC-005 and SC-008 (quickstart 3) and write the results in `specs/097-asset-handling/quickstart.md`
-- [ ] T031 [P] [US3] Document previews and caching in `docs/architecture/{storage,webui}.md`, `docs/src/configuration/artifacts.md` and `docs/src/api-integration/rest-api.md`
+- [X] T031 [P] [US3] Document previews and caching in `docs/architecture/{storage,webui}.md`, `docs/src/configuration/artifacts.md` and `docs/src/api-integration/rest-api.md`
 
 **Checkpoint**: Cards of old and new images show pictures; a replaced artifact shows its new content.
 
@@ -98,11 +98,11 @@ None. The stories share no unbuilt groundwork; User Story 4 builds on User Story
 
 **Depends on**: T018 to T022.
 
-- [ ] T032 [US4] Write failing tests named `model_image_*` in `crates/vizier-core/src/schema/request.rs`: a large image is reduced and its type follows the new bytes, a small one is unaltered, a later turn reuses the cached copy, an undecodable one is sent as it is
-- [ ] T033 [US4] Add a model-image step to `crates/vizier-core/src/previews/mod.rs`: the `screen` copy when over 2560 px or 3.75 MB, at lower quality if still too large
-- [ ] T034 [US4] Offer it through `AttachmentResolver` (implemented in `crates/vizier-core/src/artifacts/mod.rs`) and use it in `to_part` in `crates/vizier-core/src/schema/request.rs`: cached for uploads and artifacts, in memory for loose bytes
-- [ ] T035 [US4] Use it for the vision model in `crates/vizier-core/src/agents/tools/read_image/mod.rs`, and test that file and artifact tools still return originals
-- [ ] T036 [P] [US4] Document it in `docs/architecture/providers.md`
+- [X] T032 [US4] Write failing tests named `model_image_*` in `crates/vizier-core/src/schema/request.rs`: a large image is reduced and its type follows the new bytes, a small one is unaltered, a later turn reuses the cached copy, an undecodable one is sent as it is
+- [X] T033 [US4] Add a model-image step to `crates/vizier-core/src/previews/mod.rs`: the `screen` copy when over 2560 px or 3.75 MB, at lower quality if still too large
+- [X] T034 [US4] Offer it through `AttachmentResolver` (implemented in `crates/vizier-core/src/artifacts/mod.rs`) and use it in `to_part` in `crates/vizier-core/src/schema/request.rs`: cached for uploads and artifacts, in memory for loose bytes
+- [X] T035 [US4] Use it for the vision model in `crates/vizier-core/src/agents/tools/read_image/mod.rs`, and test that file and artifact tools still return originals
+- [X] T036 [P] [US4] Document it in `docs/architecture/providers.md`
 
 **Checkpoint**: A 20 MB photo is answered by a live Claude model (marked live in the quickstart; needs the user's key).
 
@@ -116,31 +116,31 @@ None. The stories share no unbuilt groundwork; User Story 4 builds on User Story
 
 ### Limit and streaming
 
-- [ ] T037 [US5] Add `uploads.max_mb` (default 25, `0` for none) to `crates/vizier-core/src/config/mod.rs` with its override, `--max-upload-mb` in `crates/vizier/src/cli/run.rs`, and `VIZIER_MAX_UPLOAD_MB` in `docker-entrypoint.sh`, with tests
-- [ ] T038 [US5] Start the local engine without a limit in `desktop_config` in `app/src-tauri/src/engine.rs`, or with `max_upload_mb` from `app/src-tauri/src/settings.rs`, with tests
-- [ ] T039 [US5] Extend `blob::conformance` in `crates/vizier-core/src/storage/blob/mod.rs`: a stream that ends in an error leaves nothing behind, locally or on S3; fix `local.rs` or `s3.rs` if it does
-- [ ] T040 [US5] Add `FileManager::upload_stream` in `crates/vizier-core/src/file_manager/mod.rs` and a counting, limit-enforcing `upload_stream` in `crates/vizier-core/src/service/files.rs`; apply the limit to the base64 path too
-- [ ] T041 [US5] Accept multipart beside JSON in `upload_file` in `crates/vizier-http/src/api/v1/files.rs`, checking `Content-Length` first and answering `413 file_too_large`; document both bodies in OpenAPI
-- [ ] T042 [US5] Test over and under the limit, chunked bodies without a length, a dropped connection, the old body, and ten concurrent uploads, in `crates/vizier-http/tests/file_uploads.rs`
-- [ ] T043 [US5] Add `max_upload_bytes` to `Capabilities` in `crates/vizier-http/src/api/v1/utils.rs`, raise the API minor version in `crates/vizier-http/src/lib.rs`, regenerate the proto and `schema.d.ts`, and enforce the limit in `crates/vizier-grpc/src/services/files.rs`
-- [ ] T044 [US5] Check the size a platform reports before downloading in `crates/vizier-core/src/channels/{discord,telegram,whatsapp}/mod.rs`; a file over the limit becomes a short note in the message
+- [X] T037 [US5] Add `uploads.max_mb` (default 25, `0` for none) to `crates/vizier-core/src/config/mod.rs` with its override, `--max-upload-mb` in `crates/vizier/src/cli/run.rs`, and `VIZIER_MAX_UPLOAD_MB` in `docker-entrypoint.sh`, with tests
+- [X] T038 [US5] Start the local engine without a limit in `desktop_config` in `app/src-tauri/src/engine.rs`, or with `max_upload_mb` from `app/src-tauri/src/settings.rs`, with tests
+- [X] T039 [US5] Extend `blob::conformance` in `crates/vizier-core/src/storage/blob/mod.rs`: a stream that ends in an error leaves nothing behind, locally or on S3; fix `local.rs` or `s3.rs` if it does
+- [X] T040 [US5] Add `FileManager::upload_stream` in `crates/vizier-core/src/file_manager/mod.rs` and a counting, limit-enforcing `upload_stream` in `crates/vizier-core/src/service/files.rs`; apply the limit to the base64 path too
+- [X] T041 [US5] Accept multipart beside JSON in `upload_file` in `crates/vizier-http/src/api/v1/files.rs`, checking `Content-Length` first and answering `413 file_too_large`; document both bodies in OpenAPI
+- [X] T042 [US5] Test over and under the limit, chunked bodies without a length, a dropped connection, the old body, and ten concurrent uploads, in `crates/vizier-http/tests/file_uploads.rs`
+- [X] T043 [US5] Add `max_upload_bytes` to `Capabilities` in `crates/vizier-http/src/api/v1/utils.rs`, raise the API minor version in `crates/vizier-http/src/lib.rs`, regenerate the proto and `schema.d.ts`, and enforce the limit in `crates/vizier-grpc/src/services/files.rs`
+- [X] T044 [US5] Check the size a platform reports before downloading in `crates/vizier-core/src/channels/{discord,telegram,whatsapp}/mod.rs`; a file over the limit becomes a short note in the message
 
 ### Design and WebUI
 
-- [ ] T045 [P] [US5] Build `UploadTile` in `design/src/components/UploadTile/` from the approved mockup, with a story for every state in both themes, and export it from `design/src/index.ts`
-- [ ] T046 [US5] Add the file row (one line, faded edge, failed file scrolled into view) and the status line with Cancel to `design/src/components/Composer/Composer.tsx`, with stories for sending, held, twelve files and phone width
-- [ ] T047 [US5] Send multipart with progress through `transport.upload` in `webui/app/lib/upload.ts` and read the limit from capabilities, replacing `MAX_UPLOAD_BYTES`; update `upload.test.ts`
-- [ ] T048 [US5] Rework sending in `webui/app/screens/chat/Composer.tsx` to the states in `data-model.md`: hold the message on a failure, retry only failed files, cancel one or all, never upload a stored file again
-- [ ] T049 [US5] Cover those states in `webui/app/screens/chat/Composer.test.tsx`: one fails, retry, remove the failed one, cancel all, refused file, double send, conversation switched mid-upload
-- [ ] T050 [US5] Remove `Attachment` from `design/` if nothing uses it after T048
+- [X] T045 [P] [US5] Build `UploadTile` in `design/src/components/UploadTile/` from the approved mockup, with a story for every state in both themes, and export it from `design/src/index.ts`
+- [X] T046 [US5] Add the file row (one line, faded edge, failed file scrolled into view) and the status line with Cancel to `design/src/components/Composer/Composer.tsx`, with stories for sending, held, twelve files and phone width
+- [X] T047 [US5] Send multipart with progress through `transport.upload` in `webui/app/lib/upload.ts` and read the limit from capabilities, replacing `MAX_UPLOAD_BYTES`; update `upload.test.ts`
+- [X] T048 [US5] Rework sending in `webui/app/screens/chat/Composer.tsx` to the states in `data-model.md`: hold the message on a failure, retry only failed files, cancel one or all, never upload a stored file again
+- [X] T049 [US5] Cover those states in `webui/app/screens/chat/Composer.test.tsx`: one fails, retry, remove the failed one, cancel all, refused file, double send, conversation switched mid-upload
+- [X] T050 [US5] Remove `Attachment` from `design/` if nothing uses it after T048
 
 ### Desktop
 
-- [ ] T051 [US5] Add `Backend::upload` with a streaming body to `app/src-tauri/src/backend/{mod,embedded,remote}.rs`
-- [ ] T052 [US5] Add `upload_begin`, `upload_part`, `upload_finish` and `upload_cancel` to `app/src-tauri/src/shell.rs` and register them, per `contracts/desktop-upload.md`, with tests for early refusal, cancel, idle timeout and account switch
-- [ ] T053 [US5] Send 4 MB parts with progress in `webui/app/api/transport/tauri.ts`; test it in `transport.test.ts`, agent import included
-- [ ] T054 [US5] Answer open-ended media ranges in 8 MB pieces in `app/src-tauri/src/ipc.rs` and stream saved files to disk in `app/src-tauri/src/desktop.rs`, with tests
-- [ ] T055 [P] [US5] Document the limit and the upload body in `docs/src/configuration/{main-config,cli}.md`, `docs/src/api-integration/{rest-api,examples,client-tools}.md` and `docs/architecture/{config,desktop}.md`
+- [X] T051 [US5] Add `Backend::upload` with a streaming body to `app/src-tauri/src/backend/{mod,embedded,remote}.rs`
+- [X] T052 [US5] Add `upload_begin`, `upload_part`, `upload_finish` and `upload_cancel` to `app/src-tauri/src/shell.rs` and register them, per `contracts/desktop-upload.md`, with tests for early refusal, cancel, idle timeout and account switch
+- [X] T053 [US5] Send 4 MB parts with progress in `webui/app/api/transport/tauri.ts`; test it in `transport.test.ts`, agent import included
+- [X] T054 [US5] Answer open-ended media ranges in 8 MB pieces in `app/src-tauri/src/ipc.rs` and stream saved files to disk in `app/src-tauri/src/desktop.rs`, with tests
+- [X] T055 [P] [US5] Document the limit and the upload body in `docs/src/configuration/{main-config,cli}.md`, `docs/src/api-integration/{rest-api,examples,client-tools}.md` and `docs/architecture/{config,desktop}.md`
 
 **Checkpoint**: A 500 MB file uploads on the desktop's local engine with moving progress.
 
@@ -148,7 +148,7 @@ None. The stories share no unbuilt groundwork; User Story 4 builds on User Story
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T056 [P] Update `docs/feature-map.md`, `DESIGN.md` (files in the message box) and the previews and uploads entries in `docs/architecture/README.md` if it lists areas
+- [X] T056 [P] Update `docs/feature-map.md`, `DESIGN.md` (files in the message box) and the previews and uploads entries in `docs/architecture/README.md` if it lists areas
 - [ ] T057 Ask the user, then add to issue #82: the base64 upload body and the `staging/` sweep
 - [ ] T058 Lint hygiene: zero clippy warnings in both Cargo workspaces, `just web-check`, no new token-lint findings, no spec or task ids in comments
 - [ ] T059 Pass `proto_in_sync` and `every_operation_served` in `crates/vizier-grpc/tests/`, and `cargo test -p vizier-core --no-default-features` with each touched flag alone

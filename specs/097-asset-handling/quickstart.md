@@ -33,9 +33,11 @@ Cluster: `cargo test -p vizier-fleet --test files` stores 100 uploads from three
 
 The test provider doesn't show the image bytes it was given, so their size is checked by `cargo test -p vizier-core model_image`, which reads the prepared request.
 
-1. Attach a photo over 2560 px and send `hello`. One file appears at `<workspace>/previews/uploads/<file_id>/screen`.
-2. Send another message: that file's modification time does not change.
-3. Send `tools`, then `list_session_files`, then `{}`: the size shown is the original's.
+A chat attachment becomes a session file; the image goes to the model when the agent opens it with `read_image_file`.
+
+1. Give the agent the image reading tool, attach a photo over 2560 px with `hello`, then send `{"tool":"execute_python","arguments":{"intent":"check","code":"read_image_file(filename='photo.jpg')"}}`. One file appears at `<workspace>/previews/uploads/<file_id>/screen`.
+2. Send it again: that file's modification time does not change.
+3. Send the same with `list_session_files()`: the size shown is the original's.
 4. Live provider, marked as such: send a 20 MB photo to a Claude model and ask what it shows.
 
 ## 5. Uploads
@@ -46,3 +48,19 @@ The test provider doesn't show the image bytes it was given, so their size is ch
 4. Upload with the base64 JSON body: still works.
 5. In the composer, with the network throttled, follow the mockup: progress per file, "Saving…", cancel one, cancel all, stop the server mid-upload, send again. Only the failed file is sent again and the message goes once.
 6. Desktop app, local engine: attach a 500 MB file. Progress moves, the app stays responsive, and memory stays far below the file's size.
+
+## Results, 26 December 2026
+
+On a debug build on macOS, SQLite and local files, with the offline test model. The browser was headless Chromium.
+
+| Check | Result |
+|---|---|
+| 1. HTML and SVG | `nosniff`, the sandbox policy and `attachment` on both |
+| 2. One copy | one object per attached file under `uploads/`, no `staging/` |
+| 3. Gallery of 30 photos of 4.7 MB, one of 9.2 MB | it loads 12 at a time: 1.68 MB for each 12, so about 4 MB for 30 |
+| 3. Leave and return, then reload | no image content transferred for cards already seen |
+| 4. Photo for the model | a 2.9 MB, 4000 px photo went as 1.45 MB; the second read reused the copy; `list_session_files` gave the original size |
+| 5. Over the limit | `413 file_too_large` naming 25 MB, nothing stored |
+| 5. Ten files of 24.4 MB at once | server memory went from 54 MB to a 74 MB peak |
+| 5. Base64 body | stored |
+| 5. Connection cut mid-upload | the message stayed in the box, only the failed file was sent again, and the message went once |

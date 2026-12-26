@@ -39,6 +39,7 @@ vizier run --port 8080 --data-dir /srv/vizier --workers 8
 | `--objects <OBJECTS>` | Files: `local` (default) or `s3` (`VIZIER_S3_*` variables) |
 | `--workers <N>` | Tokio worker threads |
 | `--ws-idle-timeout <SECS>` | WebSocket idle timeout |
+| `--max-upload-mb <MB>` | The largest file that may be uploaded (default `25`, `0` for no limit; env `VIZIER_MAX_UPLOAD_MB`). See [`uploads`](./main-config.md#uploads) |
 | `--shutdown-grace <SECS>` | Maximum graceful HTTP/runtime drain time after SIGTERM or Ctrl-C (default `30`) |
 | `--catalogue-refresh <true\|false>` | Allow the lazy models.dev catalogue check (default `true`) |
 | `--catalogue-ttl <DURATION>` | How often that check may run (default `24h`) |
@@ -180,6 +181,7 @@ The image (`blinfoldking/vizier`, also `ghcr.io/vizier-lab/vizier`) runs `vizier
 | `VIZIER_BUS_TOKEN` / `VIZIER_BUS_TOKEN_FILE` | the vizier bus's shared secret (no flag: never on the command line) | unset |
 | `VIZIER_WORKERS` | `--workers` | `4` |
 | `VIZIER_WS_IDLE_TIMEOUT` | `--ws-idle-timeout` | `300` |
+| `VIZIER_MAX_UPLOAD_MB` | `--max-upload-mb` | `25` |
 | `VIZIER_SHUTDOWN_GRACE` | `--shutdown-grace` | `30` (a cluster worker waits at least `fleet.drain_deadline` plus 5 s) |
 | `VIZIER_CATALOGUE_REFRESH` | `--catalogue-refresh` | `true` |
 | `VIZIER_CATALOGUE_TTL` | `--catalogue-ttl` | `24h` |
