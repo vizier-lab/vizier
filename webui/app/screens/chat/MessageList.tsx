@@ -314,6 +314,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                         <ReplyMedia
                             attachments={attachments}
                             spoken={spoken}
+                            openTranscript
                             onSurface
                             // A drawn voice message with no text yet is still being recognised.
                             transcribing={!!spoken && !spoken.transcript && e.uid.startsWith('live-')}
@@ -321,7 +322,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                     ) : undefined
                 }
             >
-                {/* A voice message's transcript sits behind "Show transcript" in its player. */}
+                {/* A voice message's words are its player's transcript. */}
                 {!spoken && text !== '' && (
                     <Markdown size="document" slashWords>
                         {rewriteEntityLinks(agent.id, text)}
@@ -680,6 +681,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                         <ReplyMedia
                             attachments={[q.recording]}
                             spoken={{ attachment: q.recording, transcript: q.text || null }}
+                            openTranscript
                             onSurface
                             transcribing={!q.text}
                         />
@@ -688,7 +690,7 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                     ) : undefined
                 }
             >
-                {/* A voice message's transcript sits behind "Show transcript" in its player. */}
+                {/* A voice message's words are its player's transcript. */}
                 {!q.recording && <Markdown size="document" slashWords>{q.text}</Markdown>}
             </UserMessage>,
             `q-${q.id}`,
