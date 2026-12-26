@@ -6,16 +6,27 @@
 use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
+use axum::body::Bytes;
 use serde_json::Value;
 
 use crate::ipc::{ApiReply, AssetReply, IpcError, TopicRefused};
 
 pub mod embedded;
+mod kept;
 pub mod remote;
 pub mod tls;
 
 /// Where a stream's frames go, in order.
 pub type Sink = Box<dyn Fn(Value) + Send + Sync + 'static>;
+
+/// A body that is read as it is sent, in either direction.
+pub type ByteStream = futures_util::stream::BoxStream<'static, std::io::Result<Bytes>>;
+
+/// An answer whose body is still arriving.
+pub struct StreamReply {
+    pub status: u16,
+    pub body: ByteStream,
+}
 
 /// One open topic or inbox stream.
 #[async_trait]
@@ -37,6 +48,13 @@ pub trait Backend: Send + Sync {
     /// response, with `range` and `extra` sent as request headers.
     async fn get(&self, uri: &str, range: Option<&str>, extra: &[(&str, &str)], keep: &[&str])
     -> Result<AssetReply, IpcError>;
+
+    /// A POST of `length` bytes read from `body`, for a file too big to hold. `path` is as for
+    /// [`Self::api`].
+    async fn upload(&self, path: &str, content_type: &str, length: u64, body: ByteStream) -> Result<ApiReply, IpcError>;
+
+    /// A GET of `uri` (a full `/api/v1/...` path and query), read as it arrives.
+    async fn download(&self, uri: &str) -> Result<StreamReply, IpcError>;
 
     /// A POST of `json` to `uri` (a full `/api/v1/...` path) whose answer may be a file, keeping
     /// only the `keep` headers.
@@ -129,6 +147,12 @@ impl Backend for Unavailable {
         Err(IpcError::not_ready())
     }
     async fn get(&self, _: &str, _: Option<&str>, _: &[(&str, &str)], _: &[&str]) -> Result<AssetReply, IpcError> {
+        Err(IpcError::not_ready())
+    }
+    async fn upload(&self, _: &str, _: &str, _: u64, _: ByteStream) -> Result<ApiReply, IpcError> {
+        Err(IpcError::not_ready())
+    }
+    async fn download(&self, _: &str) -> Result<StreamReply, IpcError> {
         Err(IpcError::not_ready())
     }
     async fn post_for_bytes(&self, _: &str, _: Vec<u8>, _: &[&str]) -> Result<AssetReply, IpcError> {

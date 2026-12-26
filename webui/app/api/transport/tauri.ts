@@ -49,6 +49,66 @@ async function call<T>(method: string, path: string, bytes: Uint8Array | ArrayBu
     return settle<T>(res.status, res.body, path, raw)
 }
 
+/** How much of a file one call to the shell carries: enough to be quick, little enough to hold. */
+const PART = 4 * 1024 * 1024
+
+type OneFile = { field: string; file: File; fields: [string, string][] }
+
+/** The form's only file and its text fields; null for a form the shell can't send in parts. */
+function oneFile(form: FormData): OneFile | null {
+    const fields: [string, string][] = []
+    let found: Omit<OneFile, 'fields'> | null = null
+    for (const [field, value] of form.entries()) {
+        if (typeof value === 'string') fields.push([field, value])
+        else if (found) return null
+        else found = { field, file: value }
+    }
+    return found && { ...found, fields }
+}
+
+/**
+ * Hands the shell a file part by part, so only one part is in memory and `onProgress` follows what
+ * the engine has taken.
+ */
+async function sendInParts<T>(path: string, { field, file, fields }: OneFile, init?: UploadInit): Promise<T> {
+    const { signal, onProgress } = init ?? {}
+    if (signal?.aborted) throw aborted()
+    const id = await invoke<number>('upload_begin', { file: { path, fields, field, filename: file.name, mime: file.type, size: file.size } })
+    let cancelled = false
+    const cancel = () => {
+        cancelled = true
+        void invoke('upload_cancel', { id }).catch(() => {})
+    }
+    signal?.addEventListener('abort', cancel, { once: true })
+    if (signal?.aborted) cancel()
+    let res: ApiResult<T>
+    try {
+        for (let sent = 0; sent < file.size && !cancelled; ) {
+            const bytes = await file.slice(sent, sent + PART).arrayBuffer()
+            if (cancelled) break
+            // The request may be answered before the file is all sent; `upload_finish` says how.
+            const taken = await invoke('upload_part', new Uint8Array(bytes), { headers: { 'x-upload-id': String(id) } }).then(
+                () => true,
+                () => false,
+            )
+            if (!taken) break
+            sent += bytes.byteLength
+            onProgress?.({ sent, total: file.size })
+        }
+        if (cancelled) throw aborted()
+        res = await invoke<ApiResult<T>>('upload_finish', { id })
+        if (cancelled) throw aborted()
+    } catch (e) {
+        if (cancelled) throw aborted()
+        // A file the browser can no longer read ends here with the upload still open.
+        cancel()
+        throw e
+    } finally {
+        signal?.removeEventListener('abort', cancel)
+    }
+    return settle<T>(res.status, res.body, path)
+}
+
 const tauriBrowser: DesktopBrowser = {
     call: (key, tool, args, callId) => invoke('browser_call', { ...key, tool, args, callId }),
     cancel: (key, callId) => invoke('browser_cancel', { ...key, callId }),
@@ -302,9 +362,9 @@ export const tauri: Transport = {
     },
     request: (method, path, body, init) =>
         call(method, path, body === undefined ? undefined : encoder.encode(JSON.stringify(body)), body === undefined ? undefined : 'application/json', init?.raw),
-    // The shell takes the whole body in one call, so there is no progress to report, and a cancel
-    // only stops waiting for the answer.
     async upload<T>(path: string, form: FormData, init?: UploadInit) {
+        const inParts = oneFile(form)
+        if (inParts) return sendInParts<T>(path, inParts, init)
         const res = new Response(form)
         const bytes = await res.arrayBuffer()
         if (init?.signal?.aborted) throw aborted()

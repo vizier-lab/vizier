@@ -52,6 +52,10 @@ pub struct DesktopSettings {
     /// Names this installation to the conversations it lends its tools to in remote mode.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remote_host_id: Option<String>,
+    /// The largest file, in MB, that may be attached on this computer; none by default, since
+    /// the disk is the person's own. Set by hand in `desktop.json`; applies at the next start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_upload_mb: Option<u64>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
@@ -67,6 +71,7 @@ impl DesktopSettings {
             base_url: None,
             companion_shortcut: None,
             remote_host_id: None,
+            max_upload_mb: None,
             extra: serde_json::Map::new(),
         }
     }

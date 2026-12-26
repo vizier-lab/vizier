@@ -16,6 +16,7 @@ pub mod remote;
 pub mod sessions;
 pub mod settings;
 pub mod shortcut;
+pub mod uploads;
 pub mod web_access;
 
 #[cfg(feature = "shell")]

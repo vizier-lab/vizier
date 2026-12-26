@@ -7,7 +7,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{backend::Backend, ipc};
+use futures_util::StreamExt;
+use tokio::io::AsyncWriteExt;
+
+use crate::{backend::{Backend, ByteStream}, ipc};
 
 /// `vizier://agents/dp-a/chat` -> `/agents/dp-a/chat`. Anything else is not ours.
 pub fn deep_link_href(url: &str) -> Option<String> {
@@ -145,13 +148,30 @@ pub async fn save_file(backend: &dyn Backend, path: &str, dest: &Path) -> Result
     // The WebUI's transport sends the path with `/api/v1` already on it; adding it again asked
     // the engine for `/api/v1/api/v1/...`, which is a 404.
     let path = api_path(path);
-    let reply = ipc::asset(backend, "GET", &path, None)
-        .await
-        .map_err(|e| e.message)?;
+    let reply = backend.download(&path).await.map_err(|e| e.message)?;
     if !(200..300).contains(&reply.status) {
         return Err(format!("the file could not be read (status {})", reply.status));
     }
-    tokio::fs::write(dest, reply.body).await.map_err(|e| e.to_string())
+    // Beside it until it is whole, so a download that breaks off never replaces a good file.
+    let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let partial = dest.with_file_name(format!(".{name}.{}.part", uuid::Uuid::new_v4().simple()));
+    let written = async {
+        write_stream(reply.body, &partial).await?;
+        tokio::fs::rename(&partial, dest).await
+    };
+    if let Err(e) = written.await {
+        let _ = tokio::fs::remove_file(&partial).await;
+        return Err(e.to_string());
+    }
+    Ok(())
+}
+
+async fn write_stream(mut body: ByteStream, dest: &Path) -> std::io::Result<()> {
+    let mut file = tokio::fs::File::create(dest).await?;
+    while let Some(chunk) = body.next().await {
+        file.write_all(&chunk?).await?;
+    }
+    file.flush().await
 }
 
 /// A file path under the API, whether or not it already starts with `/api/v1`.

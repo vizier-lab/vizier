@@ -24,9 +24,12 @@ use vizier_app::{
         remote::{self, Probe, REQUIRED_API, Remote},
         tls::Trust,
     },
+    desktop::save_file,
     engine::{Engine, SettingsPatch},
+    ipc::asset,
     sessions::{Sessions, TokenStore},
     settings::{DesktopSettings, Updates, WebAccess},
+    uploads::{Begin, Uploads},
 };
 
 fn free_port() -> u16 {
@@ -64,10 +67,15 @@ impl Server {
 }
 
 async fn server() -> Server {
+    server_with(None).await
+}
+
+async fn server_with(max_upload_mb: Option<u64>) -> Server {
     let ws = tempfile::tempdir().unwrap();
     let cfg = tempfile::tempdir().unwrap();
     let mut settings = DesktopSettings::defaults(cfg.path());
     settings.workspace = ws.path().to_path_buf();
+    settings.max_upload_mb = max_upload_mb;
     let engine = Engine::new(cfg.path().to_path_buf(), settings);
     engine.start().await;
     engine.setup_owner("olive", Some("owner-pass-1")).await.unwrap();
@@ -508,4 +516,139 @@ async fn a_self_signed_certificate_is_asked_about_then_pinned_and_a_changed_one_
     assert_eq!(changed["code"], "certificate_changed", "{changed}");
     assert_eq!(changed["old_sha256"], sha("a"));
     assert_eq!(changed["certificate"]["sha256"], sha("b"));
+}
+
+// ---------------------------------------------------------------- files sent in parts
+
+const PART: usize = 4 * 1024 * 1024;
+
+fn sending(filename: &str, size: usize) -> Begin {
+    Begin {
+        path: "/files/upload".into(),
+        fields: vec![],
+        field: "file".into(),
+        filename: filename.into(),
+        mime: "application/octet-stream".into(),
+        size: size as u64,
+    }
+}
+
+/// The files stored in a workspace, wherever its object store keeps them.
+fn stored_files(workspace: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut found = vec![];
+    let mut folders = vec![workspace.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.components().any(|c| c.as_os_str() == "uploads" || c.as_os_str() == "objects") {
+                found.push(path);
+            }
+        }
+    }
+    found
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_sent_in_parts_arrives_whole_on_either_kind_of_account() {
+    let server = server().await;
+    let (remote, _) = signed_in(&server).await;
+    let backends: [Arc<dyn Backend>; 2] = [Arc::new(server.engine.clone()), Arc::new(remote)];
+    let bytes: Vec<u8> = (0..PART * 2 + 12_345).map(|i| (i % 251) as u8).collect();
+    for backend in backends {
+        let uploads = Uploads::default();
+        let id = uploads.begin(backend.clone(), sending("two \"parts\".bin", bytes.len())).unwrap();
+        for part in bytes.chunks(PART) {
+            uploads.part(id, part.to_vec()).await.unwrap();
+        }
+        let reply = uploads.finish(id).await.unwrap();
+        assert_eq!(reply.status, 201, "{reply:?}");
+        assert!(uploads.is_empty());
+
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("saved.bin");
+        let url = reply.body["data"]["url"].as_str().unwrap();
+        save_file(&*backend, url, &dest).await.unwrap();
+        assert!(std::fs::read(&dest).unwrap() == bytes);
+        // Seen once, it is there without asking again; a part of it is still a part.
+        let seen = asset(&*backend, "GET", url, None).await.unwrap();
+        let again = asset(&*backend, "GET", url, None).await.unwrap();
+        assert!(seen.status == 200 && seen.body == bytes && again.body == bytes && again.headers == seen.headers);
+        let rest = asset(&*backend, "GET", url, Some("bytes=100-")).await.unwrap();
+        assert_eq!((rest.status, rest.body.len()), (206, 8 * 1024 * 1024));
+
+        // A file that isn't there leaves the one already saved alone, and nothing beside it.
+        save_file(&*backend, "/files/none", &dest).await.unwrap_err();
+        assert!(std::fs::read(&dest).unwrap() == bytes);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_over_the_limit_is_refused_before_it_is_all_sent() {
+    let server = server_with(Some(1)).await;
+    let (remote, _) = signed_in(&server).await;
+    let backends: [Arc<dyn Backend>; 2] = [Arc::new(server.engine.clone()), Arc::new(remote)];
+    for backend in backends {
+        let uploads = Uploads::default();
+        let id = uploads.begin(backend, sending("big.bin", PART * 8)).unwrap();
+        let mut taken = 0;
+        for _ in 0..8 {
+            if uploads.part(id, vec![7; PART]).await.is_err() {
+                break;
+            }
+            taken += 1;
+        }
+        assert!(taken < 8, "every part was taken");
+        let reply = uploads.finish(id).await.unwrap();
+        assert_eq!(reply.status, 413, "{reply:?}");
+        assert_eq!(reply.body["code"], "file_too_large", "{reply:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_upload_that_is_not_finished_stores_nothing() {
+    let server = server().await;
+    let backend: Arc<dyn Backend> = Arc::new(server.engine.clone());
+    let before = stored_files(server._ws.path());
+
+    let uploads = Uploads::default();
+    let cancelled = uploads.begin(backend.clone(), sending("a.bin", PART * 2)).unwrap();
+    uploads.part(cancelled, vec![1; PART]).await.unwrap();
+    uploads.cancel(cancelled);
+    assert_eq!(uploads.part(cancelled, vec![1; 1]).await.unwrap_err().code, "upload_gone");
+    uploads.finish(cancelled).await.unwrap_err();
+
+    // The window went away or the account changed.
+    let left = uploads.begin(backend.clone(), sending("b.bin", PART * 2)).unwrap();
+    uploads.part(left, vec![1; PART]).await.unwrap();
+    uploads.close_all();
+    uploads.finish(left).await.unwrap_err();
+
+    // Cut short: fewer bytes than were announced.
+    let short = uploads.begin(backend.clone(), sending("c.bin", PART * 2)).unwrap();
+    uploads.part(short, vec![1; PART]).await.unwrap();
+    assert!(uploads.finish(short).await.is_ok_and(|reply| reply.status == 400));
+
+    // Its page stopped sending.
+    let uploads = Uploads::with_idle(Duration::from_millis(200));
+    let idle = uploads.begin(backend.clone(), sending("d.bin", PART * 2)).unwrap();
+    uploads.part(idle, vec![1; PART]).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    uploads.part(idle, vec![1; PART]).await.unwrap_err();
+    // The next one clears it away.
+    let next = uploads.begin(backend.clone(), sending("e.bin", 1)).unwrap();
+    assert_eq!(uploads.len(), 1);
+    uploads.cancel(next);
+
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(stored_files(server._ws.path()), before);
+
+    // The check above sees a file that was finished.
+    let whole = Uploads::default();
+    let id = whole.begin(backend, sending("f.bin", 3)).unwrap();
+    whole.part(id, vec![1; 3]).await.unwrap();
+    assert_eq!(whole.finish(id).await.unwrap().status, 201);
+    assert!(stored_files(server._ws.path()).len() > before.len());
 }

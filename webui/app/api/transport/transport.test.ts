@@ -68,13 +68,74 @@ describe('transports agree', () => {
         expect(opts).toEqual({ headers: { 'x-method': 'POST', 'x-path': '/agents', 'content-type': 'application/json', 'x-content-type': 'application/json' } })
     })
 
-    it('upload sends the multipart bytes with their boundary content type', async () => {
+    const MB = 1024 * 1024
+    /** A shell that takes parts; `part` decides what each `upload_part` does. */
+    function shell(answer: unknown, part: (n: number) => Promise<void> = async () => {}) {
+        let n = 0
+        invoke.mockImplementation(async (cmd: string) => {
+            if (cmd === 'upload_begin') return 7
+            if (cmd === 'upload_part') return part(++n)
+            if (cmd === 'upload_finish') return answer
+        })
+        return () => invoke.mock.calls.map(([cmd]) => cmd)
+    }
+
+    it('a file goes to the shell in parts, with progress, after the form’s own fields', async () => {
+        const calls = shell({ status: 201, body: { status: 201, data: { agent_id: 'a' } } })
+        // As an agent import sends it.
+        const form = new FormData()
+        form.append('file', new File([new Uint8Array(9 * MB)], 'a.vizier', { type: 'application/zip' }))
+        form.append('options', '{"name":"A"}')
+        const seen: unknown[] = []
+        const got = await tauri.upload('/agents/import', form, { onProgress: (p) => seen.push(p) })
+        expect(got).toEqual({ agent_id: 'a' })
+        expect(calls()).toEqual(['upload_begin', 'upload_part', 'upload_part', 'upload_part', 'upload_finish'])
+        expect(invoke.mock.calls[0][1]).toEqual({
+            file: {
+                path: '/agents/import',
+                fields: [['options', '{"name":"A"}']],
+                field: 'file',
+                filename: 'a.vizier',
+                mime: 'application/zip',
+                size: 9 * MB,
+            },
+        })
+        expect(invoke.mock.calls.slice(1, 4).map(([, bytes]) => (bytes as Uint8Array).byteLength)).toEqual([4 * MB, 4 * MB, MB])
+        expect(invoke.mock.calls[1][2]).toEqual({ headers: { 'x-upload-id': '7' } })
+        expect(seen).toEqual([4, 8, 9].map((mb) => ({ sent: mb * MB, total: 9 * MB })))
+    })
+
+    it('a file refused halfway reports the refusal and sends no more', async () => {
+        const calls = shell({ status: 413, body: { status: 413, code: 'file_too_large', message: 'too large' } }, async (n) => {
+            if (n === 2) throw { code: 'upload_gone' }
+        })
+        const form = new FormData()
+        form.append('file', new File([new Uint8Array(12 * MB)], 'big.bin'))
+        const got = await outcome(() => tauri.upload('/files/upload', form))
+        expect(got).toEqual({ error: { status: 413, code: 'file_too_large' } })
+        expect(calls()).toEqual(['upload_begin', 'upload_part', 'upload_part', 'upload_finish'])
+    })
+
+    it('cancelling between parts tells the shell and never finishes the file', async () => {
+        const stop = new AbortController()
+        const calls = shell({ status: 201, body: null }, async (n) => {
+            if (n === 1) stop.abort()
+        })
+        const form = new FormData()
+        form.append('file', new File([new Uint8Array(12 * MB)], 'big.bin'))
+        await expect(tauri.upload('/files/upload', form, { signal: stop.signal })).rejects.toMatchObject({ name: 'AbortError' })
+        expect(calls()).toEqual(['upload_begin', 'upload_part', 'upload_cancel'])
+    })
+
+    it('a form without one single file is sent whole, with its boundary', async () => {
         invoke.mockResolvedValue({ status: 200, body: { status: 200, data: 'ok' } })
         const form = new FormData()
-        form.append('file', new Blob(['hi']), 'a.txt')
+        form.append('a', new Blob(['hi']), 'a.txt')
+        form.append('b', new Blob(['ho']), 'b.txt')
         await tauri.upload('/files', form)
-        const [, bytes, opts] = invoke.mock.calls[0]
-        expect((bytes as ArrayBuffer).byteLength).toBeGreaterThan(2)
+        const [cmd, bytes, opts] = invoke.mock.calls[0]
+        expect(cmd).toBe('api')
+        expect((bytes as ArrayBuffer).byteLength).toBeGreaterThan(4)
         expect(opts.headers['content-type']).toMatch(/^multipart\/form-data; boundary=/)
     })
 
