@@ -15,7 +15,7 @@ export function scriptElapsed(script: DetachedScriptSnapshot, now: number): stri
 const STOPPED: Record<string, string> = {
   timed_out: 'Ran out of time',
   interrupted: 'Interrupted by a restart',
-  cancelled: 'Cancelled by the agent',
+  cancelled: 'Cancelled',
 }
 
 /**
