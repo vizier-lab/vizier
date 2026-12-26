@@ -39,8 +39,8 @@ not renamed, because the capability pulled in **no dependency of its own** (`car
 it). A flag that buys no build saving only invites the question "why is this gated", which is the
 question the project owner asked.
 
-What turns live voice on for a person is the **per-agent `live_voice.enabled` setting**, off unless
-it is configured. With it off, a `live_voice_start` is ignored **without closing the socket**, no
+What turns live voice on for a person is the **agent's Speech-to-Text**. With it off, a
+`live_voice_start` is ignored **without closing the socket**, no
 `live_voice` frame is ever emitted, and every existing chat and speech capability works exactly as
 before (FR-041). The capability itself — what the row shows, what is stored — is
 [Live Voice](./live-voice.md).

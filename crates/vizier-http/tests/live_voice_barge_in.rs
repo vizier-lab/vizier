@@ -4,8 +4,8 @@
 //! The second half is the one that used to be missing: the session stopped speaking while the
 //! agent kept working, so the answer was still written and still saved to history. These tests
 //! cover the mechanism itself — `LiveVoiceSession::abort_turn` — and are therefore independent of
-//! *when* it is called; the trigger moved from `speech_start` to the end of the utterance by the
-//! User's decision of 2026-11-08 21:19, and that lives in the socket, not here.
+//! *when* it is called: an `interrupt` frame or the end of a call, never a sentence, which only
+//! silences the reply.
 //!
 //! The real primitives are used throughout: a `VizierTransport`, an agent inbox registered on it
 //! (so a `Command("abort")` request is observable), a `ClientConnection` lane for the audio, and
@@ -48,6 +48,8 @@ struct Harness {
     inbox: Inbox,
     lane: tokio::sync::mpsc::Receiver<serde_json::Value>,
     events: tokio::sync::broadcast::Receiver<vizier_core::transport::SessionEvent>,
+    /// Kept open: a closed reply channel is the end of the turn.
+    reply: Option<vizier_core::transport::ResponseSender>,
 }
 
 impl Harness {
@@ -65,7 +67,7 @@ impl Harness {
             transport,
         );
         session.set_state(SessionState::Listening);
-        Self { session, inbox, lane, events }
+        Self { session, inbox, lane, events, reply: None }
     }
 
     /// Start a turn the way the session does, and let it reach the point where it is waiting for
@@ -78,6 +80,7 @@ impl Harness {
             .expect("the turn submits its request")
             .expect("the inbox is open");
         assert_eq!(describe(&envelope.request.content), "chat:hello");
+        self.reply = envelope.response_tx;
         // `thinking()` has run by now; give the pump a moment to deliver it.
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
@@ -315,9 +318,9 @@ async fn the_start_of_speech_does_not_interrupt() {
     );
 }
 
-/// C8, the other half: the **end** of the utterance is what stops the reply and cancels the turn.
+/// The **end** of a sentence silences the reply and leaves the work running, to be steered by it.
 #[tokio::test]
-async fn the_end_of_the_utterance_interrupts_exactly_once() {
+async fn the_end_of_the_utterance_leaves_the_work_running() {
     let mut h = Harness::new().await;
     h.start_turn(Arc::new(SilentEngines)).await;
 
@@ -328,7 +331,7 @@ async fn the_end_of_the_utterance_interrupts_exactly_once() {
     }
 
     let before = h.session.generation();
-    let outcome = h.session.close_utterance("u-1").await;
+    let outcome = h.session.close_utterance("u-1");
     assert!(
         matches!(outcome, vizier_core::live_voice::UtteranceOutcome::Speak(_)),
         "a real word ends as something to transcribe"
@@ -340,12 +343,9 @@ async fn the_end_of_the_utterance_interrupts_exactly_once() {
     );
 
     let kinds = h.drain_requests().await;
-    assert_eq!(
-        kinds.iter().filter(|kind| *kind == "command:abort").count(),
-        1,
-        "the running turn is cancelled exactly once, got {kinds:?}"
-    );
-    assert_eq!(h.session.state(), SessionState::Listening);
+    assert!(kinds.is_empty(), "a sentence cancels nothing, got {kinds:?}");
+    assert!(h.session.is_busy(), "the task is still followed");
+    assert_eq!(h.session.state(), SessionState::Waiting);
     assert!(h.session.take_utterance("u-1").is_none(), "the utterance is closed");
 }
 
@@ -360,7 +360,7 @@ async fn a_burst_too_short_to_be_a_word_does_not_interrupt() {
     h.session.push_audio("u-1", &[0u8; 3200]); // 100 ms, under the 250 ms floor
 
     let before = h.session.generation();
-    let outcome = h.session.close_utterance("u-1").await;
+    let outcome = h.session.close_utterance("u-1");
     assert!(matches!(
         outcome,
         vizier_core::live_voice::UtteranceOutcome::TooShort
@@ -387,7 +387,7 @@ async fn words_after_the_reply_finished_cancel_nothing() {
     for _ in 0..3 {
         h.session.push_audio("u-1", &[0u8; 3200]);
     }
-    let outcome = h.session.close_utterance("u-1").await;
+    let outcome = h.session.close_utterance("u-1");
     assert!(matches!(
         outcome,
         vizier_core::live_voice::UtteranceOutcome::Speak(_)
@@ -405,7 +405,7 @@ async fn words_after_the_reply_finished_cancel_nothing() {
 async fn a_late_utterance_end_is_ignored() {
     let h = Harness::new().await;
     assert!(matches!(
-        h.session.close_utterance("never-opened").await,
+        h.session.close_utterance("never-opened"),
         vizier_core::live_voice::UtteranceOutcome::Unknown
     ));
 }

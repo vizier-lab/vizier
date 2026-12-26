@@ -56,8 +56,8 @@ import { currentPrompt, markTime, promptIndex, waitingUid, withWaiting, type Pro
 const savedFile = (f: SessionFileRecord): StripFile => ({ key: f.id, name: f.filename, size: f.size, mimeType: f.mime_type, path: `/files/${f.file_id}` })
 
 type Props = {
-    /** A live voice call is running here: its newest spoken reply draws as a waiting player. */
-    liveCall?: boolean
+    /** A call is running here and its replies are read aloud: the newest draws as a waiting player. */
+    liveReplies?: boolean
     /** The call is speaking the newest reply now, so the reply's card plays along. */
     liveSpeaking?: boolean
     /** The conversation, so a delivered script's row can read its record. */
@@ -156,7 +156,7 @@ function inParts(turn: Turn) {
 const sentByPage = (content: object) =>
     'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
 
-export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: target, onJumped }: Props) {
+export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: target, onJumped }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     // The apps' names, for the mark on a message an app's page sent.
@@ -323,6 +323,10 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     // message the person sent mid-turn).
     const head = (at?: string) => <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} time={time(at)} />
 
+    // Replies that came as text. Turning spoken replies on afterwards must not turn one of them into
+    // a player waiting for a recording that never comes.
+    const written = useRef(new Set<string>())
+
     const reply = (turn: Turn) => {
         const outcome = turn.outcome
         const content = outcome?.content.Response?.content
@@ -332,8 +336,11 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         // A live voice reply whose recording is not kept yet: the same card from the start, waiting
         // for its player, instead of text that turns into a card when the speaking ends.
         const said = turn.request?.content.Request
+        if (!liveReplies && outcome) written.current.add(outcome.uid)
         const waitingForAudio =
-            !!liveCall &&
+            !!liveReplies &&
+            !!outcome &&
+            !written.current.has(outcome.uid) &&
             !spoken &&
             !!text &&
             turns[turns.length - 1]?.key === turn.key &&

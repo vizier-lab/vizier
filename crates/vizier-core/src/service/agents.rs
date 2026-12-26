@@ -90,19 +90,10 @@ pub struct AgentDetail {
     pub tts_settings: Option<TtsToolSettings>,
     pub stt: bool,
     pub stt_settings: Option<SttToolSettings>,
-    /// Whether this agent can hold a live voice conversation: the switch is on **and**
-    /// it has a usable recogniser and voice. Additive: an older client ignores it.
+    /// Whether this agent can hold a live voice conversation: it has speech recognition. With no
+    /// voice (`tts`) it answers in text.
     pub live_voice: bool,
-    /// Which half of a session is missing, named only while the switch is on.
-    ///
-    /// `null` when the switch is off, and when nothing is missing. The pill is drawn for every
-    /// agent whose switch is off — the default — and naming a machine there would send a person to
-    /// the second step while the first (turning the switch on) is still undone.
-    ///
-    /// Because it is `null` for both, a client **must not** read readiness from it: `null` does not
-    /// mean "ready", only "nothing to name". Readiness is [`Self::live_voice`], which is false while
-    /// the switch is off; deciding `missing == null` is enough would offer a start button to every
-    /// agent that never turned the feature on.
+    /// What a live voice conversation still needs: `recognizer`, or `null` when nothing is missing.
     pub live_voice_missing: Option<&'static str>,
     /// How long a silence ends the utterance, from the agent's live voice settings (G1).
     ///
@@ -683,22 +674,16 @@ pub fn has_voice(config: &AgentConfig) -> bool {
     config.tools.tts.enabled
 }
 
-/// Whether this agent offers a live voice call. There is no switch of its own: an agent
-/// that can both hear and speak can hold a call. `tools.live_voice` keeps the call's timings; its
-/// `enabled` flag is no longer read (#82).
+/// Whether this agent offers a live voice call. There is no switch of its own: an agent that can
+/// hear can hold a call, and one without a voice answers in text. `tools.live_voice` keeps the
+/// call's timings; its `enabled` flag is no longer read (#82).
 pub fn live_voice_available(config: &AgentConfig) -> bool {
-    has_recogniser(config) && has_voice(config)
+    has_recogniser(config)
 }
 
-/// Which half a live voice call still needs, the recogniser first.
+/// What a live voice call still needs.
 pub fn live_voice_missing(config: &AgentConfig) -> Option<&'static str> {
-    if !has_recogniser(config) {
-        return Some("recognizer");
-    }
-    if !has_voice(config) {
-        return Some("voice");
-    }
-    None
+    (!has_recogniser(config)).then_some("recognizer")
 }
 
 /// Apply the live voice block of an update: `Some` sets it, `None` leaves what is stored.
@@ -731,11 +716,8 @@ pub async fn detail(
         return Err(ServiceError::Forbidden("Access denied".into()));
     }
 
-    // FR-004: the session is offered only when the agent can actually hear and speak: its
-    // Speech-to-Text and Text-to-Speech are both on.
-    let has_recogniser = has_recogniser(&config);
-    let has_voice = has_voice(&config);
-    let missing = live_voice_missing(&config);
+    let live_voice = live_voice_available(&config);
+    let live_voice_missing = live_voice_missing(&config);
     let access = crate::access::access_of(crate::access::Caller::from(who), &config);
 
     let reflection_enabled = config.reflects();
@@ -787,9 +769,8 @@ pub async fn detail(
         } else {
             None
         },
-        // FR-004: on only when the switch is on and both halves exist.
-        live_voice: has_recogniser && has_voice,
-        live_voice_missing: missing,
+        live_voice,
+        live_voice_missing,
         live_voice_end_of_utterance_ms: match config.tools.live_voice.settings.end_of_utterance_ms {
             crate::schema::agent::OLD_END_OF_UTTERANCE_MS => crate::schema::agent::END_OF_UTTERANCE_MS,
             chosen => chosen,
@@ -1684,24 +1665,21 @@ mod live_voice_input_tests {
     }
 
     #[test]
-    fn an_agent_that_can_hear_and_speak_offers_a_call() {
-        let mut config = body(serde_json::json!({ "fetch": true })).into_config();
-        assert!(!live_voice_available(&config), "neither half: no call");
-        assert_eq!(live_voice_missing(&config), Some("recognizer"), "the recogniser is named first");
+    fn an_agent_that_can_hear_offers_a_call() {
+        let mut config = body(serde_json::json!({ "tts": true })).into_config();
+        assert!(!live_voice_available(&config), "a voice alone hears nothing");
+        assert_eq!(live_voice_missing(&config), Some("recognizer"));
 
         config.tools.stt.enabled = true;
-        assert!(!live_voice_available(&config));
-        assert_eq!(live_voice_missing(&config), Some("voice"));
-
-        config.tools.tts.enabled = true;
-        assert!(live_voice_available(&config), "both halves: a call, with no switch to find");
+        config.tools.tts.enabled = false;
+        assert!(live_voice_available(&config), "without a voice it answers in text");
         assert_eq!(live_voice_missing(&config), None);
     }
 
     #[test]
     fn the_old_switch_is_not_read() {
         // A block saved with `enabled: true` before the switch went offers nothing on its own, and
-        // `enabled: false` no longer hides a call from an agent that can hear and speak.
+        // `enabled: false` no longer hides a call from an agent that can hear.
         let mut config = body(serde_json::json!({ "live_voice": { "enabled": true } })).into_config();
         assert!(!live_voice_available(&config));
         config.tools.live_voice.enabled = false;

@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 5
+    "minor": 6
   },
   "openapi": {
     "components": {
@@ -15051,6 +15051,28 @@
               },
               "required": [
                 "dropped",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "spoken": {
+                  "type": "boolean"
+                },
+                "type": {
+                  "enum": [
+                    "replies"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "available",
+                "spoken",
                 "type"
               ],
               "type": "object"

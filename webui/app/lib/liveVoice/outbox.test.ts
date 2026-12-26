@@ -33,6 +33,17 @@ describe('a call that carries its client', () => {
         ])
     })
 
+    it('turns replies off after the sentence said before it, not ahead of it', async () => {
+        const c = setup()
+        const off = { live_voice_replies: { spoken: false } }
+        c.send(end('u-1'))
+        c.send(off)
+        expect(c.sent).toEqual([])
+        c.answers[0](true)
+        await settle()
+        expect(c.sent[1]).toEqual(off)
+    })
+
     it('keeps what follows a waiting sentence behind it, a second sentence included', async () => {
         const c = setup()
         c.send(end('u-1'))

@@ -110,13 +110,10 @@ export type AgentDetail = {
     tts_settings?: Record<string, unknown> | null
     stt: boolean
     stt_settings?: Record<string, unknown> | null
-    /** On only when the agent's own switch is on and it has both a recogniser and a voice.
-     * */
+    /** The agent can hold a live voice call: it has a recogniser. Without a voice it answers in text. */
     live_voice?: boolean
-    /** Which half is missing when `live_voice` is false. Absent on a server
-     * older than the field, and `null` when the switch is off or nothing is missing — so it is
-     * never a readiness signal: read `live_voice` for that. */
-    live_voice_missing?: 'recognizer' | 'voice' | null
+    /** What a call still needs, or `null`. Absent on a server older than the field. */
+    live_voice_missing?: 'recognizer' | null
     /** How long a silence ends the utterance (G1). Absent on a server older than the field. */
     live_voice_end_of_utterance_ms?: number
     read_image: boolean

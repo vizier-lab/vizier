@@ -541,6 +541,24 @@ describe('a turn this tab did not send (live voice)', () => {
         expect(s.phase).toBe(busy.phase)
     })
 
+    it('gives way to the request the running turn read, which goes on', () => {
+        const audio = { filename: 'u-1.wav', content: { local: '/files/u-1' } }
+        const s = run(
+            start(),
+            { type: 'send', id: '1', text: 'typed' },
+            response('thinking_start'),
+            { type: 'adopt', id: 'u-1', text: '', audio },
+            { type: 'adopt', id: 'u-1', text: 'only the last week' }
+        )
+        const read = entry('s-1', {
+            Request: { timestamp: '2026-10-23T10:00:05Z', user: 'me', content: { audio_chat: [audio, 'only the last week'] }, mid_turn: true },
+        })
+        const after = run(s, frame({ kind: 'history_entry', entry: read }))
+        expect(after.entries.filter((e) => e.content.Request && 'audio_chat' in e.content.Request.content).map((e) => e.uid)).toEqual(['s-1'])
+        expect(after.phase, 'the turn is still running').toBe(s.phase)
+        expect(groupHistory(after.entries), 'and it is one turn').toHaveLength(1)
+    })
+
     it('lands below a reply that was already on screen', () => {
         const earlier = run(
             start(),

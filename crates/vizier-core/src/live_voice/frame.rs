@@ -41,7 +41,7 @@ pub enum SessionState {
     Listening,
     Waiting,
     Speaking,
-    /// Transient: the audio stopped and the turn was cancelled, the session is still live.
+    /// Transient: the audio stopped, the session is still live.
     Interrupted,
     Reconnecting,
     Ended,
@@ -166,6 +166,9 @@ pub enum LiveVoiceControl {
     /// The one report of a socket that fell behind: how many audio frames this episode dropped.
     /// Carries no generation and changes no state (contract, `stall`).
     Stall { dropped: u64 },
+    /// How the call answers: whether the agent has a voice at all, and whether the person wants
+    /// replies read aloud.
+    Replies { available: bool, spoken: bool },
 }
 
 impl LiveVoiceControl {
@@ -225,15 +228,16 @@ pub fn is_speech_frame(frame: &serde_json::Value) -> bool {
         == Some("speech")
 }
 
-/// The six action keys a client may send. Used as a cheap discriminator before the frame is
+/// The action keys a client may send. Used as a cheap discriminator before the frame is
 /// copied or parsed.
-pub const CLIENT_KEYS: [&str; 6] = [
+pub const CLIENT_KEYS: [&str; 7] = [
     "live_voice_start",
     "live_voice_audio",
     "live_voice_utterance_end",
     "live_voice_speech_start",
     "live_voice_interrupt",
     "live_voice_stop",
+    "live_voice_replies",
 ];
 
 /// Whether `frame` is a live voice action at all, and which one.
@@ -347,6 +351,9 @@ pub struct StartFrame {
     /// Absent means the release's own description, so an older client is still valid.
     #[serde(default)]
     pub audio: Option<AudioDescription>,
+    /// Whether replies are read aloud; a client that does not say hears them.
+    #[serde(default = "default_true")]
+    pub spoken_replies: bool,
     #[serde(flatten)]
     pub client: CallClient,
 }
@@ -406,12 +413,21 @@ impl InterruptReason {
     }
 }
 
+fn default_true() -> bool {
+    true
+}
+
 fn default_sample_rate() -> u32 {
     SAMPLE_RATE
 }
 
 fn default_format() -> String {
     FORMAT.into()
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RepliesFrame {
+    pub spoken: bool,
 }
 
 /// One parsed client action.
@@ -422,6 +438,7 @@ pub enum ClientAction {
     UtteranceEnd(UtteranceEndFrame),
     SpeechStart(UtteranceIdFrame),
     Interrupt(InterruptFrame),
+    Replies(RepliesFrame),
     Stop,
 }
 
@@ -441,6 +458,7 @@ impl ClientAction {
                 Self::SpeechStart(serde_json::from_value(value.clone()).ok()?)
             }
             "live_voice_interrupt" => Self::Interrupt(serde_json::from_value(value.clone()).ok()?),
+            "live_voice_replies" => Self::Replies(serde_json::from_value(value.clone()).ok()?),
             "live_voice_stop" => Self::Stop,
             _ => return None,
         })
@@ -450,6 +468,31 @@ impl ClientAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_spoken_replies_choice_has_the_contract_shape() {
+        let json = serde_json::to_value(LiveVoiceControl::Replies { available: true, spoken: false }).unwrap();
+        assert_eq!(json, serde_json::json!({ "type": "replies", "available": true, "spoken": false }));
+
+        let frame = serde_json::json!({ "live_voice_replies": { "spoken": false } });
+        assert_eq!(client_key(&frame), Some("live_voice_replies"));
+        let Some(ClientAction::Replies(replies)) = ClientAction::parse("live_voice_replies", &frame) else {
+            panic!("the frame parses");
+        };
+        assert!(!replies.spoken);
+
+        for (start, spoken) in [
+            (serde_json::json!({}), true),
+            (serde_json::json!({ "spoken_replies": true }), true),
+            (serde_json::json!({ "spoken_replies": false }), false),
+        ] {
+            let frame = serde_json::json!({ "live_voice_start": start });
+            let Some(ClientAction::Start(start)) = ClientAction::parse("live_voice_start", &frame) else {
+                panic!("the frame parses");
+            };
+            assert_eq!(start.spoken_replies, spoken);
+        }
+    }
 
     /// Contract §`live_voice_state`: the exact shape the client parses.
     #[test]

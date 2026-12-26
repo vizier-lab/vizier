@@ -38,6 +38,7 @@ function client() {
                 microphones += 1
             },
             open: true,
+            setMuted: () => {},
         }),
         onView: (view) => views.push(view),
         now: () => 1000,
@@ -156,7 +157,7 @@ describe('FR-033 — the socket drops, and the call is told', () => {
                 return true
             },
             player: new SilentPlayer(),
-            openCapture: async () => ({ stop: () => {}, open: true }),
+            openCapture: async () => ({ stop: () => {}, open: true, setMuted: () => {} }),
             onView: (view) => views.push(view),
             now: () => clock,
         })

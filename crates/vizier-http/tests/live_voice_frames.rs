@@ -108,10 +108,10 @@ fn one_chunk_is_what_the_inbound_guard_is_written_against() {
     assert!(two.len() > MAX_AUDIO_FRAME_BASE64, "two chunks are refused");
 }
 
-/// The six actions the contract names are the six the server recognises, and nothing else is
+/// The actions the contract names are the ones the server recognises, and nothing else is
 /// treated as a live voice frame.
 #[test]
-fn the_six_client_actions_are_recognised() {
+fn the_client_actions_are_recognised() {
     let cases = [
         (serde_json::json!({ "live_voice_start": { "language": "id" } }), "live_voice_start"),
         (
@@ -131,6 +131,7 @@ fn the_six_client_actions_are_recognised() {
             "live_voice_interrupt",
         ),
         (serde_json::json!({ "live_voice_stop": {} }), "live_voice_stop"),
+        (serde_json::json!({ "live_voice_replies": { "spoken": false } }), "live_voice_replies"),
     ];
     for (frame, key) in cases {
         assert_eq!(
@@ -174,19 +175,10 @@ fn the_interrupt_reason_is_carried() {
     }
 }
 
-/// T014: the one switch that is left — the agent's own `live_voice.enabled`, off by
-/// default — is the one that has to hold. With it off, `live_voice_start` is ignored: no
-/// `live_voice` frame reaches the socket, and the connection keeps answering everything else.
-///
-/// This is the claim `the_flag_off_build_has_no_live_voice_surface` only appeared to make: it
-/// asserted a compile-time constant inside a file that only compiled when the constant was true,
-/// so it could not fail. This one drives the real `TopicConnection` through the desktop
-/// dispatcher, which needs no HTTP server and no provider — a start that is ignored never reaches
-/// one. Removing the `if !config.tools.live_voice.enabled { return; }` guard in `src/topic.rs`
-/// turns the ignored start into a start, which answers with a `live_voice` error frame and fails
-/// the first assertion.
+/// An agent that cannot hear holds no call: `live_voice_start` is ignored, no `live_voice` frame
+/// reaches the socket, and the connection keeps answering everything else.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_start_is_ignored_while_the_agent_switch_is_off() {
+async fn a_start_is_ignored_without_a_recogniser() {
     use vizier_core::config::VizierConfig;
     use vizier_core::runtime::{RuntimeOptions, VizierRuntime};
     use vizier_core::storage::{agent::AgentStorage, user::UserStorage};
@@ -202,7 +194,6 @@ async fn a_start_is_ignored_while_the_agent_switch_is_off() {
     let role = storage.create_role("system", vec![], true).await.unwrap();
     let user = storage.create_user("olive", "", &role.role_id).await.unwrap();
 
-    // The live voice block the engine ships with: present, and off.
     let agent: vizier_core::schema::AgentConfig = serde_json::from_value(serde_json::json!({
         "name": "muted", "owner_id": null, "system_prompt": null, "description": null,
         "provider": "dummyplug", "model": "dummyplug", "thinking_depth": 1,
@@ -210,7 +201,6 @@ async fn a_start_is_ignored_while_the_agent_switch_is_off() {
         "prompt_timeout": "1m", "heartbeat_interval": "1m"
     }))
     .unwrap();
-    assert!(!agent.tools.live_voice.enabled, "the fixture is the default: off");
     storage.create_agent("muted", &agent).await.unwrap();
 
     let dispatcher = vizier_http::embedded::Dispatcher::new(&runtime, user.user_id.clone());
@@ -234,7 +224,7 @@ async fn a_start_is_ignored_while_the_agent_switch_is_off() {
     }
     assert!(
         seen.iter().all(|frame| frame.get("live_voice").is_none()),
-        "a start was answered while the agent's switch is off: {seen:?}"
+        "a start was answered by an agent that cannot hear: {seen:?}"
     );
 
     // ...and the socket is still open: a frame it can answer without a provider is answered.
@@ -261,4 +251,76 @@ async fn a_start_is_ignored_while_the_agent_switch_is_off() {
         Some("sensitive_ask_not_open"),
         "the socket stopped answering after an ignored start"
     );
+}
+
+/// A recogniser is enough: without a voice the call opens and answers in text. The voice may come
+/// and go while it runs; only losing the recogniser ends it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_needs_no_voice_and_follows_the_agents_settings() {
+    use vizier_core::config::VizierConfig;
+    use vizier_core::live_voice::EndReason;
+    use vizier_core::runtime::{RuntimeOptions, VizierRuntime};
+    use vizier_core::storage::{agent::AgentStorage, user::UserStorage};
+
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = VizierRuntime::start(RuntimeOptions {
+        config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    let deps = runtime.deps();
+    let role = deps.storage.create_role("system", vec![], true).await.unwrap();
+    let user = deps.storage.create_user("olive", "", &role.role_id).await.unwrap();
+    let with = |stt: bool, tts: bool| -> vizier_core::schema::AgentConfig {
+        serde_json::from_value(serde_json::json!({
+            "name": "listener", "owner_id": null, "system_prompt": null, "description": null,
+            "provider": "dummyplug", "model": "dummyplug", "thinking_depth": 1,
+            "tools": {
+                "timeout": "30s",
+                "stt": { "enabled": stt, "settings": { "provider": "dummyplug" } },
+                "tts": { "enabled": tts, "settings": { "provider": "dummyplug" } }
+            },
+            "silent_read_initiative_chance": 0.0, "prompt_timeout": "1m", "heartbeat_interval": "1m"
+        }))
+        .unwrap()
+    };
+    deps.storage.create_agent("listener", &with(true, false)).await.unwrap();
+
+    let dispatcher = vizier_http::embedded::Dispatcher::new(&runtime, user.user_id.clone());
+    let (tx, rx) = flume::unbounded();
+    let mut topic = dispatcher.open_topic("listener", "app", "t-1", tx).await.expect("opens");
+    tokio::spawn(topic.outbound().expect("outbound half").run());
+    // The next frame of this type, whatever comes before it.
+    let next = |kind: &'static str| {
+        let rx = rx.clone();
+        async move {
+            tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                loop {
+                    let frame = rx.recv_async().await.unwrap();
+                    assert_ne!(frame["live_voice"]["type"], "error", "{frame}");
+                    if frame["live_voice"]["type"] == kind {
+                        return frame["live_voice"].clone();
+                    }
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("no {kind} frame"))
+        }
+    };
+
+    topic.handle_inbound(serde_json::json!({ "live_voice_start": { "spoken_replies": true } })).await;
+    assert_eq!(next("state").await["state"], "listening");
+    let replies = next("replies").await;
+    assert_eq!((replies["available"].as_bool(), replies["spoken"].as_bool()), (Some(false), Some(true)));
+
+    deps.live_voice.follow_agent(deps, "listener", &with(true, true)).await;
+    assert_eq!(next("replies").await["available"], true, "the voice came");
+    deps.live_voice.follow_agent(deps, "listener", &with(true, false)).await;
+    assert_eq!(next("replies").await["available"], false, "and went");
+    assert_eq!(deps.live_voice.len(), 1, "the call goes on");
+
+    deps.live_voice.follow_agent(deps, "listener", &with(false, true)).await;
+    assert_eq!(next("state").await["reason"], EndReason::AgentChanged.as_str());
+    assert!(deps.live_voice.is_empty());
 }

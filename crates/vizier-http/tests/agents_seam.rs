@@ -218,28 +218,28 @@ mod live_voice_switch {
             .expect("the agent is there")
     }
 
-    // Spec 055: no switch of its own. An agent that can hear (stt on) and speak (tts on) offers a
+    // Spec 055: no switch of its own. An agent that can hear (stt on) offers a
     // call; the `live_voice` block's `enabled` flag is not read.
 
     #[tokio::test]
     async fn an_agent_that_can_hear_and_speak_offers_a_call() {
         let detail = detail_after(serde_json::json!({ "stt": true, "tts": true })).await;
-        assert!(detail.live_voice, "both halves on is all a call needs");
+        assert!(detail.live_voice, "and nothing else to turn on");
         assert_eq!(detail.live_voice_missing, None);
     }
 
     #[tokio::test]
-    async fn an_agent_with_neither_names_the_recogniser_first() {
+    async fn an_agent_with_neither_names_the_recogniser() {
         let detail = detail_after(serde_json::json!({ "fetch": true })).await;
         assert!(!detail.live_voice);
         assert_eq!(detail.live_voice_missing, Some("recognizer"));
     }
 
     #[tokio::test]
-    async fn a_missing_voice_is_named() {
+    async fn an_agent_without_a_voice_offers_a_call_too() {
         let detail = detail_after(serde_json::json!({ "stt": true })).await;
-        assert!(!detail.live_voice, "half a call is not a call");
-        assert_eq!(detail.live_voice_missing, Some("voice"));
+        assert!(detail.live_voice, "it answers in text");
+        assert_eq!(detail.live_voice_missing, None);
     }
 
     #[tokio::test]

@@ -138,7 +138,7 @@ In the WebUI, a waiting message has a dashed outline and a **Send now** button, 
 
 Other queued messages keep their order. A queued `/skill` has no such button, because a skill always starts its own turn. Once the agent reads a message mid-turn, the turn is drawn as its work before your message, your message, its work after, then the reply, the same on reload and in every tab.
 
-Not affected: `/abort` (stops the turn and drops anything waiting), side chats, checkpoints, `/skill` and `/<skill>` commands, voice messages and answers to the agent's questions all keep their place in line. Scheduled tasks, dream cycles and subagent workers have no person in them, so nothing steers them. Messages the agent only reads silently (group messages not addressed to it, Workspace posts that don't mention it) are unchanged.
+Not affected: `/abort` (stops the turn and drops anything waiting), side chats, checkpoints, `/skill` and `/<skill>` commands, recorded voice messages and answers to the agent's questions all keep their place in line. Scheduled tasks, dream cycles and subagent workers have no person in them, so nothing steers them. Messages the agent only reads silently (group messages not addressed to it, Workspace posts that don't mention it) are unchanged.
 
 ## Side chats (`/btw`)
 

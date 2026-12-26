@@ -20,6 +20,7 @@ import { withClient } from '../../lib/liveVoice/outbox'
 import { startCapture } from '../../lib/liveVoice/capture'
 import { bindLiveVoice, endLiveVoice, followLiveVoiceConnection } from '../../lib/liveVoice/control'
 import { callState } from '../../lib/liveVoice/words'
+import { rememberSpokenReplies, spokenReplies } from '../../lib/remember'
 
 /** How often the call's level is sampled into its waveform: a bar every 60 ms, as the recorder. */
 const LEVEL_EVERY_MS = 60
@@ -54,6 +55,9 @@ const OFF: LiveVoiceView = {
     transcript: '',
     notice: null,
     micOpen: false,
+    muted: false,
+    spokenReplies: true,
+    canSpeak: null,
 }
 
 /**
@@ -108,6 +112,14 @@ export type LiveVoiceCall = {
     speaking: boolean
     /** Why it ended or failed, in a few words. */
     reason?: string
+    muted: boolean
+    setMuted: (muted: boolean) => void
+    /** What the person chose on this device: replies read aloud, or text only. */
+    spokenReplies: boolean
+    /** Absent for an agent with no voice: there is nothing to turn on. */
+    setSpokenReplies?: (spoken: boolean) => void
+    /** Whether a reply given now is read aloud: the person wants it, and the agent can. */
+    repliesSpoken: boolean
     start: () => void
     end: () => void
     dismiss: () => void
@@ -117,6 +129,7 @@ export function useLiveVoice({
     agentId,
     topicId,
     endOfUtteranceMs,
+    hasVoice = true,
     before,
 }: {
     agentId: string
@@ -124,6 +137,8 @@ export function useLiveVoice({
     topicId: string | undefined
     /** The agent's own hangover, in ms (G1). Absent leaves the spec's default. */
     endOfUtteranceMs?: number
+    /** The agent's own voice is on. Holds until the call's server says. */
+    hasVoice?: boolean
     /**
      * Runs before each finished sentence is sent, which then carries this client's tools and notes
      * as a typed message does. False drops the sentence.
@@ -195,7 +210,10 @@ export function useLiveVoice({
         if (!topicId) return
         setDismissed(false)
         resetLevels()
-        void (client.current ??= newClient(topicId)).start()
+        const next = (client.current ??= newClient(topicId))
+        // Read at each start: another tab may have changed it since.
+        next.setSpokenReplies(spokenReplies())
+        void next.start()
     }
 
     // The waveform: the view's level, sampled at a steady pace while there is sound to draw. A
@@ -221,11 +239,22 @@ export function useLiveVoice({
 
     const state = callState(view.state)
     const over = state === 'ended' || state === 'failed'
+    const canSpeak = view.canSpeak ?? hasVoice
     return {
         state: dismissed && over ? null : state,
         elapsedSeconds: Math.floor(view.elapsedMs / 1000),
         speaking,
         reason: over ? (view.notice ?? undefined) : undefined,
+        muted: view.muted,
+        setMuted: (muted) => client.current?.setMuted(muted),
+        spokenReplies: view.spokenReplies,
+        setSpokenReplies: canSpeak
+            ? (spoken) => {
+                  rememberSpokenReplies(spoken)
+                  client.current?.setSpokenReplies(spoken)
+              }
+            : undefined,
+        repliesSpoken: canSpeak && view.spokenReplies,
         start,
         end: () => client.current?.stop('pressed_again'),
         dismiss: () => setDismissed(true),

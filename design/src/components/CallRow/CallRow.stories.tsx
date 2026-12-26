@@ -58,3 +58,40 @@ export const Moving: Story = {
     return <CallRow state="speaking" levels={levels} elapsedSeconds={seconds} onEnd={() => {}} />;
   },
 };
+
+/** The two switches, working. */
+export const Controls: Story = {
+  render: (args) => {
+    const [muted, setMuted] = useState(false);
+    const [spoken, setSpoken] = useState(true);
+    return <CallRow {...args} muted={muted} onMutedChange={setMuted} spokenReplies={spoken} onSpokenRepliesChange={setSpoken} />;
+  },
+};
+
+const noop = () => {};
+const switches = { levels: sampleLevels(80, 3), elapsedSeconds: 762, onMutedChange: noop, onSpokenRepliesChange: noop, onEnd: noop };
+
+/** What the switches change: muted, replies as text, muted while the agent speaks, both, and an agent with no voice. */
+export const Switched: Story = {
+  render: () => (
+    <div className="flex flex-col gap-14">
+      <CallRow state="listening" {...switches} />
+      <CallRow state="listening" muted {...switches} />
+      <CallRow state="listening" spokenReplies={false} {...switches} />
+      <CallRow state="speaking" muted {...switches} />
+      <CallRow state="listening" muted spokenReplies={false} {...switches} />
+      <CallRow state="listening" {...switches} onSpokenRepliesChange={undefined} />
+    </div>
+  ),
+};
+
+/** A phone's width: one line, and the waveform gives up the space. */
+export const Narrow: Story = {
+  decorators: [(Story) => <div className="w-[343px]">{Story()}</div>],
+  render: () => (
+    <div className="flex flex-col gap-14">
+      <CallRow state="reconnecting" {...switches} />
+      <CallRow state="listening" muted {...switches} />
+    </div>
+  ),
+};

@@ -10,6 +10,7 @@ import {
     decodePcm16Base64,
     decodeServerFrame,
     interruptFrame,
+    repliesFrame,
     speechStartFrame,
     startFrame,
     stopFrame,
@@ -20,6 +21,7 @@ import {
     type SessionState,
 } from './frames'
 import { EnergyVad, hangoverOf, rootMeanSquare } from './vad'
+import type { Capture } from './capture'
 import type { Player } from './player'
 import { liveVoiceMetricsEnabled, recordTurn } from './metrics'
 
@@ -43,6 +45,12 @@ export interface LiveVoiceView {
     notice: string | null
     /** Whether the microphone is open, including an unfocused window. */
     micOpen: boolean
+    /** The person silenced their microphone for this call. */
+    muted: boolean
+    /** The person wants replies read aloud. */
+    spokenReplies: boolean
+    /** Whether the agent has a voice; `null` until the server says. */
+    canSpeak: boolean | null
 }
 
 /** What a session needs from the world; injected so the tests need no browser. */
@@ -62,6 +70,8 @@ export type UtteranceEvent =
     | { kind: 'transcribed'; id: string; text: string }
     | { kind: 'dropped'; id: string }
 
+type OpenCapture = Pick<Capture, 'stop' | 'setMuted' | 'open'>
+
 export interface LiveVoiceDeps {
     /** Send one frame on the topic socket; `false` when the socket is not open. */
     send(frame: object): boolean
@@ -71,7 +81,7 @@ export interface LiveVoiceDeps {
         onChunk(samples: Int16Array): void
         onWindow(samples: Float32Array): void
         onLost(reason: string): void
-    }): Promise<{ stop(): void; open: boolean }>
+    }): Promise<OpenCapture>
     /** Render. Called on every change. */
     onView(view: LiveVoiceView): void
     /**
@@ -153,9 +163,12 @@ export class LiveVoiceClient {
         transcript: '',
         notice: null,
         micOpen: false,
+        muted: false,
+        spokenReplies: true,
+        canSpeak: null,
     }
     private vad: EnergyVad
-    private capture: { stop(): void; open: boolean } | null = null
+    private capture: OpenCapture | null = null
     private utteranceId = 0
     private seq = 0
     private generation = 0
@@ -229,8 +242,10 @@ export class LiveVoiceClient {
         // one heard (F4).
         this.view.notice = null
         this.view.transcript = ''
+        this.view.muted = false
+        this.view.canSpeak = null
         this.move('connecting')
-        const sent = this.deps.send(startFrame(this.deps.language))
+        const sent = this.deps.send(startFrame(this.deps.language, this.view.spokenReplies))
         if (!sent) {
             this.fail('connection_lost', 'the connection is not open')
             return
@@ -260,6 +275,7 @@ export class LiveVoiceClient {
             }
             this.clearConnectDeadline()
             this.capture = capture
+            if (this.view.muted) capture.setMuted(true)
             this.view.micOpen = this.capture.open
             await this.deps.player.resume()
             this.move('listening')
@@ -268,6 +284,36 @@ export class LiveVoiceClient {
         } catch (e) {
             this.fail('no_device', (e as Error).message)
         }
+    }
+
+    /**
+     * Silence the microphone, or hear it again. Nothing leaves this device while it is muted, so
+     * the server is not told; what was being said is sent as far as it got.
+     */
+    setMuted(muted: boolean): void {
+        if (muted === this.view.muted) return
+        if (muted && this.utteranceId) this.endUtterance(this.vad.voicedFor)
+        this.view.muted = muted
+        this.preroll = []
+        this.vad.resetUtterance()
+        this.view.level = 0
+        this.capture?.setMuted(muted)
+        this.render()
+    }
+
+    /** Read replies aloud from the next one on, or stop now. The agent's work goes on either way. */
+    setSpokenReplies(spoken: boolean): void {
+        if (spoken === this.view.spokenReplies) return
+        this.view.spokenReplies = spoken
+        const running = this.state !== 'off' && this.state !== 'ended' && this.state !== 'failed'
+        if (running) {
+            // Silence first: it must not wait for the frame's round trip.
+            if (!spoken) this.stopAudio()
+            // A dropped connection hears the choice from the start frame that brings it back.
+            if (this.state !== 'reconnecting') this.deps.send(repliesFrame(spoken))
+            if (!spoken && this.state === 'speaking') this.move('listening')
+        }
+        this.render()
     }
 
     /** The one interrupt control: stop the audio, tell the server, stay live. */
@@ -354,7 +400,12 @@ export class LiveVoiceClient {
                 this.view.notice = `${frame.dropped} audio segments were dropped`
                 this.render()
                 break
+            case 'replies':
+                this.view.canSpeak = frame.available
+                this.render()
+                break
             case 'speech': {
+                if (!this.view.spokenReplies) return
                 // A segment of a reply that was already silenced: the queue would start it again
                 // a moment after the person cut in.
                 if (frame.generation <= this.mutedGeneration) return
@@ -399,7 +450,7 @@ export class LiveVoiceClient {
                 // server has no way to place.
                 this.utteranceId = 0
                 this.seq = 0
-                this.deps.send(startFrame(this.deps.language))
+                this.deps.send(startFrame(this.deps.language, this.view.spokenReplies))
             }
             return
         }
@@ -470,7 +521,7 @@ export class LiveVoiceClient {
     // --- internals ---------------------------------------------------------
 
     private sendAudio(samples: Int16Array): void {
-        if (this.state === 'off' || this.state === 'ended' || this.state === 'failed') return
+        if (this.state === 'off' || this.state === 'ended' || this.state === 'failed' || this.view.muted) return
         // No utterance open, no audio. The id belongs to the utterance the gate opened, and only
         // the gate opens one (`onWindow`). Inventing an id here is what broke the second
         // utterance of every call: the capture emits a chunk every 100 ms whether or not anyone
@@ -488,7 +539,9 @@ export class LiveVoiceClient {
     }
 
     private onWindow(samples: Float32Array): void {
-        if (this.state === 'off' || this.state === 'ended' || this.state === 'failed') return
+        // A muted microphone gives zeros. The gate must not learn them as the room: the room itself
+        // would then sound like speech once it is heard again.
+        if (this.state === 'off' || this.state === 'ended' || this.state === 'failed' || this.view.muted) return
         // Read before `push`: the gate resets the utterance as part of reporting its end, so after
         // the call `voicedFor` is already zero and the guard below would reject everything.
         const voicedForMs = this.vad.voicedFor
@@ -510,45 +563,41 @@ export class LiveVoiceClient {
                 this.deps.send(audioFrame(`u-${this.utteranceId}`, this.seq++, encodePcm16Base64(chunk)))
             }
         }
-        if (decision.utteranceEnd) {
-            // A blip is not a person finishing a sentence (bro-pm's DoD for the lost-TTS report):
-            // a knock, a chair or an AGC step must not cut a reply that is being spoken. The
-            // utterance the server already has is abandoned rather than closed — the next
-            // `speech_start` replaces it, which `open_utterance` already does
-            // (`session.rs:300-306`), so no new contract and no new frame.
-            //
-            // The cost is stated rather than hidden: an utterance shorter than `MIN_VOICED_MS`
-            // leaves its audio on the server unclosed until the next one arrives. The server's
-            // own cap (`max_utterance_seconds`) still bounds it, and a blip that never repeats
-            // costs one abandoned buffer, not a lost sentence.
-            if (this.replyAudible && voicedForMs < MIN_VOICED_MS) {
-                if (this.utteranceId) {
-                    this.utteranceId = 0
-                    this.seq = 0
-                }
-                this.vad.resetUtterance()
-                return
+        if (decision.utteranceEnd) this.endUtterance(voicedForMs)
+    }
+
+    /** The person finished: stop the reply they heard, and hand over what they said. */
+    private endUtterance(voicedForMs: number): void {
+        // A blip is not a person finishing a sentence: a knock, a chair or an AGC step must not cut
+        // a reply that is being spoken. The utterance the server already has is left open; the next
+        // `speech_start` replaces it, and `max_utterance_seconds` bounds it if none comes.
+        if (this.replyAudible && voicedForMs < MIN_VOICED_MS) {
+            if (this.utteranceId) {
+                this.utteranceId = 0
+                this.seq = 0
             }
-            // The end of the utterance is the interruption, and it has to be felt on this tick:
-            // the audio stops locally *before* the frame leaves, so the person hears silence
-            // immediately rather than after a round trip. The server then
-            // cancels the turn and answers with the state word.
-            //
-            // Both latency marks start here, and only here: the utterance closing is the
-            // event SC-001 and SC-002 time from, not the server's answer arriving. When the
-            // recorder is off this is one boolean read and no allocation.
-            const marking = liveVoiceMetricsEnabled()
-            const endOfUtterance = marking ? this.now() : 0
-            const stopping = this.now()
-            this.stopAudio()
-            if (marking) this.pendingMetric = { endOfUtterance, silenceMs: this.now() - stopping }
-            if (this.utteranceId) this.deps.send(utteranceEndFrame(`u-${this.utteranceId}`))
-            // The same tick: the person hears silence now, not after the server answers.
-            if (this.state === 'speaking' || this.state === 'waiting') this.move('listening')
-            this.utteranceId = 0
-            this.seq = 0
             this.vad.resetUtterance()
+            return
         }
+        // The end of the utterance is the interruption, and it has to be felt on this tick:
+        // the audio stops locally *before* the frame leaves, so the person hears silence
+        // immediately rather than after a round trip. The server goes
+        // on with the work, which reads the sentence, and answers with the state word.
+        //
+        // Both latency marks start here, and only here: at the utterance closing, not at the
+        // server's answer. When the recorder is off this is one boolean read and no allocation.
+        const marking = liveVoiceMetricsEnabled()
+        const endOfUtterance = marking ? this.now() : 0
+        const stopping = this.now()
+        this.stopAudio()
+        if (marking) this.pendingMetric = { endOfUtterance, silenceMs: this.now() - stopping }
+        if (this.utteranceId) this.deps.send(utteranceEndFrame(`u-${this.utteranceId}`))
+        // The same tick: the person hears silence now, not after the server answers. An agent
+        // that is working goes on working, so `waiting` stays.
+        if (this.state === 'speaking') this.move('listening')
+        this.utteranceId = 0
+        this.seq = 0
+        this.vad.resetUtterance()
     }
 
     /**
