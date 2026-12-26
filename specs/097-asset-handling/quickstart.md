@@ -31,9 +31,11 @@ Cluster: `cargo test -p vizier-fleet --test files` stores 100 uploads from three
 
 ## 4. Models
 
-1. Attach a photo over 2560 px and send `context`. The echoed request holds an image; the test provider's recorded request holds one within 2560 px and 3.75 MB.
-2. Send another message: the same reduced copy is used, and no new preview is made.
-3. Send `tools`, then `python` with a script that reads the session file's size: it is the original's.
+The test provider doesn't show the image bytes it was given, so their size is checked by `cargo test -p vizier-core model_image`, which reads the prepared request.
+
+1. Attach a photo over 2560 px and send `hello`. One file appears at `<workspace>/previews/uploads/<file_id>/screen`.
+2. Send another message: that file's modification time does not change.
+3. Send `tools`, then `list_session_files`, then `{}`: the size shown is the original's.
 4. Live provider, marked as such: send a 20 MB photo to a Claude model and ask what it shows.
 
 ## 5. Uploads
