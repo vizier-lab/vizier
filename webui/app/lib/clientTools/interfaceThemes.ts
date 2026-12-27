@@ -20,6 +20,7 @@ import {
     type Scheme,
     type Variant,
 } from '../themes/roles'
+import { parseArgs } from './args'
 
 const APPEARANCES = ['light', 'dark'] as const
 
@@ -31,14 +32,6 @@ const GET_INPUT = z.object({ id: z.string().optional() })
 const CREATE_INPUT = z.object({ name: z.string(), light: VARIANT_INPUT.optional(), dark: VARIANT_INPUT.optional(), apply: z.boolean().optional() })
 const UPDATE_INPUT = z.object({ id: z.string(), name: z.string().optional(), light: VARIANT_INPUT.optional(), dark: VARIANT_INPUT.optional() })
 const APPLY_INPUT = z.object({ id: z.string().optional(), mode: z.enum(['system', 'light', 'dark']).optional() })
-
-/** Arguments the agent sent, checked; the message says what to fix. */
-function parse<T>(schema: z.ZodType<T>, args: Record<string, unknown>): T {
-    const result = schema.safeParse(args)
-    if (result.success) return result.data
-    const issue = result.error.issues[0]
-    throw new Error(`${issue.path.join('.') || 'arguments'}: ${issue.message}`)
-}
 
 async function loaded() {
     await useAppearance.getState().load()
@@ -118,7 +111,7 @@ export async function listThemes() {
 }
 
 export async function getTheme(args: Record<string, unknown>) {
-    const { id } = parse(GET_INPUT, args)
+    const { id } = parseArgs(GET_INPUT, args)
     const { schemeId } = await loaded()
     const scheme = findScheme(id ?? schemeId)
     const part = (variant?: Variant) => variant && { keys: variant.keys, roles: variant.roles }
@@ -126,7 +119,7 @@ export async function getTheme(args: Record<string, unknown>) {
 }
 
 export async function createTheme(args: Record<string, unknown>) {
-    const input = parse(CREATE_INPUT, args)
+    const input = parseArgs(CREATE_INPUT, args)
     if (!input.light && !input.dark) throw new Error('give light, dark or both')
     await loaded()
     const scheme: Scheme = {
@@ -142,7 +135,7 @@ export async function createTheme(args: Record<string, unknown>) {
 }
 
 export async function updateTheme(args: Record<string, unknown>) {
-    const input = parse(UPDATE_INPUT, args)
+    const input = parseArgs(UPDATE_INPUT, args)
     await loaded()
     const existing = findScheme(input.id)
     if (existing.kind !== 'custom') throw new Error(`"${existing.name}" is a built-in theme and can't be changed; create a theme instead`)
@@ -158,7 +151,7 @@ export async function updateTheme(args: Record<string, unknown>) {
 }
 
 export async function applyTheme(args: Record<string, unknown>) {
-    const { id, mode } = parse(APPLY_INPUT, args)
+    const { id, mode } = parseArgs(APPLY_INPUT, args)
     if (id === undefined && mode === undefined) throw new Error('give id, mode or both')
     await loaded()
     if (id !== undefined) useAppearance.getState().select(findScheme(id).id)

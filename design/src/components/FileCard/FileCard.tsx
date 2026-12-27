@@ -1,4 +1,4 @@
-import { createContext, useContext, type ButtonHTMLAttributes, type ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { IconButton } from "../IconButton/IconButton";
@@ -40,9 +40,6 @@ export type FileCardProps = {
   onReply?: () => void;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick">;
 
-/** Cards inside a person's bubble sit on the page colour, so they stand off the bubble. */
-export const FileCardOnSurface = createContext(false);
-
 function Preview({ name, preview, loading, look }: Pick<FileCardProps, "name" | "preview" | "loading" | "look">) {
   if (loading)
     return (
@@ -79,7 +76,6 @@ function Preview({ name, preview, loading, look }: Pick<FileCardProps, "name" | 
 
 /** A file on a message, under the trail or in a gallery (D68): what it looks like, its name, type and size. */
 export function FileCard({ name, size, preview, loading, action, failed, untyped, look = "strip", meta, menu, failedLabel = "couldn't load", onOpen, onReply, className, ...rest }: FileCardProps) {
-  const onSurface = useContext(FileCardOnSurface);
   const named = !preview && !loading && !failed;
   const gallery = look === "gallery";
   const card = (
@@ -91,18 +87,13 @@ export function FileCard({ name, size, preview, loading, action, failed, untyped
       className={cx(
         "flex flex-col overflow-hidden rounded-lg border text-left transition-colors",
         gallery ? "w-full min-w-0 flex-1" : "w-132 shrink-0 snap-start",
-        failed && !gallery
-          ? "border-failed-line bg-failed-bg"
-          : onSurface
-            ? "border-border-strong bg-panel hover:border-border-hover"
-            : gallery
-              ? "border-border bg-panel hover:border-border-hover"
-              : "border-border bg-surface hover:border-border-strong",
+        // The card is what you press, so it is a key; one that failed has nothing to open.
+        failed && !gallery ? "border-failed-line bg-failed-bg" : "key border-border-strong shadow-key hover:border-border-hover active:translate-y-1 active:shadow-none",
         !gallery && className,
       )}
       {...rest}
     >
-      <span className={cx("block w-full", gallery ? "relative aspect-4/3 grow border-b border-border bg-surface" : "h-74", !gallery && (onSurface ? "border-b border-border bg-panel" : "bg-deck"))}>
+      <span className={cx("block w-full border-b border-border bg-surface", gallery ? "relative aspect-4/3 grow" : "h-74")}>
         {failed ? (
           <span className="flex size-full items-center justify-center">
             <Icon name="alert" size={gallery ? 20 : 16} tone="failed" />

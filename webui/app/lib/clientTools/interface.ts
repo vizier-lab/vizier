@@ -5,6 +5,8 @@
 
 import type { ClientCategoryDeclaration } from '../../api/frames'
 import type { ClientToolRegistration } from '../clientTools'
+import { SCENES } from '@vizier/design/scenes'
+import { MIN_STRENGTH, PICTURE_KINDS } from '../background'
 import { KEY_COLORS } from '../themes/roles'
 
 export const INTERFACE_CATEGORY: ClientCategoryDeclaration = {
@@ -14,6 +16,7 @@ export const INTERFACE_CATEGORY: ClientCategoryDeclaration = {
 }
 
 const themes = () => import('./interfaceThemes')
+const backgrounds = () => import('./interfaceBackground')
 
 const COLOR = { type: 'string', description: 'A color as #rrggbb.' }
 
@@ -47,6 +50,24 @@ const CURRENT = {
         name: { type: 'string' },
         mode: { type: 'string', enum: ['system', 'light', 'dark'] },
         showing: { type: 'string', enum: ['light', 'dark'], description: 'The variant on screen.' },
+    },
+}
+
+const BACKGROUND = {
+    type: 'object',
+    description: 'The background now.',
+    properties: {
+        background: { type: 'string', description: 'A built-in id, "picture" for the person\'s own picture, or "none".' },
+        picture: {
+            type: 'object',
+            description: 'The picture kept on this device, if there is one, shown or not. missing: the browser has cleared it.',
+            properties: { name: { type: 'string' }, width: { type: 'integer' }, height: { type: 'integer' }, animated: { type: 'boolean' }, missing: { type: 'boolean' } },
+        },
+        show_on: { type: 'string', enum: ['home_and_chats', 'home'] },
+        look: { type: 'string', enum: ['photo', 'dots'] },
+        strength: { type: 'number' },
+        play: { type: 'boolean' },
+        position: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } } },
     },
 }
 
@@ -162,5 +183,56 @@ export const INTERFACE_TOOLS: ClientToolRegistration[] = [
             output_schema: { type: 'object', properties: { current: CURRENT } },
         },
         handle: async (args) => (await themes()).applyTheme(args),
+    },
+    {
+        definition: {
+            name: 'get_background',
+            category: INTERFACE_CATEGORY.name,
+            description: 'What is behind this person\'s Home and chats now, and the built-in animated backgrounds they can have.',
+            input_schema: { type: 'object', properties: {} },
+            output_schema: {
+                type: 'object',
+                properties: {
+                    current: BACKGROUND,
+                    built_in: {
+                        type: 'array',
+                        items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' } } },
+                    },
+                },
+            },
+        },
+        handle: async () => (await backgrounds()).getBackground(),
+    },
+    {
+        definition: {
+            name: 'set_background',
+            category: INTERFACE_CATEGORY.name,
+            description: `Put a background behind this person's Home and chats: a built-in animated one, drawn in the theme's own colors, or a picture from this conversation. Only what is given changes. A picture's brightness is fitted to the theme so text stays readable; it keeps its colors, so it need not be made darker or lighter first. It replaces the picture they had, which can't be brought back.`,
+            input_schema: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                    background: {
+                        type: 'string',
+                        enum: ['none', 'picture', ...SCENES.map((s) => s.id)],
+                        description: `${SCENES.map((s) => `${s.id}: ${s.about}`).join('. ')}. picture: the picture they already have. none: the plain page.`,
+                    },
+                    file: { type: 'string', description: `Instead of background: the name of a file in this conversation, sent by the person or saved by you. ${PICTURE_KINDS}, up to 20 MB. Wide ones of 1920 px or more look best.` },
+                    show_on: { type: 'string', enum: ['home_and_chats', 'home'] },
+                    look: { type: 'string', enum: ['photo', 'dots'], description: "A picture only. dots draws it in dots, in the theme's greys." },
+                    strength: { type: 'number', minimum: MIN_STRENGTH, maximum: 100, description: '100 is full; less fades it into the page.' },
+                    play: { type: 'boolean', description: 'false holds an animation still.' },
+                    position: {
+                        type: 'object',
+                        additionalProperties: false,
+                        required: ['x', 'y'],
+                        description: 'A picture only: which part stays in view when it is cropped, 0 to 1 from the left and from the top.',
+                        properties: { x: { type: 'number', minimum: 0, maximum: 1 }, y: { type: 'number', minimum: 0, maximum: 1 } },
+                    },
+                },
+            },
+            output_schema: { type: 'object', properties: { current: BACKGROUND } },
+        },
+        handle: async (args, ctx) => (await backgrounds()).setBackground(args, ctx),
     },
 ]

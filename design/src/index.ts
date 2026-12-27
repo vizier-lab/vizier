@@ -58,6 +58,8 @@ export * from "./components/AudioPlayer";
 export * from "./components/Avatar";
 export * from "./components/BackgroundReportCard";
 export * from "./components/DeliveryLine";
+export * from "./components/DotGrid";
+export * from "./components/Backdrop";
 export * from "./components/Badge";
 export * from "./components/Banner";
 export * from "./components/BrowserCard";

@@ -241,7 +241,7 @@ export function EmojiPicker({ onSelect, recent: recentProp, open: openProp, onOp
                   // Only what is in view is laid out and painted: there are some 1900 of them.
                   style={{ contentVisibility: "auto", containIntrinsicSize: `auto ${HEADING + Math.ceil(s.emoji.length / COLUMNS) * ROW}px` }}
                 >
-                  <p aria-hidden className="sticky top-0 z-10 bg-surface px-4 pt-8 pb-4 type-label uppercase text-faint">
+                  <p aria-hidden className="sticky top-0 z-10 surface-float px-4 pt-8 pb-4 type-label uppercase text-faint">
                     {s.name}
                   </p>
                   <div className="grid grid-cols-8">{s.emoji.map((e, j) => cell(e, s.start + j))}</div>

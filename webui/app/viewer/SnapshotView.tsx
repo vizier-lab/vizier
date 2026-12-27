@@ -81,14 +81,15 @@ function TrailView({ turn }: { turn: Turn }) {
 }
 
 function PersonTurn({ turn, snapshot, files }: { turn: Turn; snapshot: Snapshot; files: ReturnType<typeof mediaFiles> }) {
+    const view = (part: Part, i: number) => <PartView key={i} part={part} snapshot={snapshot} files={files} size="document" />
+    // As in the chat: the words in the bubble, the files under it.
+    const isFile = (part: Part) => part.kind === 'media' || part.kind === 'placeholder'
+    const words = turn.parts.filter((part) => !isFile(part))
+    const sent = turn.parts.filter(isFile)
     return (
         <section aria-label="Person" className="flex min-w-0 flex-col">
-            <UserMessage name="Person" seed="Person" time={timeText(turn.at)}>
-                <div className="flex min-w-0 flex-col gap-8">
-                    {turn.parts.map((part, i) => (
-                        <PartView key={i} part={part} snapshot={snapshot} files={files} size="document" />
-                    ))}
-                </div>
+            <UserMessage name="Person" seed="Person" time={timeText(turn.at)} attachments={sent.length > 0 && sent.map(view)}>
+                {words.length > 0 && <div className="flex min-w-0 flex-col gap-8">{words.map(view)}</div>}
             </UserMessage>
         </section>
     )

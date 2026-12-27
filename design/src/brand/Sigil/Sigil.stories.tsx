@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, waitFor } from "storybook/test";
+import { Button } from "../../components/Button/Button";
+import { DotGrid } from "../../components/DotGrid/DotGrid";
 import { AGENT_SLOTS, COLOR_LABEL, PROFILE_STYLES, STYLE_LABEL, type ProfileColor } from "../../lib/agentFace";
 import { Sigil, SIGIL_SIZES, type SigilSize } from "./Sigil";
+import { SigilArrival } from "./SigilArrival";
 import { sigilCells, SIGIL_MAX_LIT, SIGIL_MIN_LIT } from "./sigilCells";
 
 const AGENTS = [
@@ -45,6 +49,46 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 export const Live: Story = { args: { live: true } };
+
+/** At work: the dots light in a ripple from the middle. A pattern has none and stays still. */
+export const Working: Story = {
+  render: () => (
+    <div className="flex items-center gap-16">
+      <Sigil agentId="Archivist" size="rail" live working />
+      <Sigil agentId="Scout" size="rail" profile={{ color: "blue" }} live working />
+      <Sigil agentId="Quill" size="rail" profile={{ color: "red", style: "ring" }} live working />
+      <Sigil agentId="Herald" size="sm" live working />
+    </div>
+  ),
+};
+
+const PICTURE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%236aa7d8'/%3E%3Crect y='5' width='8' height='3' fill='%233d7a5a'/%3E%3C/svg%3E";
+
+/** An agent being made, then its face, whatever kind it is. */
+function Arrivals() {
+  const [run, setRun] = useState({ n: 0, made: true });
+  const again = () => {
+    setRun((r) => ({ n: r.n + 1, made: false }));
+    setTimeout(() => setRun((r) => ({ ...r, made: true })), 1500);
+  };
+  const faces = [
+    { agentId: "Archivist" },
+    { agentId: "Scout", profile: { color: "blue" } },
+    { agentId: "Quill", profile: { color: "red", style: "ring" } },
+    { agentId: "Herald", image: PICTURE },
+  ] as const;
+  return (
+    <div className="flex items-center gap-16">
+      {faces.map((face) => (
+        <span key={face.agentId} className="inline-flex size-42 items-center justify-center rounded-md border border-border bg-ground">
+          {run.made ? <SigilArrival key={run.n} size="rail" seat="key" {...face} /> : <DotGrid size={SIGIL_SIZES.rail.grid} motion="flicker" />}
+        </span>
+      ))}
+      <Button onClick={again}>Make them again</Button>
+    </div>
+  );
+}
+export const Arrival: Story = { render: () => <Arrivals /> };
 
 const SIZES = Object.keys(SIGIL_SIZES) as SigilSize[];
 const COLORS: ProfileColor[] = ["plain", ...AGENT_SLOTS];
@@ -150,7 +194,7 @@ export const Rerolled: Story = {
 export const WithPicture: Story = {
   args: {
     profile: { color: "red", style: "ring" },
-    image: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%236aa7d8'/%3E%3Crect y='5' width='8' height='3' fill='%233d7a5a'/%3E%3C/svg%3E",
+    image: PICTURE,
     size: "xl",
   },
 };

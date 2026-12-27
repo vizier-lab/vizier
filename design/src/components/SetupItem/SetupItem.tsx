@@ -47,11 +47,11 @@ export function SetupItem({ agentId, agentName, step, percent, detail, eta, stat
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={indeterminate ? undefined : Math.round(pct)}
-          className="relative mt-3 h-3 overflow-hidden rounded-pill bg-border-strong"
+          className="relative mt-3 h-4 overflow-hidden rounded-xs bg-border-strong segmented"
         >
           <div
             className={cx(
-              "absolute inset-y-0 left-0 rounded-pill",
+              "absolute inset-y-0 left-0",
               failed ? "bg-failed" : "bg-live",
               indeterminate && "w-1/3 animate-indeterminate motion-reduce:animate-none",
             )}

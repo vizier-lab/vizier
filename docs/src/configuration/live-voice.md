@@ -81,12 +81,13 @@ call (typing anything turns it back into Send). The call is a **row inside the c
 |---|---|
 | `Connecting` | The microphone is being opened; the browser may ask for permission now |
 | A waveform | Listening: open and waiting for you — also while the agent works on what you said; the conversation's activity trail shows that work, as for any message |
-| `Muted` | Your microphone is off. The call goes on, and replies are still read aloud |
+| A still row of dots, and a grey dot | Muted: your microphone is off. The call goes on, and replies are still read aloud |
 | A green waveform | Speaking: the reply is being read aloud; speak to cut it short |
 | `Reconnecting` | The connection dropped; it stays open for 30 s before giving up |
 | `Call ended` / `Call failed` | Over without you ending it, with a short reason, **Start again** and a close. A call you end yourself just goes away |
 
-The waveform is a faint line until there is sound. After it come the time (`0:42`), two buttons and End.
+The waveform is a faint line until there is sound. The dot before it is red while your microphone is
+open and grey while it is not. After the waveform come the time (`0:42`), two buttons and End.
 
 - **Mute microphone** — nothing you say leaves your device until you unmute. Mute in the middle of a
   sentence and what you had said so far is sent. Every call starts unmuted.

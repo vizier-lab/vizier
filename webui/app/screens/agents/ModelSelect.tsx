@@ -22,7 +22,7 @@ type Props = {
 }
 
 const trigger =
-    'flex h-40 w-full items-center gap-8 rounded-md border border-border-strong bg-ground pr-10 pl-12 text-left type-body text-fg hover:border-border-hover focus-visible:border-live focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40'
+    'flex h-40 w-full items-center gap-8 rounded-md border border-border well shadow-well pr-10 pl-12 text-left type-body text-fg hover:border-border-hover focus-visible:border-live focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40'
 
 /** "$3 in / $15 out", for the model rows. */
 const price = (m: ModelSummary) => (m.cost ? `$${+m.cost.input.toFixed(2)} / $${+m.cost.output.toFixed(2)}` : '')

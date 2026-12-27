@@ -73,7 +73,7 @@ export function UploadTile({ name, state = "ready", amount, progress = 0, reason
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={state === "saving" ? undefined : Math.round(part * 100)}
-          className="absolute inset-x-0 bottom-0 h-3 overflow-hidden bg-border-strong"
+          className="absolute inset-x-0 bottom-0 h-3 overflow-hidden bg-border-strong segmented"
         >
           <span
             className={cx(

@@ -45,7 +45,7 @@ export const InABubble: Story = {
       seed="ganes"
       time="14:02"
       attachments={
-        <AttachmentStrip label="2 files" onSurface>
+        <AttachmentStrip label="2 files">
           {cards.slice(1, 3)}
         </AttachmentStrip>
       }

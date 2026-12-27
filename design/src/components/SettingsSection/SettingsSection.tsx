@@ -15,12 +15,12 @@ export type SettingsSectionProps = {
 
 /**
  * One part of a long settings page: its name at the left and its fields at the right, divided
- * from the next by a rule. Stacked when the page is too narrow for both.
+ * from the next by a dotted rule. Stacked when the page is too narrow for both.
  */
 export function SettingsSection({ id, title, description, sticky, children, className }: SettingsSectionProps) {
   const heading = useId();
   return (
-    <section id={id} aria-labelledby={heading} className={cx("@container scroll-mt-24 border-b border-border py-24 last:border-b-0", className)}>
+    <section id={id} aria-labelledby={heading} className={cx("@container scroll-mt-24 dotted-rule py-24 last:bg-none", className)}>
       <div className="grid grid-cols-1 gap-14 @min-[620px]:grid-cols-[148px_minmax(0,1fr)] @min-[620px]:gap-x-32 @min-[620px]:gap-y-8">
         <header className={cx("flex min-w-0 flex-col gap-4", sticky && "@min-[620px]:sticky @min-[620px]:top-24 @min-[620px]:self-start")}>
           <h2 id={heading} className="type-ui-medium font-semibold text-fg">

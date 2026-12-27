@@ -2,8 +2,6 @@
 // two rules that turn them into pixels (dots in the theme's lightest or darkest, five tones for the
 // other styles). Pure, so the rules are tested without a browser.
 
-import { PLAIN_SIGIL } from "../tokens/plainSigil";
-
 export const PROFILE_STYLES = ["sigil", "bauhaus", "ring", "pixel"] as const;
 export type ProfileStyle = (typeof PROFILE_STYLES)[number];
 
@@ -35,7 +33,7 @@ export const COLOR_LABEL: Record<ProfileColor, string> = {
 export type AgentProfile = {
   /** Defaults to the sigil. */
   style?: ProfileStyle;
-  /** Defaults to plain: a sigil is then black on white, or white on black in a dark theme. */
+  /** Defaults to plain: a sigil is then the theme's text on its ground. */
   color?: ProfileColor;
   /** The text the pattern is drawn from; defaults to the agent's id. */
   seed?: string;
@@ -106,14 +104,6 @@ export function mixHex(a: string, b: string, t: number): string {
 /** The two ends of the theme: its lighter and its darker of ground and text. */
 export function themeEnds({ ground, text }: Pick<AgentTokens, "ground" | "text">): { light: string; dark: string } {
   return luminance(ground) >= luminance(text) ? { light: ground, dark: text } : { light: text, dark: ground };
-}
-
-/**
- * A plain sigil's ground and dots: black on white in a light theme, white on black in a dark one.
- * Vizier's own neutrals rather than the theme's, whose text and ground are often tinted.
- */
-export function plainSigil({ ground, text }: Pick<AgentTokens, "ground" | "text">): { ground: string; dots: string } {
-  return luminance(ground) >= luminance(text) ? PLAIN_SIGIL.light : PLAIN_SIGIL.dark;
 }
 
 /** The least contrast a dot needs against the color behind it to be seen. */

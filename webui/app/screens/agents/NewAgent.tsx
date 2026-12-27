@@ -140,7 +140,7 @@ export function NewAgent() {
     return (
         <>
             <Modal open={open} onClose={leave} label="New agent">
-                <div className="flex max-h-[88vh] w-560 max-w-full flex-col overflow-hidden rounded-xl border border-border-strong bg-surface shadow-dialog">
+                <div className="flex max-h-[88vh] w-560 max-w-full flex-col overflow-hidden rounded-xl border border-border-strong surface-float shadow-dialog">
                     <header className="flex items-center justify-between gap-12 px-20 pt-16 pb-8">
                         <b className="type-ui-strong text-fg">New agent</b>
                         <IconButton variant="ghost" icon="close" aria-label="Close" onClick={leave} />

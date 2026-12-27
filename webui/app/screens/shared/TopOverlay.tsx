@@ -4,6 +4,11 @@ import { ConnectionBanner } from './ConnectionBanner'
 
 type Props = {
     children: ReactNode
+    /**
+     * Banners, under the header and not part of it: each floats as a card of its own, with the page
+     * passing behind. What it holds is one or more wrappers with the banners inside.
+     */
+    below?: ReactNode
     ref?: Ref<HTMLElement>
     /** The page has been scrolled, so something is under this: it turns solid, with a soft shadow. */
     scrolled: boolean
@@ -17,7 +22,7 @@ type Props = {
  * Holds what floats at the top of a page while the page scrolls under it. Nothing marks it until
  * then. Its parent is `relative`, and what scrolls starts below it.
  */
-export function TopOverlay({ children, ref, scrolled, ownShadow, still }: Props) {
+export function TopOverlay({ children, below, ref, scrolled, ownShadow, still }: Props) {
     const over = scrolled && !still
     return (
         <div
@@ -25,13 +30,17 @@ export function TopOverlay({ children, ref, scrolled, ownShadow, still }: Props)
             data-scrolled={over || undefined}
             className={still ? 'shrink-0' : 'pointer-events-none absolute inset-x-0 top-0 z-20'}
         >
-            {!still && (
-                <div
-                    aria-hidden
-                    className={`absolute inset-x-0 -top-1 bottom-0 transition-opacity duration-150 motion-reduce:transition-none ${ownShadow ? 'bg-panel' : 'surface-under-bar'} ${over ? '' : 'opacity-0'}`}
-                />
-            )}
-            <div className="relative [&>*]:pointer-events-auto">{children}</div>
+            <div className="relative">
+                {!still && (
+                    <div
+                        aria-hidden
+                        className={`absolute inset-x-0 -top-1 bottom-0 transition-opacity duration-150 motion-reduce:transition-none ${ownShadow ? 'bg-panel' : 'surface-under-bar'} ${over ? '' : 'opacity-0'}`}
+                    />
+                )}
+                <div className="relative [&>*]:pointer-events-auto">{children}</div>
+            </div>
+            {/* Only the cards take the pointer: the page beside them can still be used. */}
+            {below && <div className={`relative [&>*>*]:pointer-events-auto ${over ? '[&>*>*]:shadow-lift' : ''}`}>{below}</div>}
         </div>
     )
 }
@@ -47,9 +56,8 @@ export function ScrollUnder({ bar, children }: { bar: ReactNode; children: React
     const [scrolled, setScrolled] = useState(false)
     return (
         <div className="relative flex min-h-0 flex-1 flex-col" style={{ '--page-top': `${height}px` } as CSSProperties}>
-            <TopOverlay ref={ref} scrolled={scrolled}>
+            <TopOverlay ref={ref} scrolled={scrolled} below={<ConnectionBanner />}>
                 {bar}
-                <ConnectionBanner />
             </TopOverlay>
             <ReportScrolled value={setScrolled}>{children}</ReportScrolled>
         </div>

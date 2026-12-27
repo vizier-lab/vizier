@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { AttachmentStrip } from "../AttachmentStrip/AttachmentStrip";
+import { AudioPlayer, sampleLevels } from "../AudioPlayer";
 import { FileCard } from "../FileCard/FileCard";
 import { MentionChip } from "../MentionChip/MentionChip";
 import { UserMessage } from "./UserMessage";
@@ -25,7 +26,7 @@ export const WithAttachments: Story = {
   args: {
     children: "What changed between these two runs?",
     attachments: (
-      <AttachmentStrip label="2 files" onSurface>
+      <AttachmentStrip label="2 files">
         <FileCard name="bench-old.csv" size="12 KB" action="open" preview={{ kind: "table", rows: [["db", "p99"], ["qdrant", "19"], ["pgvector", "48"]] }} />
         <FileCard name="bench-new.csv" size="9 KB" action="open" preview={{ kind: "table", rows: [["db", "p99"], ["qdrant", "14"], ["pgvector", "31"]] }} />
       </AttachmentStrip>
@@ -33,12 +34,23 @@ export const WithAttachments: Story = {
   },
 };
 
+/** A voice message is its player and nothing else: no words, so no bubble. */
+export const Voice: Story = {
+  args: {
+    children: false,
+    attachments: <AudioPlayer playing={false} onPlayingChange={() => {}} position={4} duration={11} levels={sampleLevels(48)} transcript="Compare the two runs and tell me which one to keep." />,
+  },
+};
+
+/** Files alone, with nothing said about them. */
+export const FilesOnly: Story = { args: { ...WithAttachments.args, children: false } };
+
 /** Sent by an app's page on the person's press (spec 072 frame O). */
 export const FromAnApp: Story = {
   args: {
     children: "Import these ticks from my old tracker.",
     attachments: (
-      <AttachmentStrip label="1 file" onSurface>
+      <AttachmentStrip label="1 file">
         <FileCard name="habits-export.csv" size="2 KB" action="open" />
       </AttachmentStrip>
     ),

@@ -1,10 +1,18 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { cx } from "../../lib/cx";
 
-/** A bar is 2px wide with a 2px gap. */
+/** A dot and the gap after it. */
 const PITCH = 4;
-/** The height of a bar with nothing to show. */
+/** The display's own padding, both sides. */
+const EDGE = 12;
+/** At or under this a call is silent. */
 const REST = 0.12;
+
+/** How many of a column's five dots a level lights: one, three or all, around the middle. */
+export function litDots(level: number): number {
+  // Even thirds: rounding would give the middle step half the range, and speech lives there.
+  return 1 + 2 * Math.min(2, Math.floor(Math.max(0, level) * 3));
+}
 
 /** `levels` stretched or squeezed to `n` bars, so the shape survives any width. */
 export function resampleLevels(levels: number[], n: number): number[] {
@@ -26,11 +34,12 @@ export function tailLevels(levels: number[], n: number): number[] {
 }
 
 /**
- * Bars for an audio level series (0–1); bars before `progress` (0–1) are lit. It fills the width
- * it is given, a bar every 4px, resampling `levels` to fit; with no room to grow it keeps one bar
- * per level. `live` draws a microphone as it is heard: one bar per level, the newest at the right,
- * scrolling left as levels arrive. `voice` says whose sound it is in a call: the agent's is
- * live-colored, and silence is a faint line rather than lit dots.
+ * An audio level series (0–1) on a small dot-matrix display, five dots high, sunk into what it is
+ * on. Columns before `progress` (0–1) are lit. It fills the width it is given, a column every 4px,
+ * resampling `levels` to fit; with no room to grow it keeps one column per level. `live` draws a
+ * microphone as it is heard: one column per level, the newest at the right, scrolling left as
+ * levels arrive. `voice` says whose sound it is in a call: the agent's is live-colored, and silence
+ * is a faint line rather than lit dots.
  */
 export function Waveform({ levels, progress = 1, live, voice, className }: { levels: number[]; progress?: number; live?: boolean; voice?: "person" | "agent"; className?: string }) {
   const box = useRef<HTMLSpanElement>(null);
@@ -45,30 +54,33 @@ export function Waveform({ levels, progress = 1, live, voice, className }: { lev
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const natural = Math.max(0, levels.length * PITCH - 2);
-  const fit = width ? Math.max(1, Math.floor((width + 2) / PITCH)) : levels.length;
-  const bars = live ? tailLevels(levels, fit) : width ? resampleLevels(levels, fit) : levels;
-  const lit = voice === "agent" ? "bg-live" : live ? "bg-fg" : "bg-soft";
+  const fit = width ? Math.max(1, Math.floor(width / PITCH)) : levels.length;
+  const columns = live ? tailLevels(levels, fit) : width ? resampleLevels(levels, fit) : levels;
+  const lit = voice === "agent" ? "text-live" : "text-fg";
   return (
     <span
-      ref={box}
       aria-hidden
-      // The bars never size the row: it starts at one bar per level and grows into what is free.
-      style={{ flexBasis: natural }}
-      className={cx("flex h-18 min-w-0 shrink grow items-center gap-2 overflow-hidden", className)}
+      // The dots never size the row: it starts at one column per level and grows into what is free.
+      style={{ flexBasis: levels.length * PITCH + EDGE }}
+      className={cx("flex min-w-0 shrink grow overflow-hidden rounded-sm well px-6 py-4 shadow-well", className)}
     >
-      {bars.map((l, i) => (
-        <span
-          key={i}
-          className={cx("w-2 shrink-0 rounded-pill", i / bars.length < progress && !(voice && l <= REST) ? lit : "bg-unlit")}
-          style={{ height: `${Math.max(REST * 100, Math.round(l * 100))}%` }}
-        />
-      ))}
+      <span ref={box} className="flex min-w-0 grow justify-center overflow-hidden">
+        {/* Whole cells only, so no dot is cut at the edge. The unlit dots are one background, not elements. */}
+        <span className="flex h-20 shrink-0 items-center text-unlit/50 dot-cells" style={{ width: fit * PITCH }}>
+          {columns.map((l, i) => (
+            <span
+              key={i}
+              className={cx("w-4 shrink-0 dot-cells", i / columns.length < progress && !(voice && l <= REST) ? lit : "text-faint/60")}
+              style={{ height: litDots(l) * PITCH }}
+            />
+          ))}
+        </span>
+      </span>
     </span>
   );
 }
 
-/** A deterministic level series for stories and placeholders. */
+/** A deterministic level series for stories. It is nobody's sound: never show it as a recording's. */
 export function sampleLevels(n: number, seed = 7) {
   let x = seed;
   return Array.from({ length: n }, () => {

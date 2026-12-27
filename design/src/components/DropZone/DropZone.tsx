@@ -1,13 +1,13 @@
 import { useRef, useState, type HTMLAttributes, type ReactNode } from "react";
-import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
+import { DropField } from "./DropField";
 
 export type DropZoneProps = {
   /** Left out when the parent takes the drop itself (`cover`). */
   onFiles?: (files: File[]) => void;
   /**
    * Inline: a dashed strip with "browse". Overlay: fills its (relative) parent while dragging.
-   * Cover: the same over a whole panel, its dashed frame held in from the edge.
+   * Cover: the same over a whole panel. Both are a field of dots, lit where the files are held.
    */
   look?: "inline" | "overlay" | "cover";
   /** Overlay and cover: show it (the parent tracks drag-enter/leave). */
@@ -15,7 +15,7 @@ export type DropZoneProps = {
   accept?: string;
   multiple?: boolean;
   children?: ReactNode;
-  /** Overlay and cover: what can be dropped ("Files, images and audio"). */
+  /** What can be dropped ("Files, images and audio"), under the words. */
   hint?: ReactNode;
 } & Omit<HTMLAttributes<HTMLDivElement>, "onDrop">;
 
@@ -41,17 +41,18 @@ export function DropZone({ onFiles, look = "inline", active, accept, multiple = 
     return (
       <div
         className={cx(
-          "absolute inset-0 flex flex-col items-center justify-center gap-4 bg-ground/90",
+          "absolute inset-0 flex items-center justify-center overflow-hidden bg-ground/95",
           cover ? "z-30" : "z-20 rounded-xl border border-dashed border-border-hover",
           className,
         )}
         {...handlers}
         {...rest}
       >
-        {cover && <span aria-hidden className="pointer-events-none absolute inset-12 rounded-xl border border-dashed border-border-hover" />}
-        <Icon name="upload" size={20} tone="default" />
-        <p className="type-body-medium text-fg">{children ?? "Drop to attach"}</p>
-        {hint && <p className="type-small text-faint">{hint}</p>}
+        <DropField />
+        <div className="pointer-events-none relative rounded-md bg-ground px-16 py-8 text-center">
+          <p className="type-body-medium text-fg">{children ?? "Drop to attach"}</p>
+          {hint && <p className="type-small text-faint">{hint}</p>}
+        </div>
       </div>
     );
   }
@@ -70,6 +71,7 @@ export function DropZone({ onFiles, look = "inline", active, accept, multiple = 
         <button type="button" onClick={() => input.current?.click()} className="rounded-xs text-fg underline-offset-2 hover:underline">
           browse
         </button>
+        {hint && <span className="block">{hint}</span>}
       </p>
       <input
         ref={input}

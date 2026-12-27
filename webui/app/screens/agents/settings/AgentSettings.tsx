@@ -233,7 +233,7 @@ export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = tr
                 </SettingsSection>
             )}
 
-            {remove && <div className="pt-4">{remove}</div>}
+            {remove}
         </div>
     )
 }

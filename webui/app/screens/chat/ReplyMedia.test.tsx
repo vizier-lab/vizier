@@ -101,7 +101,7 @@ describe('what the agent hands over', () => {
     })
 
     it('keeps a person\'s files as small cards', () => {
-        const out = renderToString(<ReplyMedia attachments={[file('summary.pdf')]} onSurface />)
+        const out = renderToString(<ReplyMedia attachments={[file('summary.pdf')]} />)
         expect(out).not.toContain('>Open<')
     })
 })

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { UserMenu } from "../UserMenu/UserMenu";
 import { SettingsNav } from "../SettingsNav/SettingsNav";
 import { AgentMenu } from "./AgentMenu";
@@ -11,6 +11,7 @@ import { SessionList, type SessionGroup } from "./SessionList";
 import { ShellFrame } from "./ShellFrame";
 import { PageBar } from "../PageBar/PageBar";
 import { SidebarAgent } from "./SidebarAgent";
+import { SigilProfilesProvider } from "../../lib/SigilProfiles";
 
 const meta = {
   title: "Components/Shell/Frame",
@@ -240,6 +241,55 @@ export const AppsOnTheRail: Story = {
     await expect(canvas.getByRole("status")).toHaveTextContent("Habits moved down");
     await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
     await expect(names()[5]).toBe("Habits");
+  },
+};
+
+const PICTURE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%236aa7d8'/%3E%3Crect y='5' width='8' height='3' fill='%233d7a5a'/%3E%3C/svg%3E";
+const FACES: RailItem[] = [
+  { agentId: "archivist", name: "Archivist", state: "live", href: "#archivist" },
+  { agentId: "scout", name: "Scout", state: "live", href: "#scout" },
+  { agentId: "quill", name: "Quill", state: "stopped", href: "#quill", imageSrc: PICTURE },
+];
+
+/** The open tile is held down, whatever its face: a plain one is its dots in the well, a colored one or a picture gets smaller so the well shows around it. */
+export const OpenFaces: Story = {
+  args: { rail: null, children: null },
+  render: () => (
+    <SigilProfilesProvider profiles={{ scout: { color: "blue" } }}>
+      <div className="flex h-360">
+        {["archivist", "scout", "quill"].map((open) => (
+          <Rail key={open} homeHref="#home" agents={asTiles(FACES)} apps={[]} activeAgentId={open} settingsHref="#settings" user={null} />
+        ))}
+      </div>
+    </SigilProfilesProvider>
+  ),
+};
+
+/** An agent is made: its tile flickers until it exists, then its face arrives, once. */
+function MakingDemo() {
+  const [made, setMade] = useState(false);
+  const agent: RailItem = made ? { agentId: "quill", name: "Quill", state: "live", href: "#quill", imageSrc: PICTURE } : { agentId: "quill", name: "Quill", state: "starting", href: "#quill", pending: true };
+  return (
+    <div className="flex h-360">
+      <Rail homeHref="#home" agents={asTiles([FACES[0]!, agent])} apps={[]} settingsHref="#settings" user={null} />
+      <button type="button" onClick={() => setMade((m) => !m)} className="m-24 self-start type-small text-fg">
+        {made ? "Make it again" : "It is made"}
+      </button>
+    </div>
+  );
+}
+export const AgentMade: Story = {
+  args: { rail: null, children: null },
+  render: () => <MakingDemo />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const arriving = () => canvasElement.querySelectorAll(".face-dots").length;
+    await expect(canvas.getByLabelText("Creating Quill")).toHaveAttribute("aria-busy", "true");
+    await expect(arriving()).toBe(0);
+    await userEvent.click(canvas.getByRole("button", { name: "It is made" }));
+    // Only the new one: the agent that was already there keeps still.
+    await waitFor(() => expect(arriving()).toBe(1));
+    await expect(canvas.getByRole("link", { name: "Quill" }).querySelector(".face-dots")).not.toBeNull();
   },
 };
 

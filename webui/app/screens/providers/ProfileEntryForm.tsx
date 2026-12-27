@@ -11,7 +11,7 @@ import {
 import { draftPrice, entryLimit, limitFill, limitHint, limitProvenance, pricingCandidates } from '../../lib/providers'
 
 const trigger =
-    'flex h-40 w-full items-center gap-8 rounded-md border border-border-strong bg-ground pr-10 pl-12 text-left type-body text-fg hover:border-border-hover focus-visible:border-live focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40'
+    'flex h-40 w-full items-center gap-8 rounded-md border border-border well shadow-well pr-10 pl-12 text-left type-body text-fg hover:border-border-hover focus-visible:border-live focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40'
 
 type Props = {
     providerId: string

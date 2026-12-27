@@ -24,7 +24,7 @@ import { authorLabel, diffLines, type RevisionDiff } from '../../lib/revisions'
 import { useMobile } from '../../lib/useMobile'
 import { useLinkTargets } from '../../stores/linkTargets'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
-import { DeleteAction, PageEmpty, Section, Sections, useGo } from '../shared/Entries'
+import { DeleteSection, PageEmpty, Section, Sections, useGo } from '../shared/Entries'
 import { Markdown } from '../shared/Markdown'
 import { PageFrame } from '../shared/PageFrame'
 import { useAction } from '../../stores/actions'
@@ -329,10 +329,10 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
                                 />
                             </SettingsFold>
                         </Section>
+                        {writes && <DeleteSection what="Links to it from other documents stop working." onClick={() => setDeleting(true)}>Delete document</DeleteSection>}
                     </Sections>
                 </div>
             )}
-            {writes && doc && <DeleteAction onClick={() => setDeleting(true)}>Delete this memory</DeleteAction>}
 
             <ConfirmDialog
                 open={restoring !== null}

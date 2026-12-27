@@ -11,6 +11,7 @@ import { configChanged, faceChanged, fromDetail, problems, toInput } from '../li
 import { useHere } from '../lib/returnTo'
 import { AgentSettings, foldOf, sectionForTab, sectionOf } from '../screens/agents/settings/AgentSettings'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
+import { DeleteSection } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { useAction } from '../stores/actions'
 import { useAgents } from '../stores/agents'
@@ -142,9 +143,9 @@ export default function AgentConfig() {
                 sharing={<Sharing agentId={agentId} />}
                 exporting={<Export agentId={agentId} name={form.name} />}
                 remove={
-                    <button type="button" className="rounded-xs type-ui-medium text-failed-text hover:underline hover:underline-offset-2" onClick={() => setDeleting(true)}>
+                    <DeleteSection what="Its memory, tasks, skills, conversations, files and connections go with it. This can’t be undone." onClick={() => setDeleting(true)}>
                         Delete {form.name}
-                    </button>
+                    </DeleteSection>
                 }
             />
 

@@ -8,7 +8,7 @@ import { useCarry, useReturnTo } from '../lib/returnTo'
 import { absoluteTime } from '../lib/format'
 import { replyText } from '../lib/messages'
 import { isCron, personName, requesterText, runDuration, toInput } from '../lib/tasks'
-import { DeleteAction, PageEmpty, Section, Sections } from '../screens/shared/Entries'
+import { DeleteSection, PageEmpty, Section, Sections } from '../screens/shared/Entries'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { Markdown } from '../screens/shared/Markdown'
 import { PageFrame } from '../screens/shared/PageFrame'
@@ -188,8 +188,8 @@ export default function TaskPage() {
                                 <p className="type-small text-faint">{[!task.is_active ? 'Paused.' : task.next_run ? `Next ${absoluteTime(task.next_run)}.` : 'It has no next run.', runs.length === 0 && !loading && 'It hasn’t run yet.', `Asked for by ${'user' in task.requester ? personName(task.requester.user) : requesterText(task.requester)}.`].filter(Boolean).join(' ')}</p>
                             </div>
                         </Section>
+                        {writes && <DeleteSection what="Its schedule and run history go with it." onClick={() => setDeleting(true)}>Delete task</DeleteSection>}
                     </Sections>
-                    {writes && <DeleteAction onClick={() => setDeleting(true)}>Delete {task.title}</DeleteAction>}
                 </>
             )}
 

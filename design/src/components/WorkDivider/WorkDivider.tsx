@@ -19,7 +19,7 @@ export type WorkDividerProps = {
  * The sigil and chevron tell it from a checkpoint, which resets the context.
  */
 export function WorkDivider({ agentId, label, meta, open = false, className, type = "button", ...rest }: WorkDividerProps) {
-  const line = <span aria-hidden className="h-px min-w-16 flex-1 bg-border-strong" />;
+  const line = <span aria-hidden className="h-4 min-w-16 flex-1 dotted-rule" />;
   return (
     <div role="separator" aria-label={label} className={cx("flex items-center gap-12", className)}>
       {line}

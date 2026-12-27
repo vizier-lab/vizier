@@ -6,7 +6,8 @@ import { findRefs, holdsRef } from '../../lib/secretRefs'
 import { draftOf, isComplete, settingsOf, type WhatsAppDraft } from '../../lib/whatsapp'
 import { SecretInput } from '../secrets/SecretInput'
 import { useSecretSource } from '../secrets/SecretsProvider'
-import { InlineForm, RemoveLink } from './InlineForm'
+import { DeleteButton } from '../shared/Entries'
+import { InlineForm } from './InlineForm'
 import { TurnedOffNote } from './TurnedOff'
 import { WhatsAppDetails, WhatsAppFields } from './WhatsApp'
 
@@ -58,7 +59,7 @@ export function Connection({ item, onSave, onDelete }: { item: IntegrationItem; 
     const off = item.status.state === 'turned_off'
     const failure = item.enabled ? failureOf(item) : undefined
     const broken = item.enabled && cardState(item.status, item.enabled) === 'failed'
-    const remove = item.can_edit && <RemoveLink onClick={onDelete}>{item.legacy_linked ? 'Unlink connection' : 'Delete connection'}</RemoveLink>
+    const remove = item.can_edit && <DeleteButton className="ml-auto" onClick={onDelete}>{item.legacy_linked ? 'Unlink connection' : 'Delete connection'}</DeleteButton>
     const done = async (settings: Record<string, unknown>) => {
         await onSave(settings)
         setChanging(false)

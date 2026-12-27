@@ -6,7 +6,6 @@ import {
     BackgroundReportCard,
     ChatGreeting,
     DayDivider,
-    type ChatGreetingProps,
     CheckpointDivider,
     HandoverSummary,
     JumpToLatest,
@@ -81,8 +80,6 @@ type Props = {
     greeting?: string
     /** The line under it; "Nothing sent yet" by default. */
     greetingMeta?: string
-    /** What to offer under the greeting. */
-    starters?: Pick<ChatGreetingProps, 'starters' | 'onStart' | 'typing'>
     /** Older history can still be loaded above. */
     hasOlder: boolean
     /** Height of the composer floating over the bottom of the list, which the content scrolls clear of. */
@@ -172,7 +169,7 @@ function inParts(turn: Turn) {
 const sentByPage = (content: object) =>
     'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
 
-export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, starters, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
+export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     const refer = useContext(ReferringContext)?.refer
@@ -321,7 +318,6 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                             attachments={attachments}
                             spoken={spoken}
                             openTranscript
-                            onSurface
                             // A drawn voice message with no text yet is still being recognised.
                             transcribing={!!spoken && !spoken.transcript && e.uid.startsWith('live-')}
                         />
@@ -347,7 +343,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
 
     // The agent's name line, once at the top of a turn (and again where it carries on after a
     // message the person sent mid-turn).
-    const head = (at?: string) => <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} time={time(at)} />
+    const head = (at?: string, working?: boolean) => <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} working={working} image={agent.image} time={time(at)} />
 
     // Replies that came as text. Turning spoken replies on afterwards must not turn one of them into
     // a player waiting for a recording that never comes.
@@ -647,7 +643,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             // The same shape as a finished turn's block, so it settles in place when it ends.
             <div key={`turn-${turnId(open)}`}>
                 <div className="flex flex-col gap-10">
-                    {head()}
+                    {head(undefined, running)}
                     <div className={TURN}>
                         {parts(open, running)}
                         {/* Between rounds there is no open trail yet, but the agent is still working. */}
@@ -666,7 +662,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     } else if (running) {
         items.push(
             <div key="live-empty" className="flex flex-col gap-10">
-                {head()}
+                {head(undefined, true)}
                 <Trail trail={[]} live agentName={agent.name} agentId={agent.id} />
             </div>
         )
@@ -687,7 +683,6 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                             attachments={[q.recording]}
                             spoken={{ attachment: q.recording, transcript: q.text || null }}
                             openTranscript
-                            onSurface
                             transcribing={!q.text}
                         />
                     ) : q.attachments?.length ? (
@@ -696,7 +691,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 }
             >
                 {/* A voice message's words are its player's transcript. */}
-                {!q.recording && <Markdown size="document" slashWords>{q.text}</Markdown>}
+                {!q.recording && q.text !== '' && <Markdown size="document" slashWords>{q.text}</Markdown>}
             </UserMessage>,
             `q-${q.id}`,
             q.text
@@ -879,7 +874,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                         <HistorySkeleton />
                     ) : items.length === 0 && !running ? (
                         <div className="my-auto flex w-full flex-col items-center gap-20">
-                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} {...starters} />
+                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} />
                         </div>
                     ) : (
                         items

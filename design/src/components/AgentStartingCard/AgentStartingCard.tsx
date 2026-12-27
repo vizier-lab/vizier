@@ -31,9 +31,9 @@ export function AgentStartingCard({ name, step, percent, detail, eta, downloads,
         {onDismiss && <IconButton variant="ghost" size="sm" icon="close" aria-label="Hide" onClick={onDismiss} />}
       </div>
       <p className="type-small text-soft">{step}</p>
-      <div role="progressbar" aria-label={`Starting ${name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="relative h-4 overflow-hidden rounded-pill bg-border-strong">
+      <div role="progressbar" aria-label={`Starting ${name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="relative h-4 overflow-hidden rounded-xs bg-border-strong segmented">
         <div
-          className={cx("absolute inset-y-0 left-0 rounded-pill bg-live", percent === undefined && "w-1/3 animate-indeterminate motion-reduce:animate-none")}
+          className={cx("absolute inset-y-0 left-0 bg-live", percent === undefined && "w-1/3 animate-indeterminate motion-reduce:animate-none")}
           style={percent === undefined ? undefined : { width: `${percent}%` }}
         />
       </div>

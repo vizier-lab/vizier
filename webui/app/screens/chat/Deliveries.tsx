@@ -82,7 +82,7 @@ function Recording({ file }: { file: DeliveredFile }) {
     const onReply = useReplyAbout()({ name: file.name, path: file.path, gone: file.failed })
     return (
         <Delivery>
-            {file.src && <Audio src={file.src} bare />}
+            {file.src && <Audio src={file.src} path={file.path} bare />}
             <DeliveryFooter name={file.name} meta={metaOf(file)} onReply={onReply} onDownload={() => download(file)} />
         </Delivery>
     )

@@ -81,19 +81,6 @@ describe('the days of a conversation', () => {
     })
 })
 
-describe('an empty chat', () => {
-    it('offers a few skills, and starts a message with one', () => {
-        const onStart = vi.fn()
-        const starters = [{ name: 'weekly-report', description: 'Write up the week' }]
-        draw([], { starters: { starters, onStart } })
-        const row = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Write up the week/weekly-report')!
-        act(() => row.click())
-        expect(onStart).toHaveBeenCalledWith(starters[0])
-        draw([said('a', 'first')], { starters: { starters, onStart } })
-        expect(host.textContent).not.toContain('weekly-report')
-    })
-})
-
 describe('a message just sent', () => {
     it('stays the same element when the stored one takes its place', () => {
         const sent = '2026-10-23T10:00:00.120Z'

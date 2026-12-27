@@ -5,6 +5,7 @@ import { downloadFile } from '../../lib/download'
 import { Focus } from '../../lib/motion'
 import { loadPicture, ORIGINAL_LIMIT } from '../../lib/pictures'
 import { fileSize } from '../../lib/upload'
+import { useNear } from '../../lib/useNear'
 import { useReplyAbout } from './references'
 import { FilePreviewModal, parseCsv, type PreviewFile } from './FilePreviewModal'
 
@@ -88,15 +89,7 @@ export function usePreview(f: StripFile, kind: Kind, wanted = true): { preview?:
 /** A card in a long gallery: what it draws is read once it is near the screen, and kept from then on. */
 export function useFileCard(f: StripFile): { ref: RefObject<HTMLDivElement | null>; preview?: FileCardPreview; loading: boolean } {
     const ref = useRef<HTMLDivElement>(null)
-    const [near, setNear] = useState(false)
-    useEffect(() => {
-        const el = ref.current
-        if (near || !el) return
-        if (typeof IntersectionObserver === 'undefined') return setNear(true)
-        const seen = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setNear(true), { rootMargin: '400px' })
-        seen.observe(el)
-        return () => seen.disconnect()
-    }, [near])
+    const near = useNear(ref)
     return { ref, ...usePreview(f, kindOf(f), near) }
 }
 
@@ -121,7 +114,7 @@ function Card({ file, onOpen, onDownload, onReply, opens }: { file: StripFile; o
  * Files as one row of cards: what a person sent, or what the agent saved while it worked.
  * A press opens the preview, which offers the download for a file it can't draw.
  */
-export function FileStrip({ files, onSurface }: { files: StripFile[]; onSurface?: boolean }) {
+export function FileStrip({ files }: { files: StripFile[] }) {
     const [open, setOpen] = useState<number | null>(null)
     const replyAbout = useReplyAbout()
     // Cards already here when the row was first drawn are simply drawn; later ones come into focus.
@@ -140,7 +133,7 @@ export function FileStrip({ files, onSurface }: { files: StripFile[]; onSurface?
 
     return (
         <>
-            <AttachmentStrip label={files.length === 1 ? '1 file' : `${files.length} files`} onSurface={onSurface}>
+            <AttachmentStrip label={files.length === 1 ? '1 file' : `${files.length} files`}>
                 {files.map((f) => {
                     const at = previews.findIndex((p) => p.key === f.key)
                     const card = <Card file={f} opens={at >= 0} onOpen={() => setOpen(at)} onDownload={() => download(f)} onReply={replyAbout({ name: f.name, path: f.path, gone: f.failed })} />

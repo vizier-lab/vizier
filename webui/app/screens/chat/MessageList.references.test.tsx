@@ -71,3 +71,23 @@ describe('replying to a message', () => {
         expect([...host.querySelectorAll('[data-found]')].map((n) => n.getAttribute('data-history-uid'))).toEqual(['r1'])
     })
 })
+
+describe('what a message carries', () => {
+    const sent = (chat: string): ChatMessage => {
+        const m = asked('m', chat)
+        m.content.Request!.attachments = [{ filename: 'plan.pdf', content: { url: 'https://cdn.example/plan.pdf' } }]
+        return m
+    }
+
+    it('sits under the bubble, not in it', () => {
+        draw([sent('read this')])
+        expect(host.querySelector('[data-bubble]')!.textContent).toBe('read this')
+        expect(host.querySelector('[data-attachments]')!.textContent).toContain('plan.pdf')
+    })
+
+    it('has no empty bubble over it when nothing was said', () => {
+        draw([sent('')])
+        expect(host.querySelector('[data-bubble]')).toBeNull()
+        expect(host.querySelector('[data-attachments]')!.textContent).toContain('plan.pdf')
+    })
+})

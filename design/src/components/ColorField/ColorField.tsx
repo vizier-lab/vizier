@@ -68,8 +68,8 @@ export function ColorField({ label, value, onChange, overridden, onReset, classN
             if (hex) onChange(hex);
           }}
           className={cx(
-            "h-28 w-full min-w-0 rounded-sm border bg-raised px-6 type-mono-xs text-fg outline-none",
-            invalid ? "border-failed" : "border-border-strong focus:border-live",
+            "h-28 w-full min-w-0 rounded-sm border well px-6 shadow-well type-mono-xs text-fg outline-none",
+            invalid ? "border-failed" : "border-border focus:border-live",
           )}
         />
         {overridden && onReset && <IconButton icon="restore" aria-label={`Reset ${label}`} size="sm" onClick={onReset} />}

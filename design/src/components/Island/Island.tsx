@@ -84,7 +84,7 @@ export type IslandHeadProps = {
 
 /** The island's first line. The host makes it the handle that moves the window. */
 export function IslandHead({ agent, live, title, waiting, about, onAbout, aboutOpen, onPick, picking, children, className, ...rest }: IslandHeadProps) {
-  const face = <Sigil agentId={agent.agentId} image={agent.imageSrc} size="sm" live={live} className="pointer-events-none" />;
+  const face = <Sigil agentId={agent.agentId} image={agent.imageSrc} size="sm" live={live} working={live} className="pointer-events-none" />;
   const name = <AgentName agentId={agent.agentId}>{agent.name}</AgentName>;
   return (
     <div className={cx("flex min-h-28 items-center gap-10 select-none", className)} {...rest}>
@@ -150,8 +150,8 @@ export function IslandSaid({ waiting, children }: { waiting?: { onSendNow?: () =
       {waiting && <WaitingNote onSendNow={waiting.onSendNow} sending={waiting.sending} labelClassName="type-small text-faint" buttonClassName="-mr-8" />}
       <p
         className={cx(
-          "line-clamp-3 max-w-full rounded-lg px-10 py-6 type-ui-para whitespace-pre-wrap [overflow-wrap:anywhere]",
-          waiting ? "border border-dashed border-border-strong text-muted" : "bg-raised text-fg",
+          "line-clamp-3 max-w-full rounded-lg rounded-tr-none border border-border-strong px-10 py-6 type-ui-para whitespace-pre-wrap [overflow-wrap:anywhere]",
+          waiting ? "border-dashed text-muted" : "bg-raised text-fg",
         )}
       >
         {children}

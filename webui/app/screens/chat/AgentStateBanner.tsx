@@ -43,7 +43,7 @@ export function AgentStateBanner({ agentName, agentId, health, setup, samples, c
         const pct = setup ? setupProgress(setup) : null
         const remaining = etaText(eta(samples))
         lines.push(
-            <p key="starting" className="flex flex-wrap items-center gap-6 type-small text-muted">
+            <p key="starting" className="flex flex-wrap items-center gap-6 rounded-md border border-border-strong bg-surface px-12 py-8 type-small text-muted">
                 <span aria-hidden className="size-6 shrink-0 rounded-pill bg-live animate-dot-wave motion-reduce:animate-none" />
                 <span className="type-small text-fg">Starting <AgentName agentId={agentId}>{agentName}</AgentName></span>
                 <span aria-hidden>·</span>
@@ -101,5 +101,5 @@ export function AgentStateBanner({ agentName, agentId, health, setup, samples, c
         lines.push(<Banner key="conn" tone="offline" title="Connection lost · reconnecting…" />)
     }
 
-    return lines.length ? <div className="flex flex-col gap-8 px-24 py-12">{lines}</div> : null
+    return lines.length ? <div className="flex flex-col gap-8 px-16 py-8 sm:px-24">{lines}</div> : null
 }

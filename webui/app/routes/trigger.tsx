@@ -13,7 +13,7 @@ import { useCarry, useReturnTo } from '../lib/returnTo'
 import { intervalText, kindOf, stopped, takeSecret } from '../lib/triggers'
 import { ModelSelect } from '../screens/agents/ModelSelect'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { DeleteAction, PageEmpty, Section, Sections } from '../screens/shared/Entries'
+import { DeleteSection, PageEmpty, Section, Sections } from '../screens/shared/Entries'
 import { Markdown } from '../screens/shared/Markdown'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { Events, RunList, RunReport, useRuns } from '../screens/triggers/Activity'
@@ -211,8 +211,8 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
                 <Section title="More">
                     <Settings trigger={t} kind={kind} events={!waiting && <Events agentId={agentId} slug={slug} version={version} onRun={read} />} showEvents={params.get('tab') === 'events'} />
                 </Section>
+                {manages && <DeleteSection what="Its address, events and run history go with it." onClick={() => setConfirm('delete')}>Delete trigger</DeleteSection>}
             </Sections>
-            {manages && <DeleteAction onClick={() => setConfirm('delete')}>Delete {t.title}</DeleteAction>}
 
             <ConfirmDialog
                 open={confirm === 'delete'}

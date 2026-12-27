@@ -19,6 +19,7 @@ import { renderQuestions } from './Questions'
 import { renderPages } from './UiPages'
 import { SensitiveAskDialog } from '../../components/questions/SensitiveAskDialog'
 import { ConnectionBanner } from '../shared/ConnectionBanner'
+import { PageBackdrop } from '../shared/PageBackdrop'
 import { TopOverlay } from '../shared/TopOverlay'
 import { Composer } from './Composer'
 import { SideChatPanel, useSideAsk } from './SideChatPanel'
@@ -34,7 +35,6 @@ import { promoteTopicFile } from '../../api/endpoints/artifacts'
 import { PromotionContext } from '../shared/filePromotion'
 import { ReferringContext } from '../shared/references'
 import { OpenWork } from './openWork'
-import { useAgentSkills } from './useAgentSkills'
 import { useCallNote } from './SpeechParts'
 import { useAgentVoice } from './useAgentVoice'
 import { useLiveVoice } from './useLiveVoice'
@@ -52,7 +52,7 @@ import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
 import { canManageArtifacts, useAgentAllows } from '../../lib/access'
 import { useTurns } from '../../stores/turns'
-import { draftKey, draftText, useDrafts } from '../../stores/chatDrafts'
+import { draftKey, useDrafts } from '../../stores/chatDrafts'
 import { handoff } from '../../stores/handoff'
 import { usePin } from './usePin'
 import { conversationTitle, UNTITLED } from '../../lib/conversations'
@@ -348,20 +348,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         [draft, state.files]
     )
 
-    // An empty chat offers a few of the agent's skills. An app's chat has its own opening.
-    const empty = !!draft && !chrome && !!meta?.loaded && state.entries.length === 0
-    const skills = useAgentSkills(empty ? agentId : undefined)
-    const typing = useDrafts((s) => empty && !!draftText(s.text, draft))
-    const starters = empty
-        ? {
-              starters: skills.slice(0, 3),
-              typing,
-              onStart: ({ name }: { name: string }) => {
-                  useDrafts.getState().setText(draft, `/${name} `)
-                  focusMessageField(composerBox.current)
-              },
-          }
-        : undefined
+    // Nothing said here yet, and that is known: a conversation still loading is not a new one.
+    const fresh = state.entries.length === 0 && state.phase === 'idle' && (!!meta?.loaded || (!!topicId && isNewTopic(topicId)))
 
     const lastRequestText = () => {
         for (let i = state.entries.length - 1; i >= 0; i--) {
@@ -421,8 +409,35 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
 
     return (
         <div data-chat-area className="flex min-h-0 flex-1 flex-col">
-            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-                <TopOverlay ref={topBox} scrolled={scrolled} ownShadow={mobile} still={stillTop}>
+            <PageBackdrop page={fresh ? 'new' : state.entries.length > 0 || meta?.loaded ? 'chat' : undefined} narrow={mobile || narrow} plain={!!header || !!channelProp}>
+                <TopOverlay
+                    ref={topBox}
+                    scrolled={scrolled}
+                    ownShadow={mobile}
+                    still={stillTop}
+                    below={
+                        <>
+                            {/* An app's own header says it, in the panel beside this. */}
+                            {!header && <ConnectionBanner />}
+                            <AgentStateBanner
+                                agentName={agentName}
+                                agentId={agentId}
+                                health={health}
+                                setup={setup}
+                                samples={samples}
+                                connection={connection}
+                                reconnected={reconnected}
+                                queued={state.queued.length}
+                                onRetryNow={() =>
+                                    void restartAgent(agentId).catch((e) =>
+                                        toast.error("Couldn't restart the agent", e.message)
+                                    )
+                                }
+                                configHref={`/${agentId}/config`}
+                            />
+                        </>
+                    }
+                >
                     {header ? (
                         header({
                             title,
@@ -468,25 +483,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         }
                     />
                     )}
-
-                    {/* An app's own header says it, in the panel beside this. */}
-                    {!header && <ConnectionBanner />}
-                    <AgentStateBanner
-                        agentName={agentName}
-                        agentId={agentId}
-                        health={health}
-                        setup={setup}
-                        samples={samples}
-                        connection={connection}
-                        reconnected={reconnected}
-                        queued={state.queued.length}
-                        onRetryNow={() =>
-                            void restartAgent(agentId).catch((e) =>
-                                toast.error("Couldn't restart the agent", e.message)
-                            )
-                        }
-                        configHref={`/${agentId}/config`}
-                    />
                 </TopOverlay>
 
                 {/* The conversation runs the full width and the details card floats over its right
@@ -510,7 +506,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                             agent={{ id: agentId, name: agentName, image: agentImage, live: ['live', 'running'].includes(agentState(health)) }}
                             greeting={chrome?.greeting ?? opening}
                             greetingMeta={chrome?.greetingMeta}
-                            starters={starters}
                             hasOlder={!!meta?.loaded && !meta.exhausted}
                             loadingOlder={!!meta?.loadingOlder}
                             onLoadOlder={() => void loadOlder(agentId, topicId ?? '')}
@@ -689,7 +684,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                 </div>
                 </div>
                 </div>
-            </div>
+            </PageBackdrop>
 
             <DeleteConversation
                 agentId={agentId}

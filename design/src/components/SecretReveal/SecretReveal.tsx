@@ -23,7 +23,7 @@ export function SecretReveal({ title, secret, onDismiss, className, ...rest }: S
           value={secret}
           aria-label="New secret"
           onFocus={(e) => e.target.select()}
-          className="h-40 min-w-0 flex-1 rounded-md border border-border-strong bg-ground px-12 type-code text-fg outline-none focus:border-live"
+          className="h-40 min-w-0 flex-1 rounded-md border border-border well px-12 shadow-well type-code text-fg outline-none focus:border-live"
         />
         <Button
           icon={copied ? "check" : "copy"}

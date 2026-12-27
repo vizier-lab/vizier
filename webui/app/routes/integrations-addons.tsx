@@ -15,12 +15,11 @@ import { useIntegrationList } from '../lib/useIntegrationList'
 import { AddonDialog, AddonForm } from '../screens/integrations/AddonForm'
 import { AgentSecretsProvider } from '../screens/secrets/SecretsProvider'
 import { AddonWarning } from '../screens/integrations/AddonWarning'
-import { RemoveLink } from '../screens/integrations/InlineForm'
 import { IntegrationChanges } from '../screens/integrations/IntegrationChanges'
 import { SelfManagementFold } from '../screens/integrations/SelfManagementCard'
 import { TurnedOffNote } from '../screens/integrations/TurnedOff'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { PageEmpty, useGo } from '../screens/shared/Entries'
+import { DeleteButton, PageEmpty, useGo } from '../screens/shared/Entries'
 import { ConnectionsFrame } from '../screens/integrations/ConnectionsFrame'
 import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
@@ -115,7 +114,7 @@ export default function IntegrationsAddons() {
                         <p className="max-w-[60ch] type-ui-para text-muted">{kind?.description ?? 'An addon on this agent.'}</p>
                         {item.can_edit && (
                             <div className="flex">
-                                <RemoveLink onClick={() => setRemoving(item)}>Remove {name}</RemoveLink>
+                                <DeleteButton onClick={() => setRemoving(item)}>Remove {name}</DeleteButton>
                             </div>
                         )}
                     </>

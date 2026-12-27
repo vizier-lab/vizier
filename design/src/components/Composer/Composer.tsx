@@ -322,8 +322,8 @@ export function Composer({
   // A thumb's size on a phone; the island's window is narrow, but it is not a phone.
   const touch = !bare && "max-lg:size-44";
   // Stands a little apart from the tools, so a press meant for them does not send.
-  const sendButton = cx("flex size-34 shrink-0 items-center justify-center rounded-md bg-(--composer-fill) text-(--composer-on-fill)", !bare && "ml-6", touch);
-  const sendHover = "enabled:hover:bg-(--composer-fill-hover) enabled:active:bg-(--composer-fill-pressed)";
+  const sendButton = cx("flex size-34 shrink-0 items-center justify-center rounded-md bg-(--composer-fill) text-(--composer-on-fill) shadow-key-ink", !bare && "ml-6", touch);
+  const sendHover = "enabled:hover:bg-(--composer-fill-hover) enabled:active:bg-(--composer-fill-pressed) enabled:active:translate-y-1 enabled:active:shadow-none";
   const working = !!busy && !disabled;
   const said = placeholder ?? (busy && !bare ? "Add to this reply" : `Message ${agentName}${skills.length > 0 && !phone ? ", or / for skills" : ""}`);
 
