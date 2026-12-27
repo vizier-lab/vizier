@@ -141,6 +141,10 @@ zip.workspace = true
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
+# Apple's own math library makes Kokoro speak in about 60% of the time. Nothing to download.
+[target.'cfg(target_os = "macos")'.dependencies]
+any-tts = { workspace = true, optional = true, features = ["accelerate"] }
+
 # Kill-on-close job object for shell process trees (`agents/shell/process_tree.rs`).
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true

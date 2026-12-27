@@ -40,6 +40,38 @@ optionally, a recogniser or voice that differs from the tools'. Its `enabled` fl
 
 `idle_stop_seconds`, from older versions, is accepted and not read: silence does not end a call.
 
+## On-device speech
+
+`whisper` and `kokoro` are Vizier's own speech models, and normally the server runs them. With
+[`local_speech: device`](./main-config.md#local_speech) the desktop app runs them instead, on the
+computer of whoever is talking. The server then downloads and loads neither. Hosted providers
+(OpenAI, ElevenLabs and so on) are not affected: they work everywhere, as before.
+
+The first time you press the microphone or the voice icon, the app names the model and its size and
+asks before it downloads anything. `ggml-small`, the default, is 488 MB; the Kokoro voice is 328 MB.
+You can go on typing while it downloads, and cancel at any time. Models are kept once per computer,
+for every server you sign in to. **Settings → Desktop → On-device speech** lists them with their
+sizes, and deletes them.
+
+If the voice can't be used on your computer, the answer stays in text and the call says why.
+
+What the server can't do in this mode, for an agent on `whisper` or `kokoro`:
+
+| Where | What happens | What to use instead |
+|---|---|---|
+| A browser | The microphone and the call are off, and say why | The desktop app, or a hosted provider |
+| Discord, WhatsApp | The agent is told it can't listen to the voice message, and asks for text | A hosted provider |
+| API keys and your own clients | A recording without its text is refused, and so is a call that can't do its own speech | Send the text too, or a hosted provider |
+| Tasks and other work with nobody there | The agent has no `stt_transcribe` and no `tts_generate` | A hosted provider |
+
+The app hears with the published Whisper models and speaks with `Kokoro-82M`. A model it doesn't
+have is refused, not downloaded from somewhere else. Recordings, transcripts and spoken replies are
+kept in the conversation as always, so they play in a browser too. On-device speech appears in Usage
+as `on_device`, at no cost.
+
+*This computer*, the agents that live in the app itself, always does its own speech and has no such
+setting.
+
 ## The call
 
 With the message box empty, the composer's Send button shows a **voice icon**: press it to start a

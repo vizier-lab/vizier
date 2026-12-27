@@ -31,7 +31,7 @@ use crate::{
     ipc::{self, AssetReply, Inboxes, IpcError, Topics},
     remote::{self, Remote},
     settings::DesktopSettings,
-    shortcut,
+    shortcut, speech,
     uploads::{self, Uploads},
 };
 
@@ -913,7 +913,9 @@ pub fn run() {
         companion::commands::companion_share, companion::commands::companion_unshare, companion::commands::companion_call, companion::commands::companion_answer,
         companion::commands::companion_stop, companion::commands::companion_message, companion::commands::companion_hide, companion::commands::companion_return,
         companion::commands::companion_size, companion::commands::companion_permission, companion::commands::companion_open_chat,
-        agent_access::commands::agent_access_get, agent_access::commands::agent_access_set, agent_access::commands::agent_access_open_settings
+        agent_access::commands::agent_access_get, agent_access::commands::agent_access_set, agent_access::commands::agent_access_open_settings,
+        speech::commands::speech_models, speech::commands::speech_status, speech::commands::speech_download, speech::commands::speech_cancel,
+        speech::commands::speech_delete, speech::commands::speech_keep, speech::commands::speech_transcribe, speech::commands::speech_say
     ]);
     #[cfg(not(debug_assertions))]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
@@ -935,7 +937,9 @@ pub fn run() {
         companion::commands::companion_share, companion::commands::companion_unshare, companion::commands::companion_call, companion::commands::companion_answer,
         companion::commands::companion_stop, companion::commands::companion_message, companion::commands::companion_hide, companion::commands::companion_return,
         companion::commands::companion_size, companion::commands::companion_permission, companion::commands::companion_open_chat,
-        agent_access::commands::agent_access_get, agent_access::commands::agent_access_set, agent_access::commands::agent_access_open_settings
+        agent_access::commands::agent_access_get, agent_access::commands::agent_access_set, agent_access::commands::agent_access_open_settings,
+        speech::commands::speech_models, speech::commands::speech_status, speech::commands::speech_download, speech::commands::speech_cancel,
+        speech::commands::speech_delete, speech::commands::speech_keep, speech::commands::speech_transcribe, speech::commands::speech_say
     ]);
 
     let builder = builder
@@ -993,6 +997,7 @@ pub fn run() {
             app.manage(Remote::default());
             agent_access::commands::setup(&handle, engine.clone(), sessions.clone());
             companion::commands::setup(&handle, sessions.clone());
+            speech::commands::setup(&handle, speech::library(&data_dir, &settings.workspace));
             shortcut::setup(&handle, engine.clone(), sessions.clone());
             // The engine runs only once This computer is set up (FR-004a); it keeps running while
             // a server account is active (FR-004).

@@ -11435,6 +11435,7 @@
               "tts",
               "stt",
               "live_voice",
+              "speech",
               "live_voice_end_of_utterance_ms",
               "read_image",
               "image_gen"
@@ -11561,7 +11562,7 @@
               },
               "live_voice": {
                 "type": "boolean",
-                "description": "Whether this agent can hold a live voice conversation: it has speech recognition. With no\nvoice (`tts`) it answers in text."
+                "description": "Whether this agent can hold a live voice conversation from any client: it has speech\nrecognition on the server. With no voice (`tts`) it answers in text. `false` when `speech`\nsays it listens on the device; the desktop app can hold a call with it all the same."
               },
               "live_voice_end_of_utterance_ms": {
                 "type": "integer",
@@ -11636,6 +11637,10 @@
               "silent_read_initiative_chance": {
                 "type": "number",
                 "format": "float"
+              },
+              "speech": {
+                "$ref": "#/components/schemas/AgentSpeechPlaces",
+                "description": "Where the agent's listening and speaking run. `device`: in the desktop app of the person\ntalking, so nothing else can hear or speak for it."
               },
               "stt": {
                 "type": "boolean"
@@ -12368,7 +12373,8 @@
               "api_version",
               "features",
               "version",
-              "flavour"
+              "flavour",
+              "local_speech"
             ],
             "properties": {
               "api_version": {
@@ -12385,6 +12391,10 @@
               "flavour": {
                 "$ref": "#/components/schemas/Flavour",
                 "description": "`full` (every optional flag), `default` (the shipped default build) or `custom`."
+              },
+              "local_speech": {
+                "$ref": "#/components/schemas/LocalSpeech",
+                "description": "Where Vizier's own speech models run: on the server, or in each person's desktop app."
               },
               "max_upload_bytes": {
                 "type": [
@@ -20175,6 +20185,7 @@
           "tts",
           "stt",
           "live_voice",
+          "speech",
           "live_voice_end_of_utterance_ms",
           "read_image",
           "image_gen"
@@ -20301,7 +20312,7 @@
           },
           "live_voice": {
             "type": "boolean",
-            "description": "Whether this agent can hold a live voice conversation: it has speech recognition. With no\nvoice (`tts`) it answers in text."
+            "description": "Whether this agent can hold a live voice conversation from any client: it has speech\nrecognition on the server. With no voice (`tts`) it answers in text. `false` when `speech`\nsays it listens on the device; the desktop app can hold a call with it all the same."
           },
           "live_voice_end_of_utterance_ms": {
             "type": "integer",
@@ -20376,6 +20387,10 @@
           "silent_read_initiative_chance": {
             "type": "number",
             "format": "float"
+          },
+          "speech": {
+            "$ref": "#/components/schemas/AgentSpeechPlaces",
+            "description": "Where the agent's listening and speaking run. `device`: in the desktop app of the person\ntalking, so nothing else can hear or speak for it."
           },
           "stt": {
             "type": "boolean"
@@ -20754,6 +20769,22 @@
               "null"
             ],
             "description": "`None` when the account no longer exists."
+          }
+        }
+      },
+      "AgentSpeechPlaces": {
+        "type": "object",
+        "description": "What a client needs to know to talk to an agent.",
+        "required": [
+          "hears",
+          "speaks"
+        ],
+        "properties": {
+          "hears": {
+            "$ref": "#/components/schemas/Hears"
+          },
+          "speaks": {
+            "$ref": "#/components/schemas/Speaks"
           }
         }
       },
@@ -21654,7 +21685,8 @@
           "api_version",
           "features",
           "version",
-          "flavour"
+          "flavour",
+          "local_speech"
         ],
         "properties": {
           "api_version": {
@@ -21671,6 +21703,10 @@
           "flavour": {
             "$ref": "#/components/schemas/Flavour",
             "description": "`full` (every optional flag), `default` (the shipped default build) or `custom`."
+          },
+          "local_speech": {
+            "$ref": "#/components/schemas/LocalSpeech",
+            "description": "Where Vizier's own speech models run: on the server, or in each person's desktop app."
           },
           "max_upload_bytes": {
             "type": [
@@ -24957,7 +24993,8 @@
           "key_revoked",
           "key_expired",
           "moved",
-          "refused"
+          "refused",
+          "on_device_only"
         ]
       },
       "EntryPricingView": {
@@ -25531,6 +25568,32 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "Hears": {
+        "type": "object",
+        "description": "Where the agent's speech is recognised. The rest is present only for `device`.",
+        "required": [
+          "runs"
+        ],
+        "properties": {
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The language spoken; absent, the model works it out."
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The model the device recognises with."
+          },
+          "runs": {
+            "$ref": "#/components/schemas/SpeechPlace"
           }
         }
       },
@@ -27256,6 +27319,43 @@
           }
         }
       },
+      "LiveVoiceSay": {
+        "type": "object",
+        "description": "One segment of a reply for the client to speak itself, written to the call's own socket only.\nUnlike audio it is never dropped: it is a sentence, and losing one changes what was said.",
+        "required": [
+          "generation",
+          "seq",
+          "text",
+          "final"
+        ],
+        "properties": {
+          "final": {
+            "type": "boolean",
+            "description": "The reply ends with this one."
+          },
+          "generation": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of the reply. One older than the call's own is stale, and is not spoken.",
+            "minimum": 0
+          },
+          "history_uid": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The message being read aloud, which `reply_audio` names afterwards."
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "LiveVoiceSpeech": {
         "type": "object",
         "description": "A `live_voice_speech` frame: one segment of the reply, written to the owning socket only.",
@@ -27341,6 +27441,14 @@
             "type": "string"
           }
         }
+      },
+      "LocalSpeech": {
+        "type": "string",
+        "description": "Where Vizier's own speech models (Whisper, Kokoro) run. Hosted speech providers don't depend\non it.",
+        "enum": [
+          "server",
+          "device"
+        ]
       },
       "LoginRequest": {
         "type": "object",
@@ -31307,6 +31415,19 @@
           },
           {
             "type": "object",
+            "description": "A segment of a reply for this socket to speak itself, on a call whose voice runs on the\nperson's computer.",
+            "required": [
+              "live_voice_say"
+            ],
+            "properties": {
+              "live_voice_say": {
+                "$ref": "#/components/schemas/LiveVoiceSay",
+                "description": "A segment of a reply for this socket to speak itself, on a call whose voice runs on the\nperson's computer."
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "A page version's check finished.",
             "required": [
               "ui_page_verified"
@@ -32484,11 +32605,51 @@
           }
         }
       },
+      "Speaks": {
+        "type": "object",
+        "description": "Where the agent's voice is made. The rest is present only for `device`.",
+        "required": [
+          "runs"
+        ],
+        "properties": {
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The model the device speaks with."
+          },
+          "runs": {
+            "$ref": "#/components/schemas/SpeechPlace"
+          },
+          "speed": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "voice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "SpeechKind": {
         "type": "string",
         "description": "The one value `LiveVoiceSpeech::kind` may take.",
         "enum": [
           "speech"
+        ]
+      },
+      "SpeechPlace": {
+        "type": "string",
+        "enum": [
+          "off",
+          "server",
+          "device"
         ]
       },
       "SsoSessionState": {

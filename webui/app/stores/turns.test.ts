@@ -54,7 +54,9 @@ vi.mock('../lib/clientTools', () => ({
     handleClientCall: handled,
     findClientTool: (category: string) => ({ device: { label: category, remote: category === 'browser' } }),
 }))
-vi.mock('../lib/liveVoice/control', () => ({ forwardLiveVoiceFrame: () => false }))
+vi.mock('../lib/liveVoice/control', () => ({ forwardLiveVoiceFrame: () => false, onLiveVoice: () => false }))
+const spoken = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('../lib/speech/device', () => ({ recordReply: spoken }))
 
 // One conversation per test: what a person left waiting in one is kept until they come back.
 let tests = 0
@@ -407,5 +409,44 @@ describe('a conversation opened again', () => {
         const loading = open()
         expect(shown()).toEqual([])
         await loading
+    })
+})
+
+describe('a voice message', () => {
+    const recording = { filename: 'a.wav', content: { local: '/files/a.wav' } }
+    const reply = (uid: string, text: string) => ({
+        timestamp: '2026-10-23T10:00:05Z',
+        history_uid: uid,
+        content: { message: { content: text } },
+        attachments: [],
+    })
+    const arrives = (frame: object) => connect.mock.calls.at(-1)![2].onFrame(frame)
+    const record = (words?: string) => useTurns.getState().sendAudio('oz', topic, recording, null, undefined, words)
+
+    beforeEach(async () => {
+        topic = `voice-${++tests}`
+        spoken.mockClear()
+        socket.mockClear()
+        server(false, [])
+        await open()
+    })
+
+    it('goes with the words this computer heard, or without any', () => {
+        record('hello there')
+        record()
+        const sent = socket.mock.calls.map(([, , frame]) => (frame as { content: { audio_chat: unknown } }).content.audio_chat)
+        expect(sent).toEqual([
+            [recording, 'hello there'],
+            [recording, null],
+        ])
+    })
+
+    it('has its reply spoken once, here only', () => {
+        arrives(reply('r0', 'to somebody else'))
+        expect(spoken).not.toHaveBeenCalled()
+        record('hello')
+        arrives(reply('r1', 'hi'))
+        arrives(reply('r2', 'and another thing'))
+        expect(spoken.mock.calls).toEqual([['oz', topic, 'r1', 'hi']])
     })
 })

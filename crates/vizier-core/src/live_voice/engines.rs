@@ -1,24 +1,24 @@
-//! The one seam a session reaches its speech providers through.
+//! The one seam a session reaches speech through.
 //!
-//! One trait, so a session is written once and the tests fake one implementation instead of two
-//! providers. The cascade implementation is the only one that ships: recognise the clip, then
-//! synthesise each segment. A speech-to-speech adapter would be a second implementation behind the
-//! same trait, and is deliberately out of scope.
+//! One trait, so a session is written once and the tests fake one implementation. The shipped one
+//! asks the worker that runs the agent: whoever holds a call's connection loads no speech model and
+//! needs no speech provider's key.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::Result;
-use crate::schema::AgentConfig;
-use crate::stt::VizierStt;
-use crate::tts::VizierTts;
+use crate::agents_client::{AgentUnavailable, AgentUnavailableReason, AgentsClient, NO_VOICE, refusal};
+use crate::dependencies::VizierDependencies;
+use crate::schema::{AgentConfig, VizierAttachment, VizierSession};
+use crate::speech::{self, SpeechPlace};
+use crate::{Result, VizierError};
 
 /// What a session needs from speech: hear a clip, say a sentence.
 #[async_trait::async_trait]
 pub trait LiveVoiceEngines: Send + Sync {
-    /// The clip as text. An empty string is "nothing intelligible", not an error.
-    async fn transcribe(&self, wav: &[u8], filename: &str, language: Option<&str>)
-    -> Result<String>;
-    /// The sentence as audio, in whatever container the provider returns.
+    /// A stored recording as text. An empty string is "nothing intelligible", not an error.
+    async fn transcribe(&self, recording: &VizierAttachment) -> Result<String>;
+    /// The sentence as PCM16 mono at 16 kHz.
     async fn speak(&self, text: &str) -> Result<Vec<u8>>;
     /// Whether there is a voice at all. Without one a call answers in text.
     fn can_speak(&self) -> bool {
@@ -26,102 +26,56 @@ pub trait LiveVoiceEngines: Send + Sync {
     }
 }
 
-/// The shipped implementation: the existing recogniser and voice, in sequence.
-pub struct CascadeEngines {
-    stt: VizierStt,
-    voice: Option<Voice>,
+/// The engines one session holds, or the reason it has none.
+pub type SharedEngines = Arc<dyn LiveVoiceEngines>;
+
+/// The agent's own recogniser and voice, on the worker that runs it.
+pub struct AgentSpeech {
+    agents: Arc<dyn AgentsClient>,
+    session: VizierSession,
+    /// What the saved settings said. The worker knows better: it may have been saved elsewhere.
+    has_voice: AtomicBool,
 }
 
-struct Voice {
-    tts: VizierTts,
-    name: String,
-    speed: f32,
+impl AgentSpeech {
+    pub fn new(agents: Arc<dyn AgentsClient>, session: VizierSession, has_voice: bool) -> Self {
+        Self { agents, session, has_voice: AtomicBool::new(has_voice) }
+    }
+
+    pub fn of_call(deps: &VizierDependencies, session: &VizierSession, config: &AgentConfig) -> SharedEngines {
+        let has_voice = speech::speaks(config, deps.config.local_speech) == SpeechPlace::Server;
+        Arc::new(Self::new(deps.agents.clone(), session.clone(), has_voice))
+    }
 }
 
-impl CascadeEngines {
-    /// Build from the agent's own Speech-to-Text and Text-to-Speech settings. An agent with
-    /// Text-to-Speech off has no voice; one whose voice is on but cannot start is an error.
-    pub async fn of_agent(
-        config: &AgentConfig,
-        deps: &crate::dependencies::VizierDependencies,
-        agent_id: &str,
-    ) -> Result<Self> {
-        let workspace = &deps.config.workspace;
-        let stt = VizierStt::new(&config.tools.stt.settings, deps, workspace, agent_id).await?;
-        let voice = if config.tools.tts.enabled {
-            let settings = &config.tools.tts.settings;
-            Some(Voice {
-                tts: VizierTts::new(settings, deps, workspace, agent_id).await?,
-                name: settings
-                    .voice
-                    .clone()
-                    .unwrap_or_else(|| settings.provider.default_voice().to_string()),
-                speed: settings.speed.unwrap_or(1.0),
-            })
-        } else {
-            None
-        };
-        Ok(Self { stt, voice })
+/// A failure in words for the person on the call. Refusals keep their marker, which is read.
+fn in_words(error: VizierError) -> VizierError {
+    match AgentUnavailable::parse(&error.0) {
+        Some(AgentUnavailable { reason: AgentUnavailableReason::NoOwner, .. }) => {
+            VizierError("the agent isn't running right now; try again in a moment".into())
+        }
+        Some(_) => VizierError("the agent's worker didn't answer; try again in a moment".into()),
+        None => error,
     }
 }
 
 #[async_trait::async_trait]
-impl LiveVoiceEngines for CascadeEngines {
-    async fn transcribe(
-        &self,
-        wav: &[u8],
-        filename: &str,
-        language: Option<&str>,
-    ) -> Result<String> {
-        // The caller scopes the call to its conversation.
-        let scope = crate::agents::agent::model::usage::media_scope();
-        let text = self.stt.transcribe(wav, filename, language, &scope).await?;
-        Ok(text.trim().to_string())
+impl LiveVoiceEngines for AgentSpeech {
+    async fn transcribe(&self, recording: &VizierAttachment) -> Result<String> {
+        self.agents.transcribe(&self.session.0, &self.session, recording).await.map_err(in_words)
     }
 
     async fn speak(&self, text: &str) -> Result<Vec<u8>> {
-        let Some(voice) = &self.voice else {
-            return Err(crate::VizierError("the agent has no voice".into()));
-        };
-        let scope = crate::agents::agent::model::usage::media_scope();
-        voice.tts.generate_speech(text, &voice.name, voice.speed, &scope).await
+        let said = self.agents.speak(&self.session.0, &self.session, text).await;
+        if let Err(e) = &said
+            && refusal(&e.0).as_deref() == Some(NO_VOICE)
+        {
+            self.has_voice.store(false, Ordering::SeqCst);
+        }
+        said.map_err(in_words)
     }
 
     fn can_speak(&self) -> bool {
-        self.voice.is_some()
-    }
-}
-
-/// The engines one session holds, or the reason it has none.
-pub type SharedEngines = Arc<dyn LiveVoiceEngines>;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A fake that records what it was asked, which is what the session tests need.
-    pub struct FakeEngines {
-        pub transcript: String,
-        pub fail_speech: bool,
-    }
-
-    #[async_trait::async_trait]
-    impl LiveVoiceEngines for FakeEngines {
-        async fn transcribe(
-            &self,
-            _wav: &[u8],
-            _filename: &str,
-            _language: Option<&str>,
-        ) -> Result<String> {
-            Ok(self.transcript.clone())
-        }
-
-        async fn speak(&self, text: &str) -> Result<Vec<u8>> {
-            if self.fail_speech {
-                return Err(crate::VizierError("the voice provider refused".into()));
-            }
-            // One silent 20 ms of PCM16 per segment, so a test can count segments by length.
-            Ok(vec![0u8; text.len().min(320) * 2])
-        }
+        self.has_voice.load(Ordering::SeqCst)
     }
 }

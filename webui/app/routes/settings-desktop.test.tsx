@@ -14,6 +14,7 @@ const shell = vi.hoisted(() => ({
         base_url: null,
     })),
     onWebAccess: vi.fn(async () => () => {}),
+    speech: { list: vi.fn(async () => []), onChange: vi.fn(async () => () => {}) },
     accounts: { certificates: vi.fn(async () => [{ id: 'home', host: 'home.lan:8080', sha256: 'AA:BB:CC:DD:EE:FF:00:11' }]) },
 }))
 vi.mock('../api/transport', async (actual) => ({
@@ -80,6 +81,8 @@ describe('Settings › Desktop', () => {
         const text = host.textContent ?? ''
         expect(text).toContain('Accounts')
         expect(text).toContain('Window')
+        // The models are this computer's, whichever account is open.
+        expect(text).toContain('On-device speech')
         expect(text).not.toContain('Workspace')
         expect(text).not.toContain('Web access')
         expect(text).not.toContain('Base URL')

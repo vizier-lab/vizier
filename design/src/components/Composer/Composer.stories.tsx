@@ -441,3 +441,6 @@ export const LinkingAnEntity: Story = {
   },
   decorators: [(Story) => <div className="flex h-240 w-720 max-w-full items-end *:w-full">{Story()}</div>],
 };
+
+/** A browser, for an agent that listens and speaks on the person's computer: the voice button and the plus menu's choices stay, faint. */
+export const AppOnly: Story = { args: { mic: false, onTalk: () => {}, appOnly: { mic: true, spoken: true, talk: true } } };

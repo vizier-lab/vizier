@@ -434,7 +434,7 @@ function h0(): LiveVoiceView {
         micOpen: false,
         muted: false,
         spokenReplies: true,
-        canSpeak: null,
+        canSpeak: null, voiceTrouble: null,
     }
 }
 

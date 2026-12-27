@@ -16,7 +16,7 @@ import { useCatalogueProviders } from '../../../lib/catalogue'
 import { dreamSummary, readDreamSchedule, writeDreamSchedule, type DreamWhen } from '../../../lib/dreamSchedule'
 import { ABILITY_LABEL, ABILITY_NOTE, DREAM_WITHOUT_LEARNING } from '../../../lib/guidedAbilities'
 import { LOCAL_NAMES } from '../../../lib/mediaProviders'
-import { useCapability } from '../../../stores/capabilities'
+import { useCapabilities, useCapability } from '../../../stores/capabilities'
 import { MediaModelSelect } from '../MediaModelSelect'
 import { MediaProviderSelect } from '../MediaProviderSelect'
 import { MediaVoiceSelect } from '../MediaVoiceSelect'
@@ -58,6 +58,8 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
     const shown = (value: string) => (localSpeech || !LOCAL_SPEECH.includes(value) ? value : '')
     const stt = shown(form.sttProvider)
     const tts = shown(form.ttsProvider)
+    const onDevice = useCapabilities((s) => s.localSpeech) === 'device'
+    const deviceModels = [form.stt && stt === 'whisper' && 'Whisper', form.tts && tts === 'kokoro' && 'Kokoro'].filter(Boolean)
     const times = readDreamSchedule(form.dreamSchedule)
     const setTimes = (patch: Partial<typeof times>) => set({ dreamSchedule: writeDreamSchedule({ ...times, ...patch }) })
 
@@ -81,6 +83,11 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
                             <button type="button" className="text-fg underline underline-offset-2 hover:text-live" onClick={() => set({ stt: true, tts: true })}>
                                 Do both
                             </button>
+                        </p>
+                    )}
+                    {onDevice && deviceModels.length > 0 && (
+                        <p className="max-w-[60ch] type-small-para text-muted">
+                            {deviceModels.join(' and ')} {deviceModels.length > 1 ? 'run on each person’s computer, so they work' : 'runs on each person’s computer, so it works'} only in the desktop app. For browsers, channels and scheduled tasks, choose a hosted provider.
                         </p>
                     )}
                     {form.stt && (

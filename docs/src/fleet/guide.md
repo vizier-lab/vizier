@@ -225,7 +225,7 @@ The first node to start records the cluster's version. Every later node must mat
 |---|---|---|
 | `gateway-http` | 2 × (1 CPU, 512 MB) | Open WebSockets and request rate |
 | `gateway-grpc` | 2 × (1 CPU, 512 MB) | Open streams and call rate |
-| `worker` | 2 × (2 CPU, 2 GB) | Agents and concurrent turns; local models and Docker shells need more |
+| `worker` | 2 × (2 CPU, 2 GB) | Agents and concurrent turns; local models, live calls and Docker shells need more |
 | `master` | 1 × (2 CPU, 2 GB) | All of the above but the agents; the bus itself is light |
 | `channels` | 2 × (0.5 CPU, 256 MB) | Bots |
 | `control` | 2 × (0.5 CPU, 512 MB) | Agents and scheduled tasks |
@@ -268,7 +268,12 @@ refused at start, with both versions named. To upgrade:
   stored, not on the worker's disk.
 - **Local models** (speech, embeddings) are downloaded by each worker the first time one of
   its agents uses them, and take memory on every worker that loads them. Prefer hosted models
-  in a cluster, or size every worker for the models its agents use.
+  in a cluster, or size every worker for the models its agents use. Workers also hear and speak
+  for [live calls](../configuration/live-voice.md) with their agents, so size them for the calls
+  you expect: with the local models, one call can keep a few CPU cores busy while it hears or
+  speaks. Gateways only carry the call and need nothing extra.
+  If your people use the desktop app, [`local_speech: device`](../configuration/live-voice.md#on-device-speech)
+  runs these models on their computers and takes them off the workers. Set it on every node.
 - **Rate limits** per person are counted on each node, so with several gateways a person can
   send up to that many times the limit.
 - **Side chats** keep their short-term memory on the node that runs them. A side chat whose

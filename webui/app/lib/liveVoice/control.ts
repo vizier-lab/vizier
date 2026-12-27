@@ -7,6 +7,7 @@
  */
 
 import { topicKey, useConnection } from '../../stores/connection'
+import { FRAME_KEY, SAY_KEY } from './frames'
 import type { LiveVoiceClient, LiveVoiceView } from './session'
 
 const key = (agentId: string, topicId: string) => `${agentId}/${topicId}`
@@ -58,7 +59,7 @@ export function endLiveVoice(
  * was a live voice frame, so the caller can stop classifying it.
  */
 export function forwardLiveVoiceFrame(agentId: string, topicId: string, raw: unknown): boolean {
-    if (!raw || typeof raw !== 'object' || !('live_voice' in raw)) return false
+    if (!raw || typeof raw !== 'object' || !(FRAME_KEY in raw || SAY_KEY in raw)) return false
     const entry = entries.get(key(agentId, topicId))
     entry?.client.onFrame(raw)
     return true
@@ -102,6 +103,12 @@ export function followLiveVoiceConnection(agentId: string, topicId: string): () 
             forwardLiveVoiceState(agentId, topicId, next as 'open' | 'connecting' | 'reconnecting' | 'offline')
         }
     })
+}
+
+/** Whether a call runs in this conversation, which reads its replies aloud itself. */
+export function onLiveVoice(agentId: string, topicId: string): boolean {
+    const state = entries.get(key(agentId, topicId))?.client.currentState ?? 'off'
+    return state !== 'off' && state !== 'ended' && state !== 'failed'
 }
 
 /** The person typed a message: the audio stops, the session stays live. */

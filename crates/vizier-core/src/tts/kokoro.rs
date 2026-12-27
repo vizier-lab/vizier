@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use any_tts::{load_model, ModelType, SynthesisRequest, TtsConfig, TtsModel};
@@ -75,7 +75,7 @@ const VOICES: &[&str] = &[
 
 /// A saved agent may still name a sherpa artifact; all of them are the same Kokoro-82M
 /// checkpoint under any-tts, so map the old names onto it.
-fn resolve_repo(model_name: &str) -> (String, String) {
+pub(crate) fn resolve_repo(model_name: &str) -> (String, String) {
     let name = model_name.trim();
     let name = match name {
         "" | "kokoro-en-v0_19" | "kokoro-multi-lang-v1_0" | "kokoro-multi-lang-v1_1" => {
@@ -94,7 +94,7 @@ fn resolve_repo(model_name: &str) -> (String, String) {
 
 /// The name any-tts will look for in its `voices/` directory. Unknown names (including the
 /// numeric ids sherpa accepted) fall back to the default voice with a warning.
-fn resolve_voice(voice: &str) -> String {
+pub(crate) fn resolve_voice(voice: &str) -> String {
     let voice = voice.trim();
     if voice.is_empty() || voice == "af" {
         return DEFAULT_VOICE.to_string();
@@ -219,7 +219,7 @@ impl KokoroTtsModel {
         &self,
         client: &reqwest::Client,
         file: &str,
-        dest: &std::path::Path,
+        dest: &Path,
         optional: bool,
     ) -> Result<bool> {
         let url = self.file_url(file);
@@ -303,34 +303,34 @@ impl VizierTtsModel for KokoroTtsModel {
         self.ensure_model().await?;
         self.ensure_voice(&voice).await?;
 
-        let request = SynthesisRequest::new(text)
-            .with_voice(&voice)
-            // any-tts accepts 0.1..=5.0; the trait's speed is a plain multiplier.
-            .with_speed(speed.clamp(0.1, 5.0) as f64);
-
-        // Loading the weights and synthesising are CPU-bound and take seconds; keep them off
-        // the async workers so other turns keep running. The engine takes requests side by side,
-        // so agents and calls speaking at once do not queue for it.
         let model_dir = self.model_dir.clone();
-        let tts = self
-            .tts
-            .get_or_load(move || {
-                load_model(
-                    TtsConfig::new(ModelType::Kokoro)
-                        .with_model_path(model_dir.to_string_lossy().into_owned()),
-                )
-                .map_err(|e| VizierError(format!("load Kokoro TTS engine: {e}")))
-            })
-            .await?;
-        tokio::task::spawn_blocking(move || {
-            let audio = tts
-                .synthesize(&request)
-                .map_err(|e| VizierError(format!("Kokoro TTS generation failed: {e}")))?;
-            Ok(audio.get_wav())
-        })
-        .await
-        .map_err(|e| VizierError(format!("Kokoro TTS task: {e}")))?
+        let tts = self.tts.get_or_load(move || load(&model_dir)).await?;
+        speak(tts, text, &voice, speed).await
     }
+}
+
+/// Load the weights in `model_dir`. It blocks for as long as that takes.
+pub(crate) fn load(model_dir: &Path) -> Result<Box<dyn TtsModel>> {
+    load_model(TtsConfig::new(ModelType::Kokoro).with_model_path(model_dir.to_string_lossy().into_owned()))
+        .map_err(|e| VizierError(format!("load Kokoro TTS engine: {e}")))
+}
+
+/// `text` as a WAV, in a voice of [`resolve_voice`] that is on disk. Synthesis takes seconds, so
+/// it runs off the async workers. The engine takes requests side by side, so agents and calls
+/// speaking at once do not queue for it.
+pub(crate) async fn speak(tts: Arc<Box<dyn TtsModel>>, text: &str, voice: &str, speed: f32) -> Result<Vec<u8>> {
+    let request = SynthesisRequest::new(text)
+        .with_voice(voice)
+        // any-tts accepts 0.1..=5.0; the trait's speed is a plain multiplier.
+        .with_speed(speed.clamp(0.1, 5.0) as f64);
+    tokio::task::spawn_blocking(move || {
+        let audio = tts
+            .synthesize(&request)
+            .map_err(|e| VizierError(format!("Kokoro TTS generation failed: {e}")))?;
+        Ok(audio.get_wav())
+    })
+    .await
+    .map_err(|e| VizierError(format!("Kokoro TTS task: {e}")))?
 }
 
 #[cfg(test)]

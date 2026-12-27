@@ -470,6 +470,22 @@ async fn an_upload_nothing_uses_goes_after_a_day() {
 }
 
 #[tokio::test]
+async fn speech_left_behind_goes_after_a_day_with_every_cleanup_off() {
+    use crate::storage::blob::BlobKey;
+    let (deps, _dir) = setup().await;
+    let speech = BlobKey::new("speech/left").unwrap();
+    deps.blobs.put(&speech, vec![0; 4].into()).await.unwrap();
+    let upload = deps.file_manager.upload("voice.wav", b"x".to_vec()).await.unwrap().id;
+
+    super::purge_speech(&deps, crate::time::now()).await;
+    assert!(deps.blobs.get(&speech).await.unwrap().is_some(), "a call may still be reading it");
+
+    super::purge_speech(&deps, crate::time::now() + Duration::hours(25)).await;
+    assert!(deps.blobs.get(&speech).await.unwrap().is_none());
+    assert!(deps.file_manager.exists(&upload).await);
+}
+
+#[tokio::test]
 async fn an_upload_a_message_points_at_is_kept() {
     let (deps, dir) = setup().await;
     let upload = deps.file_manager.upload("voice.wav", b"x".to_vec()).await.unwrap();

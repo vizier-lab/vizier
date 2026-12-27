@@ -32,6 +32,8 @@ pub struct Capabilities {
     pub flavour: vizier_core::build::Flavour,
     /// The largest file `POST /files/upload` accepts, in bytes; null for no limit.
     pub max_upload_bytes: Option<u64>,
+    /// Where Vizier's own speech models run: on the server, or in each person's desktop app.
+    pub local_speech: vizier_core::config::LocalSpeech,
 }
 
 #[utoipa::path(
@@ -53,6 +55,7 @@ pub async fn capabilities(State(state): State<HTTPState>) -> (StatusCode, axum::
             version: build.version,
             flavour: build.flavour,
             max_upload_bytes: vizier_core::service::files::max_bytes(&super::auth::services(&state)),
+            local_speech: state.config.local_speech,
         },
     )
 }

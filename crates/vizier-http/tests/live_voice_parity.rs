@@ -1,8 +1,8 @@
 //! A sentence said in a call reaches the agent as the same message typed would, and is refused for
 //! the same reasons.
 //!
-//! The test is the agent: it reads what arrives in the agent's inbox. The recogniser is
-//! dummyplug's, which hears the same words whatever is said.
+//! The test is the agent: it reads what arrives in the agent's inbox, and hears the same words
+//! whatever is said.
 
 use std::time::Duration;
 
@@ -42,6 +42,11 @@ enum Caller {
 }
 
 async fn call(caller: Caller) -> Call {
+    call_on(caller, true).await
+}
+
+/// A call whose agent's worker recognises what is said, or never answers.
+async fn call_on(caller: Caller, answers: bool) -> Call {
     let dir = tempfile::tempdir().unwrap();
     let mut config = VizierConfig::with_workspace(dir.path().to_path_buf());
     config.catalogue.refresh = false;
@@ -63,6 +68,23 @@ async fn call(caller: Caller) -> Call {
     .unwrap();
     deps.storage.create_agent("listener", &agent).await.unwrap();
     let inbox = deps.transport.register_agent("listener".into()).await;
+    // The agent's worker, which hears the same words in every recording.
+    let mut worker = deps.transport.serve_agent_commands_for("listener").await.unwrap();
+    tokio::spawn(async move {
+        while let Some(command) = worker.recv().await {
+            match command {
+                vizier_core::schema::AgentCommand::Transcribe { resp, .. } if answers => {
+                    let _ = resp.send(Ok(HEARD.into()));
+                }
+                unanswered => {
+                    tokio::spawn(async move {
+                        std::future::pending::<()>().await;
+                        drop(unanswered);
+                    });
+                }
+            }
+        }
+    });
 
     let role = match caller {
         Caller::Admin => deps.storage.create_role("system", vec![], true).await,
@@ -112,6 +134,11 @@ impl Call {
 
     /// Say one sentence, long enough to be one, whose end frame carries `extras`.
     async fn say(&mut self, extras: Value) -> Value {
+        self.finish_a_sentence(extras).await;
+        self.frame("transcript").await
+    }
+
+    async fn finish_a_sentence(&mut self, extras: Value) {
         use base64::Engine as _;
         self.said += 1;
         let id = format!("u-{}", self.said);
@@ -124,7 +151,6 @@ impl Call {
         let mut end = extras;
         end["utterance_id"] = id.into();
         self.topic.handle_inbound(json!({ "live_voice_utterance_end": end })).await;
-        self.frame("transcript").await
     }
 
     async fn type_out(&self, extras: &Value) {
@@ -334,4 +360,37 @@ async fn a_limited_key_gains_nothing() {
     assert_eq!(request.client_context, ["a phone"]);
     assert!(request.client.is_none() && request.borrower.is_none());
     assert!(request.effort_override.is_none() && request.attachments.is_empty() && request.metadata.is_null());
+}
+
+/// Recognition may take a minute. The socket goes on reading meanwhile.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sentence_being_recognised_holds_up_nothing() {
+    let mut call = call_on(Caller::Admin, false).await;
+    call.start(json!({})).await;
+    let quick = tokio::time::timeout(Duration::from_secs(5), async {
+        call.finish_a_sentence(json!({})).await;
+        assert_eq!(call.frame("heard").await["utterance_id"], "u-1");
+        call.type_out(&json!({})).await;
+        assert!(matches!(call.received().await.content, VizierRequestContent::Chat(text) if text == HEARD));
+        call.topic.handle_inbound(json!({ "live_voice_interrupt": { "reason": "typed" } })).await;
+        assert_eq!(call.frame("transcript").await["submitted"], false, "the interruption drops the sentence");
+        call.topic.handle_inbound(json!({ "live_voice_stop": {} })).await;
+        while call.frame("state").await["state"] != "ended" {}
+    });
+    quick.await.expect("nothing waits for the recogniser");
+}
+
+/// The worker reads the stored recording, so without one there is nothing to recognise.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_recording_that_cannot_be_stored_is_told() {
+    let mut call = call(Caller::Admin).await;
+    call.start(json!({})).await;
+    // A file where the folder of uploads would be made.
+    let folder = call._dir.path().join("uploads");
+    assert!(!folder.exists());
+    std::fs::write(&folder, b"in the way").unwrap();
+
+    assert_eq!(call.say(json!({})).await["submitted"], false);
+    assert_eq!(call.frame("error").await["kind"], "provider_failed");
+    call.nothing_received().await;
 }

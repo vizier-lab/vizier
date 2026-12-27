@@ -80,3 +80,70 @@ async fn a_node_with_the_wrong_secret_is_refused() {
     assert!(matches!(refused, Err(client::ConnectError::Refused(_))), "{:?}", refused.err());
     listening.stop();
 }
+
+/// Speech for a call crosses the network: asked on the gateway, made on the worker.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_gateway_gets_speech_from_a_worker_over_the_network() {
+    let speech = Speech::start().await;
+    let pcm = eventually("the worker to speak", || speech.speak()).await;
+    assert_eq!(pcm.len(), 3200, "raw PCM, as the worker made it");
+    speech.stop().await;
+}
+
+/// What the trip to the worker costs one sentence. The dummy voice takes no time of its own, so
+/// this is the trip and the worker's bookkeeping. On an otherwise idle computer:
+/// `cargo test --release -p vizier-fleet --test vizier_bus -- --ignored --nocapture measure_the_trip`
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "a measurement, not a check"]
+async fn measure_the_trip_to_the_worker() {
+    let speech = Speech::start().await;
+    eventually("the worker to speak", || speech.speak()).await;
+    let mut took = Vec::new();
+    for _ in 0..500 {
+        let asked = std::time::Instant::now();
+        speech.speak().await.expect("speech");
+        took.push(asked.elapsed());
+    }
+    took.sort();
+    let at = |percent: usize| took[took.len() * percent / 100 - 1];
+    eprintln!("{} sentences: median {:?}, 95% within {:?}, worst {:?}", took.len(), at(50), at(95), at(100));
+    speech.stop().await;
+}
+
+/// A gateway beside the bus, and a worker that joined it over TCP and runs `alpha`.
+struct Speech {
+    gateway: vizier_fleet::GatewayNode,
+    worker: Worker,
+    listening: Listening,
+    _server: BusServer,
+    _harness: Harness,
+}
+
+impl Speech {
+    async fn start() -> Self {
+        use vizier_core::storage::agent::AgentStorage;
+
+        let (server, listening) = serve().await;
+        let harness = Harness::with_bus(server.bus()).await.expect("harness");
+        let mut config = serde_json::to_value(cluster::agent_config("alpha")).expect("a config");
+        config["tools"]["tts"] = serde_json::json!({ "enabled": true, "settings": { "provider": "dummyplug" } });
+        let config = serde_json::from_value(config).expect("a config");
+        harness.storage.create_agent("alpha", &config).await.expect("stored");
+        place(&harness, "alpha", "w1", 1).await;
+        let gateway = harness.start_gateway_http("g1").await.expect("gateway");
+        let worker = worker(&harness, join(&listening, "w1").await, "w1").await;
+        Self { gateway, worker, listening, _server: server, _harness: harness }
+    }
+
+    async fn speak(&self) -> Option<Vec<u8>> {
+        use vizier_core::schema::{VizierChannelId, VizierSession};
+
+        let call = VizierSession("alpha".into(), VizierChannelId::from_web("olive", "web"), Some("t".into()));
+        self.gateway.runtime().deps().agents.speak("alpha", &call, "hello").await.ok()
+    }
+
+    async fn stop(self) {
+        self.worker.shutdown().await.expect("shutdown");
+        self.listening.stop();
+    }
+}

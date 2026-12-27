@@ -108,12 +108,12 @@ export const TTS_DEFAULT_VOICES: Record<string, string> = {
 }
 /** GGML Whisper models whisper.cpp publishes, smallest first (sizes approximate). */
 export const WHISPER_MODELS = [
-    { value: 'ggml-tiny', label: 'ggml-tiny · 75 MB' },
-    { value: 'ggml-tiny.en', label: 'ggml-tiny.en · 75 MB, English only' },
-    { value: 'ggml-base', label: 'ggml-base · 142 MB' },
-    { value: 'ggml-base.en', label: 'ggml-base.en · 142 MB, English only' },
-    { value: 'ggml-small', label: 'ggml-small · 466 MB' },
-    { value: 'ggml-small.en', label: 'ggml-small.en · 466 MB, English only' },
+    { value: 'ggml-tiny', label: 'ggml-tiny · 78 MB' },
+    { value: 'ggml-tiny.en', label: 'ggml-tiny.en · 78 MB, English only' },
+    { value: 'ggml-base', label: 'ggml-base · 148 MB' },
+    { value: 'ggml-base.en', label: 'ggml-base.en · 148 MB, English only' },
+    { value: 'ggml-small', label: 'ggml-small · 488 MB' },
+    { value: 'ggml-small.en', label: 'ggml-small.en · 488 MB, English only' },
     { value: 'ggml-medium', label: 'ggml-medium · 1.5 GB' },
     { value: 'ggml-medium.en', label: 'ggml-medium.en · 1.5 GB, English only' },
     { value: 'ggml-large-v3-turbo', label: 'ggml-large-v3-turbo · 1.6 GB' },

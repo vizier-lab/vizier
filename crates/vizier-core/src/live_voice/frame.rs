@@ -104,6 +104,8 @@ pub enum EndReason {
     Moved,
     /// One sentence was refused, as the same message typed would be. The call goes on.
     Refused,
+    /// The agent listens on the person's own computer, and this client can't do that.
+    OnDeviceOnly,
 }
 
 impl EndReason {
@@ -128,6 +130,7 @@ impl EndReason {
             Self::KeyExpired => "key_expired",
             Self::Moved => "moved",
             Self::Refused => "refused",
+            Self::OnDeviceOnly => "on_device_only",
         }
     }
 }
@@ -202,6 +205,23 @@ pub struct LiveVoiceSpeech {
     pub last: bool,
 }
 
+/// One segment of a reply for the client to speak itself, written to the call's own socket only.
+/// Unlike audio it is never dropped: it is a sentence, and losing one changes what was said.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct LiveVoiceSay {
+    /// Of the reply. One older than the call's own is stale, and is not spoken.
+    pub generation: u64,
+    pub seq: u32,
+    pub text: String,
+    /// The reply ends with this one.
+    #[serde(rename = "final")]
+    pub last: bool,
+    /// The message being read aloud, which `reply_audio` names afterwards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history_uid: Option<String>,
+}
+
 /// The one value `LiveVoiceSpeech::kind` may take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -238,10 +258,11 @@ pub fn is_speech_frame(frame: &serde_json::Value) -> bool {
 
 /// The action keys a client may send. Used as a cheap discriminator before the frame is
 /// copied or parsed.
-pub const CLIENT_KEYS: [&str; 7] = [
+pub const CLIENT_KEYS: [&str; 8] = [
     "live_voice_start",
     "live_voice_audio",
     "live_voice_utterance_end",
+    "live_voice_utterance_text",
     "live_voice_speech_start",
     "live_voice_interrupt",
     "live_voice_stop",
@@ -377,8 +398,19 @@ pub struct StartFrame {
     /// Whether replies are read aloud; a client that does not say hears them.
     #[serde(default = "default_true")]
     pub spoken_replies: bool,
+    /// What this client can do itself for an agent whose speech runs on the person's computer.
+    #[serde(default)]
+    pub device: DeviceSpeech,
     #[serde(flatten)]
     pub client: CallClient,
+}
+
+/// Which halves of speech a client does itself. One that doesn't say does neither.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct DeviceSpeech {
+    pub hears: bool,
+    pub speaks: bool,
 }
 
 impl StartFrame {
@@ -409,6 +441,16 @@ pub struct UtteranceEndFrame {
     pub utterance_id: String,
     #[serde(flatten)]
     pub extras: SentenceExtras,
+}
+
+/// What the device recognised in a sentence, or why it could not.
+#[derive(Debug, Clone, Deserialize)]
+pub struct UtteranceTextFrame {
+    pub utterance_id: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -459,6 +501,7 @@ pub enum ClientAction {
     Start(StartFrame),
     Audio(AudioFrame),
     UtteranceEnd(UtteranceEndFrame),
+    UtteranceText(UtteranceTextFrame),
     SpeechStart(UtteranceIdFrame),
     Interrupt(InterruptFrame),
     Replies(RepliesFrame),
@@ -476,6 +519,9 @@ impl ClientAction {
             "live_voice_audio" => Self::Audio(serde_json::from_value(value.clone()).ok()?),
             "live_voice_utterance_end" => {
                 Self::UtteranceEnd(serde_json::from_value(value.clone()).ok()?)
+            }
+            "live_voice_utterance_text" => {
+                Self::UtteranceText(serde_json::from_value(value.clone()).ok()?)
             }
             "live_voice_speech_start" => {
                 Self::SpeechStart(serde_json::from_value(value.clone()).ok()?)

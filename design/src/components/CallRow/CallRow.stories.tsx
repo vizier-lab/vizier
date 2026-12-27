@@ -98,3 +98,19 @@ export const Narrow: Story = {
     </div>
   ),
 };
+
+/** The voice isn't on this computer: the call goes on, and the note says how to hear it. */
+export const Note: Story = {
+  args: {
+    onMutedChange: () => {},
+    note: (
+      <>
+        Replies come as text.{" "}
+        <button type="button" className="text-fg underline underline-offset-2">
+          Download Ada’s voice
+        </button>{" "}
+        to hear them.
+      </>
+    ),
+  },
+};

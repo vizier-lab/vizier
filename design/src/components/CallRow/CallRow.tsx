@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import type { IconName } from "../../icons/map";
 import { DotLoader } from "../DotLoader/DotLoader";
@@ -40,6 +40,8 @@ export type CallRowProps = {
   onRestart?: () => void;
   /** Puts the ended row away. */
   onDismiss?: () => void;
+  /** Under the row while the call runs: what is different about it, such as replies that come as text. */
+  note?: ReactNode;
 } & Omit<HTMLAttributes<HTMLDivElement>, "children">;
 
 const WORD: Record<CallState, string> = {
@@ -108,6 +110,7 @@ export function CallRow({
   onEnd,
   onRestart,
   onDismiss,
+  note,
   className,
   ...rest
 }: CallRowProps) {
@@ -148,8 +151,8 @@ export function CallRow({
   const word = callWord(state, muted);
   // While sound can move, the waveform says it; a word is left for what the waveform can't show.
   const said = state === "connecting" || state === "reconnecting" || word === "Muted";
-  return (
-    <div className={cx("flex min-h-24 items-center gap-10", className)} {...rest}>
+  const row = (
+    <div className={cx("flex min-h-24 items-center gap-10", !note && className)} {...(note ? {} : rest)}>
       <span
         role="status"
         data-state={state}
@@ -192,6 +195,13 @@ export function CallRow({
           End
         </button>
       )}
+    </div>
+  );
+  if (!note) return row;
+  return (
+    <div className={cx("flex flex-col gap-2", className)} {...rest}>
+      {row}
+      <p className="type-small text-muted">{note}</p>
     </div>
   );
 }

@@ -110,7 +110,10 @@ pub mod integrations;
 pub mod learning;
 #[doc(hidden)]
 pub mod llm;
+pub(crate) mod download;
 pub(crate) mod local_models;
+#[cfg(feature = "provider-media")]
+pub mod local_speech;
 /// Live voice: a spoken conversation with an agent. Always compiled; the
 /// switch is the per-agent `live_voice.enabled` setting, off by default.
 pub mod live_voice;
@@ -137,6 +140,7 @@ pub mod triggers;
 pub mod session_files;
 #[doc(hidden)]
 pub mod setup;
+pub mod speech;
 #[doc(hidden)]
 pub mod skill;
 #[doc(hidden)]

@@ -2646,8 +2646,9 @@ export interface components {
                 image_gen_settings?: components["schemas"]["ImageGenToolSettings"] | null;
                 indexer?: components["schemas"]["IndexerConfig"] | null;
                 /**
-                 * @description Whether this agent can hold a live voice conversation: it has speech recognition. With no
-                 *     voice (`tts`) it answers in text.
+                 * @description Whether this agent can hold a live voice conversation from any client: it has speech
+                 *     recognition on the server. With no voice (`tts`) it answers in text. `false` when `speech`
+                 *     says it listens on the device; the desktop app can hold a call with it all the same.
                  */
                 live_voice: boolean;
                 /**
@@ -2673,6 +2674,11 @@ export interface components {
                 shell?: components["schemas"]["ShellConfig"] | null;
                 /** Format: float */
                 silent_read_initiative_chance: number;
+                /**
+                 * @description Where the agent's listening and speaking run. `device`: in the desktop app of the person
+                 *     talking, so nothing else can hear or speak for it.
+                 */
+                speech: components["schemas"]["AgentSpeechPlaces"];
                 stt: boolean;
                 stt_settings?: components["schemas"]["SttToolSettings"] | null;
                 system_prompt?: string | null;
@@ -2880,6 +2886,8 @@ export interface components {
                 features: string[];
                 /** @description `full` (every optional flag), `default` (the shipped default build) or `custom`. */
                 flavour: components["schemas"]["Flavour"];
+                /** @description Where Vizier's own speech models run: on the server, or in each person's desktop app. */
+                local_speech: components["schemas"]["LocalSpeech"];
                 /**
                  * Format: int64
                  * @description The largest file `POST /files/upload` accepts, in bytes; null for no limit.
@@ -5034,8 +5042,9 @@ export interface components {
             image_gen_settings?: components["schemas"]["ImageGenToolSettings"] | null;
             indexer?: components["schemas"]["IndexerConfig"] | null;
             /**
-             * @description Whether this agent can hold a live voice conversation: it has speech recognition. With no
-             *     voice (`tts`) it answers in text.
+             * @description Whether this agent can hold a live voice conversation from any client: it has speech
+             *     recognition on the server. With no voice (`tts`) it answers in text. `false` when `speech`
+             *     says it listens on the device; the desktop app can hold a call with it all the same.
              */
             live_voice: boolean;
             /**
@@ -5061,6 +5070,11 @@ export interface components {
             shell?: components["schemas"]["ShellConfig"] | null;
             /** Format: float */
             silent_read_initiative_chance: number;
+            /**
+             * @description Where the agent's listening and speaking run. `device`: in the desktop app of the person
+             *     talking, so nothing else can hear or speak for it.
+             */
+            speech: components["schemas"]["AgentSpeechPlaces"];
             stt: boolean;
             stt_settings?: components["schemas"]["SttToolSettings"] | null;
             system_prompt?: string | null;
@@ -5172,6 +5186,11 @@ export interface components {
             user_id: string;
             /** @description `None` when the account no longer exists. */
             username?: string | null;
+        };
+        /** @description What a client needs to know to talk to an agent. */
+        AgentSpeechPlaces: {
+            hears: components["schemas"]["Hears"];
+            speaks: components["schemas"]["Speaks"];
         };
         AgentSummary: {
             agent_id: string;
@@ -5468,6 +5487,8 @@ export interface components {
             features: string[];
             /** @description `full` (every optional flag), `default` (the shipped default build) or `custom`. */
             flavour: components["schemas"]["Flavour"];
+            /** @description Where Vizier's own speech models run: on the server, or in each person's desktop app. */
+            local_speech: components["schemas"]["LocalSpeech"];
             /**
              * Format: int64
              * @description The largest file `POST /files/upload` accepts, in bytes; null for no limit.
@@ -6436,7 +6457,7 @@ export interface components {
          *     for `error.kind`, so the client has one vocabulary.
          * @enum {string}
          */
-        EndReason: "pressed_again" | "left_conversation" | "page_closed" | "permission_withdrawn" | "conversation_deleted" | "agent_changed" | "idle" | "connection_lost" | "server_restart" | "no_device" | "no_recognizer" | "no_voice" | "provider_failed" | "unintelligible" | "unsupported_audio" | "key_revoked" | "key_expired" | "moved" | "refused";
+        EndReason: "pressed_again" | "left_conversation" | "page_closed" | "permission_withdrawn" | "conversation_deleted" | "agent_changed" | "idle" | "connection_lost" | "server_restart" | "no_device" | "no_recognizer" | "no_voice" | "provider_failed" | "unintelligible" | "unsupported_audio" | "key_revoked" | "key_expired" | "moved" | "refused" | "on_device_only";
         /**
          * @description One entry's `pricing` as the API reports it (contracts §4a): the state, the figure when there
          *     is one, and — for every absence — the label plus a cause-specific reason that carries the way
@@ -6632,6 +6653,14 @@ export interface components {
         GuideStep: {
             body: string;
             title: string;
+        };
+        /** @description Where the agent's speech is recognised. The rest is present only for `device`. */
+        Hears: {
+            /** @description The language spoken; absent, the model works it out. */
+            language?: string | null;
+            /** @description The model the device recognises with. */
+            model?: string | null;
+            runs: components["schemas"]["SpeechPlace"];
         };
         HistoryQuery: {
             /** Format: date-time */
@@ -7137,6 +7166,24 @@ export interface components {
             enabled: boolean;
             settings?: Record<string, never>;
         };
+        /**
+         * @description One segment of a reply for the client to speak itself, written to the call's own socket only.
+         *     Unlike audio it is never dropped: it is a sentence, and losing one changes what was said.
+         */
+        LiveVoiceSay: {
+            /** @description The reply ends with this one. */
+            final: boolean;
+            /**
+             * Format: int64
+             * @description Of the reply. One older than the call's own is stale, and is not spoken.
+             */
+            generation: number;
+            /** @description The message being read aloud, which `reply_audio` names afterwards. */
+            history_uid?: string | null;
+            /** Format: int32 */
+            seq: number;
+            text: string;
+        };
         /** @description A `live_voice_speech` frame: one segment of the reply, written to the owning socket only. */
         LiveVoiceSpeech: {
             base64: string;
@@ -7166,6 +7213,12 @@ export interface components {
             } | null;
             path: string;
         };
+        /**
+         * @description Where Vizier's own speech models (Whisper, Kokoro) run. Hosted speech providers don't depend
+         *     on it.
+         * @enum {string}
+         */
+        LocalSpeech: "server" | "device";
         LoginRequest: {
             password: string;
             username: string;
@@ -8331,6 +8384,12 @@ export interface components {
             /** @description Live voice: a control frame for every tab, or reply audio for the owning socket. */
             live_voice: components["schemas"]["LiveVoiceFrame"];
         } | {
+            /**
+             * @description A segment of a reply for this socket to speak itself, on a call whose voice runs on the
+             *     person's computer.
+             */
+            live_voice_say: components["schemas"]["LiveVoiceSay"];
+        } | {
             /** @description A page version's check finished. */
             ui_page_verified: {
                 page_id: string;
@@ -8696,11 +8755,22 @@ export interface components {
             id: string;
             name: string;
         };
+        /** @description Where the agent's voice is made. The rest is present only for `device`. */
+        Speaks: {
+            /** @description The model the device speaks with. */
+            model?: string | null;
+            runs: components["schemas"]["SpeechPlace"];
+            /** Format: float */
+            speed?: number | null;
+            voice?: string | null;
+        };
         /**
          * @description The one value `LiveVoiceSpeech::kind` may take.
          * @enum {string}
          */
         SpeechKind: "speech";
+        /** @enum {string} */
+        SpeechPlace: "off" | "server" | "device";
         /**
          * @description Where the connection stands, as the settings row renders it (data-model "the connection
          *     state machine"). Derived from the stored rows on every read, never stored itself.

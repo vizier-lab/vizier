@@ -88,7 +88,7 @@ use tokio::sync::oneshot;
 
 use crate::schema::{
     AgentCommand, AgentCommandResult, AgentHealthStatus, 
-    IntegrationStatus, agent::AgentConfig,
+    IntegrationStatus, SpeechFailure, SpokenAudio, VizierAttachment, agent::AgentConfig,
 };
 
 /// `Envelope.kind` of an agent command request.
@@ -100,6 +100,8 @@ pub const KIND_AGENT_REPLY: &str = "agent_reply";
 pub const KIND_AGENT_SCOPED_COMMAND: &str = "agent_scoped_command";
 /// `Envelope.kind` of its reply.
 pub const KIND_AGENT_SCOPED_REPLY: &str = "agent_scoped_reply";
+/// `Envelope.kind` of a reply whose payload is PCM and not JSON, which would inflate it.
+pub const KIND_AGENT_AUDIO_REPLY: &str = "agent_audio_reply";
 
 /// An [`AgentCommand`] without the in-process slot its answer is read from: what travels on
 /// `agents.cmd`. The answer comes back as the bus reply.
@@ -116,6 +118,8 @@ pub enum AgentCommandRequest {
     IntegrationStatus { agent_id: String },
     Restart { agent_id: String },
     RunCheck { agent_id: String, check: crate::schema::trigger::MonitorCheck },
+    Transcribe { agent_id: String, session: VizierSession, recording: VizierAttachment },
+    Speak { agent_id: String, session: VizierSession, text: String },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -126,9 +130,33 @@ pub enum AgentCommandReply {
     AgentHealth(AgentHealthStatus),
     Status(HashMap<String, IntegrationStatus>),
     Check(crate::schema::trigger::CheckOutcome),
+    Transcript(Result<String, SpeechFailure>),
+    /// Travels as the raw payload of a [`KIND_AGENT_AUDIO_REPLY`], never as JSON.
+    #[serde(skip)]
+    Audio(Vec<u8>),
+    /// The audio was too long for one message and is in the blob store.
+    AudioStored { key: String },
+    NoAudio(SpeechFailure),
     Done,
     /// The manager took the command and dropped its slot without answering.
     Dropped,
+}
+
+impl AgentCommandReply {
+    /// The reply's envelope, of `kind` unless it is audio.
+    pub fn encode(self, kind: &str) -> Result<Envelope, BusError> {
+        match self {
+            Self::Audio(pcm) => Envelope::new(KIND_AGENT_AUDIO_REPLY, pcm),
+            reply => Envelope::json(kind, &reply),
+        }
+    }
+
+    pub fn decode(envelope: Envelope) -> Result<Self, BusError> {
+        match envelope.kind.as_str() {
+            KIND_AGENT_AUDIO_REPLY => Ok(Self::Audio(envelope.payload)),
+            _ => envelope.decode(),
+        }
+    }
 }
 
 /// Where the answer to a command goes on the side that sent it.
@@ -138,6 +166,8 @@ pub enum Awaiting {
     AgentHealth(oneshot::Sender<AgentHealthStatus>),
     Status(oneshot::Sender<HashMap<String, IntegrationStatus>>),
     Check(oneshot::Sender<crate::schema::trigger::CheckOutcome>),
+    Transcript(oneshot::Sender<Result<String, SpeechFailure>>),
+    Audio(oneshot::Sender<Result<SpokenAudio, SpeechFailure>>),
     Nothing,
 }
 
@@ -159,6 +189,18 @@ impl Awaiting {
             }
             (Self::Check(tx), AgentCommandReply::Check(c)) => {
                 let _ = tx.send(c);
+            }
+            (Self::Transcript(tx), AgentCommandReply::Transcript(t)) => {
+                let _ = tx.send(t);
+            }
+            (Self::Audio(tx), AgentCommandReply::Audio(pcm)) => {
+                let _ = tx.send(Ok(SpokenAudio::Pcm(pcm)));
+            }
+            (Self::Audio(tx), AgentCommandReply::AudioStored { key }) => {
+                let _ = tx.send(Ok(SpokenAudio::Stored { key }));
+            }
+            (Self::Audio(tx), AgentCommandReply::NoAudio(why)) => {
+                let _ = tx.send(Err(why));
             }
             _ => {}
         }
@@ -199,6 +241,12 @@ pub fn split_agent_command(cmd: AgentCommand) -> (AgentCommandRequest, Awaiting)
         AgentCommand::RunCheck { agent_id, check, resp } => {
             (AgentCommandRequest::RunCheck { agent_id, check }, Awaiting::Check(resp))
         }
+        AgentCommand::Transcribe { agent_id, session, recording, resp } => {
+            (AgentCommandRequest::Transcribe { agent_id, session, recording }, Awaiting::Transcript(resp))
+        }
+        AgentCommand::Speak { agent_id, session, text, resp } => {
+            (AgentCommandRequest::Speak { agent_id, session, text }, Awaiting::Audio(resp))
+        }
     }
 }
 
@@ -209,6 +257,8 @@ pub enum Answer {
     AgentHealth(oneshot::Receiver<AgentHealthStatus>),
     Status(oneshot::Receiver<HashMap<String, IntegrationStatus>>),
     Check(oneshot::Receiver<crate::schema::trigger::CheckOutcome>),
+    Transcript(oneshot::Receiver<Result<String, SpeechFailure>>),
+    Audio(oneshot::Receiver<Result<SpokenAudio, SpeechFailure>>),
     Nothing,
 }
 
@@ -222,6 +272,12 @@ impl Answer {
             Self::AgentHealth(rx) => rx.await.ok().map(AgentCommandReply::AgentHealth),
             Self::Status(rx) => rx.await.ok().map(AgentCommandReply::Status),
             Self::Check(rx) => rx.await.ok().map(AgentCommandReply::Check),
+            Self::Transcript(rx) => rx.await.ok().map(AgentCommandReply::Transcript),
+            Self::Audio(rx) => rx.await.ok().map(|said| match said {
+                Ok(SpokenAudio::Pcm(pcm)) => AgentCommandReply::Audio(pcm),
+                Ok(SpokenAudio::Stored { key }) => AgentCommandReply::AudioStored { key },
+                Err(why) => AgentCommandReply::NoAudio(why),
+            }),
             Self::Nothing => Some(AgentCommandReply::Done),
         }
     }
@@ -265,6 +321,14 @@ pub fn open_agent_command(request: AgentCommandRequest) -> (AgentCommand, Answer
             let (resp, rx) = oneshot::channel();
             (AgentCommand::RunCheck { agent_id, check, resp }, Answer::Check(rx))
         }
+        AgentCommandRequest::Transcribe { agent_id, session, recording } => {
+            let (resp, rx) = oneshot::channel();
+            (AgentCommand::Transcribe { agent_id, session, recording, resp }, Answer::Transcript(rx))
+        }
+        AgentCommandRequest::Speak { agent_id, session, text } => {
+            let (resp, rx) = oneshot::channel();
+            (AgentCommand::Speak { agent_id, session, text, resp }, Answer::Audio(rx))
+        }
     }
 }
 
@@ -295,7 +359,74 @@ pub const KIND_COMMAND_RESPONSE: &str = "command_response";
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::schema::VizierChannelId;
+    use crate::schema::{VizierAttachmentContent, VizierChannelId};
+
+    fn call() -> VizierSession {
+        VizierSession("a".into(), VizierChannelId::System, Some("t".into()))
+    }
+
+    /// Send `cmd` through its wire form, answer it with `answer`, and hand the reply back.
+    async fn round_trip(cmd: AgentCommand, answer: impl FnOnce(AgentCommand)) -> Envelope {
+        let (request, awaiting) = split_agent_command(cmd);
+        let sent = Envelope::json(KIND_AGENT_SCOPED_COMMAND, &request).unwrap();
+        let (command, slot) = open_agent_command(sent.decode().unwrap());
+        answer(command);
+        let reply = slot.into_reply().await.unwrap().encode(KIND_AGENT_SCOPED_REPLY).unwrap();
+        awaiting.fulfil(AgentCommandReply::decode(reply.clone()).unwrap());
+        reply
+    }
+
+    #[tokio::test]
+    async fn a_recording_goes_by_reference_and_its_words_come_back() {
+        let recording = VizierAttachment {
+            filename: "u-1.wav".into(),
+            content: VizierAttachmentContent::Local("/files/u-1".into()),
+        };
+        let (resp, words) = oneshot::channel();
+        let cmd = AgentCommand::Transcribe { agent_id: "a".into(), session: call(), recording, resp };
+        round_trip(cmd, |got| match got {
+            AgentCommand::Transcribe { agent_id, session, recording, resp } => {
+                assert_eq!((agent_id.as_str(), session), ("a", call()));
+                assert_eq!(recording.filename, "u-1.wav");
+                resp.send(Ok("hello".into())).unwrap();
+            }
+            _ => panic!("another command arrived"),
+        })
+        .await;
+        assert_eq!(words.await.unwrap(), Ok("hello".into()));
+    }
+
+    #[tokio::test]
+    async fn speech_comes_back_as_raw_bytes() {
+        for said in [
+            Ok(SpokenAudio::Pcm(vec![0, 255, 7, 1])),
+            Ok(SpokenAudio::Stored { key: "speech/x".into() }),
+            Err(SpeechFailure::NoVoice),
+        ] {
+            let (resp, heard) = oneshot::channel();
+            let cmd = AgentCommand::Speak { agent_id: "a".into(), session: call(), text: "hi".into(), resp };
+            let expected = said.clone();
+            let reply = round_trip(cmd, |got| match got {
+                AgentCommand::Speak { text, resp, .. } => {
+                    assert_eq!(text, "hi");
+                    resp.send(said).unwrap();
+                }
+                _ => panic!("another command arrived"),
+            })
+            .await;
+            if let Ok(SpokenAudio::Pcm(pcm)) = &expected {
+                assert_eq!(reply.kind, KIND_AGENT_AUDIO_REPLY);
+                assert_eq!(&reply.payload[..], &pcm[..]);
+            }
+            assert_eq!(heard.await.unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn a_command_this_build_does_not_know_is_not_decoded() {
+        let sent = Envelope::json(KIND_AGENT_SCOPED_COMMAND, &serde_json::json!({ "Sing": { "agent_id": "a" } })).unwrap();
+        assert!(sent.decode::<AgentCommandRequest>().is_err());
+    }
 
     #[test]
     fn a_borrower_crosses_the_bus_and_is_never_read_from_a_client() {

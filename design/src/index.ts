@@ -231,6 +231,7 @@ export * from "./components/Stepper";
 export * from "./components/StoppedNote";
 export * from "./components/Switch";
 export * from "./components/SwitchRow";
+export * from "./components/SpeechDownload";
 export * from "./components/Stack";
 export * from "./components/Tab";
 export * from "./components/Table";

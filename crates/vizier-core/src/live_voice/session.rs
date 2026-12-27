@@ -14,17 +14,21 @@ use tokio::sync::{broadcast, watch};
 
 use crate::Result;
 use crate::agents::client::ClientConnection;
-use crate::live_voice::engines::SharedEngines;
+use crate::agents_client::{NO_RECOGNIZER, NO_VOICE, SPEECH_TIMEOUT, refusal};
+use crate::live_voice::engines::{AgentSpeech, SharedEngines};
 use crate::live_voice::frame::{
-    CallClient, EndReason, InterruptReason, LiveVoiceControl, LiveVoiceSpeech, SAMPLE_RATE, SessionState,
+    CallClient, DeviceSpeech, EndReason, InterruptReason, LiveVoiceControl, LiveVoiceSay, LiveVoiceSpeech,
+    SessionState,
 };
 use crate::live_voice::segmenter;
 use crate::live_voice::utterance::Utterance;
+use crate::live_voice::waiting::{Sentence, Waiting, Words};
 use crate::schema::agent::LiveVoiceSettings;
 use crate::schema::{
     VizierAttachment, VizierAttachmentContent, VizierRequest, VizierRequestContent,
     VizierResponse, VizierResponseContent, VizierSession,
 };
+use crate::speech::{self, SpeechPlace};
 use crate::transport::{ResponseStream, SessionEvent, SessionFrame, VizierTransport};
 
 /// The API key a session was opened with.
@@ -82,9 +86,6 @@ pub struct LiveVoiceSession {
     /// The newest tools and notes the client declared, for a sentence that brings none: one the
     /// length limit closed, or an older client's.
     client: Mutex<CallClient>,
-    /// The agent's own language, so recognition is asked in the language it is configured for.
-    /// Replaced with the engines when the agent's speech settings change.
-    language: Mutex<Option<String>>,
     pub settings: LiveVoiceSettings,
     state: Mutex<SessionState>,
     /// Bumped by every silenced reply, whether or not the work was cancelled; every audio frame carries it and both sides drop anything
@@ -95,6 +96,10 @@ pub struct LiveVoiceSession {
     /// reconnecting socket is a new `ClientConnection` and the old one is closed.
     lane: Mutex<Arc<ClientConnection>>,
     following: watch::Sender<Following>,
+    /// Sentences said and not yet sent.
+    waiting: Mutex<Waiting>,
+    /// Held while sentences leave `waiting`, so two of them never overtake each other.
+    sending: tokio::sync::Mutex<()>,
     /// Held while a reply is spoken, so two of them never interleave their segments.
     voice: tokio::sync::Mutex<()>,
     /// The replies already taken to be spoken: several sentences can steer one task, and each of
@@ -107,6 +112,10 @@ pub struct LiveVoiceSession {
     lane_lost_at: Mutex<Option<tokio::time::Instant>>,
     /// The recogniser and voice this session speaks through; set once at start.
     engines: Mutex<Option<SharedEngines>>,
+    /// What the client can do itself, as it said at start.
+    client_can: Mutex<DeviceSpeech>,
+    /// Which halves of this call the client does, for an agent whose speech runs there.
+    on_device: Mutex<DeviceSpeech>,
     /// The audio this conversation carries, as the client declared it at start. Every
     /// incoming chunk is checked against it rather than assumed to match.
     description: Mutex<crate::live_voice::frame::AudioDescription>,
@@ -128,7 +137,6 @@ impl LiveVoiceSession {
     pub fn new(
         session: VizierSession,
         owner: String,
-        language: Option<String>,
         settings: LiveVoiceSettings,
         lane: Arc<ClientConnection>,
         transport: VizierTransport,
@@ -138,19 +146,22 @@ impl LiveVoiceSession {
             session,
             owner,
             client: Mutex::default(),
-            language: Mutex::new(language),
             settings,
             state: Mutex::new(SessionState::Connecting),
             generation,
             utterance: Mutex::new(None),
             lane: Mutex::new(lane),
             following: watch::channel(Following::default()).0,
+            waiting: Mutex::default(),
+            sending: tokio::sync::Mutex::new(()),
             voice: tokio::sync::Mutex::new(()),
             delivered: Mutex::new(HashSet::new()),
             stopped: AtomicBool::new(false),
             spoken_replies: AtomicBool::new(true),
             lane_lost_at: Mutex::new(None),
             engines: Mutex::new(None),
+            client_can: Mutex::default(),
+            on_device: Mutex::default(),
             description: Mutex::new(crate::live_voice::frame::AudioDescription::default()),
             key: Mutex::new(None),
             turn_seq: AtomicU32::new(0),
@@ -175,22 +186,33 @@ impl LiveVoiceSession {
         *self.engines.lock() = Some(engines);
     }
 
-    /// The language recognition is asked in.
-    pub fn language(&self) -> Option<String> {
-        self.language.lock().clone()
-    }
-
     /// Hear and speak through other engines from the next utterance on: the agent's speech
     /// settings changed while the call ran. A reply already being spoken finishes in the old voice.
-    pub fn replace_speech(&self, engines: SharedEngines, language: Option<String>) {
+    pub fn replace_speech(&self, engines: SharedEngines) {
         *self.engines.lock() = Some(engines);
-        *self.language.lock() = language;
         self.publish_replies();
     }
 
-    /// Whether the agent has a voice to answer with.
+    /// Set what the client can do itself, and share the work out for this agent. `false` when the
+    /// agent listens on the person's computer and this client can't: there is no call then.
+    pub fn share_with(&self, can: DeviceSpeech, hears: SpeechPlace, speaks: SpeechPlace) -> bool {
+        *self.client_can.lock() = can;
+        self.reassign(hears, speaks)
+    }
+
+    /// [`Self::share_with`] the same client, after the agent was saved.
+    fn reassign(&self, hears: SpeechPlace, speaks: SpeechPlace) -> bool {
+        let can = *self.client_can.lock();
+        *self.on_device.lock() = DeviceSpeech {
+            hears: hears == SpeechPlace::Device,
+            speaks: speaks == SpeechPlace::Device && can.speaks,
+        };
+        hears == SpeechPlace::Server || (hears == SpeechPlace::Device && can.hears)
+    }
+
+    /// Whether there is a voice to answer with.
     fn can_speak(&self) -> bool {
-        self.engines().is_some_and(|engines| engines.can_speak())
+        self.on_device.lock().speaks || self.engines().is_some_and(|engines| engines.can_speak())
     }
 
     /// Whether a reply given now is read aloud.
@@ -332,6 +354,13 @@ impl LiveVoiceSession {
         });
     }
 
+    /// A control frame for the call's own client only.
+    fn tell(&self, control: LiveVoiceControl) {
+        use crate::transport::frames::{LiveVoiceFrame, ServerFrame};
+        let lane = self.lane.lock().clone();
+        lane.send(ServerFrame::LiveVoice(LiveVoiceFrame::Control(control)).to_value());
+    }
+
     pub fn set_state(&self, state: SessionState) {
         *self.state.lock() = state;
         let reason = match state {
@@ -392,6 +421,9 @@ impl LiveVoiceSession {
 
     /// Stop everything and say why. Idempotent: the first reason wins, and a second call does
     /// nothing, so a closed socket and a pressed button cannot race into two `ended` frames.
+    ///
+    /// A sentence still being recognised is sent all the same: hanging up right after asking for
+    /// something still asks for it. An ending that must stop the work calls `abort_turn` first.
     pub fn end(&self, reason: EndReason) {
         if self.stopped.swap(true, Ordering::SeqCst) {
             return;
@@ -430,6 +462,10 @@ impl LiveVoiceSession {
         // the synthesiser is still producing is stale by the time the abort lands.
         let generation = self.interrupt();
         let was_busy = self.let_go();
+        let unsent = self.waiting.lock().clear();
+        for sentence in unsent {
+            self.tell(not_sent(sentence.id));
+        }
         if was_busy {
             let request = VizierRequest {
                 timestamp: crate::time::now(),
@@ -544,12 +580,144 @@ impl LiveVoiceSession {
     }
 
 
+    /// Recognise a finished sentence and send it once every sentence before it has been.
+    /// Returns at once: whoever reads the socket must not wait for recognition, least of all when
+    /// the words arrive on that same socket ([`Self::device_heard`]).
+    pub fn hear(self: &Arc<Self>, sentence: Sentence) {
+        if self.on_device.lock().hears {
+            let ticket = self.waiting.lock().push(sentence);
+            let session = Arc::downgrade(self);
+            tokio::spawn(async move {
+                tokio::time::sleep(SPEECH_TIMEOUT).await;
+                if let Some(session) = session.upgrade() {
+                    session.heard(ticket, Words::Failed("the computer didn't send the words; say it again".into())).await;
+                }
+            });
+            return;
+        }
+        let Some(engines) = self.engines() else { return };
+        let recording = sentence.recording.clone();
+        let ticket = self.waiting.lock().push(sentence);
+        let session = self.clone();
+        tokio::spawn(async move {
+            let words = match engines.transcribe(&recording).await {
+                Ok(text) if text.trim().is_empty() => Words::Nothing,
+                Ok(text) => Words::Text(text),
+                Err(e) if refusal(&e.0).as_deref() == Some(NO_RECOGNIZER) => {
+                    session.abort_turn(InterruptReason::BargeIn).await;
+                    session.end(EndReason::AgentChanged);
+                    return;
+                }
+                Err(e) => Words::Failed(format!("recognition failed: {e}")),
+            };
+            session.heard(ticket, words).await;
+        });
+    }
+
+    /// The client recognised a sentence itself. `false` when none of that id is waiting here.
+    pub async fn device_heard(self: &Arc<Self>, utterance_id: &str, words: Words) -> bool {
+        if !self.on_device.lock().hears {
+            return false;
+        }
+        let Some((ticket, audio_ms)) = self.waiting.lock().unheard(utterance_id) else {
+            return false;
+        };
+        let storage = self.storage.lock().as_ref().map(|(storage, _)| storage.clone());
+        if matches!(words, Words::Text(_))
+            && let Some(storage) = storage
+        {
+            crate::speech::record_heard(storage, self.session.clone(), audio_ms);
+        }
+        self.heard(ticket, words).await;
+        true
+    }
+
+    /// A sentence's words are known: send it, and every one after it that was only waiting for it.
+    async fn heard(self: &Arc<Self>, ticket: u64, words: Words) {
+        if !self.waiting.lock().settle(ticket, words) {
+            return;
+        }
+        let _sending = self.sending.lock().await;
+        loop {
+            let Some((sentence, words)) = self.waiting.lock().take_ready() else { return };
+            self.send_sentence(sentence, words).await;
+        }
+    }
+
+    async fn send_sentence(self: &Arc<Self>, sentence: Sentence, words: Words) {
+        let Sentence { id, mut request, recording, carried, .. } = sentence;
+        let text = match words {
+            Words::Text(text) => text,
+            Words::Nothing => {
+                self.tell(not_sent(id));
+                self.tell(LiveVoiceControl::Error {
+                    kind: EndReason::Unintelligible,
+                    message: "that was not intelligible; say it again".into(),
+                });
+                return;
+            }
+            Words::Failed(message) => {
+                tracing::warn!(agent_id = %self.session.0, "live voice sentence not sent: {message}");
+                self.tell(not_sent(id));
+                self.tell(LiveVoiceControl::Error { kind: EndReason::ProviderFailed, message });
+                return;
+            }
+        };
+        self.tell(LiveVoiceControl::Transcript {
+            utterance_id: id,
+            text: text.clone(),
+            submitted: true,
+            carried,
+        });
+        request.content = VizierRequestContent::AudioChat(recording, Some(text));
+        if self.is_stopped() {
+            self.send_after_the_call(request).await;
+        } else if let Some(sent) = self.send_turn(request).await {
+            tokio::spawn(Self::follow(sent));
+        }
+    }
+
+    /// The call ended while this was being recognised. Its answer is text in the conversation.
+    async fn send_after_the_call(&self, request: VizierRequest) {
+        let sent = async {
+            let tx = self.transport.broadcast_sender(self.session.clone()).await?;
+            self.transport.send_request(self.session.clone(), request, Some(tx)).await
+        };
+        if let Err(e) = sent.await {
+            tracing::warn!(agent_id = %self.session.0, "the last sentence of a call was not sent: {e}");
+        }
+    }
+
     /// Write one segment to the owning socket, and only to it. `false` when it was dropped: the
     /// queue is full, or the connection is closed.
     fn send_speech(&self, frame: LiveVoiceSpeech) -> bool {
         use crate::transport::frames::{LiveVoiceFrame, ServerFrame};
         let lane = self.lane.lock().clone();
         lane.send(ServerFrame::LiveVoice(LiveVoiceFrame::Speech(frame)).to_value())
+    }
+
+    /// Hand a reply to the client to speak, in the segments it would be spoken in here. The client
+    /// says when it is speaking, and sends the recording afterwards.
+    async fn say_reply(&self, text: &str, generation: u64, history_uid: Option<&str>) {
+        use crate::transport::frames::ServerFrame;
+        for segment in segmenter::segment(text) {
+            if self.generation() != generation || self.is_stopped() {
+                self.note_abandoned(generation, "between two segments for the client");
+                return;
+            }
+            let frame = ServerFrame::LiveVoiceSay(LiveVoiceSay {
+                generation,
+                seq: self.turn_seq.fetch_add(1, Ordering::SeqCst),
+                text: segment.text,
+                last: segment.last,
+                history_uid: history_uid.map(str::to_string),
+            });
+            let lane = self.lane.lock().clone();
+            if !lane.deliver(frame.to_value()).await {
+                self.note_abandoned(generation, "the client is gone");
+                return;
+            }
+        }
     }
 
     /// Speak `text` in segments, checking the generation between them so an interruption stops
@@ -582,7 +750,7 @@ impl LiveVoiceSession {
             chars = current.text.chars().count(),
             "live voice segment synthesis started"
         );
-        let mut pending = Some(synthesise(engines, &current.text, &self.session));
+        let mut pending = Some(synthesise(engines, &current.text));
         // Which segment the reply stopped on, counted from one: the number a person reporting
         // "it stopped after the second answer" can be matched against.
         let mut segment = 0u32;
@@ -593,8 +761,15 @@ impl LiveVoiceSession {
                 abort(pending.take());
                 return Ok(false);
             }
-            let audio = match pending.take().expect("a synthesis is always in flight").await {
-                Ok(Ok(audio)) => audio,
+            let pcm = match pending.take().expect("a synthesis is always in flight").await {
+                Ok(Ok(pcm)) => pcm,
+                Ok(Err(e)) if refusal(&e.0).as_deref() == Some(NO_VOICE) => {
+                    // The voice was turned off meanwhile. The text is on screen, so say only that
+                    // there is no voice.
+                    self.publish_replies();
+                    self.set_state(SessionState::Listening);
+                    return Ok(false);
+                }
                 Ok(Err(e)) => {
                     // FR-032: the text is already on screen; say the voice failed and listen
                     // again rather than ending the session.
@@ -635,7 +810,6 @@ impl LiveVoiceSession {
                 abort(pending.take());
                 return Ok(false);
             }
-            let pcm = to_pcm16_16k(&audio);
             // The turn's own counter, shared with the filler: whichever goes first takes the lower
             // `seq`, and the client's queue plays them in exactly that order (G2).
             let seq = self.turn_seq.fetch_add(1, Ordering::SeqCst);
@@ -668,7 +842,7 @@ impl LiveVoiceSession {
                         chars = next.text.chars().count(),
                         "live voice segment synthesis started"
                     );
-                    pending = Some(synthesise(engines, &next.text, &self.session));
+                    pending = Some(synthesise(engines, &next.text));
                     current = next;
                 }
                 None => break,
@@ -885,6 +1059,13 @@ impl LiveVoiceSession {
         }
         // Decided now, not when the message was sent: the choice or the agent's voice may have
         // changed while it worked.
+        if self.on_device.lock().speaks {
+            if self.speaks() {
+                self.turn_seq.store(0, Ordering::SeqCst);
+                self.say_reply(content, generation, history_uid).await;
+            }
+            return;
+        }
         let Some(engines) = self.engines().filter(|_| self.speaks()) else {
             return;
         };
@@ -898,102 +1079,6 @@ impl LiveVoiceSession {
             self.keep_reply_audio(uid).await;
         }
     }
-}
-
-/// The provider's container into PCM16 16 kHz mono.
-///
-/// A WAV is unwrapped **and, when its rate is not 16 kHz, resampled**. The rate used to be ignored:
-/// the header was dropped and the frame then declared 16 kHz regardless (`frame::SAMPLE_RATE`), so
-/// a provider answering at 24 kHz — which is what Google documents for its speech models — was
-/// played 1.5x slow, with the pitch dragged down with it. The client cannot notice: it is told the
-/// rate in the frame and uses it.
-///
-/// A 16 kHz body comes out **byte for byte** as it did before, which is what keeps every provider
-/// already working untouched. A body that is not WAV is passed through unchanged, because the
-/// client is told the format it is given rather than being lied to about it.
-fn to_pcm16_16k(audio: &[u8]) -> Vec<u8> {
-    let Some(body) = wav_body(audio) else {
-        return audio.to_vec();
-    };
-    match wav_rate(audio) {
-        Some(rate) if rate != SAMPLE_RATE && rate > 0 => resample_pcm16(body, rate, SAMPLE_RATE),
-        _ => body.to_vec(),
-    }
-}
-
-/// The `data` chunk's payload, found by walking the chunks.
-///
-/// Not `&wav[44..]`: that is only right for the canonical header this project writes. A provider
-/// that puts a `LIST` or `fact` chunk before `data` would have those bytes played as audio — and
-/// the test that builds such a header caught exactly that, at 8 bytes of noise on the front.
-fn wav_body(wav: &[u8]) -> Option<&[u8]> {
-    if wav.len() < 12 || &wav[0..4] != b"RIFF" || &wav[8..12] != b"WAVE" {
-        return None;
-    }
-    let mut at = 12;
-    while at + 8 <= wav.len() {
-        let id = &wav[at..at + 4];
-        let len = u32::from_le_bytes([wav[at + 4], wav[at + 5], wav[at + 6], wav[at + 7]]) as usize;
-        let start = at + 8;
-        if id == b"data" {
-            let end = start.saturating_add(len).min(wav.len());
-            return Some(&wav[start..end]);
-        }
-        at = start + len + (len & 1);
-    }
-    None
-}
-
-/// The sample rate a WAV header names, or `None` when it is not one.
-///
-/// Walked chunk by chunk rather than read at a fixed offset: this project writes a canonical
-/// 44-byte header, but a provider may put a `LIST` or `fact` chunk first, and a wrong offset would
-/// resample from a garbage rate — noise instead of a slow voice.
-fn wav_rate(wav: &[u8]) -> Option<u32> {
-    if wav.len() < 28 || &wav[0..4] != b"RIFF" || &wav[8..12] != b"WAVE" {
-        return None;
-    }
-    let mut at = 12;
-    while at + 8 <= wav.len() {
-        let id = &wav[at..at + 4];
-        let len = u32::from_le_bytes([wav[at + 4], wav[at + 5], wav[at + 6], wav[at + 7]]) as usize;
-        if id == b"fmt " && at + 16 <= wav.len() {
-            return Some(u32::from_le_bytes([
-                wav[at + 12],
-                wav[at + 13],
-                wav[at + 14],
-                wav[at + 15],
-            ]));
-        }
-        at += 8 + len + (len & 1);
-    }
-    None
-}
-
-/// Linear resampling of PCM16 mono, the same shape as `stt::whisper::resample_linear` on i16.
-///
-/// One pass per spoken segment, heard once: a windowed filter would cost more than it returns.
-fn resample_pcm16(pcm: &[u8], from: u32, to: u32) -> Vec<u8> {
-    let samples: Vec<i16> = pcm
-        .as_chunks::<2>().0.iter()
-        .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
-        .collect();
-    if samples.is_empty() {
-        return Vec::new();
-    }
-    let ratio = from as f64 / to as f64;
-    let count = ((samples.len() as f64) / ratio).floor() as usize;
-    let mut out = Vec::with_capacity(count * 2);
-    for index in 0..count {
-        let at = index as f64 * ratio;
-        let left = at.floor() as usize;
-        let frac = at - left as f64;
-        let a = samples[left.min(samples.len() - 1)] as f64;
-        let b = samples[(left + 1).min(samples.len() - 1)] as f64;
-        let value = (a + (b - a) * frac).round().clamp(-32768.0, 32767.0) as i16;
-        out.extend_from_slice(&value.to_le_bytes());
-    }
-    out
 }
 
 /// Every live session in the process, keyed by (agent, conversation).
@@ -1038,9 +1123,9 @@ impl LiveVoiceSessions {
             .collect()
     }
 
-    /// The agent was saved with other speech settings: its running calls hear and speak through
-    /// the new ones from their next utterance. A voice may come and go; the calls end
-    /// (`agent_changed`) when the agent can no longer hear or the new engines cannot start.
+    /// The agent was saved. Its worker uses the new speech settings by itself; this tells the
+    /// running calls whether there is a voice now, and ends them (`agent_changed`) when the agent
+    /// can no longer hear.
     pub async fn follow_agent(
         &self,
         deps: &crate::dependencies::VizierDependencies,
@@ -1051,26 +1136,13 @@ impl LiveVoiceSessions {
         if calls.is_empty() {
             return;
         }
-        let engines = if crate::service::agents::live_voice_available(config) {
-            match crate::live_voice::CascadeEngines::of_agent(config, deps, agent_id).await
-            {
-                Ok(engines) => Some(Arc::new(engines) as SharedEngines),
-                Err(e) => {
-                    tracing::warn!(%agent_id, "live voice could not switch to the new speech settings: {e}");
-                    None
-                }
-            }
-        } else {
-            None
-        };
+        let local = deps.config.local_speech;
+        let (hears, speaks) = (speech::hears(config, local), speech::speaks(config, local));
         for (conversation, session) in calls {
-            match &engines {
-                Some(engines) => {
-                    session.replace_speech(engines.clone(), config.tools.stt.settings.language.clone())
-                }
-                None => {
-                    self.end_one(&conversation, &session, EndReason::AgentChanged).await;
-                }
+            if session.reassign(hears, speaks) {
+                session.replace_speech(AgentSpeech::of_call(deps, &conversation, config));
+            } else {
+                self.end_one(&conversation, &session, EndReason::AgentChanged).await;
             }
         }
     }
@@ -1265,15 +1337,15 @@ impl LiveVoiceSessions {
 fn synthesise(
     engines: &SharedEngines,
     text: &str,
-    session: &VizierSession,
 ) -> tokio::task::JoinHandle<crate::Result<Vec<u8>>> {
     let engines = engines.clone();
     let text = text.to_string();
-    // The call's speech is recorded in its conversation.
-    let scope = crate::agents::agent::model::usage::UsageScope::media(Some(session.clone()));
-    tokio::spawn(crate::agents::agent::model::usage::MEDIA_SCOPE.scope(scope, async move {
-        engines.speak(&text).await
-    }))
+    tokio::spawn(async move { engines.speak(&text).await })
+}
+
+/// The outcome of a sentence that was not sent. Its recording leaves the thread with it.
+fn not_sent(utterance_id: String) -> LiveVoiceControl {
+    LiveVoiceControl::Transcript { utterance_id, text: String::new(), submitted: false, carried: false }
 }
 
 /// Stop a synthesis nobody is waiting for. An interrupted reply must not keep a provider busy.
@@ -1321,7 +1393,6 @@ mod tests {
                 Some("topic-1".into()),
             ),
             "olive".into(),
-            None,
             LiveVoiceSettings::default(),
             ClientConnection::new(out_tx),
             transport,
@@ -1338,12 +1409,7 @@ mod tests {
 
     #[async_trait::async_trait]
     impl LiveVoiceEngines for FailsOnSecondSegment {
-        async fn transcribe(
-            &self,
-            _wav: &[u8],
-            _filename: &str,
-            _language: Option<&str>,
-        ) -> crate::Result<String> {
+        async fn transcribe(&self, _: &crate::schema::VizierAttachment) -> crate::Result<String> {
             Ok("hello".into())
         }
 
@@ -1437,7 +1503,6 @@ mod key_tests {
                 Some(topic.into()),
             ),
             "olive".into(),
-            None,
             LiveVoiceSettings::default(),
             ClientConnection::new(out_tx),
             transport,
@@ -1563,12 +1628,7 @@ mod key_tests {
 
     #[async_trait::async_trait]
     impl crate::live_voice::engines::LiveVoiceEngines for SilentVoice {
-        async fn transcribe(
-            &self,
-            _wav: &[u8],
-            _filename: &str,
-            _language: Option<&str>,
-        ) -> crate::Result<String> {
+        async fn transcribe(&self, _: &crate::schema::VizierAttachment) -> crate::Result<String> {
             Ok("hello".into())
         }
 
@@ -1677,7 +1737,6 @@ mod move_tests {
         let session = LiveVoiceSession::new(
             conversation(topic),
             owner.into(),
-            None,
             LiveVoiceSettings::default(),
             ClientConnection::new(out_tx),
             transport.clone(),
@@ -1835,12 +1894,7 @@ mod pipeline_tests {
 
     #[async_trait::async_trait]
     impl LiveVoiceEngines for RecordingEngines {
-        async fn transcribe(
-            &self,
-            _wav: &[u8],
-            _filename: &str,
-            _language: Option<&str>,
-        ) -> crate::Result<String> {
+        async fn transcribe(&self, _: &crate::schema::VizierAttachment) -> crate::Result<String> {
             Ok("hello".into())
         }
 
@@ -1870,7 +1924,6 @@ mod pipeline_tests {
                 Some("topic-1".into()),
             ),
             "olive".into(),
-            None,
             LiveVoiceSettings::default(),
             ClientConnection::new(out_tx),
             transport,
@@ -1976,7 +2029,6 @@ mod abandoned_tests {
         let session = LiveVoiceSession::new(
             VizierSession("helper".into(), VizierChannelId::from_web("olive", "web"), Some("t".into())),
             "olive".into(),
-            None,
             // Saved by an older version, which ended a quiet call after it.
             LiveVoiceSettings { idle_stop_seconds: 5, ..Default::default() },
             connection,
@@ -2073,12 +2125,7 @@ mod reply_tests {
 
     #[async_trait::async_trait]
     impl crate::live_voice::engines::LiveVoiceEngines for SilentVoice {
-        async fn transcribe(
-            &self,
-            _wav: &[u8],
-            _filename: &str,
-            _language: Option<&str>,
-        ) -> crate::Result<String> {
+        async fn transcribe(&self, _: &crate::schema::VizierAttachment) -> crate::Result<String> {
             Ok("hello".into())
         }
 
@@ -2099,7 +2146,6 @@ mod reply_tests {
                 Some("topic-reply".into()),
             ),
             "olive".into(),
-            None,
             LiveVoiceSettings::default(),
             ClientConnection::new(out_tx),
             transport.clone(),
@@ -2172,7 +2218,7 @@ mod follow_tests {
 
     #[async_trait::async_trait]
     impl crate::live_voice::LiveVoiceEngines for Recorder {
-        async fn transcribe(&self, _: &[u8], _: &str, _: Option<&str>) -> crate::Result<String> {
+        async fn transcribe(&self, _: &crate::schema::VizierAttachment) -> crate::Result<String> {
             Ok("hello".into())
         }
 
@@ -2198,7 +2244,6 @@ mod follow_tests {
         let session = LiveVoiceSession::new(
             VizierSession("helper".into(), VizierChannelId::from_web("olive", "web"), Some("t".into())),
             "olive".into(),
-            None,
             LiveVoiceSettings::default(),
             ClientConnection::new(out),
             transport.clone(),
@@ -2465,7 +2510,7 @@ mod follow_tests {
         struct Mute;
         #[async_trait::async_trait]
         impl crate::live_voice::LiveVoiceEngines for Mute {
-            async fn transcribe(&self, _: &[u8], _: &str, _: Option<&str>) -> crate::Result<String> {
+            async fn transcribe(&self, _: &crate::schema::VizierAttachment) -> crate::Result<String> {
                 Ok("hello".into())
             }
             async fn speak(&self, _: &str) -> crate::Result<Vec<u8>> {
@@ -2478,7 +2523,7 @@ mod follow_tests {
         let mut call = call().await;
         let mut events = call.transport.subscribe_session_events();
         let (_, task) = call.say("look into it").await;
-        call.session.replace_speech(Arc::new(Mute), None);
+        call.session.replace_speech(Arc::new(Mute));
         task.send_async(response(message("Done."), Some("h1"))).await.unwrap();
         call.answered().await;
         assert!(call.spoken().is_empty());
@@ -2517,94 +2562,5 @@ mod follow_tests {
         tokio::time::sleep(QUIET).await;
         assert!(call.spoken().is_empty());
         assert_eq!(call.session.state(), SessionState::Ended);
-    }
-}
-
-#[cfg(test)]
-mod rate_tests {
-    //! A provider's WAV is unwrapped **and** brought to the one rate a spoken frame declares.
-    //!
-    //! The bug this closes is older than the Gemini work: the header was dropped and the frame said
-    //! 16 kHz whatever the body was, so a provider answering at 24 kHz played 1.5x slow with the
-    //! pitch dragged down. The client cannot see it — it is told the rate and uses it.
-
-    use super::*;
-
-    /// A canonical 44-byte WAV header at `rate`, around `samples` i16 values.
-    fn wav(samples: &[i16], rate: u32) -> Vec<u8> {
-        let data: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-        let mut h = [0u8; 44];
-        h[0..4].copy_from_slice(b"RIFF");
-        h[4..8].copy_from_slice(&(36 + data.len() as u32).to_le_bytes());
-        h[8..12].copy_from_slice(b"WAVE");
-        h[12..16].copy_from_slice(b"fmt ");
-        h[16..20].copy_from_slice(&16u32.to_le_bytes());
-        h[20..22].copy_from_slice(&1u16.to_le_bytes());
-        h[22..24].copy_from_slice(&1u16.to_le_bytes());
-        h[24..28].copy_from_slice(&rate.to_le_bytes());
-        h[28..32].copy_from_slice(&(rate * 2).to_le_bytes());
-        h[32..34].copy_from_slice(&2u16.to_le_bytes());
-        h[34..36].copy_from_slice(&16u16.to_le_bytes());
-        h[36..40].copy_from_slice(b"data");
-        h[40..44].copy_from_slice(&(data.len() as u32).to_le_bytes());
-        let mut out = h.to_vec();
-        out.extend_from_slice(&data);
-        out
-    }
-
-    #[test]
-    fn a_16k_wav_comes_out_byte_for_byte() {
-        // The guard on every provider that already works: this must not change by one byte.
-        let samples: Vec<i16> = (0..320).map(|i| (i * 37) as i16).collect();
-        let body: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-        let out = to_pcm16_16k(&wav(&samples, SAMPLE_RATE));
-        assert_eq!(out, body, "a 16 kHz provider is untouched");
-    }
-
-    #[test]
-    fn a_24k_wav_is_resampled_to_16k() {
-        let samples: Vec<i16> = (0..2400).map(|i| (i * 3) as i16).collect();
-        let out = to_pcm16_16k(&wav(&samples, 24_000));
-        assert_eq!(
-            out.len(),
-            1600 * 2,
-            "2400 samples at 24 kHz is 100 ms, which is 1600 samples at 16 kHz"
-        );
-        assert!(out.len() < samples.len() * 2, "the body must actually shrink");
-    }
-
-    #[test]
-    fn the_rate_is_read_from_the_header_and_not_assumed() {
-        // A 16 kHz body declared at 24 kHz is resampled; the same bytes declared at 16 kHz are not.
-        let samples: Vec<i16> = (0..480).map(|i| (i * 11) as i16).collect();
-        assert_eq!(to_pcm16_16k(&wav(&samples, 24_000)).len(), 320 * 2);
-        assert_eq!(to_pcm16_16k(&wav(&samples, SAMPLE_RATE)).len(), 480 * 2);
-    }
-
-    #[test]
-    fn a_body_that_is_not_a_wav_is_passed_through_untouched() {
-        // The client is told the format it is given rather than being lied to about it.
-        let raw = vec![1u8, 2, 3, 4, 5, 6];
-        assert_eq!(to_pcm16_16k(&raw), raw);
-    }
-
-    #[test]
-    fn a_wav_with_a_chunk_before_fmt_still_finds_its_rate() {
-        // A `LIST` chunk before `fmt `: a fixed offset would read the wrong number and resample
-        // from garbage, which is noise rather than a slow voice.
-        let samples: Vec<i16> = (0..480).map(|i| (i * 5) as i16).collect();
-        let canonical = wav(&samples, 24_000);
-        let fmt = &canonical[12..36];
-        let mut odd = Vec::new();
-        odd.extend_from_slice(&canonical[0..4]);
-        odd.extend_from_slice(&((canonical.len() - 8 + 12) as u32).to_le_bytes());
-        odd.extend_from_slice(&canonical[8..12]);
-        odd.extend_from_slice(b"LIST");
-        odd.extend_from_slice(&4u32.to_le_bytes());
-        odd.extend_from_slice(b"INFO");
-        odd.extend_from_slice(fmt);
-        odd.extend_from_slice(&canonical[36..]);
-        assert_eq!(wav_rate(&odd), Some(24_000), "the fmt chunk is found by walking");
-        assert_eq!(to_pcm16_16k(&odd).len(), 320 * 2);
     }
 }
