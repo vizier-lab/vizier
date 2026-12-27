@@ -442,7 +442,7 @@ mod tests {
                 IntegrationFamily::Channel
             }
             fn listing(&self) -> KindListing {
-                KindListing { name: "Idle", description: "test", icon: "idle", fields: crate::integrations::kinds::token_fields() }
+                KindListing { name: "Idle".into(), description: "test".into(), icon: "idle".into(), fields: crate::integrations::kinds::token_fields() }
             }
             fn validate(&self, _: &str, _: &serde_json::Value) -> std::result::Result<(), String> {
                 Ok(())

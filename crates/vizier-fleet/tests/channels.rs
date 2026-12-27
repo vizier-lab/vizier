@@ -33,7 +33,7 @@ impl IntegrationKind for FakeChat {
     }
 
     fn listing(&self) -> KindListing {
-        KindListing { name: "Fake chat", description: "a test platform", icon: "discord", fields: vec![] }
+        KindListing { name: "Fake chat".into(), description: "a test platform".into(), icon: "discord".into(), fields: vec![] }
     }
 
     fn validate(&self, _name: &str, _settings: &Value) -> Result<(), String> {

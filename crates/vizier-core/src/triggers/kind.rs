@@ -177,10 +177,10 @@ pub(crate) fn mask_secret_fields(listing: &KindListing, settings: &Value) -> Val
     };
     for field in &listing.fields {
         if field.field_type == FieldType::Secret
-            && let Some(Value::String(s)) = map.get(field.key)
+            && let Some(Value::String(s)) = map.get(field.key.as_ref())
         {
             let masked = mask_secret(s);
-            map.insert(field.key.into(), Value::String(masked));
+            map.insert(field.key.to_string(), Value::String(masked));
         }
     }
     out
@@ -198,27 +198,27 @@ pub(crate) fn merge_secret_fields(listing: &KindListing, old: &Value, new: Value
         }
         // The server's own secret: nothing a save sends changes it.
         if field.generated {
-            map.remove(field.key);
-            if let Some(value) = old.get(field.key) {
-                map.insert(field.key.into(), value.clone());
+            map.remove(field.key.as_ref());
+            if let Some(value) = old.get(field.key.as_ref()) {
+                map.insert(field.key.to_string(), value.clone());
             }
             continue;
         }
-        match map.get(field.key) {
+        match map.get(field.key.as_ref()) {
             None => {
-                if let Some(value) = old.get(field.key) {
-                    map.insert(field.key.into(), value.clone());
+                if let Some(value) = old.get(field.key.as_ref()) {
+                    map.insert(field.key.to_string(), value.clone());
                 }
             }
             Some(Value::Null) => {
-                map.remove(field.key);
+                map.remove(field.key.as_ref());
             }
-            Some(Value::String(s)) if crate::integrations::kind::is_masked(s) => match old.get(field.key) {
+            Some(Value::String(s)) if crate::integrations::kind::is_masked(s) => match old.get(field.key.as_ref()) {
                 Some(value) => {
-                    map.insert(field.key.into(), value.clone());
+                    map.insert(field.key.to_string(), value.clone());
                 }
                 None => {
-                    map.remove(field.key);
+                    map.remove(field.key.as_ref());
                 }
             },
             Some(_) => {}
@@ -243,7 +243,7 @@ mod tests {
             "mail_new_message"
         }
         fn listing(&self) -> KindListing {
-            KindListing { name: "New mail", description: "", icon: "mail", fields: vec![] }
+            KindListing { name: "New mail".into(), description: "".into(), icon: "mail".into(), fields: vec![] }
         }
         fn validate(&self, _settings: &Value) -> Result<(), String> {
             Ok(())

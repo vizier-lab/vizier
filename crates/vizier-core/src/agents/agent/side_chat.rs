@@ -45,7 +45,7 @@ impl VizierAgent {
         handover: Option<String>,
     ) -> Result<VizierResponse> {
         // The one snapshot this answer uses, system prompt and tool list alike (G2).
-        let snapshot = self.current_tools().await;
+        let snapshot = self.current_tools().await?;
         let mut messages = self
             .prepare_system_prompts(&snapshot.categories, &session)
             .await;

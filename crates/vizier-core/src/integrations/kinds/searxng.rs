@@ -51,11 +51,11 @@ impl IntegrationKind for SearxngKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "SearXNG",
-            description: "Search the web and the news through a SearXNG instance",
-            icon: "searxng",
+            name: "SearXNG".into(),
+            description: "Search the web and the news through a SearXNG instance".into(),
+            icon: "searxng".into(),
             fields: vec![
-                KindField::new("url", "Instance URL", FieldType::String).required(),
+                KindField::new("url", "Instance URL", FieldType::String).required().sent_to(true),
                 KindField::new("safesearch", "Safe search", FieldType::Select)
                     .options(SafeSearch::OPTIONS.to_vec())
                     .default(json!("moderate")),
@@ -120,7 +120,7 @@ impl IntegrationKind for SearxngKind {
                 .tool(SearxngSearch::<WebSearch>::new(config.clone(), health.clone()))
                 .tool(SearxngSearch::<NewsSearch>::new(config, health)),
             mcp: None,
-            addon: Some(self.id()),
+            addon: Some("searxng".into()),
         }
     }
 }

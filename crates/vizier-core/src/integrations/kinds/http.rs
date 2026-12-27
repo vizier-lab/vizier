@@ -26,9 +26,9 @@ impl IntegrationKind for HttpKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "HTTP",
-            description: "Fetch webpages and call HTTP APIs, so the agent can read and post to the web",
-            icon: "http",
+            name: "HTTP".into(),
+            description: "Fetch webpages and call HTTP APIs, so the agent can read and post to the web".into(),
+            icon: "http".into(),
             fields: vec![],
         }
     }
@@ -50,7 +50,7 @@ impl IntegrationKind for HttpKind {
         Contribution {
             native: VizierToolSet::new().tool(FetchWebpage).tool(client),
             mcp: None,
-            addon: Some(self.id()),
+            addon: Some(ID.into()),
         }
     }
 }

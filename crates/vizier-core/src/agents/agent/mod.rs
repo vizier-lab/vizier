@@ -308,38 +308,26 @@ impl VizierAgent {
     /// The tools to start work with: a turn or a check. `refresh_integrations`
     /// follows the event a change publishes, which work can outrun and a cluster can lose, so
     /// this compares the install's revision first. Something turned off never reaches work that
-    /// starts after it. Without an answer the work runs on the built-in tools alone; what was
-    /// composed is kept for the next one.
-    pub(crate) async fn current_tools(&self) -> Arc<VizierTools> {
-        let without = || Arc::new(compose(&self.base, Arc::new(IntegrationTools::default())));
+    /// starts after it. Without an answer no work starts: an administrator may have required
+    /// something on this agent since, and running without it is what they ruled out.
+    pub(crate) async fn current_tools(&self) -> Result<Arc<VizierTools>> {
         let unanswered = |e: anyhow::Error| {
-            tracing::warn!(
-                agent_id = %self.agent_id,
-                "cannot tell which integrations are on, so this runs without them: {e}"
-            );
-            without()
+            tracing::warn!(agent_id = %self.agent_id, "not starting: cannot tell what this agent may use: {e}");
+            anyhow::anyhow!("Vizier can't read what this agent may use right now. Try again in a moment.")
         };
         let tools = self.tools.load_full();
-        match self.outdated(&tools.integrations).await {
-            Ok(false) => return tools,
-            Ok(true) => {}
-            Err(e) => return unanswered(e),
+        if !self.outdated(&tools.integrations).await.map_err(unanswered)? {
+            return Ok(tools);
         }
         let guard = self.refresh_lock.lock().await;
         // Another start of work may have done it while this one waited.
-        match self.outdated(&self.tools.load_full().integrations).await {
-            Ok(false) => {}
-            Ok(true) => {
-                if !self.recompose().await {
-                    return without();
-                }
-                let agent = self.clone();
-                tokio::spawn(async move { agent.publish_tool_names().await });
-            }
-            Err(e) => return unanswered(e),
+        if self.outdated(&self.tools.load_full().integrations).await.map_err(unanswered)? {
+            self.try_recompose().await.map_err(unanswered)?;
+            let agent = self.clone();
+            tokio::spawn(async move { agent.publish_tool_names().await });
         }
         drop(guard);
-        self.tools.load_full()
+        Ok(self.tools.load_full())
     }
 
     /// Whether something the tools were composed from may have changed since: what the install
@@ -355,19 +343,23 @@ impl VizierAgent {
     }
 
     /// What a prompt outside a turn starts its context with, as a turn takes it from its tools.
-    pub(crate) async fn secret_redactor(&self) -> Arc<crate::secrets::SecretRedactor> {
-        self.current_tools().await.integrations.redactor()
+    pub(crate) async fn secret_redactor(&self) -> Result<Arc<crate::secrets::SecretRedactor>> {
+        Ok(self.current_tools().await?.integrations.redactor())
     }
 
     /// Compose the tools again from storage. The caller holds `refresh_lock`.
-    async fn recompose(&self) -> bool {
+    async fn try_recompose(&self) -> Result<()> {
         let current = self.tools.load_full();
-        match Self::build_integrations(&self.agent_id, &self.deps, Some(&current.integrations)).await {
-            Ok(layer) => {
-                self.tools.store(Arc::new(compose(&self.base, Arc::new(layer))));
-                tracing::debug!(agent_id = %self.agent_id, "integration tools refreshed");
-                true
-            }
+        let layer = Self::build_integrations(&self.agent_id, &self.deps, Some(&current.integrations)).await?;
+        self.tools.store(Arc::new(compose(&self.base, Arc::new(layer))));
+        tracing::debug!(agent_id = %self.agent_id, "integration tools refreshed");
+        Ok(())
+    }
+
+    /// [`Self::try_recompose`] for a change nobody waits for: the next start of work asks again.
+    async fn recompose(&self) -> bool {
+        match self.try_recompose().await {
+            Ok(()) => true,
             Err(e) => {
                 tracing::warn!(
                     agent_id = %self.agent_id,
@@ -384,7 +376,10 @@ impl VizierAgent {
     /// own limit, since the sandbox's counts CPU time only.
     pub async fn run_check(&self, check: crate::schema::trigger::MonitorCheck) -> crate::schema::trigger::CheckOutcome {
         use crate::schema::trigger::CheckOutcome;
-        let tools = self.current_tools().await;
+        let tools = match self.current_tools().await {
+            Ok(tools) => tools,
+            Err(error) => return CheckOutcome { unavailable: true, ..CheckOutcome::failed(error.to_string()) },
+        };
         let session = VizierSession(
             self.agent_id.clone(),
             crate::schema::VizierChannelId::Trigger(check.trigger_slug.clone(), crate::triggers::now_ms()),
@@ -445,9 +440,20 @@ impl VizierAgent {
     pub async fn integration_status(&self) -> HashMap<String, IntegrationStatus> {
         let snapshot = self.tools.load_full();
         let storage = &self.deps.storage;
-        let mut integrations = storage.list_agent_integrations(&self.agent_id).await.unwrap_or_default();
-        let servers = storage.connected_servers(&self.agent_id).await.unwrap_or_default();
-        integrations.extend(servers.iter().map(|server| server.as_integration(&self.agent_id)));
+        let kinds = &self.deps.integration_kinds;
+        let connections = match crate::integrations::policy::connections(storage, kinds, &self.agent_id).await {
+            Ok((connections, _)) => connections,
+            Err(e) => {
+                tracing::warn!(agent_id = %self.agent_id, "cannot read this agent's connections: {e}");
+                return HashMap::new();
+            }
+        };
+        let mut integrations: Vec<_> = connections
+            .integrations
+            .iter()
+            .map(|integration| crate::schema::Integration { settings: connections.settings(integration), ..integration.clone() })
+            .collect();
+        integrations.extend(connections.servers.iter().map(|server| server.as_integration(&self.agent_id)));
         integrations
             .iter()
             .filter_map(|integration| {
@@ -989,7 +995,7 @@ impl VizierAgent {
         let initiative_factor = rng.random_range(0_f32..=1_f32);
 
         // The one snapshot this turn uses, system prompt and every tool call alike (G2).
-        let tools = self.current_tools().await;
+        let tools = self.current_tools().await?;
 
         // Whether anybody can answer this turn, decided from the request kind and the
         // conversation before anything is offered. It is
@@ -1346,7 +1352,10 @@ impl VizierAgent {
             Ok(model) => model,
             Err(error) => return Err((error, history)),
         };
-        let tools = self.current_tools().await;
+        let tools = match self.current_tools().await {
+            Ok(tools) => tools,
+            Err(error) => return Err((error, history)),
+        };
         self.prompt_with(
             &model,
             &tools,
@@ -2341,7 +2350,7 @@ impl VizierAgent {
     ) -> Result<VizierResponse> {
         let model = self.model_for(AgentActivity::Learning).await?;
 
-        let snapshot = self.current_tools().await;
+        let snapshot = self.current_tools().await?;
         // A dream is in code mode like any turn: the model is offered the sandbox tools, and its
         // scripts reach only the dream toolset (`turn_catalogue` filters on `in_dream`).
         let tools = snapshot.tools().await?;

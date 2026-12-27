@@ -37,9 +37,9 @@ impl IntegrationKind for TelegramKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "Telegram",
-            description: "Chat with the agent from a Telegram bot",
-            icon: "telegram",
+            name: "Telegram".into(),
+            description: "Chat with the agent from a Telegram bot".into(),
+            icon: "telegram".into(),
             fields: token_fields(),
         }
     }

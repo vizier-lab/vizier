@@ -123,7 +123,7 @@ fn may_use_secrets(actor: &Actor<'_>, target: Target<'_>) -> ServiceResult<()> {
 struct Split {
     secrets: BTreeMap<String, String>,
     others: Map<String, Value>,
-    secret_labels: Vec<&'static str>,
+    secret_labels: Vec<std::borrow::Cow<'static, str>>,
 }
 
 impl Split {
@@ -134,11 +134,11 @@ impl Split {
         let mut others = settings.as_object().cloned().unwrap_or_default();
         let mut secret_labels = vec![];
         for field in kind.listing().fields {
-            match (field.field_type, others.get_mut(field.key)) {
+            match (field.field_type, others.get_mut(field.key.as_ref())) {
                 (FieldType::Secret, value) => {
                     secret_labels.push(field.label);
                     if value.is_some_and(|value| value.is_string()) {
-                        others.remove(field.key);
+                        others.remove(field.key.as_ref());
                     }
                 }
                 (FieldType::SecretMap, value) => {
@@ -147,7 +147,7 @@ impl Split {
                         // The names stay: one may hold no reference either.
                         map.retain(|name, value| !value.is_string() || refers_text(name));
                         if map.is_empty() {
-                            others.remove(field.key);
+                            others.remove(field.key.as_ref());
                         }
                     }
                 }

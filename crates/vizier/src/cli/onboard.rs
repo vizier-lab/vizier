@@ -119,6 +119,7 @@ pub fn onboard(args: OnboardArgs) -> Result<()> {
         uploads: Default::default(),
         local_speech: Default::default(),
         cleanup: Default::default(),
+        plugins: Default::default(),
     };
 
     config.save(config_path.clone(), "".into())?;

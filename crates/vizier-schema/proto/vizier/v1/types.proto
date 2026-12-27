@@ -146,6 +146,7 @@ message AgentGlobalServer {
   // The agent has a server of its own by this name, so connecting is refused.
   bool name_taken = 5;
   IntegrationStatus status = 6;
+  Availability.Enum availability = 7;
 }
 
 // The model an agent runs on, with its effective limits and where they came from.
@@ -303,6 +304,16 @@ message Audience {
   }
 }
 
+// Whether agents have it.
+message Availability {
+  enum Enum {
+    AVAILABILITY_UNSPECIFIED = 0;
+    available = 1;
+    default = 2;
+    required = 3;
+  }
+}
+
 // One piece of a byte stream: the first carries the header, the others the bytes in order.
 message BlobChunk {
   oneof part {
@@ -403,6 +414,14 @@ message ChatClientFrame {
 // A frame of the stream, as the JSON the WebSocket carries. Typed once the frame types are in the OpenAPI document.
 message ChatServerFrame {
   google.protobuf.Value json = 1;
+}
+
+// The rule for agents picked by hand. It wins over the one for all agents, field by field.
+message ChosenRule {
+  optional Availability.Enum availability = 1;
+  // By field key. A field that isn't here is each agent's own.
+  map<string, HeldSetting> settings = 2;
+  repeated string agents = 3;
 }
 
 // When each cleanup runs next; `None` for one that is off.
@@ -1021,6 +1040,20 @@ message Hears {
   SpeechPlace.Enum runs = 3;
 }
 
+message HeldSetting {
+  Hold.Enum hold = 1;
+  // For a secret, a reference to a global one: `${global:secret:NAME}`.
+  google.protobuf.Value value = 2;
+}
+
+message Hold {
+  enum Enum {
+    HOLD_UNSPECIFIED = 0;
+    default = 1;
+    locked = 2;
+  }
+}
+
 message ImageGenProvider {
   enum Enum {
     IMAGE_GEN_PROVIDER_UNSPECIFIED = 0;
@@ -1066,6 +1099,9 @@ message InstallAction {
     created = 3;
     edited = 4;
     deleted = 5;
+    made_available = 6;
+    on_by_default = 7;
+    required = 8;
   }
 }
 
@@ -1116,6 +1152,7 @@ message IntegrationItem {
   bool can_edit = 10;
   LegacyLinked legacy_linked = 11;
   IntegrationStatus status = 12;
+  PolicyNote policy = 13;
 }
 
 // One agent's view of one integration.
@@ -1141,6 +1178,9 @@ message KindField {
   repeated string options = 6;
   optional bool required = 7;
   FieldType.Enum type = 8;
+  // Whether this decides where the kind's secrets are sent, such as a server's address. Such a
+  // field is locked together with a secret an administrator shares. Absent when nobody has said.
+  optional bool sent_to = 9;
 }
 
 // What the catalogue shows for a kind; for an addon, its tile. The description also
@@ -1245,7 +1285,7 @@ message LeftOut {
   // Its name in the file.
   string name = 1;
   // `role_shell`, `role_functions`, `role_secrets`, `role_integrations`,
-  // `role_public_webhooks`, `kind_unavailable` or `kind_turned_off`.
+  // `role_public_webhooks`, `kind_unavailable`, `kind_turned_off` or `set_by_administrator`.
   string reason = 2;
   // `shell`, `function`, `secret`, `integration`, `trigger` or `schedule`.
   string what = 3;
@@ -1516,6 +1556,34 @@ message PlanNote {
   optional string activity = 4;
   optional string model = 5;
   optional string provider = 6;
+}
+
+// What an agent's people are told about the policy on one of its connections. It names no
+// secret, not even the reference to one.
+message PolicyNote {
+  Availability.Enum availability = 1;
+  // Settings an administrator gave a value that can be replaced here.
+  repeated string defaults = 2;
+  // Settings only an administrator can change.
+  repeated string locked = 3;
+  // It is on by default and was turned off for this agent.
+  bool turned_off_here = 4;
+  // The values given, without the secret ones.
+  google.protobuf.Struct values = 5;
+}
+
+message PolicyRule {
+  optional Availability.Enum availability = 1;
+  // By field key. A field that isn't here is each agent's own.
+  map<string, HeldSetting> settings = 2;
+}
+
+message PolicySubjectKind {
+  enum Enum {
+    POLICY_SUBJECT_KIND_UNSPECIFIED = 0;
+    addon = 1;
+    server = 2;
+  }
 }
 
 // A named set of grants. Shares store grants; the preset is read back from them.

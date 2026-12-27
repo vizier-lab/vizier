@@ -6,6 +6,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, RwLock};
 
+use arc_swap::ArcSwap;
+
 use crate::{
     agents::{
         mcp::McpServer,
@@ -19,6 +21,7 @@ pub mod effective;
 pub mod install;
 pub mod kind;
 pub mod kinds;
+pub mod policy;
 pub mod references;
 pub mod resolve;
 pub mod service;
@@ -30,6 +33,8 @@ pub use crate::utils::{MASK, mask_secret};
 /// Every integration kind the binary knows, registered in one place.
 pub struct IntegrationKinds {
     kinds: Vec<Arc<dyn IntegrationKind>>,
+    /// Kinds that come and go while Vizier runs. They never take the id of a fixed one.
+    changing: ArcSwap<Vec<Arc<dyn IntegrationKind>>>,
     /// Built-in kinds this build left out, by id, with the engine flag that brings each back, so
     /// a request for one is refused as a missing capability rather than an unknown kind.
     absent: Vec<(&'static str, &'static str)>,
@@ -38,6 +43,7 @@ pub struct IntegrationKinds {
 impl IntegrationKinds {
     pub fn builtin() -> Self {
         Self {
+            changing: ArcSwap::default(),
             kinds: vec![
                 #[cfg(feature = "channel-discord")]
                 Arc::new(kinds::discord::DiscordKind),
@@ -96,20 +102,30 @@ impl IntegrationKinds {
     }
 
     pub fn get(&self, id: &str) -> Option<Arc<dyn IntegrationKind>> {
+        self.fixed(id).or_else(|| self.changing.load().iter().find(|kind| kind.id() == id).cloned())
+    }
+
+    /// The kind with this id that is there for as long as Vizier runs.
+    pub fn fixed(&self, id: &str) -> Option<Arc<dyn IntegrationKind>> {
         self.kinds.iter().find(|kind| kind.id() == id).cloned()
     }
 
+    /// Replace the kinds that come and go. One whose id a fixed kind has, present in this build or
+    /// left out, is not taken.
+    pub fn replace_changing(&self, kinds: Vec<Arc<dyn IntegrationKind>>) {
+        let free = |id: &str| self.fixed(id).is_none() && !self.absent.iter().any(|(absent, _)| *absent == id);
+        self.changing.store(Arc::new(kinds.into_iter().filter(|kind| free(kind.id())).collect()));
+    }
+
     /// Every integration kind.
-    pub fn all(&self) -> &[Arc<dyn IntegrationKind>] {
-        &self.kinds
+    pub fn all(&self) -> Vec<Arc<dyn IntegrationKind>> {
+        self.kinds.iter().chain(self.changing.load().iter()).cloned().collect()
     }
 
     pub fn by_family(&self, family: Option<IntegrationFamily>) -> Vec<Arc<dyn IntegrationKind>> {
-        self.kinds
-            .iter()
-            .filter(|kind| family.is_none_or(|f| kind.family() == f))
-            .cloned()
-            .collect()
+        let mut kinds = self.all();
+        kinds.retain(|kind| family.is_none_or(|f| kind.family() == f));
+        kinds
     }
 
     /// Category names reserved for addons, attached or not.
@@ -257,7 +273,7 @@ impl IntegrationTools {
                 }
             };
 
-            match contribution.addon {
+            match contribution.addon.clone() {
                 Some(addon) => {
                     let entry =
                         tools
@@ -375,6 +391,52 @@ mod tests {
         }
         assert_eq!(kinds.missing_flag("mcp"), None);
         assert_eq!(kinds.missing_flag("no-such-kind"), None);
+    }
+
+    struct Named(&'static str);
+
+    impl IntegrationKind for Named {
+        fn id(&self) -> &str {
+            self.0
+        }
+        fn family(&self) -> IntegrationFamily {
+            IntegrationFamily::Addon
+        }
+        fn listing(&self) -> kind::KindListing {
+            kind::KindListing { name: self.0.into(), description: "".into(), icon: "".into(), fields: vec![] }
+        }
+        fn validate(&self, _: &str, _: &serde_json::Value) -> Result<(), String> {
+            Ok(())
+        }
+        fn contribute(&self, _: &Integration, _: &AgentToolContext) -> Contribution {
+            Contribution::default()
+        }
+    }
+
+    #[test]
+    fn changing_kinds_come_and_go_but_never_replace_a_fixed_one() {
+        let kinds = IntegrationKinds::builtin();
+        let before = kinds.all().len();
+        kinds.replace_changing(vec![Arc::new(Named("weather")), Arc::new(Named("shell")), Arc::new(Named("office"))]);
+        assert_eq!(kinds.all().len(), before + 1);
+        assert_eq!(kinds.get("shell").unwrap().listing().name, "Shell");
+        assert!(kinds.addon_ids().contains(&"weather".to_string()));
+        kinds.replace_changing(vec![]);
+        assert!(kinds.get("weather").is_none());
+    }
+
+    /// Without the mark every setting is locked along with a shared secret, so each kind says
+    /// which of its settings decide where the secret goes.
+    #[test]
+    fn a_kind_with_a_secret_says_where_it_is_sent() {
+        for kind in IntegrationKinds::builtin().by_family(Some(IntegrationFamily::Addon)) {
+            let fields = kind.listing().fields;
+            let secret = |f: &kind::KindField| matches!(f.field_type, kind::FieldType::Secret | kind::FieldType::SecretMap);
+            let others = fields.iter().any(|f| !secret(f));
+            if fields.iter().any(secret) && others {
+                assert!(fields.iter().any(|f| f.sent_to.is_some()), "{} marks no field with sent_to", kind.id());
+            }
+        }
     }
 
     fn integration(
@@ -502,7 +564,7 @@ mod tests {
                     kind::FieldType::SecretMap => {
                         assert!(paths.contains(&format!("{}.*", field.key)))
                     }
-                    _ => assert!(!paths.iter().any(|p| p == field.key)),
+                    _ => assert!(!paths.iter().any(|p| *p == field.key)),
                 }
             }
         }
@@ -545,7 +607,7 @@ mod tests {
                 .collect();
             let addon = integration("x", kind.id(), kind.family(), "x", settings.into());
             let contribution = kind.contribute(&addon, &ctx().await.0);
-            assert_eq!(contribution.addon, Some(kind.id()));
+            assert_eq!(contribution.addon, Some(kind.id().into()));
             assert!(
                 !contribution.native.tools.is_empty(),
                 "{} contributes nothing",

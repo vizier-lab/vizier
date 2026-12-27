@@ -266,6 +266,7 @@ const LEFT_OUT_WHY: Record<string, string> = {
     role_functions: 'your role can’t add functions',
     role_secrets: 'your role can’t set secrets',
     role_integrations: 'your role can’t add connections',
+    set_by_administrator: 'your administrator already gives it to every agent',
     role_public_webhooks: 'your role can’t open public webhooks',
     kind_unavailable: 'this install doesn’t have it',
     kind_turned_off: 'turned off on this install',

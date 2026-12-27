@@ -6,7 +6,7 @@ use axum::{
     extract::{Path, Query, State},
     middleware,
     response::Response,
-    routing::{get, put},
+    routing::{get, post, put},
 };
 use reqwest::StatusCode;
 use serde::Deserialize;
@@ -22,10 +22,11 @@ use crate::{
 };
 use vizier_core::{
     integrations::install::{NewServer, ServerPatch},
+    schema::policy::{ChosenRule, ConnectionPolicy, PolicyRule, PolicySubject, PolicySubjectKind},
     service::install_integrations as service,
 };
 
-pub use service::{GlobalServerDeleted, GlobalServerView, InstallEventPage, InstallKind};
+pub use service::{GlobalServerDeleted, GlobalServerView, InstallEventPage, InstallKind, PolicyCheck, PolicyView};
 
 pub fn install_integrations(state: HTTPState) -> Router<HTTPState> {
     let permission = PermissionState { permission: vizier_core::access::perm::SETTINGS_INTEGRATIONS.to_string() };
@@ -34,6 +35,8 @@ pub fn install_integrations(state: HTTPState) -> Router<HTTPState> {
         .route("/kinds/{kind}", put(set_kind))
         .route("/servers", get(list_servers).post(create_server))
         .route("/servers/{id}", put(update_server).delete(delete_server))
+        .route("/policies/{subject_kind}/{subject}", get(get_policy).put(set_policy))
+        .route("/policies/{subject_kind}/{subject}/check", post(check_policy))
         .route("/events", get(list_events))
         .route_layer(middleware::from_fn_with_state(permission, require_permission))
         .route_layer(middleware::from_fn_with_state(state, require_auth))
@@ -215,6 +218,105 @@ pub async fn delete_server(
 ) -> Response {
     match service::delete_server(&svc(&state), &user, &id, query.confirm).await {
         Ok(deleted) => ok(StatusCode::OK, deleted),
+        Err(e) => failure(e, None),
+    }
+}
+
+/// A policy, whole: what is left out is decided by nobody.
+#[derive(Debug, Default, Deserialize, utoipa::ToSchema)]
+pub struct SetPolicy {
+    #[serde(default)]
+    pub all: PolicyRule,
+    #[serde(default)]
+    pub chosen: ChosenRule,
+}
+
+impl SetPolicy {
+    pub fn about(self, kind: PolicySubjectKind, id: String) -> ConnectionPolicy {
+        ConnectionPolicy { subject: PolicySubject { kind, id }, all: self.all, chosen: self.chosen }
+    }
+}
+
+#[utoipa::path(
+    get,
+    tag = "install_integrations",
+    operation_id = "get_connection_policy",
+    path = "/install-integrations/policies/{subject_kind}/{subject}",
+    params(
+        ("subject_kind" = PolicySubjectKind, Path, description = "`addon` or `server`"),
+        ("subject" = String, Path, description = "Addon kind id, or global server id")
+    ),
+    responses(
+        (status = 200, description = "Which agents have it and which settings are decided for them", body = APIResponse<PolicyView>),
+        (status = 403, description = "Needs settings:integrations"),
+        (status = 404, description = "No such addon or server")
+    )
+)]
+pub async fn get_policy(
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    Path((kind, id)): Path<(PolicySubjectKind, String)>,
+) -> Response {
+    match service::get_policy(&svc(&state), &user, PolicySubject { kind, id }).await {
+        Ok(policy) => ok(StatusCode::OK, policy),
+        Err(e) => failure(e, None),
+    }
+}
+
+#[utoipa::path(
+    put,
+    tag = "install_integrations",
+    operation_id = "set_connection_policy",
+    path = "/install-integrations/policies/{subject_kind}/{subject}",
+    params(
+        ("subject_kind" = PolicySubjectKind, Path, description = "`addon` or `server`"),
+        ("subject" = String, Path, description = "Addon kind id, or global server id")
+    ),
+    request_body = SetPolicy,
+    responses(
+        (status = 200, description = "Saved; agents have it from their next turn. What they set up themselves is kept", body = APIResponse<PolicyView>),
+        (status = 403, description = "Needs settings:integrations, and settings:secrets to share a secret"),
+        (status = 404, description = "No such addon or server"),
+        (status = 409, description = "needs_setting, turned_off, or name_in_use_on_agents"),
+        (status = 422, description = "An unknown setting, a value the addon refuses, or a secret that isn't a reference to a global one")
+    )
+)]
+pub async fn set_policy(
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    Path((kind, id)): Path<(PolicySubjectKind, String)>,
+    Json(body): Json<SetPolicy>,
+) -> Response {
+    match service::set_policy(&svc(&state), &user, body.about(kind, id)).await {
+        Ok(policy) => ok(StatusCode::OK, policy),
+        Err(e) => failure(e, None),
+    }
+}
+
+#[utoipa::path(
+    post,
+    tag = "install_integrations",
+    operation_id = "check_connection_policy",
+    path = "/install-integrations/policies/{subject_kind}/{subject}/check",
+    params(
+        ("subject_kind" = PolicySubjectKind, Path, description = "`addon` or `server`"),
+        ("subject" = String, Path, description = "Addon kind id, or global server id")
+    ),
+    request_body = SetPolicy,
+    responses(
+        (status = 200, description = "What saving it would do. Nothing is changed", body = APIResponse<PolicyCheck>),
+        (status = 403, description = "Needs settings:integrations"),
+        (status = 404, description = "No such addon or server")
+    )
+)]
+pub async fn check_policy(
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    Path((kind, id)): Path<(PolicySubjectKind, String)>,
+    Json(body): Json<SetPolicy>,
+) -> Response {
+    match service::check_policy(&svc(&state), &user, body.about(kind, id)).await {
+        Ok(check) => ok(StatusCode::OK, check),
         Err(e) => failure(e, None),
     }
 }

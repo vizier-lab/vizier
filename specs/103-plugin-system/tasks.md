@@ -19,16 +19,16 @@ The plan's six build phases are here: 1 = Phases 3 and 4, 2 = 5 to 8, 3 = 9 to 1
 
 - [ ] T001 Have the mockup `specs/103-plugin-system/mockup.html` approved, and record the answers to the three open defaults (replies wait for hooks; channels and own servers can't be required; settings stay after removal) in the Assumptions of `specs/103-plugin-system/spec.md`
 - [ ] T002 [P] Spike with rmcp 3.5.1 in `crates/vizier-core/examples/test_plugin.rs`: a stdio server that answers a custom `vizier/hook` request, reads `_meta`, and while answering sends a custom request back on the same connection. Record what doesn't work in `specs/103-plugin-system/research.md` R4 before building on it
-- [ ] T003 [P] Add `semver` to the root `Cargo.toml` and `crates/vizier-core/Cargo.toml`, at the version already in `Cargo.lock`
-- [ ] T004 [P] Add `plugins: {enabled, allow_builds}`, both true by default, to `VizierConfig` in `core/config/mod.rs`, with parse tests for a config without the section
+- [X] T003 [P] Add `semver` to the root `Cargo.toml` and `crates/vizier-core/Cargo.toml`, at the version already in `Cargo.lock`
+- [X] T004 [P] Add `plugins: {enabled, allow_builds}`, both true by default, to `VizierConfig` in `core/config/mod.rs`, with parse tests for a config without the section
 - [ ] T005 Open the pull request as a draft with the label `full-ci` and the phase list in its description, once the maintainer asks for the branch to be pushed
 
 ## Phase 2: Foundational (no change in behaviour)
 
-- [ ] T006 Make the text in `KindListing`, `KindField`, `Contribution.addon` and `IntegrationKind::id` owned or borrowed (`Cow<'static, str>`, `&str`) in `core/integrations/kind.rs`, and fix every kind in `core/integrations/kinds/`; the JSON of `GET /integrations/kinds` is unchanged (snapshot test)
-- [ ] T007 In `core/integrations/mod.rs`, let `IntegrationKinds` hold a replaceable set of further kinds in an `ArcSwap` beside the fixed ones; `all()` and `by_family()` return a `Vec`, `get()` finds both; test replacing the set while others read
-- [ ] T008 [P] Move `core/agents/shell/process_tree.rs` to `core/process/tree.rs` (turning `core/process.rs` into `core/process/mod.rs`) and add `core/process/environment.rs`: an empty environment plus the allowed names for each system, with a test that a set `VIZIER_*` variable and a provider key don't pass
-- [ ] T009 [P] Add `sent_to` to `KindField` and mark it on the address fields of every built-in kind in `core/integrations/kinds/` that sends a secret; a test lists kinds with a secret and no mark, so that a new one is a decision
+- [X] T006 Make the text in `KindListing`, `KindField`, `Contribution.addon` and `IntegrationKind::id` owned or borrowed (`Cow<'static, str>`, `&str`) in `core/integrations/kind.rs`, and fix every kind in `core/integrations/kinds/`; the JSON of `GET /integrations/kinds` is unchanged (snapshot test)
+- [X] T007 In `core/integrations/mod.rs`, let `IntegrationKinds` hold a replaceable set of further kinds in an `ArcSwap` beside the fixed ones; `all()` and `by_family()` return a `Vec`, `get()` finds both; test replacing the set while others read
+- [X] T008 [P] Move `core/agents/shell/process_tree.rs` to `core/process/tree.rs` (turning `core/process.rs` into `core/process/mod.rs`) and add `core/process/environment.rs`: an empty environment plus the allowed names for each system, with a test that a set `VIZIER_*` variable and a provider key don't pass
+- [X] T009 [P] Add `sent_to` to `KindField` and mark it on the address fields of every built-in kind in `core/integrations/kinds/` that sends a secret; a test lists kinds with a secret and no mark, so that a new one is a decision
 
 **Done when**: `cargo test --workspace` and `just web-check` pass with no changed expectation.
 
@@ -37,18 +37,18 @@ The plan's six build phases are here: 1 = Phases 3 and 4, 2 = 5 to 8, 3 = 9 to 1
 **Goal**: an administrator turns an addon on for all agents with a shared, locked key.
 **Independent test**: quickstart A1 to A3.
 
-- [ ] T010 [US1] Add the tables `connection_policy`, `connection_policy_agent`, `connection_policy_setting` and `policy_opt_out` per data-model.md
-- [ ] T011 [US1] Define the policy types in `core/schema/integration.rs` and write `core/storage/connection_policy.rs` with its SQL: read all in one query set, replace one whole, opt out and in; each write adds its `install_integration_event` in the same transaction (names of settings only)
-- [ ] T012 [US1] Write `core/integrations/policy.rs`: the pure overlay (chosen over all by field, required wins, locked over own over default, everything locked when a secret is shared and the kind marks no `sent_to`), table-tested for every row of the rules in data-model.md
-- [ ] T013 [US1] Apply the overlay in `core/integrations/effective.rs::in_use`: synthesize an `Integration` for agents without a row, resolve `${global:secret:…}` for policy values only, and register those values with the redactor in `core/integrations/mod.rs`
+- [X] T010 [US1] Add the tables `connection_policy`, `connection_policy_agent`, `connection_policy_setting` and `policy_opt_out` per data-model.md
+- [X] T011 [US1] Define the policy types in `core/schema/integration.rs` and write `core/storage/connection_policy.rs` with its SQL: read all in one query set, replace one whole, opt out and in; each write adds its `install_integration_event` in the same transaction (names of settings only)
+- [X] T012 [US1] Write `core/integrations/policy.rs`: the pure overlay (chosen over all by field, required wins, locked over own over default, everything locked when a secret is shared and the kind marks no `sent_to`), table-tested for every row of the rules in data-model.md
+- [X] T013 [US1] Apply the overlay in `core/integrations/effective.rs::in_use`: synthesize an `Integration` for agents without a row, resolve `${global:secret:…}` for policy values only, and register those values with the redactor in `core/integrations/mod.rs`
 - [ ] T014 [US1] Make `VizierAgent::current_tools()` in `core/agents/agent/mod.rs` return an error when the policy can't be read, and end the start of work with a message that can be retried in every caller (chat, prompt, dream, reflect, side chat, check, redactor); test with a storage that fails
-- [ ] T015 [US1] Write policy reading, checking and setting in `core/service/install_integrations.rs` over `core/integrations/install.rs` with the refusals of contracts/policy.md; only a person with `settings:integrations`; global secrets show where a policy uses them (`core/integrations/references.rs`)
-- [ ] T016 [US1] In `core/integrations/service.rs`, fill `policy` on what an owner sees, refuse changes to locked fields with `set_by_administrator`, and add the opt-out; no secret name in any owner response
-- [ ] T017 [US1] Add the routes of contracts/policy.md to `http/api/v1/install_integrations.rs` and `http/api/v1/integrations.rs`, with `grpc/services/install_integrations.rs` and `agent_integrations.rs`
+- [X] T015 [US1] Write policy reading, checking and setting in `core/service/install_integrations.rs` over `core/integrations/install.rs` with the refusals of contracts/policy.md; only a person with `settings:integrations`; global secrets show where a policy uses them (`core/integrations/references.rs`)
+- [X] T016 [US1] In `core/integrations/service.rs`, fill `policy` on what an owner sees, refuse changes to locked fields with `set_by_administrator`, and add the opt-out; no secret name in any owner response
+- [X] T017 [US1] Add the routes of contracts/policy.md to `http/api/v1/install_integrations.rs` and `http/api/v1/integrations.rs`, with `grpc/services/install_integrations.rs` and `agent_integrations.rs`
 - [ ] T018 [P] [US1] In `design/`, extend `InstallSwitchRow` to four choices, and add `PolicyPick` (all or chosen agents, with the existing agent picker) and `ManagedField`
 - [ ] T019 [US1] Extend `ui/api/endpoints/installIntegrations.ts` and `integrations.ts`, and build the addon policy screen in `ui/screens/settings/integrations/` (`InstallPage.tsx`, `KindRow.tsx`, new `PolicyForm.tsx`)
 - [ ] T020 [US1] Show managed addons and fields to owners in `ui/screens/integrations/AddonForm.tsx` and `ui/screens/agents/settings/AddonsSection.tsx`, with component tests for locked, default and opted out
-- [ ] T021 [US1] Create `crates/vizier-core/tests/plugins_e2e.rs` with dummyplug and script quickstart A1 to A3; one test searches every response, event, log and export for the shared secret
+- [X] T021 [US1] Create `crates/vizier-core/tests/plugins_e2e.rs` with dummyplug and script quickstart A1 to A3; one test searches every response, event, log and export for the shared secret
 
 **Checkpoint**: useful alone, with no plugin installed.
 
@@ -57,13 +57,13 @@ The plan's six build phases are here: 1 = Phases 3 and 4, 2 = 5 to 8, 3 = 9 to 1
 **Goal**: required connections that can't be removed by any way there is.
 **Independent test**: quickstart A4 to A6.
 
-- [ ] T022 [US2] Extend `core/integrations/policy.rs` and `effective.rs` to global servers: required and default connect agents, opt-out disconnects, an own server with the name is skipped for a default and blocks requiring
-- [ ] T023 [US2] Write `policy::check_change` and call it from every write in `core/integrations/service.rs` (create, update, delete, connect) and from turning off or deleting in `core/integrations/install.rs`
-- [ ] T024 [US2] Pass the refusal through unchanged in the `*_integration` tools in `core/agents/tools/`, in `core/metavizier/`, and keep policy values out of exports and refused settings aside in imports in `core/agent_file/`
+- [X] T022 [US2] Extend `core/integrations/policy.rs` and `effective.rs` to global servers: required and default connect agents, opt-out disconnects, an own server with the name is skipped for a default and blocks requiring
+- [X] T023 [US2] Write `policy::check_change` and call it from every write in `core/integrations/service.rs` (create, update, delete, connect) and from turning off or deleting in `core/integrations/install.rs`
+- [X] T024 [US2] Pass the refusal through unchanged in the `*_integration` tools in `core/agents/tools/`, in `core/metavizier/`, and keep policy values out of exports and refused settings aside in imports in `core/agent_file/`
 - [ ] T025 [US2] Write one test for each row of the "Refused under a policy" table in contracts/policy.md, over service, HTTP, gRPC, agent tool, Metavizier and import, in `crates/vizier-core/tests/plugins_e2e.rs` and `crates/vizier-http/tests/`
 - [ ] T026 [P] [US2] In `design/`, extend `GlobalServerRow` with the four choices and add the "Required by your administrator" state to the connection rows
 - [ ] T027 [US2] Build the server policy in `ui/screens/integrations/GlobalServers.tsx` with the check's result before saving (agents gained, names in the way), and the required state in `ui/screens/integrations/ConnectionsFrame.tsx`
-- [ ] T028 [US2] Script quickstart A4 to A6 in `crates/vizier-core/tests/plugins_e2e.rs`, including a required server that is down
+- [X] T028 [US2] Script quickstart A4 to A6 in `crates/vizier-core/tests/plugins_e2e.rs`, including a required server that is down
 - [ ] T029 [P] [US2] Write `docs/src/configuration/policy.md`, add it to `docs/src/SUMMARY.md`, link it from `install-integrations.md` and `mcp.md`, and add the overlay to `docs/architecture/integrations.md`
 
 **Checkpoint**: policy is complete.

@@ -14,7 +14,7 @@ use crate::{
     auth::Principal,
     integrations::install,
     schema::{InstallAction, MCP_KIND, Requester, SecretAction},
-    storage::{global_secret::GlobalSecretStorage, install_integration::InstallIntegrationStorage},
+    storage::{connection_policy::ConnectionPolicyStorage, global_secret::GlobalSecretStorage, install_integration::InstallIntegrationStorage},
 };
 
 fn require(who: &Principal) -> Result<(), ServiceError> {
@@ -38,6 +38,17 @@ async fn uses(s: &Services) -> Result<HashMap<String, Vec<SecretUse>>, ServiceEr
                 kind: MCP_KIND.into(),
                 name: server.name.clone(),
                 agents: Some(server.agents.len()),
+            });
+        }
+    }
+    for policy in s.deps().storage.list_policies().await.map_err(storage)? {
+        let Some(kind) = s.deps().integration_kinds.get(&policy.subject.id) else { continue };
+        for name in install::secrets_of_policy(s.deps(), &policy) {
+            out.entry(name).or_default().push(SecretUse {
+                id: policy.subject.id.clone(),
+                kind: policy.subject.id.clone(),
+                name: kind.listing().name.into_owned(),
+                agents: None,
             });
         }
     }

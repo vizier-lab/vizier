@@ -349,6 +349,10 @@ pub enum InstallAction {
     Created,
     Edited,
     Deleted,
+    /// Agents add it themselves, as without a policy.
+    MadeAvailable,
+    OnByDefault,
+    Required,
 }
 
 impl InstallAction {
@@ -359,6 +363,9 @@ impl InstallAction {
             Self::Created => "created",
             Self::Edited => "edited",
             Self::Deleted => "deleted",
+            Self::MadeAvailable => "made_available",
+            Self::OnByDefault => "on_by_default",
+            Self::Required => "required",
         }
     }
 
@@ -369,6 +376,9 @@ impl InstallAction {
             "created" => Self::Created,
             "edited" => Self::Edited,
             "deleted" => Self::Deleted,
+            "made_available" => Self::MadeAvailable,
+            "on_by_default" => Self::OnByDefault,
+            "required" => Self::Required,
             _ => return None,
         })
     }
@@ -423,6 +433,9 @@ mod tests {
             InstallAction::Created,
             InstallAction::Edited,
             InstallAction::Deleted,
+            InstallAction::MadeAvailable,
+            InstallAction::OnByDefault,
+            InstallAction::Required,
         ] {
             assert_eq!(InstallAction::parse(action.as_str()), Some(action));
         }

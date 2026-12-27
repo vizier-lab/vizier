@@ -1933,7 +1933,7 @@ mod tests {
                 crate::schema::IntegrationFamily::Channel
             }
             fn listing(&self) -> crate::integrations::kind::KindListing {
-                crate::integrations::kind::KindListing { name: "Named", description: "", icon: "", fields: vec![] }
+                crate::integrations::kind::KindListing { name: "Named".into(), description: "".into(), icon: "".into(), fields: vec![] }
             }
             fn platform(&self) -> Option<crate::schema::ChannelPlatform> {
                 Some(crate::schema::ChannelPlatform::Discord)

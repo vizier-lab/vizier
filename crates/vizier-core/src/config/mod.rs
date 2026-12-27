@@ -190,6 +190,9 @@ pub struct VizierConfig {
     /// Deleting old conversations and files. Off unless set; the desktop app keeps its own.
     #[serde(default)]
     pub cleanup: crate::schema::cleanup::CleanupConfig,
+    /// Plugins: programs and scripts an administrator installs.
+    #[serde(default)]
+    pub plugins: PluginsConfig,
     /// Trusted reverse proxy addresses or CIDRs for forwarded headers.
     #[serde(default)]
     pub trusted_proxies: Vec<String>,
@@ -221,6 +224,27 @@ impl Default for SubagentsConfig {
         Self {
             max_depth: default_subagents_max_depth(),
         }
+    }
+}
+
+/// What plugins may do on this server, whatever a role allows.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+pub struct PluginsConfig {
+    /// Off starts no plugin at all. Agents that need a required guard don't run then.
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    /// Off refuses plugins that have to be built on this server.
+    #[serde(default = "yes")]
+    pub allow_builds: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for PluginsConfig {
+    fn default() -> Self {
+        Self { enabled: true, allow_builds: true }
     }
 }
 
@@ -527,10 +551,24 @@ impl Default for VizierConfig {
             uploads: UploadsConfig::default(),
             local_speech: LocalSpeech::default(),
             cleanup: Default::default(),
+            plugins: PluginsConfig::default(),
             trusted_proxies: Vec::new(),
             base_url: None,
             fleet: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod plugins_config_tests {
+    use super::PluginsConfig;
+
+    #[test]
+    fn plugins_are_on_unless_said_otherwise() {
+        let read = |text: &str| serde_yaml::from_str::<PluginsConfig>(text).unwrap();
+        assert_eq!(read("{}"), PluginsConfig::default());
+        assert_eq!(read("allow_builds: false"), PluginsConfig { enabled: true, allow_builds: false });
+        assert_eq!(read("enabled: false"), PluginsConfig { enabled: false, allow_builds: true });
     }
 }
 

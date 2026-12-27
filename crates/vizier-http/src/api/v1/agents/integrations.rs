@@ -11,7 +11,7 @@ use axum::{
     Extension, Json, Router,
     extract::{Path, Query, State},
     response::Response,
-    routing::{delete, get, put},
+    routing::{delete, get, post, put},
 };
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
@@ -37,6 +37,7 @@ pub fn integrations() -> Router<HTTPState> {
         .route("/", get(list).post(create))
         .route("/grants", get(get_grants).put(set_grants))
         .route("/events", get(list_events))
+        .route("/policy/{kind}", post(set_default))
         .route("/{integration_id}", delete(remove))
         .route("/{integration_id}/attachment", put(set_attachment))
 }
@@ -113,6 +114,40 @@ pub struct CreateIntegration {
     pub settings: serde_json::Value,
     #[serde(default = "default_true")]
     pub enabled: bool,
+}
+
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
+pub struct SetDefaultAddon {
+    pub on: bool,
+}
+
+#[utoipa::path(
+    post,
+    tag = "agent_integrations",
+    operation_id = "set_agent_default_addon",
+    path = "/agents/{agent_id}/integrations/policy/{kind}",
+    params(
+        ("agent_id" = String, Path, description = "Agent ID"),
+        ("kind" = String, Path, description = "Addon kind id")
+    ),
+    request_body = SetDefaultAddon,
+    responses(
+        (status = 200, description = "The addon an administrator turned on by default is turned off for this agent, or on again", body = crate::models::response::APIResponse<IntegrationItem>),
+        (status = 403, description = "The caller may not manage this agent's addons"),
+        (status = 404, description = "Agent or addon not found"),
+        (status = 409, description = "set_by_administrator: the addon is required")
+    )
+)]
+pub async fn set_default(
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    Path((agent_id, kind)): Path<(String, String)>,
+    Json(body): Json<SetDefaultAddon>,
+) -> Response {
+    match service::set_default_addon(&svc(&state), &user, &agent_id, &kind, body.on).await {
+        Ok(item) => ok(StatusCode::OK, item),
+        Err(e) => fail(e),
+    }
 }
 
 fn empty_settings() -> serde_json::Value {

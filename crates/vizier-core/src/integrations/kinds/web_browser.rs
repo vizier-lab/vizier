@@ -25,9 +25,9 @@ impl IntegrationKind for WebBrowserKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "Web browser",
-            description: "Browse web pages on your computer while you chat in the desktop app",
-            icon: ID,
+            name: "Web browser".into(),
+            description: "Browse web pages on your computer while you chat in the desktop app".into(),
+            icon: ID.into(),
             fields: vec![],
         }
     }

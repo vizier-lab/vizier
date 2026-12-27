@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 10
+    "minor": 11
   },
   "openapi": {
     "components": {
@@ -458,6 +458,9 @@
           "properties": {
             "data": {
               "properties": {
+                "availability": {
+                  "$ref": "#/components/schemas/Availability"
+                },
                 "connected": {
                   "type": "boolean"
                 },
@@ -486,7 +489,8 @@
                 "name",
                 "description",
                 "connected",
-                "name_taken"
+                "name_taken",
+                "availability"
               ],
               "type": "object"
             },
@@ -2707,6 +2711,13 @@
                   },
                   "type": "array"
                 },
+                "agents_covered": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "availability": {
+                  "$ref": "#/components/schemas/Availability"
+                },
                 "enabled": {
                   "type": "boolean"
                 },
@@ -2731,6 +2742,8 @@
                 "name",
                 "description",
                 "enabled",
+                "availability",
+                "agents_covered",
                 "settings",
                 "agents",
                 "missing_secrets"
@@ -2933,6 +2946,13 @@
                   },
                   "type": "array"
                 },
+                "agents_covered": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "availability": {
+                  "$ref": "#/components/schemas/Availability"
+                },
                 "family": {
                   "$ref": "#/components/schemas/IntegrationFamily"
                 },
@@ -2969,6 +2989,8 @@
                 "description",
                 "icon",
                 "on",
+                "availability",
+                "agents_covered",
                 "agents"
               ],
               "type": "object"
@@ -3113,6 +3135,16 @@
                       "oneOf": [
                         {
                           "$ref": "#/components/schemas/LegacyLinked"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "policy": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/PolicyNote"
                         },
                         {
                           "type": "null"
@@ -4085,6 +4117,114 @@
               },
               "required": [
                 "alive"
+              ],
+              "type": "object"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_PolicyCheck": {
+          "properties": {
+            "data": {
+              "properties": {
+                "agents_covered": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "agents_gained": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "locked": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "names_in_the_way": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "needs_settings": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "problem": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "agents_covered",
+                "agents_gained",
+                "names_in_the_way",
+                "locked",
+                "needs_settings"
+              ],
+              "type": "object"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_PolicyView": {
+          "properties": {
+            "data": {
+              "properties": {
+                "all": {
+                  "$ref": "#/components/schemas/PolicyRule"
+                },
+                "chosen": {
+                  "$ref": "#/components/schemas/ChosenRule"
+                },
+                "own_setups": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "subject_kind": {
+                  "$ref": "#/components/schemas/PolicySubjectKind"
+                }
+              },
+              "required": [
+                "subject_kind",
+                "subject",
+                "all",
+                "chosen",
+                "own_setups"
               ],
               "type": "object"
             },
@@ -6274,6 +6414,13 @@
                     },
                     "type": "array"
                   },
+                  "agents_covered": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "availability": {
+                    "$ref": "#/components/schemas/Availability"
+                  },
                   "enabled": {
                     "type": "boolean"
                   },
@@ -6298,6 +6445,8 @@
                   "name",
                   "description",
                   "enabled",
+                  "availability",
+                  "agents_covered",
                   "settings",
                   "agents",
                   "missing_secrets"
@@ -6333,6 +6482,13 @@
                       "$ref": "#/components/schemas/UsingAgent"
                     },
                     "type": "array"
+                  },
+                  "agents_covered": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "availability": {
+                    "$ref": "#/components/schemas/Availability"
                   },
                   "family": {
                     "$ref": "#/components/schemas/IntegrationFamily"
@@ -6370,6 +6526,8 @@
                   "description",
                   "icon",
                   "on",
+                  "availability",
+                  "agents_covered",
                   "agents"
                 ],
                 "type": "object"
@@ -8738,6 +8896,9 @@
         },
         "AgentGlobalServer": {
           "properties": {
+            "availability": {
+              "$ref": "#/components/schemas/Availability"
+            },
             "connected": {
               "type": "boolean"
             },
@@ -8766,7 +8927,8 @@
             "name",
             "description",
             "connected",
-            "name_taken"
+            "name_taken",
+            "availability"
           ],
           "type": "object"
         },
@@ -9689,6 +9851,14 @@
           ],
           "type": "string"
         },
+        "Availability": {
+          "enum": [
+            "available",
+            "default",
+            "required"
+          ],
+          "type": "string"
+        },
         "BreakdownRow": {
           "properties": {
             "calls": {
@@ -10211,6 +10381,28 @@
             "label"
           ],
           "type": "object"
+        },
+        "ChosenRule": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/PolicyRule"
+            },
+            {
+              "properties": {
+                "agents": {
+                  "items": {
+                    "$ref": "#/components/schemas/String"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "agents"
+              ],
+              "type": "object"
+            }
+          ]
         },
         "CleanupNextRuns": {
           "properties": {
@@ -13430,6 +13622,13 @@
               },
               "type": "array"
             },
+            "agents_covered": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "availability": {
+              "$ref": "#/components/schemas/Availability"
+            },
             "enabled": {
               "type": "boolean"
             },
@@ -13454,6 +13653,8 @@
             "name",
             "description",
             "enabled",
+            "availability",
+            "agents_covered",
             "settings",
             "agents",
             "missing_secrets"
@@ -13568,6 +13769,19 @@
           ],
           "type": "object"
         },
+        "HeldSetting": {
+          "properties": {
+            "hold": {
+              "$ref": "#/components/schemas/Hold"
+            },
+            "value": {}
+          },
+          "required": [
+            "hold",
+            "value"
+          ],
+          "type": "object"
+        },
         "HistoryQuery": {
           "properties": {
             "before": {
@@ -13607,6 +13821,13 @@
             }
           },
           "type": "object"
+        },
+        "Hold": {
+          "enum": [
+            "default",
+            "locked"
+          ],
+          "type": "string"
         },
         "ImageGenProvider": {
           "enum": [
@@ -13909,7 +14130,10 @@
             "turned_off",
             "created",
             "edited",
-            "deleted"
+            "deleted",
+            "made_available",
+            "on_by_default",
+            "required"
           ],
           "type": "string"
         },
@@ -13982,6 +14206,13 @@
               },
               "type": "array"
             },
+            "agents_covered": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "availability": {
+              "$ref": "#/components/schemas/Availability"
+            },
             "family": {
               "$ref": "#/components/schemas/IntegrationFamily"
             },
@@ -14018,6 +14249,8 @@
             "description",
             "icon",
             "on",
+            "availability",
+            "agents_covered",
             "agents"
           ],
           "type": "object"
@@ -14157,6 +14390,16 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/LegacyLinked"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "policy": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PolicyNote"
                     },
                     {
                       "type": "null"
@@ -14575,6 +14818,12 @@
             },
             "required": {
               "type": "boolean"
+            },
+            "sent_to": {
+              "type": [
+                "boolean",
+                "null"
+              ]
             },
             "type": {
               "$ref": "#/components/schemas/FieldType"
@@ -16579,6 +16828,133 @@
               "type": "object"
             }
           ]
+        },
+        "PolicyCheck": {
+          "properties": {
+            "agents_covered": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "agents_gained": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "locked": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "names_in_the_way": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "needs_settings": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "problem": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "agents_covered",
+            "agents_gained",
+            "names_in_the_way",
+            "locked",
+            "needs_settings"
+          ],
+          "type": "object"
+        },
+        "PolicyNote": {
+          "properties": {
+            "availability": {
+              "$ref": "#/components/schemas/Availability"
+            },
+            "defaults": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "locked": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "turned_off_here": {
+              "type": "boolean"
+            },
+            "values": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "availability",
+            "locked",
+            "defaults",
+            "values",
+            "turned_off_here"
+          ],
+          "type": "object"
+        },
+        "PolicyRule": {
+          "properties": {
+            "availability": {
+              "$ref": "#/components/schemas/Availability"
+            },
+            "settings": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/HeldSetting"
+              },
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "PolicySubjectKind": {
+          "enum": [
+            "addon",
+            "server"
+          ],
+          "type": "string"
+        },
+        "PolicyView": {
+          "properties": {
+            "all": {
+              "$ref": "#/components/schemas/PolicyRule"
+            },
+            "chosen": {
+              "$ref": "#/components/schemas/ChosenRule"
+            },
+            "own_setups": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "subject_kind": {
+              "$ref": "#/components/schemas/PolicySubjectKind"
+            }
+          },
+          "required": [
+            "subject_kind",
+            "subject",
+            "all",
+            "chosen",
+            "own_setups"
+          ],
+          "type": "object"
         },
         "Preset": {
           "enum": [
@@ -19532,6 +19908,17 @@
           ],
           "type": "object"
         },
+        "SetDefaultAddon": {
+          "properties": {
+            "on": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "on"
+          ],
+          "type": "object"
+        },
         "SetGrants": {
           "properties": {
             "addon": {
@@ -19564,6 +19951,17 @@
           "required": [
             "on"
           ],
+          "type": "object"
+        },
+        "SetPolicy": {
+          "properties": {
+            "all": {
+              "$ref": "#/components/schemas/PolicyRule"
+            },
+            "chosen": {
+              "$ref": "#/components/schemas/ChosenRule"
+            }
+          },
           "type": "object"
         },
         "SetSecretRequest": {
@@ -26470,6 +26868,53 @@
           }
         }
       },
+      "/agents/{agent_id}/integrations/policy/{kind}": {
+        "post": {
+          "operationId": "set_agent_default_addon",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "agent_id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "path",
+              "name": "kind",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetDefaultAddon"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_IntegrationItem"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {},
+            "409": {}
+          }
+        }
+      },
       "/agents/{agent_id}/integrations/{integration_id}": {
         "delete": {
           "operationId": "remove_agent_integration",
@@ -30528,6 +30973,134 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/APIResponse_InstallKind"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {}
+          }
+        }
+      },
+      "/install-integrations/policies/{subject_kind}/{subject}": {
+        "get": {
+          "operationId": "get_connection_policy",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "subject_kind",
+              "required": true,
+              "schema": {
+                "$ref": "#/components/schemas/PolicySubjectKind"
+              }
+            },
+            {
+              "in": "path",
+              "name": "subject",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_PolicyView"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {}
+          }
+        },
+        "put": {
+          "operationId": "set_connection_policy",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "subject_kind",
+              "required": true,
+              "schema": {
+                "$ref": "#/components/schemas/PolicySubjectKind"
+              }
+            },
+            {
+              "in": "path",
+              "name": "subject",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetPolicy"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_PolicyView"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {},
+            "409": {},
+            "422": {}
+          }
+        }
+      },
+      "/install-integrations/policies/{subject_kind}/{subject}/check": {
+        "post": {
+          "operationId": "check_connection_policy",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "subject_kind",
+              "required": true,
+              "schema": {
+                "$ref": "#/components/schemas/PolicySubjectKind"
+              }
+            },
+            {
+              "in": "path",
+              "name": "subject",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetPolicy"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_PolicyCheck"
                   }
                 }
               }

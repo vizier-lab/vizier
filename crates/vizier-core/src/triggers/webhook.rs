@@ -205,9 +205,9 @@ impl TriggerKind for WebhookKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "Webhook",
-            description: "An outside system starts a run by sending a request to this trigger's address",
-            icon: "webhook",
+            name: "Webhook".into(),
+            description: "An outside system starts a run by sending a request to this trigger's address".into(),
+            icon: "webhook".into(),
             fields: vec![
                 KindField::new("token", "Secret", FieldType::Secret).generated(),
                 KindField::new("filter", "Only accept requests where (e.g. body.ref=refs/heads/master)", FieldType::StringList),

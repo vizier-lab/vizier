@@ -1,5 +1,5 @@
 //! What an agent may use right now: its own integrations and the global servers it is connected
-//! to, without what the install turned off.
+//! to, with what an administrator decided laid over them and without what the install turned off.
 //!
 //! Anything that acts on an integration asks here. `IntegrationStorage::list_agent_integrations`
 //! returns what is stored, which a switch does not change; it is for showing and managing.
@@ -9,11 +9,11 @@ use std::collections::{HashMap, HashSet};
 use anyhow::Result;
 
 use crate::{
-    integrations::{IntegrationKinds, resolve},
+    agents::mcp::NOT_SET_UP,
+    integrations::{IntegrationKinds, policy, resolve},
     schema::{GlobalServer, Integration},
     storage::{
-        VizierStorage, install_integration::InstallIntegrationStorage, integration::IntegrationStorage,
-        secret::SecretStorage,
+        VizierStorage, install_integration::InstallIntegrationStorage, secret::SecretStorage,
     },
 };
 
@@ -47,9 +47,8 @@ pub async fn in_use(storage: &VizierStorage, kinds: &IntegrationKinds, agent_id:
     // next start of work looks again.
     let revision = storage.install_revision().await?;
     let off = kinds_off(storage).await?;
-    let own = storage.list_agent_integrations(agent_id).await?;
-    let servers = storage.connected_servers(agent_id).await?;
-    let mut out = select(agent_id, own, servers, &off, revision);
+    let (connections, _) = policy::connections(storage, kinds, agent_id).await?;
+    let mut out = select(agent_id, connections.integrations, connections.servers, &off, revision);
     // Before the values, for the same reason as the revision.
     if resolve::uses_agent_secrets(kinds, &out.integrations) {
         out.secrets_seen = Some(storage.agent_secret_revision(agent_id).await?);
@@ -57,6 +56,15 @@ pub async fn in_use(storage: &VizierStorage, kinds: &IntegrationKinds, agent_id:
     let resolved = resolve::resolve(storage, kinds, std::mem::take(&mut out.integrations)).await?;
     out.integrations = resolved.usable;
     out.unusable = resolved.unusable;
+    for mut integration in std::mem::take(&mut out.integrations) {
+        if let Some(held) = connections.held.get(&integration.id)
+            && !resolve::fill_held(storage, kinds, &mut integration, held).await?
+        {
+            out.unusable.insert(integration.id, NOT_SET_UP.to_string());
+            continue;
+        }
+        out.integrations.push(integration);
+    }
     Ok(out)
 }
 

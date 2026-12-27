@@ -54,7 +54,7 @@ impl VizierAgent {
         instruction: String,
     ) -> Result<String> {
         let model = self.model_for(AgentActivity::Learning).await?;
-        let snapshot = self.current_tools().await;
+        let snapshot = self.current_tools().await?;
         // Every definition the chat's turns send, though fewer may be called: a shorter list
         // would break the cached prefix.
         let tools = snapshot.tools().await?;

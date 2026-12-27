@@ -837,6 +837,9 @@ async fn refresh_session_detail(
 **only response the summarize title**"#,
         request_prompt
     );
+    let Ok(secret_redactor) = agent.secret_redactor().await else {
+        return;
+    };
     let ctx = ToolContext {
         handoff: Default::default(),
         direct_message: None,
@@ -857,7 +860,7 @@ async fn refresh_session_detail(
         deadline: None,
         run_choice: None,
         dream_sources: vec![],
-        secret_redactor: agent.secret_redactor().await,
+        secret_redactor,
         detached: false,
         parent_detached_id: None,
         custom: Default::default(),

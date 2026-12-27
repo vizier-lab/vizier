@@ -50,9 +50,9 @@ impl IntegrationKind for WhatsAppKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "WhatsApp",
-            description: "Chat with the agent on WhatsApp, as a linked device (unofficial)",
-            icon: "whatsapp",
+            name: "WhatsApp".into(),
+            description: "Chat with the agent on WhatsApp, as a linked device (unofficial)".into(),
+            icon: "whatsapp".into(),
             fields: vec![
                 KindField::new("phone_number", "Phone number", FieldType::String).required(),
                 KindField::new("allowed_numbers", "Allowed numbers", FieldType::StringList),

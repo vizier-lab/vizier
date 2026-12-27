@@ -638,7 +638,7 @@ fn entered(
         let typed = match field.field_type {
             FieldType::Secret | FieldType::SecretMap | FieldType::String | FieldType::Code => None,
             FieldType::Select => {
-                if !field.options.contains(&value.as_str()) {
+                if !field.options.iter().any(|option| *option == value) {
                     return Err(refuse(&format!("it is one of {}", field.options.join(", "))));
                 }
                 None

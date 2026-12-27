@@ -27,6 +27,7 @@ mod history;
 #[cfg(test)]
 mod history_search_tests;
 mod global_secret;
+mod connection_policy;
 mod install_integration;
 mod integration;
 mod learning;
@@ -1474,6 +1475,41 @@ pub fn init_integration_schema(conn: &Connection) -> Result<()> {
             kind          TEXT PRIMARY KEY,
             turned_off_by TEXT NOT NULL,
             turned_off_at TEXT NOT NULL
+        );
+
+        -- What an administrator decided about a connection for all or for chosen agents.
+        CREATE TABLE IF NOT EXISTS connection_policy (
+            id           TEXT PRIMARY KEY,
+            subject_kind TEXT NOT NULL,
+            subject      TEXT NOT NULL,
+            scope        TEXT NOT NULL,
+            availability TEXT NOT NULL,
+            updated_by   TEXT NOT NULL,
+            updated_at   TEXT NOT NULL,
+            UNIQUE (subject_kind, subject, scope)
+        );
+
+        CREATE TABLE IF NOT EXISTS connection_policy_agent (
+            policy_id TEXT NOT NULL REFERENCES connection_policy(id) ON DELETE CASCADE,
+            agent_id  TEXT NOT NULL,
+            PRIMARY KEY (policy_id, agent_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS connection_policy_setting (
+            policy_id TEXT NOT NULL REFERENCES connection_policy(id) ON DELETE CASCADE,
+            field     TEXT NOT NULL,
+            hold      TEXT NOT NULL,
+            value     TEXT NOT NULL,
+            PRIMARY KEY (policy_id, field)
+        );
+
+        CREATE TABLE IF NOT EXISTS policy_opt_out (
+            subject_kind TEXT NOT NULL,
+            subject      TEXT NOT NULL,
+            agent_id     TEXT NOT NULL,
+            opted_by     TEXT NOT NULL,
+            opted_at     TEXT NOT NULL,
+            PRIMARY KEY (subject_kind, subject, agent_id)
         );
 
         CREATE TABLE IF NOT EXISTS global_mcp_server (

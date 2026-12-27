@@ -10,23 +10,22 @@ Routes under `/api/v1/install-integrations`, all needing `settings:integrations`
 | `POST /policies/{addon\|server}/{id}/check` | what setting it would do: agents gained, names in the way, missing settings, needed addons that come along |
 
 ```json
-{ "availability": "required",
-  "all": { "settings": { "api_key": { "hold": "locked", "value": "${global:secret:BRAVE_API_KEY}" },
+{ "all": { "availability": "available", "settings": { "api_key": { "hold": "locked", "value": "${global:secret:BRAVE_API_KEY}" },
                           "count": { "hold": "default", "value": 10 } } },
   "chosen": { "agents": ["talos"], "availability": "required", "settings": {} } }
 ```
 
-Refusals (`409` unless said): `needs_setting {fields}`, `turned_off`, `name_in_use {agents}`, `422 not_a_secret_reference`, `not_found`.
+Refusals (`409` unless said): `needs_setting {fields}`, `turned_off`, `name_in_use {agents}`, `422` with a message for a secret that isn't a reference to a global one, `not_found`.
 
 ## What an owner sees
 
 `GET /agents/{id}/integrations` gains on each entry:
 
 ```json
-"policy": { "availability": "required", "locked": ["api_key", "url"], "defaults": ["count"], "turned_off_here": false }
+"policy": { "availability": "required", "locked": ["api_key", "url"], "defaults": ["count"], "turned_off_here": false, "values": { "count": 10 } }
 ```
 
-An entry that exists only through a policy has the id `policy:<kind>` and no other fields filled in. A locked secret is never named, not even its reference.
+An entry that exists only through a policy has the id `policy:<kind>` and no other fields filled in. A locked secret is never named, not even its reference; `values` holds only what isn't secret. A default that was turned off is still listed, with `enabled: false`.
 
 `POST /agents/{id}/integrations/policy/{kind}` `{ "on": false }` turns a default off or on again for this agent.
 

@@ -35,9 +35,9 @@ impl IntegrationKind for ShellKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "Shell",
-            description: "Run commands on the machine running Vizier, starting in its home directory",
-            icon: "shell",
+            name: "Shell".into(),
+            description: "Run commands on the machine running Vizier, starting in its home directory".into(),
+            icon: "shell".into(),
             fields: vec![KindField::new("env", "Environment", FieldType::Secret)],
         }
     }
@@ -75,7 +75,7 @@ impl IntegrationKind for ShellKind {
         Contribution {
             native: VizierToolSet::new().tool(ShellExec(Arc::new(shell))),
             mcp: None,
-            addon: Some(self.id()),
+            addon: Some(ID.into()),
         }
     }
 }

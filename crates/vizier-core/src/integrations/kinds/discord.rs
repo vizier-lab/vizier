@@ -38,9 +38,9 @@ impl IntegrationKind for DiscordKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "Discord",
-            description: "Chat with the agent from a Discord bot",
-            icon: "discord",
+            name: "Discord".into(),
+            description: "Chat with the agent from a Discord bot".into(),
+            icon: "discord".into(),
             fields: token_fields(),
         }
     }

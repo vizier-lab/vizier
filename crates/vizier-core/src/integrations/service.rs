@@ -16,14 +16,17 @@ use crate::{
         access::{self, Caller},
         effective,
         kind::IntegrationKind,
+        policy::{self, AgentPolicies, PolicyNote},
         references::{self, Target},
     },
     schema::{
         AgentConfig, AgentId, EventAction, EventDraft, GlobalServer, Integration,
         IntegrationChanged, IntegrationFamily, IntegrationStatus, Requester,
+        policy::{Availability, PolicyRule, PolicySubject},
     },
     storage::{
         agent::AgentStorage,
+        connection_policy::ConnectionPolicyStorage,
         install_integration::InstallIntegrationStorage,
         integration::{IntegrationConflict, IntegrationStorage},
     },
@@ -84,6 +87,12 @@ pub enum ServiceError {
     CapabilityUnavailable(&'static str),
     /// An administrator turned it off for the whole install.
     TurnedOff { name: String },
+    /// An administrator requires it on this agent.
+    Required { name: String },
+    /// An administrator set these settings.
+    Locked { name: String, fields: Vec<String> },
+    /// It can't be required while these settings have no value.
+    NeedsSettings { name: String, fields: Vec<String> },
 }
 
 impl ServiceError {
@@ -103,6 +112,8 @@ impl ServiceError {
             Self::Storage(_) => "error",
             Self::CapabilityUnavailable(_) => "capability_unavailable",
             Self::TurnedOff { .. } => "turned_off",
+            Self::Required { .. } | Self::Locked { .. } => "set_by_administrator",
+            Self::NeedsSettings { .. } => "needs_setting",
         }
     }
 }
@@ -120,6 +131,13 @@ impl std::fmt::Display for ServiceError {
                 write!(f, "this build has no {name}; rebuild with the {flag} feature")
             }
             Self::TurnedOff { name } => write!(f, "{name} is turned off for this install"),
+            Self::Required { name } => write!(f, "{name} is required here by your administrator"),
+            Self::Locked { name, fields } => {
+                write!(f, "your administrator set {} of {name}, so it can't be changed here", fields.join(", "))
+            }
+            Self::NeedsSettings { name, fields } => {
+                write!(f, "give {name} a value for {} first", fields.join(", "))
+            }
         }
     }
 }
@@ -252,6 +270,35 @@ async fn check_change(
     })
 }
 
+async fn read_policies(deps: &VizierDependencies, agent_id: &str) -> ServiceResult<AgentPolicies> {
+    AgentPolicies::read(&deps.storage, agent_id).await.map_err(ServiceError::Storage)
+}
+
+/// Refuse a write that touches a setting `rule` locks.
+fn refuse_locked(kind: &dyn IntegrationKind, rule: &PolicyRule, touches: impl Fn(&str) -> bool) -> ServiceResult<()> {
+    let fields: Vec<String> = policy::locked_fields(kind, rule).into_iter().filter(|field| touches(field)).collect();
+    match fields.is_empty() {
+        true => Ok(()),
+        false => Err(ServiceError::Locked { name: kind.listing().name.into_owned(), fields }),
+    }
+}
+
+/// Refuse to turn off or remove what a policy requires on the agent `integration` belongs to.
+async fn refuse_required(deps: &VizierDependencies, integration: &Integration) -> ServiceResult<()> {
+    if integration.family != IntegrationFamily::Addon {
+        return Ok(());
+    }
+    for agent_id in &integration.agents {
+        let rule = read_policies(deps, agent_id).await?;
+        if rule.availability(&PolicySubject::addon(&integration.kind)) == Availability::Required {
+            let kind = deps.integration_kinds.get(&integration.kind);
+            let name = kind.map_or_else(|| integration.name.clone(), |kind| kind.listing().name.into_owned());
+            return Err(ServiceError::Required { name });
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum KindChange {
     /// Adding it, turning it on, or changing it in any way.
@@ -335,6 +382,11 @@ pub async fn create(
     }
     check_change(deps, actor, kind.as_ref(), KindChange::Extend).await?;
     references::check(actor, Target::Agent(agent), kind.as_ref(), None, &new.settings)?;
+    let policies = read_policies(deps, agent_id).await?;
+    if let Some(rule) = policies.addon(kind.id()) {
+        let given = changed_keys(&Value::Null, &new.settings);
+        refuse_locked(kind.as_ref(), rule, |field| given.iter().any(|key| key == field))?;
+    }
     let draft = actor.draft(EventAction::Created);
     persist_new(deps, &actor.requester(), draft, actor.notifies(), agent_id, kind.as_ref(), new).await
 }
@@ -463,6 +515,36 @@ pub(crate) fn changed_keys(old: &Value, new: &Value) -> Vec<String> {
     keys
 }
 
+/// `settings` over what is stored, as [`IntegrationKind::merge_secrets`]. A setting an administrator
+/// locked keeps the stored value, which is in force again once the policy is lifted: a form that
+/// doesn't show it leaves it out, and one that changes it is refused.
+async fn keep_locked(
+    deps: &VizierDependencies,
+    kind: &dyn IntegrationKind,
+    before: &Integration,
+    settings: Value,
+) -> ServiceResult<Value> {
+    let mut merged = kind.merge_secrets(&before.settings, settings.clone());
+    if before.family != IntegrationFamily::Addon {
+        return Ok(merged);
+    }
+    for agent_id in &before.agents {
+        let policies = read_policies(deps, agent_id).await?;
+        let Some(rule) = policies.addon(kind.id()) else { continue };
+        let changed = changed_keys(&before.settings, &merged);
+        refuse_locked(kind, rule, |field| settings.get(field).is_some() && changed.iter().any(|key| key == field))?;
+        if let Some(map) = merged.as_object_mut() {
+            for field in policy::locked_fields(kind, rule) {
+                match before.settings.get(&field) {
+                    Some(stored) => map.insert(field, stored.clone()),
+                    None => map.remove(&field),
+                };
+            }
+        }
+    }
+    Ok(merged)
+}
+
 /// Edit, enable or disable. Returns the integration as saved and the agents affected.
 pub async fn update(
     deps: &VizierDependencies,
@@ -479,7 +561,7 @@ pub async fn update(
         integration.name = name.trim().to_string();
     }
     if let Some(settings) = patch.settings {
-        integration.settings = kind.merge_secrets(&integration.settings, settings);
+        integration.settings = keep_locked(deps, kind.as_ref(), &before, settings).await?;
     }
     if let Some(enabled) = patch.enabled {
         integration.enabled = enabled;
@@ -487,6 +569,9 @@ pub async fn update(
     let only_off = !integration.enabled
         && before.name == integration.name
         && before.settings == integration.settings;
+    if before.enabled && !integration.enabled {
+        refuse_required(deps, &before).await?;
+    }
     let change = if only_off { KindChange::Reduce } else { KindChange::Extend };
     check_change(deps, actor, kind.as_ref(), change).await?;
     if before.settings != integration.settings {
@@ -561,6 +646,7 @@ pub async fn delete(
     if let Some(kind) = deps.integration_kinds.get(&integration.kind) {
         check_kind(actor, kind.as_ref(), KindChange::Reduce)?;
     }
+    refuse_required(deps, &integration).await?;
     let (action, affected) = match from_agent {
         Some(agent_id) if integration.agents.len() > 1 => (
             EventAction::Unlinked,
@@ -591,12 +677,114 @@ pub async fn delete(
             )
             .await;
     }
+    // Removing what is on by default means not wanting it, so the default doesn't bring it back.
+    if integration.family == IntegrationFamily::Addon {
+        let subject = PolicySubject::addon(&integration.kind);
+        for agent_id in &affected {
+            if read_policies(deps, agent_id).await?.availability(&subject) == Availability::Default {
+                deps.storage
+                    .set_opt_out(&subject, &integration.name, agent_id, true, &actor.draft(EventAction::Disabled))
+                    .await
+                    .map_err(ServiceError::Storage)?;
+            }
+        }
+    }
     publish(&deps.transport, &integration, affected.clone());
     // Triggers of a kind this addon contributed stop with it, and are kept.
     for agent_id in &affected {
         crate::triggers::addon_removed(deps, agent_id, &integration.kind).await;
     }
     Ok(affected)
+}
+
+/// One connection of an agent as its people and the agent itself may see it.
+pub struct AgentConnection {
+    /// With only the settings that are the agent's own. `enabled` is what counts.
+    pub integration: Integration,
+    /// Required settings with no value, neither its own nor from a policy.
+    pub missing: Vec<String>,
+    pub policy: Option<PolicyNote>,
+}
+
+/// What `agent_id` has set up, and the addons it has, or would have had it not turned them off,
+/// because an administrator decided so.
+pub async fn agent_connections(deps: &VizierDependencies, agent_id: &str) -> ServiceResult<Vec<AgentConnection>> {
+    let kinds = &deps.integration_kinds;
+    let (connections, policies) =
+        policy::connections(&deps.storage, kinds, agent_id).await.map_err(ServiceError::Storage)?;
+    let mut out: Vec<AgentConnection> = connections
+        .integrations
+        .iter()
+        .map(|integration| {
+            let kind = kinds.get(&integration.kind);
+            let own = (!integration.id.starts_with(policy::POLICY_ID)).then_some(integration);
+            AgentConnection {
+                missing: kind.as_ref().map(|k| k.missing(&connections.settings(integration))).unwrap_or_default(),
+                policy: kind
+                    .filter(|_| integration.family == IntegrationFamily::Addon)
+                    .and_then(|kind| policy::note(kind.as_ref(), &policies, own)),
+                integration: integration.clone(),
+            }
+        })
+        .collect();
+    for kind in kinds.by_family(Some(IntegrationFamily::Addon)) {
+        if out.iter().any(|connection| connection.integration.kind == kind.id()) {
+            continue;
+        }
+        let Some(note) = policy::note(kind.as_ref(), &policies, None).filter(|note| note.turned_off_here) else { continue };
+        let integration = Integration { enabled: false, ..policy::given_addon(kind.as_ref(), agent_id) };
+        out.push(AgentConnection { integration, missing: vec![], policy: Some(note) });
+    }
+    Ok(out)
+}
+
+/// Turn an addon that is on by default off for one agent, or on again. One the agent has set up
+/// itself is turned off with its own switch.
+pub async fn set_default_addon(
+    deps: &VizierDependencies,
+    actor: &Actor<'_>,
+    agent_id: &str,
+    agent: &AgentConfig,
+    kind: &str,
+    on: bool,
+) -> ServiceResult<()> {
+    may_change_family(actor, agent_id, agent, IntegrationFamily::Addon)?;
+    let kind = usable_kind(deps, kind)?;
+    let change = if on { KindChange::Extend } else { KindChange::Reduce };
+    check_change(deps, actor, kind.as_ref(), change).await?;
+    let name = kind.listing().name;
+    let subject = PolicySubject::addon(kind.id());
+    match read_policies(deps, agent_id).await?.availability(&subject) {
+        Availability::Required if !on => return Err(ServiceError::Required { name: name.into_owned() }),
+        Availability::Default => {}
+        _ => return Err(ServiceError::Invalid(format!("{name} isn't on by default for this agent"))),
+    }
+    let action = if on { EventAction::Enabled } else { EventAction::Disabled };
+    let changed = deps
+        .storage
+        .set_opt_out(&subject, &name, agent_id, !on, &actor.draft(action))
+        .await
+        .map_err(ServiceError::Storage)?;
+    if changed {
+        deps.transport.publish_integration_change(IntegrationChanged {
+            integration_id: policy::policy_id(kind.id()),
+            family: IntegrationFamily::Addon,
+            agents: vec![agent_id.to_string()],
+        });
+    }
+    Ok(())
+}
+
+/// Whether `actor` may change `agent_id`'s connections of `family` at all.
+fn may_change_family(actor: &Actor<'_>, agent_id: &str, agent: &AgentConfig, family: IntegrationFamily) -> ServiceResult<()> {
+    match actor {
+        Actor::Person(caller) | Actor::OnBehalf(caller) => may_manage(*caller, agent).map_err(ServiceError::Forbidden),
+        Actor::Agent { agent_id: actor_agent, .. } if *actor_agent != agent_id => {
+            Err(ServiceError::Forbidden("an agent may only change itself".into()))
+        }
+        Actor::Agent { granted, .. } if !granted.contains(&family) => Err(not_enabled(family)),
+        Actor::Agent { .. } => Ok(()),
+    }
 }
 
 /// A global server as an agent and its people see it. It has no field for an address, a command
@@ -613,6 +801,9 @@ pub struct AgentGlobalServer {
     pub status: Option<IntegrationStatus>,
     /// The agent has a server of its own by this name, so connecting is refused.
     pub name_taken: bool,
+    /// `required`: only an administrator can disconnect it. `default`: every agent has it unless it
+    /// is disconnected.
+    pub availability: Availability,
 }
 
 /// The global servers `agent_id` is connected to and, with `offered`, the others that are on.
@@ -621,7 +812,10 @@ pub async fn agent_global_servers(
     agent_id: &str,
     offered: bool,
 ) -> ServiceResult<Vec<AgentGlobalServer>> {
-    let is_connected = |server: &GlobalServer| server.agents.iter().any(|agent| agent == agent_id);
+    let (connections, policies) = policy::connections(&deps.storage, &deps.integration_kinds, agent_id)
+        .await
+        .map_err(ServiceError::Storage)?;
+    let is_connected = |server: &GlobalServer| connections.servers.iter().any(|connected| connected.id == server.id);
     let mut servers = deps.storage.list_global_servers().await.map_err(ServiceError::Storage)?;
     servers.retain(|server| is_connected(server) || (offered && server.enabled));
     if servers.is_empty() {
@@ -639,6 +833,7 @@ pub async fn agent_global_servers(
                     false => IntegrationStatus::TurnedOff,
                     true => statuses.get(&server.id).cloned().unwrap_or(IntegrationStatus::Unknown),
                 }),
+                availability: policies.availability(&PolicySubject::server(&server.id)),
                 name_taken: !connected
                     && own.iter().any(|i| i.family == IntegrationFamily::Mcp && i.name == server.name),
                 id: server.id,
@@ -659,19 +854,7 @@ pub async fn set_connection(
     server_id: &str,
     on: bool,
 ) -> ServiceResult<()> {
-    match actor {
-        Actor::Person(caller) | Actor::OnBehalf(caller) => {
-            may_manage(*caller, agent).map_err(ServiceError::Forbidden)?;
-        }
-        Actor::Agent { agent_id: actor_agent, granted, .. } => {
-            if *actor_agent != agent_id {
-                return Err(ServiceError::Forbidden("an agent may only connect itself".into()));
-            }
-            if !granted.contains(&IntegrationFamily::Mcp) {
-                return Err(not_enabled(IntegrationFamily::Mcp));
-            }
-        }
-    }
+    may_change_family(actor, agent_id, agent, IntegrationFamily::Mcp)?;
     let server = deps
         .storage
         .get_global_server(server_id)
@@ -682,11 +865,30 @@ pub async fn set_connection(
         return Err(ServiceError::TurnedOff { name: format!("The global MCP server '{}'", server.name) });
     }
     let action = if on { EventAction::Connected } else { EventAction::Disconnected };
-    let changed = deps
-        .storage
-        .set_connection(server_id, agent_id, on, &actor.draft(action))
-        .await
-        .map_err(ServiceError::from_storage)?;
+    let subject = PolicySubject::server(server_id);
+    let availability = read_policies(deps, agent_id).await?.availability(&subject);
+    if availability == Availability::Required {
+        return if on { Ok(()) } else { Err(ServiceError::Required { name: server.name }) };
+    }
+    let draft = actor.draft(action);
+    let by_default = availability == Availability::Default
+        && deps.storage.count_own_servers_named(&server.name, Some(&[agent_id.to_string()].into())).await.map_err(ServiceError::Storage)? == 0;
+    let mut changed = false;
+    if availability == Availability::Default {
+        changed = deps
+            .storage
+            .set_opt_out(&subject, &server.name, agent_id, !on, &draft)
+            .await
+            .map_err(ServiceError::Storage)?;
+    }
+    // While it is on by default, being connected needs no more than not having opted out.
+    if !(on && by_default) {
+        changed |= deps
+            .storage
+            .set_connection(server_id, agent_id, on, &draft)
+            .await
+            .map_err(ServiceError::from_storage)?;
+    }
     if !changed {
         return Ok(());
     }
@@ -888,7 +1090,7 @@ mod tests {
             IntegrationFamily::Addon
         }
         fn listing(&self) -> KindListing {
-            KindListing { name: "Kept", description: "", icon: "", fields: vec![] }
+            KindListing { name: "Kept".into(), description: "".into(), icon: "".into(), fields: vec![] }
         }
         fn required_permission(&self) -> Option<&'static str> {
             Some("kept:use")

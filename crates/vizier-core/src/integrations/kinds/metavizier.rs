@@ -33,9 +33,9 @@ impl IntegrationKind for MetavizierKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "Metavizier",
-            description: "Create and manage other agents for the person talking to this one",
-            icon: "metavizier",
+            name: "Metavizier".into(),
+            description: "Create and manage other agents for the person talking to this one".into(),
+            icon: "metavizier".into(),
             fields: vec![],
         }
     }
@@ -75,7 +75,7 @@ impl IntegrationKind for MetavizierKind {
                 .tool(RemoveIntegration::new(ctx.deps.clone()))
                 .tool(ConnectAgentGlobalServer::new(ctx.deps.clone())),
             mcp: None,
-            addon: Some(self.id()),
+            addon: Some("metavizier".into()),
         }
     }
 }

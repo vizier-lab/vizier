@@ -46,7 +46,7 @@ impl Integrations for IntegrationsRpcs {
             .maybe_caller(request, "get_integration_kind_icon")
             .await?;
         let svg = service::kind_icon(&self.0.svc, &req.id)
-            .and_then(vizier_http::api::v1::integrations::icon_svg)
+            .and_then(|icon| vizier_http::api::v1::integrations::icon_svg(&icon))
             .ok_or_else(|| Status::not_found("no such integration kind"))?;
         Ok(Response::new(blob::bytes("image/svg+xml", None, svg)))
     }

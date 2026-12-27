@@ -38,9 +38,9 @@ impl IntegrationKind for OfficeKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "Office",
-            description: "Read and create Word, Excel and PDF files: Markdown, typed cells, CSV previews, PDF pages and conversions",
-            icon: "office",
+            name: "Office".into(),
+            description: "Read and create Word, Excel and PDF files: Markdown, typed cells, CSV previews, PDF pages and conversions".into(),
+            icon: "office".into(),
             fields: vec![],
         }
     }
@@ -68,7 +68,7 @@ impl IntegrationKind for OfficeKind {
                 .tool(OfficePdfWriteFromHtml { storage: storage.clone(), file_manager: file_manager.clone() })
                 .tool(OfficePdfWriteFromDocx { storage, file_manager }),
             mcp: None,
-            addon: Some(self.id()),
+            addon: Some(ID.into()),
         }
     }
 }

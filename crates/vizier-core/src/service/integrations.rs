@@ -17,6 +17,7 @@ use crate::{
         access::{Caller, can_manage_on_agent, integration_access},
         effective,
         kind::{IntegrationKind, KindField},
+        policy::PolicyNote,
         service::{self as core_service, Actor, AgentGlobalServer, IntegrationPatch, NewIntegration},
     },
     schema::{
@@ -38,6 +39,9 @@ use crate::{
 pub(super) fn conflict(conflict: &IntegrationConflict) -> ServiceError {
     let (id, name) = conflict.conflicting();
     let code = conflict.code();
+    if let IntegrationConflict::Required { .. } = conflict {
+        return set_by_administrator(conflict.to_string(), "required", &[]);
+    }
     let data = match conflict {
         IntegrationConflict::NameInUseOnAgents { count, .. } => serde_json::json!({ "error": code, "count": count }),
         _ => serde_json::json!({ "error": code, "integration": { "id": id, "name": name } }),
@@ -46,6 +50,15 @@ pub(super) fn conflict(conflict: &IntegrationConflict) -> ServiceError {
         message: conflict.to_string(),
         code: Some(code.to_string()),
         data: Some(data),
+    }
+}
+
+/// Refused because of a policy, in the one form every client looks for.
+fn set_by_administrator(message: String, what: &str, fields: &[String]) -> ServiceError {
+    ServiceError::Conflict {
+        message,
+        code: Some("set_by_administrator".into()),
+        data: Some(serde_json::json!({ "error": "set_by_administrator", "what": what, "fields": fields })),
     }
 }
 
@@ -78,6 +91,13 @@ pub fn refusal(e: core_service::ServiceError) -> ServiceError {
             message: e.to_string(),
             code: Some("turned_off".into()),
             data: Some(serde_json::json!({ "error": "turned_off" })),
+        },
+        core_service::ServiceError::Required { .. } => set_by_administrator(e.to_string(), "required", &[]),
+        core_service::ServiceError::Locked { ref fields, .. } => set_by_administrator(e.to_string(), "locked", fields),
+        core_service::ServiceError::NeedsSettings { ref fields, .. } => ServiceError::Conflict {
+            message: e.to_string(),
+            code: Some("needs_setting".into()),
+            data: Some(serde_json::json!({ "error": "needs_setting", "fields": fields })),
         },
     }
 }
@@ -213,6 +233,9 @@ pub struct IntegrationItem {
     pub legacy_linked: Option<LegacyLinked>,
     pub status: IntegrationStatus,
     pub can_edit: bool,
+    /// What an administrator decided about it, if anything.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub policy: Option<PolicyNote>,
 }
 
 struct ItemContext<'a> {
@@ -250,6 +273,7 @@ impl ItemContext<'_> {
             legacy_linked,
             status,
             can_edit: access.edit,
+            policy: None,
         }
     }
 }
@@ -268,20 +292,20 @@ pub async fn list(
     family: Option<IntegrationFamily>,
 ) -> Result<AgentIntegrations, ServiceError> {
     let agent = viewable_agent(s, who, agent_id).await?;
-    let integrations = s
-        .deps()
-        .storage
-        .list_agent_integrations(agent_id)
-        .await
-        .map_err(storage)?;
+    let connections = core_service::agent_connections(s.deps(), agent_id).await.map_err(refusal)?;
     let agents = agents_by_id(s).await;
     let statuses = core_service::agent_statuses(s.deps(), agent_id).await;
     let users = usernames(s).await;
     let ctx = ItemContext { s, who, agent_id, agents: &agents, users: &users, statuses: &statuses };
-    let items = integrations
-        .iter()
-        .filter(|i| family.is_none_or(|f| i.family == f))
-        .map(|i| ctx.item(i))
+    let items = connections
+        .into_iter()
+        .filter(|c| family.is_none_or(|f| c.integration.family == f))
+        .map(|c| {
+            let mut item = ctx.item(&c.integration);
+            item.integration.missing = c.missing;
+            item.policy = c.policy;
+            item
+        })
         .collect();
     Ok(AgentIntegrations { can_manage: can_manage_on_agent(Caller::from(who), &agent), items })
 }
@@ -382,6 +406,23 @@ pub async fn set_attachment(
     remove(s, who, agent_id, integration_id).await
 }
 
+/// Turn an addon that is on by default off for this agent, or on again.
+pub async fn set_default_addon(
+    s: &Services,
+    who: &Principal,
+    agent_id: &str,
+    kind: &str,
+    on: bool,
+) -> Result<IntegrationItem, ServiceError> {
+    let agent = viewable_agent(s, who, agent_id).await?;
+    core_service::set_default_addon(s.deps(), &actor(who), agent_id, &agent, kind, on).await.map_err(refusal)?;
+    let items = list(s, who, agent_id, Some(IntegrationFamily::Addon)).await?.items;
+    items
+        .into_iter()
+        .find(|item| item.integration.kind == kind)
+        .ok_or_else(|| ServiceError::NotFound("integration not found".into()))
+}
+
 // ---------------------------------------------------------------------------------------------
 // The global MCP servers an agent uses
 // ---------------------------------------------------------------------------------------------
@@ -439,6 +480,7 @@ pub async fn set_global_server(
                 connected: false,
                 status: None,
                 name_taken: false,
+                availability: Default::default(),
             }
         }
     };
@@ -720,11 +762,11 @@ pub async fn delete(
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct KindView {
-    pub id: &'static str,
+    pub id: String,
     pub family: IntegrationFamily,
-    pub name: &'static str,
-    pub description: &'static str,
-    pub icon: &'static str,
+    pub name: String,
+    pub description: String,
+    pub icon: String,
     pub fields: Vec<KindField>,
     /// The role permission needed to add it, turn it on or change it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -746,11 +788,11 @@ pub async fn kinds(s: &Services, family: Option<IntegrationFamily>) -> Result<Ve
         .map(|kind| {
             let listing = kind.listing();
             KindView {
-                id: kind.id(),
+                id: kind.id().to_string(),
                 family: kind.family(),
-                name: listing.name,
-                description: listing.description,
-                icon: listing.icon,
+                name: listing.name.into_owned(),
+                description: listing.description.into_owned(),
+                icon: listing.icon.into_owned(),
                 fields: listing.fields,
                 required_permission: kind.required_permission(),
                 warning: kind.warning(),
@@ -761,8 +803,8 @@ pub async fn kinds(s: &Services, family: Option<IntegrationFamily>) -> Result<Ve
 }
 
 /// The icon file name of a kind, for the adapter that serves the embedded assets.
-pub fn kind_icon(s: &Services, id: &str) -> Option<&'static str> {
-    s.deps().integration_kinds.get(id).map(|kind| kind.listing().icon)
+pub fn kind_icon(s: &Services, id: &str) -> Option<String> {
+    s.deps().integration_kinds.get(id).map(|kind| kind.listing().icon.into_owned())
 }
 
 /// MCP servers on the agent's page. Filters `down` (a connection that is not up) and `disabled`;
