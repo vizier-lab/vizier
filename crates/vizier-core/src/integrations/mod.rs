@@ -155,6 +155,10 @@ impl crate::encryption::IntegrationSecretPaths for IntegrationKinds {
                 .collect(),
         )
     }
+
+    fn may_change(&self, kind: &str) -> bool {
+        self.fixed(kind).is_none()
+    }
 }
 
 /// Addon errors by integration id, written by addon tools (an auth failure) and cleared on

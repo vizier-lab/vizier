@@ -2,8 +2,10 @@
 //! person's page calls, and through agents that then work with it.
 
 mod common;
+#[path = "../src/plugins/test_plugin.rs"]
+mod test_plugin;
 
-use std::time::Duration;
+use std::{path::PathBuf, time::Duration};
 
 use common::*;
 use serde_json::{Value, json};
@@ -15,13 +17,15 @@ use vizier_core::{
         install::{NewServer, ServerPatch},
         service::IntegrationPatch,
     },
+    plugins::{fetch::PluginSource, requirements::ProgramState, review::Blocker},
     runtime::{RuntimeOptions, VizierRuntime},
     schema::{
         AgentCommand, AgentCommandResult, IntegrationFamily, VizierChannelId, VizierSession,
+        plugin::{InstallState, PluginHealth},
         policy::{Availability, ConnectionPolicy, HeldSetting, Hold, PolicySubject},
         provider::{ProviderCredentials, ProviderEntry},
     },
-    service::{ServiceError, Services, global_secrets, install_integrations as install, integrations},
+    service::{ServiceError, Services, files, global_secrets, install_integrations as install, integrations, plugins},
     storage::{integration::IntegrationStorage, provider::ProviderStorage, user::Role},
 };
 
@@ -329,5 +333,295 @@ async fn no_work_starts_while_the_policy_cannot_be_read() {
     assert!(refusal.contains("Try again in a moment"), "{refusal}");
     sql("ALTER TABLE connection_policy_away RENAME TO connection_policy");
     assert!(w.run("talos", "1 + 1").await.contains('2'), "and it works again without a restart");
+    w.runtime.shutdown().await.unwrap();
+}
+
+/// Installs plugins, and nothing else.
+fn installer() -> Principal {
+    person("petra", &[perm::SETTINGS_PLUGINS])
+}
+
+impl World {
+    /// Where each start of the test plugin leaves a line.
+    fn mark(&self) -> PathBuf {
+        self._dir.path().join("starts")
+    }
+
+    fn starts(&self) -> usize {
+        std::fs::read_to_string(self.mark()).unwrap_or_default().lines().count()
+    }
+
+    fn folder(&self) -> PathBuf {
+        self._dir.path().join("package")
+    }
+
+    /// The test plugin as `echo`, in the same folder each time.
+    fn package(&self, version: &str, more: &str) -> PluginSource {
+        test_plugin::package(&self.folder(), "echo", version, more, &self.mark());
+        PluginSource::Folder { path: self.folder().to_string_lossy().into_owned() }
+    }
+
+    async fn settled(&self, id: &str) -> plugins::InstallView {
+        for _ in 0..600 {
+            let install = plugins::get_install(&self.services, &installer(), id).await.unwrap();
+            if !install.state.is_running() {
+                return install;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("the install never settles");
+    }
+
+    async fn review(&self, source: Option<PluginSource>, update: Option<&str>) -> plugins::InstallView {
+        let body = plugins::StartInstall { source, update: update.map(str::to_string) };
+        let install = plugins::start_install(&self.services, &installer(), body).await.unwrap();
+        self.settled(&install.id).await
+    }
+
+    async fn approve(&self, install: &plugins::InstallView) -> plugins::InstallView {
+        assert_eq!(install.state, InstallState::Review, "{:?}", install.problem);
+        let body = plugins::ApproveInstall {
+            fingerprint: install.fingerprint.clone().unwrap(),
+            settings: Default::default(),
+            limits: None,
+        };
+        plugins::approve(&self.services, &installer(), &install.id, body).await.unwrap();
+        self.settled(&install.id).await
+    }
+
+    async fn install(&self, version: &str, more: &str) {
+        let review = self.review(Some(self.package(version, more)), None).await;
+        let done = self.approve(&review).await;
+        assert_eq!(done.state, InstallState::Ready, "{:?}", done.problem);
+        self.is(version, |health| health.is_ready()).await;
+    }
+
+    async fn update(&self, version: &str, more: &str) -> plugins::InstallView {
+        self.package(version, more);
+        let review = self.review(None, Some("echo")).await;
+        self.approve(&review).await
+    }
+
+    /// Wait until version `version` is on and its health is as `check` wants it.
+    async fn is(&self, version: &str, check: impl Fn(&PluginHealth) -> bool) {
+        let mut last = None;
+        for _ in 0..600 {
+            let seen = plugins::get(&self.services, &installer(), "echo").await.unwrap();
+            if seen.current.version == version && check(&seen.plugin.health) {
+                return;
+            }
+            last = Some((seen.current.version, seen.plugin.health));
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("version {version} never got there: {last:?}");
+    }
+
+    async fn give(&self, agent: &str, settings: Value) {
+        let addon = integrations::CreateIntegration { kind: "echo".into(), name: "Echo".into(), settings, enabled: true };
+        integrations::create(&self.services, &admin(), agent, addon).await.unwrap();
+    }
+
+    /// What the plugin was told with a call of `agent`.
+    async fn echo(&self, agent: &str) -> Value {
+        let reply = self.run(agent, "import json\nprint('<<' + json.dumps(echo_echo(text='hi')) + '>>')").await;
+        let found = reply.split_once("<<").and_then(|(_, rest)| rest.split_once(">>"));
+        let text = found.unwrap_or_else(|| panic!("{agent} got no answer: {reply}")).0;
+        // The reply shows the output as the JSON string it is in.
+        serde_json::from_str(text)
+            .or_else(|_| serde_json::from_str::<String>(&format!("\"{text}\"")).and_then(|text| serde_json::from_str(&text)))
+            .unwrap_or_else(|e| panic!("{e}: {reply}"))
+    }
+}
+
+const TOOLS: &str = "tools: {}\nsettings:\n  - { key: tone, label: Tone, type: string }\n  - { key: key, label: Key, type: secret }\n";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_approved_plugin_serves_every_agent_with_its_own_settings() {
+    let Some(w) = World::start().await else { return };
+    let review = w.review(Some(w.package("1.0.0", TOOLS)), None).await;
+    assert_eq!(review.state, InstallState::Review, "{:?}", review.problem);
+    w.run("talos", "1").await;
+    assert_eq!(w.starts(), 0, "nothing of it runs before a person approves it");
+    assert!(!w.has_tool("talos", "echo_echo").await);
+    assert_eq!(w.approve(&review).await.state, InstallState::Ready);
+    w.is("1.0.0", |health| health.is_ready()).await;
+    assert!(!w.has_tool("talos", "echo_echo").await, "installing it gives it to nobody");
+
+    let agents: Vec<String> = (0..50).map(|n| format!("agent-{n}")).collect();
+    futures::future::join_all(agents.iter().map(async |agent| {
+        w.create(agent, None).await;
+        w.give(agent, json!({ "tone": format!("tone of {agent}"), "key": format!("key of {agent}") })).await;
+    }))
+    .await;
+    let starts = w.starts();
+    let answers = futures::future::join_all(agents.iter().map(|agent| w.echo(agent))).await;
+    for (agent, answer) in agents.iter().zip(&answers) {
+        let told = &answer["vizier"];
+        assert_eq!(told["agent"]["id"], json!(agent));
+        assert_eq!(told["settings"], json!({ "tone": format!("tone of {agent}"), "key": format!("key of {agent}") }));
+        assert_eq!(answer["process"], answers[0]["process"], "one program serves them all");
+    }
+    assert_eq!(w.starts(), starts);
+    assert!(!w.has_tool("iris", "echo_echo").await);
+    w.runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_uploaded_archive_is_the_same_plugin_as_its_folder() {
+    let Some(w) = World::start().await else { return };
+    let folder = w.review(Some(w.package("1.0.0", TOOLS)), None).await;
+    let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(vec![], flate2::Compression::fast()));
+    tar.append_dir_all("echo-1.0.0", w.folder()).unwrap();
+    let bytes = bytes::Bytes::from(tar.into_inner().unwrap().finish().unwrap());
+    let body = Box::pin(futures::stream::iter([Ok(bytes)]));
+    let stored = files::upload_stream(&w.services, &installer(), "echo.tar.gz".into(), body).await.unwrap();
+    let file = stored.url.rsplit('/').next().unwrap().to_string();
+    let archive = w.review(Some(PluginSource::Upload { file }), None).await;
+    assert_eq!(archive.state, InstallState::Review, "{:?}", archive.problem);
+    assert_eq!(archive.fingerprint, folder.fingerprint);
+    assert_eq!(w.approve(&archive).await.state, InstallState::Ready);
+    w.give("talos", json!({ "tone": "calm" })).await;
+    w.is("1.0.0", |health| health.is_ready()).await;
+    assert_eq!(w.echo("talos").await["vizier"]["settings"]["tone"], "calm");
+    w.runtime.shutdown().await.unwrap();
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_that_fails_says_why_and_leaves_the_installed_version() {
+    let Some(w) = World::start().await else { return };
+    w.install("1.0.0", TOOLS).await;
+    w.give("talos", json!({ "tone": "calm" })).await;
+    let builds = [
+        ("1.1.0", "echo it needs a compiler; exit 2", "2"),
+        // Nobody is there to answer a question, so it ends at once.
+        ("1.2.0", "read answer || { echo nobody answers; exit 3; }", "3"),
+        ("1.3.0", "echo going on; sleep 600", "2 seconds"),
+    ];
+    for (version, script, why) in builds {
+        let build = format!("{TOOLS}build: {{ commands: [[sh, -c, {}]], timeout: 2s }}\n", json!(script));
+        let failed = w.update(version, &build).await;
+        let problem = failed.problem.expect("it fails");
+        assert_eq!((failed.state, problem.code.as_str()), (InstallState::Failed, "build_failed"), "{problem:?}");
+        assert!(problem.message.contains(why), "{version}: {}", problem.message);
+        let output = plugins::install_output(&w.services, &installer(), &failed.id, 0).await.unwrap();
+        assert!(!output.text.is_empty());
+        assert_eq!(w.echo("talos").await["vizier"]["settings"]["tone"], "calm", "after {version}");
+    }
+    w.is("1.0.0", |health| health.is_ready()).await;
+    w.runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_plugin_that_keeps_crashing_costs_agents_only_its_tools() {
+    let Some(w) = World::start().await else { return };
+    w.install("1.0.0", TOOLS).await;
+    w.give("talos", json!({})).await;
+    let before = w.starts();
+    for crash in 1..=4 {
+        let reply = w.run("talos", "echo_crash()").await;
+        assert!(reply.contains("Test echo"), "the agent is told which plugin it is: {reply}");
+        assert!(w.run("iris", "1 + 1").await.contains('2'), "another agent goes on");
+        w.is("1.0.0", |health| health.is_ready()).await;
+        assert_eq!(w.starts(), before + crash, "started once for each crash");
+    }
+    w.echo("talos").await;
+    w.runtime.shutdown().await.unwrap();
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_missing_program_is_named_before_anything_runs() {
+    use std::os::unix::fs::PermissionsExt;
+    // Programs are looked for in the search path, which only a process of its own can change
+    // without changing it for the other tests.
+    let Ok(bin) = std::env::var("PLUGINS_E2E_BIN").map(PathBuf::from) else {
+        let bin = tempfile::tempdir().unwrap();
+        let path = std::env::join_paths(
+            std::iter::once(bin.path().to_path_buf()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+        );
+        let alone = ["--exact", "a_missing_program_is_named_before_anything_runs", "--nocapture"];
+        let done = tokio::process::Command::new(std::env::current_exe().unwrap())
+            .args(alone)
+            .env("PATH", path.unwrap())
+            .env("PLUGINS_E2E_BIN", bin.path())
+            .status();
+        assert!(done.await.unwrap().success());
+        return;
+    };
+    let Some(w) = World::start().await else { return };
+    let needs = |command: &str, more: &str| {
+        format!("{TOOLS}requires: {{ programs: [{{ name: Helper, check: [{command}, --version]{more} }}] }}\n")
+    };
+    let blocked = w.review(Some(w.package("1.0.0", &needs("no-such-program", ""))), None).await;
+    let review = blocked.review.as_ref().unwrap();
+    assert_eq!(review.programs[0].state, ProgramState::Missing);
+    assert_eq!(review.blocked_by, [Blocker::Programs]);
+    let body = plugins::ApproveInstall {
+        fingerprint: blocked.fingerprint.clone().unwrap(),
+        settings: Default::default(),
+        limits: None,
+    };
+    assert!(plugins::approve(&w.services, &installer(), &blocked.id, body).await.is_err());
+
+    let optional = w.review(Some(w.package("1.0.0", &needs("no-such-program", ", optional: true"))), None).await;
+    assert!(optional.review.unwrap().blocked_by.is_empty(), "it can do without");
+
+    // One that is there now and has its version read, which runs it, only after the approval.
+    let program = bin.join("vizier-test-helper");
+    let asked = w._dir.path().join("asked");
+    std::fs::write(&program, format!("#!/bin/sh\necho asked >> {}\necho helper 2.1.0\n", asked.display())).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let review = w.review(Some(w.package("1.0.0", &needs("vizier-test-helper", ", version: '>=2'"))), None).await;
+    assert_eq!(review.review.as_ref().unwrap().programs[0].state, ProgramState::Unchecked);
+    assert!(!asked.exists() && w.starts() == 0, "nothing was run before the approval");
+    assert_eq!(w.approve(&review).await.state, InstallState::Ready);
+    assert!(asked.exists());
+    w.is("1.0.0", |health| health.is_ready()).await;
+
+    // Taken away after installing: known at its next start, and good again once it is back.
+    let away = w._dir.path().join("away");
+    std::fs::rename(&program, &away).unwrap();
+    plugins::restart(&w.services, &installer(), "echo").await.unwrap();
+    w.is("1.0.0", |health| *health == PluginHealth::Unmet { programs: vec!["Helper".into()] }).await;
+    std::fs::rename(&away, &program).unwrap();
+    plugins::restart(&w.services, &installer(), "echo").await.unwrap();
+    w.is("1.0.0", |health| health.is_ready()).await;
+    w.runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_shows_what_is_new_and_going_back_needs_no_build() {
+    let Some(w) = World::start().await else { return };
+    w.install("1.0.0", TOOLS).await;
+    w.give("talos", json!({ "tone": "calm", "key": "k-1" })).await;
+    w.package("1.1.0", &format!("{TOOLS}permissions: {{ network: [api.example.com] }}\n"));
+    let review = w.review(None, Some("echo")).await;
+    let changes = serde_json::to_string(&review.review.as_ref().unwrap().changes).unwrap();
+    assert!(changes.contains("api.example.com"), "{changes}");
+    assert_eq!(w.approve(&review).await.state, InstallState::Ready);
+    w.is("1.1.0", |health| health.is_ready()).await;
+    w.echo("talos").await;
+
+    let began = std::time::Instant::now();
+    plugins::go_back(&w.services, &installer(), "echo").await.unwrap();
+    w.is("1.0.0", |health| health.is_ready()).await;
+    assert_eq!(w.echo("talos").await["vizier"]["settings"]["tone"], "calm");
+    assert!(began.elapsed() < Duration::from_secs(30));
+
+    // One that doesn't start is never switched to.
+    let failed = w.update("1.2.0", "tools: { only: [nothing] }\n").await;
+    assert_eq!(failed.problem.unwrap().code, "start_failed");
+    w.is("1.0.0", |health| health.is_ready()).await;
+
+    // Removed, its agents lose its tools and nothing else; what they set is there when it returns.
+    let refused = plugins::remove(&w.services, &installer(), "echo", None).await.unwrap_err();
+    let ServiceError::Conflict { data: Some(data), .. } = refused else { panic!("{refused:?}") };
+    assert_eq!(data["agents"], 1);
+    plugins::remove(&w.services, &installer(), "echo", data["confirm"].as_str()).await.unwrap();
+    assert!(!w.has_tool("talos", "echo_echo").await);
+    assert!(plugins::get(&w.services, &installer(), "echo").await.is_err());
+    w.install("1.0.0", TOOLS).await;
+    assert_eq!(w.echo("talos").await["vizier"]["settings"], json!({ "tone": "calm", "key": "k-1" }));
     w.runtime.shutdown().await.unwrap();
 }

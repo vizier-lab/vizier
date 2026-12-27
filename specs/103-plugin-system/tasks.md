@@ -89,7 +89,7 @@ The plan's six build phases are here: 1 = Phases 3 and 4, 2 = 5 to 8, 3 = 9 to 1
 - [X] T043 [P] [US3] In `design/`, add `PluginRow`, `PluginReview` (facts, permissions, commands, script text, sandbox warning) and `BuildOutput`; `StepBar` for the steps
 - [X] T044 [US3] Add `ui/api/endpoints/plugins.ts`, `ui/stores/plugins.ts`, the routes `ui/routes/settings-plugins.tsx`, `settings-plugins-add.tsx` and `settings-plugin.tsx`, and the screens in `ui/screens/plugins/` (list, add, review, build, detail), with component tests for review and a changed fingerprint
 - [X] T045 [US3] Show plugin addons with the plugin's name and icon in `ui/screens/integrations/` and in the settings page for addons
-- [ ] T046 [US3] Script quickstart B1 to B3, B5 and B7 in `crates/vizier-core/tests/plugins_e2e.rs`, with no start mark before approval, and 50 agents calling the shared plugin at once each getting their own settings back
+- [X] T046 [US3] Script quickstart B1 to B3, B5 and B7 in `crates/vizier-core/tests/plugins_e2e.rs`, with no start mark before approval, and 50 agents calling the shared plugin at once each getting their own settings back
 
 **Checkpoint**: an MCP server with a manifest works as an addon.
 
@@ -98,23 +98,23 @@ The plan's six build phases are here: 1 = Phases 3 and 4, 2 = 5 to 8, 3 = 9 to 1
 **Goal**: missing programs are named before anything is run.
 **Independent test**: quickstart B4.
 
-- [ ] T047 [US4] Write `core/plugins/requirements.rs`: presence by looking through the search path only, before approval; version by running the check after it; ranges by `semver`; system and Vizier version support
-- [ ] T048 [US4] Use it in the review, in `POST /plugins/installs/{id}/check`, before a build and at each start in `core/plugins/host.rs` (state `unmet`)
+- [X] T047 [US4] Write `core/plugins/requirements.rs`: presence by looking through the search path only, before approval; version by running the check after it; ranges by `semver`; system and Vizier version support
+- [X] T048 [US4] Use it in the review, in `POST /plugins/installs/{id}/check`, before a build and at each start in `core/plugins/host.rs` (state `unmet`)
 - [X] T049 [P] [US4] In `design/`, add `RequirementRow` (found, missing, not yet checked, optional; instruction to copy) with stories
-- [ ] T050 [US4] Show requirements in the review and on the plugin's page in `ui/screens/plugins/`, with "Check again"
-- [ ] T051 [US4] Script quickstart B4, and a program removed after installing, in `crates/vizier-core/tests/plugins_e2e.rs`; assert that nothing was run before approval
+- [X] T050 [US4] Show requirements in the review and on the plugin's page in `ui/screens/plugins/`, with "Check again"
+- [X] T051 [US4] Script quickstart B4, and a program removed after installing, in `crates/vizier-core/tests/plugins_e2e.rs`; assert that nothing was run before approval
 
 ## Phase 7: User Story 8 - I keep plugins up to date, and remove them (P2)
 
 **Goal**: update, go back, turn off and remove safely, also without the WebUI.
 **Independent test**: quickstart B6.
 
-- [ ] T052 [US8] Add checking for and installing updates to `core/plugins/install.rs`, with the differences from the installed version (permissions first); switch only after the new one has started, and keep the previous one prepared
-- [ ] T053 [US8] Add going back and removing to `core/service/plugins.rs`: no new build, the plugin's folders deleted, agents' settings kept
-- [ ] T054 [US8] Write `core/plugins/confirm.rs`: what a change would do (agents, policies lifted) as a `needs_confirming` answer whose token holds only for those facts; lift the policy in the same transaction
+- [X] T052 [US8] Add checking for and installing updates to `core/plugins/install.rs`, with the differences from the installed version (permissions first); switch only after the new one has started, and keep the previous one prepared
+- [X] T053 [US8] Add going back and removing to `core/service/plugins.rs`: no new build, the plugin's folders deleted, agents' settings kept
+- [X] T054 [US8] Write `core/plugins/confirm.rs`: what a change would do (agents, policies lifted) as a `needs_confirming` answer whose token holds only for those facts; lift the policy in the same transaction
 - [ ] T055 [US8] Write `cli/cli/plugin.rs` for all commands of contracts/rest-and-cli.md through the command socket; `list` and `off` work on the storage when Vizier isn't running; `--yes` never passes a blocked review
 - [ ] T056 [US8] Add `--no-plugins` and `plugins.enabled: false` to `cli/cli/mod.rs` and `core/runtime.rs`: no plugin program or script starts, and what is required stays known as missing
-- [ ] T057 [US8] Build update, go back, turn off and remove in `ui/screens/plugins/`, with a `PluginDifferences` component in `design/`
+- [X] T057 [US8] Build update, go back, turn off and remove in `ui/screens/plugins/`, with a `PluginDifferences` component in `design/`
 - [ ] T058 [US8] Script quickstart B6, a failed update and removing then installing again, in `crates/vizier-core/tests/plugins_e2e.rs`; test the command line in `crates/vizier/`
 
 ## Phase 8: User Story 9 - I write a plugin (P2)

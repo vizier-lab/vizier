@@ -328,6 +328,8 @@ pub struct Running {
     signal: Arc<Signal>,
     inbound: Arc<dyn Inbound>,
     preparing: Mutex<Option<JoinHandle<()>>>,
+    /// Look for missing programs now.
+    again: Notify,
     /// The last time a person asked for a restart, as far as it was followed.
     restarted: Mutex<Option<Timestamp>>,
 }
@@ -346,6 +348,7 @@ impl Running {
             signal,
             inbound: Arc::new(Nothing),
             preparing: Mutex::default(),
+            again: Notify::default(),
             restarted: Mutex::new(plugin.restarted_at),
         });
         let (folders, blobs) = (Folders::new(&deps.config.workspace), deps.blobs.clone());
@@ -391,15 +394,9 @@ impl Running {
                 }
             },
         };
-        loop {
-            let programs = requirements::check(manifest).await;
-            let missing: Vec<String> =
-                programs.into_iter().filter(|p| p.run && p.blocks()).map(|p| p.name).collect();
-            if missing.is_empty() {
-                break;
-            }
-            self.set_health(PluginHealth::Unmet { programs: missing });
-            tokio::time::sleep(UNMET_LOOK).await;
+        while let Some(programs) = unmet(manifest).await {
+            self.set_health(PluginHealth::Unmet { programs });
+            let _ = tokio::time::timeout(UNMET_LOOK, self.again.notified()).await;
         }
         self.ready.send_replace(Some(dir));
         if self.is_shared() {
@@ -473,12 +470,20 @@ impl Running {
 
     /// Stop its programs; each is started again at once.
     fn restart(&self) {
+        self.again.notify_waiters();
         let mut runners: Vec<Arc<Runner>> = self.others.lock().values().filter_map(Weak::upgrade).collect();
         runners.extend(self.shared.lock().clone());
         for runner in runners {
             runner.state.again.notify_one();
         }
     }
+}
+
+/// The programs `manifest` needs to run that aren't there, if any.
+async fn unmet(manifest: &Manifest) -> Option<Vec<String>> {
+    let programs = requirements::check(manifest).await;
+    let missing: Vec<String> = programs.into_iter().filter(|p| p.run && p.blocks()).map(|p| p.name).collect();
+    (!missing.is_empty()).then_some(missing)
 }
 
 /// Settings as the variables a program started with them gets.
@@ -575,6 +580,7 @@ impl Runner {
         }
         Err(LinkError::Closed(match self.state.health() {
             PluginHealth::Restarting { detail, .. } => format!("it isn't running: {detail}"),
+            PluginHealth::Unmet { programs } => format!("it needs {} on the server", programs.join(", ")),
             _ => "it isn't running".into(),
         }))
     }
@@ -605,8 +611,16 @@ async fn keep(how: How, state: Arc<RunnerState>, signal: Arc<Signal>) {
         *state.health.lock() = health;
         signal.wake.notify_one();
     };
-    let mut failures = 0;
+    // They were there a moment ago, when the plugin was made ready.
+    let (mut failures, mut looked) = (0, true);
     loop {
+        if !std::mem::take(&mut looked)
+            && let Some(programs) = unmet(&how.manifest).await
+        {
+            set(PluginHealth::Unmet { programs });
+            let _ = tokio::time::timeout(UNMET_LOOK, state.again.notified()).await;
+            continue;
+        }
         let why = match how.connect().await {
             Ok((link, tools)) => {
                 let since = Instant::now();
