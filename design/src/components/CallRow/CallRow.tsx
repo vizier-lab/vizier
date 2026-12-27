@@ -93,7 +93,8 @@ function Switch({ label, title, icon, off, onClick }: { label: string; title: st
 /**
  * A live voice call, as a row in the composer above the text: drawn like the voice
  * recorder's row, so a call and a recording read as one family and the composer keeps
- * only the strip. While the call runs: the sound as a waveform filling the row, live-colored while
+ * only the strip. While the call runs: the recorder's dot, red while the microphone is open (also
+ * under the agent's voice, which can be talked over) and grey while it is not, then the sound as a waveform filling the row, live-colored while
  * the agent speaks, then the time, the switches for the microphone and the spoken replies, and End.
  * A word takes the waveform's place only when there is no sound to show: connecting, muted,
  * reconnecting. After it ends: the reason, Start again and a close. What the agent does
@@ -152,8 +153,10 @@ export function CallRow({
   const word = callWord(state, muted);
   // While sound can move, the waveform says it; a word is left for what the waveform can't show.
   const said = state === "connecting" || state === "reconnecting" || word === "Muted";
+  const heard = !muted && state !== "connecting" && state !== "reconnecting";
   const row = (
     <div className={cx("flex min-h-24 items-center gap-10", !note && className)} {...(note ? {} : rest)}>
+      <span aria-hidden className={cx("size-8 shrink-0 rounded-pill", heard ? "bg-failed animate-shimmer motion-reduce:animate-none" : "bg-unlit")} />
       <span
         role="status"
         data-state={state}
