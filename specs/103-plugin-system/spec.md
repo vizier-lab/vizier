@@ -34,7 +34,7 @@ A plugin can run in one of three ways: as a **local program** that Vizier starts
 **Terms**
 
 - **Contribution**: one thing a plugin adds: a set of tools, a hook, a channel, a theme, a page, a widget, an overlay or an action.
-- **Hook**: a check a plugin makes at a fixed point of an agent's work. It can allow, change or deny.
+- **Hook**: a step a plugin adds at a fixed point of an agent's work. It either **changes** what passes through, or **guards** it: allows or denies it, and removes what may not pass.
 - **Administrator**: here, a person with the permission the action needs.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -214,6 +214,25 @@ An author writes a manifest and a small program, links their folder to a Vizier 
 
 ---
 
+### User Story 10 - A plugin improves what a tool gets and gives back (Priority: P2)
+
+An administrator installs a plugin that runs shell commands through a program that shortens their output. An agent asks for `git status`; the plugin runs `rtk git status` instead, and the agent reads a tenth of the text. Another plugin removes menus and ads from fetched pages.
+
+**Why this priority**: It makes every agent cheaper and better without changing an agent, but nothing depends on it.
+
+**Independent Test**: With one plugin that rewrites shell commands and one that shortens fetched pages, run both tools in a chat, a script and a scheduled task. Check what ran, what the agent read, and that a guard judged the rewritten command.
+
+**Acceptance Scenarios**:
+
+1. **Given** a hook that changes the input of one tool, **When** an agent calls that tool, **Then** the tool runs with the changed input, and other tools are not affected.
+2. **Given** a hook that changes the output of one tool, **When** the tool returns, **Then** the agent or its script receives the changed output.
+3. **Given** a changed call, **When** a person opens it in the chat, **Then** they see what the agent asked for, what ran, which plugin changed it and, if it was kept, the original output.
+4. **Given** a changing hook and a guard on the same tool, **When** the tool is called, **Then** the guard judges the input that will really run.
+5. **Given** a changing hook that fails or takes too long, **When** the tool is called, **Then** it runs unchanged, and the failure is recorded.
+6. **Given** an agent that needs the full output, **When** it asks for the call to be left unchanged, **Then** the tool runs as asked, and guards still judge it.
+
+---
+
 ### Edge Cases
 
 - **A turn is running when a policy or plugin changes**: the turn keeps the tools it started with. A newly required guard applies from the next turn.
@@ -226,7 +245,10 @@ An author writes a manifest and a small program, links their folder to a Vizier 
 - **A shared secret is deleted**: agents that rely on it are shown as not set up, naming the policy. A required guard in that state blocks what it guards.
 - **A required guard locks everyone out**: an administrator can always turn the plugin off in Settings, or by command on the server when the WebUI can't be used. Hooks never run on Settings.
 - **Two plugins, or a plugin and a built-in, use the same id**: the second is refused at review. Tools with the same name are kept apart by their plugin.
-- **Two hooks change the same thing**: they run in an order the administrator can see and change, each on the result of the one before.
+- **Two hooks change the same thing**: they run in an order the administrator can see and change, each on the result of the one before. Guards always run after all of them.
+- **A hook changes an input into something the tool doesn't accept**: this counts as a failure of the hook, and the tool runs with the input from before it.
+- **A script reads a tool's output line by line, and a hook changed its form**: the agent is told which tools have changed output, and its script can ask for one call to be left as it is.
+- **A hook shortens output that holds something a guard removes**: the original is not kept, whatever the first hook asked for.
 - **A hook answers with something invalid**: this counts as a failure of the hook.
 - **A build asks a question or for a password**: it can't be answered. The build fails, and the message says that builds can't ask.
 - **A build never ends**: it is stopped at its time limit.
@@ -315,14 +337,21 @@ An author writes a manifest and a small program, links their folder to a Vizier 
 
 **Hooks**
 
-- **FR-045**: Plugins MUST be able to hook: a message received, before a tool call, after a tool call, before a reply is saved or shown, and a handover between contexts.
+- **FR-045**: Plugins MUST be able to hook: a message received, before a tool call, after a tool call, before a reply is saved or shown, and a handover between contexts. What a script returns to its agent counts as a tool's output.
 - **FR-046**: A hook MUST be able to allow, change or deny with a reason, within what its declared permissions allow. A handover can only be observed.
+- **FR-046a**: A hook on tool calls MUST name the tools it applies to, or say that it applies to all. The review MUST show them. It is not called for any other tool.
+- **FR-046b**: A hook MAY change a tool's input and output, never which tool is called. A changed input MUST be valid for that tool, and be subject to the same permissions, approvals and limits as if the agent had asked for it.
+- **FR-046c**: At each point, hooks that change MUST run first and guards last, so that a guard judges what will really run, be read or be sent. Nothing may change it after the guards.
+- **FR-046d**: A script MUST be able to ask that hooks leave one call unchanged. Guards apply all the same.
+- **FR-046e**: An agent MUST be told, in the description of a tool, that a plugin changes its input or output, in one line the plugin provides.
+- **FR-046f**: A person who can see a tool call MUST be able to see that a plugin changed it, which one, and the input as asked and as run.
+- **FR-046g**: A hook that changes an output MAY ask to keep the original, for the person and the agent to read. It MUST NOT be kept once any guard has changed or denied that call.
 - **FR-047**: Hooks MUST cover every way work is done: chats, messages to a busy agent, scripts and the calls inside them, background work, subagents, consultations, scheduled tasks, triggers, live voice, reflections and dreams.
 - **FR-048**: A denied tool call MUST NOT end the turn. A denied message MUST NOT reach the model, and its sender is told why.
 - **FR-049**: What a hook changed or denied before a reply is saved MUST NOT be stored, streamed or sent in its original form. While such a hook applies, a reply is shown only once the hook has passed it.
 - **FR-050**: Each hook MUST have a time limit and say what happens when it fails: go on or deny. For a required plugin's guard the answer MUST be deny.
-- **FR-051**: A hook applies only to agents that have its plugin. Administrators MUST be able to see and change the order of hooks.
-- **FR-052**: A hook's change or denial MUST be recorded with the plugin, the agent, the point and the reason, without the content.
+- **FR-051**: A hook applies only to agents that have its plugin. Administrators MUST be able to see the order of all hooks, and change it among those that change things and among guards.
+- **FR-052**: A hook's change or denial MUST be recorded with the plugin, the agent, the point and the reason, without the content. When a hook changes an output, its size before and after is recorded, so that its effect can be shown. When it changes an input, the output it avoided is unknown, and no saving is claimed.
 - **FR-053**: Conversations that leave no record MUST still go through hooks, and their records MUST NOT be kept.
 
 **Channels**
@@ -382,6 +411,7 @@ An author writes a manifest and a small program, links their folder to a Vizier 
 - **SC-005**: In every install and update, nothing from a plugin runs before approval.
 - **SC-006**: A person who has not seen the plugin before can say, from the review alone, what it adds, what it can reach and what they must install.
 - **SC-007**: For every kind of work listed in FR-047, a required guard sees 100% of the messages, tool calls and replies it covers, and none passes while the guard is stopped.
+- **SC-007a**: In every case where one plugin rewrites a call and another guards it, the guard has judged exactly what ran.
 - **SC-008**: An install with no plugins starts and answers as fast as before. A hook adds no more than 50 milliseconds of Vizier's own time to a step.
 - **SC-009**: A failed update leaves the earlier version working every time, and going back takes under 30 seconds.
 - **SC-010**: An author who has never seen Vizier's code makes a working plugin with one tool in under 30 minutes from the guide.
@@ -391,10 +421,11 @@ An author writes a manifest and a small program, links their folder to a Vizier 
 
 ## Assumptions
 
-- This is one spec by decision, delivered in this order: policy (stories 1 and 2), packages and tools (3, 4, 8, 9), hooks (5), WebUI (6), channels (7). Each step is useful without the next.
+- This is one spec by decision, delivered in this order: policy (stories 1 and 2), packages and tools (3, 4, 8, 9), hooks (5 and 10), WebUI (6), channels (7). Each step is useful without the next.
 - A person who may install plugins is trusted with the server, as one who may add a local global MCP server is today. Reviews inform that person; they don't contain a hostile plugin.
 - Sharing one run between agents departs from the rule that MCP connections belong to one agent. It is limited to plugins, whose administrator accepts it at review.
 - Embedded scripts support only a part of Python and no outside packages. They suit short tools and hooks.
+- Agents call tools from scripts, so shortening one tool's output saves tokens only for what the script passes on. A plugin that wants to save on everything hooks what the script returns.
 - Global secrets, extended so that policies can refer to them, are the one place shared credentials are kept.
 - People see the word *Connections* for addons and channels from plugins, as for built-in ones, and *Plugins* for the packages.
 - The desktop app can install plugins for the Vizier it hosts, with the same rules. Connected to a server, it shows that server's.
