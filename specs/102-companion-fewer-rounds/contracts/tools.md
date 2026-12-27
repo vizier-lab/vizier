@@ -19,6 +19,7 @@ Offered whenever `computer_act` is. Call limit 600 s.
 
 - `item` may be left out when one thing is shared.
 - `do`: `press`, `set_text`, `toggle`, `select`, `expand`, `collapse`, `scroll_to`, `type`, `keys`.
+- `effect` may be left out for `set_text` only. `name`, `control` and `target` are read as `on`. A press on a control that offers no press but toggle, select or expand does that, and is asked about as a press.
 - `type` and `keys` need the mouse and keyboard; the usual consent is asked when the step is reached. `on` or `ref` gives that control the keyboard first.
 
 **All steps done**
@@ -29,6 +30,8 @@ Offered whenever `computer_act` is. Call limit 600 s.
   "changes": "~ c41 edit \"Quantity\" = \"3\" (was \"1\")\n+ c42 text \"Saved\""
 }
 ```
+
+`now` in a step is the state it left a switch or choice in, or the text that is there when it is not the one asked for.
 
 `changes` covers the whole list, from before the first step to after the last.
 
