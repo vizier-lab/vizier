@@ -110,7 +110,7 @@ Agents can already save a script as a function and call it in a later Companion 
 - The list of steps is malformed, or holds a key combination that is never sent: the whole list is refused before any step runs.
 - The person lowers how far agents may go, stops sharing the window, or takes the mouse back mid-list: the remaining steps do not run and the result says which were done.
 - A step is done but its effect cannot be read: the result says it was done and that the change is unknown, so it is not repeated blindly.
-- A question to the person inside a function waits longer than a function is normally allowed to run: the wait for the person is not cut off.
+- A question inside a list or a function is not answered: it waits as long as a question does today, within the agent's own time limit for a step. Then the work ends and the agent is told what was done.
 - The text that says what changed contains a password field or instructions written by someone else: passwords stay left out, and the text stays other people's content, never instructions.
 - The person presses "Send now", or a call is cancelled or times out, while a list of steps is running: no further step runs, and the agent is not left believing the rest happened.
 - A saved function is moved to the background by "Send now" before it first touches the screen: its screen step is refused with that reason, and nothing on screen is done.
@@ -143,6 +143,7 @@ Agents can already save a script as a function and call it in a later Companion 
 
 - **FR-012**: Common synonyms for supported actions MUST be accepted. Unknown ones MUST be refused with the supported names.
 - **FR-013**: When a background action cannot work on a control and borrowing is already allowed, the step MUST be done by borrowing, without a separate attempt from the agent, and the result MUST say so. When borrowing is not allowed, nothing MUST be borrowed.
+- **FR-017**: A reference to a control that was redrawn MUST still work when exactly one control of that kind and name was there when it was read and exactly one is there now. Otherwise it MUST fail as today.
 
 **Functions that use Companion (story 4)**
 
