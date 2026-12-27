@@ -33,4 +33,5 @@
 
 - MCP, Git and Python are named because administrators and authors meet them directly. Permission names are kept because administrators assign them.
 - The spec is large by decision: one spec, delivered in the order given in Assumptions.
+- Hooks may call tools and models (FR-046h to n), and a plugin's model is one of its settings (FR-020a to c).
 - No clarification markers. Defaults not discussed with the user, worth a look: replies are held back until a reply hook has passed them (FR-049), policy covers addons and global MCP servers, but not channels or agents' own servers (FR-016b), and settings are kept after a plugin is removed (FR-072).

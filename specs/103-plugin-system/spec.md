@@ -233,6 +233,27 @@ An administrator installs a plugin that runs shell commands through a program th
 
 ---
 
+### User Story 11 - A plugin uses the agent's tools and a model (Priority: P2)
+
+An administrator installs two plugins. **Auto memory** looks at what an agent found in a web search and saves what is worth keeping to that agent's memory, after the agent has gone on. **Sure?** asks a small model how well a reply is supported by what the agent read, and shows "Low confidence" under a reply that is not. For each plugin the administrator picks the model and a daily limit.
+
+**Why this priority**: It turns hooks from filters into helpers. It relies on hooks (stories 5 and 10) and adds cost, so it comes after them.
+
+**Independent Test**: With both plugins on one agent, run a search and ask a question. Check that a memory is saved, that the reply has its label, that both show in the agent's usage under the plugin's name, and that neither works for an agent without the plugin.
+
+**Acceptance Scenarios**:
+
+1. **Given** a hook that runs after a step, **When** the step ends, **Then** the agent goes on at once, and the hook's work follows in the background.
+2. **Given** a plugin allowed to use one tool, **When** its hook calls that tool, **Then** it runs as the agent's own call would, for the same agent and person, and any other tool is refused.
+3. **Given** a plugin with a model setting, **When** its hook asks the model, **Then** the model chosen in that setting answers, and the plugin never receives a provider key.
+4. **Given** a model setting nobody has filled in, **When** the hook asks the model, **Then** the agent's chat model is used.
+5. **Given** a model setting the administrator locked, **When** an owner opens the plugin's settings on their agent, **Then** they see that it is managed and can't change it.
+6. **Given** a hook that labels a reply, **When** the reply is shown, **Then** Vizier draws the label under it with the plugin's name, and the words of the reply are unchanged.
+7. **Given** a plugin that reached its daily limit, **When** its hook asks a model, **Then** it is refused, the hook fails in the way it declared, and administrators see why.
+8. **Given** a hook that calls a tool, **When** that call would start the same plugin's hooks again, **Then** they are not started, and guards of other plugins still judge the call.
+
+---
+
 ### Edge Cases
 
 - **A turn is running when a policy or plugin changes**: the turn keeps the tools it started with. A newly required guard applies from the next turn.
@@ -248,6 +269,12 @@ An administrator installs a plugin that runs shell commands through a program th
 - **Two hooks change the same thing**: they run in an order the administrator can see and change, each on the result of the one before. Guards always run after all of them.
 - **A hook changes an input into something the tool doesn't accept**: this counts as a failure of the hook, and the tool runs with the input from before it.
 - **A script reads a tool's output line by line, and a hook changed its form**: the agent is told which tools have changed output, and its script can ask for one call to be left as it is.
+- **A fetched page tells the plugin what to remember**: text from outside can try to plant a false memory. A memory a plugin saves says which plugin saved it and from what, so that it can be found and removed. Model answers are data to the plugin, never instructions to Vizier.
+- **Nobody can answer**: a tool that asks a person for approval or an answer is refused when a hook calls it.
+- **A side chat, or a dream**: hooks run, but what they may call is no more than the conversation itself may. In a side chat nothing is saved.
+- **Vizier stops while background hook work is running**: that work is dropped, not repeated. It is shown as interrupted.
+- **The model in a setting is no longer there**: the hook fails in the way it declared, and the plugin's page names the setting. Another model is never used instead.
+- **A model setting in a shared plugin**: each request uses the model chosen for the agent it is for.
 - **A hook shortens output that holds something a guard removes**: the original is not kept, whatever the first hook asked for.
 - **A hook answers with something invalid**: this counts as a failure of the hook.
 - **A build asks a question or for a password**: it can't be answered. The build fails, and the message says that builds can't ask.
@@ -298,6 +325,9 @@ An administrator installs a plugin that runs shell commands through a program th
 - **FR-018**: A plugin MUST be able to run as a local program, a remote service or embedded scripts. The first two MUST work with any language. Channels MUST need one of the first two.
 - **FR-019**: Tools MUST be offered in the way MCP servers offer them, so that an existing MCP server needs only a manifest.
 - **FR-020**: A plugin MUST be able to declare its settings with the same field types as built-in addons, for the install and for each agent.
+- **FR-020a**: A setting MUST be able to be a **model**: a provider's model and, where it has any, its thinking effort, chosen with the same picker as an agent's model. A plugin MAY have several, each saying what it is for. Left empty, it means the agent's chat model.
+- **FR-020b**: A plugin MUST only ever name the setting when it asks a model. It MUST NOT receive provider keys, or choose a model that no setting holds.
+- **FR-020c**: Policy MUST apply to a model setting as to any other: left to each agent, a default, or locked.
 - **FR-021**: The manifest MUST list the plugin's permissions, each shown in plain words. Vizier MUST refuse anything of its own that the plugin asks for without having declared it.
 - **FR-022**: The review MUST state that a local program and a build step are not sandboxed and have the Vizier server's access. It MUST NOT suggest that permissions limit them.
 
@@ -346,6 +376,13 @@ An administrator installs a plugin that runs shell commands through a program th
 - **FR-046e**: An agent MUST be told, in the description of a tool, that a plugin changes its input or output, in one line the plugin provides.
 - **FR-046f**: A person who can see a tool call MUST be able to see that a plugin changed it, which one, and the input as asked and as run.
 - **FR-046g**: A hook that changes an output MAY ask to keep the original, for the person and the agent to read. It MUST NOT be kept once any guard has changed or denied that call.
+- **FR-046h**: A hook MUST be able to run after its step, without holding it. Such a hook can't change or deny the step.
+- **FR-046i**: While it handles a request for an agent, a plugin MUST be able to call that agent's tools and ask a model, if its declared permissions allow it. Tools MUST be declared by name. The review MUST show both, and say that asking a model costs money and sends content to its provider.
+- **FR-046j**: A tool a plugin calls MUST run with that agent's and person's rights and never more, go through guards, be recorded, and show in the activity of the turn under the plugin's name.
+- **FR-046k**: A plugin's calls MUST NOT start that plugin's own hooks, and a hook started by a plugin's call MUST NOT call tools or models itself.
+- **FR-046l**: Plugins MUST NOT start turns, subagents or scripts, or end a turn, from a hook.
+- **FR-046m**: What a plugin spends on models MUST be recorded in the agent's usage under the plugin's name. An administrator MUST be able to set a daily limit for each plugin, over all agents. The limit is an amount of money or a number of calls; a model without a known price can only be limited by calls. A plugin that uses a model starts with a limit.
+- **FR-046n**: A hook on replies MUST be able to add a short label with an optional explanation. Vizier draws it, outside the reply's text. It is kept with the reply, and the agent does not see it unless the plugin asks for that.
 - **FR-047**: Hooks MUST cover every way work is done: chats, messages to a busy agent, scripts and the calls inside them, background work, subagents, consultations, scheduled tasks, triggers, live voice, reflections and dreams.
 - **FR-048**: A denied tool call MUST NOT end the turn. A denied message MUST NOT reach the model, and its sender is told why.
 - **FR-049**: What a hook changed or denied before a reply is saved MUST NOT be stored, streamed or sent in its original form. While such a hook applies, a reply is shown only once the hook has passed it.
@@ -412,6 +449,7 @@ An administrator installs a plugin that runs shell commands through a program th
 - **SC-006**: A person who has not seen the plugin before can say, from the review alone, what it adds, what it can reach and what they must install.
 - **SC-007**: For every kind of work listed in FR-047, a required guard sees 100% of the messages, tool calls and replies it covers, and none passes while the guard is stopped.
 - **SC-007a**: In every case where one plugin rewrites a call and another guards it, the guard has judged exactly what ran.
+- **SC-007b**: Every model call a plugin makes is found in usage under its name, and none is made after its limit is reached.
 - **SC-008**: An install with no plugins starts and answers as fast as before. A hook adds no more than 50 milliseconds of Vizier's own time to a step.
 - **SC-009**: A failed update leaves the earlier version working every time, and going back takes under 30 seconds.
 - **SC-010**: An author who has never seen Vizier's code makes a working plugin with one tool in under 30 minutes from the guide.
@@ -421,7 +459,7 @@ An administrator installs a plugin that runs shell commands through a program th
 
 ## Assumptions
 
-- This is one spec by decision, delivered in this order: policy (stories 1 and 2), packages and tools (3, 4, 8, 9), hooks (5 and 10), WebUI (6), channels (7). Each step is useful without the next.
+- This is one spec by decision, delivered in this order: policy (stories 1 and 2), packages and tools (3, 4, 8, 9), hooks (5 and 10, then 11), WebUI (6), channels (7). Each step is useful without the next.
 - A person who may install plugins is trusted with the server, as one who may add a local global MCP server is today. Reviews inform that person; they don't contain a hostile plugin.
 - Sharing one run between agents departs from the rule that MCP connections belong to one agent. It is limited to plugins, whose administrator accepts it at review.
 - Embedded scripts support only a part of Python and no outside packages. They suit short tools and hooks.
