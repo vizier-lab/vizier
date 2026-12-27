@@ -96,8 +96,8 @@ function Switch({ label, title, icon, off, onClick }: { label: string; title: st
  * only the strip. While the call runs: the recorder's dot, red while the microphone is open (also
  * under the agent's voice, which can be talked over) and grey while it is not, then the sound as a waveform filling the row, live-colored while
  * the agent speaks, then the time, the switches for the microphone and the spoken replies, and End.
- * A word takes the waveform's place only when there is no sound to show: connecting, muted,
- * reconnecting. After it ends: the reason, Start again and a close. What the agent does
+ * A word takes the waveform's place only when there is no sound to show: connecting,
+ * reconnecting. Muted, the waveform is a still row. After it ends: the reason, Start again and a close. What the agent does
  * meanwhile shows in its activity trail, never here.
  */
 export function CallRow({
@@ -152,7 +152,7 @@ export function CallRow({
 
   const word = callWord(state, muted);
   // While sound can move, the waveform says it; a word is left for what the waveform can't show.
-  const said = state === "connecting" || state === "reconnecting" || word === "Muted";
+  const said = state === "connecting" || state === "reconnecting";
   const heard = !muted && state !== "connecting" && state !== "reconnecting";
   const row = (
     <div className={cx("flex min-h-24 items-center gap-10", !note && className)} {...(note ? {} : rest)}>
@@ -165,9 +165,10 @@ export function CallRow({
         {word}
       </span>
       {said ? (
-        <span className="flex min-w-0 flex-1 items-center">{state !== "listening" && <DotLoader className="text-faint" />}</span>
+        <span className="flex min-w-0 flex-1 items-center"><DotLoader className="text-faint" /></span>
       ) : (
-        <Waveform levels={levels} live voice={state === "speaking" ? "agent" : "person"} />
+        // Muted, the row stays and lies still: what the microphone picks up is not heard.
+        <Waveform levels={muted && state !== "speaking" ? [] : levels} live voice={state === "speaking" ? "agent" : "person"} />
       )}
       <span className="shrink-0 type-mono-sm-medium tabular-nums text-muted" aria-label={`${clock(elapsedSeconds)} elapsed`}>
         {clock(elapsedSeconds)}
