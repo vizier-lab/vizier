@@ -38,6 +38,7 @@ import { getInstanceZone } from '../api/endpoints/timezone'
 import { SideInsetContext, useSideInset } from '../lib/sideInset'
 import { setInstanceZone } from '../lib/timezone'
 import { faceProfiles } from '../lib/faces'
+import { BackdropHost } from '../screens/shared/PageBackdrop'
 import { ToastRegion } from './ToastRegion'
 import { useAppActions } from './useAppActions'
 
@@ -243,7 +244,7 @@ function Shell() {
                 )}
                 <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
                     {!ownsTopBar && <ConnectionBanner className="pt-8" />}
-                    {page}
+                    <BackdropHost>{page}</BackdropHost>
                 </main>
                 <MobileNavDrawer />
                 <AgentSwitcherSheet current={routeAgent ?? lastAgent} />
@@ -279,7 +280,7 @@ function Shell() {
                 }
             >
                 <SideInsetContext.Provider value={view === 'app' ? null : inset.slot}>
-                    {page}
+                    <BackdropHost>{page}</BackdropHost>
                 </SideInsetContext.Provider>
             </ShellFrame>
             <NotificationsPopup />

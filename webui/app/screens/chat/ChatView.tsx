@@ -409,7 +409,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
 
     return (
         <div data-chat-area className="flex min-h-0 flex-1 flex-col">
-            <PageBackdrop page={fresh ? 'new' : 'chat'} narrow={mobile || narrow} plain={!!header || !!channelProp}>
+            <PageBackdrop page={fresh ? 'new' : state.entries.length > 0 || meta?.loaded ? 'chat' : undefined} narrow={mobile || narrow} plain={!!header || !!channelProp}>
                 <TopOverlay
                     ref={topBox}
                     scrolled={scrolled}
