@@ -47,6 +47,7 @@ export function ColorSwatches({ value = "plain", onChange, disabled, className }
             onKeyDown={moveRadio}
             className={cx(
               "relative grid size-28 place-items-center rounded-md disabled:opacity-40",
+              checked ? "translate-y-1 shadow-well" : "shadow-key",
               color === "plain" ? "border border-border-strong bg-ground" : !shade && "bg-border",
               checked && "outline-2 outline-offset-2 outline-ink",
             )}

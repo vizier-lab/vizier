@@ -157,6 +157,7 @@ components:
   button-primary-active:
     backgroundColor: "{colors.ink-pressed}"
   button-secondary:
+    backgroundColor: "{colors.panel}"
     textColor: "{colors.text}"
     typography: "{typography.ui-medium}"
     rounded: "{rounded.md}"
@@ -174,7 +175,7 @@ components:
     height: "34px"
     padding: "0 14px"
   text-field:
-    backgroundColor: "{colors.ground}"
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
     typography: "{typography.body}"
     rounded: "{rounded.md}"
@@ -238,7 +239,9 @@ Vizier's interface behaves like a well-kept ledger: one line per thing, the name
 
 The pages are black, white and a narrow ramp of cool grey. Agents do the talking, and color is kept for their state: green for alive, amber for waiting, red for wrong. A screen where all is well is nearly colorless, and that is the point. When color shows up, it means something.
 
-Structure comes from alignment, space and hairline rules. Cards are the exception, for things that really are objects: a file, a diagram, a question that needs an answer. The few controls that must always be in reach float just above the page in small lifted boxes.
+What you read is flat, and what you operate feels physical: a key goes down when pressed, a field is a well sunk into the page, a switch slides. It is a screen and its keys, by geometry alone: no gradients, textures or imitation materials.
+
+Structure comes from alignment, space and dotted rules. Cards are the exception, for things that really are objects: a file, a diagram, a question that needs an answer. The few controls that must always be in reach float just above the page in small lifted boxes.
 
 The density is that of a desktop tool (13px controls, 42px rows), with a readable column and generous space around it, so a page can hold a lot without feeling full.
 
@@ -246,6 +249,7 @@ The density is that of a desktop tool (13px controls, 42px rows), with a readabl
 - Monochrome by default, in light and dark alike
 - One-line rows in named sections, in place of cards and tables
 - One page panel inset on a darker shell, sometimes with a second beside it
+- Keys to press and wells to fill, on a page that is otherwise flat
 - Small floating boxes for page buttons, save bars and the message box
 - Sans for words, mono for identifiers and machine facts
 - Short motion that confirms a change and then stops
@@ -271,7 +275,7 @@ A cool, nearly neutral grey ramp, with a few status colors that are used only fo
 - **Panel** (`panel`, #ffffff / #0b0b0c): the page itself.
 - **Surface** (`surface`, #f4f4f5 / #151518): one step off the page: a hovered row, the person's own message, a search field.
 - **Raised** (`raised`, #e9e9ec / #1c1c20) and **Pressed** (`pressed`, #dcdce0 / #26262b): hover and press on controls, a selected row, a neutral badge.
-- **Border** (`border`, #e4e4e7 / #242428): rules between sections and the edge of the page panel. **Border strong** (#d4d4d8 / #303036) edges a control, and **border hover** (#a1a1aa / #45454d) its hover.
+- **Border** (`border`, #e4e4e7 / #242428): lines inside tables and panels, the edge of a field and of the page panel. **Border strong** (#d4d4d8 / #303036) edges a control, and **border hover** (#a1a1aa / #45454d) its hover.
 - **Text** (#111114 / #ededef) for names and prose, **soft** (#3f3f46 / #d6d6dc) for field labels, **muted** (#5b5b66 / #a0a0aa) for a detail beside a name, **faint** (#6e6e78 / #8b8b96) for facts, helper text and counts.
 
 Charts, code, the memory map and agent faces have tokens of their own (`chart-*`, `code-*`, `graph-*`, `agent-*`). An agent's face and name may carry the color its owner chose; in that agent's composer so do Send, the edge and caret of the focused field, an active companion button and the light that circles the box while the agent works. Nothing else on the page picks that color up, and a plain agent keeps ink and emerald.
@@ -319,7 +323,7 @@ Use the `type-*` utilities (`type-ui-medium`, `type-small`). Tailwind's own font
 
 **The column.** Rows, sections and forms are held to one 768px column, centred (`PageFrame width="column"`). Galleries and calendars get 1024px. The page's gutter is 24px, or 16px on a phone. Every Settings page and agent page uses the same column, so moving between them shifts nothing.
 
-**The section.** A page is a stack of sections divided by hairlines. Each has its name and one line about it at the left (148px) and its content at the right, 32px apart, with 24px above and below. Once the section is narrower than 620px the name goes on top.
+**The section.** A page is a stack of sections divided by dotted rules. Each has its name and one line about it at the left (148px) and its content at the right, 32px apart, with 24px above and below. Once the section is narrower than 620px the name goes on top.
 
 **Long lists.** A group of more than 12 rows is cut to 10 and ends with "Show all" and the true count. A list longer than 12 gets a search field. A full list has pages of 25.
 
@@ -331,6 +335,8 @@ Use the `type-*` utilities (`type-ui-medium`, `type-small`). Tailwind's own font
 
 ### Named Rules
 **The Aligned Text Rule.** Text lines up, not boxes. A row's hover reaches 8px past the column so its words stay in line with the text around it.
+
+**The Dotted Rule.** Dots say that one section, one group of a menu or one stretch of a chat ends and the next begins. They never go between rows, around a box or after the last section. A dashed line is something else (see Shapes), and tables, charts and panel edges keep solid lines.
 
 **The Lesson Exception.** An entry of the learning journal is not cut to one line: what was learned is its name, so it takes up to two, and all of it once opened.
 
@@ -344,9 +350,18 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 
 **Edge** (`surface-under-bar`, which has `shadow-edge`) is the page's header while the page is scrolled under it. It is quieter than lifted and fades in over 150ms. The phone's header has it all the time.
 
-**Floating** (`surface-float` + a strong border + `shadow-popover` or `shadow-dialog`) is for what opens and closes: menus, pickers, dialogs. It is the surface color at 80% over a 16px blur.
+**Floating** (`surface-float` + a strong border + `shadow-popover` or `shadow-dialog`) is for what opens and closes: menus, pickers, dialogs. It is solid, a step above the page, with no blur.
 
 **Delivered** (`surface-lifted` + a strong border + `shadow-lift`, 12px corners) is the one card that is lifted: a file the agent hands over in its reply (`Delivery`). It must never read as the small flat file cards of a person's message or of work in progress. One file shows as itself (a document beside its first page, a picture filling the card, a video or a recording playing in place, an unknown type as its extension); two or more pictures share one grid; anything else is one bundle with a row per file. Every delivery ends in the same footer: name, type and size, download.
+
+### Keys and wells
+Two small depths belong to controls, not to things that float.
+
+**Key** (`key` + `shadow-key`, or `shadow-key-ink` under an ink fill) is something to press: its face with a 1px lower edge. Held down, it moves 1px and the edge goes. One that stays chosen (a pad, a chip, a muted mic) stays down, as a well.
+
+**Well** (`well` + `shadow-well`) is something that takes a value: fields, selects, search, an empty checkbox, the slot under a segmented control or a switch. It is a little darker than whatever it is on.
+
+Both are worked out from the ground they stand on, so installed themes get them with no colors of their own.
 
 ### Shadow Vocabulary
 - **Lift** (light `0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.16)`; dark `0 10px 28px -4px rgb(0 0 0 / 0.7)`): lifted controls.
@@ -356,7 +371,9 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 - **Tuck** (`inset 0 -16px 16px -16px rgb(0 0 0 / 0.3)`): the foot of a panel that goes behind the message box.
 
 ### Named Rules
-**The Earned Shadow Rule.** A shadow means "this is above the page". Rows, sections, cards and fields never have one; the one exception is a delivered file.
+**The Earned Shadow Rule.** A shadow means "this is above the page". Rows, sections and cards never have one; the one exception is a delivered file.
+
+**The Edge Means Press Rule.** A lower edge says "you can press this". Never give one to something that can't be pressed, or to a row, a link or a ghost button, which stay flat. A key hint (`Kbd`) is the exception, since it draws a real key.
 
 **The Small Box Rule.** A floating box is as wide as the buttons in it. Full-width bars, and ruled headers or footers across a page, are not used; the phone's header is the one full-width bar, and it has no rule either. A single button on its own, such as the bell, gets no box. An app is the exception: it draws its own screen to the edges, so nothing may float over it. Its buttons sit in a quiet 40px row above it, in the panel's color, with the name in muted type and no rule.
 
@@ -375,10 +392,10 @@ Components come from `@vizier/design`; the pages' shared parts are in `webui/app
 ### Buttons
 - **Shape:** 34px high with 8px corners. Small is 28px with 6px corners; large is 48px, for sign-in.
 - **Primary:** ink fill with the ground color for text, weight 600. One per view.
-- **Secondary:** the default. A strong border and no fill, weight 500.
+- **Secondary:** the default. A key with a strong border, weight 500.
 - **Ghost:** no edge until hovered, muted text. For icons, toolbars and rows, never for a word in a page header or a form footer, where it reads as a label.
 - **Danger:** ember text with an ember edge, where a delete is offered. **Destructive:** ember fill, for the button that confirms it.
-- **States:** hover and press step through the greys in 120ms, with a slight press (scale 0.97). Focus is a 2px ring at a 2px offset. Disabled is 40% opacity. Loading swaps the icon for three dots and the label for what is happening ("Saving…").
+- **States:** hover and press step through the greys in 120ms, and a key goes down 1px. Ghost and dashed buttons, which have no edge, shrink slightly (scale 0.97). Focus is a 2px ring at a 2px offset. Disabled is 40% opacity. Loading swaps the icon for three dots and the label for what is happening ("Saving…").
 
 ### Entry rows
 The signature of the system, used on every list. From left to right:
@@ -391,11 +408,13 @@ The signature of the system, used on every list. From left to right:
 Rows are 42px high with no lines between them, and the hover fill shows their extent. A row goes somewhere, or opens in place with a chevron, or does nothing. Something switched off has a faint name.
 
 ### Inputs / Fields
-- **Style:** 40px high, 8px corners, a strong border on the ground color. The label is above (13px, 500, soft) and one line of help below (12.5px, faint).
+- **Style:** 40px high, 8px corners, a well with a thin border. A code or Markdown editor stays an outlined page: a well that large reads as a hole. The label is above (13px, 500, soft) and one line of help below (12.5px, faint).
 - **Focus:** the border turns emerald, or the agent's color in its composer. Text fields have no ring.
 - **Message box:** Markdown takes its style as it is typed: bold, italics, code, headings, lists, quotes and fenced blocks. The marks stay in sight in faint, since the text is sent as it stands.
-- **Error / Disabled:** an ember border, with the help line saying what is wrong in ember. Read-only and disabled fields sit on the surface color.
-- **Search:** 34px high on the surface color, with a count at its right end.
+- **Error / Disabled:** an ember border, with the help line saying what is wrong in ember. Read-only and disabled fields are outlined and not sunk.
+- **Search:** 34px high, the same well, with a count at its right end.
+- **On and off:** a **switch** is a small slide in a slot, for a single setting. A **tick list** (`AbilityRow`, `Checkbox`) is for choices that need a note, a cost or settings, such as guided agent creation and permissions. A **chip** (`ToggleChip`) is a key that stays down with its light on, only for several short choices side by side with nothing to explain.
+- **Picking one of a set** (an icon, a face style, a color) is a grid of pads, the chosen one held down.
 - **Switch or save:** a switch applies at once. Anything typed waits for Save, except on a form where switches are part of what is being saved, such as a role.
 
 ### Save bar
@@ -409,9 +428,11 @@ A lifted box at the bottom right of the form. It appears when something has chan
 - **A group of things to pick** is rows with a switch each. Past 12 it is one row with its count, which opens the whole group: searched, paged, with one button for all or all found.
 - **Connections** is one page: Channels, Addons and MCP are its tabs, a segmented control under the title, and the box at the top right holds the open tab's buttons. A connected channel leads to a page of its own with two tabs, Settings first and Conversations second: pinned ones on top, then 25 at a time, with a search and, for Discord, a server to narrow to. The conversation picker in a chat's header lists WebUI chats only.
 - **Back:** a page inside another has a chevron before its title. There are no breadcrumbs on agent or Settings pages.
-- **Filters:** a short choice is a segmented control whose fill slides to the chosen option. Longer ones are a labelled select beside the search field.
+- **Filters:** a short choice is a segmented control: one raised key in a well, which slides to the chosen option. Tabs look the same. Longer ones are a labelled select beside the search field.
 
 ### Menus, dialogs and panels
+In a short dropdown the chosen row has a dot. A picker whose rows show a state of their own keeps a tick, so the two aren't confused.
+
 Every one has a visible way to close it, closes on Escape, and closes on a press outside. The side inset is the exception to the last: it covers nothing, so it has only the × and Escape. A dialog is for a decision or a short form. Use the page itself, or a row that opens, before reaching for one.
 
 A file's preview is as big as the file. A picture, a video, a recording or a file with no preview gets a box its own size, never enlarged; a document takes the window.
@@ -427,15 +448,17 @@ Only for real objects: files in a gallery, a diagram, a notice, an agent's quest
 ### Badges and status
 A badge is a 16px mono tag for a kind or a role. State is a 7px dot with a word beside it. Both the shape of the dot and the word carry the meaning, so it never rests on color alone.
 
+Progress towards an end (a download, an upload) is a row of segments that light up. A share of a whole (usage bars, the context ring) stays solid, since it is there to be compared. A code to copy by eye has one well per character.
+
 ### Chat
 - **The person's message** sits at the right in a surface box up to 480px wide. The **agent's reply** is plain prose on the page, under its face and name.
 - **A message the agent has not read** has a dashed outline. Where a sent message has its time, one that can join the turn has Send now, in the same small muted type and with no edge until hovered. Pressed, that becomes "Sending…". One that can only wait says nothing more.
 - **An agent's questions** are a card: a 15px title, each question's prompt at 14px medium with its help under it, choices as full-width rows that fill when chosen (Yes/No is a pair of them), and Submit, a plain Dismiss and a faint count of what is left. Once answered it becomes a short record, each question muted beside its answer; dismissed or withdrawn, one quiet line. A value that must stay secret is asked in a dialog that says who asks and why, and that it goes to that run only.
 - **Activity** (tools, memory, scripts) is one muted line that opens into its steps, saying what was done in plain words. While it runs, a band of light passes over the words; when it is done it is still.
-- **The message box** is the largest lifted box, with the text on top and the tools in a row under it, at every width. The row holds, from the left, a plus (files, voice), the running work, the companion button (live-colored while the chat is in the island) and the remote mode button (live-colored while other devices can use this computer); at the right, the context ring with the model's name and the thinking level in force beside it, which opens the model picker, and a square Send, a little apart from the rest. Files waiting to go sit in one row above the text, inside the box: tiles of one size (`UploadTile`) in a row that scrolls sideways and never wraps. While they are sent, each tile fills a thin emerald bar with what has really gone and says "Saving…" until the server has it; the line beside the plus says how much is left and has Cancel. When one fails, the message stays in the box, the failed tile says why in red and Send tries only that file again. Nothing sits above or under the box, but for the host line. A live voice call is a row inside the box, over the text: a dot and the state's word, the time, the waveform, then a mic button, a speaker button (absent for an agent with no voice) and Stop. A button that is off is drawn pressed with a struck icon; a muted call says "Muted" with a grey dot and a flat waveform. No color warns: being muted is a choice, not a fault.
+- **The message box** is the largest lifted box, with the text on top and the tools in a row under it, at every width. The row holds, from the left, a plus (files, voice), the running work, the companion button (live-colored while the chat is in the island) and the remote mode button (live-colored while other devices can use this computer); at the right, the context ring with the model's name and the thinking level in force beside it, which opens the model picker, and a square Send, a little apart from the rest. Files waiting to go sit in one row above the text, inside the box: tiles of one size (`UploadTile`) in a row that scrolls sideways and never wraps. While they are sent, each tile fills a thin emerald bar with what has really gone and says "Saving…" until the server has it; the line beside the plus says how much is left and has Cancel. When one fails, the message stays in the box, the failed tile says why in red and Send tries only that file again. Nothing sits above or under the box, but for the host line. A live voice call is a row inside the box, over the text: a dot and the state's word, the time, the waveform, then a mic button, a speaker button (absent for an agent with no voice) and Stop. Mic, speaker and Stop are keys. One that is off is held down with a struck icon; a muted call says "Muted" with a grey dot and a flat waveform. No color warns: being muted is a choice, not a fault.
 - **An empty chat** greets under the agent's face and offers up to three of its skills as plain rows: what each does, and its slash name in faint mono. Pressing one starts the message and sends nothing. They go once something is typed. An agent without skills offers none.
-- **Days** are told apart by a centred faint mono label (Today, Yesterday, Mon 14 Dec) without lines, which mark a checkpoint. A chat that only holds today has none.
-- **Work nobody typed** (a woken turn, an app's schedule) starts with a lined divider carrying the agent's sigil, "Worked on this" or the schedule, the time and a chevron. It is closed by default and opens into the instruction, like a checkpoint into its handover.
+- **Days** are told apart by a centred faint mono label (Today, Yesterday, Mon 14 Dec) without dots, which mark a checkpoint or work nobody typed. A chat that only holds today has none.
+- **Work nobody typed** (a woken turn, an app's schedule) starts with a dotted divider carrying the agent's sigil, "Worked on this" or the schedule, the time and a chevron. It is closed by default and opens into the instruction, like a checkpoint into its handover.
 - **What a message is about** (words from a reply, or a file) is a chip above the text in the box, and one muted line at the top of the message once sent: the reply arrow and the quoted words, or the file's icon and name. The line leads to where it was said, or opens the file. Reply is offered on a reply's own row, on every file card and in the file preview, and beside words that are selected. A chip alone is not a message, so Send waits for text.
 - **Remote mode** is a panel over the box, 310px wide and at its left edge, where the button is: what other devices can use here, what stays at this computer (faint), what ends it, and one button. It opens on every press, so nothing turns on or off by accident. A conversation lent this way carries the same icon, live-colored, in the sidebar.
 - **The host line** is one muted 13px line directly above the box on the person's other devices: the remote icon and "Remote session of" the computer. The icon is live-colored, or amber when that computer is offline, and the words say so too.

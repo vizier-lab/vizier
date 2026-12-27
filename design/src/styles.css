@@ -189,6 +189,9 @@
   --shadow-edge: var(--vz-shadow-edge);
   --shadow-tuck: var(--vz-shadow-tuck);
   --shadow-chip: var(--vz-shadow-chip);
+  --shadow-key: var(--vz-shadow-key);
+  --shadow-key-ink: var(--vz-shadow-key-ink);
+  --shadow-well: var(--vz-shadow-well);
 }
 
 /* iOS Safari zooms the page into any field set under 16px and leaves it zoomed. Touch screens get
@@ -320,12 +323,34 @@
   }
 }
 
-/* The one look of every popup, dropdown and dialog: the surface colour at 80%
-   over a blurred backdrop. Pair it with a border and `shadow-popover`/`shadow-dialog`. */
+/* The one look of every popup, dropdown and dialog: solid, and a step above the page. Pair it with
+   a border and `shadow-popover`/`shadow-dialog`. */
 @utility surface-float {
-  background-color: color-mix(in srgb, var(--vz-surface) 80%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  backdrop-filter: blur(16px) saturate(1.4);
+  background-color: color-mix(in srgb, var(--vz-panel) 95%, white);
+}
+
+/* The face of something that can be pressed, and the ground of something that takes a value. Both
+   are worked out from what is there, so every theme gets them. Pair them with `shadow-key` and
+   `shadow-well`. */
+@utility key {
+  background-color: color-mix(in srgb, var(--vz-panel) 90%, white);
+}
+@utility well {
+  background-color: color-mix(in srgb, black var(--vz-well-depth), transparent);
+}
+
+/* The dotted rule: one section ends and the next begins. A dashed line is a place to add something
+   or something unsettled, so the two never stand for each other. */
+@utility dotted-rule {
+  background-image: radial-gradient(circle, var(--vz-unlit) calc(var(--vz-space-2) * 0.65), transparent calc(var(--vz-space-2) * 0.85));
+  background-size: var(--vz-space-8) var(--vz-space-4);
+  background-position: left bottom;
+  background-repeat: repeat-x;
+}
+
+/* Progress drawn as a row of lights: laid over the track, it cuts the fill into segments. */
+@utility segmented {
+  mask-image: repeating-linear-gradient(90deg, black 0 var(--vz-space-6), transparent var(--vz-space-6) var(--vz-space-8));
 }
 
 /* A box that floats over the page: a page's buttons and the composer. White on a light page and a

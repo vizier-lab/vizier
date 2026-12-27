@@ -74,7 +74,7 @@ export function CodeEditor({
 
   return (
     <FieldFrame label={label} helper={helper} invalid={invalid} ids={ids} className={className}>
-      <div className={cx(fieldBox({ invalid, disabled, readOnly }), "items-stretch px-12 py-8")} onClick={() => ref.current?.focus()}>
+      <div className={cx(fieldBox({ invalid, disabled, readOnly, flat: true }), "items-stretch px-12 py-8")} onClick={() => ref.current?.focus()}>
         <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)]" style={{ minHeight: `calc(${rows} * 1lh)` }}>
           <div
             aria-hidden

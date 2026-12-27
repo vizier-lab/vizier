@@ -67,6 +67,7 @@ function clock(total: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+const endKey = "key h-26 shrink-0 rounded-sm border border-failed-line px-10 type-ui-medium text-failed shadow-key transition-colors hover:bg-failed-bg active:translate-y-1 active:shadow-none pointer-coarse:h-44 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 const textButton = "shrink-0 rounded-xs type-ui-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
 /** One of the call's switches. Pressed is off: filled and struck through, so it never rests on color. */
@@ -80,8 +81,8 @@ function Switch({ label, title, icon, off, onClick }: { label: string; title: st
       onClick={onClick}
       // A thumb's size by pointer, not by width: the companion island is narrow and used with a mouse.
       className={cx(
-        "flex size-26 shrink-0 items-center justify-center rounded-sm transition-colors pointer-coarse:size-44 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
-        off ? "bg-pressed text-fg" : "text-muted hover:bg-raised hover:text-fg",
+        "flex size-26 shrink-0 items-center justify-center rounded-sm border border-border-strong transition-colors pointer-coarse:size-44 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
+        off ? "translate-y-1 well text-fg shadow-well" : "key text-muted shadow-key hover:bg-raised hover:text-fg",
       )}
     >
       <Icon name={icon} size={15} />
@@ -169,7 +170,7 @@ export function CallRow({
         {clock(elapsedSeconds)}
       </span>
       {(onMutedChange || onSpokenRepliesChange) && (
-        <span className="flex shrink-0 items-center gap-2">
+        <span className="flex shrink-0 items-center gap-6">
           {onMutedChange && (
             <Switch
               label="Mute microphone"
@@ -191,7 +192,7 @@ export function CallRow({
         </span>
       )}
       {onEnd && (
-        <button type="button" aria-label="End live voice" onClick={onEnd} className={cx(textButton, "text-failed")}>
+        <button type="button" aria-label="End live voice" onClick={onEnd} className={endKey}>
           End
         </button>
       )}

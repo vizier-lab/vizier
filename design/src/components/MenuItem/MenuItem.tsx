@@ -54,7 +54,7 @@ export function MenuItem({
         />
       )}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {selected ? <Icon name="check" size={13} className="text-fg" /> : meta && <span className="type-mono-xs text-faint">{meta}</span>}
+      {selected ? <span aria-hidden className="mr-2 size-6 shrink-0 rounded-pill bg-ink" /> : meta && <span className="type-mono-xs text-faint">{meta}</span>}
     </button>
   );
 }

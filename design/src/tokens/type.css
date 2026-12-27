@@ -255,16 +255,32 @@
   --vz-shadow-tuck: inset 0 -16px 16px -16px rgb(0 0 0 / 0.3);
   /* Elevation/chip: a small pill that sits on the page above the composer */
   --vz-shadow-chip: 0 2px 6px -1px rgb(0 0 0 / 0.3);
+  /* Elevation/key: the lower edge of something that can be pressed. It goes when it is held down. */
+  --vz-shadow-key: 0 1px 0 rgb(0 0 0 / 0.2);
+  /* Elevation/key-ink: the same edge under an ink fill, which would swallow a dark one */
+  --vz-shadow-key-ink: 0 1px 0 rgb(0 0 0 / 0.5);
+  /* Elevation/well: the shade inside something that takes a value */
+  --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.12);
+  /* How much darker than its ground a well is. A dark page has little room below it. */
+  --vz-well-depth: 4.5%;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --vz-shadow-lift: 0 10px 28px -4px rgb(0 0 0 / 0.7);
     --vz-shadow-edge: 0 1px 0 var(--vz-border), 0 8px 20px -4px rgb(0 0 0 / 0.6);
+    --vz-shadow-key: 0 1px 0 rgb(0 0 0 / 0.9);
+    --vz-shadow-key-ink: 0 1px 0 rgb(255 255 255 / 0.5);
+    --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.7);
+    --vz-well-depth: 45%;
   }
 }
 
 :root[data-theme="dark"] {
   --vz-shadow-lift: 0 10px 28px -4px rgb(0 0 0 / 0.7);
   --vz-shadow-edge: 0 1px 0 var(--vz-border), 0 8px 20px -4px rgb(0 0 0 / 0.6);
+  --vz-shadow-key: 0 1px 0 rgb(0 0 0 / 0.9);
+  --vz-shadow-key-ink: 0 1px 0 rgb(255 255 255 / 0.5);
+  --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.7);
+  --vz-well-depth: 45%;
 }

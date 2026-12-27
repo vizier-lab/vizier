@@ -157,7 +157,7 @@ export function DateTimeField({ label, helper, value, onChange, min, invalid, di
                 inputMode="numeric"
                 value={two(time.getHours())}
                 onChange={(e) => setTime(Math.min(23, Math.max(0, Number(e.target.value.replace(/\D/g, "")) || 0)), time.getMinutes())}
-                className="h-28 w-40 rounded-sm border border-border-strong bg-ground text-center type-mono-sm text-fg outline-none focus:border-live"
+                className="h-28 w-40 rounded-sm border border-border well text-center shadow-well type-mono-sm text-fg outline-none focus:border-live"
               />
               <span className="type-mono-sm text-faint">:</span>
               <input
@@ -165,7 +165,7 @@ export function DateTimeField({ label, helper, value, onChange, min, invalid, di
                 inputMode="numeric"
                 value={two(time.getMinutes())}
                 onChange={(e) => setTime(time.getHours(), Math.min(59, Math.max(0, Number(e.target.value.replace(/\D/g, "")) || 0)))}
-                className="h-28 w-40 rounded-sm border border-border-strong bg-ground text-center type-mono-sm text-fg outline-none focus:border-live"
+                className="h-28 w-40 rounded-sm border border-border well text-center shadow-well type-mono-sm text-fg outline-none focus:border-live"
               />
               <span className="flex-1" />
               {value && (

@@ -24,8 +24,8 @@ export type IconButtonProps = {
 
 const VARIANTS = {
   secondary: {
-    base: "border border-border-strong text-fg enabled:hover:bg-raised enabled:active:bg-pressed",
-    selected: "border border-border-hover bg-select text-on-select",
+    base: "key border border-border-strong text-fg shadow-key enabled:hover:bg-raised enabled:active:bg-pressed enabled:active:translate-y-1 enabled:active:shadow-none",
+    selected: "border border-border-strong well text-fg shadow-well",
   },
   ghost: {
     base: "text-muted enabled:hover:bg-raised enabled:hover:text-fg enabled:active:bg-pressed enabled:active:text-fg",
@@ -58,7 +58,7 @@ export function IconButton({
     <motion.button
       type={type}
       aria-pressed={selected}
-      whileTap={{ scale: 0.94 }}
+      whileTap={variant === "ghost" ? { scale: 0.94 } : undefined}
       transition={motionSprings.crisp}
       className={cx(
         "relative inline-flex shrink-0 items-center justify-center transition-colors disabled:opacity-40",
@@ -104,7 +104,7 @@ export function IconButtonGroup({ orientation = "vertical", className, ...rest }
       className={cx(
         "inline-flex overflow-hidden rounded-md border border-border-strong bg-surface",
         orientation === "vertical" ? "flex-col divide-y divide-border" : "divide-x divide-border",
-        "[&>button]:rounded-none [&>button]:border-0",
+        "[&>button]:rounded-none [&>button]:border-0 [&>button]:shadow-none",
         className,
       )}
       {...rest}

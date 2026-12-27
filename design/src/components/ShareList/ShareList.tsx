@@ -93,7 +93,7 @@ export function ShareList({ people, onRemove, onShare, onPresetChange, className
           onChange={(e) => setName(e.target.value)}
           placeholder="Enter username"
           aria-label="Username to share with"
-          className="h-34 min-w-0 flex-1 rounded-md border border-border-strong bg-ground px-12 type-ui text-fg outline-none placeholder:text-faint hover:border-border-hover focus:border-live"
+          className="h-34 min-w-0 flex-1 rounded-md border border-border well px-12 shadow-well type-ui text-fg outline-none placeholder:text-faint hover:border-border-hover focus:border-live"
         />
         {onPresetChange && <PresetMenu label="Level for new shares" value={preset} onPick={setPreset} />}
         <Button type="submit" disabled={!name.trim()}>Share</Button>

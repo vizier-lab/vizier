@@ -58,7 +58,7 @@ export function KeywordInput({ label, value, onChange, placeholder = "keyword", 
                   setAdding(false);
                 }
               }}
-              className="h-25 w-120 rounded-sm border border-live bg-ground px-8 type-mono-sm text-fg outline-none placeholder:text-faint"
+              className="h-25 w-120 rounded-sm border border-live well px-8 shadow-well type-mono-sm text-fg outline-none placeholder:text-faint"
             />
           ) : (
             <button

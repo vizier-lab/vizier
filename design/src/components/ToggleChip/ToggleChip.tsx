@@ -1,23 +1,34 @@
-import { useId, type HTMLAttributes, type ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "../../lib/cx";
-import { Switch } from "../Switch/Switch";
 
 export type ToggleChipProps = {
   label: ReactNode;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
-  disabled?: boolean;
-} & HTMLAttributes<HTMLDivElement>;
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange">;
 
-/** A bordered label with its switch (X15), for a row of small on/off tools. */
-export function ToggleChip({ label, checked, onCheckedChange, disabled, className, ...rest }: ToggleChipProps) {
-  const id = useId();
+/**
+ * A key that stays down while it is on (X15), for a row of short on/off choices with nothing to
+ * explain. A choice that needs a note or settings is an AbilityRow; a single setting is a SwitchRow.
+ */
+export function ToggleChip({ label, checked, onCheckedChange, onClick, className, type = "button", ...rest }: ToggleChipProps) {
   return (
-    <div className={cx("inline-flex h-38 items-center gap-10 rounded-md border border-border-strong bg-ground px-12", disabled && "opacity-40", className)} {...rest}>
-      <span id={id} className="type-ui-medium text-fg">
-        {label}
-      </span>
-      <Switch checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} aria-labelledby={id} />
-    </div>
+    <button
+      type={type}
+      aria-pressed={checked}
+      onClick={(e) => {
+        onClick?.(e);
+        if (!e.defaultPrevented) onCheckedChange(!checked);
+      }}
+      className={cx(
+        "inline-flex h-32 items-center gap-8 rounded-md border border-border-strong px-10 type-ui-medium text-fg transition-colors disabled:opacity-40 pointer-coarse:h-44",
+        checked ? "translate-y-1 well shadow-well" : "key shadow-key enabled:hover:bg-raised",
+        className,
+      )}
+      {...rest}
+    >
+      <span aria-hidden className={cx("size-6 rounded-pill transition-colors", checked ? "bg-ink" : "bg-unlit")} />
+      {label}
+    </button>
   );
 }

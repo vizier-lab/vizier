@@ -22,7 +22,7 @@ export function SecretField({ label, masked, onReplace, className, ...rest }: Se
     );
   }
   return (
-    <div className={cx("flex h-40 items-center gap-10 rounded-md border border-border-strong bg-ground pr-12 pl-12", className)} {...rest}>
+    <div className={cx("flex h-40 items-center gap-10 rounded-md border border-border well pr-12 shadow-well pl-12", className)} {...rest}>
       <span className="type-ui text-faint">{label}</span>
       <span className="min-w-0 flex-1 truncate type-code text-soft">{masked}</span>
       {onReplace && (

@@ -29,16 +29,19 @@ export type ButtonProps = {
 
 // Interaction states are CSS: hover → raised/ink-hover, pressed → pressed/ink-pressed, disabled → 40%.
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-ink text-ground enabled:hover:bg-ink-hover enabled:active:bg-ink-pressed",
-  secondary: "border border-border-strong text-fg enabled:hover:bg-raised enabled:active:bg-pressed",
+  primary: "bg-ink text-ground shadow-key-ink enabled:hover:bg-ink-hover enabled:active:bg-ink-pressed enabled:active:translate-y-1 enabled:active:shadow-none",
+  secondary: "key border border-border-strong text-fg shadow-key enabled:hover:bg-raised enabled:active:bg-pressed enabled:active:translate-y-1 enabled:active:shadow-none",
   danger:
-    "border border-failed-line text-failed enabled:hover:bg-failed-bg enabled:active:border-failed enabled:active:bg-failed-bg",
+    "key border border-failed-line text-failed shadow-key enabled:hover:bg-failed-bg enabled:active:border-failed enabled:active:bg-failed-bg enabled:active:translate-y-1 enabled:active:shadow-none",
   destructive:
-    "border border-failed-line bg-failed text-ground enabled:hover:bg-failed-hover enabled:active:bg-failed-pressed",
+    "border border-failed-line bg-failed text-ground shadow-key enabled:hover:bg-failed-hover enabled:active:bg-failed-pressed enabled:active:translate-y-1 enabled:active:shadow-none",
   ghost: "text-muted enabled:hover:bg-raised enabled:hover:text-fg enabled:active:bg-pressed enabled:active:text-fg",
   dashed:
     "border border-dashed border-border-strong text-fg enabled:hover:border-border-hover enabled:hover:bg-surface enabled:active:bg-pressed",
 };
+
+// A key goes down when pressed. Without a lower edge there is nothing to go down, so it shrinks a little.
+const FLAT: Record<ButtonVariant, boolean> = { primary: false, secondary: false, danger: false, destructive: false, ghost: true, dashed: true };
 
 // Strong labels on filled buttons, medium on outlined ones.
 const STRONG: Record<ButtonVariant, boolean> = {
@@ -78,7 +81,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      whileTap={{ scale: 0.97 }}
+      whileTap={FLAT[variant] ? { scale: 0.97 } : undefined}
       transition={motionSprings.crisp}
       className={cx(
         "inline-flex shrink-0 items-center justify-center whitespace-nowrap select-none transition-colors disabled:opacity-40",

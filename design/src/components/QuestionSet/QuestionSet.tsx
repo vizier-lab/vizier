@@ -130,7 +130,7 @@ export function ChoiceRow({ kind, label, description, disabled, className, ...re
           type={kind === "radio" ? "radio" : "checkbox"}
           disabled={disabled}
           className={cx(
-            "peer size-16 appearance-none border border-border-strong bg-panel outline-none",
+            "peer size-16 appearance-none border border-border-strong well shadow-well outline-none checked:shadow-none",
             kind === "radio" ? "rounded-pill checked:border-ink" : "rounded-xs checked:border-ink checked:bg-ink",
           )}
           {...rest}
