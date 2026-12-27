@@ -9,7 +9,8 @@ import {
     topicSubagents,
 } from '../api/endpoints/chat'
 import { appChannel } from '../api/endpoints/apps'
-import { forwardLiveVoiceFrame } from '../lib/liveVoice/control'
+import { forwardLiveVoiceFrame, onLiveVoice } from '../lib/liveVoice/control'
+import { recordReply } from '../lib/speech/device'
 import { classifyFrame, type ChatMessage, type QuestionAnswerPayload, type VizierAttachment, type VizierRequestContent } from '../api/frames'
 import { emptyTopic, reduce, type Action, type QueuedMessage, type TopicState } from '../lib/frames'
 import { messageExtras } from '../lib/messageExtras'
@@ -23,6 +24,7 @@ import { playNotify } from '../lib/sound'
 import { isIsland, useCompanion } from './companion'
 import { topicKey, useConnection } from './connection'
 import { forgetRemote, holdsSocket, isHosting, onRemoteEnded, remoteError, remoteFrame, remoteReconnected } from './remote'
+import { toast } from './toasts'
 import { useUiVerify } from './uiVerify'
 import { useSession } from './session'
 import { useAgents } from './agents'
@@ -67,7 +69,8 @@ type TurnStore = {
     ) => boolean
     /** Has the agent read a waiting message at once, cutting off the step it is on. */
     sendNow: (agentId: string, topicId: string, sentAt: string | undefined) => void
-    sendAudio: (agentId: string, topicId: string, attachment: object, choice?: ChatChoice | null, references?: Reference[]) => boolean
+    /** `words`: what this computer heard in the recording. Without them the server listens to it. */
+    sendAudio: (agentId: string, topicId: string, attachment: object, choice?: ChatChoice | null, references?: Reference[], words?: string) => boolean
     /** A person's turn from a client tool's drawing (`sourceCallId`) or from an agent page (`page`, spec 063). */
     clientEvent: (agentId: string, topicId: string, text: string, data?: unknown, sourceCallId?: string, page?: { page_id: string; version: number }, attachments?: object[]) => void
     /** Save an agent page's state: one value per page, shared by its versions. */
@@ -94,6 +97,9 @@ type TurnStore = {
 }
 
 let nextId = 1
+
+/** Conversations whose next reply this window asked to hear. */
+const speakNext = new Set<string>()
 
 /** The channel each open topic lives on: the WebUI's own, or an app's `app__<id>`. */
 const channels = new Map<string, string>()
@@ -356,6 +362,13 @@ export const useTurns = create<TurnStore>()((set, get) => {
                         const content = frame.response.content
                         const reply = typeof content === 'object' && ('message' in content || 'audio_reply' in content)
                         // Open in both windows, it sounds once: in the island.
+                        const { history_uid: uid } = frame.response
+                        if (reply && speakNext.delete(key) && 'message' in content && uid && !onLiveVoice(agentId, topicId)) {
+                            // Does nothing for an agent that speaks on the server, whose reply has its recording.
+                            void recordReply(agentId, topicId, uid, content.message.content).catch(() =>
+                                toast.error('No spoken reply', 'The agent’s voice didn’t work on this computer.')
+                            )
+                        }
                         if (reply && (isIsland || !isInIsland(useCompanion.getState().status, agentId, topicId))) playNotify()
                     }
                     if (frame.kind === 'client_host') return remoteFrame(agentId, topicId, frame.host)
@@ -449,6 +462,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
             // until the server stores it (`sent`, or the next history read).
             const frame = { ...request({ chat: text }, attachments, spoken, choice, references), ...(queue ? { queue: true } : {}) }
             const sent = useConnection.getState().send(agentId, topicId, frame)
+            if (sent && spoken) speakNext.add(topicKey(agentId, topicId))
             if (sent) dispatch(agentId, topicId, { type: 'send', id, text, attachments: attachments as never, spoken, references, now: frame.timestamp })
             return sent
         },
@@ -458,12 +472,13 @@ export const useTurns = create<TurnStore>()((set, get) => {
             dispatch(agentId, topicId, { type: 'send_now', sentAt, failed: !sent })
         },
 
-        sendAudio: (agentId, topicId, attachment, choice, references) => {
+        sendAudio: (agentId, topicId, attachment, choice, references, words) => {
             // A recording is a message like any other: it goes now, and waits its turn at the agent.
             releaseForMessage({ agentId, topicId })
-            const frame = { ...request({ audio_chat: [attachment, null] } as never, undefined, undefined, choice, references), expect_audio_reply: true }
+            const frame = { ...request({ audio_chat: [attachment, words ?? null] } as never, undefined, undefined, choice, references), expect_audio_reply: true }
             const sent = useConnection.getState().send(agentId, topicId, frame)
             if (sent) {
+                speakNext.add(topicKey(agentId, topicId))
                 dispatch(agentId, topicId, {
                     type: 'send',
                     id: String(nextId++),

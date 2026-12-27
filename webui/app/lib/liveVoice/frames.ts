@@ -13,6 +13,7 @@ export const FORMAT = 'pcm16'
 export const CHUNK_SAMPLES = SAMPLE_RATE / 10
 /** The top-level key every server frame carries, so an older client ignores it. */
 export const FRAME_KEY = 'live_voice'
+export const SAY_KEY = 'live_voice_say'
 
 /** FR-006, one for one: the client never invents a state. */
 export type SessionState =
@@ -38,6 +39,8 @@ export type EndReason =
     | 'server_restart'
     | 'no_device'
     | 'no_recognizer'
+    /** The agent listens on the person's computer, which only the desktop app can do. */
+    | 'on_device_only'
     | 'no_voice'
     | 'provider_failed'
     | 'unintelligible'
@@ -68,6 +71,30 @@ export interface SpeechFrame {
     format: string
     base64: string
     final: boolean
+}
+
+/** One segment of the reply for the app to speak itself. Only the call's own socket gets it. */
+export interface SayFrame {
+    generation: number
+    seq: number
+    text: string
+    final: boolean
+    /** The message being read aloud, which gets the recording afterwards. */
+    history_uid?: string
+}
+
+/** The say frame of a socket message, which has a top-level key of its own. */
+export function decodeSay(raw: unknown): SayFrame | null {
+    const body = raw && typeof raw === 'object' ? (raw as Record<string, unknown>)[SAY_KEY] : null
+    if (!body || typeof body !== 'object') return null
+    const frame = body as Record<string, unknown>
+    return {
+        generation: Number(frame.generation ?? 0),
+        seq: Number(frame.seq ?? 0),
+        text: String(frame.text ?? ''),
+        final: Boolean(frame.final),
+        ...(typeof frame.history_uid === 'string' ? { history_uid: frame.history_uid } : {}),
+    }
 }
 
 /** What arrived under the `live_voice` key. */
@@ -123,9 +150,25 @@ export function decodeServerFrame(raw: unknown): ServerFrame | null {
     }
 }
 
+/** Which halves of the call this computer does itself. */
+export interface DeviceHalves {
+    hears: boolean
+    speaks: boolean
+}
+
 /** The actions a client may send, exactly as the server recognises them. */
-export function startFrame(language: string | undefined, spokenReplies: boolean): Record<string, unknown> {
-    return { live_voice_start: { ...(language ? { language } : {}), spoken_replies: spokenReplies } }
+export function startFrame(language: string | undefined, spokenReplies: boolean, device?: DeviceHalves): Record<string, unknown> {
+    return { live_voice_start: { ...(language ? { language } : {}), spoken_replies: spokenReplies, ...(device ? { device } : {}) } }
+}
+
+/** What this computer heard in a sentence whose recording the server has; without words, that it couldn't. */
+export function utteranceTextFrame(utteranceId: string, text: string | null): Record<string, unknown> {
+    return { live_voice_utterance_text: { utterance_id: utteranceId, ...(text === null ? { error: 'recognition failed' } : { text }) } }
+}
+
+/** The recording of a reply this computer spoke. */
+export function replyAudioFrame(historyUid: string, filename: string, url: string): Record<string, unknown> {
+    return { reply_audio: { history_uid: historyUid, filename, url } }
 }
 
 /** Read replies aloud from the next one on, or stop doing it now. */
@@ -189,6 +232,22 @@ export function decodePcm16Base64(base64: string): Float32Array {
         samples[i] = (value >= 0x8000 ? value - 0x10000 : value) / 0x8000
     }
     return samples
+}
+
+export function pcm16ToFloat(samples: Int16Array): Float32Array {
+    const out = new Float32Array(samples.length)
+    for (let i = 0; i < samples.length; i++) out[i] = samples[i] / 0x8000
+    return out
+}
+
+export function joinPcm16(chunks: Int16Array[]): Int16Array {
+    const out = new Int16Array(chunks.reduce((n, chunk) => n + chunk.length, 0))
+    let at = 0
+    for (const chunk of chunks) {
+        out.set(chunk, at)
+        at += chunk.length
+    }
+    return out
 }
 
 /** Downmix to mono and resample to 16 kHz, the only shape the server accepts. */

@@ -18,8 +18,10 @@ import {
     type DesktopBrowser,
     type DesktopCompanion,
     type DesktopShell,
+    type DesktopSpeech,
     type DesktopState,
     type Envelope,
+    type SpeechStatus,
     type InboxHandle,
     type InboxOptions,
     type Transport,
@@ -167,6 +169,22 @@ const tauriCompanion: DesktopCompanion = {
     openChat: () => invoke('companion_open_chat'),
 }
 
+const tauriSpeech: DesktopSpeech = {
+    list: () => invoke('speech_models'),
+    status: (kind, name, voice) => invoke('speech_status', { kind, name, voice }),
+    download: (kind, name, voice) => invoke('speech_download', { kind, name, voice }),
+    cancel: (kind, name) => invoke('speech_cancel', { kind, name }),
+    remove: (kind, name) => invoke('speech_delete', { kind, name }),
+    keep: (kind, name, on) => invoke('speech_keep', { kind, name, on }),
+    async transcribe(name, recording, language) {
+        const headers: Record<string, string> = { 'x-speech-model': name, 'x-speech-file': 'recording.wav' }
+        if (language) headers['x-speech-language'] = language
+        return invoke('speech_transcribe', new Uint8Array(await recording.arrayBuffer()), { headers })
+    },
+    say: async (name, text, voice, speed) => new Int16Array(await invoke<ArrayBuffer>('speech_say', { name, text, voice, speed })),
+    onChange: (fn) => listen<SpeechStatus>('desktop://speech', (e) => fn(e.payload)),
+}
+
 /** The active account's kind, read before the app renders and kept current by `desktop://accounts`. */
 let accounts: AccountsView = { active: null, accounts: [] }
 
@@ -311,6 +329,7 @@ function openStream(
 export const tauriShell: DesktopShell = {
     browser: tauriBrowser,
     companion: tauriCompanion,
+    speech: tauriSpeech,
     agentAccess: {
         get: () => invoke('agent_access_get'),
         set: (change) => invoke('agent_access_set', { change }),

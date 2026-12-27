@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { Icon } from "../../icons/Icon";
+import type { IconName } from "../../icons/map";
 import { dotColor, mixHex, themeEnds } from "../../lib/agentFace";
 import { cx } from "../../lib/cx";
 import { useAgentColors } from "../../lib/useSchemeColors";
@@ -115,6 +116,11 @@ export type ComposerProps = {
   onMic?: () => void;
   /** Offer the mic button. Off for an agent that can't transcribe speech. */
   mic?: boolean;
+  /**
+   * Voice messages, spoken replies and calls work in the desktop app only, and this is a browser.
+   * They stay in sight, faint; pressing the voice button is the host's to answer.
+   */
+  appOnly?: { mic?: boolean; spoken?: boolean; talk?: boolean };
   /** The mic is recording (it turns live). */
   recording?: boolean;
   /** Voice mode: a VoiceRecorder row in place of the text. */
@@ -188,6 +194,7 @@ export function Composer({
   onAttach,
   onMic,
   mic = true,
+  appOnly,
   recording,
   voice,
   call,
@@ -395,7 +402,7 @@ export function Composer({
           {/* The text on a line of its own, the tools under it. A recording takes the text's place in the tools' line. */}
           <div className={cx("flex items-center", bare ? "gap-x-4 gap-y-10" : "gap-x-2 gap-y-6 p-6 max-lg:p-4", (bare || !voice) && "flex-wrap")}>
           {!bare && !voice && (
-            <PlusMenu disabled={disabled} onAttach={onAttach} onMic={mic ? onMic : undefined} spoken={spoken} />
+            <PlusMenu disabled={disabled} onAttach={onAttach} onMic={mic ? onMic : undefined} spoken={spoken} appOnly={appOnly} />
           )}
           {voice ? (
             <div className={cx("min-w-0", bare ? "basis-full" : "flex-1 max-lg:[&_button]:size-44")}>{voice}</div>
@@ -553,12 +560,12 @@ export function Composer({
                 </button>
               ) : showTalk ? (
                 <span className="flex shrink-0">
-                  <Tooltip label="Live voice">
+                  <Tooltip label={appOnly?.talk ? "Live voice needs the desktop app" : "Live voice"}>
                     <button
                       type="button"
-                      aria-label="Start live voice"
+                      aria-label={appOnly?.talk ? "Live voice needs the desktop app" : "Start live voice"}
                       onClick={onTalk}
-                      className={cx(sendButton, sendHover)}
+                      className={appOnly?.talk ? cx(sendButton, "bg-raised text-faint hover:bg-pressed") : cx(sendButton, sendHover)}
                     >
                       <Icon name="audio-lines" size={16} />
                     </button>
@@ -648,24 +655,45 @@ function SendingLine({ sending, held }: Pick<ComposerProps, "sending" | "held">)
 }
 
 /** What can be added to a message. */
-function PlusMenu({ disabled, onAttach, onMic, spoken }: Pick<ComposerProps, "onAttach" | "onMic" | "spoken"> & { disabled: boolean }) {
-  if (!onAttach && !onMic && !spoken) return null;
+function PlusMenu({ disabled, onAttach, onMic, spoken, appOnly }: Pick<ComposerProps, "onAttach" | "onMic" | "spoken" | "appOnly"> & { disabled: boolean }) {
+  if (!onAttach && !onMic && !spoken && !appOnly?.mic && !appOnly?.spoken) return null;
   const item = "max-lg:h-44";
   return (
     <MoreMenu label="Add to the message" icon="plus" align="start" disabled={disabled} buttonClassName="max-lg:size-44" menuClassName="w-240">
       {onAttach && <MenuItem icon="attach" label="Attach files" className={item} onClick={onAttach} />}
-      {onMic && <MenuItem icon="mic" label="Record a voice message" className={item} onClick={onMic} />}
-      {spoken && (
-        <MenuItem
-          icon="volume-2"
-          role="menuitemcheckbox"
-          label="Ask for a spoken reply"
-          selected={spoken.on}
-          className={item}
-          onClick={() => spoken.onChange(!spoken.on)}
-        />
+      {appOnly?.mic ? (
+        <AppOnly icon="mic" label="Record a voice message" />
+      ) : (
+        onMic && <MenuItem icon="mic" label="Record a voice message" className={item} onClick={onMic} />
+      )}
+      {appOnly?.spoken ? (
+        <AppOnly icon="volume-2" label="Ask for a spoken reply" />
+      ) : (
+        spoken && (
+          <MenuItem
+            icon="volume-2"
+            role="menuitemcheckbox"
+            label="Ask for a spoken reply"
+            selected={spoken.on}
+            className={item}
+            onClick={() => spoken.onChange(!spoken.on)}
+          />
+        )
       )}
     </MoreMenu>
+  );
+}
+
+/** A choice that is there, but not in a browser. */
+function AppOnly({ icon, label }: { icon: IconName; label: string }) {
+  return (
+    <div role="menuitem" aria-disabled="true" className="flex gap-10 px-8 py-8 text-faint">
+      <Icon name={icon} size={15} className="shrink-0" />
+      <span className="flex min-w-0 flex-col gap-2">
+        <span className="type-ui">{label}</span>
+        <span className="type-small">Desktop app only</span>
+      </span>
+    </div>
   );
 }
 

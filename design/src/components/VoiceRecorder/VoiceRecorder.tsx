@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { IconButton } from "../IconButton/IconButton";
 import { Waveform, sampleLevels } from "../AudioPlayer/Waveform";
@@ -17,12 +17,16 @@ export type VoiceRecorderProps = {
   onPlayingChange?: (playing: boolean) => void;
   /** Recorded only: how far playback has got, 0–1. */
   progress?: number;
+  /** Recorded only: under the row, what became of the recording: "Transcribing…". */
+  note?: ReactNode;
+  /** Recorded only: at the end of the row, what to do about it: a small `Button`. */
+  action?: ReactNode;
 } & HTMLAttributes<HTMLDivElement>;
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** The composer's voice row (X35): record, then send it, or stop and listen back first. */
-export function VoiceRecorder({ mode, elapsed, levels = sampleLevels(24, 3), onDiscard, onStop, playing, onPlayingChange, progress = 0, className, ...rest }: VoiceRecorderProps) {
+export function VoiceRecorder({ mode, elapsed, levels = sampleLevels(24, 3), onDiscard, onStop, playing, onPlayingChange, progress = 0, note, action, className, ...rest }: VoiceRecorderProps) {
   const discard = onDiscard && <IconButton variant="ghost" icon="close" aria-label="Discard recording" title="Discard" onClick={onDiscard} />;
   if (mode === "recording") {
     return (
@@ -38,7 +42,7 @@ export function VoiceRecorder({ mode, elapsed, levels = sampleLevels(24, 3), onD
     );
   }
   return (
-    <div className={cx("flex items-center gap-8", className)} {...rest}>
+    <div className={cx("flex flex-wrap items-center gap-x-8 gap-y-2", className)} {...rest}>
       {discard}
       <IconButton
         variant="ghost"
@@ -51,6 +55,12 @@ export function VoiceRecorder({ mode, elapsed, levels = sampleLevels(24, 3), onD
         <span className="absolute inset-y-0 left-0 rounded-pill bg-fg" style={{ width: `${progress * 100}%` }} />
       </span>
       <span className="pr-8 type-mono-xs text-faint">{clock(elapsed)}</span>
+      {action}
+      {note && (
+        <p role="status" className="basis-full px-8 pb-4 type-small text-muted">
+          {note}
+        </p>
+      )}
     </div>
   );
 }

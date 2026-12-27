@@ -329,6 +329,45 @@ export interface DesktopShortcut {
     set(keys: string | null): Promise<GlobalShortcut>
 }
 
+/** What a speech model is for: listening (`stt`) or speaking (`tts`). */
+export type SpeechKind = 'stt' | 'tts'
+
+/** Why the app refused, in the app's own words for it. */
+export type SpeechRefusal =
+    | { code: 'no_space'; /** Bytes still to come, and bytes the disk has. */ needed: number; free: number }
+    | { code: 'unsupported_model' | 'not_ready' | 'in_use' | 'cancelled' | 'offline' }
+    | { code: 'failed'; message: string }
+
+/** One speech model on this computer, as far as it is there. */
+export type SpeechStatus = {
+    kind: SpeechKind
+    name: string
+    state: 'missing' | 'downloading' | 'ready' | 'failed'
+    /** The size of what was asked about, and how much of it is here. */
+    bytes: number
+    done: number
+    /** A call uses it now, so it can't be deleted. */
+    in_use: boolean
+    error?: SpeechRefusal
+}
+
+/** The speech models of this computer. A refusal is a `SpeechRefusal`. */
+export interface DesktopSpeech {
+    /** Every model the app supports. */
+    list(): Promise<SpeechStatus[]>
+    status(kind: SpeechKind, name: string, voice?: string): Promise<SpeechStatus>
+    /** Answers once the model is here. A download that runs already is joined. */
+    download(kind: SpeechKind, name: string, voice?: string): Promise<SpeechStatus>
+    cancel(kind: SpeechKind, name: string): Promise<void>
+    remove(kind: SpeechKind, name: string): Promise<void>
+    /** Says that a call uses the model. It wears off, so it is repeated while the call runs. */
+    keep(kind: SpeechKind, name: string, on: boolean): Promise<void>
+    transcribe(name: string, recording: Blob, language?: string): Promise<string>
+    /** PCM16 mono at 16 kHz. */
+    say(name: string, text: string, voice: string, speed: number): Promise<Int16Array>
+    onChange(fn: (status: SpeechStatus) => void): Promise<() => void>
+}
+
 export type AppTools = {
     tools: { name: string; category: string; description: string; input_schema: object }[]
     category: { name: string; description: string }
@@ -343,6 +382,7 @@ export type AppToolAnswer = { result: unknown; files: { name: string; content: s
 export interface DesktopShell {
     browser: DesktopBrowser
     companion: DesktopCompanion
+    speech: DesktopSpeech
     agentAccess: DesktopAgentAccess
     remote: DesktopRemote
     shortcut: DesktopShortcut

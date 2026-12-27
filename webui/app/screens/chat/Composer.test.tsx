@@ -15,6 +15,7 @@ import { useCapabilities } from '../../stores/capabilities'
 import { draftKey, useDrafts } from '../../stores/chatDrafts'
 import { useToasts } from '../../stores/toasts'
 import { Composer } from './Composer'
+import type { VoiceHere } from './useAgentVoice'
 
 // Unmounting mid-animation cancels it, which happy-dom reports as an unhandled rejection.
 MotionGlobalConfig.skipAnimations = true
@@ -38,14 +39,14 @@ afterEach(() => {
     host.remove()
 })
 
+const onServer: VoiceHere = { hears: 'server', speaks: 'server', live: true, hearing: null, voice: null, device: () => ({}) }
 const draw = async (props: Partial<Parameters<typeof Composer>[0]> = {}) =>
     act(async () => {
         root.render(
             <Composer
                 agentId="oz"
                 agentName="Archivist"
-                sttEnabled
-                ttsEnabled
+                agentVoice={onServer}
                 busy={false}
                 onSend={() => {}}
                 onSendAudio={() => {}}
@@ -68,7 +69,7 @@ describe('the message box', () => {
     })
 
     it('offers only what the agent can do', async () => {
-        await draw({ sttEnabled: false, ttsEnabled: false })
+        await draw({ agentVoice: undefined })
         await press(button('Add to the message'))
         expect(menu()).toEqual(['Attach files'])
     })
