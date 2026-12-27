@@ -164,6 +164,7 @@ export const elevations = [
   { name: "Elevation/chip", utility: "shadow-chip", description: "The status pills above the composer" },
   { name: "Elevation/key", utility: "shadow-key", description: "The lower edge of something that can be pressed" },
   { name: "Elevation/key-ink", utility: "shadow-key-ink", description: "The same edge under an ink fill" },
+  { name: "Elevation/key-shell", utility: "shadow-key-shell", description: "The same edge for a key on the shell (the rail), light in a dark theme" },
   { name: "Elevation/well", utility: "shadow-well", description: "The shade inside something that takes a value" },
 ] as const;
 

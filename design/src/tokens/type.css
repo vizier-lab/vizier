@@ -259,6 +259,8 @@
   --vz-shadow-key: 0 1px 0 rgb(0 0 0 / 0.2);
   /* Elevation/key-ink: the same edge under an ink fill, which would swallow a dark one */
   --vz-shadow-key-ink: 0 1px 0 rgb(0 0 0 / 0.5);
+  /* Elevation/key-shell: the same edge on the shell, whose dark is too dark to show a shadow: there it is light */
+  --vz-shadow-key-shell: 0 1px 0 rgb(0 0 0 / 0.2);
   /* Elevation/well: the shade inside something that takes a value */
   --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.12);
   /* How much darker than its ground a well is. A dark page has little room below it. */
@@ -271,6 +273,7 @@
     --vz-shadow-edge: 0 1px 0 var(--vz-border), 0 8px 20px -4px rgb(0 0 0 / 0.6);
     --vz-shadow-key: 0 1px 0 rgb(0 0 0 / 0.9);
     --vz-shadow-key-ink: 0 1px 0 rgb(255 255 255 / 0.5);
+    --vz-shadow-key-shell: 0 1px 0 rgb(255 255 255 / 0.3);
     --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.7);
     --vz-well-depth: 45%;
   }
@@ -281,6 +284,7 @@
   --vz-shadow-edge: 0 1px 0 var(--vz-border), 0 8px 20px -4px rgb(0 0 0 / 0.6);
   --vz-shadow-key: 0 1px 0 rgb(0 0 0 / 0.9);
   --vz-shadow-key-ink: 0 1px 0 rgb(255 255 255 / 0.5);
+  --vz-shadow-key-shell: 0 1px 0 rgb(255 255 255 / 0.3);
   --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.7);
   --vz-well-depth: 45%;
 }

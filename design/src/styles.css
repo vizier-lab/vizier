@@ -191,6 +191,7 @@
   --shadow-chip: var(--vz-shadow-chip);
   --shadow-key: var(--vz-shadow-key);
   --shadow-key-ink: var(--vz-shadow-key-ink);
+  --shadow-key-shell: var(--vz-shadow-key-shell);
   --shadow-well: var(--vz-shadow-well);
 }
 

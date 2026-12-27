@@ -11,6 +11,7 @@ import { SessionList, type SessionGroup } from "./SessionList";
 import { ShellFrame } from "./ShellFrame";
 import { PageBar } from "../PageBar/PageBar";
 import { SidebarAgent } from "./SidebarAgent";
+import { SigilProfilesProvider } from "../../lib/SigilProfiles";
 
 const meta = {
   title: "Components/Shell/Frame",
@@ -241,6 +242,27 @@ export const AppsOnTheRail: Story = {
     await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
     await expect(names()[5]).toBe("Habits");
   },
+};
+
+const PICTURE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%236aa7d8'/%3E%3Crect y='5' width='8' height='3' fill='%233d7a5a'/%3E%3C/svg%3E";
+const FACES: RailItem[] = [
+  { agentId: "archivist", name: "Archivist", state: "live", href: "#archivist" },
+  { agentId: "scout", name: "Scout", state: "live", href: "#scout" },
+  { agentId: "quill", name: "Quill", state: "stopped", href: "#quill", imageSrc: PICTURE },
+];
+
+/** The open tile is held down, whatever its face: a plain one is its dots in the well, a colored one or a picture gets smaller so the well shows around it. */
+export const OpenFaces: Story = {
+  args: { rail: null, children: null },
+  render: () => (
+    <SigilProfilesProvider profiles={{ scout: { color: "blue" } }}>
+      <div className="flex h-360">
+        {["archivist", "scout", "quill"].map((open) => (
+          <Rail key={open} homeHref="#home" agents={asTiles(FACES)} apps={[]} activeAgentId={open} settingsHref="#settings" user={null} />
+        ))}
+      </div>
+    </SigilProfilesProvider>
+  ),
 };
 
 const tile = (key: string): Stored => ({ type: "tile", key });
