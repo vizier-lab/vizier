@@ -578,6 +578,7 @@ mod tests {
                     r#type: "string".into(),
                     required: true,
                     description: String::new(),
+                    fields: vec![],
                 })
                 .collect(),
             returns: "any JSON value".into(),

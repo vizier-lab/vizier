@@ -419,7 +419,8 @@ mod tests {
         assert!(of("either").is_empty() && of("plain").is_empty());
         // A schema that refers to itself ends.
         assert!(steps.fields[1].fields[1].fields.is_empty());
-        assert!(serde_json::to_value(&doc.parameters[3]).unwrap().get("fields").is_none());
+        let plain = doc.parameters.iter().find(|p| p.name == "plain").unwrap();
+        assert!(serde_json::to_value(plain).unwrap().get("fields").is_none());
     }
 
     #[test]
