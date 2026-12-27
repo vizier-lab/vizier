@@ -696,6 +696,33 @@ test('a detached run reads as running in the background, from history and live',
   assert.ok(run && run.kind === 'python' && run.detachedId === 'd_k3x9a1b2')
 })
 
+// The call did not ask for the background: only its result says it went there.
+test('a script Send now moved reads as running in the background, from history and live', () => {
+  const moved = {
+    detached: true,
+    id: 'd_k3x9a1b2',
+    state: 'running',
+    timeout_secs: 600,
+    note: 'The person sent a message to be read now, so this script was moved to the background.',
+  }
+  const turns = groupHistory([
+    request('slow'),
+    python('c-m', { intent: 'run the tests', code: 'x' }),
+    toolResult('c-m', JSON.stringify(moved)),
+    response('read it'),
+  ])
+  const event = turnEvents(turns[0])[0]
+  assert.ok(event.kind === 'python' && event.detachedId === 'd_k3x9a1b2' && event.report === null)
+
+  const live = appendLiveEvent(
+    appendLiveEvent([], { tool_choice: { name: 'execute_python', args: { intent: 'x', code: 'y' } } }, 'l1'),
+    { tool_response: { response: moved } },
+    'l2',
+  )
+  const run = live.find((e) => e.kind === 'python')
+  assert.ok(run && run.kind === 'python' && run.detachedId === 'd_k3x9a1b2' && run.report === null)
+})
+
 // Spec 058: a detached script's delivery is saved as a request, but mid-turn it is a step.
 const delivery = (text: string) =>
   entry({ Request: { timestamp: '2026-10-03T00:00:00Z', user: 'a', content: { detached_delivery: text } } })

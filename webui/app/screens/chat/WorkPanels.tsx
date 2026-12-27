@@ -102,7 +102,7 @@ function ScriptRow({ source, script, now, onOpen }: { source: WorkSource; script
     )
 }
 
-/** One script as opening its step in the chat shows it. No cancel control: only the agent cancels. */
+/** One script as opening its step in the chat shows it. No cancel control: the agent cancels it, or Stop does if Send now moved it. */
 export function ScriptPanel({
     source,
     script,
@@ -121,7 +121,7 @@ export function ScriptPanel({
         script.state === 'running'
             ? null
             : script.state === 'cancelled'
-              ? 'Cancelled by the agent · nothing delivered'
+              ? 'Cancelled · nothing delivered'
               : script.delivered
                 ? `Delivered to ${source.agentName}`
                 : `Finished, waiting to be delivered to ${source.agentName}`

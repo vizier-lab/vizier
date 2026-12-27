@@ -1536,19 +1536,6 @@ async fn a_queued_message_runs_as_its_own_turn() {
     runtime.shutdown().await.unwrap();
 }
 
-fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return vec![];
-    };
-    entries
-        .flatten()
-        .flat_map(|entry| match entry.path() {
-            path if path.is_dir() => walk(&path),
-            path => vec![path],
-        })
-        .collect()
-}
-
 /// A voice that remembers what it said.
 #[derive(Default)]
 struct ScriptedVoice(std::sync::Mutex<Vec<String>>);
@@ -1836,39 +1823,406 @@ async fn press_send_now(transport: &VizierTransport, session: &VizierSession, na
     transport.send_request(session.clone(), send_now, None).await.unwrap();
 }
 
-/// Sending a waiting message now cuts off the running call; the turn goes on and reads it.
+/// Has `plug` talk to a model that asks for these scripts, one round after the other, whatever
+/// arrives meanwhile. Dummyplug cannot: it asks for one at a time, and always answers a message
+/// read mid-turn.
+async fn talk_to_scripted_model(runtime: &VizierRuntime, rounds: Vec<Vec<String>>) {
+    use serde_json::json;
+    let answer = move |axum::Json(request): axum::Json<serde_json::Value>| {
+        let rounds = rounds.clone();
+        async move {
+            let messages = request["messages"].as_array().unwrap();
+            let results: Vec<&serde_json::Value> = messages.iter().filter(|m| m["role"] == "tool").collect();
+            // Vizier has the model name a new conversation too, and that is no turn of it.
+            let naming = messages.last().is_some_and(|m| m["content"].to_string().contains("summarize (don't execute)"));
+            let mut asked = 0;
+            let next = rounds.iter().filter(|_| !naming).find(|round| {
+                let due = asked == results.len();
+                asked += round.len();
+                due
+            });
+            let (message, reason) = match next {
+                Some(round) => {
+                    let calls: Vec<serde_json::Value> = round
+                        .iter()
+                        .enumerate()
+                        .map(|(at, code)| {
+                            let arguments = json!({ "intent": "call", "code": code }).to_string();
+                            let function = json!({ "name": "execute_python", "arguments": arguments });
+                            json!({ "id": format!("c{}", results.len() + at), "type": "function", "function": function })
+                        })
+                        .collect();
+                    (json!({ "role": "assistant", "content": null, "tool_calls": calls }), "tool_calls")
+                }
+                None => {
+                    let last = results.last().map(|result| result["content"].to_string()).unwrap_or_default();
+                    (json!({ "role": "assistant", "content": last }), "stop")
+                }
+            };
+            let usage = json!({ "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 });
+            let choice = json!({ "index": 0, "message": message, "finish_reason": reason });
+            axum::Json(json!({
+                "id": "m", "object": "chat.completion", "created": 0, "model": "dummyplug", "choices": [choice], "usage": usage
+            }))
+        }
+    };
+    let app = axum::Router::new().route("/v1/chat/completions", axum::routing::post(answer));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let deps = runtime.deps();
+    let credentials = ProviderCredentials { base_url: Some(url), ..Default::default() };
+    deps.storage.upsert_provider(&ProviderEntry { id: ProviderId::DUMMYPLUG, credentials }).await.unwrap();
+    // Started again, so it talks to the scripted model.
+    let mut plug = {
+        use vizier_core::storage::agent::AgentStorage as _;
+        deps.storage.get_agent("plug").await.unwrap().unwrap()
+    };
+    plug.thinking_depth = 10;
+    deps.agents.update("plug", plug).await.unwrap();
+}
+
+/// Where a history holds the one tool result that contains `text`.
+fn result_with(history: &[vizier_core::schema::SessionHistory], text: &str) -> usize {
+    history
+        .iter()
+        .position(|h| matches!(&h.content, SessionHistoryContent::ToolResult { content, .. } if content.contains(text)))
+        .unwrap_or_else(|| panic!("a result with {text:?}: {history:#?}"))
+}
+
+fn result_text(history: &[vizier_core::schema::SessionHistory], at: usize) -> &str {
+    match &history[at].content {
+        SessionHistoryContent::ToolResult { content, .. } => content,
+        other => panic!("not a tool result: {other:?}"),
+    }
+}
+
+fn first_mid_turn(history: &[vizier_core::schema::SessionHistory]) -> usize {
+    history
+        .iter()
+        .position(|h| matches!(&h.content, SessionHistoryContent::Request(r) if r.mid_turn))
+        .unwrap_or_else(|| panic!("the message was read: {history:#?}"))
+}
+
+/// A command that marks its start and, `secs` later, its end. The paths are absolute because the
+/// shell starts in the home folder.
+struct Marked {
+    started: PathBuf,
+    ended: PathBuf,
+    command: String,
+}
+
+fn marked(dir: &std::path::Path, name: &str, secs: u32) -> Marked {
+    let (started, ended) = (dir.join(format!("{name}-started")), dir.join(format!("{name}-ended")));
+    let command = format!(
+        "shell_exec(commands='echo run >> {} && sleep {secs} && touch {}')",
+        started.display(),
+        ended.display()
+    );
+    Marked { started, ended, command }
+}
+
+/// Sends `text` while the turn is busy, and has it read at once.
+async fn send_and_press(
+    transport: &VizierTransport,
+    session: &VizierSession,
+    text: &str,
+    name: &str,
+) -> vizier_core::transport::ResponseStream {
+    let waiting = send_named(transport, session, text, name, false).await;
+    press_send_now(transport, session, name).await;
+    waiting
+}
+
+async fn stop(transport: &VizierTransport, session: &VizierSession) {
+    let abort = VizierRequest {
+        timestamp: vizier_core::time::now(),
+        user: "e2e".into(),
+        content: VizierRequestContent::Command("abort".into()),
+        ..Default::default()
+    };
+    transport.send_request(session.clone(), abort, None).await.unwrap();
+}
+
+/// Sending a waiting message now moves the running script to the background: the turn reads the
+/// message at once, and the same run ends later and is delivered once.
 #[tokio::test(flavor = "multi_thread")]
-async fn send_now_cuts_off_a_long_step() {
+async fn send_now_moves_a_running_script_to_the_background() {
     let Some((_dummyplug, runtime, dir)) = detached_harness().await else {
         return;
     };
     let transport = runtime.transport();
-    let session = web_session("cut-step");
-    let code = "shell_exec(commands='sleep 30 && touch survived')\n'done'";
+    let session = web_session("move-step");
+    let slow = marked(dir.path(), "slow", 8);
+    let code = format!("{}\nshell_exec(commands='echo after')\n'finished it'", slow.command);
 
-    let first = send_message(transport, &session, &run_python(code, false, None), false).await;
-    tokio::time::sleep(Duration::from_millis(1500)).await;
-    let now = send_named(transport, &session, "lorem now", "t1", false).await;
+    let first = send_message(transport, &session, &run_python(&code, false, None), false).await;
+    eventually(10, || async { slow.started.exists() }).await;
+    tokio::time::sleep(Duration::from_millis(1200)).await;
     let pressed = std::time::Instant::now();
-    press_send_now(transport, &session, "t1").await;
+    let now = send_and_press(transport, &session, "lorem now", "t1").await;
 
     assert_eq!(ending(now).await, Ending::Steered);
-    assert!(pressed.elapsed() < Duration::from_secs(10), "{:?}", pressed.elapsed());
+    assert!(matches!(ending(first).await, Ending::Reply(_)));
+    assert!(pressed.elapsed() < Duration::from_secs(5), "{:?}", pressed.elapsed());
+    let history = history_of(&runtime, &session).await;
+    assert_eq!(read_mid_turn(&history), ["lorem now"]);
+    // What the agent reads: the handle and why, then the message.
+    let moved = result_with(&history, "moved to the background");
+    assert!(moved < first_mid_turn(&history), "{history:#?}");
+    let notice: serde_json::Value = serde_json::from_str(result_text(&history, moved)).unwrap();
+    assert_eq!(notice["detached"], true);
+    assert_eq!(notice["state"], "running");
+    // The agent's own tool timeout, which is longer than background work's usual ten minutes.
+    assert_eq!(notice["timeout_secs"], 30 * 60);
+    let note = notice["note"].as_str().unwrap();
+    assert!(note.contains("do not run it again") && note.contains("cancel_detached_script"), "{note}");
+    let id = notice["id"].as_str().unwrap();
+    let row = script(&runtime, id).await;
+    assert_eq!(row.state, vizier_core::schema::DetachedScriptState::Running);
+    assert!(row.elapsed_secs(vizier_core::time::now()) >= 1, "counted from when it started");
+
+    eventually(20, || async { !deliveries(&history_of(&runtime, &session).await).is_empty() }).await;
+    let row = script(&runtime, id).await;
+    assert_eq!(row.state, vizier_core::schema::DetachedScriptState::Succeeded, "{row:?}");
+    assert_eq!(row.tool_call_count(), 2, "{row:?}");
+    eventually(10, || async { journal_rows(&runtime).await == 0 }).await;
+    let delivered = deliveries(&history_of(&runtime, &session).await);
+    assert_eq!(delivered.len(), 1, "{delivered:?}");
+    assert!(delivered[0].contains(id) && delivered[0].contains("finished it"), "{delivered:?}");
+    assert!(slow.ended.exists());
+    assert_eq!(std::fs::read_to_string(slow.started).unwrap().lines().count(), 1, "never started over");
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// The agent can stop a script it was told was moved, like any background work.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_agent_cancels_a_script_send_now_moved() {
+    let Some((_dummyplug, runtime, dir)) = detached_harness().await else {
+        return;
+    };
+    let transport = runtime.transport();
+    let session = web_session("move-cancel");
+    let slow = marked(dir.path(), "slow", 6);
+
+    let first = send_message(transport, &session, &run_python(&slow.command, false, None), false).await;
+    eventually(10, || async { slow.started.exists() }).await;
+    let now = send_and_press(transport, &session, "lorem now", "t1").await;
+    assert_eq!(ending(now).await, Ending::Steered);
     assert!(matches!(ending(first).await, Ending::Reply(_)));
     let history = history_of(&runtime, &session).await;
-    let cut = history
-        .iter()
-        .position(|h| matches!(&h.content, SessionHistoryContent::ToolResult { content, .. } if content.contains("Interrupted:")))
-        .unwrap_or_else(|| panic!("the call was answered: {history:#?}"));
-    let read = history
-        .iter()
-        .position(|h| matches!(&h.content, SessionHistoryContent::Request(r) if r.mid_turn))
-        .unwrap_or_else(|| panic!("the message was read: {history:#?}"));
-    assert!(cut < read, "{history:#?}");
-    assert_eq!(read_mid_turn(&history), ["lorem now"]);
-    let survived = walk(dir.path()).into_iter().any(|path| path.ends_with("survived"));
-    assert!(!survived);
+    let id = handle_id(result_text(&history, result_with(&history, "moved to the background")));
+
+    let reply = call_tool(&runtime, &session, "cancel_detached_script", serde_json::json!({ "id": id })).await;
+    assert!(reply.contains("cancelled"), "{reply}");
+    assert_eq!(script(&runtime, &id).await.state, vizier_core::schema::DetachedScriptState::Cancelled);
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    assert!(!slow.ended.exists(), "its command was stopped");
+    assert!(deliveries(&history_of(&runtime, &session).await).is_empty());
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// Of the scripts a round asked for, the running one moves and the ones after it never run.
+#[tokio::test(flavor = "multi_thread")]
+async fn send_now_leaves_the_rest_of_the_round_unrun() {
+    let Some((_dummyplug, runtime, dir)) = detached_harness().await else {
+        return;
+    };
+    let (slow, next) = (marked(dir.path(), "slow", 4), marked(dir.path(), "next", 0));
+    talk_to_scripted_model(&runtime, vec![vec![slow.command.clone(), next.command.clone()]]).await;
+    let transport = runtime.transport();
+    let session = web_session("move-round");
+
+    let first = send_message(transport, &session, "go", false).await;
+    eventually(10, || async { slow.started.exists() }).await;
+    let now = send_and_press(transport, &session, "lorem now", "t1").await;
+    assert_eq!(ending(now).await, Ending::Steered);
+    assert!(matches!(ending(first).await, Ending::Reply(_)));
+
+    let history = history_of(&runtime, &session).await;
+    let (moved, cut) = (result_with(&history, "moved to the background"), result_with(&history, "Interrupted:"));
+    assert!(moved < cut && cut < first_mid_turn(&history), "{history:#?}");
+    eventually(15, || async { !deliveries(&history_of(&runtime, &session).await).is_empty() }).await;
+    assert!(slow.ended.exists());
+    assert!(!next.started.exists(), "the second script never ran");
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// A conversation of the WebUI, where a person can be asked for a secret.
+fn webui_session(topic: &str) -> VizierSession {
+    VizierSession("plug".into(), VizierChannelId::HTTP("e2e".into(), "webui".into()), Some(topic.into()))
+}
+
+/// A script waiting on the person needs its turn, so it is cut off and its dialog closed.
+#[tokio::test(flavor = "multi_thread")]
+async fn send_now_cuts_off_a_script_waiting_on_the_person() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else {
+        return;
+    };
+    let transport = runtime.transport();
+    let session = webui_session("asks");
+    let open = || runtime.deps().questions.open_asks(&session);
+
+    let ask = run_python("ask_sensitive_input(purpose='to go on')", false, None);
+    let first = send_message(transport, &session, &ask, false).await;
+    eventually(10, || async { !open().is_empty() }).await;
+    let now = send_and_press(transport, &session, "lorem now", "t1").await;
+    assert_eq!(ending(now).await, Ending::Steered);
+    assert!(matches!(ending(first).await, Ending::Reply(_)));
+    let history = history_of(&runtime, &session).await;
+    assert!(result_with(&history, "Interrupted:") < first_mid_turn(&history), "{history:#?}");
+    assert!(open().is_empty(), "the dialog closed");
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// Stop closes the dialog of the script it ends, and the conversation can ask again at once.
+#[tokio::test(flavor = "multi_thread")]
+async fn abort_closes_the_dialog_a_script_was_waiting_on() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else {
+        return;
+    };
+    let transport = runtime.transport();
+    let session = webui_session("abort-asks");
+    let open = || runtime.deps().questions.open_asks(&session);
+    let ask = run_python("ask_sensitive_input(purpose='to go on')", false, None);
+
+    let _first = send_message(transport, &session, &ask, false).await;
+    eventually(10, || async { !open().is_empty() }).await;
+    let stopped = open();
+    stop(transport, &session).await;
+    eventually(5, || async { open().is_empty() }).await;
+
+    let _second = send_message(transport, &session, &ask, false).await;
+    eventually(10, || async { !open().is_empty() }).await;
+    assert_ne!(open(), stopped);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(!open().is_empty(), "the stopped turn's end leaves the new dialog alone");
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// A script that has asked its questions was about to end the turn with them, so it is cut off,
+/// along with the command it is running, and the questions go with it.
+#[tokio::test(flavor = "multi_thread")]
+async fn send_now_cuts_off_a_script_that_asked_questions() {
+    use vizier_core::storage::question::QuestionStorage as _;
+    let Some((_dummyplug, runtime, dir)) = detached_harness().await else {
+        return;
+    };
+    let transport = runtime.transport();
+    let session = webui_session("asked");
+    let slow = marked(dir.path(), "slow", 5);
+    let code = format!(
+        "ask_question(questions=[{{'id': 'go', 'prompt': 'Go on?', 'type': 'confirm'}}])\n{}",
+        slow.command
+    );
+
+    let first = send_message(transport, &session, &run_python(&code, false, None), false).await;
+    eventually(10, || async { slow.started.exists() }).await;
+    let storage = &runtime.deps().storage;
+    assert_eq!(storage.open_question_sets(&session).await.unwrap().len(), 1);
+    let now = send_and_press(transport, &session, "lorem now", "t1").await;
+    assert_eq!(ending(now).await, Ending::Steered);
+    assert!(matches!(ending(first).await, Ending::Reply(_)));
+    let history = history_of(&runtime, &session).await;
+    assert!(result_with(&history, "Interrupted:") < first_mid_turn(&history), "{history:#?}");
+    assert!(storage.open_question_sets(&session).await.unwrap().is_empty(), "the questions are withdrawn");
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    assert!(!slow.ended.exists(), "its command was stopped");
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// A script that moved before it asked is told that it cannot ask any more.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_script_send_now_moved_cannot_ask_the_person() {
+    let Some((_dummyplug, runtime, dir)) = detached_harness().await else {
+        return;
+    };
+    let transport = runtime.transport();
+    let session = webui_session("asks-later");
+    let slow = marked(dir.path(), "slow", 3);
+    let code = format!("{}\nask_sensitive_input(purpose='to go on')", slow.command);
+
+    let first = send_message(transport, &session, &run_python(&code, false, None), false).await;
+    eventually(10, || async { slow.started.exists() }).await;
+    let now = send_and_press(transport, &session, "lorem now", "t1").await;
+    assert_eq!(ending(now).await, Ending::Steered);
+    assert!(matches!(ending(first).await, Ending::Reply(_)));
+    eventually(15, || async { !deliveries(&history_of(&runtime, &session).await).is_empty() }).await;
+    let delivered = deliveries(&history_of(&runtime, &session).await);
+    assert!(delivered[0].contains("ask_sensitive_input is not available any more"), "{delivered:?}");
+    assert!(runtime.deps().questions.open_asks(&session).is_empty());
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// Stop ends the step the turn is on and every script Send now moved out of it, and moves
+/// nothing itself.
+#[tokio::test(flavor = "multi_thread")]
+async fn abort_stops_the_turn_and_the_scripts_send_now_moved() {
+    use vizier_core::{schema::DetachedScriptState, storage::detached_script::DetachedScriptStorage as _};
+    let Some((_dummyplug, runtime, dir)) = detached_harness().await else {
+        return;
+    };
+    let (moved, current) = (marked(dir.path(), "moved", 8), marked(dir.path(), "current", 8));
+    talk_to_scripted_model(&runtime, vec![vec![moved.command.clone()], vec![current.command.clone()]]).await;
+    let transport = runtime.transport();
+    let session = web_session("abort-moved");
+
+    let _first = send_message(transport, &session, "go", false).await;
+    eventually(10, || async { moved.started.exists() }).await;
+    let now = send_and_press(transport, &session, "lorem now", "t1").await;
+    assert_eq!(ending(now).await, Ending::Steered);
+    eventually(10, || async { current.started.exists() }).await;
+    stop(transport, &session).await;
+
+    let rows = || async { runtime.deps().storage.list_detached_scripts(&session, 50).await.unwrap() };
+    eventually(5, || async { rows().await.iter().all(|row| row.state == DetachedScriptState::Cancelled) }).await;
+    let rows = rows().await;
+    assert_eq!(rows.len(), 1, "the step it stopped is not moved: {rows:#?}");
+    assert_eq!(rows[0].cancelled_by, Some(vizier_core::schema::Canceller::Person("e2e".into())));
+    tokio::time::sleep(Duration::from_secs(9)).await;
+    assert!(!moved.ended.exists() && !current.ended.exists(), "both commands were stopped");
+    assert!(deliveries(&history_of(&runtime, &session).await).is_empty());
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// A moved script outlives its turn, so Stop reaches it with no turn running. What the agent put
+/// in the background itself keeps running.
+#[tokio::test(flavor = "multi_thread")]
+async fn abort_with_no_turn_running_stops_only_what_send_now_moved() {
+    use vizier_core::schema::DetachedScriptState;
+    let Some((_dummyplug, runtime, dir)) = detached_harness().await else {
+        return;
+    };
+    let transport = runtime.transport();
+    let session = web_session("abort-idle");
+    let (own, moved) = (marked(dir.path(), "own", 8), marked(dir.path(), "moved", 6));
+
+    let own_id = handle_id(&chat(transport, &session, &run_python(&own.command, true, None)).await);
+    let first = send_message(transport, &session, &run_python(&moved.command, false, None), false).await;
+    eventually(10, || async { moved.started.exists() }).await;
+    let now = send_and_press(transport, &session, "lorem now", "t1").await;
+    assert_eq!(ending(now).await, Ending::Steered);
+    assert!(matches!(ending(first).await, Ending::Reply(_)));
+    let history = history_of(&runtime, &session).await;
+    let moved_id = handle_id(result_text(&history, result_with(&history, "moved to the background")));
     eventually(10, || async { journal_rows(&runtime).await == 0 }).await;
+
+    stop(transport, &session).await;
+    eventually(5, || async { script(&runtime, &moved_id).await.state == DetachedScriptState::Cancelled }).await;
+    eventually(15, || async { !deliveries(&history_of(&runtime, &session).await).is_empty() }).await;
+    let delivered = deliveries(&history_of(&runtime, &session).await);
+    assert!(delivered.len() == 1 && delivered[0].contains(&own_id), "{delivered:?}");
+    assert_eq!(script(&runtime, &own_id).await.state, DetachedScriptState::Succeeded);
+    assert!(own.ended.exists() && !moved.ended.exists());
 
     runtime.shutdown().await.unwrap();
 }
@@ -3889,51 +4243,14 @@ print(w)",
         harness.runtime.shutdown().await.unwrap();
     }
 
-    /// A model that runs these scripts one after the other, whatever arrives meanwhile. Dummyplug
-    /// cannot: it always answers a message read mid-turn.
-    async fn scripted_model(scripts: Vec<String>) -> String {
-        let answer = move |axum::Json(request): axum::Json<serde_json::Value>| {
-            let scripts = scripts.clone();
-            async move {
-                let messages = request["messages"].as_array().unwrap();
-                let results: Vec<&serde_json::Value> = messages.iter().filter(|m| m["role"] == "tool").collect();
-                let (message, reason) = match scripts.get(results.len()) {
-                    Some(code) => {
-                        let arguments = json!({ "intent": "call", "code": code }).to_string();
-                        let function = json!({ "name": "execute_python", "arguments": arguments });
-                        let call = json!({ "id": format!("c{}", results.len()), "type": "function", "function": function });
-                        (json!({ "role": "assistant", "content": null, "tool_calls": [call] }), "tool_calls")
-                    }
-                    None => (json!({ "role": "assistant", "content": results.last().unwrap()["content"].to_string() }), "stop"),
-                };
-                let usage = json!({ "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 });
-                let choice = json!({ "index": 0, "message": message, "finish_reason": reason });
-                axum::Json(json!({
-                    "id": "m", "object": "chat.completion", "created": 0, "model": "dummyplug", "choices": [choice], "usage": usage
-                }))
-            }
-        };
-        let app = axum::Router::new().route("/v1/chat/completions", axum::routing::post(answer));
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/v1", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        url
-    }
-
     #[tokio::test(flavor = "multi_thread")]
     async fn a_second_person_writing_in_the_turn_ends_its_right_to_act() {
         let Some(harness) = Metavizier::start(&["metavizier"]).await else { return };
-        let deps = harness.runtime.deps();
         let transport = harness.runtime.transport();
         let bob = harness.bob().await;
-        let scripts = vec!["shell_exec(commands='sleep 2')".into(), script_of("metavizier_list_agents", &json!({}))];
-        let credentials =
-            ProviderCredentials { base_url: Some(scripted_model(scripts).await), ..Default::default() };
-        deps.storage.upsert_provider(&ProviderEntry { id: ProviderId::DUMMYPLUG, credentials }).await.unwrap();
-        // Started again, so it talks to the scripted model.
-        let mut plug = harness.stored("plug").await.unwrap();
-        plug.thinking_depth = 10;
-        deps.agents.update("plug", plug).await.unwrap();
+        let scripts =
+            vec![vec!["shell_exec(commands='sleep 2')".into()], vec![script_of("metavizier_list_agents", &json!({}))]];
+        talk_to_scripted_model(&harness.runtime, scripts).await;
 
         for (topic, who, expected) in [
             ("alone", &harness.alice, "agent_id"),

@@ -231,6 +231,7 @@ mod tests {
 
     fn ctx() -> ToolContext {
         ToolContext {
+            handoff: Default::default(),
             direct_message: None,
             session: VizierSession("dp-a".into(), VizierChannelId::System, None),
             pending_attachments: Default::default(),

@@ -355,7 +355,7 @@ A client event appears as a `Request` entry whose `content` is `{ "client_event"
 | C ↔ S | `client_call_state` | §6 |
 | C → S | `send_now` | below |
 
-`{ "send_now": { "request_timestamp": "…" } }` has the agent read a waiting message now, sent with `queue: true` or without: the step it is on is cut off, and the message is read in the turn in progress. `request_timestamp` is the `timestamp` the client gave that message, which the stored request repeats as `client_timestamp`. There is no answer: the message's `history_entry` says it was read. A message that has already been read, or that can only start its own turn (a `/skill`), is left as it is.
+`{ "send_now": { "request_timestamp": "…" } }` has the agent read a waiting message now, sent with `queue: true` or without: a script it is running moves to the background (a `detached_script` frame follows), or is cut off if it needs the turn, as one waiting on a client tool does, and the message is read in the turn in progress. `request_timestamp` is the `timestamp` the client gave that message, which the stored request repeats as `client_timestamp`. There is no answer: the message's `history_entry` says it was read. A message that has already been read, or that can only start its own turn (a `/skill`), is left as it is.
 
 ### Question frames
 

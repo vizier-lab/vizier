@@ -62,6 +62,30 @@ impl VizierTool for AskSomebody {
     }
 }
 
+/// Asks somebody, and meanwhile tries to have its script moved to the background.
+struct AskWhileMoving;
+
+#[async_trait::async_trait]
+impl VizierTool for AskWhileMoving {
+    type Input = serde_json::Value;
+    type Output = bool;
+    fn name() -> String {
+        "ask_while_moving".into()
+    }
+    fn category() -> Option<ToolCategory> {
+        Some(ToolCategory::Questions)
+    }
+    fn available(&self, ctx: &ToolContext) -> bool {
+        ctx.interactive
+    }
+    fn description(&self) -> String {
+        "Ask.".into()
+    }
+    async fn call(&self, _args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+        Ok(ctx.handoff.request())
+    }
+}
+
 struct Fixture {
     router: ToolRouter,
     ctx: ToolContext,
@@ -83,12 +107,14 @@ fn fixture(interactive: bool) -> Fixture {
         default_toolset: VizierToolSet::new()
             .tool(AddOne)
             .tool(AskSomebody)
+            .tool(AskWhileMoving)
             .tool(CreateCustomTool::new(service.clone()))
             .tool(UpdateCustomTool::new(service.clone()))
             .tool(ListCustomTools::new(service.clone())),
         ..ToolRouter::empty()
     };
     let ctx = ToolContext {
+        handoff: Default::default(),
         direct_message: None,
         session: VizierSession(
             "agent-1".into(),
@@ -149,6 +175,20 @@ async fn a_saved_tool_runs_with_its_sample_and_is_callable_from_the_next_script(
     assert_eq!(call.name, "double_next");
     assert_eq!(call.calls.len(), 1);
     assert_eq!(call.calls[0].name, "add_one");
+}
+
+/// The outer script is the one that would move, whichever script in it asks.
+#[tokio::test]
+async fn a_custom_tool_asking_somebody_keeps_the_calling_script_in_its_turn() {
+    let mut f = fixture(true);
+    let handoff = crate::agents::handoff::Handoff::new();
+    handoff.offer();
+    f.ctx.handoff = handoff.clone();
+    assert!(script(&f, &create("asks", json!({"type": "object"}), "ask_while_moving()", "")).await.ok);
+
+    let report = script(&f, "asks()").await;
+    assert_eq!(report.result, json!(false), "{report:?}");
+    assert!(handoff.request(), "it may move once the question is answered");
 }
 
 #[tokio::test]
