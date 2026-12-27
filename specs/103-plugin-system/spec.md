@@ -8,6 +8,8 @@
 
 **Input**: User description: "i want to create plugin system where user can add additional addons/tools, channels, hooks, and modify the webui looks. language agnostic (maybe like mcp via stdio or http, but we may also support python script via monty). a plugin is system wide, installed by user with the permission to do so. admin able to force a plugin (and addons too) on agent, and preconfigure a plugin (and addons) on agent (example: shared api key for brave search)". Refined in conversation: install from a Git URL, a folder or an archive; a build step that may call the plugin's own script; a description and requirements shown to the person installing; WebUI looks, pages, floating widgets and declared actions; one spec for all of it. A marketplace is not in scope.
 
+**Mockup**: [mockup.html](mockup.html), a clickable mockup of every screen and state. Where it and this spec differ, this spec decides.
+
 ## Context
 
 Tools, chat platforms and MCP servers reach agents as **Connections**. New kinds of them can only be added by changing Vizier itself. An administrator can turn a kind off for the whole install, but can't require one. Only MCP servers can be set up once for many agents, as **global servers**, and each agent must still be connected to them by hand.
