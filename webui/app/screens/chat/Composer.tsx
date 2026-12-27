@@ -1,10 +1,13 @@
 import {
+    Button,
     Composer as LibraryComposer,
     DropZone,
     ReferenceChip,
     UploadRow,
     UploadTile,
     VoiceRecorder,
+    focusMessageField,
+    messageField,
     type ComposerCompanion,
     type ComposerRemote,
     type ComposerOpened,
@@ -29,6 +32,10 @@ import { referenceLabel, type Reference } from '../../lib/references'
 import { fileSize, overLimit, sentOf, uploadFile } from '../../lib/upload'
 import { WavRecorder } from '../../lib/wavRecorder'
 import type { VizierAttachment } from '../../api/frames'
+import { bytesLeft, needKey } from '../../lib/speech/places'
+import { useSpeech, type Want } from '../../stores/speech'
+import { opensPanel, SpeechAskPanel, SpeechAskRow } from './SpeechParts'
+import type { VoiceHere } from './useAgentVoice'
 
 const BUILTIN: SkillMenuItem[] = [
     {
@@ -69,13 +76,11 @@ type Props = {
     onCall?: boolean
     agentId: string
     agentName: string
-    /** The agent has Speech-to-Text, so the mic is offered. */
-    sttEnabled: boolean
-    /** The agent has Text-to-Speech, so "Ask for a spoken reply" is offered. */
-    ttsEnabled: boolean
-    /** Starts a live voice call: Send shows the voice icon while nothing is typed. */
+    /** How the agent listens and speaks here. Left out, it does neither. */
+    agentVoice?: VoiceHere
     /** A live voice call's row, drawn above the text. */
     call?: ReactNode
+    /** Starts a live voice call: Send shows the voice icon while nothing is typed. */
     onTalk?: () => void
     busy: boolean
     /** Why it can't send (the agent is down), in place of the placeholder. */
@@ -92,7 +97,8 @@ type Props = {
         references?: Reference[]
     ) => boolean | void
     /** False from either: it did not go out, so it stays in the box. */
-    onSendAudio: (attachment: VizierAttachment, references?: Reference[]) => boolean | void
+    /** `words`: what this computer heard in it, for an agent that listens here. */
+    onSendAudio: (attachment: VizierAttachment, references?: Reference[], words?: string) => boolean | void
     onCommand: (command: 'abort' | 'checkpoint' | 'lobotomy') => void
     onStop: () => void
     /** `/btw <question>`: opens the side chat window, which asks `question` at once. */
@@ -136,8 +142,7 @@ export function Composer({
     onCall = false,
     agentId,
     agentName,
-    sttEnabled,
-    ttsEnabled,
+    agentVoice,
     onTalk,
     call,
     busy,
@@ -187,6 +192,9 @@ export function Composer({
         mode: 'recording' | 'recorded'
         elapsed: number
         blob?: Blob
+        /** Turned into words on this computer before it is sent. */
+        hearing?: 'busy' | 'failed' | 'nothing'
+        words?: string
     } | null>(null)
     const [spoken, setSpoken] = useState(false)
     // The microphone while recording, newest last: the recorder's waveform moves with the voice.
@@ -235,13 +243,37 @@ export function Composer({
         input.current?.focus()
     }
 
+    // Whether each half works in this window, or will once its model is downloaded.
+    const { hears = 'off', speaks = 'off', hearing, voice: speaking } = agentVoice ?? {}
+    const micHere = hears !== 'off' && hears !== 'elsewhere'
+    const spokenHere = speaks !== 'off' && speaks !== 'elsewhere'
+    const speechAsk = useSpeech((s) => s.asks[agentId])
+    /**
+     * Whether the models are here for what the person is about to do. A call or a recording needs
+     * only the listening one, but asks for both at once; a voice alone never holds it up.
+     */
+    const readyFor = async (want: Want): Promise<boolean> => {
+        const { ask, statuses } = useSpeech.getState()
+        if (want === 'replies') return ask(agentId, want, speaking ? [speaking] : [])
+        if (hears === 'server') return true
+        if (hears === 'ready') {
+            // Only the voice's own small file is missing: it comes meanwhile, unasked.
+            const status = speaking && statuses[needKey(speaking)]
+            if (status && status.done > 0 && bytesLeft([status]) > 0) void ask(agentId, 'voice', [speaking])
+            return true
+        }
+        return ask(agentId, want, [hearing, speaking].filter((need) => !!need))
+    }
+
     // A spoken reply needs the agent's Text-to-Speech; without it there is no switch to keep on.
     useEffect(() => {
-        if (!ttsEnabled) setSpoken(false)
-    }, [ttsEnabled])
+        if (!spokenHere) setSpoken(false)
+    }, [spokenHere])
     const input = useRef<HTMLInputElement>(null)
     const recorder = useRef<WavRecorder | null>(null)
     const timer = useRef<ReturnType<typeof setInterval> | null>(null)
+    /** The recording being sent. Discarding it takes it back, wherever its sending has got to. */
+    const sendingBlob = useRef<Blob | null>(null)
     const [playing, setPlaying] = useState(false)
     const [progress, setProgress] = useState(0)
     const player = useRef<HTMLAudioElement | null>(null)
@@ -281,11 +313,7 @@ export function Composer({
     }
     const put = (text: string) => {
         setValue(text)
-        requestAnimationFrame(() => {
-            const field = box.current?.querySelector('textarea')
-            field?.focus()
-            field?.setSelectionRange(field.value.length, field.value.length)
-        })
+        requestAnimationFrame(() => focusMessageField(box.current, 'end'))
     }
     const typing = !disabledReason && !voice
     useAction('side-question', typing && !!onSideChat && { detail: '/btw', run: () => put(/^\/btw\b/.test(value) ? value : `/btw ${value}`) })
@@ -390,7 +418,7 @@ export function Composer({
             }
             if (!text && attachments.length === 0) return
             // Only where the message is drawn above this box: Home leads to another page.
-            if (draft && here.current === key) leaveBox(text, box.current?.querySelector('textarea'))
+            if (draft && here.current === key) leaveBox(text, messageField(box.current))
             // The files stay as stored, so trying again doesn't upload them again.
             if (onSend(text, attachments, spoken, queue, references) === false) return notSent()
             for (const p of batch) if (p.picture) URL.revokeObjectURL(p.picture)
@@ -504,6 +532,7 @@ export function Composer({
 
     /** Drops the recording, whether it is still being made or already listened back to. */
     const discardVoice = () => {
+        sendingBlob.current = null
         recorder.current?.cancel()
         stopTimer()
         setVoice(null)
@@ -519,6 +548,30 @@ export function Composer({
         [key] // eslint-disable-line react-hooks/exhaustive-deps
     )
 
+    /** What is said in a recording, heard on this computer. Nothing when it can't be sent. */
+    const hear = async (blob: Blob): Promise<string | undefined> => {
+        const put = (change: { hearing?: 'busy' | 'failed' | 'nothing'; words?: string }) =>
+            here.current === key && sendingBlob.current === blob && setVoice((v) => (v ? { ...v, mode: 'recorded', blob, hearing: undefined, ...change } : v))
+        const listen = agentVoice?.device().hears
+        if (!listen) {
+            put({ hearing: 'failed' })
+            return
+        }
+        put({ hearing: 'busy' })
+        try {
+            const words = (await listen(blob)).trim()
+            put(words ? { words } : { hearing: 'nothing' })
+            return words || undefined
+        } catch {
+            put({ hearing: 'failed' })
+        }
+    }
+
+    const recordAgain = () => {
+        discardVoice()
+        void startRecording()
+    }
+
     const sendVoice = async () => {
         // One send at a time, as with a message: a second one would upload the recording twice.
         if (sending.has(key)) return
@@ -526,12 +579,19 @@ export function Composer({
         const blob =
             voice?.mode === 'recording' ? recorder.current?.stop() : voice?.blob
         if (!blob) return
+        // Read before anything is waited for: the box may be another conversation's afterwards.
+        const heard = voice?.words
+        sendingBlob.current = blob
         sending.add(key)
         setUploading(key, true)
         player.current?.pause()
         try {
+            const words = hears === 'server' ? undefined : (heard ?? (await hear(blob)))
+            if (hears !== 'server' && !words) return
+            // Discarded, or left, while it was listened to.
+            if (words && (here.current !== key || sendingBlob.current !== blob)) return
             const recording = await uploadFile(new File([blob], 'voice-message.wav', { type: blob.type }))
-            if (onSendAudio(recording, references) === false) return notSent()
+            if (onSendAudio(recording, references, words) === false) return notSent()
             setReferences(key, [])
             // Moved on meanwhile: what is recorded now belongs to another conversation.
             if (here.current === key) setVoice(null)
@@ -549,6 +609,9 @@ export function Composer({
     const going = pending.filter((p) => !p.refused)
     // Taking out what failed lets the message go.
     const waiting = held && going.some((p) => p.state === 'failed')
+
+    const askPanel = opensPanel(speechAsk)
+    const askRow = agentVoice && speechAsk && !askPanel && <SpeechAskRow agentId={agentId} ask={speechAsk} onCall={onTalk} onRecord={voice ? undefined : () => void startRecording()} />
 
     return (
         <div
@@ -592,20 +655,32 @@ export function Composer({
                 companion={companion}
                 remote={remote}
                 work={work}
-                opened={opened}
+                opened={
+                    askPanel && speechAsk
+                        ? {
+                              content: <SpeechAskPanel agentId={agentId} agentName={agentName} ask={speechAsk} bare={bare} />,
+                              onClose: () => useSpeech.getState().dismiss(agentId),
+                          }
+                        : opened
+                }
                 phone={mobile}
                 onStop={onStop}
                 disabledReason={disabledReason}
                 placeholder={placeholder}
                 skills={skills}
-                mic={sttEnabled}
+                mic={micHere}
+                appOnly={
+                    hears === 'elsewhere' || speaks === 'elsewhere'
+                        ? { mic: hears === 'elsewhere', spoken: speaks === 'elsewhere', talk: hears === 'elsewhere' }
+                        : undefined
+                }
                 recording={voice?.mode === 'recording'}
                 onAttach={() => input.current?.click()}
                 onMic={() =>
                     voice
                         ? recorder.current?.state === 'recording' &&
                           recorder.current.stop()
-                        : void startRecording()
+                        : void readyFor('record').then((ready) => void (ready && here.current === key && startRecording()))
                 }
                 voice={
                     voice && (
@@ -617,6 +692,28 @@ export function Composer({
                             onStop={() => recorder.current?.stop()}
                             playing={playing}
                             progress={progress}
+                            note={
+                                voice.hearing === 'busy' ? (
+                                    'Transcribing…'
+                                ) : voice.hearing === 'nothing' ? (
+                                    'No speech heard. Nothing was sent.'
+                                ) : voice.hearing === 'failed' ? (
+                                    <>
+                                        <span className="text-failed-text">Couldn’t transcribe this.</span> Your recording is still here.
+                                    </>
+                                ) : undefined
+                            }
+                            action={
+                                voice.hearing === 'nothing' ? (
+                                    <Button size="sm" onClick={recordAgain}>
+                                        Record again
+                                    </Button>
+                                ) : voice.hearing === 'failed' ? (
+                                    <Button size="sm" onClick={() => void sendVoice()}>
+                                        Try again
+                                    </Button>
+                                ) : undefined
+                            }
                             onPlayingChange={(p) => {
                                 setPlaying(p)
                                 if (p) void player.current?.play()
@@ -627,9 +724,23 @@ export function Composer({
                 }
                 overlay={bare ? dropZone : undefined}
                 // A spoken reply needs the agent's Text-to-Speech: without it, no choice.
-                spoken={ttsEnabled ? { on: spoken, onChange: setSpoken } : undefined}
-                onTalk={onTalk}
-                call={call}
+                spoken={
+                    spokenHere
+                        ? {
+                              on: spoken,
+                              onChange: (on) => (on && speaks !== 'server' ? void readyFor('replies').then((ready) => here.current === key && setSpoken(ready)) : setSpoken(on)),
+                          }
+                        : undefined
+                }
+                onTalk={onTalk && (() => void readyFor('call').then((ready) => ready && here.current === key && onTalk()))}
+                call={
+                    call || askRow ? (
+                        <div className="flex flex-col gap-10">
+                            {askRow}
+                            {call}
+                        </div>
+                    ) : undefined
+                }
                 references={
                     references.length > 0
                         ? references.map((r) => (

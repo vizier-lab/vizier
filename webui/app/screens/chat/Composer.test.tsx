@@ -15,6 +15,7 @@ import { useCapabilities } from '../../stores/capabilities'
 import { draftKey, useDrafts } from '../../stores/chatDrafts'
 import { useToasts } from '../../stores/toasts'
 import { Composer } from './Composer'
+import type { VoiceHere } from './useAgentVoice'
 
 // Unmounting mid-animation cancels it, which happy-dom reports as an unhandled rejection.
 MotionGlobalConfig.skipAnimations = true
@@ -38,14 +39,14 @@ afterEach(() => {
     host.remove()
 })
 
+const onServer: VoiceHere = { hears: 'server', speaks: 'server', live: true, hearing: null, voice: null, device: () => ({}) }
 const draw = async (props: Partial<Parameters<typeof Composer>[0]> = {}) =>
     act(async () => {
         root.render(
             <Composer
                 agentId="oz"
                 agentName="Archivist"
-                sttEnabled
-                ttsEnabled
+                agentVoice={onServer}
                 busy={false}
                 onSend={() => {}}
                 onSendAudio={() => {}}
@@ -57,6 +58,25 @@ const draw = async (props: Partial<Parameters<typeof Composer>[0]> = {}) =>
     })
 const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`)
 const press = (el: HTMLElement | null) => act(async () => el!.click())
+/** The message box: an editor, so it is typed in with the keys and the clipboard. */
+const field = () => host.querySelector<HTMLElement>('[data-message-field]')!
+const written = () => [...field().querySelectorAll('p')].map((line) => line.textContent).join('\n')
+const strike = (init: KeyboardEventInit) => {
+    const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+    field().dispatchEvent(e)
+    return e
+}
+const paste = (text: string, files: File[] = []) => {
+    const e = new Event('paste', { bubbles: true, cancelable: true })
+    Object.assign(e, { clipboardData: { files, getData: (type: string) => (type === 'text/plain' ? text : '') } })
+    field().dispatchEvent(e)
+}
+/** Puts `text` in place of what is there. */
+const type = (text: string) =>
+    act(async () => {
+        strike({ key: 'a', ctrlKey: true })
+        paste(text)
+    })
 const menu = () => [...document.querySelectorAll('[role^=menuitem]')].map((i) => i.textContent)
 
 describe('the message box', () => {
@@ -68,7 +88,7 @@ describe('the message box', () => {
     })
 
     it('offers only what the agent can do', async () => {
-        await draw({ sttEnabled: false, ttsEnabled: false })
+        await draw({ agentVoice: undefined })
         await press(button('Add to the message'))
         expect(menu()).toEqual(['Attach files'])
     })
@@ -135,15 +155,9 @@ describe('the message box', () => {
         await drag('dragend', host)
     })
 
-    const type = (text: string) =>
-        act(async () => {
-            const field = host.querySelector('textarea')!
-            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, text)
-            field.dispatchEvent(new Event('input', { bubbles: true }))
-        })
     const key = (name: string) =>
         act(async () => {
-            host.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+            strike({ key: name })
         })
     const rows = () => [...host.querySelectorAll<HTMLElement>('[data-composer-box] [role=option]')]
     const highlighted = () => rows().findIndex((r) => r.getAttribute('aria-selected') === 'true')
@@ -157,7 +171,7 @@ describe('the message box', () => {
         await act(async () => rows()[2].dispatchEvent(new Event('pointermove', { bubbles: true })))
         expect(highlighted()).toBe(2)
         await press(rows()[0])
-        expect(host.querySelector('textarea')!.value).toBe('/checkpoint ')
+        expect(written()).toBe('/checkpoint ')
     })
 
     it('gives the menu the place of what is open, and Escape brings that back', async () => {
@@ -172,7 +186,6 @@ describe('the message box', () => {
         expect(onClose).not.toHaveBeenCalled()
     })
 
-    const field = () => host.querySelector('textarea')!
     const [first, second] = ['a', 'b'].map((topic) => draftKey('u', 'oz', 'web', topic))
     const drop = (name: string) => drag('drop', host, new File(['x'], name))
 
@@ -182,10 +195,10 @@ describe('the message box', () => {
         await type('half a thought')
         await drop('notes.md')
         await draw({ draft: second })
-        expect(field().value).toBe('')
+        expect(written()).toBe('')
         expect(host.textContent).not.toContain('notes.md')
         await draw({ draft: first })
-        expect(field().value).toBe('half a thought')
+        expect(written()).toBe('half a thought')
         expect(host.textContent).toContain('notes.md')
         useDrafts.getState().forget(first)
     })
@@ -194,9 +207,9 @@ describe('the message box', () => {
         await draw({ draft: first })
         await type('half a thought')
         await act(async () => useDrafts.setState({ text: {}, files: {} }))
-        expect(field().value).toBe('half a thought')
+        expect(written()).toBe('half a thought')
         await press(button('Send'))
-        expect(field().value).toBe('')
+        expect(written()).toBe('')
         expect(stored.has(first)).toBe(false)
     })
 
@@ -230,12 +243,12 @@ describe('the message box', () => {
         await drop('notes.md')
         await act(async () => useDrafts.getState().refer(first, { kind: 'quote', text: 'the counts match' }))
         await press(button('Send'))
-        expect(field().value).toBe('see this')
+        expect(written()).toBe('see this')
         expect(host.textContent).toContain('notes.md')
         expect(host.textContent).toContain('the counts match')
         onSend.mockReturnValue(true)
         await press(button('Send'))
-        expect(field().value).toBe('')
+        expect(written()).toBe('')
         expect(host.textContent).not.toContain('notes.md')
     })
 
@@ -243,10 +256,10 @@ describe('the message box', () => {
         await draw({ draft: first })
         await type('half a thought')
         await act(async () => offerOf('checkpoint')!.run())
-        expect(field().value).toBe('/checkpoint')
+        expect(written()).toBe('/checkpoint')
         await draw({ draft: second })
         await draw({ draft: first })
-        expect(field().value).toBe('half a thought')
+        expect(written()).toBe('half a thought')
         await act(async () => useDrafts.getState().forget(first))
     })
 
@@ -266,9 +279,9 @@ describe('the message box', () => {
         await act(async () => done({ filename: 'notes.md', content: { local: 'x' } }))
         expect(sent).toHaveBeenCalledOnce()
         expect(other).not.toHaveBeenCalled()
-        expect(field().value).toBe('something else')
+        expect(written()).toBe('something else')
         await draw({ draft: first })
-        expect(field().value).toBe('')
+        expect(written()).toBe('')
         expect(host.textContent).not.toContain('notes.md')
         await act(async () => useDrafts.getState().forget(second))
     })
@@ -276,7 +289,59 @@ describe('the message box', () => {
     it('is Stop while the agent works and nothing is typed', async () => {
         await draw({ busy: true })
         expect(button('Stop')).not.toBeNull()
-        expect(host.querySelector('textarea')!.placeholder).toBe('Add to this reply')
+        expect(field().getAttribute('aria-placeholder')).toBe('Add to this reply')
+    })
+})
+
+describe('writing Markdown', () => {
+    const styled = (cls: string) => [...field().querySelectorAll(`.${cls}`)].map((e) => e.textContent)
+
+    it('styles it as it is typed and sends it as it stands', async () => {
+        const onSend = vi.fn()
+        await draw({ onSend })
+        const text = '## Check\n\n**both**  of `ci.yml`\n\t* a_b_c\n```\n  x *y*\n```'
+        await type(text)
+        expect(written()).toBe(text)
+        expect(styled('font-semibold')).toEqual(['both'])
+        expect(field().querySelector('.type-heading')!.textContent).toBe('## Check')
+        await act(async () => void strike({ key: 'Enter' }))
+        expect(onSend.mock.calls[0][0]).toBe(text)
+    })
+
+    it('breaks the line with Shift+Enter, and takes Windows line ends from the clipboard', async () => {
+        const onSend = vi.fn()
+        await draw({ onSend })
+        await type('one')
+        await act(async () => void strike({ key: 'Enter', shiftKey: true }))
+        await act(async () => paste('two\r\nthree'))
+        expect(written()).toBe('one\ntwo\nthree')
+        expect(onSend).not.toHaveBeenCalled()
+    })
+
+    it('does not send with the Enter that picks a word being composed', async () => {
+        const onSend = vi.fn()
+        await draw({ onSend })
+        await type('にほん')
+        await act(async () => void strike({ key: 'Enter', keyCode: 229 }))
+        expect(onSend).not.toHaveBeenCalled()
+    })
+
+    it('undoes, but never into what was sent', async () => {
+        await draw()
+        await type('one')
+        await act(async () => paste(' two'))
+        await act(async () => void strike({ key: 'z', ctrlKey: true }))
+        expect(written()).not.toContain('two')
+        await type('gone')
+        await press(button('Send'))
+        await act(async () => void strike({ key: 'z', ctrlKey: true }))
+        expect(written()).toBe('')
+    })
+
+    it("leaves the app's shortcuts alone", async () => {
+        await draw()
+        expect(strike({ key: 'Escape' }).defaultPrevented).toBe(false)
+        expect(strike({ key: 'b', ctrlKey: true }).defaultPrevented).toBe(false)
     })
 })
 
@@ -302,24 +367,16 @@ describe('sending a message with files', () => {
         }))
     })
 
-    const type = (text: string) =>
-        act(async () => {
-            const field = host.querySelector('textarea')!
-            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, text)
-            field.dispatchEvent(new Event('input', { bubbles: true }))
-        })
     const enter = () =>
         act(async () => {
-            host.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+            strike({ key: 'Enter' })
         })
     const attach = (...names: string[]) =>
         act(async () => {
-            const e = new Event('paste', { bubbles: true })
-            Object.assign(e, { clipboardData: { files: names.map((name) => new File(['x'.repeat(name === 'big.mov' ? 101 : 10)], name)) } })
-            host.querySelector('textarea')!.dispatchEvent(e)
+            paste('', names.map((name) => new File(['x'.repeat(name === 'big.mov' ? 101 : 10)], name)))
         })
     const tiles = () => [...host.querySelectorAll<HTMLElement>('[data-state]')].map((t) => `${t.querySelector('[title]')!.textContent} ${t.dataset.state}`)
-    const text = () => host.querySelector('textarea')!.value
+    const text = () => written()
     const HELD = 'Message not sent'
     const sentWith = (onSend: ReturnType<typeof vi.fn>) => onSend.mock.calls.map(([said, files]) => [said, files.map((f: { filename: string }) => f.filename)])
 

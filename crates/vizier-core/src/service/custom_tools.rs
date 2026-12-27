@@ -156,11 +156,12 @@ fn author(actor: &CustomToolActor) -> Value {
 
 /// One row of the page (`ToolSummary`).
 fn summary(tool: &CustomTool, all: &[CustomTool], names: Option<&ToolNames>) -> Value {
-    let known: Option<HashSet<String>> = names.map(|names| names.names.iter().cloned().collect());
+    let known = names.map(ToolNames::known);
+    let lent = names.map(ToolNames::lent).unwrap_or_default();
     let backed: HashSet<String> =
         names.map(|names| names.model_backed.iter().cloned().collect()).unwrap_or_default();
     let calls = &tool.current.definition.calls;
-    let attention = validate::attention(tool, known.as_ref(), all);
+    let attention = validate::attention(tool, known.as_ref(), &lent, all);
     json!({
         "id": tool.id,
         "name": tool.name,
@@ -174,6 +175,7 @@ fn summary(tool: &CustomTool, all: &[CustomTool], names: Option<&ToolNames>) -> 
         "enabled": tool.enabled,
         "disabled_by": tool.disabled_by.as_ref().map(author),
         "needs_attention": attention,
+        "lent_tools": validate::lent_calls(calls, &lent, all),
         "model_backed": validate::model_backed(calls, &backed, all),
     })
 }

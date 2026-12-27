@@ -13,6 +13,7 @@ import { SigilProfilesProvider } from "../../lib/SigilProfiles";
 import { StateGrid, statePseudo } from "../../stories/StateGrid";
 import { RemotePanel } from "../RemotePanel/RemotePanel";
 import { Composer, type ComposerProps } from "./Composer";
+import { focusMessageField, messageField } from "./MessageField";
 
 const SKILLS = [
   { name: "code-review", description: "Review a diff for bugs, then for clarity" },
@@ -28,7 +29,7 @@ const meta = {
   tags: ["approved"],
   parameters: {
     vizier: { id: "D46", replaces: null },
-    docs: { description: { component: "The text on top, the tools in a row under it. Enter sends, Shift+Enter breaks the line. Type / for the skill menu: ↑ ↓ move, Tab completes, Enter runs. Send stays disabled until there is text or an attachment; while the agent works it becomes Stop, and once you type, Send adds the message to the turn in progress (Ctrl+Enter or Cmd+Enter queues it as a new turn instead)." } },
+    docs: { description: { component: "The text on top, with its Markdown styled as it is typed, and the tools in a row under it. Enter sends, Shift+Enter breaks the line. Type / for the skill menu: ↑ ↓ move, Tab completes, Enter runs. Send stays disabled until there is text or an attachment; while the agent works it becomes Stop, and once you type, Send adds the message to the turn in progress (Ctrl+Enter or Cmd+Enter queues it as a new turn instead)." } },
   },
   args: { agentName: "Archivist", value: "", onValueChange: () => {}, onSend: () => {}, onAttach: () => {}, onMic: () => {}, skills: SKILLS, context: CONTEXT },
   decorators: [(Story) => <div className="flex min-h-260 w-720 max-w-full flex-col justify-end">{Story()}</div>],
@@ -162,6 +163,24 @@ export const LongText: Story = {
   render: function Render(args) {
     const [v, setV] = useState(LONG);
     return <Composer {...args} beforeSend={<Model />} value={v} onValueChange={setV} />;
+  },
+};
+
+const MARKDOWN = `## Release check
+Please look at **both failures** in \`ci.yml\`, and the [last run](https://ci.example.com/runs/412):
+- the web job, _only on Windows_
+- the nightly build, which has failed since ~~Monday~~ Sunday and takes so long that its item runs onto a second row
+> exit code 101
+\`\`\`sh
+just web-check
+\`\`\`
+Then tell me **what broke**`;
+
+/** Markdown takes its style as it is typed. The marks stay, quietly: the text is sent as it stands. */
+export const Markdown: Story = {
+  render: function Render(args) {
+    const [v, setV] = useState(MARKDOWN);
+    return <Composer {...args} value={v} onValueChange={setV} />;
   },
 };
 
@@ -331,9 +350,8 @@ export const Focused: Story = {
   args: { agentId: "archivist", value: "" },
   decorators: inPurple,
   play: async ({ canvasElement }) => {
-    const field = canvasElement.querySelector<HTMLTextAreaElement>("textarea");
-    if (!field) throw new Error("the composer has no text field");
-    field.focus();
+    if (!messageField(canvasElement)) throw new Error("the composer has no text field");
+    focusMessageField(canvasElement);
   },
 };
 
@@ -441,3 +459,6 @@ export const LinkingAnEntity: Story = {
   },
   decorators: [(Story) => <div className="flex h-240 w-720 max-w-full items-end *:w-full">{Story()}</div>],
 };
+
+/** A browser, for an agent that listens and speaks on the person's computer: the voice button and the plus menu's choices stay, faint. */
+export const AppOnly: Story = { args: { mic: false, onTalk: () => {}, appOnly: { mic: true, spoken: true, talk: true } } };

@@ -576,13 +576,32 @@ async fn add_shell(runtime: &VizierRuntime) {
     tokio::time::sleep(Duration::from_millis(500)).await;
 }
 
+async fn update_agent(runtime: &VizierRuntime, agent_id: &str, config: AgentConfig) {
+    let (resp, updated) = tokio::sync::oneshot::channel();
+    runtime
+        .transport()
+        .send_agent_command(AgentCommand::Update { agent_id: agent_id.into(), config, resp })
+        .await
+        .unwrap();
+    match tokio::time::timeout(TURN_TIMEOUT, updated).await.unwrap().unwrap() {
+        AgentCommandResult::Ok(_) => {}
+        AgentCommandResult::Error(e) => panic!("update failed: {e}"),
+    }
+}
+
 /// A running runtime with one dummyplug agent `plug` that has a local shell.
 async fn detached_harness() -> Option<(Dummyplug, VizierRuntime, tempfile::TempDir)> {
+    detached_harness_with(Default::default()).await
+}
+
+async fn detached_harness_with(
+    local_speech: vizier_core::config::LocalSpeech,
+) -> Option<(Dummyplug, VizierRuntime, tempfile::TempDir)> {
     let dummyplug = Dummyplug::start()?;
     dummyplug.ready().await;
     let dir = tempfile::tempdir().unwrap();
     let runtime = VizierRuntime::start(RuntimeOptions {
-        config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+        config: VizierConfig { local_speech, ..VizierConfig::with_workspace(dir.path().to_path_buf()) },
         ..Default::default()
     })
     .await
@@ -1529,7 +1548,7 @@ impl ScriptedVoice {
 
 #[async_trait::async_trait]
 impl vizier_core::live_voice::LiveVoiceEngines for ScriptedVoice {
-    async fn transcribe(&self, _: &[u8], _: &str, _: Option<&str>) -> vizier_core::Result<String> {
+    async fn transcribe(&self, _: &vizier_core::schema::VizierAttachment) -> vizier_core::Result<String> {
         Ok(String::new())
     }
 
@@ -1552,7 +1571,6 @@ impl VoiceCall {
         let session = vizier_core::live_voice::LiveVoiceSession::new(
             conversation.clone(),
             "e2e".into(),
-            None,
             Default::default(),
             vizier_core::agents::client::ClientConnection::new(out),
             transport.clone(),
@@ -1662,6 +1680,95 @@ async fn live_voice_a_sentence_said_as_the_task_ends_is_answered_once() {
     assert_eq!(said.matches("The first is done.").count(), 1, "{said}");
     assert_eq!(said.matches("The second is done.").count(), 1, "{said}");
     assert_eq!(journal_rows(&runtime).await, 0);
+    runtime.shutdown().await.unwrap();
+}
+
+/// A recorded sentence is recognised by the agent's own process while a tool runs, and the
+/// running task reads it.
+#[tokio::test(flavor = "multi_thread")]
+async fn live_voice_a_recorded_sentence_is_heard_while_the_agent_works() {
+    use vizier_core::live_voice::{AgentSpeech, Sentence};
+    use vizier_core::storage::agent::AgentStorage;
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+    let mut config = runtime.deps().storage.get_agent("plug").await.unwrap().unwrap();
+    config.tools.stt.enabled = true;
+    config.tools.stt.settings.provider = SttProvider::Dummyplug;
+    config.tools.tts.enabled = true;
+    config.tools.tts.settings.provider = TtsProvider::Dummyplug;
+    update_agent(&runtime, "plug", config.clone()).await;
+
+    let conversation = web_session("voice-recorded");
+    let call = VoiceCall::open(runtime.transport(), &conversation);
+    call.session.set_engines(AgentSpeech::of_call(runtime.deps(), &conversation, &config));
+    call.say(&slow_tool(4000)).await;
+    tokio::time::sleep(Duration::from_millis(600)).await;
+
+    let stored = runtime.deps().file_manager.upload("u-2.wav", b"RIFF".to_vec()).await.unwrap();
+    call.session.hear(Sentence {
+        id: "u-2".into(),
+        request: VizierRequest { user: "e2e".into(), timestamp: vizier_core::time::now(), ..Default::default() },
+        recording: vizier_core::schema::VizierAttachment {
+            filename: "u-2.wav".into(),
+            content: vizier_core::schema::VizierAttachmentContent::Local(stored.url),
+        },
+        audio_ms: 100,
+        carried: false,
+    });
+    call.answered().await;
+
+    let history = history_of(&runtime, &conversation).await;
+    assert_eq!(read_mid_turn(&history), ["dummyplug transcript"], "{history:#?}");
+    assert_eq!(count_of(&history, "Response"), 1, "{history:#?}");
+    runtime.shutdown().await.unwrap();
+}
+
+/// With speech on people's computers, an agent on Vizier's own models starts without them, has no
+/// speech tools, and still answers. Hosted speech is untouched.
+#[tokio::test(flavor = "multi_thread")]
+async fn on_device_speech_keeps_the_models_off_the_server() {
+    use vizier_core::schema::{VizierAttachment, VizierAttachmentContent};
+    let Some((_dummyplug, runtime, dir)) = detached_harness_with(vizier_core::config::LocalSpeech::Device).await else {
+        return;
+    };
+    let models = |kind: &str| dir.path().join(".runtime").join(kind);
+    let speaking = |stt: SttProvider, tts: TtsProvider| {
+        let mut config = agent_config("plug");
+        config.tools.stt.enabled = true;
+        config.tools.stt.settings.provider = stt;
+        config.tools.tts.enabled = true;
+        config.tools.tts.settings.provider = tts;
+        config
+    };
+
+    update_agent(&runtime, "plug", speaking(SttProvider::Whisper, TtsProvider::Kokoro)).await;
+    let session = web_session("on-device");
+    let audio_tools = r#"{"tool":"list_tool_functions","arguments":{"category":"audio"}}"#;
+    let tools = chat(runtime.transport(), &session, audio_tools).await;
+    assert!(!tools.contains("stt_transcribe") && !tools.contains("tts_generate"), "{tools}");
+
+    // A recording that reaches the agent without its words is told as one, not made up.
+    let stored = runtime.deps().file_manager.upload("a.wav", b"RIFF".to_vec()).await.unwrap();
+    let recording = VizierAttachment { filename: "a.wav".into(), content: VizierAttachmentContent::Local(stored.url) };
+    let answers = runtime
+        .transport()
+        .send_request(
+            session.clone(),
+            VizierRequest {
+                user: "e2e".into(),
+                content: VizierRequestContent::AudioChat(recording, None),
+                timestamp: vizier_core::time::now(),
+                ..Default::default()
+            },
+            None,
+        )
+        .await;
+    assert!(answers.is_ok());
+    eventually(60, || async { count_of(&history_of(&runtime, &session).await, "Response") == 2 }).await;
+    assert!(!models("stt").exists() && !models("tts").exists(), "no speech model was fetched");
+
+    update_agent(&runtime, "plug", speaking(SttProvider::Dummyplug, TtsProvider::Dummyplug)).await;
+    let tools = chat(runtime.transport(), &web_session("hosted"), audio_tools).await;
+    assert!(tools.contains("stt_transcribe") && tools.contains("tts_generate"), "{tools}");
     runtime.shutdown().await.unwrap();
 }
 

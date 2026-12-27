@@ -34,7 +34,6 @@ fn make_session(transport: &VizierTransport, lane: Arc<ClientConnection>) -> Arc
     LiveVoiceSession::new(
         conversation(),
         "olive".into(),
-        Some("id".into()),
         LiveVoiceSettings::default(),
         lane,
         transport.clone(),
@@ -46,12 +45,7 @@ struct SpeakingEngines;
 
 #[async_trait::async_trait]
 impl vizier_core::live_voice::LiveVoiceEngines for SpeakingEngines {
-    async fn transcribe(
-        &self,
-        _wav: &[u8],
-        _filename: &str,
-        _language: Option<&str>,
-    ) -> vizier_core::Result<String> {
+    async fn transcribe(&self, _: &vizier_core::schema::VizierAttachment) -> vizier_core::Result<String> {
         Ok("hello".into())
     }
 
@@ -235,5 +229,163 @@ mod the_audio_description {
         // error and touches nothing else, so the state is unchanged.
         assert_eq!(session.state(), SessionState::Listening);
         assert!(!session.is_stopped());
+    }
+}
+
+/// What becomes of a sentence once its recognition ends, seen from the call's own client.
+mod a_sentence {
+    use super::*;
+    use vizier_core::error::VizierError;
+    use vizier_core::live_voice::{LiveVoiceEngines, Sentence};
+    use vizier_core::schema::{VizierAttachment, VizierAttachmentContent, VizierRequest, VizierRequestContent};
+
+    /// Hears what the test says it hears, when the test says so.
+    struct Scripted {
+        heard: tokio::sync::Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Receiver<vizier_core::Result<String>>>>,
+        voice: bool,
+    }
+
+    #[async_trait::async_trait]
+    impl LiveVoiceEngines for Scripted {
+        async fn transcribe(&self, recording: &VizierAttachment) -> vizier_core::Result<String> {
+            let words = self.heard.lock().await.remove(&recording.filename).expect("a scripted sentence");
+            words.await.unwrap_or_else(|_| Err(VizierError("nobody answered".into())))
+        }
+        async fn speak(&self, _text: &str) -> vizier_core::Result<Vec<u8>> {
+            Err(VizierError("agent_refused: no_voice".into()))
+        }
+        fn can_speak(&self) -> bool {
+            self.voice
+        }
+    }
+
+    struct Call {
+        session: Arc<LiveVoiceSession>,
+        lane: tokio::sync::mpsc::Receiver<serde_json::Value>,
+        inbox: vizier_core::transport::Inbox,
+        answers: Vec<tokio::sync::oneshot::Sender<vizier_core::Result<String>>>,
+    }
+
+    /// A call in which `said` sentences were said, one after the other, none recognised yet.
+    async fn call(said: usize) -> Call {
+        let transport = VizierTransport::new();
+        let inbox = transport.register_agent("helper".into()).await;
+        let (connection, lane) = make_lane();
+        let session = make_session(&transport, connection);
+        session.set_state(SessionState::Listening);
+        let (mut heard, mut answers) = (std::collections::HashMap::new(), vec![]);
+        for n in 1..=said {
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            heard.insert(format!("u-{n}.wav"), rx);
+            answers.push(tx);
+        }
+        session.set_engines(Arc::new(Scripted { heard: tokio::sync::Mutex::new(heard), voice: true }));
+        for n in 1..=said {
+            session.hear(Sentence {
+                id: format!("u-{n}"),
+                request: VizierRequest::default(),
+                recording: VizierAttachment {
+                    filename: format!("u-{n}.wav"),
+                    content: VizierAttachmentContent::Local(format!("/files/u-{n}")),
+                },
+                audio_ms: 1_000,
+                carried: false,
+            });
+        }
+        Call { session, lane, inbox, answers }
+    }
+
+    impl Call {
+        fn recognised(&mut self, n: usize, words: vizier_core::Result<String>) {
+            let _ = std::mem::replace(&mut self.answers[n - 1], tokio::sync::oneshot::channel().0).send(words);
+        }
+
+        async fn told(&mut self) -> serde_json::Value {
+            let frame = tokio::time::timeout(Duration::from_secs(5), self.lane.recv()).await;
+            frame.expect("a frame").expect("the lane is open")["live_voice"].clone()
+        }
+
+        async fn sent(&self) -> String {
+            let got = tokio::time::timeout(Duration::from_secs(5), self.inbox.recv_request()).await;
+            match got.expect("a message").expect("the inbox is open").request.content {
+                VizierRequestContent::AudioChat(_, Some(text)) => text,
+                other => format!("{other:?}"),
+            }
+        }
+
+        async fn nothing_sent(&self) {
+            assert!(tokio::time::timeout(Duration::from_millis(150), self.inbox.recv_request()).await.is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn sentences_reach_the_agent_in_the_order_they_were_said() {
+        let mut call = call(2).await;
+        call.recognised(2, Ok("second".into()));
+        call.nothing_sent().await;
+        call.recognised(1, Ok("first".into()));
+        assert_eq!((call.sent().await, call.sent().await), ("first".into(), "second".into()));
+        assert_eq!(call.told().await["text"], "first");
+        assert_eq!(call.told().await["text"], "second");
+    }
+
+    #[tokio::test]
+    async fn a_failed_or_unintelligible_one_is_told_and_holds_up_nothing() {
+        let mut call = call(3).await;
+        call.recognised(3, Ok("third".into()));
+        call.recognised(2, Ok("  ".into()));
+        call.recognised(1, Err(VizierError("the worker went away".into())));
+        for (id, kind) in [("u-1", "provider_failed"), ("u-2", "unintelligible")] {
+            let outcome = call.told().await;
+            assert_eq!((outcome["utterance_id"].as_str(), outcome["submitted"].as_bool()), (Some(id), Some(false)));
+            assert_eq!(call.told().await["kind"], kind);
+        }
+        assert_eq!(call.sent().await, "third");
+        assert!(!call.session.is_stopped(), "the call stays open");
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_can_no_longer_hear_ends_the_call() {
+        let mut call = call(2).await;
+        call.recognised(1, Err(VizierError("agent_refused: no_recognizer".into())));
+        assert_eq!(call.told().await["utterance_id"], "u-1");
+        assert_eq!(call.told().await["utterance_id"], "u-2");
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while !call.session.is_stopped() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("the call ends");
+        call.recognised(2, Ok("too late".into()));
+        call.nothing_sent().await;
+    }
+
+    #[tokio::test]
+    async fn hanging_up_still_sends_what_was_said() {
+        let mut call = call(1).await;
+        call.session.end(vizier_core::live_voice::EndReason::PressedAgain);
+        call.recognised(1, Ok("and book the room".into()));
+        assert_eq!(call.sent().await, "and book the room");
+    }
+
+    #[tokio::test]
+    async fn an_interruption_drops_what_is_still_being_recognised() {
+        let mut call = call(1).await;
+        call.session.abort_turn(vizier_core::live_voice::InterruptReason::BargeIn).await;
+        assert_eq!(call.told().await["submitted"], false);
+        call.recognised(1, Ok("never mind".into()));
+        call.nothing_sent().await;
+    }
+
+    /// The voice was turned off on another node: the call hears it from the refusal, and goes on.
+    #[tokio::test]
+    async fn an_agent_that_lost_its_voice_goes_on_in_text() {
+        let call = call(0).await;
+        let engines = call.session.engines().unwrap();
+        let spoke = call.session.speak_reply(&engines, "One short sentence.", call.session.generation()).await;
+        assert!(!spoke.unwrap());
+        assert_eq!(call.session.state(), SessionState::Listening);
+        assert!(!call.session.is_stopped());
     }
 }

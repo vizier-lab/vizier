@@ -305,6 +305,12 @@ impl AgentsClient for Breaks {
     async fn abort(&self, a: &str, s: &VizierSession) -> vizier_core::Result<()> {
         self.inner.abort(a, s).await
     }
+    async fn transcribe(&self, a: &str, s: &VizierSession, r: &vizier_core::schema::VizierAttachment) -> vizier_core::Result<String> {
+        self.inner.transcribe(a, s, r).await
+    }
+    async fn speak(&self, a: &str, s: &VizierSession, t: &str) -> vizier_core::Result<Vec<u8>> {
+        self.inner.speak(a, s, t).await
+    }
     async fn create(&self, agent_id: &str, config: AgentConfig) -> vizier_core::Result<AgentSummary> {
         if self.at == BreakAt::Create {
             return vizier_core::error::throw_vizier_error("create", std::io::Error::other("the provider refused the key"));

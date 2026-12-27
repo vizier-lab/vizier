@@ -183,8 +183,6 @@ function StartingPage({ hello }: { hello: string }) {
                     <Composer
                         agentId={target.agent_id}
                         agentName={target.name}
-                        sttEnabled={false}
-                        ttsEnabled={false}
                         busy={false}
                         placeholder={`Message ${target.name}`}
                         onSend={(text, attachments, spoken) => {

@@ -184,6 +184,9 @@ pub struct VizierConfig {
     /// Files people upload.
     #[serde(default)]
     pub uploads: UploadsConfig,
+    /// Where Vizier's own speech models run.
+    #[serde(default)]
+    pub local_speech: LocalSpeech,
     /// Deleting old conversations and files. Off unless set; the desktop app keeps its own.
     #[serde(default)]
     pub cleanup: crate::schema::cleanup::CleanupConfig,
@@ -219,6 +222,19 @@ impl Default for SubagentsConfig {
             max_depth: default_subagents_max_depth(),
         }
     }
+}
+
+/// Where Vizier's own speech models (Whisper, Kokoro) run. Hosted speech providers don't depend
+/// on it.
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum LocalSpeech {
+    /// On the server, or on the worker that runs the agent.
+    #[default]
+    Server,
+    /// In the desktop app of the person talking. Servers never download or load a speech model.
+    Device,
 }
 
 /// Files people upload.
@@ -509,6 +525,7 @@ impl Default for VizierConfig {
             triggers: TriggersConfig::default(),
             reflection: ReflectionConfig::default(),
             uploads: UploadsConfig::default(),
+            local_speech: LocalSpeech::default(),
             cleanup: Default::default(),
             trusted_proxies: Vec::new(),
             base_url: None,
@@ -644,6 +661,29 @@ mod uploads_config_tests {
         assert_eq!(config.uploads.max_mb, 5);
         config.apply_overrides(&RunOverrides { max_upload_mb: Some(0), ..Default::default() });
         assert_eq!(config.uploads.max_bytes(), None);
+    }
+}
+
+#[cfg(test)]
+mod local_speech_tests {
+    use super::*;
+
+    #[test]
+    fn speech_models_stay_on_the_server_unless_the_file_says_otherwise() {
+        let read = |line: &str| {
+            let mut vizier = serde_yaml::to_value(VizierConfig::default()).unwrap();
+            let fields = vizier.as_mapping_mut().unwrap();
+            fields.remove("local_speech");
+            if !line.is_empty() {
+                fields.insert("local_speech".into(), line.into());
+            }
+            serde_yaml::from_value::<VizierConfig>(vizier).map(|config| config.local_speech)
+        };
+        assert_eq!(read("").unwrap(), LocalSpeech::Server);
+        assert_eq!(read("server").unwrap(), LocalSpeech::Server);
+        assert_eq!(read("device").unwrap(), LocalSpeech::Device);
+        let error = read("phone").unwrap_err().to_string();
+        assert!(error.contains("server") && error.contains("device"), "{error}");
     }
 }
 

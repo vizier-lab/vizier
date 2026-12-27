@@ -27,6 +27,66 @@ pub struct State {
     pub sent: usize,
     pub put_back: usize,
     pub locked: bool,
+    /// What the program does once something was done to it.
+    pub reactions: Vec<Reaction>,
+    /// Reactions under way, with the readings left until they show.
+    coming: Vec<Coming>,
+    /// This control says something else in every reading.
+    pub restless: Option<u64>,
+    /// Controls get a new id in every reading, as on macOS.
+    pub fresh_ids: bool,
+    ids: HashMap<u64, u64>,
+    pub reads: u64,
+}
+
+type Coming = (usize, fn(&mut State));
+
+/// `then` shows after `readings` readings, once `to` was done: an entry of [`State::done`].
+#[derive(Debug, Clone)]
+pub struct Reaction {
+    pub to: &'static str,
+    pub readings: usize,
+    pub then: fn(&mut State),
+}
+
+/// Ids given to readings start here, above those of the controls themselves.
+const FRESH: u64 = 1_000_000;
+
+impl State {
+    fn did(&mut self, what: String) {
+        let coming: Vec<_> = self.reactions.iter().filter(|r| r.to == what).map(|r| (r.readings, r.then)).collect();
+        self.done.push(what);
+        self.coming.extend(coming);
+        self.show(0);
+    }
+
+    fn show(&mut self, read: usize) {
+        let coming = std::mem::take(&mut self.coming).into_iter().map(|(n, then)| (n.saturating_sub(read), then));
+        let (now, later): (Vec<Coming>, _) = coming.partition(|(n, _)| *n == 0);
+        self.coming = later;
+        now.into_iter().for_each(|(_, then)| then(self));
+    }
+
+    /// The control itself, whichever reading its id is from.
+    fn own(&self, id: u64) -> Option<u64> {
+        if id < FRESH { Some(id) } else { self.ids.get(&id).copied() }
+    }
+
+    /// Adds a control to a window.
+    pub fn add(&mut self, window: u64, id: u64, role: &str, name: &str, actions: &[Do]) {
+        self.nodes.entry(window).or_default().push(node(window, id, role, name, actions));
+    }
+}
+
+fn node(window: u64, id: u64, role: &str, name: &str, actions: &[Do]) -> Node {
+    Node {
+        control: Control { id, window: Handle::Window(window), role: role.into(), name: name.into() },
+        depth: 0,
+        value: actions.contains(&Do::SetText).then(String::new),
+        states: vec![],
+        actions: actions.to_vec(),
+        password: role == "password",
+    }
 }
 
 #[derive(Clone)]
@@ -49,14 +109,7 @@ impl Fake {
         let nodes = controls
             .iter()
             .enumerate()
-            .map(|(i, (role, name, actions))| Node {
-                control: Control { id: id * 100 + i as u64, window: handle, role: (*role).into(), name: (*name).into() },
-                depth: 0,
-                value: actions.contains(&Do::SetText).then(String::new),
-                states: vec![],
-                actions: actions.to_vec(),
-                password: *role == "password",
-            })
+            .map(|(i, (role, name, actions))| node(id, id * 100 + i as u64, role, name, actions))
             .collect();
         let mut state = self.state();
         state.windows.push(Window { handle, title: title.into(), app: "Test".into(), visible: true });
@@ -74,13 +127,11 @@ impl Fake {
     }
 
     fn find(&self, control: &Control) -> Result<Node> {
-        self.state()
-            .nodes
-            .values()
-            .flatten()
-            .find(|n| n.control.id == control.id)
-            .cloned()
-            .ok_or(Trouble::Gone)
+        let state = self.state();
+        let own = state.own(control.id).ok_or(Trouble::Gone)?;
+        let mut node = state.nodes.values().flatten().find(|n| n.control.id == own).cloned().ok_or(Trouble::Gone)?;
+        node.control.id = control.id;
+        Ok(node)
     }
 }
 
@@ -112,7 +163,9 @@ impl Desktop for Fake {
     }
 
     fn read(&self, of: Handle, within: Option<&Control>, limit: usize) -> Result<Reading> {
-        let state = self.state();
+        let mut state = self.state();
+        state.reads += 1;
+        state.show(1);
         let id = match of {
             Handle::Window(id) => id,
             Handle::Screen => match state.windows.first().map(|w| w.handle) {
@@ -120,9 +173,21 @@ impl Desktop for Fake {
                 _ => return Err(Trouble::Gone),
             },
         };
+        let within = within.map(|w| state.own(w.id));
         let all = state.nodes.get(&id).ok_or(Trouble::Gone)?;
-        let nodes: Vec<Node> = all.iter().filter(|n| within.is_none_or(|w| w.id == n.control.id)).take(limit).cloned().collect();
-        Ok(Reading { truncated: within.is_none() && nodes.len() < all.len(), nodes })
+        let mut nodes: Vec<Node> = all.iter().filter(|n| within.is_none_or(|w| w == Some(n.control.id))).take(limit).cloned().collect();
+        let truncated = within.is_none() && nodes.len() < all.len();
+        for node in &mut nodes {
+            if state.restless == Some(node.control.id) {
+                node.value = Some(state.reads.to_string());
+            }
+            if state.fresh_ids {
+                let id = FRESH + state.ids.len() as u64 + state.reads * 1_000;
+                state.ids.insert(id, node.control.id);
+                node.control.id = id;
+            }
+        }
+        Ok(Reading { truncated, nodes })
     }
 
     fn again(&self, control: &Control) -> Result<Node> {
@@ -131,36 +196,38 @@ impl Desktop for Fake {
 
     fn act(&self, on: &Control, action: Do, text: Option<&str>) -> Result<()> {
         let mut state = self.state();
-        if state.refuses.contains(&on.id) {
+        let own = state.own(on.id).ok_or(Trouble::Gone)?;
+        if state.refuses.contains(&own) {
             return Err(Trouble::CannotAct);
         }
-        state.done.push(match text {
-            Some(text) => format!("{} {} {text}", action.word(), on.name),
-            None => format!("{} {}", action.word(), on.name),
-        });
         if let Some(text) = text
-            && let Some(node) = state.nodes.values_mut().flatten().find(|n| n.control.id == on.id)
+            && let Some(node) = state.nodes.values_mut().flatten().find(|n| n.control.id == own)
         {
             node.value = Some(text.into());
         }
+        state.did(match text {
+            Some(text) => format!("{} {} {text}", action.word(), on.name),
+            None => format!("{} {}", action.word(), on.name),
+        });
         Ok(())
     }
 
     fn focus(&self, on: &Control) -> Result<()> {
         let node = self.find(on)?;
         let mut state = self.state();
-        if state.refuses.contains(&on.id) {
+        if state.own(on.id).is_some_and(|own| state.refuses.contains(&own)) {
             return Err(Trouble::CannotAct);
         }
-        state.done.push(format!("focus {}", on.name));
         state.focused = Some(node);
+        state.did(format!("focus {}", on.name));
         Ok(())
     }
 
     fn place(&self, of: &Control) -> Option<Rect> {
         let state = self.state();
-        (state.can_place && state.nodes.values().flatten().any(|n| n.control.id == of.id))
-            .then(|| Rect::new(100 + (of.id % 100) as i32 * 50, 200, 40, 20))
+        let own = state.own(of.id)?;
+        (state.can_place && state.nodes.values().flatten().any(|n| n.control.id == own))
+            .then(|| Rect::new(100 + (own % 100) as i32 * 50, 200, 40, 20))
     }
 
     fn at(&self, _of: Handle, _x: i32, _y: i32) -> Option<Node> {
@@ -181,6 +248,10 @@ impl Desktop for Fake {
     }
 
     fn ask_permission(&self, _which: Permission) {}
+
+    fn let_go(&self, controls: Vec<u64>) {
+        self.state().ids.retain(|id, _| !controls.contains(id));
+    }
 
     fn locked(&self) -> bool {
         self.state().locked
@@ -211,7 +282,7 @@ impl Borrowed for Lent {
             Some((what, false)) => state.held.retain(|h| *h != what),
             None => {}
         }
-        state.done.push(format!("input {input:?}"));
+        state.did(format!("input {input:?}"));
         Ok(())
     }
 

@@ -1,5 +1,5 @@
 import { DeleteConversation, type DeleteTarget } from './DeleteConversation'
-import { HostLine, IconButton } from '@vizier/design'
+import { HostLine, IconButton, focusMessageField } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { agentState, getAgent } from '../../api/endpoints/agents'
@@ -34,6 +34,8 @@ import { PromotionContext } from '../shared/filePromotion'
 import { ReferringContext } from '../shared/references'
 import { OpenWork } from './openWork'
 import { useAgentSkills } from './useAgentSkills'
+import { useCallNote } from './SpeechParts'
+import { useAgentVoice } from './useAgentVoice'
 import { useLiveVoice } from './useLiveVoice'
 import { LiveCallRow } from './LiveCallRow'
 import { ModelOverridePicker } from './ModelOverridePicker'
@@ -117,33 +119,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const agentName = agent?.name ?? agentId
     const agentImage = assetSrc(agent?.avatar_url)
 
-    // The mic needs the agent's Speech-to-Text and "Ask for a spoken reply" its Text-to-Speech;
-    // each is offered only once the agent is known to have it.
-    // A live voice call needs Speech-to-Text alone: without a voice the agent answers in text.
-    const [voice, setVoice] = useState<{ stt: boolean; tts: boolean; liveVoice: boolean; endOfUtteranceMs?: number }>()
-    useEffect(() => {
-        let alive = true
-        setVoice(undefined)
-        getAgent(agentId)
-            .then((detail) => {
-                if (alive)
-                    setVoice({
-                        stt: detail.stt,
-                        tts: detail.tts,
-                        liveVoice: detail.live_voice ?? false,
-                        endOfUtteranceMs: detail.live_voice_end_of_utterance_ms,
-                    })
-            })
-            .catch(() => {
-                /* offer both: the config read is not worth an error on the composer. A call is not
-                   offered on a guess: it needs the server's word that the agent can hold one. */
-                if (alive) setVoice({ stt: true, tts: true, liveVoice: false })
-            })
-        return () => {
-            alive = false
-        }
-    }, [agentId])
-
+    const voice = useAgentVoice(agentId)
 
     const [topics, setTopics] = useState<Topic[]>([])
     const userId = useSession((s) => s.user?.user_id)
@@ -169,10 +145,10 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const call = useLiveVoice({
         agentId,
         topicId,
-        endOfUtteranceMs: voice?.endOfUtteranceMs,
-        hasVoice: voice?.tts,
+        voice,
         message: { draft, choice },
     })
+    const callNote = useCallNote(agentId, agentName, voice, call)
     const onCall = !!call.state && call.state !== 'ended' && call.state !== 'failed'
     // Stable, so the panel's Escape listener is not re-bound on every render.
     const closeSideChat = useCallback(() => setSideChat((s) => (s.open ? { ...s, open: false } : s)), [])
@@ -360,7 +336,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                       refer: (reference: Reference) => {
                           useDrafts.getState().refer(draft, reference)
                           // After the preview it may have been pressed in has given the focus back.
-                          requestAnimationFrame(() => composerBox.current?.querySelector('textarea')?.focus())
+                          requestAnimationFrame(() => focusMessageField(composerBox.current))
                       },
                   }
                 : null,
@@ -377,7 +353,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
               typing,
               onStart: ({ name }: { name: string }) => {
                   useDrafts.getState().setText(draft, `/${name} `)
-                  composerBox.current?.querySelector('textarea')?.focus()
+                  focusMessageField(composerBox.current)
               },
           }
         : undefined
@@ -539,7 +515,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                             onSendNow={(sentAt) => {
                                 sendNow(agentId, topicId ?? '', sentAt)
                                 // The button goes: back to typing, but without raising a phone's keyboard.
-                                if (!narrow) composerBox.current?.querySelector('textarea')?.focus()
+                                if (!narrow) focusMessageField(composerBox.current)
                             }}
                             onReact={(uid, emoji, action) =>
                                 react(agentId, topicId ?? '', uid, emoji, action)
@@ -638,7 +614,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 />
                             ) : undefined
                         }
-                        onTalk={voice?.liveVoice && topicId && !call.state ? call.start : undefined}
+                        onTalk={voice?.live && topicId && !call.state ? call.start : undefined}
                         call={
                             call.state && (
                                 <LiveCallRow
@@ -654,13 +630,13 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                     onEnd={call.end}
                                     onRestart={call.start}
                                     onDismiss={call.dismiss}
+                                    note={callNote}
                                 />
                             )
                         }
                         agentId={agentId}
                         agentName={agentName}
-                        sttEnabled={voice?.stt ?? false}
-                        ttsEnabled={voice?.tts ?? false}
+                        agentVoice={voice}
                         busy={state.phase !== 'idle'}
                         placeholder={chrome?.placeholder}
                         disabledReason={
@@ -686,13 +662,14 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 references
                             )
                         }
-                        onSendAudio={(attachment, references) =>
+                        onSendAudio={(attachment, references, words) =>
                             sendAudio(
                                 agentId,
                                 topicId ?? '',
                                 attachment,
                                 choice,
-                                references
+                                references,
+                                words
                             )
                         }
                         onCommand={(c) => command(agentId, topicId ?? '', c)}

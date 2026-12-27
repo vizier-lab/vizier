@@ -74,6 +74,14 @@ export type ShellConfig =
 
 export type ReadImageSettings = { provider?: string | null; model?: string | null }
 
+/** Where a half of an agent's speech runs: nowhere, on the server, or on the person's computer. */
+export type SpeechPlace = 'off' | 'server' | 'device'
+/** The settings are there only for `device`, for the app to listen and speak as the agent does. */
+export type AgentSpeech = {
+    hears: { runs: SpeechPlace; model?: string; language?: string | null }
+    speaks: { runs: SpeechPlace; model?: string; voice?: string; speed?: number }
+}
+
 /** `GET /agents/{id}`. */
 /** One activity's own model and thinking effort; what is left out follows the chat's. */
 export type ActivitySetting = { provider?: string | null; model?: string | null; effort?: Effort | null }
@@ -116,6 +124,8 @@ export type AgentDetail = {
     live_voice_missing?: 'recognizer' | null
     /** How long a silence ends the utterance (G1). Absent on a server older than the field. */
     live_voice_end_of_utterance_ms?: number
+    /** Where its speech runs. Absent on a server older than the field, where it is the server's. */
+    speech?: AgentSpeech
     read_image: boolean
     read_image_settings?: ReadImageSettings | null
     image_gen: boolean

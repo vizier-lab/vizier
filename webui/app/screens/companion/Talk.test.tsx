@@ -61,7 +61,7 @@ afterEach(() => {
 
 it('opens the models under the message box, which stays, and names the one chosen', async () => {
     await click(button('Model: GLM 5'))
-    expect(host.querySelector('textarea')!.closest('[hidden]')).toBeNull()
+    expect(host.querySelector('[data-message-field]')!.closest('[hidden]')).toBeNull()
     expect(listed()).toEqual(['GLM 5Agent default', 'Llama 4'])
 
     await click(host.querySelectorAll<HTMLElement>('[role="option"]')[1])

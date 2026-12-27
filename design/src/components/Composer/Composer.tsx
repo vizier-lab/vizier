@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { Icon } from "../../icons/Icon";
+import type { IconName } from "../../icons/map";
 import { dotColor, mixHex, themeEnds } from "../../lib/agentFace";
 import { cx } from "../../lib/cx";
 import { useAgentColors } from "../../lib/useSchemeColors";
@@ -13,6 +14,7 @@ import { MenuItem } from "../MenuItem/MenuItem";
 import { MoreMenu } from "../MoreMenu/MoreMenu";
 import { Spinner } from "../TrailHead/TrailHead";
 import { ComposerPanel, ComposerSheet } from "./ComposerPanel";
+import { MessageField } from "./MessageField";
 import { SkillMenu, type SkillMenuItem } from "../SkillMenu/SkillMenu";
 import { MentionMenu, type MentionMenuItem } from "../MentionMenu/MentionMenu";
 import { Presence, popoverMotion } from "../../lib/Motion";
@@ -115,6 +117,11 @@ export type ComposerProps = {
   onMic?: () => void;
   /** Offer the mic button. Off for an agent that can't transcribe speech. */
   mic?: boolean;
+  /**
+   * Voice messages, spoken replies and calls work in the desktop app only, and this is a browser.
+   * They stay in sight, faint; pressing the voice button is the host's to answer.
+   */
+  appOnly?: { mic?: boolean; spoken?: boolean; talk?: boolean };
   /** The mic is recording (it turns live). */
   recording?: boolean;
   /** Voice mode: a VoiceRecorder row in place of the text. */
@@ -164,7 +171,7 @@ export type ComposerProps = {
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
 
 /**
- * Where a person writes: the text on top and the tools in a row under it. The plus holds what can be added, running work is a count that opens inside the box,
+ * Where a person writes: the text on top, its Markdown styled as it is typed, and the tools in a row under it. The plus holds what can be added, running work is a count that opens inside the box,
  * and Send is square. "/" opens the skill menu. Text entry focuses a solid edge in the agent's color;
  * while the agent works, a comet circles the border instead. Enter sends, Shift+Enter breaks the line; while busy,
  * Ctrl/Cmd+Enter queues.
@@ -188,6 +195,7 @@ export function Composer({
   onAttach,
   onMic,
   mic = true,
+  appOnly,
   recording,
   voice,
   call,
@@ -256,29 +264,30 @@ export function Composer({
     if (remoteOpen) remotePanel.current?.focus({ preventScroll: true });
   }, [remoteOpen]);
 
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  /** Whether the key was the composer's own; the field does nothing more with one that was. */
+  const onKeyDown = (e: KeyboardEvent): boolean => {
     if (e.key === "Backspace" && !value && references && onDropReference) {
       e.preventDefault();
       onDropReference();
-      return;
+      return true;
     }
     if (suggest && suggestOpen) {
       if (e.key === "Escape") {
         // `useDismiss` puts the menu away: doing it here too would let the same press reach what is open under it.
         e.preventDefault();
-        return;
+        return true;
       }
       if (suggestCount) {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
           setSuggestActive((a) => (Math.min(a, suggestCount - 1) + (e.key === "ArrowDown" ? 1 : suggestCount - 1)) % suggestCount);
-          return;
+          return true;
         }
         // Tab and Enter both complete the mention; Enter never sends while the list is open.
         if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
           e.preventDefault();
           suggest.onPick(suggest.items[suggestIndex]);
-          return;
+          return true;
         }
       }
     }
@@ -286,12 +295,12 @@ export function Composer({
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         setActive((a) => (a + (e.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
-        return;
+        return true;
       }
       if (e.key === "Tab") {
         e.preventDefault();
         onValueChange(`/${matches[active].name} `);
-        return;
+        return true;
       }
     }
     if (e.key === "Enter" && !e.shiftKey) {
@@ -299,12 +308,14 @@ export function Composer({
       if (menuOpen && matches.length) {
         onValueChange(`/${matches[active].name}`);
         onSend();
-        return;
+        return true;
       }
       // Ctrl+Enter (Cmd+Enter on macOS) queues while the agent works; idle, it simply sends.
       const queue = !!busy && (e.ctrlKey || e.metaKey);
       if (canSend) onSend(queue ? { queue } : undefined);
+      return true;
     }
+    return false;
   };
 
   const toolButton = "flex size-28 shrink-0 items-center justify-center rounded-sm text-muted hover:bg-raised hover:text-fg disabled:pointer-events-none disabled:opacity-40";
@@ -374,7 +385,7 @@ export function Composer({
             bare ? "gap-10" : "@container rounded-xl border surface-lifted shadow-lift",
             // The comet runs over a plain edge: on one of its own color it would not be seen.
             !bare && (working ? "border-border-strong" : "border-transparent"),
-            !bare && !working && !disabled && "has-[textarea:focus]:border-(--composer-edge)",
+            !bare && !working && !disabled && "has-[[data-message-field]:focus]:border-(--composer-edge)",
           )}
         >
           {!bare && <Presence>{working && <CometRing key="comet" />}</Presence>}
@@ -395,33 +406,28 @@ export function Composer({
           {/* The text on a line of its own, the tools under it. A recording takes the text's place in the tools' line. */}
           <div className={cx("flex items-center", bare ? "gap-x-4 gap-y-10" : "gap-x-2 gap-y-6 p-6 max-lg:p-4", (bare || !voice) && "flex-wrap")}>
           {!bare && !voice && (
-            <PlusMenu disabled={disabled} onAttach={onAttach} onMic={mic ? onMic : undefined} spoken={spoken} />
+            <PlusMenu disabled={disabled} onAttach={onAttach} onMic={mic ? onMic : undefined} spoken={spoken} appOnly={appOnly} />
           )}
           {voice ? (
             <div className={cx("min-w-0", bare ? "basis-full" : "flex-1 max-lg:[&_button]:size-44")}>{voice}</div>
           ) : (
-            <textarea
-              rows={1}
+            <MessageField
               value={value}
               disabled={disabled}
-              onChange={(e) => {
-                onValueChange(e.target.value);
+              onValueChange={(next) => {
+                onValueChange(next);
                 setActive(0);
                 setSuggestActive(0);
               }}
               onKeyDown={onKeyDown}
               placeholder={disabledReason ?? (recording ? "" : said)}
-              aria-label={`Message ${agentName}`}
-              role={menuOpen || suggestOpen ? "combobox" : undefined}
-              aria-expanded={menuOpen || suggestOpen || undefined}
-              aria-controls={menuOpen || suggestOpen ? listId : undefined}
-              aria-activedescendant={
+              label={`Message ${agentName}`}
+              listId={menuOpen || suggestOpen ? listId : undefined}
+              activeId={
                 suggestOpen ? (suggestCount ? `${listId}-${suggestIndex}` : undefined) : menuOpen && matches.length ? `${listId}-${active}` : undefined
               }
-              className={cx(
-                "order-first field-sizing-content max-h-240 min-h-24 min-w-0 basis-full resize-none bg-transparent type-body text-fg caret-(--composer-edge) outline-none placeholder:text-faint disabled:cursor-not-allowed",
-                !bare && "px-8 pt-8 max-lg:type-touch-field",
-              )}
+              className="order-first basis-full"
+              fieldClassName={bare ? undefined : "px-8 pt-8 max-lg:type-touch-field"}
             />
           )}
           {recording && !voice && <p className="basis-full type-body text-fg">Recording · press the mic again to stop</p>}
@@ -553,12 +559,12 @@ export function Composer({
                 </button>
               ) : showTalk ? (
                 <span className="flex shrink-0">
-                  <Tooltip label="Live voice">
+                  <Tooltip label={appOnly?.talk ? "Live voice needs the desktop app" : "Live voice"}>
                     <button
                       type="button"
-                      aria-label="Start live voice"
+                      aria-label={appOnly?.talk ? "Live voice needs the desktop app" : "Start live voice"}
                       onClick={onTalk}
-                      className={cx(sendButton, sendHover)}
+                      className={appOnly?.talk ? cx(sendButton, "bg-raised text-faint hover:bg-pressed") : cx(sendButton, sendHover)}
                     >
                       <Icon name="audio-lines" size={16} />
                     </button>
@@ -648,24 +654,45 @@ function SendingLine({ sending, held }: Pick<ComposerProps, "sending" | "held">)
 }
 
 /** What can be added to a message. */
-function PlusMenu({ disabled, onAttach, onMic, spoken }: Pick<ComposerProps, "onAttach" | "onMic" | "spoken"> & { disabled: boolean }) {
-  if (!onAttach && !onMic && !spoken) return null;
+function PlusMenu({ disabled, onAttach, onMic, spoken, appOnly }: Pick<ComposerProps, "onAttach" | "onMic" | "spoken" | "appOnly"> & { disabled: boolean }) {
+  if (!onAttach && !onMic && !spoken && !appOnly?.mic && !appOnly?.spoken) return null;
   const item = "max-lg:h-44";
   return (
     <MoreMenu label="Add to the message" icon="plus" align="start" disabled={disabled} buttonClassName="max-lg:size-44" menuClassName="w-240">
       {onAttach && <MenuItem icon="attach" label="Attach files" className={item} onClick={onAttach} />}
-      {onMic && <MenuItem icon="mic" label="Record a voice message" className={item} onClick={onMic} />}
-      {spoken && (
-        <MenuItem
-          icon="volume-2"
-          role="menuitemcheckbox"
-          label="Ask for a spoken reply"
-          selected={spoken.on}
-          className={item}
-          onClick={() => spoken.onChange(!spoken.on)}
-        />
+      {appOnly?.mic ? (
+        <AppOnly icon="mic" label="Record a voice message" />
+      ) : (
+        onMic && <MenuItem icon="mic" label="Record a voice message" className={item} onClick={onMic} />
+      )}
+      {appOnly?.spoken ? (
+        <AppOnly icon="volume-2" label="Ask for a spoken reply" />
+      ) : (
+        spoken && (
+          <MenuItem
+            icon="volume-2"
+            role="menuitemcheckbox"
+            label="Ask for a spoken reply"
+            selected={spoken.on}
+            className={item}
+            onClick={() => spoken.onChange(!spoken.on)}
+          />
+        )
       )}
     </MoreMenu>
+  );
+}
+
+/** A choice that is there, but not in a browser. */
+function AppOnly({ icon, label }: { icon: IconName; label: string }) {
+  return (
+    <div role="menuitem" aria-disabled="true" className="flex gap-10 px-8 py-8 text-faint">
+      <Icon name={icon} size={15} className="shrink-0" />
+      <span className="flex min-w-0 flex-col gap-2">
+        <span className="type-ui">{label}</span>
+        <span className="type-small">Desktop app only</span>
+      </span>
+    </div>
   );
 }
 

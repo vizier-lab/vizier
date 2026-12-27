@@ -49,7 +49,7 @@ use crate::{
         AgentActivity, AgentConfig, AgentId, ErrorKind, IntegrationStatus, MemoryPassageResult, SessionHistory,
         SessionHistoryContent, Skill, VizierAttachment, VizierAttachmentContent, VizierRequest,
         VizierRequestContent, VizierResponse, VizierResponseContent, VizierResponseStats,
-        PruneStats, VizierSession, message_for_model,
+        PruneStats, SpeechFailure, SpokenAudio, VizierSession, message_for_model,
         messages_for_model, prune_for_model, seal_tool_calls, RunChoice, VizierChannelId,
     },
     skill::invocation::Invoked,
@@ -66,11 +66,16 @@ use crate::{
         platform_link::PlatformLinkStorage,
         user::UserStorage,
     },
+    speech::{self, SpeechPlace},
     stt::VizierStt,
     transport::VizierTransport,
     tts::VizierTts,
     utils::{agent_workspace, build_path, get_mime_type},
 };
+
+fn speech_failed(e: impl std::fmt::Display) -> SpeechFailure {
+    SpeechFailure::Failed(e.to_string())
+}
 
 pub mod model;
 mod reflect;
@@ -128,8 +133,9 @@ impl VizierAgent {
 
         // Create STT instance if enabled (shared between auto-transcription and stt_transcribe tool).
         // A factory failure is fatal: an enabled capability with no usable credential or provider
-        // must be reported, never silently disabled.
-        let stt = if agent_config.tools.stt.enabled {
+        // must be reported, never silently disabled. Speech that runs on people's own computers
+        // needs neither here.
+        let stt = if speech::hears(agent_config, deps.config.local_speech) == SpeechPlace::Server {
             Some(Arc::new(
                 VizierStt::new(
                     &agent_config.tools.stt.settings,
@@ -147,7 +153,7 @@ impl VizierAgent {
         };
 
         // Create TTS instance if enabled (shared between audio reply and tts_generate tool)
-        let tts = if agent_config.tools.tts.enabled {
+        let tts = if speech::speaks(agent_config, deps.config.local_speech) == SpeechPlace::Server {
             Some(Arc::new(
                 VizierTts::new(
                     &agent_config.tools.tts.settings,
@@ -493,6 +499,52 @@ impl VizierAgent {
         self.stt.as_ref()
     }
 
+    /// Recognise a stored recording, in the language the agent is set to. Empty is nothing
+    /// intelligible.
+    pub async fn hear(
+        &self,
+        session: VizierSession,
+        recording: &VizierAttachment,
+    ) -> std::result::Result<String, SpeechFailure> {
+        let stt = self.stt.as_ref().ok_or(SpeechFailure::NoRecognizer)?;
+        let (_, audio) = self.files.resolve(recording).await.map_err(speech_failed)?;
+        let language = self.config.tools.stt.settings.language.as_deref();
+        let scope = model::usage::UsageScope::media(Some(session));
+        let text = stt.transcribe(&audio, &recording.filename, language, &scope).await.map_err(speech_failed)?;
+        Ok(text.trim().to_string())
+    }
+
+    /// Say a text in the agent's own voice and speed.
+    pub async fn say(
+        &self,
+        session: VizierSession,
+        text: &str,
+    ) -> std::result::Result<SpokenAudio, SpeechFailure> {
+        let tts = self.tts.as_ref().ok_or(SpeechFailure::NoVoice)?;
+        let (voice, speed) = self.voice();
+        let scope = model::usage::UsageScope::media(Some(session));
+        let audio = tts.generate_speech(text, &voice, speed, &scope).await.map_err(speech_failed)?;
+        let pcm = crate::live_voice::pcm::to_pcm16_16k(&audio);
+        if pcm.len() <= vizier_schema::MAX_PAYLOAD {
+            return Ok(SpokenAudio::Pcm(pcm));
+        }
+        let key = format!("{}/{}", crate::live_voice::SPEECH_BLOBS, uuid::Uuid::new_v4());
+        let stored = async {
+            let blob = crate::storage::blob::BlobKey::new(&key)?;
+            self.files.blobs().put(&blob, pcm.into()).await
+        };
+        match stored.await {
+            Ok(_) => Ok(SpokenAudio::Stored { key }),
+            Err(e) => Err(SpeechFailure::Failed(format!("the audio could not be stored: {e}"))),
+        }
+    }
+
+    fn voice(&self) -> (String, f32) {
+        let settings = &self.config.tools.tts.settings;
+        let voice = settings.voice.clone().unwrap_or_else(|| settings.provider.default_voice().into());
+        (voice, settings.speed.unwrap_or(1.0))
+    }
+
     async fn maybe_audio_reply(
         &self,
         response: VizierResponse,
@@ -512,23 +564,7 @@ impl VizierAgent {
             _ => return response,
         };
 
-        let voice = self
-            .config
-            .tools
-            .tts
-            .settings
-            .voice
-            .clone()
-            .unwrap_or_else(|| {
-                self.config
-                    .tools
-                    .tts
-                    .settings
-                    .provider
-                    .default_voice()
-                    .into()
-            });
-        let speed = self.config.tools.tts.settings.speed.unwrap_or(1.0);
+        let (voice, speed) = self.voice();
 
         // The turn's task carries its conversation as the media scope.
         let scope = crate::agents::agent::model::usage::media_scope();
@@ -941,7 +977,13 @@ impl VizierAgent {
 
         // FR-017: a spoken turn is answered to be heard. Its note is a section of its own, not part
         // of `## Client Context`, which tells the model it holds facts rather than instructions.
-        let spoken_note = req.spoken.then_some(SPOKEN_TURN_NOTE);
+        // A recording without its words, which nobody here can listen to, is said to be one.
+        let unheard = matches!(
+            req.content,
+            VizierRequestContent::AudioChat(_, None) | VizierRequestContent::AudioPrompt(_, None)
+        ) && speech::hears(&self.config, self.deps.config.local_speech) == SpeechPlace::Device;
+        let spoken_note =
+            if unheard { Some(speech::UNHEARD_NOTE) } else { req.spoken.then_some(SPOKEN_TURN_NOTE) };
 
         let mut rng = StdRng::seed_from_u64(crate::time::now().timestamp() as u64);
         let initiative_factor = rng.random_range(0_f32..=1_f32);
@@ -1038,6 +1080,8 @@ impl VizierAgent {
                     self.transport.clone(),
                 );
                 client.announce().await;
+                let (storage, agent_id, lent) = (self.storage.clone(), session.0.clone(), client.names());
+                tokio::spawn(async move { crate::custom_tools::lent::remember(&storage, &agent_id, lent).await });
                 Some(client)
             }
             true => None,

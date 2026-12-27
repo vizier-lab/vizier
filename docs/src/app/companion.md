@@ -67,7 +67,9 @@ Vizier decides this from what the agent says it is about to do and from what the
 
 ## Your mouse and keyboard
 
-The agent works on controls directly, so your pointer does not move and your typing is not interrupted. Some programs do not allow that. The agent then asks to borrow your mouse and keyboard, uses them for one step at a time, and puts the pointer and the front window back. Move the mouse or press a key to take over.
+The agent works on controls directly, so your pointer does not move and your typing is not interrupted. Some programs do not allow that. The agent then asks to borrow your mouse and keyboard, and gives them back after each step, with the pointer and the front window where they were. Once you allow it, it borrows them whenever a program leaves no other way, until you end companion mode. Move the mouse or press a key to take over.
+
+An agent may do several steps in one go, such as filling in a form and saving it. The questions above come at the same moments as for single steps. If you send a message with **Send now**, or the connection is lost, it stops where it is, and the agent is told what it had done.
 
 ## What each system allows
 
@@ -87,4 +89,4 @@ A program that runs as administrator on Windows cannot be read or used unless Vi
 
 - During a live voice call, answer the island's questions with a click. What you say while one is open does not answer it: the agent reads it after the click.
 - A secret an agent asks for is given in the chat, not in the island.
-- The agent works on one step at a time, in one conversation.
+- The agent works in one conversation at a time.

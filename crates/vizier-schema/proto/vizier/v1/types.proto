@@ -198,6 +198,12 @@ message AgentSharee {
   optional string username = 5;
 }
 
+// What a client needs to know to talk to an agent.
+message AgentSpeechPlaces {
+  Hears hears = 1;
+  Speaks speaks = 2;
+}
+
 // A setting that saves but probably isn't what was meant. Never blocks a
 // save.
 message AgentWarning {
@@ -1006,6 +1012,15 @@ message GuideStep {
   string title = 2;
 }
 
+// Where the agent's speech is recognised. The rest is present only for `device`.
+message Hears {
+  // The language spoken; absent, the model works it out.
+  optional string language = 1;
+  // The model the device recognises with.
+  optional string model = 2;
+  SpeechPlace.Enum runs = 3;
+}
+
 message ImageGenProvider {
   enum Enum {
     IMAGE_GEN_PROVIDER_UNSPECIFIED = 0;
@@ -1282,6 +1297,16 @@ message LinkAction {
 message LiveVoiceInput {
   bool enabled = 1;
   google.protobuf.Struct settings = 2;
+}
+
+// Where Vizier's own speech models (Whisper, Kokoro) run. Hosted speech providers don't depend
+// on it.
+message LocalSpeech {
+  enum Enum {
+    LOCAL_SPEECH_UNSPECIFIED = 0;
+    server = 1;
+    device = 2;
+  }
 }
 
 // The one axis discovery varies on (data-model §1). It is also the storage key and the API
@@ -1914,6 +1939,24 @@ message SourceSummary {
   string fetched_at = 1;
   string id = 2;
   string name = 3;
+}
+
+// Where the agent's voice is made. The rest is present only for `device`.
+message Speaks {
+  // The model the device speaks with.
+  optional string model = 1;
+  SpeechPlace.Enum runs = 2;
+  optional float speed = 3;
+  optional string voice = 4;
+}
+
+message SpeechPlace {
+  enum Enum {
+    SPEECH_PLACE_UNSPECIFIED = 0;
+    off = 1;
+    server = 2;
+    device = 3;
+  }
 }
 
 message SttProvider {

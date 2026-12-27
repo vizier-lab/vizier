@@ -3,6 +3,12 @@
 version = 4
 
 [[package]]
+name = "accelerate-src"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "415ed64958754dbe991900f3940677e6a7eefb4d7367afd70d642677b0c7d19d"
+
+[[package]]
 name = "accesskit"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1482,10 +1488,12 @@ version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6bd9895436c1ba5dc1037a19935d084b838db066ff4e15ef7dded020b7c12a4a"
 dependencies = [
+ "accelerate-src",
  "byteorder",
  "float8",
  "gemm",
  "half",
+ "libc",
  "libm",
  "memmap2",
  "num-traits",
@@ -1506,6 +1514,7 @@ version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a9317a09d6530b758990ed7f625ac69ff43653bc9ee28b0464644ad1169ada87"
 dependencies = [
+ "accelerate-src",
  "candle-core",
  "half",
  "libc",
@@ -1522,6 +1531,7 @@ version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f59d08c89e9f4af9c464e2f3a8e16199e7cc601e6f34538c2cfbb42b623b1783"
 dependencies = [
+ "accelerate-src",
  "byteorder",
  "candle-core",
  "candle-nn",
@@ -13513,7 +13523,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vizier-app"
-version = "0.20.0"
+version = "0.20.1"
 dependencies = [
  "anyhow",
  "ashpd",
@@ -13576,7 +13586,7 @@ dependencies = [
 
 [[package]]
 name = "vizier-core"
-version = "0.20.0"
+version = "0.20.1"
 dependencies = [
  "any-tts",
  "anyhow",
@@ -13676,7 +13686,7 @@ dependencies = [
 
 [[package]]
 name = "vizier-derive"
-version = "0.20.0"
+version = "0.20.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -13685,7 +13695,7 @@ dependencies = [
 
 [[package]]
 name = "vizier-http"
-version = "0.20.0"
+version = "0.20.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -13721,7 +13731,7 @@ dependencies = [
 
 [[package]]
 name = "vizier-schema"
-version = "0.20.0"
+version = "0.20.1"
 dependencies = [
  "async-trait",
  "serde",

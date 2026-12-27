@@ -173,6 +173,24 @@ pub async fn tick(deps: &VizierDependencies) {
     });
 }
 
+/// Remove speech a call left behind more than a day ago: whoever asked for it reads and deletes it
+/// at once, unless it went away first. Runs whether or not a cleanup is turned on.
+pub(crate) async fn purge_speech(deps: &VizierDependencies, now: Timestamp) {
+    let cutoff = now - Duration::hours(orphans::GRACE_HOURS);
+    let swept = async {
+        let prefix = crate::storage::blob::BlobKey::new(crate::live_voice::SPEECH_BLOBS)?;
+        for object in deps.blobs.list(&prefix).await? {
+            if object.modified.is_some_and(|at| at < cutoff) {
+                deps.blobs.delete(&object.key).await?;
+            }
+        }
+        anyhow::Ok(())
+    };
+    if let Err(e) = swept.await {
+        tracing::warn!("could not remove speech left behind: {e}");
+    }
+}
+
 /// Answer a request for a run now. The countdowns don't move.
 pub async fn serve(deps: &VizierDependencies, command: CleanupCommand) -> CleanupReply {
     let settings = match command.settings {

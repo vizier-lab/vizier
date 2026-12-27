@@ -25,6 +25,7 @@ Every change is a new version, with a diff against the previous one. An edit you
 
 - A function's name cannot be the name of one of the agent's other tools. If a tool added later (a new MCP server, say) takes a function's name, the tool keeps it and the function is marked **needs attention** until it is renamed.
 - Functions run as part of the turn that calls them, with the same tools, the same time limit and the same person to ask, and an unattended turn can call them too.
+- A function may use tools that the person's app offers only in some chats, such as the desktop app's Companion tools. It is not marked **needs attention** for that. Anywhere else, the call fails at that step and says why. After an update from an older version, this works from the agent's next conversation with those tools.
 - There are no limits yet on the number or size of functions beyond the sandbox's 64 KiB script cap, and no extra security checks beyond those of any script.
 
 ## HTTP

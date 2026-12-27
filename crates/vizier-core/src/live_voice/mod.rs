@@ -1,33 +1,37 @@
 //! Live voice: a spoken conversation with an agent.
 //!
 //! Always compiled: there is no build without it, so the only switch is the per-agent
-//! `live_voice.enabled` setting, off by default. It reuses the existing speech providers
-//! ([`crate::stt`], [`crate::tts`]) and adds no dependency.
+//! `live_voice.enabled` setting, off by default. The worker that runs the agent hears and speaks,
+//! through [`engines`]; whoever holds the connection only carries the call.
 //!
-//! Three things live here and nowhere else:
 //!
 //! - [`frame`]: the wire types. Control and audio are **separate types**, so a `SessionFrame` — the
 //!   broadcast — cannot carry audio by construction.
 //! - [`utterance`]: one utterance's PCM, and the WAV a recogniser is handed.
+//! - [`waiting`]: the sentences being recognised, sent in the order they were said.
 //! - [`segmenter`]: reply text into speakable segments.
-//!
-//! The session manager and the engines follow in the same module; nothing here touches the
-//! transport, so each piece is unit-tested without a socket.
+//! - [`session`]: one call, and the registry of them.
 
 pub mod engines;
 pub mod frame;
+pub mod pcm;
 pub mod segmenter;
 pub mod session;
 pub mod utterance;
+pub mod waiting;
 
 pub use frame::{
-    CHUNK_BASE64, CHUNK_BYTES, CHUNK_SAMPLES, ClientAction, EndReason, FORMAT, InterruptReason,
-    LiveVoiceControl, LiveVoiceSpeech, MAX_AUDIO_FRAME_BASE64, SAMPLE_RATE, SessionState, SpeechKind,
+    CHUNK_BASE64, CHUNK_BYTES, CHUNK_SAMPLES, ClientAction, DeviceSpeech, EndReason, FORMAT, InterruptReason,
+    LiveVoiceControl, LiveVoiceSay, LiveVoiceSpeech, MAX_AUDIO_FRAME_BASE64, SAMPLE_RATE, SessionState, SpeechKind,
 };
-pub use engines::{CascadeEngines, LiveVoiceEngines, SharedEngines};
+pub use engines::{AgentSpeech, LiveVoiceEngines, SharedEngines};
 pub use segmenter::{Segment, segment};
 pub use session::{KeyOrigin, LiveVoiceSession, LiveVoiceSessions, UtteranceOutcome};
 pub use utterance::{MIN_UTTERANCE_MS, Utterance, wav_header};
+pub use waiting::{Sentence, Words};
+
+/// Where a worker leaves speech too long for one bus message, until the caller has read it.
+pub const SPEECH_BLOBS: &str = "speech";
 
 /// How many audio frames may sit in one socket's outbound queue before the rest of that episode is
 /// dropped (contract §Delivery path). 16 frames is ~1.6 s of speech: past that the person is

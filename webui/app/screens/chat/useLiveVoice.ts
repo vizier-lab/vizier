@@ -24,6 +24,9 @@ import { startCapture } from '../../lib/liveVoice/capture'
 import { bindLiveVoice, endLiveVoice, followLiveVoiceConnection } from '../../lib/liveVoice/control'
 import { callState } from '../../lib/liveVoice/words'
 import { rememberSpokenReplies, spokenReplies } from '../../lib/remember'
+import { holdModels, keepReply } from '../../lib/speech/device'
+import type { VoiceTrouble } from '../../lib/speech/mouth'
+import type { VoiceHere } from './useAgentVoice'
 
 /** How often the call's level is sampled into its waveform: a bar every 60 ms, as the recorder. */
 const LEVEL_EVERY_MS = 60
@@ -61,6 +64,7 @@ const OFF: LiveVoiceView = {
     muted: false,
     spokenReplies: true,
     canSpeak: null,
+    voiceTrouble: null,
 }
 
 /**
@@ -99,7 +103,7 @@ const makeClient = (
     onView: (view: LiveVoiceView) => void,
     onHeard: () => void,
     message: () => CallDraft,
-    endOfUtteranceMs?: number,
+    voice: () => VoiceHere | undefined,
     before?: () => Promise<boolean>
 ) => {
     const box = new CallBox()
@@ -126,7 +130,11 @@ const makeClient = (
             drawUtterance(agentId, topicId, event)
         },
         onRefused: (reason) => toast.error('Not sent', reason),
-        endOfUtteranceMs,
+        endOfUtteranceMs: voice()?.endOfUtteranceMs,
+        device: () => voice()?.device() ?? {},
+        tell: (frame) => useConnection.getState().send(agentId, topicId, frame),
+        // The words are in the thread already: without its recording a reply only can't be played again.
+        onSpoken: (uid, samples) => void keepReply(agentId, topicId, uid, samples).catch(() => {}),
     })
 }
 
@@ -144,6 +152,8 @@ export type LiveVoiceCall = {
     spokenReplies: boolean
     /** Absent for an agent with no voice: there is nothing to turn on. */
     setSpokenReplies?: (spoken: boolean) => void
+    /** Why this computer stopped speaking the replies. */
+    voiceTrouble: VoiceTrouble | null
     /** Whether a reply given now is read aloud: the person wants it, and the agent can. */
     repliesSpoken: boolean
     start: () => void
@@ -154,18 +164,15 @@ export type LiveVoiceCall = {
 export function useLiveVoice({
     agentId,
     topicId,
-    endOfUtteranceMs,
-    hasVoice = true,
+    voice,
     message,
     before,
 }: {
     agentId: string
     /** No topic yet (a conversation not opened): no call. */
     topicId: string | undefined
-    /** The agent's own hangover, in ms (G1). Absent leaves the spec's default. */
-    endOfUtteranceMs?: number
-    /** The agent's own voice is on. Holds until the call's server says. */
-    hasVoice?: boolean
+    /** How the agent listens and speaks here; not known yet when absent. */
+    voice?: VoiceHere
     /** What a message typed here now would carry, which a sentence carries too. */
     message: CallDraft
     /** Runs before each finished sentence is sent. False drops the sentence. */
@@ -178,6 +185,8 @@ export function useLiveVoice({
     const player = useRef<WebAudioPlayer | null>(null)
     const latest = useRef(before)
     latest.current = before
+    const latestVoice = useRef(voice)
+    latestVoice.current = voice
     const latestMessage = useRef(message)
     latestMessage.current = message
     const newClient = (topic: string) =>
@@ -188,7 +197,7 @@ export function useLiveVoice({
             setView,
             onHeard,
             () => latestMessage.current,
-            endOfUtteranceMs,
+            () => latestVoice.current,
             before && (async () => latest.current?.() ?? true)
         )
 
@@ -268,7 +277,20 @@ export function useLiveVoice({
 
     const state = callState(view.state)
     const over = state === 'ended' || state === 'failed'
-    const canSpeak = view.canSpeak ?? hasVoice
+    // Until the call's server says.
+    const canSpeak = view.canSpeak ?? (!voice || voice.speaks === 'server' || voice.speaks === 'ready')
+
+    const running = !!state && !over
+    const { hears, speaks, hearing, voice: spoken } = voice ?? {}
+    // The voice came to this computer while the call runs.
+    useEffect(() => {
+        if (running && state !== 'connecting') client.current?.deviceChanged()
+    }, [running, state, speaks])
+    useEffect(() => {
+        if (!running) return
+        return holdModels([hears === 'ready' && hearing, speaks === 'ready' && spoken].filter((need) => !!need))
+    }, [running, hears, speaks, hearing, spoken])
+
     return {
         state: dismissed && over ? null : state,
         elapsedSeconds: Math.floor(view.elapsedMs / 1000),
@@ -283,6 +305,7 @@ export function useLiveVoice({
                   client.current?.setSpokenReplies(spoken)
               }
             : undefined,
+        voiceTrouble: view.voiceTrouble,
         repliesSpoken: canSpeak && view.spokenReplies,
         start,
         // The person knows they ended it: only an ending they did not ask for is worth a row.

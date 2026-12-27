@@ -50,7 +50,7 @@ pub use commands::{
     AgentExportAnswer, AgentExportCommand, AgentImportAnswer, AgentImportCommand,
     AgentCommand, AgentCommandResult, AgentHealthStatus, AgentModelInfo, AgentRunState,
     AgentSummary, ChannelHealth, ChannelPlatform, ChannelState, CommandRequest, CommandResponse,
-    MemoryOpRequest, MemoryOpResponse,
+    MemoryOpRequest, MemoryOpResponse, SpeechFailure, SpokenAudio,
 };
 pub use subagent::{
     ConsultationFrame, ConsultationReplyKind, MissingFile, OutcomeFile, OutcomeFiles, Subagent, SubagentBrief, SubagentId, SubagentReplyText, SubagentSnapshot, SubagentState, SubagentStopReason,

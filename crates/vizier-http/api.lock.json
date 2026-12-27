@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 9
+    "minor": 10
   },
   "openapi": {
     "components": {
@@ -369,6 +369,9 @@
                   "format": "float",
                   "type": "number"
                 },
+                "speech": {
+                  "$ref": "#/components/schemas/AgentSpeechPlaces"
+                },
                 "stt": {
                   "type": "boolean"
                 },
@@ -427,6 +430,7 @@
                 "tts",
                 "stt",
                 "live_voice",
+                "speech",
                 "live_voice_end_of_utterance_ms",
                 "read_image",
                 "image_gen"
@@ -1103,6 +1107,9 @@
                 "flavour": {
                   "$ref": "#/components/schemas/Flavour"
                 },
+                "local_speech": {
+                  "$ref": "#/components/schemas/LocalSpeech"
+                },
                 "max_upload_bytes": {
                   "format": "int64",
                   "minimum": 0,
@@ -1119,7 +1126,8 @@
                 "api_version",
                 "features",
                 "version",
-                "flavour"
+                "flavour",
+                "local_speech"
               ],
               "type": "object"
             },
@@ -8660,6 +8668,9 @@
               "format": "float",
               "type": "number"
             },
+            "speech": {
+              "$ref": "#/components/schemas/AgentSpeechPlaces"
+            },
             "stt": {
               "type": "boolean"
             },
@@ -8718,6 +8729,7 @@
             "tts",
             "stt",
             "live_voice",
+            "speech",
             "live_voice_end_of_utterance_ms",
             "read_image",
             "image_gen"
@@ -9029,6 +9041,21 @@
             "preset",
             "grants",
             "unavailable"
+          ],
+          "type": "object"
+        },
+        "AgentSpeechPlaces": {
+          "properties": {
+            "hears": {
+              "$ref": "#/components/schemas/Hears"
+            },
+            "speaks": {
+              "$ref": "#/components/schemas/Speaks"
+            }
+          },
+          "required": [
+            "hears",
+            "speaks"
           ],
           "type": "object"
         },
@@ -9900,6 +9927,9 @@
             "flavour": {
               "$ref": "#/components/schemas/Flavour"
             },
+            "local_speech": {
+              "$ref": "#/components/schemas/LocalSpeech"
+            },
             "max_upload_bytes": {
               "format": "int64",
               "minimum": 0,
@@ -9916,7 +9946,8 @@
             "api_version",
             "features",
             "version",
-            "flavour"
+            "flavour",
+            "local_speech"
           ],
           "type": "object"
         },
@@ -12987,7 +13018,8 @@
             "key_revoked",
             "key_expired",
             "moved",
-            "refused"
+            "refused",
+            "on_device_only"
           ],
           "type": "string"
         },
@@ -13510,6 +13542,29 @@
           "required": [
             "title",
             "body"
+          ],
+          "type": "object"
+        },
+        "Hears": {
+          "properties": {
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "runs": {
+              "$ref": "#/components/schemas/SpeechPlace"
+            }
+          },
+          "required": [
+            "runs"
           ],
           "type": "object"
         },
@@ -15123,6 +15178,39 @@
           ],
           "type": "object"
         },
+        "LiveVoiceSay": {
+          "properties": {
+            "final": {
+              "type": "boolean"
+            },
+            "generation": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "history_uid": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "seq": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "generation",
+            "seq",
+            "text",
+            "final"
+          ],
+          "type": "object"
+        },
         "LiveVoiceSpeech": {
           "properties": {
             "base64": {
@@ -15205,6 +15293,13 @@
             "path"
           ],
           "type": "object"
+        },
+        "LocalSpeech": {
+          "enum": [
+            "server",
+            "device"
+          ],
+          "type": "string"
         },
         "LoginRequest": {
           "properties": {
@@ -18885,6 +18980,17 @@
             },
             {
               "properties": {
+                "live_voice_say": {
+                  "$ref": "#/components/schemas/LiveVoiceSay"
+                }
+              },
+              "required": [
+                "live_voice_say"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
                 "ui_page_verified": {
                   "properties": {
                     "page_id": {
@@ -19986,9 +20092,47 @@
           ],
           "type": "object"
         },
+        "Speaks": {
+          "properties": {
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "runs": {
+              "$ref": "#/components/schemas/SpeechPlace"
+            },
+            "speed": {
+              "format": "float",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "voice": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "runs"
+          ],
+          "type": "object"
+        },
         "SpeechKind": {
           "enum": [
             "speech"
+          ],
+          "type": "string"
+        },
+        "SpeechPlace": {
+          "enum": [
+            "off",
+            "server",
+            "device"
           ],
           "type": "string"
         },

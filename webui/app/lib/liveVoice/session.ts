@@ -8,6 +8,7 @@
 
 import {
     decodePcm16Base64,
+    decodeSay,
     decodeServerFrame,
     interruptFrame,
     repliesFrame,
@@ -18,11 +19,14 @@ import {
     audioFrame,
     encodePcm16Base64,
     type EndReason,
+    type SayFrame,
     type SessionState,
 } from './frames'
 import { EnergyVad, hangoverOf, rootMeanSquare } from './vad'
 import type { Capture } from './capture'
 import type { Player } from './player'
+import { Ear } from '../speech/ear'
+import { Mouth, type VoiceTrouble } from '../speech/mouth'
 import { liveVoiceMetricsEnabled, recordTurn } from './metrics'
 
 /** What the UI renders. */
@@ -51,6 +55,8 @@ export interface LiveVoiceView {
     spokenReplies: boolean
     /** Whether the agent has a voice; `null` until the server says. */
     canSpeak: boolean | null
+    /** Why this computer stopped speaking the replies of this call; they go on as text. */
+    voiceTrouble: VoiceTrouble | null
 }
 
 /** What a session needs from the world; injected so the tests need no browser. */
@@ -69,6 +75,12 @@ export type UtteranceEvent =
     | { kind: 'heard'; id: string; filename: string; url: string }
     | { kind: 'transcribed'; id: string; text: string; carried: boolean }
     | { kind: 'dropped'; id: string }
+
+/** What this computer does of a call itself. A half that is absent is the server's, or nobody's. */
+export interface DeviceSpeech {
+    hears?(recording: Blob): Promise<string>
+    speaks?(text: string): Promise<Int16Array>
+}
 
 type OpenCapture = Pick<Capture, 'stop' | 'setMuted' | 'open'>
 
@@ -91,6 +103,12 @@ export interface LiveVoiceDeps {
     onUtterance?(event: UtteranceEvent): void
     /** A sentence was not sent, and why, in the words a typed message is refused with. */
     onRefused?(message: string): void
+    /** What this computer can do of the call now. Left out where the server does all of it. */
+    device?(): DeviceSpeech
+    /** Sends a frame past the sentences on their way, which it says nothing about. */
+    tell?(frame: object): boolean
+    /** A reply this computer spoke, as far as it was heard. */
+    onSpoken?(historyUid: string, samples: Int16Array): void
     /** The recognition language, if the agent names one. */
     language?: string
     /**
@@ -168,7 +186,11 @@ export class LiveVoiceClient {
         muted: false,
         spokenReplies: true,
         canSpeak: null,
+        voiceTrouble: null,
     }
+    private device: DeviceSpeech = {}
+    private ear: Ear | null = null
+    private mouth: Mouth | null = null
     private vad: EnergyVad
     private capture: OpenCapture | null = null
     /** The utterance open now, 0 while there is none. */
@@ -249,8 +271,10 @@ export class LiveVoiceClient {
         this.view.transcript = ''
         this.view.muted = false
         this.view.canSpeak = null
+        this.view.voiceTrouble = null
+        this.takeDevice()
         this.move('connecting')
-        const sent = this.deps.send(startFrame(this.deps.language, this.view.spokenReplies))
+        const sent = this.deps.send(this.startFrame())
         if (!sent) {
             this.fail('connection_lost', 'the connection is not open')
             return
@@ -346,6 +370,8 @@ export class LiveVoiceClient {
         // `release()` closed — and a state word would write a defect notice onto a session that is
         // over. The row was hidden; it stays hidden until `start()`.
         if (this.released) return
+        const say = decodeSay(raw)
+        if (say) return this.onSay(say)
         const frame = decodeServerFrame(raw)
         if (!frame) return
         switch (frame.type) {
@@ -365,6 +391,11 @@ export class LiveVoiceClient {
                     return
                 }
                 const arrived = frame.generation || this.generation
+                // A reply spoken here is over when this side says so; only a newer one ends it.
+                if (this.mouth?.speaking) {
+                    if (arrived > this.mouth.generation) this.mouth.stop()
+                    else if (frame.state === 'listening' || frame.state === 'waiting') return
+                }
                 // A newer generation is a new reply: the silence that covered the old one no
                 // longer applies to it.
                 if (arrived > this.mutedGeneration) this.mutedGeneration = -1
@@ -374,10 +405,12 @@ export class LiveVoiceClient {
             }
             case 'heard':
                 this.lastHeard = frame.utterance_id
+                this.ear?.end(frame.utterance_id)
                 this.deps.onUtterance?.({ kind: 'heard', id: frame.utterance_id, filename: frame.filename, url: frame.url })
                 break
             case 'transcript':
                 this.view.transcript = frame.text
+                if (!frame.submitted) this.ear?.forget(frame.utterance_id)
                 if (!frame.submitted && !frame.text) {
                     this.view.notice = 'that was too short to send'
                 }
@@ -456,7 +489,9 @@ export class LiveVoiceClient {
                 // server has no way to place.
                 this.utteranceId = 0
                 this.seq = 0
-                this.deps.send(startFrame(this.deps.language, this.view.spokenReplies))
+                this.ear?.drop()
+                this.deps.send(this.startFrame())
+                this.ear?.flush()
             }
             return
         }
@@ -541,6 +576,11 @@ export class LiveVoiceClient {
             if (this.preroll.length > PREROLL_CHUNKS) this.preroll.shift()
             return
         }
+        this.sendChunk(samples)
+    }
+
+    private sendChunk(samples: Int16Array): void {
+        this.ear?.chunk(samples)
         this.deps.send(audioFrame(`u-${this.utteranceId}`, this.seq++, encodePcm16Base64(samples)))
     }
 
@@ -564,10 +604,9 @@ export class LiveVoiceClient {
             this.utteranceId = ++this.utterances
             this.seq = 0
             this.deps.send(speechStartFrame(`u-${this.utteranceId}`))
+            this.ear?.start(`u-${this.utteranceId}`)
             // The onset's own audio arrived before the utterance existed: send it first.
-            for (const chunk of this.preroll.splice(0)) {
-                this.deps.send(audioFrame(`u-${this.utteranceId}`, this.seq++, encodePcm16Base64(chunk)))
-            }
+            for (const chunk of this.preroll.splice(0)) this.sendChunk(chunk)
         }
         if (decision.utteranceEnd) this.endUtterance(voicedForMs)
     }
@@ -581,6 +620,7 @@ export class LiveVoiceClient {
             if (this.utteranceId) {
                 this.utteranceId = 0
                 this.seq = 0
+                this.ear?.drop()
             }
             this.vad.resetUtterance()
             return
@@ -597,7 +637,10 @@ export class LiveVoiceClient {
         const stopping = this.now()
         this.stopAudio()
         if (marking) this.pendingMetric = { endOfUtterance, silenceMs: this.now() - stopping }
-        if (this.utteranceId) this.deps.send(utteranceEndFrame(`u-${this.utteranceId}`))
+        if (this.utteranceId) {
+            this.deps.send(utteranceEndFrame(`u-${this.utteranceId}`))
+            this.ear?.end(`u-${this.utteranceId}`)
+        }
         // The same tick: the person hears silence now, not after the server answers. An agent
         // that is working goes on working, so `waiting` stays.
         if (this.state === 'speaking') this.move('listening')
@@ -698,7 +741,75 @@ export class LiveVoiceClient {
         this.connectDeadline = null
     }
 
+    private startFrame() {
+        const { hears, speaks } = this.device
+        return startFrame(this.deps.language, this.view.spokenReplies, hears || speaks ? { hears: !!hears, speaks: !!speaks } : undefined)
+    }
+
+    /** Take up what this computer can do now. An ear that still works on the last call finishes it. */
+    private takeDevice(): void {
+        this.device = this.deps.device?.() ?? {}
+        const { hears } = this.device
+        this.ear = hears ? new Ear({ transcribe: hears, send: (frame) => this.deps.send(frame) }) : null
+        this.takeVoice()
+    }
+
+    private takeVoice(): void {
+        const { speaks } = this.device
+        this.mouth = speaks
+            ? new Mouth({
+                  say: speaks,
+                  player: this.deps.player,
+                  now: () => this.now(),
+                  onSpeaking: (speaking, audibleInMs) => this.onSpeaking(speaking, audibleInMs),
+                  onHeard: (uid, samples) => this.deps.onSpoken?.(uid, samples),
+                  onTrouble: (trouble) => this.onTrouble(trouble),
+              })
+            : null
+    }
+
+    /** The voice came to this computer, or left it, while the call runs. */
+    deviceChanged(): void {
+        if (this.released || this.state === 'off' || this.state === 'connecting' || this.view.voiceTrouble) return
+        const { speaks } = this.deps.device?.() ?? {}
+        if (!!speaks === !!this.device.speaks) return
+        this.mouth?.stop()
+        this.device = { ...this.device, speaks }
+        this.takeVoice()
+        this.tellDevice()
+    }
+
+    /** A dropped connection hears it from the start frame that brings it back. */
+    private tellDevice(): void {
+        if (this.state !== 'reconnecting') (this.deps.tell ?? this.deps.send)(this.startFrame())
+    }
+
+    private onSay(frame: SayFrame): void {
+        if (!this.mouth || !this.device.speaks || !this.view.spokenReplies) return
+        if (frame.generation <= this.mutedGeneration || frame.generation < this.generation) return
+        this.generation = frame.generation
+        this.mouth.add(frame)
+    }
+
+    private onSpeaking(speaking: boolean, audibleInMs: number): void {
+        this.replyAudible = speaking
+        if (speaking) {
+            this.markFirstAudible(audibleInMs)
+            if (this.state !== 'speaking') this.move('speaking')
+        } else if (this.state === 'speaking' && !this.released) this.move('listening')
+    }
+
+    private onTrouble(trouble: VoiceTrouble): void {
+        // The rest of this reply is text; what is in the player still plays.
+        this.mutedGeneration = this.generation
+        this.device = { ...this.device, speaks: undefined }
+        this.view.voiceTrouble = trouble
+        this.tellDevice()
+        this.render()
+    }
+
     private stopAudio(): void {
+        this.mouth?.stop()
         this.deps.player.stop()
         this.replyAudible = false
         // Segments of this reply are still on their way; they must not restart it.
@@ -817,6 +928,8 @@ export function humanReason(reason: EndReason): string {
             return 'no microphone found'
         case 'no_recognizer':
             return 'no recogniser set up'
+        case 'on_device_only':
+            return 'works only in the desktop app'
         case 'no_voice':
             return 'no voice set up'
         case 'provider_failed':

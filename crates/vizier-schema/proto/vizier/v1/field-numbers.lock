@@ -167,6 +167,8 @@ AgentSharee.preset 2
 AgentSharee.unavailable 3
 AgentSharee.user_id 4
 AgentSharee.username 5
+AgentSpeechPlaces.hears 1
+AgentSpeechPlaces.speaks 2
 AgentWarning.code 1
 AgentWarning.message 2
 ApiVersion.major 1
@@ -893,6 +895,7 @@ GetAgentResponseData.tts_settings 36
 GetAgentResponseData.reflection_enabled 37
 GetAgentResponseData.activities 38
 GetAgentResponseData.effort 39
+GetAgentResponseData.speech 40
 GetAgentSharingRequest.agent_id 1
 GetAgentSharingResponse.data 1
 GetAgentSharingResponseData.shared_to 1
@@ -925,6 +928,7 @@ GetCapabilitiesResponseData.flavour 3
 GetCapabilitiesResponseData.version 4
 GetCapabilitiesResponseData.api_version 5
 GetCapabilitiesResponseData.max_upload_bytes 6
+GetCapabilitiesResponseData.local_speech 7
 GetCatalogueLogoRequest.file 1
 GetCatalogueLogoRequest.range 2
 GetCatalogueModelRequest.id 1
@@ -1309,6 +1313,9 @@ GuidePolicy.code 1
 GuidePolicy.language 2
 GuideStep.body 1
 GuideStep.title 2
+Hears.language 1
+Hears.model 2
+Hears.runs 3
 ImageGenProvider.Enum.openai 1
 ImageGenProvider.Enum.openrouter 2
 ImageGenProvider.Enum.xai 3
@@ -2019,6 +2026,8 @@ ListUnreadChatsResponseData.href 2
 ListUnreadChatsResponseData.unread 3
 LiveVoiceInput.enabled 1
 LiveVoiceInput.settings 2
+LocalSpeech.Enum.server 1
+LocalSpeech.Enum.device 2
 LoginRequest.password 1
 LoginRequest.username 2
 LoginRpcResponse.data 1
@@ -2582,6 +2591,13 @@ SourceStatus.unmapped 8
 SourceSummary.fetched_at 1
 SourceSummary.id 2
 SourceSummary.name 3
+Speaks.model 1
+Speaks.runs 2
+Speaks.speed 3
+Speaks.voice 4
+SpeechPlace.Enum.off 1
+SpeechPlace.Enum.server 2
+SpeechPlace.Enum.device 3
 StartDreamRequest.agent_id 1
 StartDreamResponse.data 1
 SttProvider.Enum.openai 1

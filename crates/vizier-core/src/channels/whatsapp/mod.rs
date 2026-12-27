@@ -44,7 +44,7 @@ use store::DeviceBackend;
 use crate::channels::commands::ClearConfirmations;
 use crate::channels::connections::Pairing;
 use crate::channels::woken;
-use crate::channels::{FatalChannelError, VizierChannel, over_limit_note, with_notes};
+use crate::channels::{FatalChannelError, VizierChannel, over_limit_note, unheard_note, with_notes};
 use crate::dependencies::VizierDependencies;
 use crate::platform_links::{
     self, PlatformPerson, PlatformSender,
@@ -507,7 +507,11 @@ impl Handler {
                 vec![]
             }
         };
-        (attachments, vec![])
+        let unheard = match message.audio_message.as_option().is_some() {
+            true => unheard_note(&self.deps, &self.agent_id).await,
+            false => None,
+        };
+        (attachments, unheard.into_iter().collect())
     }
 
     /// A built-in command, or a turn for the agent.

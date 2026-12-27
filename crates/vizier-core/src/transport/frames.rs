@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::agents::client::ClientCallFrame;
-use crate::live_voice::{LiveVoiceControl, LiveVoiceSpeech};
+use crate::live_voice::{LiveVoiceControl, LiveVoiceSay, LiveVoiceSpeech};
 use crate::questions::model::{Answer, AskState, QuestionState, SensitiveAskRecord};
 use crate::schema::session_file::SessionFileRecord;
 use crate::schema::{
@@ -108,6 +108,9 @@ pub enum ServerFrame {
     },
     /// Live voice: a control frame for every tab, or reply audio for the owning socket.
     LiveVoice(LiveVoiceFrame),
+    /// A segment of a reply for this socket to speak itself, on a call whose voice runs on the
+    /// person's computer.
+    LiveVoiceSay(LiveVoiceSay),
     /// A page version's check finished.
     UiPageVerified {
         page_id: String,
@@ -360,6 +363,26 @@ mod tests {
         .to_value();
         assert!(!crate::live_voice::frame::is_speech_frame(&control));
         round_trips(control);
+    }
+
+    #[test]
+    fn a_segment_to_speak_is_a_frame_of_its_own() {
+        let say = ServerFrame::LiveVoiceSay(LiveVoiceSay {
+            generation: 3,
+            seq: 1,
+            text: "It is done.".into(),
+            last: true,
+            history_uid: Some("h-1".into()),
+        })
+        .to_value();
+        assert_eq!(
+            say,
+            json!({ "live_voice_say": {
+                "generation": 3, "seq": 1, "text": "It is done.", "final": true, "history_uid": "h-1"
+            } })
+        );
+        assert!(!crate::live_voice::frame::is_speech_frame(&say), "only audio may be dropped");
+        round_trips(say);
     }
 
     #[test]

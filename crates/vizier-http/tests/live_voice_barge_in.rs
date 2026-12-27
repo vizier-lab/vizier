@@ -61,7 +61,6 @@ impl Harness {
         let session = LiveVoiceSession::new(
             session_of("helper"),
             "olive".into(),
-            Some("id".into()),
             LiveVoiceSettings::default(),
             ClientConnection::new(out_tx),
             transport,
@@ -149,12 +148,7 @@ struct SilentEngines;
 
 #[async_trait::async_trait]
 impl vizier_core::live_voice::LiveVoiceEngines for SilentEngines {
-    async fn transcribe(
-        &self,
-        _wav: &[u8],
-        _filename: &str,
-        _language: Option<&str>,
-    ) -> vizier_core::Result<String> {
+    async fn transcribe(&self, _: &vizier_core::schema::VizierAttachment) -> vizier_core::Result<String> {
         Ok("hello".into())
     }
 
@@ -281,7 +275,6 @@ fn an_utterance_is_taken_once() {
     let session = LiveVoiceSession::new(
         session_of("helper"),
         "olive".into(),
-        None,
         LiveVoiceSettings::default(),
         ClientConnection::new(tx),
         transport,

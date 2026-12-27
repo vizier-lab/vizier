@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
+import { Button } from "../Button/Button";
 import { VoiceRecorder } from "./VoiceRecorder";
 
 const meta = {
@@ -36,3 +37,24 @@ export const Speaking: Story = {
 };
 
 export const Recorded: Story = { args: { mode: "recorded", progress: 0 } };
+
+/** The computer turns the recording into words before it is sent. */
+export const Transcribing: Story = { args: { mode: "recorded", elapsed: 7, note: "Transcribing…" } };
+
+/** It couldn't: the recording is kept. */
+export const NotTranscribed: Story = {
+  args: {
+    mode: "recorded",
+    elapsed: 7,
+    note: (
+      <>
+        <span className="text-failed-text">Couldn’t transcribe this.</span> Your recording is still here.
+      </>
+    ),
+    action: <Button size="sm">Try again</Button>,
+  },
+};
+
+export const NoSpeech: Story = {
+  args: { mode: "recorded", elapsed: 7, note: "No speech heard. Nothing was sent.", action: <Button size="sm">Record again</Button> },
+};

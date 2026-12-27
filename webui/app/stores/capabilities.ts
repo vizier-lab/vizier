@@ -14,6 +14,8 @@ type CapabilitiesStore = {
     apiVersion: { major: number; minor: number } | null
     /** The largest file the server accepts, in bytes; `null` for no limit, or when it did not say. */
     maxUploadBytes: number | null
+    /** Where Whisper and Kokoro run for this server's agents: there, or on each person's computer. */
+    localSpeech: 'server' | 'device'
     loaded: boolean
     load: () => Promise<void>
     /** Whether the build has this capability. */
@@ -28,15 +30,16 @@ export const useCapabilities = create<CapabilitiesStore>()((set, get) => ({
     features: null,
     apiVersion: null,
     maxUploadBytes: null,
+    localSpeech: 'server',
     loaded: false,
     load: async () => {
         try {
             const capabilities = await getCapabilities()
             const features = Array.isArray(capabilities?.features) ? capabilities.features : null
-            set({ features, apiVersion: capabilities?.api_version ?? null, maxUploadBytes: capabilities?.max_upload_bytes ?? null, loaded: true })
+            set({ features, apiVersion: capabilities?.api_version ?? null, maxUploadBytes: capabilities?.max_upload_bytes ?? null, localSpeech: capabilities?.local_speech ?? 'server', loaded: true })
         } catch {
             // A server from before this route has every build feature it ever had.
-            set({ features: null, apiVersion: null, maxUploadBytes: null, loaded: true })
+            set({ features: null, apiVersion: null, maxUploadBytes: null, localSpeech: 'server', loaded: true })
         }
     },
     has: (name) => hasCapability(get().features, name),

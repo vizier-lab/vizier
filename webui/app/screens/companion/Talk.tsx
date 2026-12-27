@@ -12,6 +12,7 @@ import {
     SharedTool,
     IslandAsk,
     type IslandAgent,
+    focusMessageField,
 } from '@vizier/design'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { getAgent, type Agent } from '../../api/endpoints/agents'
@@ -40,6 +41,8 @@ import { levelInForce, useModelChoices } from '../chat/modelChoices'
 import { renderQuestions } from '../chat/Questions'
 import { Trail } from '../chat/Trail'
 import { ReplyMedia } from '../chat/ReplyMedia'
+import { useCallNote } from '../chat/SpeechParts'
+import { useAgentVoice } from '../chat/useAgentVoice'
 import { useLiveVoice } from '../chat/useLiveVoice'
 import { Markdown } from '../shared/Markdown'
 import { Asks } from './Asks'
@@ -149,7 +152,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     )
     const sendQueuedNow = (sentAt: string | undefined) => {
         sendNow(agentId, topicId, sentAt)
-        root.current?.querySelector('textarea')?.focus()
+        focusMessageField(root.current)
     }
     const say = async (text: string, attachments?: VizierAttachment[], spoken?: boolean, queue?: boolean, wantsControl?: boolean) => {
         if (await prepare(wantsControl)) send(agentId, topicId, text, attachments, spoken, override, queue)
@@ -174,23 +177,14 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
 
     // ── Voice ──────────────────────────────────────────────────────────────
 
-    const [voice, setVoice] = useState<{ stt: boolean; tts: boolean; live: boolean }>()
-    useEffect(() => {
-        let alive = true
-        getAgent(agentId).then(
-            (d) => alive && setVoice({ stt: d.stt, tts: d.tts, live: d.live_voice ?? false }),
-            () => {}
-        )
-        return () => {
-            alive = false
-        }
-    }, [agentId])
+    const voice = useAgentVoice(agentId)
 
     const question = status.question
     const asksSecret = Object.keys(state.asks).length > 0
     // A sentence said while the agent waits for a click joins its work: the question stays.
     const draft = useId()
-    const call = useLiveVoice({ agentId, topicId, hasVoice: voice?.tts, message: { draft, choice: override }, before: () => prepare() })
+    const call = useLiveVoice({ agentId, topicId, voice, message: { draft, choice: override }, before: () => prepare() })
+    const callNote = useCallNote(agentId, name, voice, call)
     const onCall = !!call.state && call.state !== 'ended' && call.state !== 'failed'
 
     // ── A window the agent asked to see ────────────────────────────────────
@@ -268,7 +262,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     // Ready to type in whenever the island comes to the front.
     useEffect(() => {
         if (!typing) return
-        const focus = () => root.current?.querySelector('textarea')?.focus()
+        const focus = () => focusMessageField(root.current)
         if (document.hasFocus()) focus()
         window.addEventListener('focus', focus)
         return () => window.removeEventListener('focus', focus)
@@ -420,8 +414,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                     onCall={onCall}
                     agentId={agentId}
                     agentName={name}
-                    sttEnabled={voice?.stt ?? false}
-                    ttsEnabled={voice?.tts ?? false}
+                    agentVoice={voice}
                     busy={busy}
                     onTalk={voice?.live && !call.state ? () => void prepare().then((ok) => ok && call.start()) : undefined}
                     call={
@@ -439,6 +432,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                                 onEnd={call.end}
                                 onRestart={() => void prepare().then((ok) => ok && call.start())}
                                 onDismiss={call.dismiss}
+                                note={callNote}
                             />
                         )
                     }
@@ -485,7 +479,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                             : null
                     }
                     onSend={(text, attachments, spoken, queue) => void say(text, attachments, spoken, queue)}
-                    onSendAudio={(attachment) => void prepare().then((ok) => ok && sendAudio(agentId, topicId, attachment, override))}
+                    onSendAudio={(attachment, _references, words) => void prepare().then((ok) => ok && sendAudio(agentId, topicId, attachment, override, undefined, words))}
                     onCommand={(c) => (c === 'abort' ? void stop() : command(agentId, topicId, c))}
                     onStop={() => void stop()}
                 />

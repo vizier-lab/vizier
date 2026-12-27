@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use serde::Serialize;
 use tokio::sync::oneshot;
 
+use super::outline::Ref;
 use super::platform::{Control, Handle, Rect};
 use super::rules::Asked;
 use crate::browser::{Key, tools::Fail};
@@ -40,6 +41,9 @@ pub struct Known {
     pub password: bool,
     /// The program refused to be acted on here, so borrowing may be tried.
     pub cannot_act: bool,
+    /// The only one of its kind and name when it was read, so it can be found again after the
+    /// program has drawn it anew.
+    pub only_one: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,8 +124,8 @@ pub struct Session {
     pub marks: Vec<Mark>,
     pub cursor: Option<Control>,
     pub shots: HashMap<String, Shot>,
-    /// What each item last read as, to tell whether a step changed anything.
-    pub prints: HashMap<String, u64>,
+    /// What a cancelled list of steps had done, until the agent's next call is told.
+    pub cut_off: Option<String>,
     pub question: Option<Question>,
     waiting: Option<oneshot::Sender<Answer>>,
 }
@@ -148,7 +152,7 @@ impl Session {
             marks: vec![],
             cursor: None,
             shots: HashMap::new(),
-            prints: HashMap::new(),
+            cut_off: None,
             question: None,
             waiting: None,
         }
@@ -163,7 +167,7 @@ impl Session {
         self.order.clear();
         self.marks.clear();
         self.shots.clear();
-        self.prints.clear();
+        self.cut_off = None;
         self.on_screen.clear();
     }
 
@@ -223,7 +227,6 @@ impl Session {
         self.order.retain(|r| self.refs.contains_key(r));
         self.marks.retain(|m| left.contains(&m.item));
         self.shots.retain(|id, _| left.contains(id));
-        self.prints.retain(|id, _| left.contains(id));
         if let Some(cursor) = &self.cursor
             && !self.shared.iter().chain(self.on_screen.values()).any(|i| i.handle == cursor.window)
         {
@@ -248,17 +251,25 @@ impl Session {
         order
     }
 
-    pub fn remember(&mut self, item: &str, refs: Vec<(String, Control, bool)>, next: u64) {
+    pub fn remember(&mut self, item: &str, refs: Vec<Ref>, next: u64) {
         self.next_ref = next;
-        for (reference, control, password) in refs {
+        for Ref { reference, control, password, only_one } in refs {
             self.order.push_back(reference.clone());
-            self.refs.insert(reference, Known { item: item.into(), control, password, cannot_act: false });
+            self.refs.insert(reference, Known { item: item.into(), control, password, cannot_act: false, only_one });
         }
         while self.order.len() > MAX_REFS {
             if let Some(oldest) = self.order.pop_front() {
                 self.refs.remove(&oldest);
             }
         }
+    }
+
+    /// Leaves in `ids` only the controls the session has no use for.
+    pub fn keep_known(&self, ids: &mut Vec<u64>) {
+        let known = self.refs.values().map(|k| k.control.id);
+        let shown = self.marks.iter().map(|m| m.control.id).chain(self.cursor.iter().map(|c| c.id));
+        let used: HashSet<u64> = known.chain(shown).collect();
+        ids.retain(|id| !used.contains(id));
     }
 
     pub fn known(&self, reference: &str) -> Result<Known, Fail> {
@@ -342,6 +353,10 @@ mod tests {
         Control { id, window: Handle::Window(window), role: "button".into(), name: "Go".into() }
     }
 
+    fn seen(reference: &str, control: Control) -> Ref {
+        Ref { reference: reference.into(), control, password: false, only_one: true }
+    }
+
     fn ids(s: &Session) -> Vec<&str> {
         s.shared.iter().map(|i| i.id.as_str()).collect()
     }
@@ -363,8 +378,8 @@ mod tests {
     fn what_was_read_goes_with_the_window() {
         let mut s = session();
         s.share(vec![window(1), window(2)]);
-        s.remember("w1", vec![("c1".into(), control(1, 1), false)], 2);
-        s.remember("w2", vec![("c2".into(), control(2, 2), false)], 3);
+        s.remember("w1", vec![seen("c1", control(1, 1))], 2);
+        s.remember("w2", vec![seen("c2", control(2, 2))], 3);
         s.mark(Mark { item: "w1".into(), reference: "c1".into(), control: control(1, 1), label: "x".into() });
         s.cursor = Some(control(1, 1));
         s.unshare("w1");
@@ -379,7 +394,7 @@ mod tests {
         s.share(vec![screen()]);
         let named = s.name_windows(vec![window(1), window(2)]);
         assert_eq!(s.name_windows(vec![window(2)])[0].id, named[1].id, "same id while open");
-        s.remember(&named[1].id, vec![("c1".into(), control(1, 2), false)], 2);
+        s.remember(&named[1].id, vec![seen("c1", control(1, 2))], 2);
         assert!(s.known("c1").is_ok());
         s.share(vec![window(9)]);
         assert!(s.known("c1").is_err() && s.on_screen.is_empty());

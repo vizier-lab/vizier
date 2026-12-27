@@ -5,6 +5,7 @@ import { transport, type DesktopSettings } from '../api/transport'
 import { errorCode, errorText, validPort } from '../lib/desktop'
 import { installView } from '../lib/updateInstall'
 import { AccountsSection, CertificatesSection } from '../screens/accounts/AccountsSettings'
+import { OnDeviceSpeech } from '../screens/settings/OnDeviceSpeech'
 import { Section, Sections } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { useDesktop } from '../stores/desktop'
@@ -78,6 +79,7 @@ export default function SettingsDesktop() {
                     <Sections>
                         <AccountsSection />
                         <CertificatesSection />
+                        <OnDeviceSpeech />
 
                         {local && (
                             <Section title="Workspace" description="Where this app keeps agents, memory and files.">

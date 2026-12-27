@@ -2,7 +2,7 @@
 // chat with the agent driving it, resizable and open or hidden. On a phone the app takes the
 // screen and the chat comes up as a sheet.
 
-import { AppHeader, IconButton, SlideOver, SplitInsets, TestingControl } from '@vizier/design'
+import { AppHeader, IconButton, SlideOver, SplitInsets, TestingControl, focusMessageField } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import type { AppDetail } from '../../api/endpoints/apps'
 import { sideChannel } from '../../api/endpoints/chat'
@@ -143,7 +143,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
     useEffect(() => {
         if (!app.draft) return
         if (mobile ? !sheet : !chatOpen) return
-        const frame = requestAnimationFrame(() => side.current?.querySelector('textarea')?.focus())
+        const frame = requestAnimationFrame(() => focusMessageField(side.current))
         return () => cancelAnimationFrame(frame)
     }, [app.draft, app.id, topicId, sheet, mobile, chatOpen])
 

@@ -12,6 +12,8 @@ fn service() -> (CustomTools, tempfile::TempDir) {
     let store = crate::tests_support::test_store(|| {
         let conn = rusqlite::Connection::open_in_memory().unwrap();
         crate::storage::sqlite::init_custom_tool_schema(&conn).unwrap();
+        crate::storage::sqlite::init_learning_schema(&conn).unwrap();
+        conn.execute_batch("CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT NOT NULL)").unwrap();
         crate::storage::sql::SqlStore::sqlite(conn)
     });
     let storage = Arc::new(VizierStorage::new(SqlStorage::new(
@@ -241,4 +243,61 @@ async fn a_name_another_tool_has_is_refused_on_save() {
         .await
         .unwrap();
     assert_eq!(rename["problems"][0]["code"], "name_taken", "{rename}");
+}
+
+fn dream() -> Env<'static> {
+    env(CustomToolActor::Dream { cycle_id: "d1".into() })
+}
+
+fn reflection() -> Env<'static> {
+    env(CustomToolActor::Reflection { reflection_id: "r1".into() })
+}
+
+/// A tool a client lends is not there for a dream, a reflection or a person's edit, and calling
+/// it is no mistake.
+#[tokio::test]
+async fn a_tool_that_calls_a_lent_one_is_saved_and_not_called_broken() {
+    let (tools, _dir) = service();
+    let refused = tools.create(&dream(), create_input("fill", "computer_do()")).await.unwrap();
+    assert_eq!(refused["problems"][0]["code"], "unknown_tool", "nobody has lent it yet: {refused}");
+
+    lent::remember(tools.storage(), "dp-a", vec!["computer_do".into()]).await;
+    for (i, env) in [dream(), reflection(), person()].iter().enumerate() {
+        let name = format!("fill_{i}");
+        let created = tools.create(env, create_input(&name, "computer_do()")).await.unwrap();
+        assert_eq!(created["status"], "created", "{created}");
+        let changed = UpdateInput { script: Some("computer_do()\n1".into()), ..update(&name) };
+        assert_eq!(tools.update(env, changed).await.unwrap()["status"], "updated");
+    }
+    let refused = tools.create(&dream(), create_input("typo", "computer_dot()")).await.unwrap();
+    assert_eq!(refused["problems"][0]["code"], "unknown_tool", "{refused}");
+    assert!(refused["problems"][0]["did_you_mean"].to_string().contains("computer_do"), "{refused}");
+
+    tools.create(&agent(), create_input("outer", "fill_0()")).await.unwrap();
+    tools.create(&agent(), create_input("plain", "current_time()")).await.unwrap();
+    let names = agent().names;
+    let listed = tools.list("dp-a", names.as_ref(), None, true).await.unwrap();
+    for row in listed["tools"].as_array().unwrap() {
+        assert!(row.get("needs_attention").is_none(), "{row}");
+        let uses = row["name"] != "plain";
+        assert_eq!(row.get("lent_tools"), uses.then_some(&json!(["computer_do"])), "{row}");
+    }
+    let shown = tools.get("dp-a", names.as_ref(), "outer", None).await.unwrap();
+    assert_eq!((&shown["lent_tools"], &shown["needs_attention"]), (&json!(["computer_do"]), &json!(null)));
+
+    // Only some conversations have it, so its name is not taken.
+    let own = tools.create(&agent(), create_input("computer_do", "1")).await.unwrap();
+    assert_eq!(own["status"], "created", "{own}");
+}
+
+#[tokio::test]
+async fn lent_names_belong_to_one_agent_and_are_bounded() {
+    let (tools, _dir) = service();
+    let storage = tools.storage();
+    lent::remember(storage, "a", vec!["one".into(), "one".into(), "two".into()]).await;
+    lent::remember(storage, "a", vec!["two".into(), "three".into()]).await;
+    assert_eq!(lent::names(storage, "a").await, ["one", "two", "three"]);
+    assert!(lent::names(storage, "b").await.is_empty());
+    lent::remember(storage, "a", (0..2000).map(|i| format!("t{i}")).collect()).await;
+    assert_eq!(lent::names(storage, "a").await.len(), 500);
 }

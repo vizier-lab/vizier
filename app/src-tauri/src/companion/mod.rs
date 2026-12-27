@@ -6,11 +6,14 @@
 //! ([`outline`]) and drawn ([`overlay`]) are plain Rust, tested against a made-up desktop. The
 //! system's part is behind [`platform::Desktop`]. The island's window is behind the `shell` feature.
 
+pub mod changes;
+pub mod find;
 pub mod outline;
 pub mod overlay;
 pub mod platform;
 pub mod rules;
 pub mod session;
+pub mod steps;
 pub mod tools;
 
 #[cfg(feature = "shell")]
@@ -20,8 +23,12 @@ pub mod commands;
 pub mod window;
 
 use std::{
-    sync::{Arc, Mutex, MutexGuard},
-    time::Duration,
+    collections::HashMap,
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
@@ -53,6 +60,36 @@ pub enum Event {
     Ended,
 }
 
+/// One call of the agent, while it runs.
+pub(crate) struct Running {
+    cancelled: AtomicBool,
+    /// The question it waits on, or 0.
+    question: AtomicU64,
+    /// Something was done to the computer in the step it is on.
+    begun: AtomicBool,
+    /// When the person's time to answer is over, however many questions there are.
+    until: Instant,
+}
+
+impl Running {
+    fn new(patience: Duration) -> Self {
+        Self {
+            cancelled: AtomicBool::new(false),
+            question: AtomicU64::new(0),
+            begun: AtomicBool::new(false),
+            until: Instant::now() + patience,
+        }
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst)
+    }
+
+    fn left(&self) -> Duration {
+        self.until.saturating_duration_since(Instant::now())
+    }
+}
+
 pub struct Companion {
     desktop: Arc<dyn Desktop>,
     session: Mutex<Option<Session>>,
@@ -62,6 +99,8 @@ pub struct Companion {
     acting: Mutex<()>,
     /// One step of the agent at a time, questions included.
     turn: tokio::sync::Mutex<()>,
+    /// The agent's calls under way, by the server's id.
+    running: Mutex<HashMap<String, Arc<Running>>>,
     drawn: Mutex<Vec<Piece>>,
     /// The windows the person was last offered, by the number the island knows them by.
     offered: Mutex<Vec<(u64, Window)>>,
@@ -96,6 +135,7 @@ impl Companion {
             agent_name: Mutex::default(),
             acting: Mutex::new(()),
             turn: tokio::sync::Mutex::new(()),
+            running: Mutex::default(),
             drawn: Mutex::default(),
             offered: Mutex::default(),
             tell,
@@ -190,6 +230,17 @@ impl Companion {
     /// Stops the work. Returns once nothing more can be done.
     pub fn stop(&self) {
         let _ = self.with(Session::halt);
+        drop(self.acting());
+        self.changed();
+    }
+
+    /// Nobody waits for this call any more. Returns once nothing more of it can happen. The
+    /// session goes on, so the agent's next call works.
+    pub fn cancel(&self, call: &str) {
+        let Some(run) = held(&self.running).get(call).cloned() else { return };
+        run.cancelled.store(true, Ordering::SeqCst);
+        // Under the session's lock, as the question is asked, so it cannot be asked after this.
+        let _ = self.with(|s| s.answer(run.question.load(Ordering::SeqCst), Answer::Stopped));
         drop(self.acting());
         self.changed();
     }

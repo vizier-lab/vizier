@@ -310,6 +310,10 @@ pub trait Desktop: Send + Sync {
         false
     }
 
+    /// Forgets these controls, which nobody was told about. Readings made only to compare them
+    /// would otherwise push out the ones the agent still acts on.
+    fn let_go(&self, _controls: Vec<u64>) {}
+
     /// Forgets the controls that were read and anything the system was asked for.
     fn forget(&self) {}
 }

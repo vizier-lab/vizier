@@ -195,6 +195,7 @@
    16px fields; unlayered so the type utilities on the field do not win. */
 @media (hover: none) and (pointer: coarse) {
   textarea,
+  [data-message-field],
   select,
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]) {
     font-size: max(16px, 1em);

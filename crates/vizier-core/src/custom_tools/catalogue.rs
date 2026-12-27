@@ -109,13 +109,15 @@ impl TurnToolSource for CustomSource {
         let backed: HashSet<String> =
             names.as_ref().map(|names| names.model_backed.iter().cloned().collect()).unwrap_or_default();
         let calls = &tool.current.definition.calls;
-        let attention = validate::attention(tool, known.as_ref(), &tools);
+        let lent = super::lent::names(service.storage(), &ctx.session.0).await.into_iter().collect();
+        let attention = validate::attention(tool, known.as_ref(), &lent, &tools);
         Some(serde_json::json!({
             "custom": {
                 "version": tool.current_seq,
                 "author": tool.current.actor.label(),
                 "model_backed": validate::model_backed(calls, &backed, &tools),
                 "needs_attention": attention,
+                "lent_tools": validate::lent_calls(calls, &lent, &tools),
             }
         }))
     }

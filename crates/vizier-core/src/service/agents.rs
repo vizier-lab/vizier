@@ -11,8 +11,9 @@ use crate::{
     access::{AgentAction, can_view_agent, may},
     auth::Principal,
     channels::side_chat::SideChatOutcome,
-    config::shell::ShellConfig,
+    config::{LocalSpeech, shell::ShellConfig},
     llm::Effort,
+    speech::{self, AgentSpeechPlaces, SpeechPlace},
     schema::{
         AgentConfig, AgentHealthStatus, AgentSummary,
         AgentToolsConfig, EmbeddingConfig, ImageGenToolSettings, IndexerConfig,
@@ -90,9 +91,13 @@ pub struct AgentDetail {
     pub tts_settings: Option<TtsToolSettings>,
     pub stt: bool,
     pub stt_settings: Option<SttToolSettings>,
-    /// Whether this agent can hold a live voice conversation: it has speech recognition. With no
-    /// voice (`tts`) it answers in text.
+    /// Whether this agent can hold a live voice conversation from any client: it has speech
+    /// recognition on the server. With no voice (`tts`) it answers in text. `false` when `speech`
+    /// says it listens on the device; the desktop app can hold a call with it all the same.
     pub live_voice: bool,
+    /// Where the agent's listening and speaking run. `device`: in the desktop app of the person
+    /// talking, so nothing else can hear or speak for it.
+    pub speech: AgentSpeechPlaces,
     /// What a live voice conversation still needs: `recognizer`, or `null` when nothing is missing.
     pub live_voice_missing: Option<&'static str>,
     /// How long a silence ends the utterance, from the agent's live voice settings (G1).
@@ -674,11 +679,14 @@ pub fn has_voice(config: &AgentConfig) -> bool {
     config.tools.tts.enabled
 }
 
-/// Whether this agent offers a live voice call. There is no switch of its own: an agent that can
-/// hear can hold a call, and one without a voice answers in text. `tools.live_voice` keeps the
-/// call's timings; its `enabled` flag is no longer read (#82).
-pub fn live_voice_available(config: &AgentConfig) -> bool {
-    has_recogniser(config)
+/// Whether this agent offers a live voice call from any client. There is no switch of its own: an
+/// agent that can hear can hold a call, and one without a voice answers in text. `tools.live_voice`
+/// keeps the call's timings; its `enabled` flag is no longer read (#82).
+///
+/// `false` for one that listens on the person's own computer: a client that doesn't know
+/// `speech` could not hold the call (#82).
+pub fn live_voice_available(config: &AgentConfig, local: LocalSpeech) -> bool {
+    speech::hears(config, local) == SpeechPlace::Server
 }
 
 /// What a live voice call still needs.
@@ -716,7 +724,9 @@ pub async fn detail(
         return Err(ServiceError::Forbidden("Access denied".into()));
     }
 
-    let live_voice = live_voice_available(&config);
+    let local_speech = s.deps().config.local_speech;
+    let live_voice = live_voice_available(&config, local_speech);
+    let speech = speech::places(&config, local_speech);
     let live_voice_missing = live_voice_missing(&config);
     let access = crate::access::access_of(crate::access::Caller::from(who), &config);
 
@@ -770,6 +780,7 @@ pub async fn detail(
             None
         },
         live_voice,
+        speech,
         live_voice_missing,
         live_voice_end_of_utterance_ms: match config.tools.live_voice.settings.end_of_utterance_ms {
             crate::schema::agent::OLD_END_OF_UTTERANCE_MS => crate::schema::agent::END_OF_UTTERANCE_MS,
@@ -1654,12 +1665,12 @@ mod live_voice_input_tests {
     #[test]
     fn an_agent_that_can_hear_offers_a_call() {
         let mut config = body(serde_json::json!({ "tts": true })).into_config();
-        assert!(!live_voice_available(&config), "a voice alone hears nothing");
+        assert!(!live_voice_available(&config, LocalSpeech::Server), "a voice alone hears nothing");
         assert_eq!(live_voice_missing(&config), Some("recognizer"));
 
         config.tools.stt.enabled = true;
         config.tools.tts.enabled = false;
-        assert!(live_voice_available(&config), "without a voice it answers in text");
+        assert!(live_voice_available(&config, LocalSpeech::Server), "without a voice it answers in text");
         assert_eq!(live_voice_missing(&config), None);
     }
 
@@ -1668,11 +1679,11 @@ mod live_voice_input_tests {
         // A block saved with `enabled: true` before the switch went offers nothing on its own, and
         // `enabled: false` no longer hides a call from an agent that can hear.
         let mut config = body(serde_json::json!({ "live_voice": { "enabled": true } })).into_config();
-        assert!(!live_voice_available(&config));
+        assert!(!live_voice_available(&config, LocalSpeech::Server));
         config.tools.live_voice.enabled = false;
         config.tools.stt.enabled = true;
         config.tools.tts.enabled = true;
-        assert!(live_voice_available(&config));
+        assert!(live_voice_available(&config, LocalSpeech::Server));
     }
 
     #[test]
