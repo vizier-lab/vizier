@@ -359,7 +359,7 @@ Two small depths belong to controls, not to things that float.
 
 **Key** (`key` + `shadow-key`, or `shadow-key-ink` under an ink fill) is something to press: its face with a 1px lower edge. Held down, it moves 1px and the edge goes. One that stays chosen (a pad, a chip, a muted mic) stays down, as a well.
 
-**Well** (`well` + `shadow-well`) is something that takes a value: fields, selects, search, an empty checkbox, the slot under a segmented control or a switch. It is a little darker than whatever it is on.
+**Well** (`well` + `shadow-well`) is something that takes a value: fields, selects, search, an empty checkbox, the slot under a segmented control or a switch. It is a little darker than whatever it is on. On the frame (the rail) it is `well-shell`, which is shallower in a dark theme, where the frame is already dark: the theme's color must still show in it.
 
 Both are worked out from the ground they stand on, so installed themes get them with no colors of their own.
 

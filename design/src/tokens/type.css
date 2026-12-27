@@ -265,6 +265,8 @@
   --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.12);
   /* How much darker than its ground a well is. A dark page has little room below it. */
   --vz-well-depth: 4.5%;
+  /* A well on the frame, which is already darker than a panel in a dark theme. */
+  --vz-well-depth-shell: 4.5%;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -276,6 +278,7 @@
     --vz-shadow-key-shell: 0 1px 0 rgb(255 255 255 / 0.3);
     --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.7);
     --vz-well-depth: 45%;
+    --vz-well-depth-shell: 18%;
   }
 }
 
@@ -287,4 +290,5 @@
   --vz-shadow-key-shell: 0 1px 0 rgb(255 255 255 / 0.3);
   --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.7);
   --vz-well-depth: 45%;
+  --vz-well-depth-shell: 18%;
 }

@@ -185,11 +185,11 @@ const TILE = "relative grid size-42 shrink-0 place-items-center rounded-lg trans
  */
 const seat = (held?: boolean) =>
   held
-    ? "translate-y-1 border border-transparent well text-fg shadow-well"
+    ? "translate-y-1 border border-transparent well-shell text-fg shadow-well"
     : "border border-border-strong bg-ground text-fg shadow-key-shell hover:border-border-hover active:translate-y-1 active:shadow-none";
 
 /** Home and the foot's icons: flat until they are where you are, then held down like a tile. */
-const iconSeat = (held?: boolean) => (held ? "well text-fg shadow-well" : "text-muted hover:bg-surface hover:text-fg");
+const iconSeat = (held?: boolean) => (held ? "well-shell text-fg shadow-well" : "text-muted hover:bg-surface hover:text-fg");
 
 /** The marker that tells which tile is open. One element shared by all tiles, so it slides. */
 function Marker({ id }: { id: string }) {
@@ -582,7 +582,7 @@ export function Rail({
         marker={marker}
         className={cx(
           // A draft is unsettled: dashed and flat until it is a real app.
-          app.draft ? cx("border border-dashed border-border-strong", app.appId === activeAppId ? "well text-fg shadow-well" : "text-muted hover:text-fg") : seat(app.appId === activeAppId),
+          app.draft ? cx("border border-dashed border-border-strong", app.appId === activeAppId ? "well-shell text-fg shadow-well" : "text-muted hover:text-fg") : seat(app.appId === activeAppId),
         )}
         onClick={(e) => dragged.current && e.preventDefault()}
         menuOpen={inFolder ? tileMenu === key : undefined}
@@ -706,7 +706,7 @@ export function Rail({
           data-rail-open={entry.id}
           className={cx(
             "-mx-6 flex w-54 flex-col items-center gap-8 rounded-xl border px-6 pt-6 pb-8 transition-colors duration-[var(--vz-duration-base)]",
-            leaving === entry.id ? "border-dashed border-ink bg-transparent" : "border-transparent well shadow-well",
+            leaving === entry.id ? "border-dashed border-ink bg-transparent" : "border-transparent well-shell shadow-well",
           )}
         >
           <button
@@ -844,7 +844,7 @@ export function Rail({
             active={addActive}
             className={cx(
               "border border-dashed",
-              addActive ? "border-border-hover well text-fg shadow-well" : "border-border-strong text-muted hover:border-border-hover hover:text-fg",
+              addActive ? "border-border-hover well-shell text-fg shadow-well" : "border-border-strong text-muted hover:border-border-hover hover:text-fg",
             )}
           >
             <Icon name="plus" size={16} />

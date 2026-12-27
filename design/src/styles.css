@@ -366,6 +366,10 @@
 @utility well {
   background-color: color-mix(in srgb, black var(--vz-well-depth), transparent);
 }
+/* The same on the frame (the rail), as `shadow-key-shell` is to `shadow-key`. */
+@utility well-shell {
+  background-color: color-mix(in srgb, black var(--vz-well-depth-shell), transparent);
+}
 
 /* The dotted rule: one section ends and the next begins. A dashed line is a place to add something
    or something unsettled, so the two never stand for each other. */
