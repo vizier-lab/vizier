@@ -1973,6 +1973,32 @@ async fn send_now_cuts_off_a_script_waiting_on_the_person() {
     runtime.shutdown().await.unwrap();
 }
 
+/// Stop closes the dialog of the script it ends, and the conversation can ask again at once.
+#[tokio::test(flavor = "multi_thread")]
+async fn abort_closes_the_dialog_a_script_was_waiting_on() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else {
+        return;
+    };
+    let transport = runtime.transport();
+    let session = webui_session("abort-asks");
+    let open = || runtime.deps().questions.open_asks(&session);
+    let ask = run_python("ask_sensitive_input(purpose='to go on')", false, None);
+
+    let _first = send_message(transport, &session, &ask, false).await;
+    eventually(10, || async { !open().is_empty() }).await;
+    let stopped = open();
+    stop(transport, &session).await;
+    eventually(5, || async { open().is_empty() }).await;
+
+    let _second = send_message(transport, &session, &ask, false).await;
+    eventually(10, || async { !open().is_empty() }).await;
+    assert_ne!(open(), stopped);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(!open().is_empty(), "the stopped turn's end leaves the new dialog alone");
+
+    runtime.shutdown().await.unwrap();
+}
+
 /// A script that has asked its questions was about to end the turn with them, so it is cut off,
 /// along with the command it is running, and the questions go with it.
 #[tokio::test(flavor = "multi_thread")]

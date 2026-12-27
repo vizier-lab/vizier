@@ -323,6 +323,14 @@ pub async fn agent_process(
                             &response_tx,
                         )
                         .await;
+                        // A dialog belongs to the turn that opened it, and that turn is over.
+                        crate::questions::sensitive::abandon_session(
+                            &deps.storage,
+                            &deps.transport,
+                            &deps.questions,
+                            &session,
+                        )
+                        .await;
                         let by = Canceller::Person(request.user.clone());
                         deps.detached.cancel_moved(&session, by).await;
                         if let Some(task) = stopping {
@@ -428,6 +436,15 @@ pub async fn agent_process(
                         deps.detached.cancel_moved(&finished.session, Canceller::Person(user)).await;
                     }
                     if !session_is_busy(&turns, &session_queues, &finished.session) {
+                        // Or opened a dialog just then. With a newer turn running, the open
+                        // dialog may be that one's.
+                        crate::questions::sensitive::abandon_session(
+                            &deps.storage,
+                            &deps.transport,
+                            &deps.questions,
+                            &finished.session,
+                        )
+                        .await;
                         clear_idle_scratch(&deps.storage, &finished.session).await;
                     }
                     continue;
