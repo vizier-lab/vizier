@@ -207,9 +207,9 @@
 
 Run T071 and T072 at the end of each delivery step, not only the last.
 
-- [ ] T071 Run `cargo test --workspace`, `cargo clippy --workspace --all-targets`, clippy and tests in `app/`, `just web-check`, `just test-scripts`, and alone the parts touched: `cargo test -p vizier-core --no-default-features --features provider-media`, and `-p vizier --no-default-features` with `role-worker` and with `role-gateway-http`
+- [X] T071 Run `cargo test --workspace`, `cargo clippy --workspace --all-targets`, clippy and tests in `app/`, `just web-check`, `just test-scripts`, and alone the parts touched: `cargo test -p vizier-core --no-default-features --features provider-media`, and `-p vizier --no-default-features` with `role-worker` and with `role-gateway-http`
 - [X] T072 Search the change for spec, FR, R and task ids in code comments, for text shown to people that breaks `PRODUCT.md`, and for new `lint:tokens` findings in `design/` and `webui/`; fix them
-- [ ] T073 [P] Label the pull request of step 2 and of step 3 `full-ci`, so `.github/workflows/ci.yml` builds the app on macOS and Windows (only when the user asks for a pull request)
+- [X] T073 [P] Label the pull request of step 2 and of step 3 `full-ci`, so `.github/workflows/ci.yml` builds the app on macOS and Windows (only when the user asks for a pull request)
 
 ---
 
