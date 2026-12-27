@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.20.2] - 2026-12-27
+
+### 🚀 Features
+
+- *(webui)* Style Markdown in the message box as it is typed
+- *(companion)* Do several steps in one call and say what changed (#291)
+- *(webui)* Make Home quiet: what waits, a message box and the agents' faces
+- *(webui)* Draw work nobody typed as a closed divider
+- *(design)* Make controls keys and wells, and add custom backgrounds (#293)
+
+### 🐛 Bug Fixes
+
+- *(webui)* Shape loading skeletons like their pages, and show one while a chat loads
+- *(core)* Push a woken turn's reply to the conversation it runs in
+- *(webui)* Draw plain sigils in black and white in every theme
+
+### 🧪 Testing
+
+- *(design)* Give the work divider its inventory id
 ## [0.20.1] - 2026-12-27
 
 ### 🚀 Features
@@ -31,6 +50,10 @@ All notable changes to this project will be documented in this file.
 ### 🧪 Testing
 
 - *(fleet)* Stop expecting a live lease when the leader steps down
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.20.1
 ## [0.20.0] - 2026-12-25
 
 ### 🚀 Features
