@@ -14,6 +14,7 @@ import {
     PromptRuler,
     StoppedNote,
     UserMessage,
+    WorkDivider,
 } from '@vizier/design'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
@@ -551,17 +552,16 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             if ('woken' in content || 'app_scheduled' in content) {
                 // The agent started this turn in this conversation itself, or an
                 // app's schedule did. It is not the person's message, so it is drawn
-                // as the agent's own card — the work it was given, above the trail of what it
-                // did.
+                // as a closed divider above the trail of what it did: the instruction is long
+                // and was not written for the person, so they open it if they want it.
                 arrive(
-                    <BackgroundReportCard
+                    <WorkEntry
                         key={e.uid}
                         agentId={agent.id}
-                        title={'woken' in content ? 'Worked on this' : `Scheduled: ${content.app_scheduled.schedule}`}
+                        label={'woken' in content ? 'Worked on this' : `Scheduled: ${content.app_scheduled.schedule}`}
                         meta={time(e.timestamp)}
-                    >
-                        <Markdown size="document" entities={agent.id}>{requestText(content)}</Markdown>
-                    </BackgroundReportCard>,
+                        instruction={requestText(content)}
+                    />,
                     e.uid
                 )
                 continue
@@ -930,6 +930,30 @@ function HistorySkeleton() {
         return () => clearTimeout(t)
     }, [])
     return due ? <Skeleton variant="chat" className="mt-auto" /> : null
+}
+
+function WorkEntry({ agentId, label, meta, instruction }: { agentId: string; label: string; meta: string; instruction: string }) {
+    const [open, setOpen] = useState(false)
+    return (
+        <div className="flex flex-col gap-8">
+            <WorkDivider agentId={agentId} label={label} meta={meta} open={open} onClick={() => setOpen((o) => !o)} />
+            <Presence>
+                {open && (
+                    <motion.div
+                        key="instruction"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        className="overflow-hidden"
+                    >
+                        <HandoverSummary heading="Instruction">
+                            <Markdown entities={agentId}>{instruction}</Markdown>
+                        </HandoverSummary>
+                    </motion.div>
+                )}
+            </Presence>
+        </div>
+    )
 }
 
 function CheckpointEntry({ handover, kind, agentId }: { handover: string | null; kind: 'checkpoint' | 'lobotomy'; agentId: string }) {

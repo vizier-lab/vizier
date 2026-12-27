@@ -58,6 +58,15 @@ describe('a message waiting for the agent', () => {
     })
 })
 
+describe('work the agent was started on', () => {
+    it('is a closed divider, with the instruction kept out of the way', () => {
+        const html = draw([entry('w', { Request: { user: 'plug', timestamp: '2026-10-23T10:00:00Z', content: { woken: 'a very long instruction' } } })])
+        expect(html).toContain('Worked on this')
+        expect(html).toContain('aria-expanded="false"')
+        expect(html).not.toContain('a very long instruction')
+    })
+})
+
 describe('the divider a reset leaves behind', () => {
     it('draws a checkpoint and says whether it handed anything over', () => {
         expect(draw([entry('cp', { Checkpoint: 'the handover' })])).toContain('Checkpoint · handed over')
