@@ -105,7 +105,7 @@ export function useSchemeColors(): string[] | null {
 
 /**
  * The scheme's five palette hues, or null when it has none (Vizier, or a scheme with a grey accent).
- * Sigils read them here rather than from CSS so the default keeps its ink dots exactly.
+ * Sigils read them here rather than from CSS so the default keeps its plain dots exactly.
  */
 export function useSchemeHues(): string[] | null {
   return useSyncExternalStore(subscribe, () => snapshot().hues, () => null);

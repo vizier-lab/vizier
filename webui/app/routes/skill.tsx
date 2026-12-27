@@ -73,7 +73,7 @@ export default function SkillPage() {
             }
         >
             {!skill ? (
-                <Skeleton lines={14} />
+                <Skeleton variant="prose" />
             ) : (
                 <>
                     <article className="max-w-[72ch]">

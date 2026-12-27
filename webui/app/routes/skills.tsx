@@ -60,14 +60,14 @@ function SkillList({ agentId }: { agentId: string }) {
             {failed ? (
                 <PageEmpty kind="error" title="Couldn’t load the skills" message={failed.message} />
             ) : !first ? (
-                <Skeleton lines={5} />
+                <Skeleton variant="sections" />
             ) : total === 0 ? (
                 <PageEmpty kind="empty" icon="skills" title="No skills yet" message="A skill is a reusable behaviour the agent, or you, can invoke by name." action={add} />
             ) : listing ? (
                 <>
                     {find}
                     {!list.data ? (
-                        <Skeleton lines={5} />
+                        <Skeleton variant="rows" />
                     ) : list.data.items.length === 0 ? (
                         <NothingMatched />
                     ) : (

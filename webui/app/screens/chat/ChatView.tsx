@@ -1,3 +1,4 @@
+import { isNewTopic, newTopicId, topicUsed } from '../../lib/newTopic'
 import { DeleteConversation, type DeleteTarget } from './DeleteConversation'
 import { HostLine, IconButton, focusMessageField } from '@vizier/design'
 import { nanoid } from 'nanoid'
@@ -215,6 +216,10 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const usage = state.context ?? (!chatChoice?.model && defaultWindow ? { used: 0, window: defaultWindow } : null)
 
     const meta = useTurns((s) => s.meta[key])
+    const said = state.entries.length > 0
+    useEffect(() => {
+        if (said && topicId) topicUsed(topicId)
+    }, [said, topicId])
     const { jump, onJumped } = useJump()
     const prompts = useTurns((s) => s.prompts[key])
     const connection = useConnection((s) => s.state[key]) ?? 'connecting'
@@ -411,7 +416,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
 
     // The same fresh topic the picker's "New conversation" opens, one click from the header.
     const newConversation = (
-        <IconButton variant="ghost" icon="plus" aria-label="New conversation" onClick={() => onNavigate(nanoid(10))} />
+        <IconButton variant="ghost" icon="plus" aria-label="New conversation" onClick={() => onNavigate(newTopicId())} />
     )
 
     return (
@@ -501,6 +506,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                             onScrollbarWidth={setScrollbarWidth}
                             onScrolled={setScrolled}
                             state={state}
+                            loading={!meta?.loaded && !(topicId && isNewTopic(topicId))}
                             agent={{ id: agentId, name: agentName, image: agentImage, live: ['live', 'running'].includes(agentState(health)) }}
                             greeting={chrome?.greeting ?? opening}
                             greetingMeta={chrome?.greetingMeta}
@@ -690,7 +696,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                 channel={channel}
                 target={deleting}
                 onClose={() => setDeleting(null)}
-                onDeleted={() => onNavigate(nanoid(10))}
+                onDeleted={() => onNavigate(newTopicId())}
             />
             <SensitiveAskDialog
                 ask={Object.values(state.asks)[0] ?? null}

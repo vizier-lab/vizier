@@ -66,7 +66,7 @@ export default function SettingsCleanup() {
         <PageFrame title="Cleanup" width="column">
             {problem && <Notice className="mb-24" tone="failed" title="Something went wrong">{problem}</Notice>}
             {!status || !draft ? (
-                !problem && <Skeleton className="h-96" />
+                !problem && <Skeleton variant="sections" />
             ) : (
                 <>
                     <Sections>
@@ -289,7 +289,7 @@ function CleanUpNow({ status, busy, onStart, onEnd }: { status: CleanupStatus; b
                 {none ? (
                     <p className="type-small text-muted">Turn on at least one.</p>
                 ) : !preview ? (
-                    <Skeleton className="h-64" />
+                    <Skeleton variant="rows" lines={3} />
                 ) : nothing ? (
                     <p className="type-small text-muted">Nothing is that old. Nothing would be removed.</p>
                 ) : (

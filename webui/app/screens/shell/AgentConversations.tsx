@@ -1,5 +1,5 @@
+import { newTopicId } from '../../lib/newTopic'
 import { SessionList } from '@vizier/design'
-import { nanoid } from 'nanoid'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { renameTopic } from '../../api/endpoints/chat'
@@ -81,7 +81,7 @@ export function AgentConversations({ agentId }: { agentId: string }) {
             }))
     }, [items, pinned, turns, hosted, chats, topicId, channel, agentId])
 
-    const newConversation = () => navigate(`/${agentId}/chat/${nanoid(10)}`)
+    const newConversation = () => navigate(`/${agentId}/chat/${newTopicId()}`)
 
     useEffect(() => setShown(SESSIONS_STEP), [agentId, sessionSearch])
     useEffect(() => setSessionQuery(''), [agentId])
@@ -129,7 +129,7 @@ export function AgentConversations({ agentId }: { agentId: string }) {
                 onClose={() => setDeleting(null)}
                 onDeleted={(topic) => {
                     listChanged()
-                    if (topicId && decodeURIComponent(topicId) === topic) navigate(`/${agentId}/chat/${nanoid(10)}`)
+                    if (topicId && decodeURIComponent(topicId) === topic) navigate(`/${agentId}/chat/${newTopicId()}`)
                 }}
             />
         </>

@@ -2770,6 +2770,8 @@ async fn a_wake_starts_a_turn_in_another_conversation() {
     let target = web_session("work");
 
     let instruction = answer_with("the work is done", 0);
+    // A page that has the woken conversation open.
+    let mut events = runtime.transport().subscribe_session_events();
     let code = format!(
         "wake_session(target='http__e2e__harness', topic_id='work', instruction={instruction:?}, wait=True)"
     );
@@ -2800,6 +2802,22 @@ async fn a_wake_starts_a_turn_in_another_conversation() {
         .filter(|h| matches!(h.content, SessionHistoryContent::Response(_)))
         .collect();
     assert_eq!(replies.len(), 1, "{history:#?}");
+
+    // And it is pushed to that page, not only saved for the next reload.
+    let pushed = async {
+        loop {
+            let event = events.recv().await.expect("events");
+            if event.session == target
+                && let vizier_core::transport::SessionFrame::Response(response) = event.frame
+                && matches!(response.content, VizierResponseContent::Message { .. })
+            {
+                return;
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), pushed)
+        .await
+        .expect("the reply reaches whoever watches the conversation");
 }
 
 /// Spec 067 quickstart §5: a conversation of somebody else, and one the machinery owns, are

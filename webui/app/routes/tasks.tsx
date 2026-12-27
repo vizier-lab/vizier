@@ -105,7 +105,7 @@ export default function Schedule() {
             {error && !tasks ? (
                 <PageEmpty kind="error" title="Couldn’t load the schedule" message={error.message} action={<Button onClick={() => void load()}>Retry</Button>} />
             ) : !tasks ? (
-                <Skeleton lines={6} />
+                <Skeleton variant="sections" />
             ) : empty ? (
                 <PageEmpty kind="empty" icon="calendar" title="No tasks scheduled" message="A task is an instruction the agent carries out on a schedule, or once." action={add || undefined} />
             ) : view === 'calendar' && !group ? (

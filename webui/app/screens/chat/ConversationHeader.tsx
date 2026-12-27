@@ -1,3 +1,4 @@
+import { newTopicId } from '../../lib/newTopic'
 import {
     IconButton,
     MobileTopBar,
@@ -7,7 +8,6 @@ import {
     TopicHeader,
     type MobileTopBarAgent,
 } from '@vizier/design'
-import { nanoid } from 'nanoid'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { sharesOfConversation } from '../../api/shares'
@@ -156,7 +156,7 @@ export function ConversationHeader({
     const [open, setOpen] = useState(false)
     // Choosing a conversation in the sheet navigates; the sheet closes behind it.
     useEffect(() => setOpen(false), [pathname, search])
-    const fresh = () => navigate(`/${agentId}/chat/${nanoid(10)}`)
+    const fresh = () => navigate(`/${agentId}/chat/${newTopicId()}`)
 
     const select = (c: ConversationItem) => {
         setOpen(false)

@@ -117,7 +117,7 @@ export default function SettingsUsers() {
             {list.error && !list.data ? (
                 <PageEmpty kind="error" title="Couldn’t load the users" message={list.error.message} />
             ) : !list.data ? (
-                <Skeleton lines={4} />
+                <Skeleton variant="rows" />
             ) : (
                 <>
                     {(searching || needsSearch(total)) && (

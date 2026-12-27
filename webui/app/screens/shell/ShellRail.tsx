@@ -1,5 +1,5 @@
+import { newTopicId } from '../../lib/newTopic'
 import { Rail, UserMenu, type RailAgent, type RailApp, type RailAgentPage, type RailCreateChoice, type RailEntry, type RailGesture, type RailItem, type RailSection } from '@vizier/design'
-import { nanoid } from 'nanoid'
 import { useRef } from 'react'
 import { openImport } from '../agents/openImport'
 import { useLocation, useNavigate } from 'react-router'
@@ -168,7 +168,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
         const keys = 'folder' in gesture ? [] : [gesture.key, 'target' in gesture ? gesture.target : '']
         if (keys.includes('app:proposed')) return
         const current = section === 'agents' ? agentEntries : appEntries
-        const next = apply(current, gesture, () => nanoid(10))
+        const next = apply(current, gesture, () => newTopicId())
         if (next !== current) useRail.getState().apply(section, next)
     }
 
@@ -214,7 +214,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                         const p = navPageOf(page)
                         return p && p !== 'chat' ? p : undefined
                     })(),
-                    onNew: (id) => navigate(`/${id}/chat/${nanoid(10)}`),
+                    onNew: (id) => navigate(`/${id}/chat/${newTopicId()}`),
                     onSelect: (id, p: RailAgentPage) => navigate(`/${id}${PAGE_PATH[p]}`),
                 }}
                 user={

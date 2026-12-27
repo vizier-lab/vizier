@@ -58,7 +58,7 @@ export default function SettingsApiKeys() {
             {list.error && !list.data ? (
                 <PageEmpty kind="error" title="Couldn’t load your keys" message={list.error.message} />
             ) : !list.data ? (
-                <Skeleton lines={4} />
+                <Skeleton variant="rows" />
             ) : total === 0 && !searching ? (
                 <PageEmpty kind="empty" icon="key" title="No API keys" message="Make a key to call the Vizier API from a script." action={add} />
             ) : (

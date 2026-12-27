@@ -159,7 +159,7 @@ export default function IntegrationsAddons() {
                 {error && !data ? (
                     <PageEmpty kind="error" title="Couldn’t load addons" message={error.message} />
                 ) : !loaded ? (
-                    <Skeleton lines={4} />
+                    <Skeleton variant="rows" />
                 ) : (
                     <>
                         {items.length === 0 ? (

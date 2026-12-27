@@ -8,12 +8,14 @@ import { sigilCells } from "./sigilCells";
 const draw = (props: Parameters<typeof Sigil>[0]) => renderToStaticMarkup(createElement(Sigil, props));
 
 describe("an agent with no profile", () => {
-  it("draws the plain sigil it always did: ink dots on the ground, one dot per lit cell", () => {
+  it("draws the plain sigil it always did: dots in the text color on the ground, one dot per lit cell", () => {
     const html = draw({ agentId: "research" });
     expect(html).toContain("border-border-strong bg-ground");
     expect(html).not.toContain("background-color");
     expect(html.match(/<circle/g)?.length).toBe(sigilCells("research").filter(Boolean).length);
-    expect(html).toContain("fill-ink");
+    expect(html).toContain("fill-fg");
+    // Ink is the accent in a colored theme, which would tint a plain face.
+    expect(html).not.toContain("fill-ink");
   });
 
   it("is the same when the surrounding provider has nothing for it", () => {

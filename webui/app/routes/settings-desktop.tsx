@@ -73,7 +73,7 @@ export default function SettingsDesktop() {
         <PageFrame title="Desktop" width="column">
             {problem && <Notice className="mb-24" tone="failed" title="Something went wrong">{problem}</Notice>}
             {!settings ? (
-                <Skeleton className="h-96" />
+                <Skeleton variant="sections" />
             ) : (
                 <>
                     <Sections>

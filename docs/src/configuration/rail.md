@@ -27,7 +27,7 @@ If an agent is deleted or no longer shared with you, it simply drops out of its 
 
 ## On a phone
 
-There is no rail on a phone. Home and the agent switcher show the same order, and a folder is a row that opens to show what is in it. You rearrange on a computer.
+There is no rail on a phone. The agent switcher shows the same order, and a folder is a row that opens to show what is in it. You rearrange on a computer. Home instead shows a few agents as faces, the ones you talked to last first, with the rest behind **All**.
 
 ## Over the API
 

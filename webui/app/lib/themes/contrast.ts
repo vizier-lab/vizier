@@ -36,7 +36,7 @@ export const CONTRAST_PAIRS: Pair[] = [
     pair('hue/5', 'bg/panel', 3, 'Hue 5 mark'),
 ]
 
-/** Accent and live closer than this hide the live dot on a sigil, which differs by colour alone. */
+/** Accent and live closer than this hide the live dot in the logo, which differs by colour alone. */
 export const MIN_ACCENT_LIVE_DISTANCE = 0.1
 
 export type ColorProblem = { id: string; roles: [Role, Role]; message: string }
@@ -53,7 +53,7 @@ export function colorProblems(roles: Record<Role, Hex>): ColorProblem[] {
         problems.push({
             id: 'accent-live',
             roles: ['fill/ink', 'state/live'],
-            message: `${ROLE_LABEL['fill/ink']} and ${ROLE_LABEL['state/live']} are too alike, so a sigil's live dot would disappear`,
+            message: `${ROLE_LABEL['fill/ink']} and ${ROLE_LABEL['state/live']} are too alike, so the logo's live dot would disappear`,
         })
     }
     return problems

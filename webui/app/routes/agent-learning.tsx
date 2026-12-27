@@ -229,7 +229,7 @@ function Learning({ agentId }: { agentId: string }) {
             {error && !items ? (
                 <PageEmpty kind="error" title="Couldn’t load what it learned" message={error} />
             ) : !items ? (
-                <Skeleton lines={6} />
+                <Skeleton variant="sections" />
             ) : items.length === 0 ? (
                 <PageEmpty
                     kind="empty"

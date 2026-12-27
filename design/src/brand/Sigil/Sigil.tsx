@@ -3,7 +3,7 @@ import BoringAvatar from "boring-avatars";
 import { cx } from "../../lib/cx";
 import { useAgentColors } from "../../lib/useSchemeColors";
 import { useSigilProfile } from "../../lib/SigilProfiles";
-import { dotColor, mixHex, resolveProfile, themeEnds, toneRamp, type AgentProfile, type ProfileStyle } from "../../lib/agentFace";
+import { dotColor, mixHex, plainSigil, resolveProfile, themeEnds, toneRamp, type AgentProfile, type ProfileStyle } from "../../lib/agentFace";
 import { sigilCells, sigilSignalCell } from "./sigilCells";
 
 export type SigilSize = "mini" | "xs" | "sm" | "md" | "tile" | "rail" | "lg" | "xl";
@@ -57,6 +57,7 @@ export function Sigil({ agentId, profile, size = "md", live = false, image, labe
 
   const drawn = !image && face.style !== "sigil" && tokens ? face.style : null;
   const cells = !image && !drawn ? sigilCells(face.seed) : null;
+  const plain = cells && !shade && tokens ? plainSigil(tokens) : null;
   const signal = live && cells ? sigilSignalCell(cells) : -1;
 
   return (
@@ -74,6 +75,7 @@ export function Sigil({ agentId, profile, size = "md", live = false, image, labe
         height: box,
         borderRadius: radius,
         ...(shade && !image ? { backgroundColor: shade, borderColor: edge ?? undefined } : null),
+        ...(plain ? { backgroundColor: plain.ground } : null),
         ...style,
       }}
       {...rest}
@@ -94,8 +96,8 @@ export function Sigil({ agentId, profile, size = "md", live = false, image, labe
                 cx={(i % 8) * 2 + 1}
                 cy={Math.floor(i / 8) * 2 + 1}
                 r={i === signal && dots ? 0.8 : 0.7}
-                className={i === signal ? "fill-live" : dots ? undefined : "fill-ink"}
-                style={i !== signal && dots ? { fill: dots } : undefined}
+                className={i === signal ? "fill-live" : dots ? undefined : "fill-fg"}
+                style={i !== signal && (dots ?? plain) ? { fill: dots ?? plain?.dots } : undefined}
                 stroke={i === signal && dots ? dots : undefined}
                 strokeWidth={i === signal && dots ? 0.28 : undefined}
               />

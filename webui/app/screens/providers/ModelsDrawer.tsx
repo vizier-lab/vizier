@@ -188,7 +188,7 @@ export function ModelsDrawer({ provider, onClose, onFetched }: Props) {
                                     {entriesError}
                                 </Notice>
                             ) : !entries ? (
-                                <Skeleton className="h-80" />
+                                <Skeleton variant="rows" lines={2} />
                             ) : entries.length === 0 ? (
                                 <p className="type-small text-faint">No inference profiles yet. Add the ARN of an application or system inference profile.</p>
                             ) : (
@@ -222,7 +222,7 @@ export function ModelsDrawer({ provider, onClose, onFetched }: Props) {
 
                     <SearchField aria-label="Search models" placeholder="Search models" value={query} onValueChange={setQuery} count={models ? `${shown.length}` : undefined} />
                     {!models ? (
-                        <Skeleton className="h-120" />
+                        <Skeleton variant="rows" />
                     ) : shown.length === 0 ? (
                         <p className="type-small text-faint">{catalogueModels.length === 0 ? 'No models are listed.' : 'Nothing matched.'}</p>
                     ) : (

@@ -81,7 +81,7 @@ export default function SettingsMcp() {
                     }}
                 />
             ) : !ready ? (
-                <Skeleton lines={6} />
+                <Skeleton variant="sections" />
             ) : (
                 <Sections>
                     <Section title="Global servers" description="Set up once here, then connected from an agent’s MCP page.">

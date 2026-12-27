@@ -98,7 +98,7 @@ function TaskEditForm() {
     return (
         <PageFrame width="column" back={{ href: back, label: creating ? 'Schedule' : (task?.title ?? 'Task'), state: creating ? undefined : carry }} title={creating ? 'New task' : `Edit ${task?.title ?? 'task'}`}>
             {!creating && !task ? (
-                <Skeleton lines={10} />
+                <Skeleton variant="form" />
             ) : (
                 <form
                     className="flex flex-1 flex-col"

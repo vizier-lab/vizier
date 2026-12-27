@@ -77,7 +77,7 @@ export default function SettingsRole() {
     return (
         <PageFrame width="column" back={back} title={role?.name ?? 'Role'} actions={role && <Button onClick={() => setNaming(true)}>Duplicate</Button>}>
             {!role ? (
-                <Skeleton lines={8} />
+                <Skeleton variant="sections" />
             ) : (
                 <>
                     <Sections>

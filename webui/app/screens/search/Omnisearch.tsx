@@ -1,5 +1,5 @@
+import { newTopicId } from '../../lib/newTopic'
 import { Icon, Kbd, Picker, PickerAction, SearchDialog, Segment, Sigil, type PickerSection } from '@vizier/design'
-import { nanoid } from 'nanoid'
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { transport } from '../../api/transport'
@@ -139,11 +139,11 @@ function Panel({ agentId, picking, mobile, close }: { agentId?: string; picking:
         close()
         navigate(href, state ? { state } : undefined)
     }
-    const newChat = (id: string) => go(`/${id}/chat/${nanoid(10)}`)
+    const newChat = (id: string) => go(`/${id}/chat/${newTopicId()}`)
     const pick = (id: string) => {
         if (picking === 'chat') return newChat(id)
         close()
-        void useCompanion.getState().open(id, nanoid(10))
+        void useCompanion.getState().open(id, newTopicId())
     }
     const select = (row: Row) => {
         switch (row.type) {

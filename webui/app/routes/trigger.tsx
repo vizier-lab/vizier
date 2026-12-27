@@ -97,7 +97,7 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
     if (!trigger || !kinds) {
         return (
             <PageFrame title={slug} back={back} width="column">
-                <Skeleton lines={8} />
+                <Skeleton variant="sections" />
             </PageFrame>
         )
     }

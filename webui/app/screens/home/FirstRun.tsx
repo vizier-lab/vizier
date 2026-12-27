@@ -114,7 +114,7 @@ export function FirstRun({ hello }: Props) {
                                 }}
                             />
                         ) : (
-                            <Skeleton lines={4} />
+                            <Skeleton variant="lines" lines={4} />
                         )}
                     </SetupStepCard>
                 )}

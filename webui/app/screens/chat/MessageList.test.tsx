@@ -58,6 +58,15 @@ describe('a message waiting for the agent', () => {
     })
 })
 
+describe('work the agent was started on', () => {
+    it('is a closed divider, with the instruction kept out of the way', () => {
+        const html = draw([entry('w', { Request: { user: 'plug', timestamp: '2026-10-23T10:00:00Z', content: { woken: 'a very long instruction' } } })])
+        expect(html).toContain('Worked on this')
+        expect(html).toContain('aria-expanded="false"')
+        expect(html).not.toContain('a very long instruction')
+    })
+})
+
 describe('the divider a reset leaves behind', () => {
     it('draws a checkpoint and says whether it handed anything over', () => {
         expect(draw([entry('cp', { Checkpoint: 'the handover' })])).toContain('Checkpoint · handed over')
@@ -356,5 +365,15 @@ describe("the agent's picture", () => {
         const reply = entry('end', { Response: { timestamp: '2026-10-23T10:00:01Z', content: { message: { content: 'Hello.', stats: { duration: { secs: 1, nanos: 0 }, total_input_tokens: 1, total_output_tokens: 1 } as never } } } }, '2026-10-23T10:00:01Z')
         const turn = renderToString(<MessageList {...props} state={{ ...emptyTopic(session), entries: [entry('req', { Request: { timestamp: '2026-10-23T10:00:00Z', user: 'me', content: { chat: 'hi' } } }), reply] }} />)
         expect(turn).toContain('/pic.png')
+    })
+})
+
+describe('a conversation whose history is not here yet', () => {
+    const props = { agent: { id: 'oz', name: 'Oz' }, hasOlder: false, loadingOlder: false, onLoadOlder: () => {}, onReact: () => {} }
+    const html = (loading: boolean) => renderToString(<MemoryRouter><MessageList {...props} loading={loading} state={emptyTopic(session)} /></MemoryRouter>)
+
+    it('does not say nothing was sent', () => {
+        expect(html(true)).not.toContain('Nothing sent yet')
+        expect(html(false)).toContain('Nothing sent yet')
     })
 })

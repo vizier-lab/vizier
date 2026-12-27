@@ -278,10 +278,10 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
                 diff ? (
                     <DiffView variant="code" title={`rev ${diff.from_seq} → ${diff.to_seq}`} lines={diffLines(diff)} />
                 ) : (
-                    <Skeleton lines={8} />
+                    <Skeleton variant="lines" lines={8} />
                 )
             ) : text === null ? (
-                <Skeleton lines={12} />
+                <Skeleton variant="prose" />
             ) : (
                 <article className="max-w-[72ch]">
                     <EntityBroken.Provider value={brokenLinks}>
@@ -442,7 +442,7 @@ function EditDoc({ agentId, bundle, path }: DocProps) {
                     </Notice>
                 )}
                 {doc === null ? (
-                    <Skeleton lines={14} className="min-h-0 flex-1" />
+                    <Skeleton className="min-h-0 flex-1" />
                 ) : (
                     <MarkdownEditor look="compact" mode={mobile ? 'markdown' : undefined} value={text} onChange={edit} className="min-h-[420px] flex-1" />
                 )}

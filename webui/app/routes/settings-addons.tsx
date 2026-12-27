@@ -46,7 +46,7 @@ export default function SettingsAddons() {
                         />
                     </FindBar>
                     {!shown ? (
-                        <Skeleton lines={8} />
+                        <Skeleton variant="sections" />
                     ) : shown.length > 0 ? (
                         <Sections>
                             {[

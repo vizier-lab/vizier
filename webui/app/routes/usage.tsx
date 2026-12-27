@@ -61,7 +61,7 @@ export default function Usage() {
             {error ? (
                 <PageEmpty kind="error" title="Couldn’t load usage" message={error} />
             ) : !report ? (
-                <Skeleton lines={8} />
+                <Skeleton variant="sections" />
             ) : report.summary.calls === 0 ? (
                 <PageEmpty icon="usage" title={`No calls in the last ${range} days`} message="Every call this agent makes to a model is counted here: chats, tasks, dreams, images, speech and memory search." />
             ) : (
@@ -204,7 +204,7 @@ function Costliest({ agentId, rows, dates }: { agentId: string; rows: CostlyConv
             <SidePanel open={open !== null} title={open?.row.label ?? ''} onClose={() => setOpen(null)}>
                 <div className="flex flex-col gap-24">
                     {!usage ? (
-                        <Skeleton lines={5} />
+                        <Skeleton variant="lines" lines={5} />
                     ) : (
                         <>
                             {usage.insight && <Notice tone="info" title="Worth a look">{usage.insight}</Notice>}

@@ -7,8 +7,8 @@
 //!
 //! A wake is a call, not a record: there is no row, no handle and no state machine. What it does
 //! is dispatch one request into a session — `transport.send_request` already takes any session —
-//! and, when the caller asks to wait, read the reply frames the way the scheduler reads a task
-//! run's.
+//! the reply frames go to whoever watches that conversation, and a caller that asks to wait gets
+//! the one that ends the turn.
 //!
 //! The conversation reference is the channel's slug, the same string the conversation picker
 //! lists and the WebUI's route carries, so a value taken from a listing is exactly what a wake
@@ -338,40 +338,26 @@ impl VizierTool for WakeSession {
             ..Default::default()
         };
 
-        // The reply stream is opened only when the caller waits for the answer.
-        let (response_tx, response_rx) = if args.wait.unwrap_or(false) {
-            match self.transport.reply_channel().await {
-                Ok((tx, rx)) => (Some(tx), Some(rx)),
-                Err(e) => {
-                    return Err(VizierError(format!("could not open a reply stream: {e}")));
-                }
-            }
-        } else {
-            (None, None)
-        };
+        // Every woken turn's frames go to whoever watches the conversation, waited for or not.
+        let (response_tx, ended) = self
+            .transport
+            .broadcast_reply(session.clone())
+            .await
+            .map_err(|e| VizierError(format!("could not open a reply stream: {e}")))?;
 
         self.transport
-            .send_request(session.clone(), request, response_tx)
+            .send_request(session.clone(), request, Some(response_tx))
             .await
             .map_err(|e| VizierError(format!("could not wake the conversation: {e}")))?;
 
-        // The woken turn carries on whatever happens to this call: the reply stream is the
-        // only thing this holds, and dropping it ends the wait, not the turn.
-        let reply = match response_rx {
-            Some(rx) => {
-                let mut reply = None;
-                while let Ok(response) = rx.recv_async().await {
-                    if response.ends_turn() {
-                        reply = match response.content {
-                            VizierResponseContent::Message { content, .. } => Some(content),
-                            _ => None,
-                        };
-                        break;
-                    }
-                }
-                reply
+        // The woken turn carries on whatever happens to this call.
+        let reply = if args.wait.unwrap_or(false) {
+            match ended.await.map(|response| response.content) {
+                Ok(VizierResponseContent::Message { content, .. }) => Some(content),
+                _ => None,
             }
-            None => None,
+        } else {
+            None
         };
 
         Ok(serde_json::json!({

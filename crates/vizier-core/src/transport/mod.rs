@@ -593,17 +593,38 @@ impl VizierTransport {
     /// A response sender that republishes every frame onto the session-event broadcast, for a
     /// turn nobody is waiting on (a woken report, a recovered request).
     pub async fn broadcast_sender(&self, session: VizierSession) -> Result<ResponseSender> {
+        Ok(self.broadcast_reply(session).await?.0)
+    }
+
+    #[doc(hidden)]
+    /// [`Self::broadcast_sender`] for a caller that also wants the frame that ends the turn.
+    /// Dropping the receiver ends the wait only: the frames keep reaching the session.
+    pub async fn broadcast_reply(
+        &self,
+        session: VizierSession,
+    ) -> Result<(ResponseSender, tokio::sync::oneshot::Receiver<VizierResponse>)> {
         let (tx, mut rx) = self.reply_channel().await?;
+        let (ended_tx, ended_rx) = tokio::sync::oneshot::channel();
         let transport = self.clone();
         tokio::spawn(async move {
+            let mut ended_tx = Some(ended_tx);
             while let Ok(frame) = rx.recv_async().await {
+                if frame.ends_turn()
+                    && let Some(ended) = ended_tx.take()
+                {
+                    let _ = ended.send(frame.clone());
+                }
+                // The turn already running read this request; its own frames are what show.
+                if matches!(frame.content, crate::schema::VizierResponseContent::Steered) {
+                    continue;
+                }
                 transport.publish_session_event(SessionEvent {
                     session: session.clone(),
                     frame: SessionFrame::Response(frame),
                 });
             }
         });
-        Ok(tx)
+        Ok((tx, ended_rx))
     }
 
     /// A bus request carrying the current trace, timed for `vizier.bus.request.duration`.

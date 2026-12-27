@@ -75,7 +75,7 @@ export default function SettingsAgentAccess() {
                 </Notice>
             )}
             {!access.ready ? (
-                <Skeleton className="h-96" />
+                <Skeleton variant="sections" />
             ) : (
                 <>
                     <Sections>

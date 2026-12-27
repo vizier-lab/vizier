@@ -93,7 +93,7 @@ export default function SettingsAgentChanges() {
             {error ? (
                 <PageEmpty kind="error" title="Couldn’t load the changes" message={error} />
             ) : !changes ? (
-                <Skeleton variant="lines" lines={5} />
+                <Skeleton variant="sections" />
             ) : changes.length === 0 ? (
                 <PageEmpty
                     icon="history"

@@ -36,7 +36,7 @@ export default function SettingsRoles() {
             {list.error && !list.data ? (
                 <PageEmpty kind="error" title="Couldn’t load the roles" message={list.error.message} />
             ) : !list.data ? (
-                <Skeleton lines={4} />
+                <Skeleton variant="rows" />
             ) : (
                 <>
                     {(searching || needsSearch(total)) && (

@@ -1,4 +1,5 @@
 import {
+    Skeleton,
     AgentHeader,
     AgentReply,
     IconButton,
@@ -13,6 +14,7 @@ import {
     PromptRuler,
     StoppedNote,
     UserMessage,
+    WorkDivider,
 } from '@vizier/design'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
@@ -73,6 +75,8 @@ type Props = {
     state: TopicState
     /** `live`: the agent is up (live or running), which lights its sigil's dot. */
     agent: { id: string; name: string; live?: boolean; image?: string }
+    /** The history is still being read: nothing yet does not mean nothing was said. */
+    loading?: boolean
     /** What an empty topic opens with. */
     greeting?: string
     /** The line under it; "Nothing sent yet" by default. */
@@ -130,6 +134,8 @@ function isCommand(command: string): command is 'checkpoint' | 'lobotomy' {
     return command === 'checkpoint' || command === 'lobotomy'
 }
 
+const SKELETON_AFTER = 150
+
 /** One shared empty set: a context value that is a fresh object re-renders on every call. */
 const NO_BROKEN: ReadonlySet<string> = new Set()
 
@@ -166,7 +172,7 @@ function inParts(turn: Turn) {
 const sentByPage = (content: object) =>
     'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
 
-export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, starters, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
+export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, starters, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     const refer = useContext(ReferringContext)?.refer
@@ -546,17 +552,16 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
             if ('woken' in content || 'app_scheduled' in content) {
                 // The agent started this turn in this conversation itself, or an
                 // app's schedule did. It is not the person's message, so it is drawn
-                // as the agent's own card — the work it was given, above the trail of what it
-                // did.
+                // as a closed divider above the trail of what it did: the instruction is long
+                // and was not written for the person, so they open it if they want it.
                 arrive(
-                    <BackgroundReportCard
+                    <WorkEntry
                         key={e.uid}
                         agentId={agent.id}
-                        title={'woken' in content ? 'Worked on this' : `Scheduled: ${content.app_scheduled.schedule}`}
+                        label={'woken' in content ? 'Worked on this' : `Scheduled: ${content.app_scheduled.schedule}`}
                         meta={time(e.timestamp)}
-                    >
-                        <Markdown size="document" entities={agent.id}>{requestText(content)}</Markdown>
-                    </BackgroundReportCard>,
+                        instruction={requestText(content)}
+                    />,
                     e.uid
                 )
                 continue
@@ -870,7 +875,9 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                 {/* max-w-3xl: the messages sit well inside the composer. */}
                 <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-20">
                     {hasOlder && <LoadMore look="auto" label="Load older" loading={loadingOlder} onLoad={onLoadOlder} />}
-                    {items.length === 0 && !running ? (
+                    {items.length === 0 && !running && loading ? (
+                        <HistorySkeleton />
+                    ) : items.length === 0 && !running ? (
                         <div className="my-auto flex w-full flex-col items-center gap-20">
                             <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} {...starters} />
                         </div>
@@ -912,6 +919,40 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
         </div>
         </DetachedSource.Provider>
         </EntityBroken.Provider>
+    )
+}
+
+// A read that comes back at once should not flash a placeholder.
+function HistorySkeleton() {
+    const [due, setDue] = useState(false)
+    useEffect(() => {
+        const t = setTimeout(() => setDue(true), SKELETON_AFTER)
+        return () => clearTimeout(t)
+    }, [])
+    return due ? <Skeleton variant="chat" className="mt-auto" /> : null
+}
+
+function WorkEntry({ agentId, label, meta, instruction }: { agentId: string; label: string; meta: string; instruction: string }) {
+    const [open, setOpen] = useState(false)
+    return (
+        <div className="flex flex-col gap-8">
+            <WorkDivider agentId={agentId} label={label} meta={meta} open={open} onClick={() => setOpen((o) => !o)} />
+            <Presence>
+                {open && (
+                    <motion.div
+                        key="instruction"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        className="overflow-hidden"
+                    >
+                        <HandoverSummary heading="Instruction">
+                            <Markdown entities={agentId}>{instruction}</Markdown>
+                        </HandoverSummary>
+                    </motion.div>
+                )}
+            </Presence>
+        </div>
     )
 }
 

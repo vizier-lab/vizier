@@ -1,4 +1,4 @@
-import { nanoid } from 'nanoid'
+import { newTopicId } from '../lib/newTopic'
 import { useCallback, useEffect } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { CHANNEL, listTopics } from '../api/endpoints/chat'
@@ -28,10 +28,10 @@ export default function Chat() {
         }
         listTopics(agentId, CHANNEL)
             .then((list) => {
-                if (alive) navigate(`/${agentId}/chat/${list?.[0]?.topic_id ?? nanoid(10)}`, { replace: true })
+                if (alive) navigate(`/${agentId}/chat/${list?.[0]?.topic_id ?? newTopicId()}`, { replace: true })
             })
             .catch(() => {
-                if (alive) navigate(`/${agentId}/chat/${nanoid(10)}`, { replace: true })
+                if (alive) navigate(`/${agentId}/chat/${newTopicId()}`, { replace: true })
             })
         return () => {
             alive = false

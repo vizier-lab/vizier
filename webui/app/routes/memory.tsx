@@ -126,7 +126,7 @@ function Library({ agentId, bundle }: { agentId: string; bundle?: string }) {
 
     const body = () => {
         if (error) return <PageEmpty kind="error" title="Couldn’t load memory" message={error} />
-        if (!bundles) return <Skeleton lines={6} />
+        if (!bundles) return <Skeleton variant="sections" />
         if (nothing) {
             return (
                 <PageEmpty
@@ -281,7 +281,7 @@ function NewestDocs({ agentId, bundle, className }: { agentId: string; bundle: B
             live = false
         }
     }, [agentId, bundle])
-    if (docs === undefined) return <Skeleton lines={3} />
+    if (docs === undefined) return <Skeleton variant="rows" lines={3} />
     if (docs === null) return <p className="type-small text-failed-text">Its documents could not be loaded.</p>
     return (
         <EntryList aria-label={`Documents in ${bundle.name}`} className={className} showAll={docs.total > docs.items.length ? { total: docs.total, label: 'Open all', ...go(bundleHref(agentId, bundle.name)) } : undefined}>
@@ -310,7 +310,7 @@ function BundleDocs({ agentId, bundle, found, view }: { agentId: string; bundle:
     }, [agentId, bundle, view.page, byName])
 
     if (error) return <PageEmpty kind="error" title="Couldn’t load this bundle" message={error} />
-    if (!docs) return <Skeleton lines={6} />
+    if (!docs) return <Skeleton variant="sections" />
     if (docs.total === 0) return <PageEmpty kind="empty" icon="memory" title="No documents in this bundle" message="It may have been deleted." />
     return (
         <>
@@ -372,7 +372,7 @@ function usePassages(agentId: string, query: string, bundle?: string): Found {
 
 function Passages({ agentId, found, inBundle }: { agentId: string; found: Found; inBundle?: boolean }) {
     const go = useGo()
-    if (found === undefined) return <Skeleton lines={4} />
+    if (found === undefined) return <Skeleton variant="rows" />
     if (found === null) return <PageEmpty kind="error" title="The search didn’t work" message="Try again in a moment." />
     if (found.length === 0) return <NothingMatched message="It searches meaning, not just words: try saying it another way." />
     return (
