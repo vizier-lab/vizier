@@ -5,6 +5,7 @@ import { WorkDivider } from "./WorkDivider";
 const meta = {
   title: "Components/Chat/WorkDivider",
   component: WorkDivider,
+  parameters: { vizier: { id: "X138", replaces: null } },
   args: { agentId: "scout", label: "Worked on this", meta: "10:42" },
   decorators: [(Story) => <div className="w-640">{Story()}</div>],
 } satisfies Meta<typeof WorkDivider>;
