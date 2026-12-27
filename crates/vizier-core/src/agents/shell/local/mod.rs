@@ -10,10 +10,9 @@ use crate::{
     agents::shell::{
         ShellProvider,
         outcome::{OUTPUT_CAP_BYTES, ShellCommand, ShellOutcome},
-        process_tree,
     },
     config::shell::LocalShellConfig,
-    process,
+    process::{self, tree as process_tree},
 };
 
 pub struct LocalShell {

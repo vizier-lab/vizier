@@ -63,7 +63,7 @@ fn signal_tree(pid: u32) {
         .args(["/PID", &pid.to_string(), "/T", "/F"])
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
-    crate::process::no_window_blocking(&mut taskkill);
+    super::no_window_blocking(&mut taskkill);
     let _ = taskkill.status();
 }
 

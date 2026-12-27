@@ -7,6 +7,9 @@
 
 use tokio::process::Command as AsyncCommand;
 
+pub mod environment;
+pub mod tree;
+
 /// `CREATE_NO_WINDOW`: start the child with no console window of its own.
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;

@@ -13,7 +13,6 @@ use crate::{
 pub mod docker;
 pub mod local;
 pub mod outcome;
-pub mod process_tree;
 
 pub use outcome::{ShellCommand, ShellOutcome};
 
