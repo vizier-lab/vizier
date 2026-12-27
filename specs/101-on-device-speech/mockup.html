@@ -1,0 +1,99 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>On-device speech</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/schibsted-grotesk/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/jetbrains-mono/index.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 var(--font-sans,system-ui);color:var(--foreground,#171717);background:var(--background,#fff)}
+h2{font-size:15px;font-weight:600;margin:32px 0 2px}h2:first-child{margin-top:0}
+.sub{margin:0 0 12px;font-size:13px;color:var(--muted-foreground,#666)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:12px}.pair.wide{grid-template-columns:minmax(0,1fr)}
+.vz{font:13px/normal "Schibsted Grotesk Variable",ui-sans-serif,system-ui,sans-serif;border-radius:var(--radius,10px);padding:20px 16px;background:var(--ground);color:var(--text);min-width:0}
+.vz.light{--ground:#fff;--lift:#fff;--surface:#f4f4f5;--raised:#e9e9ec;--border:#e4e4e7;--strong:#d4d4d8;--hover:#a1a1aa;--focus:#3f3f46;--faint:#6e6e78;--muted-t:#5b5b66;--soft:#3f3f46;--text:#111114;--ink:#111114;--ink-h:#2e2e33;--live:#059669;--failed:#c8371d;--failed-t:#b4321c;--shadow:0 1px 3px rgb(0 0 0/.08),0 8px 24px -6px rgb(0 0 0/.16);box-shadow:inset 0 0 0 1px #e4e4e7}
+.vz.dark{--ground:#0b0b0c;--lift:#171718;--surface:#151518;--raised:#1c1c20;--border:#242428;--strong:#303036;--hover:#45454d;--focus:#d6d6dc;--faint:#8b8b96;--muted-t:#a0a0aa;--soft:#d6d6dc;--text:#ededef;--ink:#f2f2f5;--ink-h:#d6d6dc;--live:#10b981;--failed:#e5654b;--failed-t:#f0a394;--shadow:0 10px 28px -4px rgb(0 0 0/.7);box-shadow:inset 0 0 0 1px #242428}
+.vz button{font:inherit;border:0;background:none;color:inherit;padding:0;cursor:pointer}
+.vz button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.vz p{margin:0}
+.box{background:var(--lift);border-radius:12px;box-shadow:var(--shadow)}
+.panel{padding:14px;border-bottom:1px solid var(--border)}
+.ph1{display:flex;align-items:flex-start;gap:8px}.ph1 b{flex:1;font-size:15px;font-weight:600;line-height:20px;padding-top:3px}
+.d{font-size:12.5px;line-height:18px;color:var(--muted-t)}.panel>.d{margin-top:4px;max-width:58ch}
+.need{margin:10px 0 0;padding:0;list-style:none}.need li{display:flex;align-items:center;gap:12px;min-height:30px}.need .n{font-weight:500}.need .f{margin-left:auto;font-size:12.5px;color:var(--faint)}
+.m{font-family:"JetBrains Mono Variable",ui-monospace,Menlo,monospace;font-size:12px;color:var(--muted-t);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.vz .b{height:34px;border-radius:8px;padding:0 14px;font-weight:500;border:1px solid var(--strong);white-space:nowrap}.vz .b:hover{background:var(--raised)}
+.vz .b.p{background:var(--ink);color:var(--ground);border-color:transparent;font-weight:600}.vz .b.p:hover{background:var(--ink-h)}
+.vz .b.s{height:28px;border-radius:6px;padding:0 10px}.vz .b.x{background:var(--failed);border-color:transparent;color:#fff;font-weight:600}
+.dark .b.x{color:var(--ground)!important}
+.ib{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--muted-t)!important;flex:none}.ib:hover{background:var(--raised)!important;color:var(--text)!important}
+.line{padding:12px 14px 0}.row{display:flex;align-items:center;gap:10px;min-height:28px}.row .w{font-weight:500;white-space:nowrap}
+.t{font:500 12px "JetBrains Mono Variable",ui-monospace,Menlo,monospace;color:var(--muted-t);flex:none;white-space:nowrap}
+.bar{flex:1;min-width:30px;height:4px;border-radius:9px;background:var(--strong);overflow:hidden}.bar i{display:block;height:100%;background:var(--live);border-radius:9px}.bar.ink i{background:var(--text)}
+.er .f.bad{color:var(--failed-t)}.phone .ph1 .ib{margin:-8px -8px -8px 0}.vz .lk{text-decoration:underline;text-underline-offset:2px;color:var(--text)}.under{margin-top:2px!important}.bad{color:var(--failed-t)}
+.dot{width:8px;height:8px;border-radius:9px;background:var(--live);flex:none}
+.wave{flex:1 1 0;min-width:0;height:18px;display:flex;align-items:center;justify-content:flex-end;gap:2px;overflow:hidden}.wave i{width:2px;flex:none;border-radius:9px;background:var(--text)}
+.end{color:var(--failed)!important;font-weight:500!important}
+.ph{padding:14px 14px 6px;font-size:14px;color:var(--faint)}.tools{display:flex;align-items:center;padding:6px;color:var(--muted-t);gap:2px}
+.tool{width:34px;height:34px;display:flex;align-items:center;justify-content:center;flex:none}.sp{flex:1}
+.vz .send{width:34px;height:34px;border-radius:8px;background:var(--ink);color:var(--ground);display:flex;align-items:center;justify-content:center;margin-left:8px;flex:none}
+.vz .send.no{background:var(--raised);color:var(--faint)}
+.menu{width:250px;max-width:100%;padding:4px;border:1px solid var(--strong);border-radius:10px;background:var(--lift);box-shadow:0 12px 32px -8px rgb(0 0 0/.35);margin-bottom:8px}
+.mi{display:flex;gap:10px;align-items:center;min-height:30px;padding:0 8px;color:var(--soft)}.mi svg{color:var(--muted-t);flex:none}.mi.no{align-items:flex-start;padding:7px 8px;color:var(--faint)}.mi.no svg{color:var(--faint)}.mi small{display:block;font-size:12.5px;margin-top:1px}
+.st{padding:16px 0}.st+.st{border-top:1px solid var(--border)}.st:first-child{padding-top:0}.st:last-child{padding-bottom:0}
+.cap{font-size:12.5px;color:var(--faint);margin-bottom:8px;line-height:1.4}
+.island{padding:14px}.island .head{display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:12px}.face{width:20px;height:20px;border-radius:6px;background:var(--raised);display:grid;place-items:center;font-size:11px}
+.island .line,.island .panel{padding:0 0 10px}.island .ph{padding:8px 0}.island .tools{padding:0}
+.sec{display:grid;grid-template-columns:148px minmax(0,1fr);gap:8px 32px;container-type:inline-size}.sec h3{margin:0 0 4px;font-size:13px;font-weight:600}
+.er{display:flex;align-items:center;gap:12px;min-height:42px}.er .nm{font:500 12.5px "JetBrains Mono Variable",ui-monospace,Menlo,monospace;white-space:nowrap}.er .f{margin-left:auto;font-size:12.5px;color:var(--faint);white-space:nowrap}
+.dlg{max-width:400px;padding:20px;border:1px solid var(--strong);border-radius:12px;background:var(--lift);box-shadow:0 20px 48px -12px rgb(0 0 0/.45);margin-top:14px}.dlg b{font-size:15px;font-weight:600}.dlg .acts{justify-content:flex-end}
+.fld{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}.fld label{display:block;font-weight:500;color:var(--soft);margin-bottom:6px}.in{height:40px;border:1px solid var(--strong);border-radius:8px;display:flex;align-items:center;padding:0 12px;background:var(--ground);justify-content:space-between;gap:8px;white-space:nowrap;overflow:hidden}
+.phone{max-width:375px}.phone .ib,.phone .tool,.phone .send{width:44px!important;height:44px!important}.phone .b{height:44px}
+svg{display:block}@media(max-width:560px){.sec{grid-template-columns:minmax(0,1fr)}.er{flex-wrap:wrap;gap:2px 12px;padding:6px 0}.er .d{order:9;flex-basis:100%}}
+</style></head><body>
+<h2>Try it</h2><p class="sub">In the desktop app, on a computer without the models. Press the voice button, then Download, then Start call.</p>
+<div class="pair" id="demo"></div>
+<h2>Getting the models</h2><p class="sub">Everything opens inside the message box, so typing goes on.</p><div class="pair" id="get"></div>
+<h2>Voice messages and calls</h2><p class="sub">What is new once the models are there. A normal call looks as it does today.</p><div class="pair" id="use"></div>
+<h2>Where speech can’t work</h2><p class="sub">In a browser the buttons stay, faint. Pressing one says why and what works.</p><div class="pair" id="no"></div>
+<h2>Companion island</h2><p class="sub">The same parts, without the outer box.</p><div class="pair" id="island"></div>
+<h2>Narrow, 375px</h2><p class="sub">The app in a small window, and a phone’s browser.</p><div class="pair" id="phone"></div>
+<h2>Settings › Desktop app</h2><p class="sub">A new section, shown in the desktop app only.</p><div class="pair wide" id="set"></div>
+<h2>An agent’s settings › Listen and speak</h2><p class="sub">The note appears only when the server is set to on-device speech and a local model is chosen.</p><div class="pair" id="agent"></div>
+<script>
+const P={x:'<path d="M18 6L6 18M6 6l12 12"/>',plus:'<path d="M5 12h14M12 5v14"/>',up:'<path d="M5 12l7-7 7 7M12 19V5"/>',talk:'<path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"/>',mic:'<path d="M12 19v3M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',clip:'<path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',play:'<path d="M6 3l14 9-14 9z"/>',down:'<path d="M6 9l6 6 6-6"/>',vol:'<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5zM16 9a5 5 0 0 1 0 6"/>'};
+const ic=(n,s=15)=>`<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+const x=(l,a='')=>`<button class="ib" aria-label="${l}" title="${l}" data-a="${a}">${ic('x')}</button>`;
+const btn=(l,c='',a='')=>`<button class="b ${c}" data-a="${a}">${l}</button>`;
+const tools=(no,on)=>`<div class="tools"><span class="tool">${ic('plus',16)}</span><span class="sp"></span><span>Opus 5.6</span><button class="send ${no?'no':''}" data-a="${no||on?'':'ask'}" aria-label="${on?'Send':'Start live voice'+(no?', not available here':'')}">${ic(on?'up':'talk',16)}</button></div>`;
+const panel=(t,d,body,close='Close')=>`<div class="panel"><div class="ph1"><b>${t}</b>${x(close,'idle')}</div><p class="d">${d}</p>${body}</div>`;
+const line=s=>`<div class="line">${s}</div>`;
+const comp=(top='',no,ph='Message Ada')=>`<div class="box">${top}<div class="ph">${ph}</div>${tools(no,top.includes('class="end"')||ph!=='Message Ada')}</div>`;
+const H='<li><span class="n">Listening</span><span class="m">ggml-small</span><span class="f">488 MB</span></li>',V='<li><span class="n">Speaking</span><span class="m">Kokoro-82M</span><span class="f">327 MB</span></li>';
+const why='Ada listens and speaks on this computer, not on the server. You download the models once, for every agent that uses them.';
+const ask=panel('Download Ada’s speech models?',why,`<ul class="need">${H}${V}</ul><div class="acts">${btn('Download 815 MB','p','load')}${btn('Not now','','idle')}</div>`);
+const askOne=panel('Download Ada’s speech model?','Ada listens on this computer, not on the server. You download the model once, for every agent that uses it.',`<ul class="need">${H}</ul><div class="acts">${btn('Download 488 MB','p')}${btn('Not now')}</div>`);
+const load=p=>line(`<div class="row"><span class="w">Downloading</span><span class="bar" role="progressbar" aria-valuenow="${p}"><i style="width:${p}%"></i></span><span class="t">${Math.round(815*p/100)} of 815 MB</span>${x('Cancel download','idle')}</div>`);
+const ready=(w='Ready to talk',b='Start call')=>line(`<div class="row"><span class="w">${w}</span><span class="sp"></span>${btn(b,'s','call')}${x('Dismiss','idle')}</div>`);
+const fail=line(`<div class="row"><span class="w bad">Download failed</span><span class="sp"></span>${btn('Try again','s')}${x('Dismiss')}</div><p class="d under">There’s no internet connection.</p>`);
+const space=panel('Not enough disk space','Ada’s speech models need 815 MB, and only 310 MB is free. Free up at least 505 MB, then try again.',`<div class="acts">${btn('Try again')}</div>`);
+const wave=n=>`<span class="wave">${Array.from({length:90},(_,i)=>`<i style="height:${Math.round(100*Math.min(1,.12+Math.max(0,Math.sin(i/9)+.35*Math.sin(i/3.7))*(.45+.45*Math.abs(Math.sin(i*2.3)))))}%"></i>`).join('')}</span>`;
+const call=(note,vol)=>line(`<div class="row"><span class="dot"></span><span class="w">Listening</span><span class="t">0:42</span>${wave()}<span class="ib">${ic('mic')}</span>${vol?`<span class="ib">${ic('vol')}</span>`:''}<button class="end" data-a="idle">End</button></div>${note?`<p class="d under">${note}</p>`:''}`);
+const rec=(note,act)=>`<div class="box"><div style="padding:6px"><div class="row" style="min-height:34px"><span class="ib">${ic('x')}</span><span class="ib">${ic('play')}</span><span class="bar ink" style="height:2px"><i style="width:0"></i></span><span class="t">0:07</span>${act}</div><p class="d" style="padding:2px 8px 6px" role="status">${note}</p></div></div>`;
+const noB=panel('Talking to Ada needs the desktop app','Ada listens and speaks on your computer, and a browser can’t do that. Open this chat in the Vizier app. To talk here too, Ada’s owner can choose a hosted speech provider.','');
+const menu=`<div class="menu"><div class="mi">${ic('clip')}Attach files</div><div class="mi no" aria-disabled="true">${ic('mic')}<span>Record a voice message<small>Desktop app only</small></span></div><div class="mi no" aria-disabled="true">${ic('vol')}<span>Ask for a spoken reply<small>Desktop app only</small></span></div></div>`;
+const noV='Replies come as text. <button class="lk">Download Ada’s voice</button> to hear them.';
+const isl=top=>`<div class="box island"><div class="head"><span class="face">A</span>Ada</div>${top}<div class="ph">Message Ada</div>${tools(0,top.includes('class="end"'))}</div>`;
+const st=l=>l.map(([c,h])=>`<div class="st"><div class="cap">${c}</div>${h}</div>`).join('');
+const both=(id,f)=>document.getElementById(id).innerHTML=['light','dark'].map(c=>`<div class="vz ${c}">${f(c)}</div>`).join('');
+let S='idle',pct=0,tm;const views={idle:()=>comp(),ask:()=>comp(ask),load:()=>comp(load(pct)),ready:()=>comp(ready()),call:()=>comp(call('',1))};
+const draw=()=>both('demo',()=>views[S]());draw();
+document.getElementById('demo').addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;clearInterval(tm);S=a;if(a==='load'){pct=0;tm=setInterval(()=>{pct+=2;if(pct>=100){clearInterval(tm);S='ready'}draw()},70)}draw()});
+both('get',()=>st([['Both models are missing',comp(ask)],['Only listening is missing',comp(askOne)],['Downloading. Typing goes on, and it carries on in other chats',comp(load(42),0,'What’s on my calendar tomorrow?')],['Done, after pressing the voice button. The microphone never turns on by itself',comp(ready())],['Done, after choosing Record a voice message',comp(ready('Ready to record','Record'))],['Failed',comp(fail)],['No room on the disk',comp(space)]]));
+both('use',()=>st([['A voice message being transcribed',rec('Transcribing…',`<span class="send no">${ic('up',16)}</span>`)],['It failed. The recording is kept',rec('<span class="bad">Couldn’t transcribe this.</span> Your recording is still here.',btn('Try again','s'))],['Nothing to send',rec('No speech heard. Nothing was sent.',btn('Record again','s'))],['On a call, the voice isn’t downloaded',comp(call(noV))],['On a call, the voice failed',comp(call('Replies come as text. Ada’s voice stopped working on this computer.'))],['On a call, the computer is too slow for the voice',comp(call('Replies come as text. This computer is too slow to speak them.'))]]));
+both('no',()=>st([['The plus menu',menu+comp('',1)],['After pressing the voice button',comp(noB,1)]]));
+both('island',()=>st([['The question',isl(ask)],['Downloading',isl(load(42))],['Replies as text',isl(call(noV))]]));
+both('phone',()=>`<div class="phone">${st([['The app',comp(ask)],['A browser',comp(noB,1)]])}</div>`);
+const sec=b=>`<div class="sec"><div><h3>On-device speech</h3><p class="d">Models that agents use to listen and speak on this computer.</p></div><div>${b}</div></div>`;
+const er=(n,d,f,a)=>`<div class="er"><span class="nm">${n}</span><span class="d">${d}</span>${f}${a}</div>`,fact=t=>`<span class="f">${t}</span>`;
+both('set',()=>st([['With models',sec(er('ggml-small','Listening',fact('488 MB'),btn('Delete','s'))+er('Kokoro-82M','Speaking',fact('In use on a call'),'')+er('ggml-medium','Listening',`<span class="bar" style="max-width:120px;margin-left:auto"><i style="width:30%"></i></span>${`<span class="t">30%</span>`}`,btn('Cancel','s'))+er('ggml-base','Listening','<span class="f bad">Download failed</span>',btn('Try again','s')))],['Empty',sec('<p class="d" style="padding:4px 0">No models yet. Vizier asks before it downloads one.</p>')],['Deleting one',`<div class="dlg"><b>Delete ggml-small?</b><p class="d" style="margin-top:6px">This frees 488 MB. To talk to an agent that uses it, you’ll need to download it again.</p><div class="acts">${btn('Cancel')}${btn('Delete model','x')}</div></div>`]]));
+const f=(l,v,m)=>`<div><label>${l}</label><div class="in ${m?'m':''}" style="color:var(--text)"><span>${v}</span>${ic('down',13)}</div></div>`;
+both('agent',()=>`<p class="d" style="margin-bottom:14px;max-width:60ch">Whisper and Kokoro run on each person’s computer, so they work only in the desktop app. For browsers, channels and scheduled tasks, choose a hosted provider.</p><div class="fld">${f('Listens with','whisper')}${f('Model','ggml-small · 488 MB',1)}${f('Speaks with','kokoro')}${f('Voice','af_heart',1)}</div>`);
+</script></body></html>

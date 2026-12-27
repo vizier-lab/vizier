@@ -93,8 +93,8 @@
 
 ## Phase 5: The mockup (gate for stories 3 to 6)
 
-- [ ] T029 Draw `specs/101-on-device-speech/mockup.html` after reading `DESIGN.md` and the Storybook entries `Composer`, `CallRow`, `VoiceRecorder`, `ProgressBar`, `EntryRow` and `Callout`. Both themes, and 375 px. States: the download question with name and size (one model, and two together); progress with cancel; failed; no disk space; speech unavailable in a browser; recognition failed with try again; reply shown as text and why; "On-device speech" in Settings, empty and filled; the note beside local models in the agent's settings; the companion's island
-- [ ] T030 **Gate**: the user reviews `specs/101-on-device-speech/mockup.html`. Apply their changes. No code in `design/` or `webui/` for this feature before they approve it (depends on T029)
+- [X] T029 Draw `specs/101-on-device-speech/mockup.html` after reading `DESIGN.md` and the Storybook entries `Composer`, `CallRow`, `VoiceRecorder`, `ProgressBar`, `EntryRow` and `Callout`. Both themes, and 375 px. States: the download question with name and size (one model, and two together); progress with cancel; failed; no disk space; speech unavailable in a browser; recognition failed with try again; reply shown as text and why; "On-device speech" in Settings, empty and filled; the note beside local models in the agent's settings; the companion's island
+- [X] T030 **Gate**: the user reviews `specs/101-on-device-speech/mockup.html`. Apply their changes. No code in `design/` or `webui/` for this feature before they approve it (depends on T029)
 
 ---
 
