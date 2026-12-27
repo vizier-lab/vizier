@@ -100,4 +100,6 @@ About 1.8 GB of memory (dev build, CPU). The file is 327 MB. The same 71 charact
 
 **The trip to the worker (SC-009)**, `measure_the_trip_to_the_worker` in `crates/vizier-fleet/tests/vizier_bus.rs`: a gateway asks a worker that joined Vizier's bus over TCP, 500 sentences, twice. Dev build, same computer, other builds running: median 0.3 to 0.4 ms, 95% within 0.5 to 0.9 ms, worst 8.4 ms. The reply is 0.1 s of sound (3 KB), and both ends share one computer, so a data centre's network and a full-size reply (up to 1 MB) come on top. The limit is 150 ms.
 
+**The app's model library with the published files**, `the_published_models_download_speak_and_listen` in `app/src-tauri/src/speech/mod.rs` (dev build): Kokoro with one voice and `ggml-tiny` download, match their checksums, and Whisper writes down word for word what Kokoro said. This checks that it works, not how fast it is.
+
 **Not measured**: a Windows, Linux or older Mac laptop; SC-003 and SC-004 in the app itself; the trip on a cluster of several machines, or over NATS.

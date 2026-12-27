@@ -60,7 +60,7 @@ What the server can't do in this mode, for an agent on `whisper` or `kokoro`:
 | Where | What happens | What to use instead |
 |---|---|---|
 | A browser | The microphone and the call are off, and say why | The desktop app, or a hosted provider |
-| Telegram, Discord, WhatsApp | The agent is told it can't listen to the voice message, and asks for text | A hosted provider |
+| Discord, WhatsApp | The agent is told it can't listen to the voice message, and asks for text | A hosted provider |
 | API keys and your own clients | A recording without its text is refused, and so is a call that can't do its own speech | Send the text too, or a hosted provider |
 | Tasks and other work with nobody there | The agent has no `stt_transcribe` and no `tts_generate` | A hosted provider |
 
