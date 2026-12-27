@@ -1,0 +1,400 @@
+# Feature Specification: Plugin System and Admin Policy
+
+**Feature Branch**: `103-plugin-system`
+
+**Created**: 2026-12-27
+
+**Status**: Draft
+
+**Input**: User description: "i want to create plugin system where user can add additional addons/tools, channels, hooks, and modify the webui looks. language agnostic (maybe like mcp via stdio or http, but we may also support python script via monty). a plugin is system wide, installed by user with the permission to do so. admin able to force a plugin (and addons too) on agent, and preconfigure a plugin (and addons) on agent (example: shared api key for brave search)". Refined in conversation: install from a Git URL, a folder or an archive; a build step that may call the plugin's own script; a description and requirements shown to the person installing; WebUI looks, pages, floating widgets and declared actions; one spec for all of it. A marketplace is not in scope.
+
+## Context
+
+Tools, chat platforms and MCP servers reach agents as **Connections**. New kinds of them can only be added by changing Vizier itself. An administrator can turn a kind off for the whole install, but can't require one, or set it up once for many agents.
+
+This feature adds two things that work together:
+
+| Part | What it does |
+|---|---|
+| **Policy** | Says, for each addon, built in or from a plugin, which agents have it and which of its settings are decided for them |
+| **Plugins** | Packages, written in any language, that add tools, hooks, channels and WebUI changes to an install |
+
+| Question | Answer |
+|---|---|
+| Who installs plugins? | A person whose role has the new `settings:plugins` permission |
+| Who sets policy? | A person whose role has the existing `settings:integrations` permission |
+| Who is a plugin installed for? | The whole install. Policy decides which agents use it |
+| Is a plugin's program sandboxed? | No. It runs with the Vizier server's own access, and the review says so. Its WebUI pages are sandboxed |
+| Does Vizier install software a plugin needs? | No. It says what is missing and how to get it |
+
+A plugin can run in one of three ways: as a **local program** that Vizier starts, as a **remote service** Vizier connects to, or as **embedded scripts** in Vizier's own restricted Python, which need no other software.
+
+**Terms**
+
+- **Contribution**: one thing a plugin adds: a set of tools, a hook, a channel, a theme, a page, a widget, an overlay or an action.
+- **Hook**: a check a plugin makes at a fixed point of an agent's work. It can allow, change or deny.
+- **Administrator**: here, a person with the permission the action needs.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - I set up an addon once for many agents (Priority: P1)
+
+An administrator opens Brave Search in Settings, gives it the install's shared key and locks that setting. They make it on by default for all agents. Every agent can search from its next turn. Agent owners see "Managed by your administrator" where the key would be.
+
+**Why this priority**: It is a direct request, it removes copied keys, and it is useful before any plugin exists.
+
+**Independent Test**: With two agents owned by different people, lock a shared key for Brave Search and turn it on by default. Both can search, and neither owner can see the key on any page or in any response.
+
+**Acceptance Scenarios**:
+
+1. **Given** an addon with a locked shared key, **When** an agent that has the addon uses it, **Then** it works with the shared key, and its owner entered nothing.
+2. **Given** a locked setting, **When** the owner opens the addon on their agent, **Then** the setting is shown as managed by the administrator, without its value if it is secret, and can't be changed.
+3. **Given** a setting with a default that is not locked, **When** the owner changes it, **Then** their agent uses the owner's value and other agents keep the default.
+4. **Given** an addon on by default, **When** an owner turns it off on their agent, **Then** it stays off there.
+5. **Given** a shared secret in use, **When** the administrator replaces it, **Then** every agent uses the new one from its next turn.
+6. **Given** an addon whose address decides where the key is sent, **When** the administrator shares a key, **Then** the address is locked with it, and the page says why.
+
+---
+
+### User Story 2 - I require an addon on agents (Priority: P1)
+
+An administrator makes an addon required for all agents, or for some they choose. Owners see it on their agent as required, and can't remove it or turn it off.
+
+**Why this priority**: It is a direct request, and it is what makes security plugins worth having.
+
+**Independent Test**: Require an addon for one of two agents. Try to remove it and turn it off in every way there is. Each attempt is refused, and the other agent is not affected.
+
+**Acceptance Scenarios**:
+
+1. **Given** an addon required for all agents, **When** a new agent is created, **Then** it has the addon from its first turn.
+2. **Given** a required addon, **When** the owner, the agent itself or an agent acting for a person tries to remove it, turn it off or change a locked setting, **Then** it is refused with a reason that names the policy.
+3. **Given** an addon that needs a setting no default provides, **When** an administrator tries to require it, **Then** they are asked to provide it first.
+4. **Given** a required addon, **When** the administrator lifts the requirement, **Then** agents that had set it up themselves keep their own setup, and it is gone from the others.
+5. **Given** an addon that agents already set up themselves, **When** it becomes required, **Then** their own setup is kept, and the policy's locked settings take its place while the policy holds.
+
+---
+
+### User Story 3 - I install a plugin that adds tools (Priority: P1)
+
+An administrator pastes a Git URL. Vizier shows what the plugin is, who wrote it, what it adds, what it asks for, what must be installed first and the exact commands it will run. They approve, watch it build, and turn it on. Its tools can then be added to agents like any addon.
+
+**Why this priority**: It is the base of every other plugin story.
+
+**Independent Test**: Install the same small plugin from a Git URL, an archive and a folder. Each time, add it to an agent and call its tool. Check that nothing of the plugin ran before approval.
+
+**Acceptance Scenarios**:
+
+1. **Given** a Git URL with a tag, branch or commit, **When** it is submitted, **Then** the review shows the exact commit, and that commit is what is installed.
+2. **Given** an archive or a folder, **When** it is submitted, **Then** it goes through the same review and is identified by a fingerprint of its contents.
+3. **Given** any source, **When** the review is shown, **Then** nothing from the plugin has run.
+4. **Given** a plugin with a build step, **When** the review is shown, **Then** it lists every command and the full text of every script in the package that a command calls directly.
+5. **Given** an approved plugin, **When** it builds, **Then** the administrator sees the output as it happens and can cancel.
+6. **Given** a build that fails, **When** it ends, **Then** the plugin is not turned on, the output is kept, and the administrator can try again.
+7. **Given** an installed plugin with tools, **When** someone who may manage an agent's connections looks at what can be added, **Then** the plugin is there beside the built-in addons, with a settings form.
+8. **Given** an existing MCP server, **When** its author adds a manifest and changes nothing else, **Then** it can be installed as a plugin and its tools work.
+9. **Given** a person without the permission, **When** they try to install, update or remove a plugin by any means, **Then** it is refused.
+
+---
+
+### User Story 4 - I know what a plugin needs before I install it (Priority: P1)
+
+The review lists what must be on the machine, what is already there, and what is missing, with a command or link to get it.
+
+**Why this priority**: Without it, the first sign of a missing program is a failed build that few people can read.
+
+**Independent Test**: Review a plugin that needs one program that is present, one that is missing and one optional one that is missing. Check that the list is right and that installing is blocked only by the missing required one.
+
+**Acceptance Scenarios**:
+
+1. **Given** a missing required program, **When** the review is shown, **Then** it says what it is, why it is needed and how to get it on this system, and installing is blocked until it is found.
+2. **Given** a missing optional program, **When** the review is shown, **Then** it says what will not work without it, and installing is allowed.
+3. **Given** an instruction to install something, **When** it is shown, **Then** it can be copied, and Vizier never runs it.
+4. **Given** the person installed what was missing, **When** they check again, **Then** the list is updated without starting over.
+5. **Given** a plugin that doesn't support this system or this version of Vizier, **When** it is reviewed, **Then** it says so and can't be installed.
+
+---
+
+### User Story 5 - A plugin guards what agents do (Priority: P1)
+
+An administrator installs a plugin that blocks messages and tool calls holding customer data, and requires it for all agents. When an agent tries to send such data, the call is denied, and the agent and the person see why.
+
+**Why this priority**: It is the main reason given for forcing a plugin, and a guard with gaps is worse than none.
+
+**Independent Test**: With a required plugin that denies one tool and removes one word from replies, try both in a chat, a script, a subagent, a scheduled task and a dream. Then stop the plugin and check that the guarded actions are blocked.
+
+**Acceptance Scenarios**:
+
+1. **Given** a hook on tool calls, **When** it denies a call, **Then** the tool does not run, the agent is told the reason and can go on, and the turn does not fail.
+2. **Given** a hook on tool calls, **When** a script the agent wrote calls a tool, **Then** the hook sees that call as it would any other.
+3. **Given** a hook that changes replies, **When** an agent replies, **Then** the changed text is the only one that is shown, sent or saved.
+4. **Given** a hook that changes messages, **When** a person writes while the agent is busy, **Then** that message goes through the hook too.
+5. **Given** a required guard that has stopped or doesn't answer in time, **When** an agent reaches an action it guards, **Then** the action is blocked, and the reason says the guard is unavailable.
+6. **Given** a hook that is not a guard, **When** it fails, **Then** the action goes on and the failure is recorded.
+7. **Given** several hooks on one point, **When** one denies, **Then** the action is denied, whatever the others say.
+
+---
+
+### User Story 6 - I change how the WebUI looks and what it holds (Priority: P2)
+
+An administrator installs a plugin with the company's look, a page of its own on the rail and a floating timer. They make the look the default for everyone. A person drags the timer to another corner, and it stays there.
+
+**Why this priority**: It is a direct request, but agents gain nothing from it, and it relies on the package work of story 3.
+
+**Independent Test**: Install a plugin with one of each kind of WebUI contribution. Use each on a computer and a phone, in light and dark. Then turn the plugin off and check that all of it is gone.
+
+**Acceptance Scenarios**:
+
+1. **Given** a plugin with a look, **When** an administrator makes it the default, **Then** everyone who has not chosen their own sees it. If they also lock it, everyone sees it.
+2. **Given** a plugin with a page, **When** a person opens it, **Then** it follows the current theme and can use only the abilities the review listed.
+3. **Given** a floating widget, **When** a person drags, collapses or hides it, **Then** Vizier remembers that for them.
+4. **Given** a widget an administrator made required, **When** a person tries to hide it, **Then** they can't, but they can still move and collapse it.
+5. **Given** a widget, **When** a dialog, a menu, a notification or a request for approval opens, **Then** the widget is below it.
+6. **Given** an overlay such as a watermark, **When** a person clicks through it, **Then** the click reaches what is under it.
+7. **Given** a button a plugin added to messages, **When** a person presses it, **Then** the plugin receives that message and its answer is shown.
+8. **Given** a plugin page that freezes or fails, **When** a person goes on using Vizier, **Then** the rest works as usual.
+
+---
+
+### User Story 7 - I connect agents to a chat platform Vizier doesn't know (Priority: P3)
+
+An administrator installs a plugin for Matrix. An agent's owner adds a Matrix connection with a bot's credentials, and people can talk to the agent there.
+
+**Why this priority**: It is a direct request, and it needs the most change. Everything else is useful without it.
+
+**Independent Test**: With a plugin for a test platform, connect an agent, send it a message from there and read its reply. Link an account and check that the agent knows who is writing.
+
+**Acceptance Scenarios**:
+
+1. **Given** a plugin with a channel, **When** an owner opens their agent's Channels page, **Then** the platform is listed and is set up like the built-in ones.
+2. **Given** a connected channel, **When** a person writes to the bot, **Then** the agent answers there, attachments included.
+3. **Given** a person who has not linked their account, **When** they write, **Then** they are treated as unregistered, whatever the plugin says about them.
+4. **Given** a person who proves their account with a code, **When** they write again, **Then** the agent knows them as that Vizier user.
+5. **Given** a channel's program that stops, **When** it does, **Then** it is started again with growing pauses, and the agent's page shows its state.
+
+---
+
+### User Story 8 - I keep plugins up to date, and remove them (Priority: P2)
+
+An administrator checks for an update, sees what changed, approves it, and goes back to the earlier version when it misbehaves.
+
+**Why this priority**: An installed plugin that can't be updated or undone safely becomes a risk, but the first install comes first.
+
+**Independent Test**: Update a plugin to a version that asks for one more permission and changes its build script. Check that both are shown and need approval. Go back, then remove it.
+
+**Acceptance Scenarios**:
+
+1. **Given** a plugin from a Git URL, **When** the administrator checks for updates, **Then** they are told whether there is a newer version, and nothing is changed.
+2. **Given** an update, **When** it is reviewed, **Then** changes to permissions, requirements, commands, scripts and contributions are shown against the installed version.
+3. **Given** an update that fails to build or start, **When** it does, **Then** the installed version goes on working.
+4. **Given** an updated plugin, **When** the administrator goes back, **Then** the earlier version works again without a new build.
+5. **Given** a plugin that agents use, **When** it is turned off or removed, **Then** the administrator is first told how many agents it affects and which policies require it.
+6. **Given** a removed plugin, **When** it is installed again, **Then** agents that had it have their settings back.
+
+---
+
+### User Story 9 - I write a plugin (Priority: P2)
+
+An author writes a manifest and a small program, links their folder to a Vizier of their own, and sees changes as they save.
+
+**Why this priority**: Without authors there are no plugins, but administrators can use ready ones first.
+
+**Independent Test**: Following only the documentation, write a plugin with one tool and one page, in a language Vizier has no kit for, and run it.
+
+**Acceptance Scenarios**:
+
+1. **Given** a linked folder, **When** the author changes a file, **Then** the plugin is reloaded without a new install.
+2. **Given** a manifest with a mistake, **When** it is read, **Then** the message names the field and says what is expected.
+3. **Given** a running plugin, **When** the author opens it, **Then** they see its state, its output and its recent failures.
+4. **Given** a tool or hook short enough for embedded scripts, **When** the author writes it as one, **Then** it works with no other software on the machine.
+
+---
+
+### Edge Cases
+
+- **A turn is running when a policy or plugin changes**: the turn keeps the tools it started with. A newly required guard applies from the next turn.
+- **The stored policy can't be read**: no new work starts until it can be, because a required guard might be missing. It never counts as "no policy".
+- **A required addon is also turned off for the install**: the two can't be combined. Turning it off asks to lift the requirement first.
+- **Two policies cover the same agent**: one for chosen agents wins over one for all agents, setting by setting, except that a requirement for all agents can't be weakened.
+- **A shared secret is deleted**: agents that rely on it are shown as not set up, naming the policy. A required guard in that state blocks what it guards.
+- **A required guard locks everyone out**: an administrator can always turn the plugin off in Settings, or by command on the server when the WebUI can't be used. Hooks never run on Settings.
+- **Two plugins, or a plugin and a built-in, use the same id**: the second is refused at review. Tools with the same name are kept apart by their plugin.
+- **Two hooks change the same thing**: they run in an order the administrator can see and change, each on the result of the one before.
+- **A hook answers with something invalid**: this counts as a failure of the hook.
+- **A build asks a question or for a password**: it can't be answered. The build fails, and the message says that builds can't ask.
+- **A build never ends**: it is stopped at its time limit.
+- **A script downloads something while building**: the fingerprint doesn't cover it. The review says so, and points out downloads it recognizes.
+- **An archive with files that point outside it, or that is far larger unpacked**: refused.
+- **A repository that needs a sign-in**: it can use a stored global secret. Credentials in the URL are refused, so that they are never stored or shown.
+- **A branch moved since the install**: nothing changes until an administrator updates.
+- **Vizier runs on several machines**: each machine that needs the plugin prepares the same version. One that can't is shown, and work that needs a required guard is not run there.
+- **A program a plugin needs is later removed**: the plugin is shown as unhealthy with the same help as in the review.
+- **A plugin crashes again and again**: it is restarted with growing pauses and shown as failed. Other plugins and Vizier go on.
+- **Two widgets start in the same corner**: they are stacked. A widget left outside a smaller window is brought back in.
+- **A look that can't be read, such as pale text on white**: the review warns. Appearance settings always stay readable, so a person can get out of it.
+- **An agent is exported and imported elsewhere**: its plugin settings go with it, without policy values or shared secrets. A missing plugin is named.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Access**
+
+- **FR-001**: There MUST be a new role permission, `settings:plugins`, for installing, updating, turning on and off, configuring and removing plugins. The built-in administrator role MUST have it; other existing roles MUST NOT gain it on upgrade.
+- **FR-002**: The Roles page MUST say that this permission allows running programs on the machine running Vizier.
+- **FR-003**: Setting policy MUST need `settings:integrations`. Making a WebUI contribution a default, locked or required MUST need `settings:plugins`.
+- **FR-004**: No agent, acting for itself or for a person, may install or change a plugin or a policy.
+
+**Policy**
+
+- **FR-005**: For each addon, built in or from a plugin, an administrator MUST be able to choose: off, available, on by default, or required. Every addon MUST start as available on upgrade, except those already turned off.
+- **FR-006**: On by default and required MUST apply either to all agents, present and future, or to chosen ones.
+- **FR-007**: For each setting of an addon, an administrator MUST be able to leave it to the agent, give a default the owner can change, or lock a value.
+- **FR-008**: A policy's secret setting MUST hold a reference to a global secret, never the value itself.
+- **FR-009**: Sharing a secret MUST also lock every setting that decides where that secret is sent. An addon MUST declare those settings, and one that has not MUST have all its settings locked while a secret is shared.
+- **FR-010**: Values of shared secrets MUST NOT appear in any page, response, error, log, record, export or agent-readable text.
+- **FR-011**: Refusals under a policy MUST hold for every way there is to change an agent's connections, and MUST name the policy as the reason.
+- **FR-012**: An agent's own setup MUST be kept under a policy, and be in force again when the policy is lifted.
+- **FR-013**: Agent owners MUST see which addons and settings are managed by an administrator, and which are required.
+- **FR-014**: A policy change MUST apply from each agent's next turn, on every machine, without a restart.
+- **FR-015**: Requiring an addon MUST be refused while it is missing a needed setting or is turned off.
+- **FR-016**: Channels and agents' own MCP servers keep their on/off switch only. Requiring or preconfiguring them is not part of this version.
+
+**Plugin package**
+
+- **FR-017**: A plugin MUST have a manifest with an id, a name, a version, a summary, the versions of Vizier it supports, how it runs, what it asks for and what it adds. It MAY have an icon, a longer description, an author, a license, a home page and the systems it supports.
+- **FR-018**: A plugin MUST be able to run as a local program, a remote service or embedded scripts. The first two MUST work with any language. Channels MUST need one of the first two.
+- **FR-019**: Tools MUST be offered in the way MCP servers offer them, so that an existing MCP server needs only a manifest.
+- **FR-020**: A plugin MUST be able to declare its settings with the same field types as built-in addons, for the install and for each agent.
+- **FR-021**: The manifest MUST list the plugin's permissions, each shown in plain words. Vizier MUST refuse anything of its own that the plugin asks for without having declared it.
+- **FR-022**: The review MUST state that a local program and a build step are not sandboxed and have the Vizier server's access. It MUST NOT suggest that permissions limit them.
+
+**Install**
+
+- **FR-023**: Plugins MUST be installable from a Git URL (with an optional tag, branch or commit, and an optional subfolder), an archive (uploaded or from a URL) and a folder on the server.
+- **FR-024**: Every source MUST go through the same steps: fetch, read the manifest, review, build if needed, check that it starts, turn on.
+- **FR-025**: Nothing from the plugin may run before a person approves the review.
+- **FR-026**: The installed version MUST be fixed to an exact commit or a fingerprint of its contents, shown on its page. Vizier MUST NOT update a plugin by itself.
+- **FR-027**: Installing, updating and removing MUST be possible from the WebUI and from the command line, with the same review.
+- **FR-028**: A folder MUST be copied when installed. A separate linked mode for authors MUST run it in place, reload on change, and be marked wherever the plugin is shown.
+
+**Build**
+
+- **FR-029**: A manifest MAY give build commands, with others for each system, and a time limit. A command MAY call a script, which MUST be inside the package.
+- **FR-030**: Approval MUST cover the exact commands and package contents shown. An update that changes the commands or a script they call directly MUST show the difference and need approval again.
+- **FR-031**: A build MUST run in a folder of its own, without Vizier's secrets, without a way to ask questions, and with its output shown live and kept.
+- **FR-032**: A failed, cancelled or timed-out build MUST leave the installed version as it was.
+- **FR-033**: A plugin MUST be able to offer packages built in advance for each system, which skip the build.
+- **FR-034**: The server's configuration MUST be able to forbid builds, so that only plugins that need none can be installed. Builds are allowed by default.
+
+**Requirements of a plugin**
+
+- **FR-035**: A manifest MUST be able to list what the plugin needs on the machine: a name, how to check for it, the versions accepted, whether it is for building or running, whether it is optional, why it is needed, a help link and install instructions for each system.
+- **FR-036**: The review MUST show each as found, missing or not yet checked. Before approval Vizier may only look for a program's presence; running it to read its version comes after approval.
+- **FR-037**: A missing required item MUST block the install; a missing optional one MUST NOT.
+- **FR-038**: Vizier MUST show install instructions and MUST NOT run them.
+- **FR-039**: Requirements MUST be checked again when a plugin starts, and a missing one shown as the reason it is unhealthy.
+
+**Running**
+
+- **FR-040**: A plugin MUST run once per machine and be shared by its agents by default, with each request saying which agent it is for and carrying only that agent's settings. A manifest MUST be able to ask for a separate run for each agent.
+- **FR-041**: The review MUST say whether a plugin is shared between agents, and that a shared one receives the secrets of every agent that uses it.
+- **FR-042**: An MCP server that takes its settings only when it starts MUST be run separately for each distinct set of settings.
+- **FR-043**: A plugin's failure MUST NOT stop Vizier, another plugin or an agent, except where a required guard blocks an action.
+- **FR-044**: Each plugin MUST show its state, version, recent output and recent failures to administrators, with secrets removed.
+
+**Hooks**
+
+- **FR-045**: Plugins MUST be able to hook: a message received, before a tool call, after a tool call, before a reply is saved or shown, and a handover between contexts.
+- **FR-046**: A hook MUST be able to allow, change or deny with a reason, within what its declared permissions allow. A handover can only be observed.
+- **FR-047**: Hooks MUST cover every way work is done: chats, messages to a busy agent, scripts and the calls inside them, background work, subagents, consultations, scheduled tasks, triggers, live voice, reflections and dreams.
+- **FR-048**: A denied tool call MUST NOT end the turn. A denied message MUST NOT reach the model, and its sender is told why.
+- **FR-049**: What a hook changed or denied before a reply is saved MUST NOT be stored, streamed or sent in its original form. While such a hook applies, a reply is shown only once the hook has passed it.
+- **FR-050**: Each hook MUST have a time limit and say what happens when it fails: go on or deny. For a required plugin's guard the answer MUST be deny.
+- **FR-051**: A hook applies only to agents that have its plugin. Administrators MUST be able to see and change the order of hooks.
+- **FR-052**: A hook's change or denial MUST be recorded with the plugin, the agent, the point and the reason, without the content.
+- **FR-053**: Conversations that leave no record MUST still go through hooks, and their records MUST NOT be kept.
+
+**Channels**
+
+- **FR-054**: A plugin MUST be able to add a chat platform: receive messages and attachments, send and split replies, show that the agent is working, and report its health.
+- **FR-055**: Plugin channels MUST follow the rules of built-in ones: one connection per platform per agent, a credential used once, one reader for each connection across machines, restart with growing pauses.
+- **FR-056**: Who a sender is MUST be decided by Vizier from a proven account link. A plugin gives only the platform's own id and names.
+
+**WebUI**
+
+- **FR-057**: A plugin MUST be able to give a look: colors for light and dark, fonts, corner radius, density, logo, app name and sign-in background, as data without code.
+- **FR-058**: A plugin MUST be able to add pages to the rail, an agent's tabs, Settings, Home, a side panel in chat, and a view for the result of its own tools.
+- **FR-059**: A plugin MUST be able to add floating widgets anywhere on the screen, with a starting corner and distance, a size, the screens they show on, a collapsed form and what to do on a phone.
+- **FR-060**: A plugin MUST be able to add visual overlays that never receive input.
+- **FR-061**: A plugin MUST be able to add actions to messages, the composer and search. Vizier draws them, and pressing one calls the plugin.
+- **FR-062**: Plugin pages, widgets and overlays MUST be isolated from Vizier's own page and from each other. They MUST NOT be able to read or change it, act as the signed-in person beyond their declared abilities, or obtain that person's credentials.
+- **FR-063**: The abilities a page can declare MUST be: read which agent and conversation is open, read that conversation, call its own plugin, open a screen, show a notice, and suggest a message the person sends.
+- **FR-064**: Widgets and overlays MUST stay below dialogs, menus, notices and approvals, and MUST NOT appear on sign-in, permission, approval or plugin review screens. A look may brand sign-in, but MUST NOT change how permission, approval and review screens read.
+- **FR-065**: A person MUST be able to move and collapse every widget, by keyboard too, and hide every widget that is not required. Vizier remembers it for each person.
+- **FR-066**: An administrator MUST be able to make a look the default or lock it. A person's own light or dark choice, text size and reduced motion MUST always be respected.
+- **FR-067**: Plugins MUST NOT replace built-in screens or add code or styles to Vizier's own page.
+- **FR-068**: WebUI contributions MUST work the same in the browser and the desktop app, and show only to people who may use what they refer to.
+
+**Updates, removal and record**
+
+- **FR-069**: The review of an update MUST show what changed in permissions, requirements, commands, scripts and contributions.
+- **FR-070**: At least the previous version MUST be kept ready to go back to.
+- **FR-071**: Turning off or removing a plugin that is in use MUST first say how many agents it affects. If a policy requires it, that policy MUST be lifted in the same step, after the administrator confirms it.
+- **FR-072**: Removing MUST delete the plugin's own folders, and say that files it made elsewhere stay. Agents' settings for it MUST be kept until an administrator deletes them.
+- **FR-073**: Every install, update, removal, turn on or off and policy change MUST be recorded with who, what and when. For settings only names are recorded, never values.
+- **FR-074**: There MUST be a way to turn off a plugin from the server's command line that works when the WebUI does not, and a way to start Vizier with every plugin off. With plugins off, work for agents that need a required guard MUST NOT run.
+
+**Documentation**
+
+- **FR-075**: There MUST be a guide for administrators, a guide for authors with a complete reference of the manifest and every message, and a working example for each kind of contribution.
+
+### Key Entities
+
+- **Plugin**: a package installed for the whole install: its id, source, fixed version, state and granted permissions.
+- **Plugin version**: one prepared copy of a plugin: its manifest, contents, fingerprint and build output. One is in use; the previous one is kept.
+- **Manifest**: what the author says about the plugin: description, requirements, build, how it runs, permissions, settings and contributions.
+- **Requirement**: something the machine must have for a plugin to build or run.
+- **Contribution**: one thing a plugin adds, with an id unique within the plugin.
+- **Policy**: for one addon and either all agents or chosen ones: its availability, and the default or locked value of each setting.
+- **Hook event**: a record that a hook changed or denied something, or failed.
+- **Widget placement**: where one person keeps one widget, and whether it is collapsed or hidden.
+- **Install change**: a record of one change to a plugin or a policy.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: An administrator gives 50 agents a working search addon with one shared key in under 2 minutes, and no owner enters anything.
+- **SC-002**: No page, response, error, log, record or export shows a shared secret to anyone, and no owner can cause it to be sent to an address of their choosing.
+- **SC-003**: Every way to remove, turn off or change a required addon is covered by a check that it is refused.
+- **SC-004**: From a Git URL to a tool an agent can call takes under 5 minutes of a person's time for a plugin whose requirements are met.
+- **SC-005**: In every install and update, nothing from a plugin runs before approval.
+- **SC-006**: A person who has not seen the plugin before can say, from the review alone, what it adds, what it can reach and what they must install.
+- **SC-007**: For every kind of work listed in FR-047, a required guard sees 100% of the messages, tool calls and replies it covers, and none passes while the guard is stopped.
+- **SC-008**: An install with no plugins starts and answers as fast as before. A hook adds no more than 50 milliseconds of Vizier's own time to a step.
+- **SC-009**: A failed update leaves the earlier version working every time, and going back takes under 30 seconds.
+- **SC-010**: An author who has never seen Vizier's code makes a working plugin with one tool in under 30 minutes from the guide.
+- **SC-011**: A plugin that crashes, freezes or floods its output never makes Vizier or another plugin unavailable.
+- **SC-012**: Every widget can be moved, collapsed and, unless required, hidden with the keyboard alone, and none ever covers an approval.
+- **SC-013**: An install upgraded to this version behaves as before until an administrator sets a policy or installs a plugin.
+
+## Assumptions
+
+- This is one spec by decision, delivered in this order: policy (stories 1 and 2), packages and tools (3, 4, 8, 9), hooks (5), WebUI (6), channels (7). Each step is useful without the next.
+- A person who may install plugins is trusted with the server, as one who may add a local global MCP server is today. Reviews inform that person; they don't contain a hostile plugin.
+- Sharing one run between agents departs from the rule that MCP connections belong to one agent. It is limited to plugins, whose administrator accepts it at review.
+- Embedded scripts support only a part of Python and no outside packages. They suit short tools and hooks.
+- Global secrets, extended so that policies can refer to them, are the one place shared credentials are kept.
+- People see the word *Connections* for addons and channels from plugins, as for built-in ones, and *Plugins* for the packages.
+- The desktop app can install plugins for the Vizier it hosts, with the same rules. Connected to a server, it shows that server's.
+- Every new screen is shown as a mockup and reviewed before it is built.
+
+**Not in this version**
+
+- A marketplace, ratings, publisher verification or signatures. The manifest's description and requirements are made so that one can use them later.
+- Plugins that depend on other plugins.
+- Sandboxing local programs or builds.
+- Installing system software, or updating plugins automatically.
+- Plugins installed by one person or for one agent only.
+- Replacing built-in screens, or attaching a widget to a built-in element.
+- Plugins that add model providers, storage or sign-in methods.

@@ -1,0 +1,36 @@
+# Specification Quality Checklist: Plugin System and Admin Policy
+
+**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Created**: 2026-12-27
+**Feature**: [spec.md](../spec.md)
+
+## Content Quality
+
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+
+## Requirement Completeness
+
+- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
+
+## Feature Readiness
+
+- [x] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
+
+## Notes
+
+- MCP, Git and Python are named because administrators and authors meet them directly. Permission names are kept because administrators assign them.
+- The spec is large by decision: one spec, delivered in the order given in Assumptions.
+- No clarification markers. Defaults not discussed with the user, worth a look: replies are held back until a reply hook has passed them (FR-049), policy covers addons but not channels or MCP servers (FR-016), and settings are kept after a plugin is removed (FR-072).
