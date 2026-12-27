@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Companion Mode, Fewer Rounds and Instant Commands
+# Specification Quality Checklist: Companion Mode, Fewer Rounds
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-27
@@ -31,4 +31,4 @@
 
 ## Notes
 
-- Scope, priority, voice and language were settled with the user before writing.
+- The fast path (typed and spoken commands, functions by name) was dropped from scope at the user's request.
