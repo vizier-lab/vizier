@@ -504,7 +504,7 @@ An administrator installs two plugins. **Auto memory** looks at what an agent fo
 
 ## Assumptions
 
-- This is one spec by decision, delivered in this order: policy (stories 1 and 2), packages and tools (3, 4, 8, 9), hooks (5 and 10, then 11), plugins that need others (12), WebUI (6), channels (7). Each step is useful without the next.
+- This is one spec and one pull request by decision, built in this order: policy (stories 1 and 2), packages and tools (3, 4, 8, 9), hooks (5 and 10, then 11), plugins that need others (12), WebUI (6), channels (7). All of it is released together.
 - A person who may install plugins is trusted with the server, as one who may add a local global MCP server is today. Reviews inform that person; they don't contain a hostile plugin.
 - Sharing one run between agents departs from the rule that MCP connections belong to one agent. It is limited to plugins, whose administrator accepts it at review.
 - Few plugins need others, and chains are short. No tool to solve versions is made: what doesn't fit is named, and a person decides.

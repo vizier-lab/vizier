@@ -9,7 +9,7 @@
 - **Hooks run in one gate** that every way of working has to pass, separate from today's streaming hooks.
 - **WebUI parts** are sandboxed frames, served the way agent pages are.
 
-It is one spec, delivered as six pull requests that are each useful alone.
+It is one spec and one pull request, built in six phases.
 
 ## Technical Context
 
@@ -44,7 +44,7 @@ No open questions: [research.md](research.md) settles each unknown.
 | V. Errors and tracing | Pass |
 | Feature flag | None, on purpose: no optional dependency, and a build without the gate would ignore a required guard (R13) |
 | Design before UI | Mockup exists. Components go to `design/` with stories first; density needs a token designed there |
-| API carries its proto | Every PR with routes |
+| API carries its proto | In the same commit as each route |
 | E2E with dummyplug | [quickstart.md](quickstart.md) |
 | Compatibility entries in #82 | None expected: old rows read as "available" and "no plugin" |
 
@@ -64,7 +64,7 @@ Re-checked after design: no new violations. The two exceptions are under Complex
 
 ## Delivery
 
-| PR | Stories | Contents | Done when |
+| Phase | Stories | Contents | Done when |
 |---|---|---|---|
 | 1. Policy | 1, 2 | overlay, refusals, addon and server screens, owner's view | quickstart A |
 | 2. Packages and tools | 3, 4, 8, 9 | owned kinds, manifest, install, build, host, links, updates, command line, guide | quickstart B |
@@ -73,7 +73,13 @@ Re-checked after design: no new violations. The two exceptions are under Complex
 | 5. WebUI | 6 | frames, layer, looks, pages, widgets, overlays, actions | quickstart E |
 | 6. Channels | 7 | platform, reader, set-up | quickstart F |
 
-Until PR 3 is in, a manifest with hooks is refused ("needs a newer Vizier"), and likewise `requires.plugins`, `webui` and `channel` until theirs. PR 3 is best reviewed in two halves: the gate with guards, then changes and calls back.
+All six are commits on this branch and merge together, so no release has only some of them. The phases are the order of work: each ends with its quickstart section passing, clippy at zero and the web checks green. Phase 3 is done in two halves: the gate with guards, then changes and calls back.
+
+To keep one large pull request reviewable:
+- Changes without new behaviour (owned kind text, `ChannelPlatform` losing `Copy`, moving process trees) are commits of their own.
+- Each commit builds and passes its tests, and generated files (`.proto`, `field-numbers.lock`) go with the route that caused them.
+- Master is merged in at the end of each phase.
+- The pull request is a draft from phase 1, is labelled `full-ci`, and its description lists the commits of each phase.
 
 ## Risks
 
@@ -84,6 +90,7 @@ Until PR 3 is in, a manifest with hooks is refused ("needs a newer Vizier"), and
 | One shared plugin mixes agents' settings | Settings only in the request; the test plugin answers with what it got while many agents call at once |
 | `ChannelPlatform` losing `Copy` touches 26 files | Its own commit without behaviour changes |
 | Builds differ between nodes | State for each node is shown; work needing a guard is blocked on a node without it |
+| A long-lived branch drifts from master, above all in migration numbers and `process.rs` | Merge at each phase; number migrations again before the final merge |
 | The unsandboxed trust is misread | Wording fixed in the mockup; test with someone new to it (SC-006) |
 
 ## Project Structure
