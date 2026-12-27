@@ -599,7 +599,7 @@ fn is_id(id: &str) -> bool {
 }
 
 /// Words that stand where a plugin's id would in the API's addresses.
-const RESERVED: &[&str] = &["installs", "hooks", "webui", "widgets", "brand"];
+const RESERVED: &[&str] = &["install", "installs", "hooks", "webui", "widgets", "brand"];
 
 const ID: &str = "2 to 32 lowercase letters, digits or `_`, starting with a letter";
 

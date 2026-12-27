@@ -9404,7 +9404,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The icon",
+            "description": "The icon. A plugin may bring a PNG, WebP or JPEG",
             "content": {
               "image/svg+xml": {}
             }
@@ -9936,6 +9936,598 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/plugins": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "list_plugins",
+        "responses": {
+          "200": {
+            "description": "The installed plugins by name, how each does and what it adds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_PluginView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          }
+        }
+      }
+    },
+    "/plugins/installs": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "list_plugin_installs",
+        "responses": {
+          "200": {
+            "description": "The installs and updates of the last day, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "start_plugin_install",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartInstall"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The package is being fetched. Nothing of it is run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such plugin to update"
+          },
+          "422": {
+            "description": "The source can't be used: `credentials_in_url` or `refused`"
+          }
+        }
+      }
+    },
+    "/plugins/installs/{id}": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "get_plugin_install",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Install id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How far it is, with the review once the package was read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such install"
+          }
+        }
+      }
+    },
+    "/plugins/installs/{id}/approve": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "approve_plugin_install",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Install id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveInstall"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "It is built and turned on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such install"
+          },
+          "409": {
+            "description": "`changed_since_review`, or `blocked` when something it needs is missing"
+          }
+        }
+      }
+    },
+    "/plugins/installs/{id}/cancel": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "cancel_plugin_install",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Install id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is stopped. An installed version isn't touched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such install"
+          }
+        }
+      }
+    },
+    "/plugins/installs/{id}/check": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "check_plugin_install",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Install id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What it needs was looked for again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such install"
+          }
+        }
+      }
+    },
+    "/plugins/installs/{id}/output": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "get_plugin_install_output",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Install id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "`next` of the part before",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What building it printed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_OutputPart"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          }
+        }
+      }
+    },
+    "/plugins/installs/{id}/retry": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "retry_plugin_install",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Install id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It begins again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such install"
+          },
+          "409": {
+            "description": "It is still going on"
+          }
+        }
+      }
+    },
+    "/plugins/{id}": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "get_plugin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One installed plugin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PluginDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such plugin"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "update_plugin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Turned on or off, or its settings and limits changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PluginDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such plugin"
+          },
+          "409": {
+            "description": "`needs_confirming` with what turning it off affects; send it again with `confirm`. `plugin_missing` when it needs another plugin"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "remove_plugin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "query",
+            "description": "The token of a `needs_confirming` answer",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed with its files. What agents set up for it is kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PluginRemoved"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such plugin"
+          },
+          "409": {
+            "description": "`needs_confirming` with what this affects; send it again with `confirm`"
+          }
+        }
+      }
+    },
+    "/plugins/{id}/go-back": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "go_back_plugin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The version before is in force again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PluginDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such plugin"
+          },
+          "409": {
+            "description": "There is no version before, or another plugin needs this one"
+          }
+        }
+      }
+    },
+    "/plugins/{id}/output": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "get_plugin_output",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "node",
+            "in": "query",
+            "description": "The node that runs it; the first one if left out",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "`next` of the part before",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What it printed lately, without secrets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_OutputPart"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          }
+        }
+      }
+    },
+    "/plugins/{id}/restart": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "restart_plugin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its programs are started again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PluginDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such plugin"
           }
         }
       }
@@ -14604,6 +15196,97 @@
           }
         }
       },
+      "APIResponse_InstallView": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "is_update",
+              "source",
+              "state",
+              "started_by",
+              "updated_at"
+            ],
+            "properties": {
+              "commit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fingerprint": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Exactly these files are approved."
+              },
+              "id": {
+                "type": "string"
+              },
+              "is_update": {
+                "type": "boolean"
+              },
+              "plugin_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Known once the package was read."
+              },
+              "problem": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/InstallProblem"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "review": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ReviewView"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "source": {
+                "$ref": "#/components/schemas/PluginSource"
+              },
+              "started_by": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/components/schemas/InstallState"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_IntegrationDeleted": {
         "type": "object",
         "required": [
@@ -15540,6 +16223,49 @@
           }
         }
       },
+      "APIResponse_OutputPart": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A part of some output.",
+            "required": [
+              "text",
+              "next",
+              "cut"
+            ],
+            "properties": {
+              "cut": {
+                "type": "boolean",
+                "description": "Something before this part is no longer kept."
+              },
+              "next": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Pass as `after` for what comes next.",
+                "minimum": 0
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Overview": {
         "type": "object",
         "required": [
@@ -15750,6 +16476,174 @@
             "properties": {
               "alive": {
                 "type": "boolean"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_PluginDetail": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "plugin",
+              "installed_by",
+              "installed_at",
+              "current",
+              "fields",
+              "settings",
+              "missing",
+              "limits",
+              "one_for_each_agent",
+              "programs",
+              "needs",
+              "hooks",
+              "nodes"
+            ],
+            "properties": {
+              "author": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "current": {
+                "$ref": "#/components/schemas/PluginVersionView"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Markdown."
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/KindField"
+                },
+                "description": "The settings for the whole install."
+              },
+              "homepage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HookView"
+                }
+              },
+              "installed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "installed_by": {
+                "type": "string"
+              },
+              "license": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limits": {
+                "$ref": "#/components/schemas/PluginLimits"
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Required settings nobody has set."
+              },
+              "needs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NeededView"
+                }
+              },
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PluginNode"
+                },
+                "description": "How it does on each node that runs plugins."
+              },
+              "one_for_each_agent": {
+                "type": "boolean",
+                "description": "The program of its own each agent has, rather than one for all of them."
+              },
+              "plugin": {
+                "$ref": "#/components/schemas/PluginView"
+              },
+              "previous": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PluginVersionView",
+                    "description": "The version going back returns to."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "programs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProgramCheck"
+                }
+              },
+              "settings": {
+                "type": "object",
+                "description": "What they are set to, secrets by their reference."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_PluginRemoved": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
               }
             }
           },
@@ -18319,6 +19213,100 @@
           }
         }
       },
+      "APIResponse_Vec_InstallView": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "is_update",
+                "source",
+                "state",
+                "started_by",
+                "updated_at"
+              ],
+              "properties": {
+                "commit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fingerprint": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Exactly these files are approved."
+                },
+                "id": {
+                  "type": "string"
+                },
+                "is_update": {
+                  "type": "boolean"
+                },
+                "plugin_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Known once the package was read."
+                },
+                "problem": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/InstallProblem"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "review": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ReviewView"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "source": {
+                  "$ref": "#/components/schemas/PluginSource"
+                },
+                "started_by": {
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/components/schemas/InstallState"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Vec_KindResponse": {
         "type": "object",
         "required": [
@@ -18833,6 +19821,93 @@
                   "type": "string"
                 },
                 "username": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_PluginView": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "summary",
+                "version",
+                "source",
+                "enabled",
+                "health",
+                "adds",
+                "agents",
+                "for_agents",
+                "needed_by"
+              ],
+              "properties": {
+                "adds": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PluginTrait"
+                  },
+                  "description": "What it may do and adds, what matters most first."
+                },
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UsingAgent"
+                  },
+                  "description": "The agents that have it, by name."
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "for_agents": {
+                  "type": "boolean",
+                  "description": "Whether agents can have it, as an addon."
+                },
+                "health": {
+                  "$ref": "#/components/schemas/PluginHealth",
+                  "description": "How it does, on the node where it does worst."
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "needed_by": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The installed plugins that need it."
+                },
+                "source": {
+                  "$ref": "#/components/schemas/PluginSource"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "version": {
                   "type": "string"
                 }
               }
@@ -21434,6 +22509,32 @@
           }
         }
       },
+      "ApproveInstall": {
+        "type": "object",
+        "required": [
+          "fingerprint"
+        ],
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "description": "Of the files that were reviewed."
+          },
+          "limits": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settings": {
+            "type": "object",
+            "description": "The settings for the whole install."
+          }
+        }
+      },
       "ApproveRequest": {
         "type": "object",
         "properties": {
@@ -21863,6 +22964,17 @@
           "required"
         ]
       },
+      "Blocker": {
+        "type": "string",
+        "description": "Why it can't be installed as it is.",
+        "enum": [
+          "vizier",
+          "system",
+          "programs",
+          "plugins",
+          "builds_not_allowed"
+        ]
+      },
       "BreakdownRow": {
         "type": "object",
         "required": [
@@ -22206,6 +23318,38 @@
           },
           "new_password": {
             "type": "string"
+          }
+        }
+      },
+      "Changes": {
+        "type": "object",
+        "description": "What an update changes.",
+        "required": [
+          "from",
+          "more",
+          "less",
+          "commands"
+        ],
+        "properties": {
+          "commands": {
+            "type": "boolean",
+            "description": "The commands that build or run it are others than before."
+          },
+          "from": {
+            "type": "string",
+            "description": "The version installed now."
+          },
+          "less": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginTrait"
+            }
+          },
+          "more": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginTrait"
+            }
           }
         }
       },
@@ -25799,7 +26943,8 @@
           "secret_map",
           "select",
           "number",
-          "code"
+          "code",
+          "model"
         ]
       },
       "FileFacts": {
@@ -26110,6 +27255,54 @@
           "default",
           "locked"
         ]
+      },
+      "HookView": {
+        "type": "object",
+        "description": "Where a plugin steps into what agents do.",
+        "required": [
+          "id",
+          "at",
+          "guard",
+          "after",
+          "denies_on_failure"
+        ],
+        "properties": {
+          "after": {
+            "type": "boolean",
+            "description": "It holds nothing up: it runs when the work has gone on."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "denies_on_failure": {
+            "type": "boolean",
+            "description": "The step is stopped when it fails."
+          },
+          "guard": {
+            "type": "boolean",
+            "description": "It only looks, and may stop what it sees."
+          },
+          "id": {
+            "type": "string"
+          },
+          "tells_agent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What agents are told about it."
+          },
+          "tools": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The tools it is asked about; absent for all of them."
+          }
+        }
       },
       "ImageGenProvider": {
         "type": "string",
@@ -26433,7 +27626,11 @@
           "deleted",
           "made_available",
           "on_by_default",
-          "required"
+          "required",
+          "installed",
+          "updated",
+          "went_back",
+          "removed"
         ]
       },
       "InstallEventItem": {
@@ -26565,14 +27762,124 @@
           }
         }
       },
+      "InstallProblem": {
+        "type": "object",
+        "description": "Why an install stopped, for a person and for a client.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "`manifest`, `unsafe_package`, `credentials_in_url`, `fetch_failed`, `build_failed`, …"
+          },
+          "field": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a manifest: which field is wrong."
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "InstallState": {
+        "type": "string",
+        "description": "How far an install or update got.",
+        "enum": [
+          "fetching",
+          "review",
+          "building",
+          "checking",
+          "ready",
+          "failed",
+          "cancelled"
+        ]
+      },
       "InstallSubject": {
         "type": "string",
         "description": "What an install-wide change was made to.",
         "enum": [
           "kind",
           "server",
-          "secret"
+          "secret",
+          "plugin"
         ]
+      },
+      "InstallView": {
+        "type": "object",
+        "required": [
+          "id",
+          "is_update",
+          "source",
+          "state",
+          "started_by",
+          "updated_at"
+        ],
+        "properties": {
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fingerprint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Exactly these files are approved."
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_update": {
+            "type": "boolean"
+          },
+          "plugin_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Known once the package was read."
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InstallProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/PluginSource"
+          },
+          "started_by": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/InstallState"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "IntegrationDeleted": {
         "type": "object",
@@ -28785,6 +30092,63 @@
           }
         }
       },
+      "NeededView": {
+        "type": "object",
+        "description": "Another plugin it builds on.",
+        "required": [
+          "id",
+          "wanted",
+          "met",
+          "optional"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "installed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The version installed."
+          },
+          "met": {
+            "type": "boolean",
+            "description": "It is installed in a version that will do, and on."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The installed plugin's name."
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginSource",
+                "description": "Where its author says it can be had."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wanted": {
+            "type": "string",
+            "description": "The versions that will do."
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "NoLinkReason": {
         "type": "string",
         "enum": [
@@ -28970,6 +30334,30 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "OutputPart": {
+        "type": "object",
+        "description": "A part of some output.",
+        "required": [
+          "text",
+          "next",
+          "cut"
+        ],
+        "properties": {
+          "cut": {
+            "type": "boolean",
+            "description": "Something before this part is no longer kept."
+          },
+          "next": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Pass as `after` for what comes next.",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string"
           }
         }
       },
@@ -29326,6 +30714,620 @@
               }
             }
           }
+        ]
+      },
+      "PluginDetail": {
+        "type": "object",
+        "required": [
+          "plugin",
+          "installed_by",
+          "installed_at",
+          "current",
+          "fields",
+          "settings",
+          "missing",
+          "limits",
+          "one_for_each_agent",
+          "programs",
+          "needs",
+          "hooks",
+          "nodes"
+        ],
+        "properties": {
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "$ref": "#/components/schemas/PluginVersionView"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Markdown."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KindField"
+            },
+            "description": "The settings for the whole install."
+          },
+          "homepage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hooks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HookView"
+            }
+          },
+          "installed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "installed_by": {
+            "type": "string"
+          },
+          "license": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PluginLimits"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Required settings nobody has set."
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeededView"
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginNode"
+            },
+            "description": "How it does on each node that runs plugins."
+          },
+          "one_for_each_agent": {
+            "type": "boolean",
+            "description": "The program of its own each agent has, rather than one for all of them."
+          },
+          "plugin": {
+            "$ref": "#/components/schemas/PluginView"
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginVersionView",
+                "description": "The version going back returns to."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgramCheck"
+            }
+          },
+          "settings": {
+            "type": "object",
+            "description": "What they are set to, secrets by their reference."
+          }
+        }
+      },
+      "PluginHealth": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "off"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Its files are brought and built on this node.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "starting"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "ready"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "It stopped by itself and is started again after a pause.",
+            "required": [
+              "failures",
+              "detail",
+              "state"
+            ],
+            "properties": {
+              "detail": {
+                "type": "string"
+              },
+              "failures": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "restarting"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "It can't be used until somebody does something.",
+            "required": [
+              "detail",
+              "state"
+            ],
+            "properties": {
+              "detail": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "failed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Programs it needs aren't there.",
+            "required": [
+              "programs",
+              "state"
+            ],
+            "properties": {
+              "programs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "unmet"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A plugin it needs isn't ready.",
+            "required": [
+              "plugin",
+              "state"
+            ],
+            "properties": {
+              "plugin": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "waiting"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What a plugin is doing on one node."
+      },
+      "PluginLimits": {
+        "type": "object",
+        "description": "What a plugin may spend on models each day, across all agents.",
+        "properties": {
+          "daily_calls": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "daily_cost": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "US dollars."
+          }
+        }
+      },
+      "PluginNode": {
+        "type": "object",
+        "description": "[`PluginHealth`] as a node last reported it.",
+        "required": [
+          "node",
+          "fingerprint",
+          "health",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "health": {
+            "$ref": "#/components/schemas/PluginHealth"
+          },
+          "node": {
+            "type": "string"
+          }
+        }
+      },
+      "PluginPatch": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "From a `needs_confirming` answer: do it although it affects others."
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "limits": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settings": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The settings for the whole install, replaced as a whole."
+          }
+        }
+      },
+      "PluginRemoved": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "PluginSource": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A Git repository, at a branch, tag or commit, or as it stands.",
+            "required": [
+              "url",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "git"
+                ]
+              },
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "secret": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The name of the global secret to sign in with."
+              },
+              "subfolder": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The folder of the repository the plugin is in."
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A zip or .tar.gz at an address.",
+            "required": [
+              "url",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "archive"
+                ]
+              },
+              "secret": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "subfolder": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A zip or .tar.gz someone uploaded, by its file name.",
+            "required": [
+              "file",
+              "kind"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "upload"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A folder on the machine running Vizier, copied.",
+            "required": [
+              "path",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "folder"
+                ]
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A folder on the machine running Vizier, used in place while its author works on it.",
+            "required": [
+              "path",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "link"
+                ]
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "Where a plugin comes from."
+      },
+      "PluginTrait": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TraitKind"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PluginVersionView": {
+        "type": "object",
+        "description": "A version somebody approved.",
+        "required": [
+          "version",
+          "fingerprint",
+          "approved_by",
+          "approved_at"
+        ],
+        "properties": {
+          "approved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approved_by": {
+            "type": "string"
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The commit of its repository."
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "PluginView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "version",
+          "source",
+          "enabled",
+          "health",
+          "adds",
+          "agents",
+          "for_agents",
+          "needed_by"
+        ],
+        "properties": {
+          "adds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginTrait"
+            },
+            "description": "What it may do and adds, what matters most first."
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsingAgent"
+            },
+            "description": "The agents that have it, by name."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "for_agents": {
+            "type": "boolean",
+            "description": "Whether agents can have it, as an addon."
+          },
+          "health": {
+            "$ref": "#/components/schemas/PluginHealth",
+            "description": "How it does, on the node where it does worst."
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needed_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The installed plugins that need it."
+          },
+          "source": {
+            "$ref": "#/components/schemas/PluginSource"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "Point": {
+        "type": "string",
+        "description": "Where in an agent's work a hook is asked.",
+        "enum": [
+          "message",
+          "before_tool",
+          "after_tool",
+          "reply",
+          "handover"
         ]
       },
       "PolicyCheck": {
@@ -29718,6 +31720,82 @@
           "bauhaus",
           "ring",
           "pixel"
+        ]
+      },
+      "ProgramCheck": {
+        "type": "object",
+        "description": "One program a plugin needs, as this machine has it.",
+        "required": [
+          "name",
+          "command",
+          "state",
+          "optional",
+          "build",
+          "run"
+        ],
+        "properties": {
+          "build": {
+            "type": "boolean",
+            "description": "Needed to build it."
+          },
+          "command": {
+            "type": "string",
+            "description": "The command looked for."
+          },
+          "help": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "install": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How its author says to install it on this system."
+          },
+          "name": {
+            "type": "string"
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "run": {
+            "type": "boolean",
+            "description": "Needed whenever it runs."
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProgramState"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The version found, once checked."
+          },
+          "wanted": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ProgramState": {
+        "type": "string",
+        "enum": [
+          "found",
+          "unchecked",
+          "missing",
+          "wrong_version"
         ]
       },
       "PromoteFileRequest": {
@@ -30768,6 +32846,194 @@
             "type": "string"
           },
           "tool": {
+            "type": "string"
+          }
+        }
+      },
+      "ReviewScript": {
+        "type": "object",
+        "description": "A script its build commands call, for a person to read.",
+        "required": [
+          "path",
+          "text",
+          "cut",
+          "downloads"
+        ],
+        "properties": {
+          "cut": {
+            "type": "boolean",
+            "description": "It is longer than what is shown."
+          },
+          "downloads": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "The lines, from 1, that seem to bring more from the internet. It may do so elsewhere too."
+          },
+          "path": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "ReviewView": {
+        "type": "object",
+        "description": "What a person sees before approving an install or update.",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "summary",
+          "adds",
+          "network",
+          "fields",
+          "limits",
+          "one_for_each_agent",
+          "hooks",
+          "programs",
+          "needs",
+          "commands",
+          "build_timeout",
+          "scripts",
+          "blocked_by"
+        ],
+        "properties": {
+          "adds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginTrait"
+            }
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blocked_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Blocker"
+            },
+            "description": "Why it can't be approved as it is."
+          },
+          "build_timeout": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How long building it may take, in seconds.",
+            "minimum": 0
+          },
+          "changes": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Changes",
+                "description": "For an update: what differs from the installed version."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "The commands that build it, run once after approval."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Markdown."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KindField"
+            }
+          },
+          "homepage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hooks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HookView"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "license": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PluginLimits"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it asks a model, if it does."
+          },
+          "name": {
+            "type": "string"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeededView"
+            }
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The hosts it says it talks to. Vizier doesn't hold it to them."
+          },
+          "one_for_each_agent": {
+            "type": "boolean"
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgramCheck"
+            }
+          },
+          "runs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The command that runs it, or the address of its service."
+          },
+          "scripts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewScript"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "version": {
             "type": "string"
           }
         }
@@ -33333,6 +35599,29 @@
           "unreadable"
         ]
       },
+      "StartInstall": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginSource",
+                "description": "Where a new plugin comes from, or where an installed one comes from now on."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "update": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The installed plugin to bring another version of."
+          }
+        }
+      },
       "String": {
         "type": "string"
       },
@@ -33905,6 +36194,26 @@
           }
         ],
         "description": "One frame on a conversation's socket."
+      },
+      "TraitKind": {
+        "type": "string",
+        "description": "Something a plugin may do or adds. What gives it more reach comes first.",
+        "enum": [
+          "model",
+          "calls_tool",
+          "files",
+          "notes",
+          "network",
+          "ability",
+          "guard",
+          "hook",
+          "program",
+          "plugin",
+          "setting",
+          "channel",
+          "webui",
+          "tool"
+        ]
       },
       "TriageConfig": {
         "type": "object",

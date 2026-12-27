@@ -67,6 +67,7 @@ export default function SettingsLayout() {
                             ...ACCOUNT,
                             ...(canShare ? [{ value: 'shares' as SettingsPage, label: 'Shared conversations' }] : []),
                             ...(admin ? ADMIN : []),
+                            ...(can('settings:plugins') ? [{ value: 'plugins' as SettingsPage, label: 'Plugins' }] : []),
                             ...(can('settings:cleanup') ? [{ value: 'cleanup' as SettingsPage, label: 'Cleanup' }] : []),
                             ...(can('settings:integrations') ? INTEGRATIONS : []),
                             ...(can('settings:secrets') ? [{ value: 'secrets' as SettingsPage, label: 'Global secrets' }] : []),

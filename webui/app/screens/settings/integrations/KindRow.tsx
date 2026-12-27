@@ -1,6 +1,7 @@
-import { EntryRow, IntegrationLogo, integrationBrands } from '@vizier/design'
+import { EntryRow } from '@vizier/design'
 import type { InstallKind } from '../../../api/endpoints/installIntegrations'
 import type { Availability } from '../../../lib/policy'
+import { KindLogo } from '../../integrations/KindLogo'
 import { useGo } from '../../shared/Entries'
 import { UsagePick, UsageSwitch } from './InstallPage'
 
@@ -19,15 +20,7 @@ export function KindRow({ kind, busy, onChange, onAvailability }: Props) {
     const go = useGo()
     return (
         <EntryRow
-            lead={
-                integrationBrands[kind.id] ? (
-                    <IntegrationLogo kind={kind.id} size={24} aria-hidden />
-                ) : (
-                    <span aria-hidden className="grid size-24 place-items-center rounded-sm bg-raised type-small-medium text-soft">
-                        {kind.name.slice(0, 1).toUpperCase()}
-                    </span>
-                )
-            }
+            lead={<KindLogo kind={kind.id} />}
             name={kind.name}
             detail={kind.description}
             off={!kind.on}

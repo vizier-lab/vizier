@@ -31,6 +31,7 @@ export const SETTINGS_PAGES: SettingsEntry[] = [
     { path: '/settings/providers', title: 'Providers', icon: 'cloud', keywords: 'model models api key llm', allowed: admin },
     { path: '/settings/users', title: 'Users', icon: 'users', keywords: 'people accounts invite', allowed: admin },
     { path: '/settings/roles', title: 'Roles', icon: 'shield', keywords: 'permissions access', allowed: admin },
+    { path: '/settings/plugins', title: 'Plugins', icon: 'package', keywords: 'install extensions tools hooks widgets', allowed: ({ can }) => can('settings:plugins') },
     { path: '/settings/cleanup', title: 'Cleanup', icon: 'broom', keywords: 'delete old conversations storage disk', allowed: ({ can }) => can('settings:cleanup') },
     { path: '/settings/channels', title: 'Channels', icon: 'chat', keywords: 'discord telegram whatsapp bot connections', allowed: installConnections },
     { path: '/settings/addons', title: 'Addons', icon: 'addons', keywords: 'connections tools', allowed: installConnections },

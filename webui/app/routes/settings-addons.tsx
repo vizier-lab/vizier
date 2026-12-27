@@ -1,4 +1,4 @@
-import { Button, EmptyState, EntryList, FilterTabs, Skeleton } from '@vizier/design'
+import { Button, EmptyState, EntryList, FilterTabs, Skeleton, integrationBrands } from '@vizier/design'
 import { useMemo, useState } from 'react'
 import { PERMISSIONS, useCan } from '../lib/access'
 import { filterCount, findAddons, type AddonFilter } from '../lib/installIntegrations'
@@ -49,19 +49,26 @@ export default function SettingsAddons() {
                         <Skeleton lines={8} />
                     ) : shown.length > 0 ? (
                         <Sections>
-                            <Section title="Built in" description="What agents can be given, and which of them have it.">
-                                <EntryList aria-label="Addons">
-                                    {shown.map((kind) => (
-                                        <KindRow
-                                            key={kind.id}
-                                            kind={kind}
-                                            busy={isSaving(kind.id)}
-                                            onChange={(on) => void give(kind, on ? 'available' : 'off')}
-                                            onAvailability={(value) => ask(giveQuestion(kind, value), () => void give(kind, value))}
-                                        />
-                                    ))}
-                                </EntryList>
-                            </Section>
+                            {[
+                                { title: 'Built in', description: 'What agents can be given, and which of them have it.', kinds: shown.filter((k) => integrationBrands[k.id]) },
+                                { title: 'From plugins', description: 'What installed plugins add.', kinds: shown.filter((k) => !integrationBrands[k.id]) },
+                            ]
+                                .filter((group) => group.kinds.length > 0)
+                                .map((group) => (
+                                    <Section key={group.title} title={group.title} description={group.description}>
+                                        <EntryList aria-label={group.title === 'Built in' ? 'Addons' : 'Addons from plugins'}>
+                                            {group.kinds.map((kind) => (
+                                                <KindRow
+                                                    key={kind.id}
+                                                    kind={kind}
+                                                    busy={isSaving(kind.id)}
+                                                    onChange={(on) => void give(kind, on ? 'available' : 'off')}
+                                                    onAvailability={(value) => ask(giveQuestion(kind, value), () => void give(kind, value))}
+                                                />
+                                            ))}
+                                        </EntryList>
+                                    </Section>
+                                ))}
                         </Sections>
                     ) : (
                         <NothingFound filter={filter} query={query.trim()} onSearchAll={() => setFilter('all')} />

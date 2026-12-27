@@ -59,11 +59,14 @@ export function toPolicy(from: ConnectionPolicy, form: PolicyEntered): Connectio
 export const withAvailability = (policy: ConnectionPolicy, availability: Exclude<Availability, 'off'>): ConnectionPolicy =>
     toPolicy(policy, { ...entered(policy, true), availability })
 
+/** Nothing yet, as each type of setting says it. */
+const blank = (field: KindField) => (field.type === 'string_list' ? [] : field.type === 'bool' ? false : field.type === 'number' || field.type === 'model' ? null : '')
+
 /** Settings with the held one changed: left to the agents, it has no value here. */
 export function hold(settings: Record<string, HeldSetting>, field: KindField, by: Hold, value?: unknown): Record<string, HeldSetting> {
     const next = { ...settings }
     if (by === 'agent') delete next[field.key]
-    else next[field.key] = { hold: by, value: value !== undefined ? value : (settings[field.key]?.value ?? field.default ?? '') }
+    else next[field.key] = { hold: by, value: value !== undefined ? value : (settings[field.key]?.value ?? field.default ?? blank(field)) }
     return next
 }
 

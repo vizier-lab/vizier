@@ -1,5 +1,6 @@
-import { IntegrationLogo, type PickItem } from '@vizier/design'
+import { type PickItem } from '@vizier/design'
 import { sharedNames, timingOf, type ExportGroup } from '../../../lib/exportChoice'
+import { KindLogo } from '../../integrations/KindLogo'
 
 /** How each group is called on the export and import pages. */
 export const GROUPS: Record<ExportGroup, { title: string; noun: [string, string] }> = {
@@ -25,7 +26,7 @@ export function pickItems(group: ExportGroup, items: Item[], kindName?: (kind: s
         return {
             id: item.id,
             name: item.name,
-            lead: connection && kind ? <IntegrationLogo kind={kind} size={24} /> : undefined,
+            lead: connection && kind ? <KindLogo kind={kind} /> : undefined,
             detail: item.blocked ?? tell ?? (named && named !== item.name ? named : undefined),
             fact: group === 'schedules' ? timingOf(item.schedule) : group === 'triggers' && kind ? capital(kind) : undefined,
             blocked: !!item.blocked,

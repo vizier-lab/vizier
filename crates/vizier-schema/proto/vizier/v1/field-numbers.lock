@@ -1214,6 +1214,8 @@ GetPluginResponseData.plugin 13
 GetPluginResponseData.previous 14
 GetPluginResponseData.programs 15
 GetPluginResponseData.settings 16
+GetPluginResponseData.hooks 17
+GetPluginResponseData.needs 18
 GetProviderRequest.id 1
 GetProviderResponse.data 1
 GetProviderResponseData.access_key_id 1
@@ -1444,6 +1446,8 @@ GoBackPluginResponseData.plugin 13
 GoBackPluginResponseData.previous 14
 GoBackPluginResponseData.programs 15
 GoBackPluginResponseData.settings 16
+GoBackPluginResponseData.hooks 17
+GoBackPluginResponseData.needs 18
 GrantState.granted_at 1
 GrantState.granted_by 2
 GrantState.on 3
@@ -1463,6 +1467,13 @@ HeldSetting.hold 1
 HeldSetting.value 2
 Hold.Enum.default 1
 Hold.Enum.locked 2
+HookView.after 1
+HookView.at 2
+HookView.denies_on_failure 3
+HookView.guard 4
+HookView.id 5
+HookView.tells_agent 6
+HookView.tools 7
 ImageGenProvider.Enum.openai 1
 ImageGenProvider.Enum.openrouter 2
 ImageGenProvider.Enum.xai 3
@@ -2283,6 +2294,14 @@ MonitorHealth.failures 2
 MonitorHealth.last_check_at 3
 MonitorHealth.last_error 4
 MonitorHealth.next_check_at 5
+NeededView.id 1
+NeededView.installed 2
+NeededView.met 3
+NeededView.name 4
+NeededView.optional 5
+NeededView.source 6
+NeededView.wanted 7
+NeededView.why 8
 NoLinkReason.Enum.no_web_page 1
 NoLinkReason.Enum.deleted 2
 NotificationCategory.Enum.agent_start_failure 1
@@ -2373,6 +2392,11 @@ PluginView.needed_by 8
 PluginView.source 9
 PluginView.summary 10
 PluginView.version 11
+Point.Enum.message 1
+Point.Enum.before_tool 2
+Point.Enum.after_tool 3
+Point.Enum.reply 4
+Point.Enum.handover 5
 PolicyNote.availability 1
 PolicyNote.defaults 2
 PolicyNote.locked 3
@@ -2629,6 +2653,8 @@ RestartPluginResponseData.plugin 13
 RestartPluginResponseData.previous 14
 RestartPluginResponseData.programs 15
 RestartPluginResponseData.settings 16
+RestartPluginResponseData.hooks 17
+RestartPluginResponseData.needs 18
 RetryPluginInstallRequest.id 1
 RetryPluginInstallResponse.data 1
 RetryPluginInstallResponseData.commit 1
@@ -2666,6 +2692,9 @@ ReviewView.runs 17
 ReviewView.scripts 18
 ReviewView.summary 19
 ReviewView.version 20
+ReviewView.build_timeout 21
+ReviewView.hooks 22
+ReviewView.needs 23
 RevokeShareRequest.share_id 1
 RoleView.account_id 1
 RoleView.role_name 2
@@ -3290,6 +3319,8 @@ UpdatePluginResponseData.plugin 13
 UpdatePluginResponseData.previous 14
 UpdatePluginResponseData.programs 15
 UpdatePluginResponseData.settings 16
+UpdatePluginResponseData.hooks 17
+UpdatePluginResponseData.needs 18
 UpdateProviderProfileRequest.id 1
 UpdateProviderProfileRequest.arn 2
 UpdateProviderProfileRequest.body 3

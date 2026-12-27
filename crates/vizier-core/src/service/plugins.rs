@@ -20,7 +20,7 @@ use crate::{
         fetch::{FetchError, PluginSource},
         host, install,
         kind::{check_values, field},
-        manifest::{Isolation, Manifest, SetFor, Setting, SettingType},
+        manifest::{Isolation, Manifest, NeededSource, OnFailure, Point, SetFor, Setting, SettingType, ToolFilter},
         output::OutputPart,
         requirements::ProgramCheck,
         review::{Blocker, Changes, PluginTrait, Review, ReviewScript, traits},
@@ -65,6 +65,85 @@ pub struct PluginView {
     pub needed_by: Vec<String>,
 }
 
+/// Where a plugin steps into what agents do.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct HookView {
+    pub id: String,
+    pub at: Point,
+    /// It only looks, and may stop what it sees.
+    pub guard: bool,
+    /// It holds nothing up: it runs when the work has gone on.
+    pub after: bool,
+    /// The step is stopped when it fails.
+    pub denies_on_failure: bool,
+    /// The tools it is asked about; absent for all of them.
+    pub tools: Option<Vec<String>>,
+    /// What agents are told about it.
+    pub tells_agent: Option<String>,
+}
+
+fn hooks(manifest: &Manifest) -> Vec<HookView> {
+    let view = |hook: &crate::plugins::manifest::Hook| HookView {
+        id: hook.id.clone(),
+        at: hook.at,
+        guard: hook.guard,
+        after: hook.after,
+        denies_on_failure: hook.on_failure == OnFailure::Deny,
+        tools: match &hook.tools {
+            ToolFilter::All => None,
+            ToolFilter::Only(names) => Some(names.iter().cloned().collect()),
+        },
+        tells_agent: hook.tells_agent.clone(),
+    };
+    manifest.hooks.iter().map(view).collect()
+}
+
+/// Another plugin it builds on.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct NeededView {
+    pub id: String,
+    /// The installed plugin's name.
+    pub name: Option<String>,
+    /// The versions that will do.
+    pub wanted: String,
+    /// The version installed.
+    pub installed: Option<String>,
+    /// It is installed in a version that will do, and on.
+    pub met: bool,
+    pub optional: bool,
+    pub why: Option<String>,
+    /// Where its author says it can be had.
+    pub source: Option<PluginSource>,
+}
+
+fn needed_source(source: &NeededSource) -> Option<PluginSource> {
+    let subfolder = source.subfolder.clone();
+    match (&source.git, &source.archive) {
+        (Some(url), _) => Some(PluginSource::Git { url: url.clone(), reference: None, subfolder, secret: None }),
+        (None, Some(url)) => Some(PluginSource::Archive { url: url.clone(), subfolder, secret: None }),
+        (None, None) => None,
+    }
+}
+
+fn needs(manifest: &Manifest, plugins: &[Plugin]) -> Vec<NeededView> {
+    let view = |need: &crate::plugins::manifest::NeededPlugin| {
+        let has = plugins.iter().find(|plugin| plugin.id == need.id);
+        NeededView {
+            id: need.id.clone(),
+            name: has.map(|plugin| plugin.current.manifest.name.clone()),
+            wanted: need.version.to_string(),
+            installed: has.map(|plugin| plugin.current.manifest.version.to_string()),
+            met: has.is_some_and(|plugin| plugin.enabled && need.version.matches(&plugin.current.manifest.version)),
+            optional: need.optional,
+            why: need.why.clone(),
+            source: need.source.as_ref().and_then(needed_source),
+        }
+    };
+    manifest.requires.plugins.iter().map(view).collect()
+}
+
 /// A version somebody approved.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -104,6 +183,8 @@ pub struct PluginDetail {
     /// The program of its own each agent has, rather than one for all of them.
     pub one_for_each_agent: bool,
     pub programs: Vec<ProgramCheck>,
+    pub needs: Vec<NeededView>,
+    pub hooks: Vec<HookView>,
     /// How it does on each node that runs plugins.
     pub nodes: Vec<PluginNode>,
 }
@@ -156,9 +237,13 @@ pub struct ReviewView {
     /// The command that runs it, or the address of its service.
     pub runs: Option<String>,
     pub one_for_each_agent: bool,
+    pub hooks: Vec<HookView>,
     pub programs: Vec<ProgramCheck>,
+    pub needs: Vec<NeededView>,
     /// The commands that build it, run once after approval.
     pub commands: Vec<Vec<String>>,
+    /// How long building it may take, in seconds.
+    pub build_timeout: u64,
     pub scripts: Vec<ReviewScript>,
     /// Why it can't be approved as it is.
     pub blocked_by: Vec<Blocker>,
@@ -402,6 +487,8 @@ pub async fn get(s: &Services, who: &Principal, id: &str) -> Result<PluginDetail
         limits: plugin.limits,
         one_for_each_agent: manifest.run.as_ref().is_some_and(|run| run.isolation == Isolation::Agent),
         programs: crate::plugins::requirements::look(manifest),
+        needs: needs(manifest, &known.plugins),
+        hooks: hooks(manifest),
         nodes: known.nodes.get(id).cloned().unwrap_or_default(),
     })
 }
@@ -597,7 +684,7 @@ pub async fn icon(s: &Services, id: &str) -> Option<(bytes::Bytes, &'static str)
 // Installing
 // ---------------------------------------------------------------------------------------------
 
-fn review_view(review: Review, chosen: PluginLimits) -> ReviewView {
+fn review_view(review: Review, chosen: PluginLimits, plugins: &[Plugin]) -> ReviewView {
     let Review { manifest, readme, programs, commands, scripts, blocked_by, changes } = review;
     let run = manifest.run.clone().unwrap_or_default();
     ReviewView {
@@ -608,6 +695,9 @@ fn review_view(review: Review, chosen: PluginLimits) -> ReviewView {
         limits: limits(&manifest, chosen).unwrap_or_default(),
         runs: run.command.map(|words| words.join(" ")).or(run.url),
         one_for_each_agent: run.isolation == Isolation::Agent,
+        hooks: hooks(&manifest),
+        needs: needs(&manifest, plugins),
+        build_timeout: crate::plugins::build::timeout(&manifest).as_secs(),
         id: manifest.id,
         name: manifest.name,
         version: manifest.version.to_string(),
@@ -626,9 +716,10 @@ fn review_view(review: Review, chosen: PluginLimits) -> ReviewView {
 
 async fn install_view(s: &Services, install: PluginInstall) -> InstallView {
     let users = usernames(s).await;
+    let plugins = s.deps().storage.list_plugins().await.unwrap_or_default();
     InstallView {
         started_by: users.get(&install.started_by).cloned().unwrap_or(install.started_by),
-        review: install.review.map(|review| review_view(review, install.limits)),
+        review: install.review.map(|review| review_view(review, install.limits, &plugins)),
         id: install.id,
         plugin_id: install.plugin_id,
         is_update: install.is_update,

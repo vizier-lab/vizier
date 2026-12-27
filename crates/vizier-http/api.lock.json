@@ -4291,6 +4291,12 @@
                     "null"
                   ]
                 },
+                "hooks": {
+                  "items": {
+                    "$ref": "#/components/schemas/HookView"
+                  },
+                  "type": "array"
+                },
                 "installed_at": {
                   "format": "date-time",
                   "type": "string"
@@ -4310,6 +4316,12 @@
                 "missing": {
                   "items": {
                     "type": "string"
+                  },
+                  "type": "array"
+                },
+                "needs": {
+                  "items": {
+                    "$ref": "#/components/schemas/NeededView"
                   },
                   "type": "array"
                 },
@@ -4356,6 +4368,8 @@
                 "limits",
                 "one_for_each_agent",
                 "programs",
+                "needs",
+                "hooks",
                 "nodes"
               ],
               "type": "object"
@@ -14334,6 +14348,48 @@
           ],
           "type": "string"
         },
+        "HookView": {
+          "properties": {
+            "after": {
+              "type": "boolean"
+            },
+            "at": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "denies_on_failure": {
+              "type": "boolean"
+            },
+            "guard": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "tells_agent": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tools": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "at",
+            "guard",
+            "after",
+            "denies_on_failure"
+          ],
+          "type": "object"
+        },
         "ImageGenProvider": {
           "enum": [
             "openai",
@@ -16933,6 +16989,57 @@
           ],
           "type": "object"
         },
+        "NeededView": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "installed": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "met": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "source": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PluginSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "wanted": {
+              "type": "string"
+            },
+            "why": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "wanted",
+            "met",
+            "optional"
+          ],
+          "type": "object"
+        },
         "NoLinkReason": {
           "enum": [
             "no_web_page",
@@ -17486,6 +17593,12 @@
                 "null"
               ]
             },
+            "hooks": {
+              "items": {
+                "$ref": "#/components/schemas/HookView"
+              },
+              "type": "array"
+            },
             "installed_at": {
               "format": "date-time",
               "type": "string"
@@ -17505,6 +17618,12 @@
             "missing": {
               "items": {
                 "type": "string"
+              },
+              "type": "array"
+            },
+            "needs": {
+              "items": {
+                "$ref": "#/components/schemas/NeededView"
               },
               "type": "array"
             },
@@ -17551,6 +17670,8 @@
             "limits",
             "one_for_each_agent",
             "programs",
+            "needs",
+            "hooks",
             "nodes"
           ],
           "type": "object"
@@ -18009,6 +18130,16 @@
             "needed_by"
           ],
           "type": "object"
+        },
+        "Point": {
+          "enum": [
+            "message",
+            "before_tool",
+            "after_tool",
+            "reply",
+            "handover"
+          ],
+          "type": "string"
         },
         "PolicyCheck": {
           "properties": {
@@ -19446,6 +19577,11 @@
               },
               "type": "array"
             },
+            "build_timeout": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "changes": {
               "oneOf": [
                 {
@@ -19477,6 +19613,12 @@
                 "null"
               ]
             },
+            "hooks": {
+              "items": {
+                "$ref": "#/components/schemas/HookView"
+              },
+              "type": "array"
+            },
             "id": {
               "type": "string"
             },
@@ -19497,6 +19639,12 @@
             },
             "name": {
               "type": "string"
+            },
+            "needs": {
+              "items": {
+                "$ref": "#/components/schemas/NeededView"
+              },
+              "type": "array"
             },
             "network": {
               "items": {
@@ -19539,8 +19687,11 @@
             "fields",
             "limits",
             "one_for_each_agent",
+            "hooks",
             "programs",
+            "needs",
             "commands",
+            "build_timeout",
             "scripts",
             "blocked_by"
           ],

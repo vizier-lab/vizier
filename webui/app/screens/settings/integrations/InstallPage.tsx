@@ -6,13 +6,13 @@ import { AVAILABILITY, availabilityTone, type Availability } from '../../../lib/
 import { PageFrame } from '../../shared/PageFrame'
 
 /** What someone gets who followed a link here without the permission. */
-export function NoAccess({ title }: { title: string }) {
+export function NoAccess({ title, message }: { title: string; message?: string }) {
     return (
         <PageFrame title={title} width="narrow">
             <EmptyState
                 icon="shield"
                 title="You can’t open this page"
-                message="Your role doesn’t include setting up integrations for everyone. You can still manage those of your own agents."
+                message={message ?? 'Your role doesn’t include setting up connections for everyone. You can still manage those of your own agents.'}
             />
         </PageFrame>
     )

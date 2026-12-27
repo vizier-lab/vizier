@@ -86,9 +86,9 @@ The plan's six build phases are here: 1 = Phases 3 and 4, 2 = 5 to 8, 3 = 9 to 1
 - [X] T040 [US3] Write `core/service/plugins.rs`: list, get, install, approve, cancel, retry, on, off, restart, settings, output; one permission check for all; events for each change; approve and changes only by a person
 - [X] T041 [US3] Add those routes in `http/api/v1/plugins.rs` and `grpc/services/plugins.rs`; test each without the permission, and with a scoped API key
 - [X] T042 [US3] Turn `crates/vizier-core/examples/test_plugin.rs` into the test plugin: echo with the settings it got, sleep, crash, flood, and a mark in a file at start
-- [ ] T043 [P] [US3] In `design/`, add `PluginRow`, `PluginReview` (facts, permissions, commands, script text, sandbox warning) and `BuildOutput`; `StepBar` for the steps
-- [ ] T044 [US3] Add `ui/api/endpoints/plugins.ts`, `ui/stores/plugins.ts`, the routes `ui/routes/settings-plugins.tsx`, `settings-plugins-add.tsx` and `settings-plugin.tsx`, and the screens in `ui/screens/plugins/` (list, add, review, build, detail), with component tests for review and a changed fingerprint
-- [ ] T045 [US3] Show plugin addons with the plugin's name and icon in `ui/screens/integrations/` and in the settings page for addons
+- [X] T043 [P] [US3] In `design/`, add `PluginRow`, `PluginReview` (facts, permissions, commands, script text, sandbox warning) and `BuildOutput`; `StepBar` for the steps
+- [X] T044 [US3] Add `ui/api/endpoints/plugins.ts`, `ui/stores/plugins.ts`, the routes `ui/routes/settings-plugins.tsx`, `settings-plugins-add.tsx` and `settings-plugin.tsx`, and the screens in `ui/screens/plugins/` (list, add, review, build, detail), with component tests for review and a changed fingerprint
+- [X] T045 [US3] Show plugin addons with the plugin's name and icon in `ui/screens/integrations/` and in the settings page for addons
 - [ ] T046 [US3] Script quickstart B1 to B3, B5 and B7 in `crates/vizier-core/tests/plugins_e2e.rs`, with no start mark before approval, and 50 agents calling the shared plugin at once each getting their own settings back
 
 **Checkpoint**: an MCP server with a manifest works as an addon.
@@ -100,7 +100,7 @@ The plan's six build phases are here: 1 = Phases 3 and 4, 2 = 5 to 8, 3 = 9 to 1
 
 - [ ] T047 [US4] Write `core/plugins/requirements.rs`: presence by looking through the search path only, before approval; version by running the check after it; ranges by `semver`; system and Vizier version support
 - [ ] T048 [US4] Use it in the review, in `POST /plugins/installs/{id}/check`, before a build and at each start in `core/plugins/host.rs` (state `unmet`)
-- [ ] T049 [P] [US4] In `design/`, add `RequirementRow` (found, missing, not yet checked, optional; instruction to copy) with stories
+- [X] T049 [P] [US4] In `design/`, add `RequirementRow` (found, missing, not yet checked, optional; instruction to copy) with stories
 - [ ] T050 [US4] Show requirements in the review and on the plugin's page in `ui/screens/plugins/`, with "Check again"
 - [ ] T051 [US4] Script quickstart B4, and a program removed after installing, in `crates/vizier-core/tests/plugins_e2e.rs`; assert that nothing was run before approval
 

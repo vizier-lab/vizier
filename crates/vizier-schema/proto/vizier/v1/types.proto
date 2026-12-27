@@ -1077,6 +1077,22 @@ message Hold {
   }
 }
 
+// Where a plugin steps into what agents do.
+message HookView {
+  // It holds nothing up: it runs when the work has gone on.
+  bool after = 1;
+  Point.Enum at = 2;
+  // The step is stopped when it fails.
+  bool denies_on_failure = 3;
+  // It only looks, and may stop what it sees.
+  bool guard = 4;
+  string id = 5;
+  // What agents are told about it.
+  optional string tells_agent = 6;
+  // The tools it is asked about; absent for all of them.
+  repeated string tools = 7;
+}
+
 message ImageGenProvider {
   enum Enum {
     IMAGE_GEN_PROVIDER_UNSPECIFIED = 0;
@@ -1505,6 +1521,22 @@ message MonitorHealth {
   optional string next_check_at = 5;
 }
 
+// Another plugin it builds on.
+message NeededView {
+  string id = 1;
+  // The version installed.
+  optional string installed = 2;
+  // It is installed in a version that will do, and on.
+  bool met = 3;
+  // The installed plugin's name.
+  optional string name = 4;
+  bool optional = 5;
+  PluginSource source = 6;
+  // The versions that will do.
+  string wanted = 7;
+  optional string why = 8;
+}
+
 message NoLinkReason {
   enum Enum {
     NO_LINK_REASON_UNSPECIFIED = 0;
@@ -1679,6 +1711,18 @@ message PluginView {
   PluginSource source = 9;
   string summary = 10;
   string version = 11;
+}
+
+// Where in an agent's work a hook is asked.
+message Point {
+  enum Enum {
+    POINT_UNSPECIFIED = 0;
+    message = 1;
+    before_tool = 2;
+    after_tool = 3;
+    reply = 4;
+    handover = 5;
+  }
 }
 
 // What an agent's people are told about the policy on one of its connections. It names no
@@ -1965,6 +2009,10 @@ message ReviewView {
   repeated ReviewScript scripts = 18;
   string summary = 19;
   string version = 20;
+  // How long building it may take, in seconds.
+  uint64 build_timeout = 21;
+  repeated HookView hooks = 22;
+  repeated NeededView needs = 23;
 }
 
 // One role the identity may assume in an account.

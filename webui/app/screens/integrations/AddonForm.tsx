@@ -1,3 +1,4 @@
+import { ModelSelect } from '../agents/ModelSelect'
 import { Button, Dialog, IconButton, ManagedField, Select, SettingsFold, SwitchRow, Textarea, TextField, ToolList } from '@vizier/design'
 import { useState } from 'react'
 import { ApiError } from '../../api/client'
@@ -166,6 +167,26 @@ export function KindFields({
 
 const managedValue = (value: unknown) => (typeof value === 'boolean' ? (value ? 'On' : 'Off') : value === undefined || value === null || value === '' ? undefined : Array.isArray(value) ? value.join(', ') : String(value))
 
+/** A list, one entry a line. What is being typed is kept as it is, blank lines too. */
+function ListField({ label, value, locked, onChange }: { label: string; value: string[]; locked: boolean; onChange: (value: string[]) => void }) {
+    const [text, setText] = useState(() => value.join('\n'))
+    const lines = (t: string) => t.split('\n').map((l) => l.trim()).filter(Boolean)
+    const shown = lines(text).join('\n') === value.join('\n') ? text : value.join('\n')
+    return (
+        <Textarea
+            label={label}
+            rows={3}
+            readOnly={locked}
+            helper="One a line."
+            value={shown}
+            onChange={(e) => {
+                setText(e.target.value)
+                onChange(lines(e.target.value))
+            }}
+        />
+    )
+}
+
 /** One setting of a kind, by its type. */
 export function AddonField({ field, value, stored, locked, onChange }: { field: KindField; locked: boolean; value: unknown; stored: unknown; onChange: (value: unknown) => void }) {
     if (field.type === 'bool') {
@@ -182,6 +203,30 @@ export function AddonField({ field, value, stored, locked, onChange }: { field: 
             />
         )
     }
+    if (field.type === 'model') {
+        const chosen = (value ?? field.default ?? {}) as { provider?: string; model?: string }
+        const empty = !chosen.provider && !chosen.model
+        return (
+            <div role="group" aria-label={field.label} className="flex flex-col gap-10">
+                <span className="type-ui-medium text-fg">{field.label}</span>
+                <ModelSelect compact disabled={locked} provider={chosen.provider ?? ''} model={chosen.model ?? ''} onChange={({ provider, model }) => onChange({ provider, model })} />
+                {empty ? (
+                    <p className="type-small text-faint">Left empty, it uses the agent’s chat model.</p>
+                ) : (
+                    <Button size="sm" variant="ghost" className="self-start" disabled={locked} onClick={() => onChange(null)}>
+                        Use the agent’s chat model
+                    </Button>
+                )}
+            </div>
+        )
+    }
+    if (field.type === 'number') {
+        return <TextField label={field.label} type="number" step={1} readOnly={locked} value={value == null ? '' : String(value)} onChange={(e) => onChange(e.target.value === '' ? null : Math.trunc(Number(e.target.value)))} />
+    }
+    if (field.type === 'code') {
+        return <Textarea label={field.label} mono rows={8} readOnly={locked} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)} />
+    }
+    if (field.type === 'string_list' && field.key !== 'env') return <ListField label={field.label} locked={locked} value={Array.isArray(value) ? value.map(String) : []} onChange={onChange} />
     const text = String(value ?? '')
     const takeOut = locked && holdsRef(value) && <IconButton variant="ghost" size="sm" icon="close" aria-label={`Take the secret out of ${field.label}`} title="Take the secret out" onClick={() => onChange('')} />
     if (field.key === 'env' || field.type === 'secret_map' || field.type === 'string_list') {

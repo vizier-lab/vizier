@@ -1,4 +1,4 @@
-import { AddonCatalogue, Button, EntryList, EntryRow, IntegrationLogo, MenuItem, MoreMenu, Skeleton, Switch, TextLink } from '@vizier/design'
+import { AddonCatalogue, Button, EntryList, EntryRow, MenuItem, MoreMenu, Skeleton, Switch, TextLink } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import {
@@ -25,6 +25,7 @@ import { PageEmpty, useGo } from '../screens/shared/Entries'
 import { ConnectionsFrame } from '../screens/integrations/ConnectionsFrame'
 import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
+import { KindLogo } from '../screens/integrations/KindLogo'
 
 /** The agent's addons: one row each, which opens to set it up. Adding one picks from the rest. */
 export default function IntegrationsAddons() {
@@ -80,7 +81,7 @@ export default function IntegrationsAddons() {
         return (
             <EntryRow
                 key={item.id}
-                lead={<IntegrationLogo kind={item.kind} size={24} />}
+                lead={<KindLogo kind={item.kind} />}
                 name={name}
                 // Open, the same words are whole underneath.
                 detail={open[item.id] ? undefined : kind?.description}

@@ -2222,6 +2222,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_plugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_plugin_installs"];
+        put?: never;
+        post: operations["start_plugin_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_plugin_install"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve_plugin_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel_plugin_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["check_plugin_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs/{id}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_plugin_install_output"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retry_plugin_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_plugin"];
+        put: operations["update_plugin"];
+        post?: never;
+        delete: operations["remove_plugin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{id}/go-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["go_back_plugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{id}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_plugin_output"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{id}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restart_plugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/providers": {
         parameters: {
             query?: never;
@@ -3506,6 +3698,27 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_InstallView: {
+            data?: {
+                commit?: string | null;
+                /** @description Exactly these files are approved. */
+                fingerprint?: string | null;
+                id: string;
+                is_update: boolean;
+                /** @description Known once the package was read. */
+                plugin_id?: string | null;
+                problem?: components["schemas"]["InstallProblem"] | null;
+                review?: components["schemas"]["ReviewView"] | null;
+                source: components["schemas"]["PluginSource"];
+                started_by: string;
+                state: components["schemas"]["InstallState"];
+                /** Format: date-time */
+                updated_at: string;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_IntegrationDeleted: {
             data?: {
                 affected_agents: components["schemas"]["String"][];
@@ -3735,6 +3948,22 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_OutputPart: {
+            /** @description A part of some output. */
+            data?: {
+                /** @description Something before this part is no longer kept. */
+                cut: boolean;
+                /**
+                 * Format: int64
+                 * @description Pass as `after` for what comes next.
+                 */
+                next: number;
+                text: string;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_Overview: {
             data?: {
                 /**
@@ -3797,6 +4026,46 @@ export interface components {
         APIResponse_PingResponse: {
             data?: {
                 alive: boolean;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_PluginDetail: {
+            data?: {
+                author?: string | null;
+                current: components["schemas"]["PluginVersionView"];
+                /** @description Markdown. */
+                description?: string | null;
+                /** @description The settings for the whole install. */
+                fields: components["schemas"]["KindField"][];
+                homepage?: string | null;
+                hooks: components["schemas"]["HookView"][];
+                /** Format: date-time */
+                installed_at: string;
+                installed_by: string;
+                license?: string | null;
+                limits: components["schemas"]["PluginLimits"];
+                /** @description Required settings nobody has set. */
+                missing: string[];
+                needs: components["schemas"]["NeededView"][];
+                /** @description How it does on each node that runs plugins. */
+                nodes: components["schemas"]["PluginNode"][];
+                /** @description The program of its own each agent has, rather than one for all of them. */
+                one_for_each_agent: boolean;
+                plugin: components["schemas"]["PluginView"];
+                previous?: components["schemas"]["PluginVersionView"] | null;
+                programs: components["schemas"]["ProgramCheck"][];
+                /** @description What they are set to, secrets by their reference. */
+                settings: Record<string, never>;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_PluginRemoved: {
+            data?: {
+                id: string;
             };
             message?: string | null;
             /** Format: int32 */
@@ -4512,6 +4781,27 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_Vec_InstallView: {
+            data?: {
+                commit?: string | null;
+                /** @description Exactly these files are approved. */
+                fingerprint?: string | null;
+                id: string;
+                is_update: boolean;
+                /** @description Known once the package was read. */
+                plugin_id?: string | null;
+                problem?: components["schemas"]["InstallProblem"] | null;
+                review?: components["schemas"]["ReviewView"] | null;
+                source: components["schemas"]["PluginSource"];
+                started_by: string;
+                state: components["schemas"]["InstallState"];
+                /** Format: date-time */
+                updated_at: string;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_Vec_KindResponse: {
             data?: {
                 id: string;
@@ -4642,6 +4932,29 @@ export interface components {
             data?: {
                 user_id: string;
                 username: string;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_PluginView: {
+            data?: {
+                /** @description What it may do and adds, what matters most first. */
+                adds: components["schemas"]["PluginTrait"][];
+                /** @description The agents that have it, by name. */
+                agents: components["schemas"]["UsingAgent"][];
+                enabled: boolean;
+                /** @description Whether agents can have it, as an addon. */
+                for_agents: boolean;
+                /** @description How it does, on the node where it does worst. */
+                health: components["schemas"]["PluginHealth"];
+                id: string;
+                name: string;
+                /** @description The installed plugins that need it. */
+                needed_by: string[];
+                source: components["schemas"]["PluginSource"];
+                summary: string;
+                version: string;
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -5399,6 +5712,13 @@ export interface components {
             /** @description The schedule's name. */
             schedule: string;
         };
+        ApproveInstall: {
+            /** @description Of the files that were reviewed. */
+            fingerprint: string;
+            limits?: components["schemas"]["PluginLimits"] | null;
+            /** @description The settings for the whole install. */
+            settings?: Record<string, never>;
+        };
         ApproveRequest: {
             /** @description The triage model, when the trigger has triage: `[provider, model]`. */
             triage_model?: [
@@ -5531,6 +5851,11 @@ export interface components {
          * @enum {string}
          */
         Availability: "available" | "default" | "required";
+        /**
+         * @description Why it can't be installed as it is.
+         * @enum {string}
+         */
+        Blocker: "vizier" | "system" | "programs" | "plugins" | "builds_not_allowed";
         BreakdownRow: {
             /** Format: int64 */
             calls: number;
@@ -5644,6 +5969,15 @@ export interface components {
         ChangePasswordRequest: {
             current_password: string;
             new_password: string;
+        };
+        /** @description What an update changes. */
+        Changes: {
+            /** @description The commands that build or run it are others than before. */
+            commands: boolean;
+            /** @description The version installed now. */
+            from: string;
+            less: components["schemas"]["PluginTrait"][];
+            more: components["schemas"]["PluginTrait"][];
         };
         /** @description One of an agent's platform readers, as its health reports it. */
         ChannelHealth: {
@@ -6717,7 +7051,7 @@ export interface components {
             turns: number;
         };
         /** @enum {string} */
-        FieldType: "secret" | "string" | "bool" | "string_list" | "secret_map" | "select" | "number" | "code";
+        FieldType: "secret" | "string" | "bool" | "string_list" | "secret_map" | "select" | "number" | "code" | "model";
         /** @description What a file holds, shown at the top of the import page. */
         FileFacts: {
             /** Format: int64 */
@@ -6823,6 +7157,21 @@ export interface components {
         };
         /** @enum {string} */
         Hold: "default" | "locked";
+        /** @description Where a plugin steps into what agents do. */
+        HookView: {
+            /** @description It holds nothing up: it runs when the work has gone on. */
+            after: boolean;
+            at: components["schemas"]["Point"];
+            /** @description The step is stopped when it fails. */
+            denies_on_failure: boolean;
+            /** @description It only looks, and may stop what it sees. */
+            guard: boolean;
+            id: string;
+            /** @description What agents are told about it. */
+            tells_agent?: string | null;
+            /** @description The tools it is asked about; absent for all of them. */
+            tools?: string[] | null;
+        };
         /** @enum {string} */
         ImageGenProvider: "openai" | "openrouter" | "xai" | "huggingface" | "hyperbolic" | "bedrock" | "venice" | "together" | "dummyplug";
         ImageGenToolSettings: {
@@ -6910,7 +7259,7 @@ export interface components {
         /** @enum {string} */
         IndexerKind: "sqlite";
         /** @enum {string} */
-        InstallAction: "turned_on" | "turned_off" | "created" | "edited" | "deleted" | "made_available" | "on_by_default" | "required";
+        InstallAction: "turned_on" | "turned_off" | "created" | "edited" | "deleted" | "made_available" | "on_by_default" | "required" | "installed" | "updated" | "went_back" | "removed";
         InstallEventItem: {
             action: components["schemas"]["InstallAction"];
             actor_name: string;
@@ -6954,11 +7303,40 @@ export interface components {
             /** @description The username of whoever turned it off. */
             turned_off_by?: string | null;
         };
+        /** @description Why an install stopped, for a person and for a client. */
+        InstallProblem: {
+            /** @description `manifest`, `unsafe_package`, `credentials_in_url`, `fetch_failed`, `build_failed`, … */
+            code: string;
+            /** @description For a manifest: which field is wrong. */
+            field?: string | null;
+            message: string;
+        };
+        /**
+         * @description How far an install or update got.
+         * @enum {string}
+         */
+        InstallState: "fetching" | "review" | "building" | "checking" | "ready" | "failed" | "cancelled";
         /**
          * @description What an install-wide change was made to.
          * @enum {string}
          */
-        InstallSubject: "kind" | "server" | "secret";
+        InstallSubject: "kind" | "server" | "secret" | "plugin";
+        InstallView: {
+            commit?: string | null;
+            /** @description Exactly these files are approved. */
+            fingerprint?: string | null;
+            id: string;
+            is_update: boolean;
+            /** @description Known once the package was read. */
+            plugin_id?: string | null;
+            problem?: components["schemas"]["InstallProblem"] | null;
+            review?: components["schemas"]["ReviewView"] | null;
+            source: components["schemas"]["PluginSource"];
+            started_by: string;
+            state: components["schemas"]["InstallState"];
+            /** Format: date-time */
+            updated_at: string;
+        };
         IntegrationDeleted: {
             affected_agents: components["schemas"]["String"][];
         };
@@ -7607,6 +7985,21 @@ export interface components {
             /** Format: date-time */
             next_check_at?: string | null;
         };
+        /** @description Another plugin it builds on. */
+        NeededView: {
+            id: string;
+            /** @description The version installed. */
+            installed?: string | null;
+            /** @description It is installed in a version that will do, and on. */
+            met: boolean;
+            /** @description The installed plugin's name. */
+            name?: string | null;
+            optional: boolean;
+            source?: components["schemas"]["PluginSource"] | null;
+            /** @description The versions that will do. */
+            wanted: string;
+            why?: string | null;
+        };
         /** @enum {string} */
         NoLinkReason: "no_web_page" | "deleted";
         /**
@@ -7676,6 +8069,17 @@ export interface components {
             mime_type: string;
             /** Format: int64 */
             size: number;
+        };
+        /** @description A part of some output. */
+        OutputPart: {
+            /** @description Something before this part is no longer kept. */
+            cut: boolean;
+            /**
+             * Format: int64
+             * @description Pass as `after` for what comes next.
+             */
+            next: number;
+            text: string;
         };
         /**
          * @description What happens to events that arrive while a run is in progress.
@@ -7783,6 +8187,160 @@ export interface components {
         } | {
             whatsapp: string;
         };
+        PluginDetail: {
+            author?: string | null;
+            current: components["schemas"]["PluginVersionView"];
+            /** @description Markdown. */
+            description?: string | null;
+            /** @description The settings for the whole install. */
+            fields: components["schemas"]["KindField"][];
+            homepage?: string | null;
+            hooks: components["schemas"]["HookView"][];
+            /** Format: date-time */
+            installed_at: string;
+            installed_by: string;
+            license?: string | null;
+            limits: components["schemas"]["PluginLimits"];
+            /** @description Required settings nobody has set. */
+            missing: string[];
+            needs: components["schemas"]["NeededView"][];
+            /** @description How it does on each node that runs plugins. */
+            nodes: components["schemas"]["PluginNode"][];
+            /** @description The program of its own each agent has, rather than one for all of them. */
+            one_for_each_agent: boolean;
+            plugin: components["schemas"]["PluginView"];
+            previous?: components["schemas"]["PluginVersionView"] | null;
+            programs: components["schemas"]["ProgramCheck"][];
+            /** @description What they are set to, secrets by their reference. */
+            settings: Record<string, never>;
+        };
+        /** @description What a plugin is doing on one node. */
+        PluginHealth: {
+            /** @enum {string} */
+            state: "off";
+        } | {
+            /** @enum {string} */
+            state: "preparing";
+        } | {
+            /** @enum {string} */
+            state: "starting";
+        } | {
+            /** @enum {string} */
+            state: "ready";
+        } | {
+            detail: string;
+            /** Format: int32 */
+            failures: number;
+            /** @enum {string} */
+            state: "restarting";
+        } | {
+            detail: string;
+            /** @enum {string} */
+            state: "failed";
+        } | {
+            programs: string[];
+            /** @enum {string} */
+            state: "unmet";
+        } | {
+            plugin: string;
+            /** @enum {string} */
+            state: "waiting";
+        };
+        /** @description What a plugin may spend on models each day, across all agents. */
+        PluginLimits: {
+            /** Format: int32 */
+            daily_calls?: number | null;
+            /**
+             * Format: double
+             * @description US dollars.
+             */
+            daily_cost?: number | null;
+        };
+        /** @description [`PluginHealth`] as a node last reported it. */
+        PluginNode: {
+            /** Format: date-time */
+            at: string;
+            fingerprint: string;
+            health: components["schemas"]["PluginHealth"];
+            node: string;
+        };
+        PluginPatch: {
+            /** @description From a `needs_confirming` answer: do it although it affects others. */
+            confirm?: string | null;
+            enabled?: boolean | null;
+            limits?: components["schemas"]["PluginLimits"] | null;
+            /** @description The settings for the whole install, replaced as a whole. */
+            settings?: Record<string, never> | null;
+        };
+        PluginRemoved: {
+            id: string;
+        };
+        /** @description Where a plugin comes from. */
+        PluginSource: {
+            /** @enum {string} */
+            kind: "git";
+            reference?: string | null;
+            /** @description The name of the global secret to sign in with. */
+            secret?: string | null;
+            /** @description The folder of the repository the plugin is in. */
+            subfolder?: string | null;
+            url: string;
+        } | {
+            /** @enum {string} */
+            kind: "archive";
+            secret?: string | null;
+            subfolder?: string | null;
+            url: string;
+        } | {
+            file: string;
+            /** @enum {string} */
+            kind: "upload";
+        } | {
+            /** @enum {string} */
+            kind: "folder";
+            path: string;
+        } | {
+            /** @enum {string} */
+            kind: "link";
+            path: string;
+        };
+        PluginTrait: {
+            kind: components["schemas"]["TraitKind"];
+            name: string;
+        };
+        /** @description A version somebody approved. */
+        PluginVersionView: {
+            /** Format: date-time */
+            approved_at: string;
+            approved_by: string;
+            /** @description The commit of its repository. */
+            commit?: string | null;
+            fingerprint: string;
+            version: string;
+        };
+        PluginView: {
+            /** @description What it may do and adds, what matters most first. */
+            adds: components["schemas"]["PluginTrait"][];
+            /** @description The agents that have it, by name. */
+            agents: components["schemas"]["UsingAgent"][];
+            enabled: boolean;
+            /** @description Whether agents can have it, as an addon. */
+            for_agents: boolean;
+            /** @description How it does, on the node where it does worst. */
+            health: components["schemas"]["PluginHealth"];
+            id: string;
+            name: string;
+            /** @description The installed plugins that need it. */
+            needed_by: string[];
+            source: components["schemas"]["PluginSource"];
+            summary: string;
+            version: string;
+        };
+        /**
+         * @description Where in an agent's work a hook is asked.
+         * @enum {string}
+         */
+        Point: "message" | "before_tool" | "after_tool" | "reply" | "handover";
         /** @description What saving a policy would do. */
         PolicyCheck: {
             /** @description How many agents have it through the policy. */
@@ -7926,6 +8484,27 @@ export interface components {
         };
         /** @enum {string} */
         ProfileStyle: "sigil" | "bauhaus" | "ring" | "pixel";
+        /** @description One program a plugin needs, as this machine has it. */
+        ProgramCheck: {
+            /** @description Needed to build it. */
+            build: boolean;
+            /** @description The command looked for. */
+            command: string;
+            help?: string | null;
+            /** @description How its author says to install it on this system. */
+            install?: string | null;
+            name: string;
+            optional: boolean;
+            /** @description Needed whenever it runs. */
+            run: boolean;
+            state: components["schemas"]["ProgramState"];
+            /** @description The version found, once checked. */
+            version?: string | null;
+            wanted?: string | null;
+            why?: string | null;
+        };
+        /** @enum {string} */
+        ProgramState: "found" | "unchecked" | "missing" | "wrong_version";
         PromoteFileRequest: {
             filename: string;
             name?: string | null;
@@ -8235,6 +8814,51 @@ export interface components {
             ends_turn: boolean;
             name: string;
             tool: string;
+        };
+        /** @description A script its build commands call, for a person to read. */
+        ReviewScript: {
+            /** @description It is longer than what is shown. */
+            cut: boolean;
+            /** @description The lines, from 1, that seem to bring more from the internet. It may do so elsewhere too. */
+            downloads: number[];
+            path: string;
+            text: string;
+        };
+        /** @description What a person sees before approving an install or update. */
+        ReviewView: {
+            adds: components["schemas"]["PluginTrait"][];
+            author?: string | null;
+            /** @description Why it can't be approved as it is. */
+            blocked_by: components["schemas"]["Blocker"][];
+            /**
+             * Format: int64
+             * @description How long building it may take, in seconds.
+             */
+            build_timeout: number;
+            changes?: components["schemas"]["Changes"] | null;
+            /** @description The commands that build it, run once after approval. */
+            commands: string[][];
+            /** @description Markdown. */
+            description?: string | null;
+            fields: components["schemas"]["KindField"][];
+            homepage?: string | null;
+            hooks: components["schemas"]["HookView"][];
+            id: string;
+            license?: string | null;
+            limits: components["schemas"]["PluginLimits"];
+            /** @description Why it asks a model, if it does. */
+            model?: string | null;
+            name: string;
+            needs: components["schemas"]["NeededView"][];
+            /** @description The hosts it says it talks to. Vizier doesn't hold it to them. */
+            network: string[];
+            one_for_each_agent: boolean;
+            programs: components["schemas"]["ProgramCheck"][];
+            /** @description The command that runs it, or the address of its service. */
+            runs?: string | null;
+            scripts: components["schemas"]["ReviewScript"][];
+            summary: string;
+            version: string;
         };
         /** @description Who performed a save. */
         RevisionActor: {
@@ -8987,6 +9611,11 @@ export interface components {
          * @enum {string}
          */
         SsoSessionState: "configured" | "signed-in" | "expired" | "unreadable";
+        StartInstall: {
+            source?: components["schemas"]["PluginSource"] | null;
+            /** @description The installed plugin to bring another version of. */
+            update?: string | null;
+        };
         String: string;
         /** @enum {string} */
         SttProvider: "openai" | "openrouter" | "elevenlabs" | "groq" | "mistral" | "huggingface" | "gemini" | "whisper" | "dummyplug";
@@ -9173,6 +9802,11 @@ export interface components {
         };
         /** @description One frame on a conversation's socket. */
         TopicFrame: components["schemas"]["VizierResponse"] | components["schemas"]["ServerFrame"];
+        /**
+         * @description Something a plugin may do or adds. What gives it more reach comes first.
+         * @enum {string}
+         */
+        TraitKind: "model" | "calls_tool" | "files" | "notes" | "network" | "ability" | "guard" | "hook" | "program" | "plugin" | "setting" | "channel" | "webui" | "tool";
         /** @description Optional triage by a model the person chose. */
         TriageConfig: {
             /** Format: int32 */
@@ -16630,7 +17264,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The icon */
+            /** @description The icon. A plugin may bring a PNG, WebP or JPEG */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -17046,6 +17680,589 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["APIResponse_String"];
                 };
+            };
+        };
+    };
+    list_plugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installed plugins by name, how each does and what it adds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_PluginView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_plugin_installs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installs and updates of the last day, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    start_plugin_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartInstall"];
+            };
+        };
+        responses: {
+            /** @description The package is being fetched. Nothing of it is run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such plugin to update */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The source can't be used: `credentials_in_url` or `refused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_plugin_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Install id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How far it is, with the review once the package was read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such install */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_plugin_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Install id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveInstall"];
+            };
+        };
+        responses: {
+            /** @description It is built and turned on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such install */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `changed_since_review`, or `blocked` when something it needs is missing */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel_plugin_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Install id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is stopped. An installed version isn't touched */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such install */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    check_plugin_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Install id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What it needs was looked for again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such install */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_plugin_install_output: {
+        parameters: {
+            query?: {
+                /** @description `next` of the part before */
+                after?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Install id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What building it printed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_OutputPart"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    retry_plugin_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Install id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It begins again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such install */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It is still going on */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_plugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Plugin id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One installed plugin */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PluginDetail"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such plugin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_plugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Plugin id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginPatch"];
+            };
+        };
+        responses: {
+            /** @description Turned on or off, or its settings and limits changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PluginDetail"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such plugin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `needs_confirming` with what turning it off affects; send it again with `confirm`. `plugin_missing` when it needs another plugin */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_plugin: {
+        parameters: {
+            query?: {
+                /** @description The token of a `needs_confirming` answer */
+                confirm?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Plugin id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed with its files. What agents set up for it is kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PluginRemoved"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such plugin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `needs_confirming` with what this affects; send it again with `confirm` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    go_back_plugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Plugin id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version before is in force again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PluginDetail"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such plugin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description There is no version before, or another plugin needs this one */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_plugin_output: {
+        parameters: {
+            query?: {
+                /** @description The node that runs it; the first one if left out */
+                node?: string;
+                /** @description `next` of the part before */
+                after?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Plugin id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What it printed lately, without secrets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_OutputPart"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restart_plugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Plugin id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its programs are started again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PluginDetail"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such plugin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

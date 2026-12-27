@@ -83,6 +83,11 @@ impl Folders {
     }
 }
 
+/// How long building it may take.
+pub fn timeout(manifest: &Manifest) -> Duration {
+    manifest.build.as_ref().and_then(|build| build.timeout).unwrap_or(TIME)
+}
+
 /// The folder of an approved version, prepared if it isn't yet. A failure leaves nothing that
 /// looks ready.
 pub async fn prepare(
@@ -115,7 +120,7 @@ pub async fn prepare(
         .map_err(|e| VizierError(e.to_string()))?
         .map_err(|e| VizierError(e.to_string()))?;
 
-    let time = manifest.build.as_ref().and_then(|build| build.timeout).unwrap_or(TIME);
+    let time = timeout(manifest);
     let built = tokio::time::timeout(time, async {
         for command in manifest.build_commands() {
             run(command, &dir, output).await?;
