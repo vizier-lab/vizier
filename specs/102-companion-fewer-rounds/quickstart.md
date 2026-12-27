@@ -44,6 +44,7 @@ Automated in `app/src-tauri/tests/companion.rs`, against the made-up desktop, on
 | a control that ignores background actions, borrowing allowed | done, `borrowed: true`, no new question |
 | the same, borrowing not allowed | `cannot_act`; no question |
 | "Send now" while a step's question is open | question gone, nothing done, the next call works |
+| "Send now" in the middle of a list, then `computer_look` | no further step ran; the look has `cut_off` with the steps done and not run, and a second look has not |
 
 Functions: save one that calls `computer_do` in the Companion chat. Then list functions over the API (`lent_tools` has it, `needs_attention` is null), save an edit as a person (accepted), and call it in an ordinary chat (the "only in some conversations" message).
 

@@ -106,7 +106,7 @@ docs/architecture/{companion,tools}.md, docs/src/app/companion.md, docs/src/conf
 Each step can be merged and measured alone.
 
 1. **Baseline**: record the task set on today's build ([quickstart](quickstart.md#1-baseline)), and find out why `look` failed.
-2. **Cancelling** (FR-007): first, because a list makes it matter.
+2. **Stop working on screen when a call is cancelled** (FR-007): first, because a list makes it matter. The agent's next screen call says what was cut off; that part comes with the list.
 3. **Changes** (story 2): needed by the list's report.
 4. **The list** (story 1).
 5. **Fewer failures** (story 3).

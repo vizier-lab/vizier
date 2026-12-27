@@ -38,6 +38,10 @@ Passwords appear without a value, as in a reading.
 
 The id the server gave the call, and whether it was cancelled. Removed when the call returns. A cancel for an unknown id does nothing.
 
+## Cut-off list
+
+What a cancelled list had done: the steps done, the one it was on, and those not run. At most one, kept in the session until the next computer call hands it over. Dropped with the session or when it moves to another conversation.
+
 ## Lent tool names (engine, stored)
 
 Key `agent.{id}.lent_tools`: a JSON list of the names a client has lent this agent. Grows only, at most 500, deleted with the agent.

@@ -112,7 +112,7 @@ Agents can already save a script as a function and call it in a later Companion 
 - A step is done but its effect cannot be read: the result says it was done and that the change is unknown, so it is not repeated blindly.
 - A question inside a list or a function is not answered: it waits as long as a question does today, within the agent's own time limit for a step. Then the work ends and the agent is told what was done.
 - The text that says what changed contains a password field or instructions written by someone else: passwords stay left out, and the text stays other people's content, never instructions.
-- The person presses "Send now", or a call is cancelled or times out, while a list of steps is running: no further step runs, and the agent is not left believing the rest happened.
+- The person presses "Send now", or a call is cancelled or times out, while a list of steps is running: no further step runs, and the agent's next screen call tells it which steps were done and which were not, so it can go on from there.
 - A saved function is moved to the background by "Send now" before it first touches the screen: its screen step is refused with that reason, and nothing on screen is done.
 
 ## Requirements *(mandatory)*
@@ -130,7 +130,7 @@ Agents can already save a script as a function and call it in a later Companion 
 - **FR-004**: The agent MUST be able to send an ordered list of steps in one call, each naming its control by what it is called and, where needed, what kind it is, without having read the window first.
 - **FR-005**: Each step's control MUST be found when the step is reached. A missing or ambiguous control MUST stop the list with nothing done for that step, and MUST NOT be guessed.
 - **FR-006**: The result MUST say which steps were done, which one stopped the list and why, and which did not run.
-- **FR-007**: When the call that carries a list is cancelled for any reason (Stop, "Send now", a time limit, a lost connection), no further step MUST run.
+- **FR-007**: When the call that carries a list is cancelled for any reason (Stop, "Send now", a time limit, a lost connection), no further step MUST run. The agent's next screen call in that conversation MUST say, once, which steps were done and which were not.
 - **FR-008**: A keyboard step MUST accept a sequence of key combinations, each held to the existing key rules.
 - **FR-009**: Each step MUST state what it causes (nothing, sends, deletes), as a single action does today.
 

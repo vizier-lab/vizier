@@ -54,6 +54,16 @@ Changes so far:
 
 A key combination that leaves the window refuses the whole list with `not_allowed` before any step runs.
 
+## After a list was cut off
+
+The next computer call of the conversation, whichever tool it is, carries once:
+
+```json
+{ "cut_off": "Your last list was cancelled. Done: 1 set_text \"Name\"; 2 set_text \"Email\". Not run: 3 press \"Next\"; 4 press \"Save\"." }
+```
+
+A step that was under way is listed as "may have been done". If that next call fails, the same sentence is added to its error.
+
 ## Changed tools
 
 **`computer_act`**: keeps `changed` and `now`, and adds `changes` and, when it was done with the mouse, `borrowed: true`. A window still changing after 1 s adds `"settled": false`.

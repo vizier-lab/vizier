@@ -52,6 +52,9 @@ A typed line break is still asked about, as `rules::before_typing` says.
 **Decision**: `companion_call` takes the call's id and `companion_cancel` marks it. The mark is checked wherever Stop is checked, and an open question of that call is withdrawn. A closed socket cancels the conversation's calls that cannot be deferred.
 **Rationale**: halting the session, as Stop does, would also block the agent's next step after "Send now".
 
+**What the agent learns**: the answer of a cancelled call is thrown away, so the agent only reads that it was interrupted. The session therefore keeps what a cut-off list had done, and the next computer call of the conversation, whether it succeeds or fails, hands it over once as `cut_off`. A new list that is cut off replaces it; moving to another conversation or ending the session drops it.
+**Alternatives**: letting the list go on in the background after "Send now" and leaving it to the agent to cancel. It would keep clicking for the seconds the agent needs to read and think, its questions would appear out of place, and it would share the window with the agent's new steps. A message sent without "Send now" already waits for the list to finish.
+
 ## R9. Time
 
 **Finding**: a client call lasts at most 600 s and a question waits up to 9 min 50 s. The agent's own `tools.timeout` is 30 minutes unless it was changed, and bounds the whole script.
