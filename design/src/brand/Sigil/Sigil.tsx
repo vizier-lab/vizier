@@ -4,7 +4,7 @@ import { rippleDelay } from "../../components/DotGrid/DotGrid";
 import { cx } from "../../lib/cx";
 import { useAgentColors } from "../../lib/useSchemeColors";
 import { useSigilProfile } from "../../lib/SigilProfiles";
-import { dotColor, mixHex, plainSigil, resolveProfile, themeEnds, toneRamp, type AgentProfile, type ProfileStyle } from "../../lib/agentFace";
+import { dotColor, mixHex, resolveProfile, themeEnds, toneRamp, type AgentProfile, type ProfileStyle } from "../../lib/agentFace";
 import { sigilCells, sigilSignalCell } from "./sigilCells";
 
 export type SigilSize = "mini" | "xs" | "sm" | "md" | "tile" | "rail" | "lg" | "xl";
@@ -64,7 +64,6 @@ export function Sigil({ agentId, profile, size = "md", live = false, working = f
 
   const drawn = !image && face.style !== "sigil" && tokens ? face.style : null;
   const cells = !image && !drawn ? sigilCells(face.seed) : null;
-  const plain = cells && !shade && tokens ? plainSigil(tokens) : null;
   const bare = seat === "well" && !!cells && !shade;
   const { box, grid, radius } = SIGIL_SIZES[seat === "well" && !bare ? "md" : size];
   const signal = live && cells ? sigilSignalCell(cells) : -1;
@@ -86,7 +85,6 @@ export function Sigil({ agentId, profile, size = "md", live = false, working = f
         height: box,
         borderRadius: radius,
         ...(shade && !image ? { backgroundColor: shade, borderColor: edge ?? undefined } : null),
-        ...(plain && !bare ? { backgroundColor: plain.ground } : null),
         ...(seat === "key" ? { width: "100%", height: "100%", borderRadius: "inherit" } : null),
         ...style,
       }}
@@ -109,7 +107,7 @@ export function Sigil({ agentId, profile, size = "md", live = false, working = f
                 cy={Math.floor(i / 8) * 2 + 1}
                 r={i === signal && dots ? 0.8 : 0.7}
                 className={cx(i === signal ? "fill-live" : dots ? undefined : "fill-fg", working && "animate-dot-ripple motion-reduce:animate-none")}
-                style={{ ...(i !== signal && (dots ?? plain) ? { fill: dots ?? plain?.dots } : null), ...(working ? { animationDelay: rippleDelay(i) } : null) }}
+                style={{ ...(i !== signal && dots ? { fill: dots } : null), ...(working ? { animationDelay: rippleDelay(i) } : null) }}
                 stroke={i === signal && dots ? dots : undefined}
                 strokeWidth={i === signal && dots ? 0.28 : undefined}
               />
