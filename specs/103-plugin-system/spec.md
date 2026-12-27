@@ -28,6 +28,7 @@ This feature adds two things that work together:
 | Who is a plugin installed for? | The whole install. Policy decides which agents use it |
 | Is a plugin's program sandboxed? | No. It runs with the Vizier server's own access, and the review says so. Its WebUI pages are sandboxed |
 | Does Vizier install software a plugin needs? | No. It says what is missing and how to get it |
+| Can a plugin need another plugin? | Yes. Vizier fetches it from where the manifest says, and it gets a review and an approval of its own |
 
 A plugin can run in one of three ways: as a **local program** that Vizier starts, as a **remote service** Vizier connects to, or as **embedded scripts** in Vizier's own restricted Python, which need no other software.
 
@@ -249,8 +250,29 @@ An administrator installs two plugins. **Auto memory** looks at what an agent fo
 4. **Given** a model setting nobody has filled in, **When** the hook asks the model, **Then** the agent's chat model is used.
 5. **Given** a model setting the administrator locked, **When** an owner opens the plugin's settings on their agent, **Then** they see that it is managed and can't change it.
 6. **Given** a hook that labels a reply, **When** the reply is shown, **Then** Vizier draws the label under it with the plugin's name, and the words of the reply are unchanged.
+6a. **Given** a plugin whose author wants the agent to know the result, **When** its hook adds a note for the agent, **Then** the agent reads it with its next step, or in its next turn if this one has ended, marked with the plugin's name, and a person can see what it was told.
 7. **Given** a plugin that reached its daily limit, **When** its hook asks a model, **Then** it is refused, the hook fails in the way it declared, and administrators see why.
 8. **Given** a hook that calls a tool, **When** that call would start the same plugin's hooks again, **Then** they are not started, and guards of other plugins still judge the call.
+
+---
+
+### User Story 12 - A plugin builds on another plugin (Priority: P3)
+
+**Ticket alerts** tells an agent when a customer it is writing about has an open ticket. It doesn't talk to the ticket system itself: it needs the plugin **Ticket desk** and calls its tools. An administrator who installs Ticket alerts is told so, reviews what is missing, and gets both.
+
+**Why this priority**: It keeps authors from copying each other's work, but a plugin that needs no other is useful on its own.
+
+**Independent Test**: Install a plugin that needs one that is not installed. Check that each is reviewed and approved by itself, that they work together, and that the needed one can't be removed without saying what stops.
+
+**Acceptance Scenarios**:
+
+1. **Given** a plugin that needs another, **When** it is reviewed, **Then** the review lists each needed plugin as installed, missing or a version that doesn't fit, with the reason it is needed.
+2. **Given** a needed plugin that is missing, **When** the administrator goes on, **Then** it is fetched from the source the manifest names and has its own review and approval, and nothing of either runs before its approval.
+3. **Given** a needed plugin that is optional and missing, **When** the review is shown, **Then** it says what will not work without it, and installing is allowed.
+4. **Given** two plugins that need versions of a third that can't both be met, **When** the second is reviewed, **Then** it is refused, and the message names both plugins and what each asks for.
+5. **Given** an agent, **When** it gets a plugin's addon, **Then** it also gets the addons that one needs, and the person giving it is told.
+6. **Given** a plugin that others need, **When** an administrator turns it off or removes it, **Then** they are first shown which plugins and agents stop working, and those plugins are turned off in the same step or nothing is.
+7. **Given** a needed plugin that has stopped, **When** a plugin that needs it is opened, **Then** it is shown as waiting for that one, by name.
 
 ---
 
@@ -277,6 +299,12 @@ An administrator installs two plugins. **Auto memory** looks at what an agent fo
 - **A model setting in a shared plugin**: each request uses the model chosen for the agent it is for.
 - **A hook shortens output that holds something a guard removes**: the original is not kept, whatever the first hook asked for.
 - **A hook answers with something invalid**: this counts as a failure of the hook.
+- **Plugins that need each other in a circle**: refused at review, naming the circle.
+- **An install is cancelled after a needed plugin was approved**: the needed one stays installed and unused, and its page says that nothing needs it.
+- **The needed plugin is installed from another source than the manifest names**: the one that is installed is used if its id and version fit. The review shows where it came from.
+- **An update of a needed plugin no longer fits**: the review of the update names the plugins it would break, and it can't be approved until they are updated or turned off. Going back to an earlier version is checked in the same way.
+- **A guard needs a plugin that has stopped**: the guard counts as stopped. If it is required, what it guards is blocked.
+- **An owner turns off an addon that another on that agent needs**: they are told which one, and both are turned off or neither is.
 - **A build asks a question or for a password**: it can't be answered. The build fails, and the message says that builds can't ask.
 - **A build never ends**: it is stopped at its time limit.
 - **A script downloads something while building**: the fingerprint doesn't cover it. The review says so, and points out downloads it recognizes.
@@ -325,7 +353,7 @@ An administrator installs two plugins. **Auto memory** looks at what an agent fo
 - **FR-018**: A plugin MUST be able to run as a local program, a remote service or embedded scripts. The first two MUST work with any language. Channels MUST need one of the first two.
 - **FR-019**: Tools MUST be offered in the way MCP servers offer them, so that an existing MCP server needs only a manifest.
 - **FR-020**: A plugin MUST be able to declare its settings with the same field types as built-in addons, for the install and for each agent.
-- **FR-020a**: A setting MUST be able to be a **model**: a provider's model and, where it has any, its thinking effort, chosen with the same picker as an agent's model. A plugin MAY have several, each saying what it is for. Left empty, it means the agent's chat model.
+- **FR-020a**: A setting MUST be able to be a **model**: a provider's model and, where it has any, its thinking effort, chosen with the same pickers as the model of an agent's activities. A plugin MAY have several, each saying what it is for. Left empty, it means the agent's chat model.
 - **FR-020b**: A plugin MUST only ever name the setting when it asks a model. It MUST NOT receive provider keys, or choose a model that no setting holds.
 - **FR-020c**: Policy MUST apply to a model setting as to any other: left to each agent, a default, or locked.
 - **FR-021**: The manifest MUST list the plugin's permissions, each shown in plain words. Vizier MUST refuse anything of its own that the plugin asks for without having declared it.
@@ -357,6 +385,19 @@ An administrator installs two plugins. **Auto memory** looks at what an agent fo
 - **FR-038**: Vizier MUST show install instructions and MUST NOT run them.
 - **FR-039**: Requirements MUST be checked again when a plugin starts, and a missing one shown as the reason it is unhealthy.
 
+**Plugins that need other plugins**
+
+- **FR-039a**: A manifest MUST be able to list the plugins it needs: the id, the versions accepted, where to get it, why it is needed and whether it is optional.
+- **FR-039b**: The review MUST show each as installed, missing or a version that doesn't fit, including what those need in turn. A missing required one MUST block the install until it is installed; a missing optional one MUST NOT.
+- **FR-039c**: Vizier MUST offer to fetch a missing one from the source the manifest names. It MUST go through its own review and approval, and never be installed as a part of another's.
+- **FR-039d**: An install MUST hold one version of each plugin. Needs that can't be met together, or that form a circle, MUST be refused with the plugins named.
+- **FR-039e**: A plugin MUST be able to call the tools of the plugins it declares as needed, by name, under the same rules as any tool it calls (FR-046i to l). It MUST NOT see their settings, secrets or files. Being needed gives a plugin no permission it was not approved for.
+- **FR-039f**: Giving, requiring or turning on a plugin's addon for an agent MUST do the same for the addons it needs, after saying so. A needed one that is not set up MUST be named as the reason the other isn't.
+- **FR-039g**: Turning off, removing, updating or going back MUST first be checked against the plugins that need it. Those that would break MUST be shown with the agents they serve, and either be turned off in the same step or stop the change.
+- **FR-039h**: While a needed plugin is off, stopped or missing, the plugins that need it MUST be shown as waiting for it. Those that need it only optionally go on, and MUST be able to tell that it is missing.
+- **FR-039i**: A plugin MUST be able to exist only for others. It is then shown under Plugins with those that need it, not among the addons, and runs for the agents that use those.
+- **FR-039j**: Each plugin's page MUST show what it needs and what needs it.
+
 **Running**
 
 - **FR-040**: A plugin MUST run once per machine and be shared by its agents by default, with each request saying which agent it is for and carrying only that agent's settings. A manifest MUST be able to ask for a separate run for each agent.
@@ -382,7 +423,8 @@ An administrator installs two plugins. **Auto memory** looks at what an agent fo
 - **FR-046k**: A plugin's calls MUST NOT start that plugin's own hooks, and a hook started by a plugin's call MUST NOT call tools or models itself.
 - **FR-046l**: Plugins MUST NOT start turns, subagents or scripts, or end a turn, from a hook.
 - **FR-046m**: What a plugin spends on models MUST be recorded in the agent's usage under the plugin's name. An administrator MUST be able to set a daily limit for each plugin, over all agents. The limit is an amount of money or a number of calls; a model without a known price can only be limited by calls. A plugin that uses a model starts with a limit.
-- **FR-046n**: A hook on replies MUST be able to add a short label with an optional explanation. Vizier draws it, outside the reply's text. It is kept with the reply, and the agent does not see it unless the plugin asks for that.
+- **FR-046n**: A hook MUST be able to add, apart from the words of a reply, a short **label** for the person and a **note** for the agent. A label sits under the reply and can hold an explanation. A note is read with the agent's next step, or in its next turn if this one has ended; it never starts one. What they say, and whether the person, the agent or both get them, is the plugin author's decision; Vizier takes no side.
+- **FR-046o**: Telling the agent something MUST be a declared permission, shown in the review. Labels and notes MUST carry the plugin's name, be kept with the conversation unless it leaves no record, and pass guards. A person who can see the conversation MUST be able to see the notes too.
 - **FR-047**: Hooks MUST cover every way work is done: chats, messages to a busy agent, scripts and the calls inside them, background work, subagents, consultations, scheduled tasks, triggers, live voice, reflections and dreams.
 - **FR-048**: A denied tool call MUST NOT end the turn. A denied message MUST NOT reach the model, and its sender is told why.
 - **FR-049**: What a hook changed or denied before a reply is saved MUST NOT be stored, streamed or sent in its original form. While such a hook applies, a reply is shown only once the hook has passed it.
@@ -414,7 +456,7 @@ An administrator installs two plugins. **Auto memory** looks at what an agent fo
 
 **Updates, removal and record**
 
-- **FR-069**: The review of an update MUST show what changed in permissions, requirements, commands, scripts and contributions.
+- **FR-069**: The review of an update MUST show what changed in permissions, requirements, needed plugins, commands, scripts and contributions.
 - **FR-070**: At least the previous version MUST be kept ready to go back to.
 - **FR-071**: Turning off or removing a plugin that is in use MUST first say how many agents it affects. If a policy requires it, that policy MUST be lifted in the same step, after the administrator confirms it.
 - **FR-072**: Removing MUST delete the plugin's own folders, and say that files it made elsewhere stay. Agents' settings for it MUST be kept until an administrator deletes them.
@@ -431,6 +473,8 @@ An administrator installs two plugins. **Auto memory** looks at what an agent fo
 - **Plugin version**: one prepared copy of a plugin: its manifest, contents, fingerprint and build output. One is in use; the previous one is kept.
 - **Manifest**: what the author says about the plugin: description, requirements, build, how it runs, permissions, settings and contributions.
 - **Requirement**: something the machine must have for a plugin to build or run.
+- **Needed plugin**: another plugin one builds on, with the versions accepted, a source and a reason.
+- **Label and note**: what a hook adds beside a reply: a label for the person, a note for the agent.
 - **Contribution**: one thing a plugin adds, with an id unique within the plugin.
 - **Policy**: for one addon or global MCP server, and either all agents or chosen ones: its availability and, for an addon, the default or locked value of each setting.
 - **Hook event**: a record that a hook changed or denied something, or failed.
@@ -450,6 +494,7 @@ An administrator installs two plugins. **Auto memory** looks at what an agent fo
 - **SC-007**: For every kind of work listed in FR-047, a required guard sees 100% of the messages, tool calls and replies it covers, and none passes while the guard is stopped.
 - **SC-007a**: In every case where one plugin rewrites a call and another guards it, the guard has judged exactly what ran.
 - **SC-007b**: Every model call a plugin makes is found in usage under its name, and none is made after its limit is reached.
+- **SC-007c**: No plugin is ever installed without an approval of its own, however it was asked for, and no change to one breaks another without having named it first.
 - **SC-008**: An install with no plugins starts and answers as fast as before. A hook adds no more than 50 milliseconds of Vizier's own time to a step.
 - **SC-009**: A failed update leaves the earlier version working every time, and going back takes under 30 seconds.
 - **SC-010**: An author who has never seen Vizier's code makes a working plugin with one tool in under 30 minutes from the guide.
@@ -459,9 +504,10 @@ An administrator installs two plugins. **Auto memory** looks at what an agent fo
 
 ## Assumptions
 
-- This is one spec by decision, delivered in this order: policy (stories 1 and 2), packages and tools (3, 4, 8, 9), hooks (5 and 10, then 11), WebUI (6), channels (7). Each step is useful without the next.
+- This is one spec by decision, delivered in this order: policy (stories 1 and 2), packages and tools (3, 4, 8, 9), hooks (5 and 10, then 11), plugins that need others (12), WebUI (6), channels (7). Each step is useful without the next.
 - A person who may install plugins is trusted with the server, as one who may add a local global MCP server is today. Reviews inform that person; they don't contain a hostile plugin.
 - Sharing one run between agents departs from the rule that MCP connections belong to one agent. It is limited to plugins, whose administrator accepts it at review.
+- Few plugins need others, and chains are short. No tool to solve versions is made: what doesn't fit is named, and a person decides.
 - Embedded scripts support only a part of Python and no outside packages. They suit short tools and hooks.
 - Agents call tools from scripts, so shortening one tool's output saves tokens only for what the script passes on. A plugin that wants to save on everything hooks what the script returns.
 - Global secrets, extended so that policies can refer to them, are the one place shared credentials are kept.
@@ -472,7 +518,7 @@ An administrator installs two plugins. **Auto memory** looks at what an agent fo
 **Not in this version**
 
 - A marketplace, ratings, publisher verification or signatures. The manifest's description and requirements are made so that one can use them later.
-- Plugins that depend on other plugins.
+- Two versions of one plugin at the same time, even when two plugins ask for different ones.
 - Sandboxing local programs or builds.
 - Installing system software, or updating plugins automatically.
 - Plugins installed by one person or for one agent only.
