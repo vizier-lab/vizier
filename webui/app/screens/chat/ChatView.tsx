@@ -422,7 +422,34 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     return (
         <div data-chat-area className="flex min-h-0 flex-1 flex-col">
             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-                <TopOverlay ref={topBox} scrolled={scrolled} ownShadow={mobile} still={stillTop}>
+                <TopOverlay
+                    ref={topBox}
+                    scrolled={scrolled}
+                    ownShadow={mobile}
+                    still={stillTop}
+                    below={
+                        <>
+                            {/* An app's own header says it, in the panel beside this. */}
+                            {!header && <ConnectionBanner />}
+                            <AgentStateBanner
+                                agentName={agentName}
+                                agentId={agentId}
+                                health={health}
+                                setup={setup}
+                                samples={samples}
+                                connection={connection}
+                                reconnected={reconnected}
+                                queued={state.queued.length}
+                                onRetryNow={() =>
+                                    void restartAgent(agentId).catch((e) =>
+                                        toast.error("Couldn't restart the agent", e.message)
+                                    )
+                                }
+                                configHref={`/${agentId}/config`}
+                            />
+                        </>
+                    }
+                >
                     {header ? (
                         header({
                             title,
@@ -468,25 +495,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         }
                     />
                     )}
-
-                    {/* An app's own header says it, in the panel beside this. */}
-                    {!header && <ConnectionBanner />}
-                    <AgentStateBanner
-                        agentName={agentName}
-                        agentId={agentId}
-                        health={health}
-                        setup={setup}
-                        samples={samples}
-                        connection={connection}
-                        reconnected={reconnected}
-                        queued={state.queued.length}
-                        onRetryNow={() =>
-                            void restartAgent(agentId).catch((e) =>
-                                toast.error("Couldn't restart the agent", e.message)
-                            )
-                        }
-                        configHref={`/${agentId}/config`}
-                    />
                 </TopOverlay>
 
                 {/* The conversation runs the full width and the details card floats over its right

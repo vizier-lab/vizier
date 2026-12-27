@@ -127,19 +127,27 @@ export default function ChatRead() {
 
     return (
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-            <TopOverlay ref={topBox} scrolled={scrolled} ownShadow={mobile}>
+            <TopOverlay
+                ref={topBox}
+                scrolled={scrolled}
+                ownShadow={mobile}
+                below={
+                    <>
+                        <ConnectionBanner />
+                        <div className="px-16 py-8 sm:px-24">
+                            <Notice tone="info">
+                                {consultation
+                                    ? `Another agent consulted ${agentName} here. You can read it; only that agent writes in it.`
+                                    : `This conversation happens on ${platform}. You can read it here; to reply, talk to ${agentName} there.`}{' '}
+                                <TextLink href={`/${agentId}/connections/channels/${platform.toLowerCase()}?tab=conversations`}>
+                                    {consultation ? 'All consultations' : `All ${platform} conversations`}
+                                </TextLink>
+                            </Notice>
+                        </div>
+                    </>
+                }
+            >
                 <ConversationHeader agentId={agentId} title={title} meta={meta} current={{ channel }} />
-                <ConnectionBanner />
-                <div className="px-24 py-12">
-                    <Notice tone="info">
-                        {consultation
-                            ? `Another agent consulted ${agentName} here. You can read it; only that agent writes in it.`
-                            : `This conversation happens on ${platform}. You can read it here; to reply, talk to ${agentName} there.`}{' '}
-                        <TextLink href={`/${agentId}/connections/channels/${platform.toLowerCase()}?tab=conversations`}>
-                            {consultation ? 'All consultations' : `All ${platform} conversations`}
-                        </TextLink>
-                    </Notice>
-                </div>
             </TopOverlay>
             {error ? (
                 <div className="p-24" style={{ paddingTop: topHeight + 24 }}>
