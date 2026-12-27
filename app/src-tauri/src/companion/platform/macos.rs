@@ -1104,6 +1104,14 @@ impl Desktop for MacDesktop {
         field(&session, "CGSSessionScreenIsLocked").is_some_and(|v| flag(&v) == Some(true))
     }
 
+    fn let_go(&self, controls: Vec<u64>) {
+        let _ = self.reader.ask(move |reader| {
+            for id in &controls {
+                reader.known.remove(id);
+            }
+        });
+    }
+
     fn forget(&self) {
         let _ = self.reader.ask(|reader| {
             reader.known.clear();

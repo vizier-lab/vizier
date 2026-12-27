@@ -52,7 +52,7 @@ vi.mock('./remote', () => ({
 const handled = vi.hoisted(() => vi.fn())
 vi.mock('../lib/clientTools', () => ({
     handleClientCall: handled,
-    findClientTool: (category: string) => ({ device: { label: category, remote: category === 'browser' } }),
+    findClientTool: (category: string) => ({ definition: {}, device: { label: category, remote: category === 'browser' } }),
 }))
 vi.mock('../lib/liveVoice/control', () => ({ forwardLiveVoiceFrame: () => false, onLiveVoice: () => false }))
 const spoken = vi.hoisted(() => vi.fn(async () => {}))

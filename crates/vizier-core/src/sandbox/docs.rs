@@ -37,7 +37,15 @@ pub struct ParamDoc {
     pub r#type: String,
     pub required: bool,
     pub description: String,
+    /// The fields of an object, or of each object in a list. Without them a script can only
+    /// guess at the keys.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<ParamDoc>,
 }
+
+/// How deep the fields of a parameter are looked for, lists and choices counted too. Schemas
+/// can refer to themselves.
+const MAX_FIELD_DEPTH: usize = 3;
 
 /// Names a script cannot use for a tool function: the in-script helpers,
 /// Python keywords, and the builtins a script is most likely to need.
@@ -80,7 +88,7 @@ pub fn describe_as(
     output_schema: Option<&Value>,
     category: Option<String>,
 ) -> ToolFunctionDoc {
-    let parameters = params(&def.parameters);
+    let parameters = params(&def.parameters, &def.parameters, 0);
     let example_args: Vec<String> = parameters
         .iter()
         .filter(|p| p.required)
@@ -121,9 +129,9 @@ fn collapse(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Top-level parameters: required ones in declared order, then optional ones
+/// The parameters of an object schema: required ones in declared order, then optional ones
 /// alphabetically.
-fn params(schema: &Value) -> Vec<ParamDoc> {
+fn params(root: &Value, schema: &Value, depth: usize) -> Vec<ParamDoc> {
     let Some(properties) = schema.get("properties").and_then(Value::as_object) else {
         return vec![];
     };
@@ -135,14 +143,15 @@ fn params(schema: &Value) -> Vec<ParamDoc> {
 
     let doc = |name: &str, prop: &Value, required: bool| ParamDoc {
         name: name.to_string(),
-        r#type: render_type(schema, prop),
+        r#type: render_type(root, prop),
         required,
         description: prop
             .get("description")
-            .or_else(|| resolve_ref(schema, prop).and_then(|def| def.get("description")))
+            .or_else(|| resolve_ref(root, prop).and_then(|def| def.get("description")))
             .and_then(Value::as_str)
             .map(collapse)
             .unwrap_or_default(),
+        fields: fields(root, prop, depth + 1),
     };
 
     let mut out: Vec<ParamDoc> = required
@@ -156,6 +165,27 @@ fn params(schema: &Value) -> Vec<ParamDoc> {
     optional.sort_by(|a, b| a.0.cmp(b.0));
     out.extend(optional.into_iter().map(|(name, prop)| doc(name, prop, false)));
     out
+}
+
+/// The fields inside a parameter that is an object, a list of them, or either of those or null.
+fn fields(root: &Value, schema: &Value, depth: usize) -> Vec<ParamDoc> {
+    if depth > MAX_FIELD_DEPTH {
+        return vec![];
+    }
+    let schema = resolve_ref(root, schema).unwrap_or(schema);
+    if schema.get("properties").is_some() {
+        return params(root, schema, depth);
+    }
+    if let Some(items) = schema.get("items") {
+        return fields(root, items, depth + 1);
+    }
+    let variants = schema.get("anyOf").or_else(|| schema.get("oneOf")).and_then(Value::as_array);
+    let mut shapes = variants.into_iter().flatten().map(|v| fields(root, v, depth + 1)).filter(|f| !f.is_empty());
+    // Several shapes cannot be told apart in one list of fields.
+    match (shapes.next(), shapes.next()) {
+        (Some(only), None) => only,
+        _ => vec![],
+    }
 }
 
 fn resolve_ref<'a>(root: &'a Value, schema: &Value) -> Option<&'a Value> {
@@ -357,6 +387,40 @@ mod tests {
         assert_eq!(doc.example, "result = memory_read(query=\"…\", limit=0)");
         assert_eq!(doc.returns, "any JSON value");
         assert_eq!(doc.category.as_deref(), Some("memory"));
+    }
+
+    #[test]
+    fn describe_writes_out_the_fields_of_objects() {
+        let schema = json!({
+            "type": "object",
+            "required": ["steps"],
+            "properties": {
+                "steps": { "type": "array", "items": { "$ref": "#/$defs/Step" } },
+                "where": { "anyOf": [{ "$ref": "#/$defs/Place" }, { "type": "null" }] },
+                "either": { "anyOf": [{ "$ref": "#/$defs/Place" }, { "$ref": "#/$defs/Step" }] },
+                "plain": { "type": "string" }
+            },
+            "$defs": {
+                "Step": {
+                    "type": "object",
+                    "required": ["do"],
+                    "properties": { "do": { "type": "string", "description": "What to do" }, "then": { "$ref": "#/$defs/Step" } }
+                },
+                "Place": { "type": "object", "properties": { "x": { "type": "integer" } } }
+            }
+        });
+        let doc = describe_as("t".into(), &def("t", "", schema), None, None);
+        let names = |p: &ParamDoc| p.fields.iter().map(|f| f.name.clone()).collect::<Vec<_>>();
+        let steps = &doc.parameters[0];
+        assert_eq!((steps.r#type.as_str(), names(steps)), ("list[object]", vec!["do".into(), "then".into()]));
+        assert_eq!((steps.fields[0].required, steps.fields[0].description.as_str()), (true, "What to do"));
+        let of = |name: &str| names(doc.parameters.iter().find(|p| p.name == name).unwrap());
+        assert_eq!(of("where"), ["x"]);
+        assert!(of("either").is_empty() && of("plain").is_empty());
+        // A schema that refers to itself ends.
+        assert!(steps.fields[1].fields[1].fields.is_empty());
+        let plain = doc.parameters.iter().find(|p| p.name == "plain").unwrap();
+        assert!(serde_json::to_value(plain).unwrap().get("fields").is_none());
     }
 
     #[test]

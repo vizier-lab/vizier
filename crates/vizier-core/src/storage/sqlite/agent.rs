@@ -655,6 +655,7 @@ mod delete_tests {
             format!("INSERT INTO state (key, value) VALUES ('dream_status:{agent}', '\"Idle\"')"),
             format!("INSERT INTO state (key, value) VALUES ('{agent}__discord__42', '{{}}')"),
             format!("INSERT INTO state (key, value) VALUES ('learning_since:{agent}', '0')"),
+            format!("INSERT INTO state (key, value) VALUES ('agent.{agent}.lent_tools', '[]')"),
             format!("INSERT INTO learning_progress (agent_id, channel, session) VALUES ('{agent}', 'c', '{{}}')"),
             format!("INSERT INTO learning_entry (id, agent_id, session, learned, noticed, created_at) VALUES ('{agent}-e', '{agent}', '{{}}', '[]', '[]', 1)"),
             format!("INSERT INTO learning_change (reflection_id, agent_id, kind, action, name, at) VALUES ('{agent}-e', '{agent}', 'memory', 'created', 'n', 1)"),
@@ -739,6 +740,8 @@ mod delete_tests {
         assert_eq!(count(&s, "SELECT COUNT(*) FROM message_reaction"), 1);
         assert_eq!(count(&s, "SELECT COUNT(*) FROM state WHERE key = 'learning_since:a'"), 0);
         assert_eq!(count(&s, "SELECT COUNT(*) FROM state WHERE key = 'learning_since:b'"), 1);
+        assert_eq!(count(&s, "SELECT COUNT(*) FROM state WHERE key = 'agent.a.lent_tools'"), 0);
+        assert_eq!(count(&s, "SELECT COUNT(*) FROM state WHERE key = 'agent.b.lent_tools'"), 1);
         assert_eq!(count(&s, "SELECT COUNT(*) FROM state WHERE key IN ('dream_status:a', 'a__discord__42')"), 0);
         assert_eq!(count(&s, "SELECT COUNT(*) FROM state WHERE key IN ('dream_status:b', 'b__discord__42', 'a__discord__discord__7')"), 3);
     }
@@ -814,6 +817,11 @@ impl SqlStorage {
         conn.execute(
             "DELETE FROM state WHERE key = ?1",
             params![format!("side_chat_pending__{agent_id}")],
+        )?;
+        // The names of the tools clients lent it.
+        conn.execute(
+            "DELETE FROM state WHERE key = ?1",
+            params![crate::custom_tools::lent::key(agent_id)],
         )?;
         // Its transient session-file records and permanent artifact metadata go with it;
         // blobs and content files are removed after the commit by

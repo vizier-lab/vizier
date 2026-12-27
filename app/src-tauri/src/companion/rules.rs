@@ -83,6 +83,69 @@ pub fn before_acting(stated: Effect, action: Do, name: &str) -> Option<Asked> {
     })
 }
 
+/// What the agent asks for, by the tool's own word or another one that means the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum What {
+    Do(Do),
+    /// Make it on or off, which is nothing when it already is.
+    Turn(bool),
+    Type,
+    Keys,
+}
+
+pub fn what(word: &str) -> Result<What, String> {
+    Ok(match word.trim().to_lowercase().as_str() {
+        "press" | "click" | "activate" | "tap" | "open" => What::Do(Do::Press),
+        "select" | "choose" | "pick" => What::Do(Do::Select),
+        "set_text" | "fill" | "write" | "enter_text" => What::Do(Do::SetText),
+        "toggle" | "switch" => What::Do(Do::Toggle),
+        "check" => What::Turn(true),
+        "uncheck" => What::Turn(false),
+        "expand" => What::Do(Do::Expand),
+        "collapse" => What::Do(Do::Collapse),
+        "scroll_to" => What::Do(Do::ScrollTo),
+        "type" => What::Type,
+        "keys" => What::Keys,
+        other => {
+            return Err(format!(
+                "{other:?} is not something to do; use press, set_text, toggle, check, uncheck, select, expand, collapse, scroll_to, type or keys"
+            ));
+        }
+    })
+}
+
+/// One combination, or several to press one after another.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum Keys {
+    One(String),
+    Several(Vec<String>),
+}
+
+/// Most combinations in one go.
+pub const MAX_KEYS: usize = 30;
+
+impl Keys {
+    pub fn combos(&self) -> Result<Vec<Combo>, String> {
+        let list = match self {
+            Keys::One(keys) => std::slice::from_ref(keys),
+            Keys::Several(list) => list,
+        };
+        if list.is_empty() || list.len() > MAX_KEYS {
+            return Err(format!("keys takes 1 to {MAX_KEYS} combinations"));
+        }
+        list.iter().map(|keys| combo(keys)).collect()
+    }
+
+    /// As the person reads them.
+    pub fn text(&self) -> String {
+        match self {
+            Keys::One(keys) => keys.clone(),
+            Keys::Several(list) => list.join(", "),
+        }
+    }
+}
+
 /// A combination such as `Ctrl+Shift+T`: the keys to hold, then the one to press.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Combo {
@@ -177,6 +240,20 @@ pub fn before_keys_on(stated: Effect, combo: &Combo, role: &str, name: &str) -> 
     presses.then(|| before_acting(stated, Do::Press, name)).flatten()
 }
 
+/// The most serious question of all the keys: the person answers once for the sequence. `on`: the
+/// kind and name of the control they are for.
+pub fn before_sequence(stated: Effect, combos: &[Combo], harmless: bool, mac: bool, on: Option<(&str, &str)>) -> Option<Asked> {
+    let all = combos.iter().flat_map(|combo| {
+        let named = on.and_then(|(role, name)| before_keys_on(stated, combo, role, name));
+        [before_keys(stated, combo, harmless, mac), named]
+    });
+    all.flatten().max_by_key(|asked| match asked {
+        Asked::Unknown => 0,
+        Asked::Sends => 1,
+        Asked::Deletes => 2,
+    })
+}
+
 /// Typing a line break presses Enter.
 pub fn before_typing(stated: Effect, text: &str, harmless: bool) -> Option<Asked> {
     asked(stated).or_else(|| (text.contains(['\n', '\r']) && !harmless).then_some(Asked::Sends))
@@ -219,6 +296,40 @@ mod tests {
         for bad in ["", "a+b", "F13", "hello"] {
             assert!(combo(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn other_words_mean_the_same() {
+        for (word, means) in [
+            ("click", What::Do(Do::Press)),
+            ("Tap", What::Do(Do::Press)),
+            ("open", What::Do(Do::Press)),
+            ("choose", What::Do(Do::Select)),
+            ("fill", What::Do(Do::SetText)),
+            ("switch", What::Do(Do::Toggle)),
+            ("check", What::Turn(true)),
+            ("uncheck", What::Turn(false)),
+            ("scroll_to", What::Do(Do::ScrollTo)),
+            ("keys", What::Keys),
+        ] {
+            assert_eq!(what(word), Ok(means), "{word}");
+        }
+        assert!(what("explode").unwrap_err().contains("set_text"), "the names are listed");
+    }
+
+    #[test]
+    fn a_sequence_is_read_whole_and_asks_its_most_serious_question() {
+        let keys = |list: &[&str]| Keys::Several(list.iter().map(|k| k.to_string()).collect());
+        assert_eq!(Keys::One("Ctrl+s".into()).combos().unwrap().len(), 1);
+        assert_eq!(keys(&["Tab", "Tab", "Enter"]).combos().unwrap().len(), 3);
+        for bad in [keys(&[]), keys(&["Tab"; MAX_KEYS + 1]), keys(&["Tab", "hello"])] {
+            assert!(bad.combos().is_err());
+        }
+        let ask = |list: &[&str], on| before_sequence(Effect::None, &keys(list).combos().unwrap(), false, false, on);
+        assert_eq!(ask(&["Tab", "Down"], None), None);
+        assert_eq!(ask(&["Enter", "Tab"], None), Some(Asked::Sends));
+        assert_eq!(ask(&["Enter", "Delete", "Tab"], None), Some(Asked::Deletes));
+        assert_eq!(ask(&["Space"], Some(("button", "Delete rows"))), Some(Asked::Deletes));
     }
 
     #[test]

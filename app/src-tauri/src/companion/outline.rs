@@ -1,6 +1,6 @@
 //! What the agent reads of a window: one line per control, with a ref to act on it by.
 
-use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, hash_map::DefaultHasher};
 use std::hash::{Hash, Hasher};
 
 use super::platform::{Control, Node, OFF_SCREEN, Reading};
@@ -14,18 +14,47 @@ pub const MAX_READ: usize = 4_000;
 /// Text and layout: worth a line only when it says something.
 const QUIET: [&str; 8] = ["text", "group", "pane", "image", "custom", "separator", "list", "document"];
 
+/// A control the agent is told about, under its ref.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ref {
+    pub reference: String,
+    pub control: Control,
+    pub password: bool,
+    /// No other control of the window has its kind and name.
+    pub only_one: bool,
+}
+
+/// How often each kind and name occurs in a window, to tell which controls are the only one.
+#[derive(Default)]
+pub struct Counted<'a>(HashMap<(&'a str, &'a str), usize>);
+
+impl<'a> Counted<'a> {
+    /// Of a reading of part of a window nothing is known to be the only one.
+    pub fn of(reading: &'a Reading, whole: bool) -> Self {
+        let mut counts = HashMap::new();
+        if whole && !reading.truncated {
+            for node in &reading.nodes {
+                *counts.entry((node.control.role.as_str(), node.control.name.as_str())).or_default() += 1;
+            }
+        }
+        Self(counts)
+    }
+
+    pub fn only_one(&self, control: &Control) -> bool {
+        self.0.get(&(control.role.as_str(), control.name.as_str())) == Some(&1)
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Outline {
     pub text: String,
-    pub refs: Vec<(String, Control, bool)>,
+    pub refs: Vec<Ref>,
     /// The number the next ref gets.
     pub next: u64,
     pub truncated: bool,
-    /// Changes when anything that was read changes.
-    pub print: u64,
 }
 
-fn silent(node: &Node) -> bool {
+pub(super) fn silent(node: &Node) -> bool {
     node.actions.is_empty() && node.control.name.trim().is_empty() && node.value.as_deref().unwrap_or("").trim().is_empty()
         || node.actions.is_empty() && node.control.name.trim().is_empty() && QUIET.contains(&node.control.role.as_str())
 }
@@ -83,9 +112,10 @@ pub fn print(nodes: &[Node]) -> u64 {
 }
 
 /// Numbers the controls from `from`. A ref is never reused in a session, so one from an older
-/// read can never name a control of a newer one.
-pub fn outline(reading: &Reading, from: u64, max_chars: usize) -> Outline {
-    let mut out = Outline { next: from, truncated: reading.truncated, print: print(&reading.nodes), ..Default::default() };
+/// read can never name a control of a newer one. `whole`: this is all of the window.
+pub fn outline(reading: &Reading, from: u64, max_chars: usize, whole: bool) -> Outline {
+    let mut out = Outline { next: from, truncated: reading.truncated, ..Default::default() };
+    let counted = Counted::of(reading, whole);
     // Indented by the lines above that are shown, not by the program's own nesting.
     let mut open: Vec<u16> = vec![];
     let telling: Vec<&Node> = reading.nodes.iter().filter(|n| !silent(n)).collect();
@@ -106,7 +136,12 @@ pub fn outline(reading: &Reading, from: u64, max_chars: usize) -> Outline {
         open.push(node.depth);
         out.next += 1;
         out.text.push_str(&line);
-        out.refs.push((reference, node.control.clone(), node.password));
+        out.refs.push(Ref {
+            reference,
+            control: node.control.clone(),
+            password: node.password,
+            only_one: counted.only_one(&node.control),
+        });
     }
     out
 }
@@ -139,7 +174,7 @@ mod tests {
             node(3, 2, "button", "View", None, &[Do::Press]),
             node(4, 2, "edit", "Name", Some("Ann"), &[Do::SetText]),
         ];
-        let out = outline(&reading(nodes), 7, MAX_CHARS);
+        let out = outline(&reading(nodes), 7, MAX_CHARS, true);
         assert_eq!(
             out.text,
             "c7 window \"Budget\"\n  c8 button \"View\" (press)\n  c9 edit \"Name\" = \"Ann\" (set_text)\n"
@@ -167,20 +202,20 @@ mod tests {
     #[test]
     fn a_password_never_leaves() {
         let secret = node(1, 0, "password", "Password", Some("hunter2"), &[Do::SetText]);
-        let out = outline(&reading(vec![secret.clone()]), 1, MAX_CHARS);
+        let out = outline(&reading(vec![secret.clone()]), 1, MAX_CHARS, true);
         assert!(!out.text.contains("hunter2") && !out.text.contains("set_text"), "{}", out.text);
-        assert!(out.refs[0].2, "remembered as a password");
-        let mut other = secret;
+        assert!(out.refs[0].password, "remembered as a password");
+        let mut other = secret.clone();
         other.value = Some("changed".into());
-        assert_eq!(print(&[other]), out.print, "nor does it show in what changed");
+        assert_eq!(print(&[other]), print(&[secret]), "nor does it show in what changed");
     }
 
     #[test]
     fn limits_hold_and_are_said() {
         let many: Vec<Node> = (0..1000).map(|i| node(i, 0, "button", "Go", None, &[Do::Press])).collect();
-        let out = outline(&reading(many.clone()), 1, MAX_CHARS);
+        let out = outline(&reading(many.clone()), 1, MAX_CHARS, true);
         assert!(out.truncated && out.refs.len() == MAX_CONTROLS);
-        let out = outline(&reading(many), 1, 100);
+        let out = outline(&reading(many), 1, 100, true);
         assert!(out.truncated && out.text.len() <= 100);
     }
 

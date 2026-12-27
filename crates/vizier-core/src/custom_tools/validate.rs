@@ -20,10 +20,12 @@ pub struct Checked {
 /// `known` is every non-custom function name the agent can call, or `None` when they cannot be
 /// read here (the person's edit while the agent's view is unpublished): then unknown names are a
 /// `tools_unchecked` warning, not a problem. `tools` is the agent's custom tools, and `editing` the
-/// id of the tool being changed, if any.
+/// id of the tool being changed, if any. `lent` names may be called too, but are not taken: only
+/// some conversations have them.
 pub fn validate_definition(
     definition: &mut CustomToolDefinition,
     known: Option<&HashSet<String>>,
+    lent: &HashSet<String>,
     tools: &[CustomTool],
     editing: Option<&str>,
 ) -> Checked {
@@ -99,12 +101,12 @@ pub fn validate_definition(
         .collect();
     let mut unchecked = vec![];
     for call in &definition.calls {
-        if custom.contains(call) {
+        if custom.contains(call) || lent.contains(call) {
             continue;
         }
         match known {
             Some(known) if !known.contains(call) => {
-                let mut candidates: Vec<String> = known.iter().chain(custom.iter()).cloned().collect();
+                let mut candidates: Vec<String> = known.iter().chain(lent).chain(custom.iter()).cloned().collect();
                 candidates.sort();
                 candidates.dedup();
                 problems.push(unknown(call, &candidates));
@@ -243,6 +245,26 @@ pub fn model_backed(calls: &[String], model_backed: &HashSet<String>, tools: &[C
     false
 }
 
+/// The lent tools a tool's calls reach, directly or through other custom tools.
+pub fn lent_calls(calls: &[String], lent: &HashSet<String>, tools: &[CustomTool]) -> Vec<String> {
+    let mut found = BTreeSet::new();
+    let mut stack: Vec<String> = calls.to_vec();
+    let mut seen = HashSet::new();
+    while let Some(call) = stack.pop() {
+        if !seen.insert(call.clone()) {
+            continue;
+        }
+        match tools.iter().find(|tool| tool.name == call) {
+            Some(tool) => stack.extend(tool.current.definition.calls.iter().cloned()),
+            None if lent.contains(&call) => {
+                found.insert(call);
+            }
+            None => {}
+        }
+    }
+    found.into_iter().collect()
+}
+
 /// `missing` made transitive: a tool needs attention when a custom tool it calls does.
 pub fn needs_attention(
     calls: &[String],
@@ -279,8 +301,14 @@ pub fn name_taken(name: &str, known: Option<&HashSet<String>>) -> bool {
 
 /// What a custom tool needs attention for: tools it calls that are gone, and its own name taken
 /// by a tool attached later. `None` when nothing does or the names cannot be read.
-pub fn attention(tool: &CustomTool, known: Option<&HashSet<String>>, tools: &[CustomTool]) -> Option<Value> {
-    let missing = needs_attention(&tool.current.definition.calls, known, tools).unwrap_or_default();
+pub fn attention(
+    tool: &CustomTool,
+    known: Option<&HashSet<String>>,
+    lent: &HashSet<String>,
+    tools: &[CustomTool],
+) -> Option<Value> {
+    let mut missing = needs_attention(&tool.current.definition.calls, known, tools).unwrap_or_default();
+    missing.retain(|name| !lent.contains(name));
     let taken = name_taken(&tool.name, known);
     if missing.is_empty() && !taken {
         return None;
@@ -356,11 +384,11 @@ mod tests {
     fn every_problem_is_reported_at_once() {
         let mut def = definition("Bad", "memory_serch(query=1");
         def.input_schema = json!({"type": "string"});
-        let checked = validate_definition(&mut def, Some(&known()), &[], None);
+        let checked = validate_definition(&mut def, Some(&known()), &HashSet::new(), &[], None);
         assert_eq!(codes(&checked), vec!["name_invalid", "schema_not_object", "script_syntax"]);
 
         let mut def = definition("bad", "memory_serch(query=1)");
-        let checked = validate_definition(&mut def, Some(&known()), &[], None);
+        let checked = validate_definition(&mut def, Some(&known()), &HashSet::new(), &[], None);
         assert_eq!(codes(&checked), vec!["unknown_tool"]);
         assert_eq!(checked.problems[0].extra["did_you_mean"], json!(["memory_search"]));
     }
@@ -368,7 +396,7 @@ mod tests {
     #[test]
     fn without_known_names_unknown_calls_are_a_warning() {
         let mut def = definition("ok", "stripe_list_charges()");
-        let checked = validate_definition(&mut def, None, &[], None);
+        let checked = validate_definition(&mut def, None, &HashSet::new(), &[], None);
         assert!(checked.problems.is_empty());
         assert_eq!(checked.warnings[0].code, "tools_unchecked");
     }
@@ -377,19 +405,19 @@ mod tests {
     fn cycles_are_refused_with_their_path() {
         let tools = vec![saved("double_sum", "echo_sum(a=1, b=1) * 2"), saved("echo_sum", "1")];
         let mut def = definition("echo_sum", "double_sum(a=1, b=1)");
-        let checked = validate_definition(&mut def, Some(&known()), &tools, Some("id-echo_sum"));
+        let checked = validate_definition(&mut def, Some(&known()), &HashSet::new(), &tools, Some("id-echo_sum"));
         assert_eq!(codes(&checked), vec!["cycle"]);
         assert_eq!(checked.problems[0].message, "cycle: echo_sum → double_sum → echo_sum");
 
         // Three tools.
         let tools = vec![saved("a", "b()"), saved("b", "c()"), saved("c", "1")];
         let mut def = definition("c", "a()");
-        let checked = validate_definition(&mut def, Some(&known()), &tools, Some("id-c"));
+        let checked = validate_definition(&mut def, Some(&known()), &HashSet::new(), &tools, Some("id-c"));
         assert_eq!(checked.problems[0].message, "cycle: c → a → b → c");
 
         // Calling yourself is the shortest cycle.
         let mut def = definition("self_call", "self_call()");
-        assert_eq!(codes(&validate_definition(&mut def, Some(&known()), &[], None)), vec!["cycle"]);
+        assert_eq!(codes(&validate_definition(&mut def, Some(&known()), &HashSet::new(), &[], None)), vec!["cycle"]);
     }
 
     #[test]
@@ -397,7 +425,7 @@ mod tests {
         let mut def = definition("s", "input['n'] * 2");
         def.input_schema = json!({"type": "object", "properties": {"n": {"type": "integer"}}});
         def.sample_input = Some(json!({"n": "3"}));
-        assert_eq!(codes(&validate_definition(&mut def, Some(&known()), &[], None)), vec!["sample_invalid"]);
+        assert_eq!(codes(&validate_definition(&mut def, Some(&known()), &HashSet::new(), &[], None)), vec!["sample_invalid"]);
     }
 
     #[test]
