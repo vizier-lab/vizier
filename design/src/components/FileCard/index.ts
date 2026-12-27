@@ -1,1 +1,1 @@
-export { FileCard, FileCardOnSurface, type FileCardPreview, type FileCardProps } from "./FileCard";
+export { FileCard, type FileCardPreview, type FileCardProps } from "./FileCard";

@@ -321,7 +321,6 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                             attachments={attachments}
                             spoken={spoken}
                             openTranscript
-                            onSurface
                             // A drawn voice message with no text yet is still being recognised.
                             transcribing={!!spoken && !spoken.transcript && e.uid.startsWith('live-')}
                         />
@@ -687,7 +686,6 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                             attachments={[q.recording]}
                             spoken={{ attachment: q.recording, transcript: q.text || null }}
                             openTranscript
-                            onSurface
                             transcribing={!q.text}
                         />
                     ) : q.attachments?.length ? (

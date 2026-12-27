@@ -6,7 +6,7 @@ import { availablePermissions, createRole, deleteRole, getRole, updateRole, type
 import { groupsFor } from '../lib/permissions'
 import { RoleNameForm } from '../screens/settings/RoleNameForm'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { DeleteAction, FormBar, PageEmpty, Section, Sections, useGo } from '../screens/shared/Entries'
+import { DeleteSection, FormBar, PageEmpty, Section, Sections, useGo } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 
@@ -115,8 +115,8 @@ export default function SettingsRole() {
                                 </Section>
                             ))
                         )}
+                        {!builtIn && <DeleteSection what={role.people > 0 ? 'Move the people who hold it to another role first.' : 'No one holds it.'} onClick={() => setDeleting(true)}>Delete {role.name}</DeleteSection>}
                     </Sections>
-                    {!builtIn && <DeleteAction onClick={() => setDeleting(true)}>Delete {role.name}</DeleteAction>}
                     {dirty && (
                         <FormBar
                             message="Applies to everyone who holds it, on their next request."

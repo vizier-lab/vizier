@@ -121,7 +121,7 @@ function Card({ file, onOpen, onDownload, onReply, opens }: { file: StripFile; o
  * Files as one row of cards: what a person sent, or what the agent saved while it worked.
  * A press opens the preview, which offers the download for a file it can't draw.
  */
-export function FileStrip({ files, onSurface }: { files: StripFile[]; onSurface?: boolean }) {
+export function FileStrip({ files }: { files: StripFile[] }) {
     const [open, setOpen] = useState<number | null>(null)
     const replyAbout = useReplyAbout()
     // Cards already here when the row was first drawn are simply drawn; later ones come into focus.
@@ -140,7 +140,7 @@ export function FileStrip({ files, onSurface }: { files: StripFile[]; onSurface?
 
     return (
         <>
-            <AttachmentStrip label={files.length === 1 ? '1 file' : `${files.length} files`} onSurface={onSurface}>
+            <AttachmentStrip label={files.length === 1 ? '1 file' : `${files.length} files`}>
                 {files.map((f) => {
                     const at = previews.findIndex((p) => p.key === f.key)
                     const card = <Card file={f} opens={at >= 0} onOpen={() => setOpen(at)} onDownload={() => download(f)} onReply={replyAbout({ name: f.name, path: f.path, gone: f.failed })} />

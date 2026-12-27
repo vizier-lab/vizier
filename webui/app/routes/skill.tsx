@@ -6,7 +6,7 @@ import { deleteSkill, getSkill, type Skill } from '../api/endpoints/skills'
 import { relativeTime } from '../lib/format'
 import { useReturnTo } from '../lib/returnTo'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { DeleteAction, Group, PageEmpty, Section, Sections } from '../screens/shared/Entries'
+import { DeleteSection, Group, PageEmpty, Section, Sections } from '../screens/shared/Entries'
 import { Markdown } from '../screens/shared/Markdown'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
@@ -104,9 +104,9 @@ export default function SkillPage() {
                                     </SettingsFold>
                                 </div>
                             </Section>
+                            {writes && <DeleteSection what="Its files go with it." onClick={() => setDeleting(true)}>Delete skill</DeleteSection>}
                         </Sections>
                     </div>
-                    {writes && <DeleteAction onClick={() => setDeleting(true)}>Delete this skill</DeleteAction>}
                 </>
             )}
 

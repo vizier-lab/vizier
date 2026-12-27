@@ -56,11 +56,11 @@ export function AudioPlayer({
   const [showText, setShowText] = useState(defaultShowTranscript);
   const speaking = pending && live;
   return (
-    <div className={cx("flex flex-col gap-8", bare ? "px-14 py-14" : "rounded-lg border border-border bg-surface px-12 py-10", className)} {...rest}>
+    <div className={cx("flex flex-col gap-8", bare ? "px-14 py-14" : "rounded-xl border border-border-strong surface-lifted px-12 py-10 shadow-lift", className)} {...rest}>
       <div className="flex items-center gap-12">
         {speaking ? (
           // Being spoken: nothing to press, the call itself is playing it.
-          <span role="img" aria-label="Speaking" className="flex size-28 shrink-0 items-center justify-center rounded-pill bg-ink text-ground">
+          <span role="img" aria-label="Speaking" className="flex size-28 shrink-0 items-center justify-center rounded-md bg-ink text-ground">
             <Icon name="audio-lines" size={14} />
           </span>
         ) : (
@@ -69,7 +69,7 @@ export function AudioPlayer({
             aria-label={playing ? "Pause" : "Play"}
             onClick={() => onPlayingChange(!playing)}
             disabled={pending}
-            className="flex size-28 shrink-0 items-center justify-center rounded-pill bg-ink text-ground enabled:hover:bg-ink-hover disabled:opacity-40"
+            className="flex size-28 shrink-0 items-center justify-center rounded-md bg-ink text-ground shadow-key-ink transition-colors enabled:hover:bg-ink-hover enabled:active:translate-y-1 enabled:active:shadow-none disabled:opacity-40 pointer-coarse:size-44 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
           >
             <Icon name={playing ? "square" : "play"} size={13} />
           </button>
@@ -97,7 +97,7 @@ export function AudioPlayer({
           type="button"
           aria-label={`Speed ${speed}×`}
           onClick={() => onSpeedChange?.(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}
-          className="shrink-0 rounded-xs type-mono-xs text-muted hover:text-fg"
+          className="key h-24 shrink-0 rounded-sm border border-border-strong px-6 type-mono-xs text-fg shadow-key transition-colors hover:bg-raised active:translate-y-1 active:shadow-none pointer-coarse:h-44 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
         >
           {speed}×
         </button>}

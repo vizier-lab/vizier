@@ -26,7 +26,7 @@ export type UserMessageProps = {
   from?: { name: string; icon?: string | null };
   /** What it is about, over the text: `ReferenceLine`s. */
   references?: ReactNode;
-  /** Files under the text: an AttachmentStrip with `onSurface`. */
+  /** Files under the text: an AttachmentStrip. */
   attachments?: ReactNode;
   /**
    * Sent while the agent works: outlined until it is read. `onSendNow` has the agent read it at

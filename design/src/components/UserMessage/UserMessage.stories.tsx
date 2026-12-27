@@ -25,7 +25,7 @@ export const WithAttachments: Story = {
   args: {
     children: "What changed between these two runs?",
     attachments: (
-      <AttachmentStrip label="2 files" onSurface>
+      <AttachmentStrip label="2 files">
         <FileCard name="bench-old.csv" size="12 KB" action="open" preview={{ kind: "table", rows: [["db", "p99"], ["qdrant", "19"], ["pgvector", "48"]] }} />
         <FileCard name="bench-new.csv" size="9 KB" action="open" preview={{ kind: "table", rows: [["db", "p99"], ["qdrant", "14"], ["pgvector", "31"]] }} />
       </AttachmentStrip>
@@ -38,7 +38,7 @@ export const FromAnApp: Story = {
   args: {
     children: "Import these ticks from my old tracker.",
     attachments: (
-      <AttachmentStrip label="1 file" onSurface>
+      <AttachmentStrip label="1 file">
         <FileCard name="habits-export.csv" size="2 KB" action="open" />
       </AttachmentStrip>
     ),

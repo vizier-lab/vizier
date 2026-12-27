@@ -348,6 +348,14 @@
   background-repeat: repeat-x;
 }
 
+/* A small dot-matrix display: a dot in every 4px cell, in the text colour. */
+@utility dot-cells {
+  background-image: radial-gradient(circle, currentColor calc(var(--vz-space-2) * 0.65), transparent calc(var(--vz-space-2) * 0.85));
+  background-size: var(--vz-space-4) var(--vz-space-4);
+  /* Only whole dots: the cells stretch a little to fill a width that isn't a multiple of four. */
+  background-repeat: round;
+}
+
 /* Progress drawn as a row of lights: laid over the track, it cuts the fill into segments. */
 @utility segmented {
   mask-image: repeating-linear-gradient(90deg, black 0 var(--vz-space-6), transparent var(--vz-space-6) var(--vz-space-8));

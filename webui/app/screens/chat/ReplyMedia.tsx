@@ -81,7 +81,7 @@ export function PendingAudio({
 }
 
 /**
- * What a message carries. A person's files are a row of small cards in their bubble (`onSurface`),
+ * What a message carries. A person's files are a row of small cards in their bubble,
  * with audio and video as players. What the agent hands over in its reply (`delivered`) is lifted
  * off the page as deliveries; only a spoken reply's own recording stays a plain player.
  */
@@ -90,7 +90,6 @@ export function ReplyMedia({
     spoken,
     transcribing,
     openTranscript,
-    onSurface,
     delivered,
 }: {
     attachments: VizierAttachment[]
@@ -105,7 +104,6 @@ export function ReplyMedia({
     /** A spoken reply: its transcript shows as it arrives, without a press. */
     openTranscript?: boolean
     /** In a person's bubble: the cards stand off its colour. */
-    onSurface?: boolean
     /** The agent's reply: its files are deliveries. */
     delivered?: boolean
 }) {
@@ -151,7 +149,7 @@ export function ReplyMedia({
     return (
         <div className="flex max-w-full min-w-0 flex-col gap-8">
             {players}
-            {delivered ? <Deliveries files={files} /> : <FileStrip files={files} onSurface={onSurface} />}
+            {delivered ? <Deliveries files={files} /> : <FileStrip files={files} />}
         </div>
     )
 }
