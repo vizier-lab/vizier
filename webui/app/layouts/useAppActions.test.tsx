@@ -122,9 +122,14 @@ describe('the shortcuts', () => {
         expect(stop).not.toHaveBeenCalled()
         press('Escape', {}, host.querySelector('textarea')!)
         expect(stop).toHaveBeenCalledTimes(1)
+        const box = host.appendChild(document.createElement('div'))
+        box.setAttribute('contenteditable', 'true')
+        box.dataset.messageField = ''
+        press('Escape', {}, box)
+        expect(stop).toHaveBeenCalledTimes(2)
         // A search field clears itself with it.
         press('Escape', {}, host.appendChild(document.createElement('input')))
-        expect(stop).toHaveBeenCalledTimes(1)
+        expect(stop).toHaveBeenCalledTimes(2)
     })
 
     it('stay out of the way of an editor that used the keys', () => {

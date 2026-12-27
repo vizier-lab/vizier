@@ -12,6 +12,7 @@ import {
     SharedTool,
     IslandAsk,
     type IslandAgent,
+    focusMessageField,
 } from '@vizier/design'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { getAgent, type Agent } from '../../api/endpoints/agents'
@@ -151,7 +152,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     )
     const sendQueuedNow = (sentAt: string | undefined) => {
         sendNow(agentId, topicId, sentAt)
-        root.current?.querySelector('textarea')?.focus()
+        focusMessageField(root.current)
     }
     const say = async (text: string, attachments?: VizierAttachment[], spoken?: boolean, queue?: boolean, wantsControl?: boolean) => {
         if (await prepare(wantsControl)) send(agentId, topicId, text, attachments, spoken, override, queue)
@@ -261,7 +262,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     // Ready to type in whenever the island comes to the front.
     useEffect(() => {
         if (!typing) return
-        const focus = () => root.current?.querySelector('textarea')?.focus()
+        const focus = () => focusMessageField(root.current)
         if (document.hasFocus()) focus()
         window.addEventListener('focus', focus)
         return () => window.removeEventListener('focus', focus)

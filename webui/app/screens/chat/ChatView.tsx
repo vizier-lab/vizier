@@ -1,5 +1,5 @@
 import { DeleteConversation, type DeleteTarget } from './DeleteConversation'
-import { HostLine, IconButton } from '@vizier/design'
+import { HostLine, IconButton, focusMessageField } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { agentState, getAgent } from '../../api/endpoints/agents'
@@ -336,7 +336,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                       refer: (reference: Reference) => {
                           useDrafts.getState().refer(draft, reference)
                           // After the preview it may have been pressed in has given the focus back.
-                          requestAnimationFrame(() => composerBox.current?.querySelector('textarea')?.focus())
+                          requestAnimationFrame(() => focusMessageField(composerBox.current))
                       },
                   }
                 : null,
@@ -353,7 +353,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
               typing,
               onStart: ({ name }: { name: string }) => {
                   useDrafts.getState().setText(draft, `/${name} `)
-                  composerBox.current?.querySelector('textarea')?.focus()
+                  focusMessageField(composerBox.current)
               },
           }
         : undefined
@@ -515,7 +515,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                             onSendNow={(sentAt) => {
                                 sendNow(agentId, topicId ?? '', sentAt)
                                 // The button goes: back to typing, but without raising a phone's keyboard.
-                                if (!narrow) composerBox.current?.querySelector('textarea')?.focus()
+                                if (!narrow) focusMessageField(composerBox.current)
                             }}
                             onReact={(uid, emoji, action) =>
                                 react(agentId, topicId ?? '', uid, emoji, action)

@@ -393,6 +393,7 @@ Rows are 42px high with no lines between them, and the hover fill shows their ex
 ### Inputs / Fields
 - **Style:** 40px high, 8px corners, a strong border on the ground color. The label is above (13px, 500, soft) and one line of help below (12.5px, faint).
 - **Focus:** the border turns emerald, or the agent's color in its composer. Text fields have no ring.
+- **Message box:** Markdown takes its style as it is typed: bold, italics, code, headings, lists, quotes and fenced blocks. The marks stay in sight in faint, since the text is sent as it stands.
 - **Error / Disabled:** an ember border, with the help line saying what is wrong in ember. Read-only and disabled fields sit on the surface color.
 - **Search:** 34px high on the surface color, with a count at its right end.
 - **Switch or save:** a switch applies at once. Anything typed waits for Save, except on a form where switches are part of what is being saved, such as a role.

@@ -6,6 +6,8 @@ import {
     UploadRow,
     UploadTile,
     VoiceRecorder,
+    focusMessageField,
+    messageField,
     type ComposerCompanion,
     type ComposerRemote,
     type ComposerOpened,
@@ -311,11 +313,7 @@ export function Composer({
     }
     const put = (text: string) => {
         setValue(text)
-        requestAnimationFrame(() => {
-            const field = box.current?.querySelector('textarea')
-            field?.focus()
-            field?.setSelectionRange(field.value.length, field.value.length)
-        })
+        requestAnimationFrame(() => focusMessageField(box.current, 'end'))
     }
     const typing = !disabledReason && !voice
     useAction('side-question', typing && !!onSideChat && { detail: '/btw', run: () => put(/^\/btw\b/.test(value) ? value : `/btw ${value}`) })
@@ -420,7 +418,7 @@ export function Composer({
             }
             if (!text && attachments.length === 0) return
             // Only where the message is drawn above this box: Home leads to another page.
-            if (draft && here.current === key) leaveBox(text, box.current?.querySelector('textarea'))
+            if (draft && here.current === key) leaveBox(text, messageField(box.current))
             // The files stay as stored, so trying again doesn't upload them again.
             if (onSend(text, attachments, spoken, queue, references) === false) return notSent()
             for (const p of batch) if (p.picture) URL.revokeObjectURL(p.picture)

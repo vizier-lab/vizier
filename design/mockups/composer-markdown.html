@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Composer: markdown while typing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 var(--font-sans,"Schibsted Grotesk",system-ui,sans-serif);background:var(--background,#fff);color:var(--foreground,#171717)}
+h2{font-size:15px;font-weight:600;margin:24px 0 4px}h2:first-child{margin-top:0}
+.why{margin:0 0 12px;color:var(--muted-foreground,#5b5b66)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.vz{--g:#fff;--box:#fff;--raised:#e9e9ec;--line:#d4d4d8;--t:#111114;--soft:#3f3f46;--muted:#5b5b66;--faint:#6e6e78;--ink:#111114;--edge:#059669;--str:#046c4e;--sh:0 1px 3px rgb(0 0 0/.08),0 8px 24px -6px rgb(0 0 0/.16);
+ padding:16px;border-radius:var(--radius,10px);background:var(--g);color:var(--t);border:1px solid #e4e4e7;font-family:"Schibsted Grotesk Variable","Schibsted Grotesk",system-ui,sans-serif}
+.vz.dark{--g:#0b0b0c;--box:#1a1a1d;--raised:#29292e;--line:#303036;--t:#ededef;--soft:#d6d6dc;--muted:#a0a0aa;--faint:#8b8b96;--ink:#f2f2f5;--edge:#10b981;--str:#10b981;--sh:0 10px 28px -4px rgb(0 0 0/.7);border-color:#242428}
+.box{border:1px solid var(--edge);border-radius:12px;background:var(--box);box-shadow:var(--sh);padding:6px}
+.text{padding:8px 8px 6px;line-height:22px;overflow-wrap:anywhere}
+.text>div{min-height:22px}
+i.m{font-style:normal;font-weight:400;color:var(--faint)}
+b{font-weight:600}.h{font-size:15px;font-weight:600}
+code{font:12.5px "JetBrains Mono",ui-monospace,Menlo,monospace;background:var(--raised);color:var(--soft);border-radius:4px;padding:1px 4px}
+.li{padding-left:18px;text-indent:-14px}.li.b::before{content:"•";display:inline-block;width:14px;text-indent:0;color:var(--muted)}
+.q{border-left:2px solid var(--line);padding-left:12px;color:var(--muted)}
+.f{background:var(--raised);padding:0 10px;font:12.5px/20px "JetBrains Mono",ui-monospace,Menlo,monospace;min-height:20px!important;white-space:pre-wrap}
+.f.a{border-radius:6px 6px 0 0;padding-top:4px}.f.z{border-radius:0 0 6px 6px;padding-bottom:4px}.s{color:var(--str)}
+.caret{display:inline-block;width:1.5px;height:16px;background:var(--edge);vertical-align:-3px;animation:c 1.1s steps(1) infinite}@keyframes c{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.caret{animation:none}}
+.tools{display:flex;align-items:center;color:var(--muted)}.tools span{width:34px;height:34px;display:grid;place-items:center;font-size:20px}
+.tools .send{margin-left:auto;background:var(--ink);color:var(--g);border-radius:8px;font-size:16px}
+</style></head><body>
+<h2>A. Styled source (recommended)</h2>
+<p class="why">The marks stay, in faint grey, and the words take their style as you type. What you see is exactly what is sent.</p>
+<div class="pair" id="a"></div>
+<h2>B. Marks disappear</h2>
+<p class="why">Finished marks vanish and the box looks like the sent message. The editor rewrites the text into its own Markdown.</p>
+<div class="pair" id="b"></div>
+<script>
+const box=t=>['','dark'].map(d=>`<div class="vz ${d}"><div class="box"><div class="text">${t}</div><div class="tools"><span>+</span><span class="send">↑</span></div></div></div>`).join('');
+const m=s=>`<i class="m">${s}</i>`;
+document.getElementById('a').innerHTML=box(`<div class="h">${m('## ')}Release check</div>
+<div>Please look at ${m('**')}<b>both failures</b>${m('**')} in ${m('`')}<code>ci.yml</code>${m('`')}:</div>
+<div class="li">${m('- ')}the web job, ${m('_')}<em>only on Windows</em>${m('_')}</div><div class="li">${m('- ')}the nightly build</div>
+<div class="q">${m('&gt; ')}exit code 101</div>
+<div class="f a">${m('```sh')}</div><div class="f">just web-check <span class="s">"chat"</span></div><div class="f z">${m('```')}</div>
+<div>Then tell me ${m('**')}<b>what broke</b>${m('**')}<span class="caret"></span></div>`);
+document.getElementById('b').innerHTML=box(`<div class="h">Release check</div>
+<div>Please look at <b>both failures</b> in <code>ci.yml</code>:</div>
+<div class="li b">the web job, <em>only on Windows</em></div><div class="li b">the nightly build</div>
+<div class="q">exit code 101</div>
+<div class="f a z">just web-check <span class="s">"chat"</span></div>
+<div>Then tell me <b>what broke</b><span class="caret"></span></div>`);
+</script></body></html>

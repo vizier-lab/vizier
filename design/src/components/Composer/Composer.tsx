@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { Icon } from "../../icons/Icon";
 import type { IconName } from "../../icons/map";
@@ -14,6 +14,7 @@ import { MenuItem } from "../MenuItem/MenuItem";
 import { MoreMenu } from "../MoreMenu/MoreMenu";
 import { Spinner } from "../TrailHead/TrailHead";
 import { ComposerPanel, ComposerSheet } from "./ComposerPanel";
+import { MessageField } from "./MessageField";
 import { SkillMenu, type SkillMenuItem } from "../SkillMenu/SkillMenu";
 import { MentionMenu, type MentionMenuItem } from "../MentionMenu/MentionMenu";
 import { Presence, popoverMotion } from "../../lib/Motion";
@@ -170,7 +171,7 @@ export type ComposerProps = {
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
 
 /**
- * Where a person writes: the text on top and the tools in a row under it. The plus holds what can be added, running work is a count that opens inside the box,
+ * Where a person writes: the text on top, its Markdown styled as it is typed, and the tools in a row under it. The plus holds what can be added, running work is a count that opens inside the box,
  * and Send is square. "/" opens the skill menu. Text entry focuses a solid edge in the agent's color;
  * while the agent works, a comet circles the border instead. Enter sends, Shift+Enter breaks the line; while busy,
  * Ctrl/Cmd+Enter queues.
@@ -263,29 +264,30 @@ export function Composer({
     if (remoteOpen) remotePanel.current?.focus({ preventScroll: true });
   }, [remoteOpen]);
 
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  /** Whether the key was the composer's own; the field does nothing more with one that was. */
+  const onKeyDown = (e: KeyboardEvent): boolean => {
     if (e.key === "Backspace" && !value && references && onDropReference) {
       e.preventDefault();
       onDropReference();
-      return;
+      return true;
     }
     if (suggest && suggestOpen) {
       if (e.key === "Escape") {
         // `useDismiss` puts the menu away: doing it here too would let the same press reach what is open under it.
         e.preventDefault();
-        return;
+        return true;
       }
       if (suggestCount) {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
           setSuggestActive((a) => (Math.min(a, suggestCount - 1) + (e.key === "ArrowDown" ? 1 : suggestCount - 1)) % suggestCount);
-          return;
+          return true;
         }
         // Tab and Enter both complete the mention; Enter never sends while the list is open.
         if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
           e.preventDefault();
           suggest.onPick(suggest.items[suggestIndex]);
-          return;
+          return true;
         }
       }
     }
@@ -293,12 +295,12 @@ export function Composer({
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         setActive((a) => (a + (e.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
-        return;
+        return true;
       }
       if (e.key === "Tab") {
         e.preventDefault();
         onValueChange(`/${matches[active].name} `);
-        return;
+        return true;
       }
     }
     if (e.key === "Enter" && !e.shiftKey) {
@@ -306,12 +308,14 @@ export function Composer({
       if (menuOpen && matches.length) {
         onValueChange(`/${matches[active].name}`);
         onSend();
-        return;
+        return true;
       }
       // Ctrl+Enter (Cmd+Enter on macOS) queues while the agent works; idle, it simply sends.
       const queue = !!busy && (e.ctrlKey || e.metaKey);
       if (canSend) onSend(queue ? { queue } : undefined);
+      return true;
     }
+    return false;
   };
 
   const toolButton = "flex size-28 shrink-0 items-center justify-center rounded-sm text-muted hover:bg-raised hover:text-fg disabled:pointer-events-none disabled:opacity-40";
@@ -381,7 +385,7 @@ export function Composer({
             bare ? "gap-10" : "@container rounded-xl border surface-lifted shadow-lift",
             // The comet runs over a plain edge: on one of its own color it would not be seen.
             !bare && (working ? "border-border-strong" : "border-transparent"),
-            !bare && !working && !disabled && "has-[textarea:focus]:border-(--composer-edge)",
+            !bare && !working && !disabled && "has-[[data-message-field]:focus]:border-(--composer-edge)",
           )}
         >
           {!bare && <Presence>{working && <CometRing key="comet" />}</Presence>}
@@ -407,28 +411,23 @@ export function Composer({
           {voice ? (
             <div className={cx("min-w-0", bare ? "basis-full" : "flex-1 max-lg:[&_button]:size-44")}>{voice}</div>
           ) : (
-            <textarea
-              rows={1}
+            <MessageField
               value={value}
               disabled={disabled}
-              onChange={(e) => {
-                onValueChange(e.target.value);
+              onValueChange={(next) => {
+                onValueChange(next);
                 setActive(0);
                 setSuggestActive(0);
               }}
               onKeyDown={onKeyDown}
               placeholder={disabledReason ?? (recording ? "" : said)}
-              aria-label={`Message ${agentName}`}
-              role={menuOpen || suggestOpen ? "combobox" : undefined}
-              aria-expanded={menuOpen || suggestOpen || undefined}
-              aria-controls={menuOpen || suggestOpen ? listId : undefined}
-              aria-activedescendant={
+              label={`Message ${agentName}`}
+              listId={menuOpen || suggestOpen ? listId : undefined}
+              activeId={
                 suggestOpen ? (suggestCount ? `${listId}-${suggestIndex}` : undefined) : menuOpen && matches.length ? `${listId}-${active}` : undefined
               }
-              className={cx(
-                "order-first field-sizing-content max-h-240 min-h-24 min-w-0 basis-full resize-none bg-transparent type-body text-fg caret-(--composer-edge) outline-none placeholder:text-faint disabled:cursor-not-allowed",
-                !bare && "px-8 pt-8 max-lg:type-touch-field",
-              )}
+              className="order-first basis-full"
+              fieldClassName={bare ? undefined : "px-8 pt-8 max-lg:type-touch-field"}
             />
           )}
           {recording && !voice && <p className="basis-full type-body text-fg">Recording · press the mic again to stop</p>}
