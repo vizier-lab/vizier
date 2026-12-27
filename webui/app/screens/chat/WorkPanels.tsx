@@ -1,4 +1,4 @@
-import { AgentName, Sigil, WorkAsked, WorkFace, WorkPanel, WorkRow } from '@vizier/design'
+import { AgentName, DotGrid, Sigil, WorkAsked, WorkFace, WorkPanel, WorkRow } from '@vizier/design'
 import { useEffect, useMemo, useState } from 'react'
 import type {
     ChatMessage,
@@ -132,8 +132,10 @@ export function ScriptPanel({
                     <RunTools agentId={source.agentId}>
                         <Run report={detachedReport(detail)} code={detail.code} intent={null} />
                     </RunTools>
+                ) : failed ? (
+                    <p className="type-small text-faint">Couldn't load this script.</p>
                 ) : (
-                    <p className="type-small text-faint">{failed ? "Couldn't load this script." : 'Loading...'}</p>
+                    <DotGrid label="Loading" />
                 )}
                 <span className="type-mono-xs text-faint">{script.id}</span>
                 {note && <p className="type-small text-faint">{note}</p>}
@@ -295,9 +297,12 @@ export function WorkerPanel({
                         <WorkerTurn turn={turn} who={who} live={worker?.state === 'running' && i === turns.length - 1} />
                     </div>
                 ))}
-                {!turns && (
-                    <p className="type-small text-faint">{failed || missing ? `Couldn't load this ${kind}.` : 'Loading...'}</p>
-                )}
+                {!turns &&
+                    (failed || missing ? (
+                        <p className="type-small text-faint">{`Couldn't load this ${kind}.`}</p>
+                    ) : (
+                        <DotGrid label="Loading" />
+                    ))}
                 {/* No step carries the question: its script's record is not in yet. */}
                 {worker?.state === 'asking' && worker.question && turns && !asked && (
                     <Markdown entities={who}>{worker.question}</Markdown>

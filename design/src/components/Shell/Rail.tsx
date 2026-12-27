@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, type HTMLAttributes, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
-import { Sigil } from "../../brand/Sigil/Sigil";
+import { Sigil, SIGIL_SIZES } from "../../brand/Sigil/Sigil";
+import { SigilArrival } from "../../brand/Sigil/SigilArrival";
+import { DotGrid } from "../DotGrid/DotGrid";
 import { Icon } from "../../icons/Icon";
 import { iconNames, type IconName } from "../../icons/map";
 import { cx } from "../../lib/cx";
@@ -601,20 +603,32 @@ export function Rail({
     );
   };
 
+  // The agents this rail has shown being made: the first time one is drawn made, its face arrives.
+  const [made] = useState(() => new Set<string>());
+  for (const item of items.values()) if (item.kind !== "app" && item.pending) made.add(item.agentId);
+  const agentFace = (a: RailAgent) => {
+    const face = {
+      size: "rail",
+      seat: a.agentId === activeAgentId ? "well" : "key",
+      agentId: a.agentId,
+      image: a.imageSrc,
+      live: a.state === "live" || a.state === "running",
+      working: a.state === "running",
+    } as const;
+    return made.has(a.agentId) ? <SigilArrival {...face} onArrived={() => made.delete(a.agentId)} /> : <Sigil {...face} />;
+  };
+
   const agentTile = (a: RailAgent) =>
     a.pending ? (
-      // Not a link yet: there is nowhere to go until the agent exists. The scrim keeps its sigil
-      // visible (it is already drawn from the id) while the spinner says the work is still running.
+      // Not a link yet: there is nowhere to go until the agent exists. Its dots flicker until then,
+      // whatever its face will be.
       <RailTip label={`Creating ${a.name}`}>
         <div
           aria-busy="true"
           aria-label={`Creating ${a.name}`}
-          className={cx(TILE, "rounded-md border border-dashed border-border-strong")}
+          className={cx(TILE, "border border-dashed border-border-strong")}
         >
-          <Sigil size="rail" agentId={a.agentId} image={a.imageSrc} />
-          <span aria-hidden className="absolute inset-0 grid place-items-center rounded-md bg-shell/70">
-            <span className="size-24 animate-spin rounded-pill border-[3px] border-border-strong border-t-live motion-reduce:animate-none" />
-          </span>
+          <DotGrid size={SIGIL_SIZES.rail.grid} motion="flicker" />
         </div>
       </RailTip>
     ) : (
@@ -636,7 +650,7 @@ export function Rail({
             : undefined
         }
       >
-        <Sigil size="rail" seat={a.agentId === activeAgentId ? "well" : "key"} agentId={a.agentId} image={a.imageSrc} live={a.state === "live" || a.state === "running"} />
+        {agentFace(a)}
         {a.unread ? <UnreadBadge count={a.unread} /> : null}
         <StatusDot state={a.state} />
       </RailLink>

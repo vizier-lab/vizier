@@ -464,7 +464,7 @@ Progress towards an end (a download, an upload) is a row of segments that light 
 - **Remote mode** is a panel over the box, 310px wide and at its left edge, where the button is: what other devices can use here, what stays at this computer (faint), what ends it, and one button. It opens on every press, so nothing turns on or off by accident. A conversation lent this way carries the same icon, live-colored, in the sidebar.
 - **The host line** is one muted 13px line directly above the box on the person's other devices: the remote icon and "Remote session of" the computer. The icon is live-colored, or amber when that computer is offline, and the words say so too.
 - **A request only another device can answer** (a sign-in in a browser that runs elsewhere) names that device and offers only to skip it. It never shows a button that can't work here.
-- **Files are dropped anywhere on the panel**, not on the box: the whole inset says "Drop to attach" while they are over it.
+- **Files are dropped anywhere on the panel**, not on the box: the whole inset becomes a field of dots that light up around the pointer, and says "Drop to attach" and what can be.
 - **The model picker** holds, from the top: how full the context is (the percentage first), search, the provider logos as a rail beside one-line model rows, and thinking effort as its foot, a thin slider with a dot per level. The model in use is the first row of its provider. The agent's own model says "Agent default". It stays open after a choice, so the effort of that model can be set, and one Reset undoes both.
 - **Running work** is one count in that row, led by the activity spinner, or by a still ring while something waits. It opens inside the box, which grows upward over the messages; a side question opens the same way.
 - **The `/` and `[[` lists** open there too, as plain rows with the highlighted one in `pressed`, taking the place of whatever is open until the command is typed. In the companion island they open under the text.
@@ -490,6 +490,8 @@ An empty page says what would be there and gives the button that starts it, cent
 - **Standard** easing is `cubic-bezier(0.2, 0, 0, 1)`; things that arrive use `cubic-bezier(0.16, 1, 0.3, 1)`.
 - New chat messages come into focus: they fade in while a 6px blur clears, without moving. History appears at once.
 - A message sent from the box on the page travels from its words there to its place (slow, arriving), and gains its bubble on the way. Files the agent hands over are set down just after its words, from 6px above.
+- An agent at work: the dots of its face light in a ripple from the middle (the rail, its turn in the chat, Home, the companion). A pattern or a picture stays still. While an agent is made its tile flickers as an 8×8 grid of dots (`DotGrid`); then its face shows through the dots, which grow until they join (`SigilArrival`), whatever kind of face it is.
+- Loading with room for it is the same grid, rippling, from 22px. Beside a word it is three dots (`DotLoader`).
 - Only running work loops. With reduced motion the change still happens, without the movement.
 
 ## Do's and Don'ts

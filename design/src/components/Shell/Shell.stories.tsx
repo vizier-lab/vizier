@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { UserMenu } from "../UserMenu/UserMenu";
 import { SettingsNav } from "../SettingsNav/SettingsNav";
 import { AgentMenu } from "./AgentMenu";
@@ -263,6 +263,34 @@ export const OpenFaces: Story = {
       </div>
     </SigilProfilesProvider>
   ),
+};
+
+/** An agent is made: its tile flickers until it exists, then its face arrives, once. */
+function MakingDemo() {
+  const [made, setMade] = useState(false);
+  const agent: RailItem = made ? { agentId: "quill", name: "Quill", state: "live", href: "#quill", imageSrc: PICTURE } : { agentId: "quill", name: "Quill", state: "starting", href: "#quill", pending: true };
+  return (
+    <div className="flex h-360">
+      <Rail homeHref="#home" agents={asTiles([FACES[0]!, agent])} apps={[]} settingsHref="#settings" user={null} />
+      <button type="button" onClick={() => setMade((m) => !m)} className="m-24 self-start type-small text-fg">
+        {made ? "Make it again" : "It is made"}
+      </button>
+    </div>
+  );
+}
+export const AgentMade: Story = {
+  args: { rail: null, children: null },
+  render: () => <MakingDemo />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const arriving = () => canvasElement.querySelectorAll(".face-dots").length;
+    await expect(canvas.getByLabelText("Creating Quill")).toHaveAttribute("aria-busy", "true");
+    await expect(arriving()).toBe(0);
+    await userEvent.click(canvas.getByRole("button", { name: "It is made" }));
+    // Only the new one: the agent that was already there keeps still.
+    await waitFor(() => expect(arriving()).toBe(1));
+    await expect(canvas.getByRole("link", { name: "Quill" }).querySelector(".face-dots")).not.toBeNull();
+  },
 };
 
 const tile = (key: string): Stored => ({ type: "tile", key });

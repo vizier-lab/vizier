@@ -118,6 +118,33 @@
     0%, 100% { background-color: var(--color-muted); opacity: 0.35; }
     50% { background-color: var(--color-live); opacity: 1; }
   }
+  /* An 8×8 grid: a ripple through a working agent's face, the same through a loading grid, and the
+     flicker of a face that is being made. Each dot has its own delay (`rippleDelay`). */
+  --animate-dot-ripple: dot-ripple 1.3s linear infinite;
+  @keyframes dot-ripple {
+    0%, 60%, 100% { opacity: 0.35; }
+    25% { opacity: 1; }
+  }
+  --animate-dot-light: dot-light 1.3s linear infinite;
+  @keyframes dot-light {
+    0%, 60%, 100% { opacity: 0; }
+    25% { opacity: 1; }
+  }
+  --animate-dot-flicker: dot-flicker 1.6s linear infinite;
+  @keyframes dot-flicker {
+    0%, 30%, 55%, 100% { opacity: 0; }
+    12%, 20%, 65%, 85% { opacity: 1; }
+  }
+  --animate-dot-leave: dot-leave 0.25s linear both;
+  @keyframes dot-leave {
+    to { opacity: 0; }
+  }
+  --animate-face-arrive: face-arrive 1.1s linear both;
+  @keyframes face-arrive {
+    0% { opacity: 0; --face-dot: 0.36; }
+    55% { opacity: 1; --face-dot: 0.36; }
+    100% { opacity: 1; --face-dot: 0.8; }
+  }
   /* Skeleton shimmer and indeterminate progress. */
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
   @keyframes shimmer {
@@ -355,6 +382,20 @@
   background-size: var(--vz-space-4) var(--vz-space-4);
   /* Only whole dots: the cells stretch a little to fill a width that isn't a multiple of four. */
   background-repeat: round;
+}
+
+/* What it is on shows through dots on the face's own grid (`--face-pitch` apart, from the middle out).
+   `--face-dot` is a dot's radius in cells: registered, so that it can grow; from 0.71 they cover all. */
+@property --face-dot {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0.8;
+}
+@utility face-dots {
+  mask-image: radial-gradient(circle, black calc(var(--face-dot) * var(--face-pitch) * 0.92), transparent calc(var(--face-dot) * var(--face-pitch)));
+  mask-size: var(--face-pitch) var(--face-pitch);
+  /* Half a cell off: the middle of the face is between four dots. */
+  mask-position: calc(50% + var(--face-pitch) / 2) calc(50% + var(--face-pitch) / 2);
 }
 
 /* Progress drawn as a row of lights: laid over the track, it cuts the fill into segments. */

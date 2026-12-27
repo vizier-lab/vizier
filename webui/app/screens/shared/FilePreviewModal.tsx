@@ -1,4 +1,4 @@
-import { Button, FilePreview, FilePreviewNote, FilterTabs, Modal, Table, TableRow } from '@vizier/design'
+import { Button, DotGrid, FilePreview, FilePreviewNote, FilterTabs, Modal, Table, TableRow } from '@vizier/design'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { transport } from '../../api/transport'
 import { downloadFile } from '../../lib/download'
@@ -203,13 +203,13 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
                 blobUrl ? (
                     <img src={blobUrl} alt={file.name} className="object-contain" />
                 ) : (
-                    <p className="type-small text-muted">Loading…</p>
+                    <DotGrid label="Loading" />
                 )
             ) : type === 'pdf' ? (
                 blobUrl ? (
                     <iframe src={blobUrl} title={file.name} className="size-full rounded-sm border border-border bg-surface" />
                 ) : (
-                    <p className="type-small text-muted">Loading…</p>
+                    <DotGrid label="Loading" />
                 )
             ) : type === 'none' ? (
                 <FilePreviewNote
@@ -218,7 +218,7 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
                     action={<Button variant="primary" icon="download" onClick={() => void download()}>Download</Button>}
                 />
             ) : !loaded ? (
-                <p className="type-small text-muted">Loading…</p>
+                <DotGrid label="Loading" />
             ) : type === 'csv' && view === 'table' ? (
                 <Table
                     dense

@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from "react";
 import BoringAvatar from "boring-avatars";
+import { rippleDelay } from "../../components/DotGrid/DotGrid";
 import { cx } from "../../lib/cx";
 import { useAgentColors } from "../../lib/useSchemeColors";
 import { useSigilProfile } from "../../lib/SigilProfiles";
@@ -17,6 +18,8 @@ export type SigilProps = {
   size?: SigilSize;
   /** Turns the signal dot emerald while the agent is live. Only a sigil has one. */
   live?: boolean;
+  /** The agent is at work: its dots light in a ripple from the middle. A pattern or a picture has no dots and stays still. */
+  working?: boolean;
   /** A picture the agent was given: drawn in place of the pattern, so there is no signal dot to show it live. */
   image?: string;
   /**
@@ -48,7 +51,7 @@ const GENERATED: Record<Exclude<ProfileStyle, "sigil">, "bauhaus" | "ring" | "pi
 };
 
 /** An agent's face: the 8×8 identicon by default, or the style, color and pattern its owner chose (B3). */
-export function Sigil({ agentId, profile, size = "md", live = false, image, seat, label, className, style, ...rest }: SigilProps) {
+export function Sigil({ agentId, profile, size = "md", live = false, working = false, image, seat, label, className, style, ...rest }: SigilProps) {
   const known = useSigilProfile(agentId);
   const face = resolveProfile(profile ?? known, agentId);
   const tokens = useAgentColors();
@@ -105,8 +108,8 @@ export function Sigil({ agentId, profile, size = "md", live = false, image, seat
                 cx={(i % 8) * 2 + 1}
                 cy={Math.floor(i / 8) * 2 + 1}
                 r={i === signal && dots ? 0.8 : 0.7}
-                className={i === signal ? "fill-live" : dots ? undefined : "fill-fg"}
-                style={i !== signal && (dots ?? plain) ? { fill: dots ?? plain?.dots } : undefined}
+                className={cx(i === signal ? "fill-live" : dots ? undefined : "fill-fg", working && "animate-dot-ripple motion-reduce:animate-none")}
+                style={{ ...(i !== signal && (dots ?? plain) ? { fill: dots ?? plain?.dots } : null), ...(working ? { animationDelay: rippleDelay(i) } : null) }}
                 stroke={i === signal && dots ? dots : undefined}
                 strokeWidth={i === signal && dots ? 0.28 : undefined}
               />

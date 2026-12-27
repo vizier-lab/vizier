@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fireEvent, waitFor } from "storybook/test";
 import { DropZone } from "./DropZone";
 
 const meta = {
@@ -33,4 +34,17 @@ export const Cover: Story = {
     ),
   ],
   args: { look: "cover", active: true, hint: "Files, images and audio" },
+  // Held over the lower left: the dots there light.
+  play: async ({ canvasElement }) => {
+    const field = canvasElement.querySelector("canvas")!;
+    const box = field.getBoundingClientRect();
+    const ink = () => {
+      const s = window.devicePixelRatio || 1;
+      return field.getContext("2d")!.getImageData(80 * s, (box.height - 180) * s, 120 * s, 120 * s).data.reduce((sum, v, i) => (i % 4 === 3 ? sum + v : sum), 0);
+    };
+    await waitFor(() => expect(ink()).toBeGreaterThan(0));
+    const unlit = ink();
+    fireEvent.dragOver(field.parentElement!, { clientX: box.left + 140, clientY: box.bottom - 120 });
+    await waitFor(() => expect(ink()).toBeGreaterThan(unlit * 1.5));
+  },
 };
