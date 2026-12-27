@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Make Companion mode faster with fewer rounds: several steps in one call that name controls directly, what changed returned after each action, fewer failed calls, and saved functions working with Companion. Everything keeps the existing consent, per-step question and Stop checks." A model-free fast path for typed and spoken commands was drafted and then left out to keep this feature simple.
+**Input**: User description: "Make Companion mode faster with fewer rounds: several steps in one call that name controls directly, what changed returned after each action, fewer failed calls, and functions that use Companion no longer treated as broken. Everything keeps the existing consent, per-step question and Stop checks." A model-free fast path for typed and spoken commands was drafted and then left out to keep this feature simple.
 
 **Builds on**: [091-companion-mode](../091-companion-mode/spec.md) and [100-send-now-background](../100-send-now-background/spec.md) (what "Send now" does to a running step).
 
@@ -89,22 +89,21 @@ Reasonable requests succeed the first time: a common synonym for an action is un
 
 ---
 
-### User Story 4 - Saved functions work with Companion (Priority: P4)
+### User Story 4 - Functions that use Companion aren't treated as broken (Priority: P4)
 
-A person asks the agent to remember how to do something on screen. The agent saves it as a function, and later runs the whole task in one call, in a new conversation, even though the controls were never read there.
+Agents can already save a script as a function and call it in a later Companion chat, and with story 1 such a function can name its controls. But Vizier counts the screen tools as missing whenever no screen is connected: the Functions page marks a working function as needing attention, and dreams, reflections and the person's own edits are refused. This story corrects that.
 
-**Why this priority**: It turns a repeated task into one round. It builds on story 1, since a saved function can only name controls, and it replaces a separate "replay learned tasks" feature.
+**Why this priority**: A small correction that saves no rounds by itself. Without it, functions that use Companion can't be saved or improved outside a Companion chat, and the page shows a false warning.
 
-**Independent Test**: Save a function in a Companion chat, start a new one, share the same program and run it. Then check the Functions page and let a dream save or edit such a function.
+**Independent Test**: Save a function that uses a screen tool in a Companion chat, then open the Functions page, edit it there, and let a dream edit it.
 
 **Acceptance Scenarios**:
 
-1. **Given** a function that acts on named controls, saved in one Companion chat, **When** it is called in another with the program shared, **Then** it does the task, with the same questions and Stop as when the steps are sent directly.
-2. **Given** such a function, **When** the person opens the Functions page, **Then** it is not shown as needing attention only because no screen is connected.
-3. **Given** a dream or reflection, **When** it saves or edits a function that uses screen tools, **Then** the save is accepted and nothing on screen is run.
-4. **Given** a conversation without those tools (a chat channel or a scheduled task), **When** the function is called, **Then** it fails at once with a message that says it works only where those tools are available.
-5. **Given** a function that names a tool no one has ever offered, **When** it is saved, **Then** it is refused as unknown, as today.
-6. **Given** tools another kind of client lends to a conversation, **When** a function uses them, **Then** all of the above holds for them too.
+1. **Given** a function that uses screen tools, **When** the person opens the Functions page, **Then** it is not shown as needing attention for that reason, and the page says it works only where those tools are available.
+2. **Given** a dream, a reflection or the person, **When** they save or edit such a function, **Then** the save is accepted and nothing on screen is run.
+3. **Given** a conversation without those tools (a chat channel or a scheduled task), **When** the function calls one, **Then** it fails with a message that says the tool is available only in some conversations.
+4. **Given** a function that names a tool no one has ever offered, **When** it is saved, **Then** it is refused as unknown, as today.
+5. **Given** tools another kind of client lends to a conversation, **When** a function uses them, **Then** all of the above holds for them too.
 
 ### Edge Cases
 
@@ -145,10 +144,10 @@ A person asks the agent to remember how to do something on screen. The agent sav
 - **FR-012**: Common synonyms for supported actions MUST be accepted. Unknown ones MUST be refused with the supported names.
 - **FR-013**: When a background action cannot work on a control and borrowing is already allowed, the step MUST be done by borrowing, without a separate attempt from the agent, and the result MUST say so. When borrowing is not allowed, nothing MUST be borrowed.
 
-**Saved functions (story 4)**
+**Functions that use Companion (story 4)**
 
-- **FR-014**: A tool that a client lends to some conversations MUST be treated as known but not available everywhere, never as missing: it can be saved against from any place that can save functions, including dreams and reflections, and does not mark a function as needing attention.
-- **FR-015**: Calling such a function where the tool is not available MUST fail with a message saying so, before anything is done.
+- **FR-014**: A tool that a client lends to some conversations MUST be treated as known but not available everywhere, never as missing: it can be saved against from any place that can save functions, including dreams, reflections and the Functions page, and does not mark a function as needing attention.
+- **FR-015**: Calling such a tool from a function where it is not available MUST fail with a message saying it is available only in some conversations.
 - **FR-016**: The Functions page MUST show that a function works only where certain tools are available.
 
 ### Key Entities
@@ -174,7 +173,7 @@ A fixed set of tasks of the same kinds as the baseline (filling in a form, filli
 - The percentage targets are proposals to confirm against the recorded task set.
 - The existing two consents and per-step questions stay as they are. A list of steps is not approved as a whole.
 - "Borrowing is already allowed" means the person has granted it this session and the level still permits it.
-- From reading the code, not running it: a function saved in a Companion chat can already call screen tools. Planning must confirm this before building story 4.
+- From reading the code, not running it: a function saved in a Companion chat can already call screen tools. This must be confirmed by a run before story 4 is built.
 - A function can use a lent tool in validation only if the system has seen that tool offered to the agent; how long it remembers that is for planning.
 - "Send now" already cuts off a step that is using the person's device. The app does not yet stop its own work when such a call is cancelled, so FR-007 is new behaviour.
 - No new screens are expected. How a list of steps reads in the conversation and the note on the Functions page need a design before UI work.
