@@ -21,7 +21,7 @@ The plan's six build phases are here: 1 = Phases 3 and 4, 2 = 5 to 8, 3 = 9 to 1
 - [X] T002 [P] Spike with rmcp 3.5.1 in `crates/vizier-core/examples/test_plugin.rs`: a stdio server that answers a custom `vizier/hook` request, reads `_meta`, and while answering sends a custom request back on the same connection. Record what doesn't work in `specs/103-plugin-system/research.md` R4 before building on it
 - [X] T003 [P] Add `semver` to the root `Cargo.toml` and `crates/vizier-core/Cargo.toml`, at the version already in `Cargo.lock`
 - [X] T004 [P] Add `plugins: {enabled, allow_builds}`, both true by default, to `VizierConfig` in `core/config/mod.rs`, with parse tests for a config without the section
-- [ ] T005 Open the pull request as a draft with the label `full-ci` and the phase list in its description, once the maintainer asks for the branch to be pushed
+- [X] T005 Open the pull request as a draft with the label `full-ci` and the phase list in its description, once the maintainer asks for the branch to be pushed
 
 ## Phase 2: Foundational (no change in behaviour)
 
