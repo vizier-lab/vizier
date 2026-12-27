@@ -150,8 +150,8 @@ export function IslandSaid({ waiting, children }: { waiting?: { onSendNow?: () =
       {waiting && <WaitingNote onSendNow={waiting.onSendNow} sending={waiting.sending} labelClassName="type-small text-faint" buttonClassName="-mr-8" />}
       <p
         className={cx(
-          "line-clamp-3 max-w-full rounded-lg px-10 py-6 type-ui-para whitespace-pre-wrap [overflow-wrap:anywhere]",
-          waiting ? "border border-dashed border-border-strong text-muted" : "bg-raised text-fg",
+          "line-clamp-3 max-w-full rounded-lg rounded-tr-none border border-border-strong px-10 py-6 type-ui-para whitespace-pre-wrap [overflow-wrap:anywhere]",
+          waiting ? "border-dashed text-muted" : "bg-raised text-fg",
         )}
       >
         {children}

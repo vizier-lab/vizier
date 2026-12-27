@@ -694,7 +694,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 }
             >
                 {/* A voice message's words are its player's transcript. */}
-                {!q.recording && <Markdown size="document" slashWords>{q.text}</Markdown>}
+                {!q.recording && q.text !== '' && <Markdown size="document" slashWords>{q.text}</Markdown>}
             </UserMessage>,
             `q-${q.id}`,
             q.text

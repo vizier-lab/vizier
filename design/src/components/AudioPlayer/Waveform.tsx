@@ -10,7 +10,8 @@ const REST = 0.12;
 
 /** How many of a column's five dots a level lights: one, three or all, around the middle. */
 export function litDots(level: number): number {
-  return 1 + 2 * Math.round(Math.min(1, Math.max(0, level)) * 2);
+  // Even thirds: rounding would give the middle step half the range, and speech lives there.
+  return 1 + 2 * Math.min(2, Math.floor(Math.max(0, level) * 3));
 }
 
 /** `levels` stretched or squeezed to `n` bars, so the shape survives any width. */
@@ -79,7 +80,7 @@ export function Waveform({ levels, progress = 1, live, voice, className }: { lev
   );
 }
 
-/** A deterministic level series for stories and placeholders. */
+/** A deterministic level series for stories. It is nobody's sound: never show it as a recording's. */
 export function sampleLevels(n: number, seed = 7) {
   let x = seed;
   return Array.from({ length: n }, () => {

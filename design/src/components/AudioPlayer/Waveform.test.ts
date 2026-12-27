@@ -16,7 +16,7 @@ describe("a waveform's bars", () => {
   });
 
   it("lights one, three or five dots around the middle, whatever the level", () => {
-    expect([0, 0.2, 0.5, 0.8, 1].map(litDots)).toEqual([1, 1, 3, 5, 5]);
+    expect([0, 0.3, 0.5, 0.7, 1].map(litDots)).toEqual([1, 1, 3, 5, 5]);
     expect([-1, 4].map(litDots)).toEqual([1, 5]);
   });
 });

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { AttachmentStrip } from "../AttachmentStrip/AttachmentStrip";
+import { AudioPlayer, sampleLevels } from "../AudioPlayer";
 import { FileCard } from "../FileCard/FileCard";
 import { MentionChip } from "../MentionChip/MentionChip";
 import { UserMessage } from "./UserMessage";
@@ -32,6 +33,17 @@ export const WithAttachments: Story = {
     ),
   },
 };
+
+/** A voice message is its player and nothing else: no words, so no bubble. */
+export const Voice: Story = {
+  args: {
+    children: false,
+    attachments: <AudioPlayer playing={false} onPlayingChange={() => {}} position={4} duration={11} levels={sampleLevels(48)} transcript="Compare the two runs and tell me which one to keep." />,
+  },
+};
+
+/** Files alone, with nothing said about them. */
+export const FilesOnly: Story = { args: { ...WithAttachments.args, children: false } };
 
 /** Sent by an app's page on the person's press (spec 072 frame O). */
 export const FromAnApp: Story = {

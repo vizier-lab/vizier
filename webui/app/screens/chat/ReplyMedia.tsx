@@ -81,8 +81,8 @@ export function PendingAudio({
 }
 
 /**
- * What a message carries. A person's files are a row of small cards in their bubble,
- * with audio and video as players. What the agent hands over in its reply (`delivered`) is lifted
+ * What a message carries. A person's files are a row of small cards under their
+ * bubble, with audio and video as players. What the agent hands over in its reply (`delivered`) is lifted
  * off the page as deliveries; only a spoken reply's own recording stays a plain player.
  */
 export function ReplyMedia({
@@ -103,7 +103,6 @@ export function ReplyMedia({
     transcribing?: boolean
     /** A spoken reply: its transcript shows as it arrives, without a press. */
     openTranscript?: boolean
-    /** In a person's bubble: the cards stand off its colour. */
     /** The agent's reply: its files are deliveries. */
     delivered?: boolean
 }) {
@@ -129,6 +128,7 @@ export function ReplyMedia({
                 <Audio
                     key={url}
                     src={url}
+                    path={attachmentPath(a)}
                     transcript={words?.transcript ?? undefined}
                     transcribing={words ? transcribing : undefined}
                     openTranscript={words ? openTranscript : undefined}
@@ -147,7 +147,7 @@ export function ReplyMedia({
     })
     if (players.length === 0 && files.length === 0) return null
     return (
-        <div className="flex max-w-full min-w-0 flex-col gap-8">
+        <div className={`flex max-w-full min-w-0 flex-col gap-8 ${delivered ? '' : 'items-end'}`}>
             {players}
             {delivered ? <Deliveries files={files} /> : <FileStrip files={files} />}
         </div>

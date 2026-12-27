@@ -31,6 +31,7 @@ export function Sent({ text, instant, children }: { text: string; instant?: bool
         const box = root.current?.querySelector<HTMLElement>('[data-bubble]')
         const words = box?.querySelector<HTMLElement>('[data-words]')
         const meta = root.current?.querySelector<HTMLElement>('[data-meta]')
+        const files = root.current?.querySelector<HTMLElement>('[data-attachments]')
         if (!from || !box || !words) return
         leaving = null
         // A copy travels: the list cuts off what is outside it, and the message box is over it.
@@ -59,10 +60,11 @@ export function Sent({ text, instant, children }: { text: string; instant?: bool
             box.style.visibility = ''
         }
         const flight = animate(0, 1, { duration: motionDurations.slow, ease: motionEases.arrive, onUpdate: draw, onComplete: land })
-        const named = meta && animate(meta, { opacity: [0, 1] }, { duration: motionDurations.base, delay: motionDurations.slow / 2 })
+        // What stays put (the name, the files) appears once the words are nearly there.
+        const around = [meta, files].flatMap((el) => (el ? [animate(el, { opacity: [0, 1] }, { duration: motionDurations.base, delay: motionDurations.slow / 2 })] : []))
         return () => {
             flight.stop()
-            named?.complete()
+            around.forEach((a) => a.complete())
             land()
         }
     }, [from])

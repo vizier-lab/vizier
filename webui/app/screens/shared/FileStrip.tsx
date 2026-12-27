@@ -5,6 +5,7 @@ import { downloadFile } from '../../lib/download'
 import { Focus } from '../../lib/motion'
 import { loadPicture, ORIGINAL_LIMIT } from '../../lib/pictures'
 import { fileSize } from '../../lib/upload'
+import { useNear } from '../../lib/useNear'
 import { useReplyAbout } from './references'
 import { FilePreviewModal, parseCsv, type PreviewFile } from './FilePreviewModal'
 
@@ -88,15 +89,7 @@ export function usePreview(f: StripFile, kind: Kind, wanted = true): { preview?:
 /** A card in a long gallery: what it draws is read once it is near the screen, and kept from then on. */
 export function useFileCard(f: StripFile): { ref: RefObject<HTMLDivElement | null>; preview?: FileCardPreview; loading: boolean } {
     const ref = useRef<HTMLDivElement>(null)
-    const [near, setNear] = useState(false)
-    useEffect(() => {
-        const el = ref.current
-        if (near || !el) return
-        if (typeof IntersectionObserver === 'undefined') return setNear(true)
-        const seen = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setNear(true), { rootMargin: '400px' })
-        seen.observe(el)
-        return () => seen.disconnect()
-    }, [near])
+    const near = useNear(ref)
     return { ref, ...usePreview(f, kindOf(f), near) }
 }
 

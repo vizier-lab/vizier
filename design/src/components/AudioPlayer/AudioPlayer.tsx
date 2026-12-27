@@ -3,7 +3,7 @@ import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { DotLoader } from "../DotLoader/DotLoader";
 import { TextLink } from "../TextLink/TextLink";
-import { Waveform, sampleLevels } from "./Waveform";
+import { Waveform } from "./Waveform";
 
 export type AudioPlayerProps = {
   playing: boolean;
@@ -11,6 +11,7 @@ export type AudioPlayerProps = {
   /** Seconds. */
   position: number;
   duration: number;
+  /** How loud it is along its length, 0–1. Without them the display is one still row of dots. */
   levels?: number[];
   speed?: number;
   onSpeedChange?: (speed: number) => void;
@@ -33,6 +34,7 @@ export type AudioPlayerProps = {
 } & HTMLAttributes<HTMLDivElement>;
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const UNKNOWN = Array<number>(48).fill(0);
 const SPEEDS = [1, 1.5, 2];
 
 /** A spoken reply that plays in place (X45). The caller owns the <audio> element. */
@@ -41,7 +43,7 @@ export function AudioPlayer({
   onPlayingChange,
   position,
   duration,
-  levels = sampleLevels(48),
+  levels = UNKNOWN,
   speed = 1,
   onSpeedChange,
   transcript,

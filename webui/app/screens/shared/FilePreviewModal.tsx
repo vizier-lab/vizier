@@ -196,7 +196,7 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
             {gone ? (
                 <FilePreviewNote icon="alert" title="This file couldn’t be loaded" message="It may have been removed." />
             ) : type === 'audio' ? (
-                <div className="w-[min(448px,var(--fit-w))]"><Audio key={file.key} src={transport.assetUrl(url(file))} /></div>
+                <div className="w-[min(448px,var(--fit-w))]"><Audio key={file.key} src={transport.assetUrl(url(file))} path={url(file)} /></div>
             ) : type === 'video' ? (
                 <video key={file.key} src={transport.assetUrl(url(file))} controls preload="metadata" aria-label={file.name} className="rounded-sm" />
             ) : type === 'image' ? (
