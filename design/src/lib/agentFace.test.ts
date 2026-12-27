@@ -1,6 +1,6 @@
 // lint-tokens-exempt: the colors are the test data for the contrast rules.
 import { describe, expect, it } from "vitest";
-import { AGENT_SLOTS, contrastRatio, dotColor, dotContrast, mixHex, newSeed, randomSlot, resolveProfile, themeEnds, toneRamp } from "./agentFace";
+import { AGENT_SLOTS, contrastRatio, dotColor, dotContrast, mixHex, newSeed, plainSigil, randomSlot, resolveProfile, themeEnds, toneRamp } from "./agentFace";
 
 const WHITE = "#ffffff";
 const INK = "#111114";
@@ -44,6 +44,13 @@ describe("the tones of a non-sigil face", () => {
     const ramp = toneRamp(null, { ground: WHITE, text: INK });
     expect(ramp[0]).toBe(INK);
     expect(contrastRatio(ramp[4], WHITE)).toBeLessThan(1.2);
+  });
+});
+
+describe("a plain sigil", () => {
+  it("is black on white or white on black, whatever the theme tints its text and ground", () => {
+    expect(plainSigil({ ground: "#fdf6e3", text: "#586e75" })).toEqual({ ground: WHITE, dots: INK });
+    expect(plainSigil({ ground: "#1e1e2e", text: "#cdd6f4" })).toEqual({ ground: "#0b0b0c", dots: "#ededef" });
   });
 });
 

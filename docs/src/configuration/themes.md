@@ -36,7 +36,7 @@ Agent-generated pages and 3D scenes that are already open keep their colors unti
 - **Palette** (under Show every color) holds five hues, `hue/1` to `hue/5`. People's generated avatars and each tool category in a reply's trail take one of them, the same one every time. They are worked out from the accent unless you set them; built-in themes use their own palette's colors.
 - **Show every color** lists every color by purpose. A color you set here is marked and keeps its value when a key color changes, until you reset it.
 - **Light and dark** are edited separately. You can add a missing variant or remove one, but a theme always keeps at least one.
-- **Warnings** name any pair that is hard to read, below 4.5:1 for text and code or 3:1 for comments and marks, and warn when the accent and live colors are too alike for a sigil's live dot to show. They never stop you saving.
+- **Warnings** name any pair that is hard to read, below 4.5:1 for text and code or 3:1 for comments and marks, and warn when the accent and live colors are too alike for the logo's live dot to show. They never stop you saving.
 
 Names are 1 to 40 characters and unique, ignoring case. You can keep 50 of your own themes.
 

@@ -7,7 +7,7 @@ Every agent has a face: the small square in the rail, the agent switcher, Home a
 Open the agent's **Config** page. The **Identity** card holds the face and its controls.
 
 - **Style**: Sigil (the default), Bauhaus, Ring or Pixel. Faces are always rounded squares.
-- **Color**: Plain, or one of eight: red, orange, yellow, green, cyan, blue, purple and magenta. A sigil takes the color as its background and draws its dots in the theme's lightest color, or its darkest when the lightest would be hard to see on that color.
+- **Color**: Plain, or one of eight: red, orange, yellow, green, cyan, blue, purple and magenta. A plain sigil is black on white in a light theme and white on black in a dark one. A sigil takes the color as its background and draws its dots in the theme's lightest color, or its darkest when the lightest would be hard to see on that color.
 - **Reroll**: draws a new pattern. **Use agent ID** next to it goes back to the pattern the agent ID gives.
 - **Picture**: the last tile in Style uploads a picture of your own and shows it instead. While a picture is chosen, Color and Reroll are dimmed. Choosing any style brings the generated face back.
 

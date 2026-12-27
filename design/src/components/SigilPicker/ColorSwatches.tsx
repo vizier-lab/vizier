@@ -2,7 +2,7 @@ import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { moveRadio } from "../../lib/radioKeys";
 import { useAgentColors } from "../../lib/useSchemeColors";
-import { AGENT_SLOTS, COLOR_LABEL, dotColor, themeEnds, type ProfileColor } from "../../lib/agentFace";
+import { AGENT_SLOTS, COLOR_LABEL, dotColor, plainSigil, themeEnds, type ProfileColor } from "../../lib/agentFace";
 
 export type ColorSwatchesProps = {
   /** Defaults to plain. */
@@ -13,7 +13,7 @@ export type ColorSwatchesProps = {
   className?: string;
 };
 
-// A plain swatch is the page's ground with the sigil's five dots in ink, as a plain face is.
+// A plain swatch is five dots in a plain sigil's black and white.
 const PLAIN_DOTS = [
   [4, 4],
   [12, 4],
@@ -26,6 +26,7 @@ const PLAIN_DOTS = [
 export function ColorSwatches({ value = "plain", onChange, disabled, className }: ColorSwatchesProps) {
   const tokens = useAgentColors();
   const ends = tokens ? themeEnds(tokens) : null;
+  const plain = tokens ? plainSigil(tokens) : null;
   const options: ProfileColor[] = ["plain", ...AGENT_SLOTS];
   return (
     <div role="radiogroup" aria-label="Color" aria-disabled={disabled || undefined} className={cx("flex flex-wrap gap-8", className)}>
@@ -49,12 +50,12 @@ export function ColorSwatches({ value = "plain", onChange, disabled, className }
               color === "plain" ? "border border-border-strong bg-ground" : !shade && "bg-border",
               checked && "outline-2 outline-offset-2 outline-ink",
             )}
-            style={shade ? { backgroundColor: shade } : undefined}
+            style={shade ? { backgroundColor: shade } : color === "plain" && plain ? { backgroundColor: plain.ground } : undefined}
           >
             {color === "plain" ? (
               <svg viewBox="0 0 16 16" width={16} height={16} aria-hidden>
                 {PLAIN_DOTS.map(([x, y]) => (
-                  <circle key={`${x}-${y}`} cx={x} cy={y} r={1.4} className="fill-ink" />
+                  <circle key={`${x}-${y}`} cx={x} cy={y} r={1.4} className="fill-fg" style={plain ? { fill: plain.dots } : undefined} />
                 ))}
               </svg>
             ) : (
