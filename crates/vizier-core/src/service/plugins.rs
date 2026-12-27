@@ -26,7 +26,7 @@ use crate::{
         review::{Blocker, Changes, PluginTrait, Review, ReviewScript, traits},
     },
     schema::{
-        InstallAction, InstallEventDraft,
+        InstallAction, InstallEventDraft, PluginAnswer, PluginCommand,
         plugin::{InstallProblem, InstallState, Plugin, PluginHealth, PluginInstall, PluginLimits, PluginNode},
         policy::PolicySubject,
     },
@@ -44,7 +44,7 @@ const DAILY_COST: f64 = 1.0;
 /// The same for models without a price, in calls.
 const DAILY_CALLS: u32 = 200;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct PluginView {
     pub id: String,
@@ -66,7 +66,7 @@ pub struct PluginView {
 }
 
 /// Where a plugin steps into what agents do.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct HookView {
     pub id: String,
@@ -100,7 +100,7 @@ fn hooks(manifest: &Manifest) -> Vec<HookView> {
 }
 
 /// Another plugin it builds on.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct NeededView {
     pub id: String,
@@ -215,7 +215,7 @@ struct Consequences {
 }
 
 /// What a person sees before approving an install or update.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ReviewView {
     pub id: String,
@@ -251,7 +251,7 @@ pub struct ReviewView {
     pub changes: Option<Changes>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct InstallView {
     pub id: String,
@@ -270,7 +270,7 @@ pub struct InstallView {
     pub updated_at: Timestamp,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct StartInstall {
     /// Where a new plugin comes from, or where an installed one comes from now on.
@@ -281,7 +281,7 @@ pub struct StartInstall {
     pub update: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ApproveInstall {
     /// Of the files that were reviewed.
@@ -401,6 +401,8 @@ struct Known {
     plugins: Vec<Plugin>,
     nodes: BTreeMap<String, Vec<PluginNode>>,
     agents: HashMap<String, Vec<UsingAgent>>,
+    /// Whether the configuration lets this server run plugins.
+    allowed: bool,
 }
 
 impl Known {
@@ -412,6 +414,7 @@ impl Known {
         Ok(Self {
             nodes: store.plugin_nodes().await.map_err(storage)?,
             agents: agents_with(s, who, &kinds).await?,
+            allowed: s.deps().config.plugins.enabled,
             plugins,
         })
     }
@@ -425,7 +428,10 @@ impl Known {
             version: manifest.version.to_string(),
             source: plugin.source.clone(),
             enabled: plugin.enabled,
-            health: worst(plugin, self.nodes.get(&plugin.id).map_or(&[], Vec::as_slice)),
+            health: match plugin.enabled && !self.allowed {
+                true => PluginHealth::Failed { detail: "plugins are turned off in this server's configuration".into() },
+                false => worst(plugin, self.nodes.get(&plugin.id).map_or(&[], Vec::as_slice)),
+            },
             adds: traits(manifest).into_iter().collect(),
             agents: self.agents.get(&plugin.id).cloned().unwrap_or_default(),
             for_agents: manifest.is_for_agents(),
@@ -873,4 +879,81 @@ pub async fn retry(s: &Services, who: &Principal, id: &str) -> Result<InstallVie
 pub async fn install_output(s: &Services, who: &Principal, id: &str, after: u64) -> Result<OutputPart, ServiceError> {
     may(who)?;
     install::read_output(s.deps().blobs.as_ref(), id, after).await.map_err(storage)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The command line
+// ---------------------------------------------------------------------------------------------
+
+/// Who a change made with `vizier plugin` is recorded as.
+const COMMAND_LINE: &str = "the server's command line";
+
+/// Whoever reaches the command socket or the storage runs the server, so may do anything here.
+fn command_line() -> Principal {
+    Principal {
+        user_id: COMMAND_LINE.into(),
+        username: COMMAND_LINE.into(),
+        permissions: vec![],
+        role: crate::storage::user::Role {
+            role_id: String::new(),
+            name: String::new(),
+            permissions: vec![],
+            is_system: true,
+            created_at: crate::time::now(),
+        },
+        method: crate::auth::AuthMethod::Jwt,
+    }
+}
+
+/// Do what `vizier plugin` asks. Both a running Vizier and the command line itself, when none
+/// runs, answer with this.
+pub async fn command(s: &Services, command: PluginCommand) -> PluginAnswer {
+    let who = command_line();
+    let done = async {
+        let value = match command {
+            PluginCommand::List => json!(list(s, &who).await?),
+            PluginCommand::Start(body) => json!(start_install(s, &who, body).await?),
+            PluginCommand::StartArchive { path, update } => {
+                let (name, bytes) = read_archive(&path).await?;
+                let stored = s.deps().file_manager.upload(&name, bytes).await.map_err(storage)?;
+                let source = Some(PluginSource::Upload { file: stored.id });
+                json!(start_install(s, &who, StartInstall { source, update }).await?)
+            }
+            PluginCommand::Install { id } => json!(get_install(s, &who, &id).await?),
+            PluginCommand::Approve { id, body } => json!(approve(s, &who, &id, body).await?),
+            PluginCommand::Cancel { id } => json!(cancel(s, &who, &id).await?),
+            PluginCommand::BuildOutput { id, after } => json!(install_output(s, &who, &id, after).await?),
+            PluginCommand::Set { id, enabled, confirm } => {
+                let patch = PluginPatch { enabled: Some(enabled), confirm, ..Default::default() };
+                json!(update(s, &who, &id, patch).await?.plugin)
+            }
+            PluginCommand::Back { id } => json!(go_back(s, &who, &id).await?.plugin),
+            PluginCommand::Remove { id, confirm } => {
+                remove(s, &who, &id, confirm.as_deref()).await?;
+                Value::Null
+            }
+            PluginCommand::Logs { id, after } => {
+                Known::read(s, &who).await?.find(&id)?;
+                json!(output(s, &who, &id, None, after).await?)
+            }
+        };
+        Ok::<_, ServiceError>(value)
+    };
+    match done.await {
+        Ok(value) => PluginAnswer::Done(value),
+        Err(e) => {
+            let (code, data) = match &e {
+                ServiceError::Conflict { code, data, .. } => (code.clone(), data.clone()),
+                ServiceError::Unprocessable { code, data, .. } => (Some(code.clone()), Some(data.clone())),
+                _ => (None, None),
+            };
+            PluginAnswer::Refused { message: e.message().to_string(), code, data }
+        }
+    }
+}
+
+async fn read_archive(path: &std::path::Path) -> Result<(String, Vec<u8>), ServiceError> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let bytes = tokio::fs::read(path).await;
+    Ok((name, bytes.map_err(|e| ServiceError::invalid(format!("{} can't be read: {e}", path.display())))?))
 }

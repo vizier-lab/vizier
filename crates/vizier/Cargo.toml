@@ -67,6 +67,9 @@ tracing.workspace = true
 tracing-opentelemetry.workspace = true
 tracing-subscriber.workspace = true
 
+[dev-dependencies]
+tempfile.workspace = true
+
 # `setsid` for the child `vizier run -d` starts.
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

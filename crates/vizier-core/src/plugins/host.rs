@@ -227,7 +227,9 @@ pub async fn run(deps: VizierDependencies, node: String, hosting: bool) -> anyho
             Err(e) => tracing::warn!("cannot tell whether plugins changed: {e:#}"),
         }
         if hosting {
-            if let Err(e) = installs.look().await {
+            if deps.config.plugins.enabled
+                && let Err(e) = installs.look().await
+            {
                 tracing::warn!("plugin installs can't be read: {e:#}");
             }
             reports.write(&deps, &node, &plugins.running.load()).await;

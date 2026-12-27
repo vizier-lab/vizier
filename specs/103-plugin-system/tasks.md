@@ -112,10 +112,10 @@ The plan's six build phases are here: 1 = Phases 3 and 4, 2 = 5 to 8, 3 = 9 to 1
 - [X] T052 [US8] Add checking for and installing updates to `core/plugins/install.rs`, with the differences from the installed version (permissions first); switch only after the new one has started, and keep the previous one prepared
 - [X] T053 [US8] Add going back and removing to `core/service/plugins.rs`: no new build, the plugin's folders deleted, agents' settings kept
 - [X] T054 [US8] Write `core/plugins/confirm.rs`: what a change would do (agents, policies lifted) as a `needs_confirming` answer whose token holds only for those facts; lift the policy in the same transaction
-- [ ] T055 [US8] Write `cli/cli/plugin.rs` for all commands of contracts/rest-and-cli.md through the command socket; `list` and `off` work on the storage when Vizier isn't running; `--yes` never passes a blocked review
-- [ ] T056 [US8] Add `--no-plugins` and `plugins.enabled: false` to `cli/cli/mod.rs` and `core/runtime.rs`: no plugin program or script starts, and what is required stays known as missing
+- [X] T055 [US8] Write `cli/cli/plugin.rs` for all commands of contracts/rest-and-cli.md through the command socket; `list` and `off` work on the storage when Vizier isn't running; `--yes` never passes a blocked review
+- [X] T056 [US8] Add `--no-plugins` and `plugins.enabled: false` to `cli/cli/mod.rs` and `core/runtime.rs`: no plugin program or script starts, and what is required stays known as missing
 - [X] T057 [US8] Build update, go back, turn off and remove in `ui/screens/plugins/`, with a `PluginDifferences` component in `design/`
-- [ ] T058 [US8] Script quickstart B6, a failed update and removing then installing again, in `crates/vizier-core/tests/plugins_e2e.rs`; test the command line in `crates/vizier/`
+- [X] T058 [US8] Script quickstart B6, a failed update and removing then installing again, in `crates/vizier-core/tests/plugins_e2e.rs`; test the command line in `crates/vizier/`
 
 ## Phase 8: User Story 9 - I write a plugin (P2)
 

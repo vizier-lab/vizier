@@ -11395,6 +11395,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "tempfile",
  "termimad",
  "tokio",
  "tracing",

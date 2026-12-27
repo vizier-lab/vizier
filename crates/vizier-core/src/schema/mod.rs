@@ -49,7 +49,7 @@ pub use detached::{
     DetachedScriptState, new_detached_id,
 };
 pub use commands::{
-    AgentExportAnswer, AgentExportCommand, AgentImportAnswer, AgentImportCommand,
+    AgentExportAnswer, AgentExportCommand, AgentImportAnswer, AgentImportCommand, PluginAnswer, PluginCommand,
     AgentCommand, AgentCommandResult, AgentHealthStatus, AgentModelInfo, AgentRunState,
     AgentSummary, ChannelHealth, ChannelPlatform, ChannelState, CommandRequest, CommandResponse,
     MemoryOpRequest, MemoryOpResponse, SpeechFailure, SpokenAudio,

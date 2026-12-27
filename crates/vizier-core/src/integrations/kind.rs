@@ -3,7 +3,7 @@
 
 use std::{borrow::Cow, sync::Arc};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::{
@@ -30,7 +30,7 @@ pub struct ConversationNames {
 pub type NamesFuture =
     std::pin::Pin<Box<dyn std::future::Future<Output = Option<ConversationNames>> + Send>>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum FieldType {
@@ -53,7 +53,7 @@ pub enum FieldType {
     Model,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct KindField {
     #[cfg_attr(feature = "utoipa", schema(value_type = String))]
@@ -62,22 +62,22 @@ pub struct KindField {
     pub label: Cow<'static, str>,
     #[serde(rename = "type")]
     pub field_type: FieldType,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub required: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "utoipa", schema(value_type = Vec<String>))]
     pub options: Vec<Cow<'static, str>>,
     /// The server fills it in, so a form never asks for it.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub generated: bool,
     /// Rarely needed, so a form may keep it folded away.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub advanced: bool,
     /// Whether this decides where the kind's secrets are sent, such as a server's address. Such a
     /// field is locked together with a secret an administrator shares. Absent when nobody has said.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sent_to: Option<bool>,
 }
 

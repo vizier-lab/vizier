@@ -151,6 +151,23 @@ impl VizierCommandServer {
                 });
                 continue;
             }
+            // Building a plugin is watched with many small requests, which hold nothing up.
+            if let Ok(Some(CommandRequest::Plugin(command))) = request {
+                let services = vizier_core::service::Services::new(self.deps.clone());
+                tokio::spawn(async move {
+                    let answered = tokio::time::timeout(COMMAND_TIMEOUT, async {
+                        let answer = vizier_core::service::plugins::command(&services, command).await;
+                        respond(&mut stream, &CommandResponse::Ok(serde_json::to_string(&answer)?)).await
+                    })
+                    .await;
+                    match answered {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => tracing::warn!("command socket: {e:#}"),
+                        Err(_) => tracing::warn!("command socket: a plugin command timed out"),
+                    }
+                });
+                continue;
+            }
             // Export and import take as long as the agent is big, and need nothing from the bus.
             if let Ok(Some(CommandRequest::AgentExport(_) | CommandRequest::AgentImport(_))) = &request {
                 let services = vizier_core::service::Services::new(self.deps.clone());

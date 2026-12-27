@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{
     ServiceError, Services,
@@ -30,7 +30,7 @@ use crate::{
 
 /// An agent that uses something. Whoever sets up integrations for everyone sees all of them by
 /// name, also those they cannot open.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct UsingAgent {
     pub agent_id: AgentId,
