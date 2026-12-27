@@ -42,7 +42,7 @@ Nearly all of it is in `app/src-tauri/src/companion/`. Story 4 is a separate, sm
 | IV. Portability | Pass. Uses the existing `Desktop` trait; no new method is needed |
 | V. Errors and logging | Pass. `Fail` in the app, `VizierError` in the engine, `tracing` without screen text |
 | End to end through dummyplug | Applies. Extends `tests/companion.rs`; scripted in quickstart |
-| API change carries its proto | Applies to story 4 only: one field on a function's payload |
+| API change carries its proto | Story 4 adds a field to a payload that is untyped JSON, so the proto should not change; `proto_in_sync` confirms it |
 | Design before UI | Applies to the Functions note only. Mockup in [contracts/functions.md](contracts/functions.md), to be approved before that UI is built. A list reads as "Working in …" in the island already |
 
 No violations, so no complexity tracking.

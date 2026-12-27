@@ -20,7 +20,7 @@ computer_do is available only in some conversations: the person's app offers it,
 
 ## API
 
-A function's list and detail payloads gain `lent_tools: string[]`: the lent names it calls, directly or through other functions. Empty for most. `needs_attention.missing` no longer contains them. The OpenAPI document, WebUI schema and gRPC proto are regenerated.
+A function's list and detail payloads gain `lent_tools: string[]`: the lent names it calls, directly or through other functions. Empty for most. `needs_attention.missing` no longer contains them. The payload is untyped JSON in the OpenAPI document, so the schema and gRPC proto should not change; `proto_in_sync` confirms it.
 
 ## Mockup (to approve before building)
 
