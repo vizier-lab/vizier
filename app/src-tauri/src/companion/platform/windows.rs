@@ -1207,6 +1207,16 @@ impl Desktop for WindowsDesktop {
         }
     }
 
+    fn let_go(&self, controls: Vec<u64>) {
+        let _ = self.reader.ask(move |reader| {
+            if let Some(reader) = reader {
+                for id in &controls {
+                    reader.known.remove(id);
+                }
+            }
+        });
+    }
+
     fn forget(&self) {
         let _ = self.reader.ask(|reader| {
             if let Some(reader) = reader {

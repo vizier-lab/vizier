@@ -464,6 +464,14 @@ impl Reader {
             .is_ok_and(|locked| locked == Ok(true))
     }
 
+    pub fn let_go(&self, controls: Vec<u64>) {
+        let _ = self.0.ask(move |books| {
+            for id in &controls {
+                books.known.remove(id);
+            }
+        });
+    }
+
     pub fn forget(&self) {
         let _ = self.0.ask(|books| {
             books.known.clear();

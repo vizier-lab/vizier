@@ -55,7 +55,7 @@ impl Island<'_> {
             let tool = |name: &str| {
                 json!({ "name": name, "category": "computer", "description": name, "input_schema": { "type": "object" }, "timeout_secs": 60 })
             };
-            request["client_tools"] = ["look", "point", "act", "input"].map(tool).into();
+            request["client_tools"] = ["look", "point", "do", "act", "input"].map(tool).into();
             request["client_categories"] = json!([{ "name": "computer", "description": "The person's screen" }]);
             request["client_context"] = json!(self.companion.notes().await);
         }
@@ -87,7 +87,7 @@ impl Island<'_> {
 
     async fn run(&self, call: &Value, yes: &[&str]) -> Value {
         let tool = call["tool"].as_str().unwrap();
-        let running = self.companion.call(tool, &call["arguments"]);
+        let running = self.companion.call(call["call_id"].as_str().unwrap_or_default(), tool, &call["arguments"]);
         tokio::pin!(running);
         loop {
             tokio::select! {
@@ -188,9 +188,6 @@ async fn drive(backend: &dyn Backend, topic_id: &str) {
     // The mouse is lent only for what could not be done without it, and is asked for once.
     let chart = reference(&seen, "Chart");
     let click = format!("str(computer_input(item='{item}', do='click', ref='{chart}', why='it has no action', effect='none'))");
-    let (_, results) = island.script(&click, &["borrow"]).await;
-    assert!(results[0]["error"].is_string(), "not before computer_act failed: {results:?}");
-    assert!(island.asked().is_empty());
     let press = format!("str(computer_act(ref='{chart}', do='press', effect='none'))");
     let (_, results) = island.script(&press, &[]).await;
     assert!(results[0]["error"].as_str().unwrap().starts_with("cannot_act"), "{results:?}");
@@ -199,6 +196,39 @@ async fn drive(backend: &dyn Backend, topic_id: &str) {
         assert!(results[0]["ok"].is_object(), "{results:?}");
     }
     assert_eq!(island.asked(), ["borrow"]);
+    // From then on, an action the chart does not offer is done with the mouse by itself.
+    let (_, results) = island.script(&press, &[]).await;
+    assert_eq!(results[0]["ok"]["borrowed"], true, "{results:?}");
+    assert!(island.asked().is_empty());
+
+    // A form in one call, by name, with the same question before a deletion.
+    let form = |last: &str| {
+        format!(
+            "str(computer_do(steps=[{{'do': 'fill', 'on': 'name', 'text': 'rent 2', 'effect': 'none'}}, {{'do': 'click', 'on': '{last}', 'effect': 'none'}}]))"
+        )
+    };
+    let from = fake.done().len();
+    let (reply, results) = island.script(&form("Delete rows"), &["deletes"]).await;
+    assert_eq!(results.len(), 1, "one call: {results:?}");
+    assert!(results[0]["ok"]["changes"].as_str().unwrap().contains("rent 2"), "{reply}");
+    assert_eq!(fake.done()[from..], ["set_text Name rent 2", "press Delete rows"]);
+    assert_eq!(island.asked(), ["deletes"]);
+    let (reply, results) = island.script(&form("Delete all"), &[]).await;
+    assert!(results[0]["error"].as_str().unwrap().starts_with("not_found: step 2"), "{results:?}");
+    assert!(reply.contains("Not run: 2") && reply.contains("Similar"), "the agent reads what was done: {reply}");
+
+    // A function saved here calls it in another turn, and the Functions page finds nothing wrong.
+    let save = "str(create_custom_tool(name='rename', description='Set the name', input_schema={'type': 'object'}, script=\"computer_do(steps=[{'do': 'fill', 'on': 'Name', 'text': 'by function', 'effect': 'none'}])\"))";
+    let (reply, _) = island.script(save, &[]).await;
+    assert!(reply.contains("created") || reply.contains("name_taken"), "{reply}");
+    let (reply, results) = island.script("str(rename())", &[]).await;
+    assert_eq!(results.len(), 1, "{reply}");
+    assert_eq!(fake.done().last().unwrap(), "set_text Name by function");
+    let listed = backend.api("GET", "/agents/plug/custom-tools", None, vec![]).await.unwrap().body.to_string();
+    assert!(listed.contains("computer_do") && !listed.contains("\"missing\":[\"computer_do\"]"), "{listed}");
+    let elsewhere = json!({ "tool": "execute_python", "arguments": { "intent": "run", "code": "str(rename())" } });
+    let (reply, results) = island.say(elsewhere.to_string(), false, &[]).await;
+    assert!(results.is_empty() && reply.contains("available only in some conversations"), "{reply}");
     let before = fake.done();
 
     // An ordinary chat has none of it.

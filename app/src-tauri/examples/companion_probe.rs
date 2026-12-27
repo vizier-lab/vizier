@@ -40,7 +40,7 @@ fn main() {
                 count(Do::Press),
                 count(Do::SetText)
             );
-            println!("{}", outline::outline(&reading, 1, 3_000).text);
+            println!("{}", outline::outline(&reading, 1, 3_000, true).text);
         }
         Err(e) => println!("\nnot read: {e:?}"),
     }

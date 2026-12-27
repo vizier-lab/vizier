@@ -300,7 +300,9 @@ export interface DesktopCompanion {
     thumbnail(id: number): Promise<string | null>
     share(ids: number[]): Promise<void>
     unshare(id: string): Promise<void>
-    call(key: BrowserKey, tool: string, args: Record<string, unknown>): Promise<BrowserAnswer>
+    call(key: BrowserKey, tool: string, args: Record<string, unknown>, callId: string): Promise<BrowserAnswer>
+    /** Answers once nothing more of that call can happen. The session goes on. */
+    cancel(callId: string): Promise<void>
     answer(question: number, yes: boolean): Promise<boolean>
     stop(): Promise<void>
     /**

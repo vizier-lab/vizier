@@ -389,7 +389,9 @@ export const useTurns = create<TurnStore>()((set, get) => {
                         if (!allowed) {
                             send({ client_tool_result: { call_id: call.call_id, error: 'remote_off: this computer does not lend that tool' } })
                         } else {
-                            const signal = beginCall(key, call.call_id, !!call.lent)
+                            // A lent call is never deferred, whatever the tool says.
+                            const deferrable = !call.lent && !!findClientTool(call.category, call.tool, key)?.definition.deferrable
+                            const signal = beginCall(key, call.call_id, !!call.lent, deferrable)
                             void handleClientCall(call, {
                                 signal,
                                 lent: !!call.lent,

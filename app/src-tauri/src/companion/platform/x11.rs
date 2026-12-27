@@ -465,6 +465,10 @@ impl Desktop for X11Desktop {
         self.reader.locked()
     }
 
+    fn let_go(&self, controls: Vec<u64>) {
+        self.reader.let_go(controls);
+    }
+
     fn forget(&self) {
         self.reader.forget();
     }

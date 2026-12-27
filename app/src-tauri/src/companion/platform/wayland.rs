@@ -144,6 +144,10 @@ impl Desktop for WaylandDesktop {
         self.reader.locked()
     }
 
+    fn let_go(&self, controls: Vec<u64>) {
+        self.reader.let_go(controls);
+    }
+
     fn forget(&self) {
         #[cfg(feature = "shell")]
         self.casts.lock().unwrap_or_else(|e| e.into_inner()).clear();

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { CHANNEL } from '../api/endpoints/chat'
 import { openTopic, type ConnectionState, type TopicHandle } from '../api/socket'
 import { withClientExtras } from '../lib/clientContext'
+import { cancelCalls } from '../lib/clientTools/running'
 
 /** The key of a topic's state: agent and topic (the WebUI has one channel). */
 export const topicKey = (agentId: string, topicId: string) => `${agentId}/${topicId}`
@@ -29,7 +30,11 @@ export const useConnection = create<ConnectionStore>()((set) => ({
     open: (agentId, topicId, handlers, channel = CHANNEL) => {
         const key = topicKey(agentId, topicId)
         if (sockets.has(key)) return
-        const setState = (s: ConnectionState) => set((cur) => ({ state: { ...cur.state, [key]: s } }))
+        const setState = (s: ConnectionState) => {
+            // Their answers could not arrive, so they must not go on without anyone watching.
+            if (s !== 'open') cancelCalls(key)
+            set((cur) => ({ state: { ...cur.state, [key]: s } }))
+        }
         sockets.set(
             key,
             openTopic(
@@ -41,6 +46,7 @@ export const useConnection = create<ConnectionStore>()((set) => ({
 
     close: (agentId, topicId) => {
         const key = topicKey(agentId, topicId)
+        cancelCalls(key)
         sockets.get(key)?.close()
         sockets.delete(key)
         set((cur) => {

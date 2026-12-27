@@ -233,6 +233,7 @@ pub async fn companion_unshare(id: String, host: Hosted<'_>, webview: Webview) -
 pub async fn companion_call(
     agent_id: String,
     topic_id: String,
+    call_id: String,
     tool: String,
     args: Value,
     host: Hosted<'_>,
@@ -243,7 +244,7 @@ pub async fn companion_call(
     if host.companion.key() != Some(Key { agent_id, topic_id }) {
         return Ok(json!({ "error": "ended: companion mode has ended for this conversation" }));
     }
-    Ok(match host.companion.call(&tool, &args).await {
+    Ok(match host.companion.call(&call_id, &tool, &args).await {
         Ok(done) => json!({ "ok": done.result, "blobs": done.blobs }),
         Err(fail) => json!({ "error": fail.to_string() }),
     })
@@ -261,6 +262,14 @@ pub async fn companion_stop(host: Hosted<'_>, webview: Webview) -> Result<(), St
     from_island(&webview)?;
     let companion = host.companion.clone();
     tauri::async_runtime::spawn_blocking(move || companion.stop()).await.map_err(|e| e.to_string())
+}
+
+/// Nobody waits for that call any more. Answers once nothing more of it can happen.
+#[tauri::command]
+pub async fn companion_cancel(call_id: String, host: Hosted<'_>, webview: Webview) -> Result<(), String> {
+    from_island(&webview)?;
+    let companion = host.companion.clone();
+    tauri::async_runtime::spawn_blocking(move || companion.cancel(&call_id)).await.map_err(|e| e.to_string())
 }
 
 /// The person sends a message: gives the notes that go with it, or `null` while Companion is off.

@@ -13,3 +13,4 @@ export const string = (description: string, maxLength?: number) => ({ type: 'str
 export const boolean = (description: string) => ({ type: 'boolean', description })
 export const number = (description: string) => ({ type: 'number', description })
 export const choice = (values: string[], description: string) => ({ type: 'string', enum: values, description })
+export const array = (items: object, description: string, maxItems: number) => ({ type: 'array', items, minItems: 1, maxItems, description })
