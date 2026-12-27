@@ -172,6 +172,10 @@ message GetSubagentResponseData {
   optional bool handed_over = 17;
   optional string parent_detached_id = 18;
   string updated_at = 19;
+  // Files that came with the question or the answer, already in the hiring conversation.
+  repeated OutcomeFile files = 20;
+  // Files that were attached but could not be handed over.
+  repeated MissingFile files_missing = 21;
 }
 
 message GetTopicHistoryRequest {
@@ -385,6 +389,10 @@ message ListSubagentsResponseData {
   optional bool handed_over = 17;
   optional string parent_detached_id = 18;
   string updated_at = 19;
+  // Files that came with the question or the answer, already in the hiring conversation.
+  repeated OutcomeFile files = 20;
+  // Files that were attached but could not be handed over.
+  repeated MissingFile files_missing = 21;
 }
 
 message ListTopicFilesRequest {

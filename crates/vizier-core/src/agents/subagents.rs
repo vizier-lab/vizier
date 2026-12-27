@@ -20,21 +20,25 @@ use tokio::task::AbortHandle;
 use crate::{
     agents::tools::ToolContext,
     error::VizierError,
+    file_manager::FileManager,
     schema::{
         AgentId, Subagent, SubagentBrief, SubagentId, SubagentReplyText, SubagentState,
-        SubagentStopReason, VizierChannelId, VizierRequest, VizierRequestContent, VizierSession,
+        SubagentStopReason, VizierAttachment, VizierChannelId, VizierRequest, VizierRequestContent,
+        VizierSession,
         ConsultationFrame, ConsultationReplyKind,
         subagent::{
-            DEFAULT_TIMEOUT_SECS, MAX_QUESTION_BYTES, MAX_RESULT_CHARS, MAX_TASK_BYTES,
+            DEFAULT_TIMEOUT_SECS, MAX_DELEGATED_FILES, MAX_QUESTION_BYTES, MAX_RESULT_CHARS, MAX_TASK_BYTES,
             MAX_TIMEOUT_SECS, cut, new_consultation_id, new_group_id, new_subagent_id,
         },
     },
     storage::{
         VizierStorage,
-        subagent::{Settled, StopOutcome, SubagentStorage},
+        subagent::{PreparedFile, Settled, StopOutcome, SubagentStorage},
     },
     transport::{SessionEvent, SessionFrame, VizierTransport},
 };
+
+pub mod files;
 
 /// The list tool returns the unfinished workers plus this many final ones.
 pub const LIST_FINAL_LIMIT: usize = 50;
@@ -110,11 +114,24 @@ impl Family {
     }
 }
 
+/// A task or request with the files that go with it.
+#[derive(Debug, Clone, Default)]
+pub struct Outgoing {
+    pub text: String,
+    pub files: Vec<PreparedFile>,
+}
+
+impl From<&str> for Outgoing {
+    fn from(text: &str) -> Self {
+        Self { text: text.into(), files: vec![] }
+    }
+}
+
 /// One thing a group opens: a temporary worker for a task, or a consultation of a real agent.
 #[derive(Debug, Clone)]
 pub enum Target {
-    Worker { task: String },
-    Agent { agent_id: AgentId, request: String },
+    Worker { task: Outgoing },
+    Agent { agent_id: AgentId, request: Outgoing },
 }
 
 /// Who a consultation is for: the person whose view right admitted it,
@@ -134,9 +151,18 @@ pub enum Refusal {
     UnknownConsultation(String),
     /// A reply or follow-up to a consultation that is neither asking nor answered.
     NotWaiting { id: String, state: SubagentState },
+    /// Files named for a message that the conversation does not hold.
+    UnknownFiles(Vec<String>),
+    /// More files named for one message than it may carry.
+    TooManyFiles(usize),
 }
 
 impl Refusal {
+    /// The refusal in words, for a tool that fails instead of answering with a status.
+    fn message(&self) -> String {
+        self.to_json()["message"].as_str().unwrap_or_default().to_string()
+    }
+
     pub fn to_json(&self) -> serde_json::Value {
         match self {
             Self::UnknownSubagent(id) => serde_json::json!({
@@ -158,6 +184,18 @@ impl Refusal {
                     state.as_str()
                 ),
             }),
+            Self::UnknownFiles(names) => serde_json::json!({
+                "status": "unknown_file",
+                "message": format!(
+                    "no session file named {} in this conversation; list_session_files shows them",
+                    names.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ")
+                ),
+                "files": names,
+            }),
+            Self::TooManyFiles(count) => serde_json::json!({
+                "status": "invalid_input",
+                "message": format!("{count} files; the limit is {MAX_DELEGATED_FILES} per message"),
+            }),
         }
     }
 }
@@ -175,8 +213,8 @@ pub fn ended_by_asking(tool: Option<&str>) -> bool {
 /// How a worker's turn ended, as `agent_process` saw it.
 #[derive(Debug, Clone)]
 pub enum TurnEnd {
-    /// The turn returned a reply (its text).
-    Replied(String),
+    /// The turn returned a reply, with the files attached to it.
+    Replied { text: String, attachments: Vec<VizierAttachment> },
     /// The turn ended by asking the main agent. Its outcome is the question, already recorded
     /// by the tool, so it settles nothing: the main agent may have replied (and the worker be
     /// running again) before this turn finished, and settling here would take the next turn's
@@ -209,6 +247,7 @@ pub struct Subagents {
 struct Inner {
     storage: Arc<VizierStorage>,
     transport: VizierTransport,
+    uploads: FileManager,
     /// One time-limit task per running worker of this process.
     timers: Mutex<HashMap<SubagentId, AbortHandle>>,
     /// Workers a `wait_subagents` of this process is watching, with how many waits watch each.
@@ -264,11 +303,16 @@ impl Drop for Watch {
 }
 
 impl Subagents {
-    pub fn new(storage: Arc<VizierStorage>, transport: VizierTransport) -> Self {
+    pub fn new(
+        storage: Arc<VizierStorage>,
+        transport: VizierTransport,
+        uploads: FileManager,
+    ) -> Self {
         Self {
             inner: Arc::new(Inner {
                 storage,
                 transport,
+                uploads,
                 timers: Mutex::new(HashMap::new()),
                 watched: Mutex::new(HashMap::new()),
             }),
@@ -279,7 +323,7 @@ impl Subagents {
     pub async fn spawn(
         &self,
         ctx: &ToolContext,
-        tasks: Vec<String>,
+        tasks: Vec<Outgoing>,
         timeout_secs: u64,
     ) -> crate::Result<Vec<Subagent>> {
         if tasks.is_empty() {
@@ -295,7 +339,7 @@ impl Subagents {
     pub async fn consult(
         &self,
         ctx: &ToolContext,
-        consultations: Vec<(AgentId, String)>,
+        consultations: Vec<(AgentId, Outgoing)>,
         timeout_secs: u64,
         on_behalf: OnBehalf,
     ) -> crate::Result<Vec<Subagent>> {
@@ -320,21 +364,28 @@ impl Subagents {
     ) -> crate::Result<Vec<Subagent>> {
         for target in &targets {
             match target {
-                Target::Worker { task } => validate_text("a task", task, MAX_TASK_BYTES)?,
-                Target::Agent { request, .. } => validate_text("a request", request, MAX_TASK_BYTES)?,
+                Target::Worker { task } => validate_text("a task", &task.text, MAX_TASK_BYTES)?,
+                Target::Agent { request, .. } => validate_text("a request", &request.text, MAX_TASK_BYTES)?,
             }
         }
         let now = crate::time::now();
         let group_id = new_group_id();
         let group_size = targets.len() as u32;
+        let handed: Vec<Vec<PreparedFile>> = targets
+            .iter()
+            .map(|target| match target {
+                Target::Worker { task } => task.files.clone(),
+                Target::Agent { request, .. } => request.files.clone(),
+            })
+            .collect();
         let rows: Vec<Subagent> = targets
             .into_iter()
             .enumerate()
             .map(|(i, target)| {
                 let (id, task, consultee_id) = match target {
-                    Target::Worker { task } => (new_subagent_id(), task, None),
+                    Target::Worker { task } => (new_subagent_id(), task.text, None),
                     Target::Agent { agent_id, request } => {
-                        (new_consultation_id(), request, Some(agent_id))
+                        (new_consultation_id(), request.text, Some(agent_id))
                     }
                 };
                 Subagent {
@@ -368,6 +419,7 @@ impl Subagents {
                 run_choice: ctx.run_choice.clone().filter(|_| consultee_id.is_none()),
                 consultee_id,
                 follow_ups: 0,
+                outcome_files: Default::default(),
             }})
             .collect();
         self.inner
@@ -379,7 +431,7 @@ impl Subagents {
         let frame = on_behalf.as_ref().map(|who| ConsultationFrame {
             on_behalf_of: who.display.clone(),
         });
-        for row in &rows {
+        for (row, handed) in rows.iter().zip(&handed) {
             self.inner.publish(row);
             self.inner.arm(row);
             let brief = SubagentBrief {
@@ -390,12 +442,7 @@ impl Subagents {
                 consultation: row.is_consultation().then(|| frame.clone()).flatten(),
             };
             let request = first_request(ctx, row, VizierRequestContent::SubagentTask(brief));
-            if let Err(e) = self
-                .inner
-                .transport
-                .send_request(row.worker_session(), request, None)
-                .await
-            {
+            if let Err(e) = self.inner.send_with_files(row, request, handed).await {
                 tracing::warn!(subagent = %row.id, "could not start a worker: {e}");
                 self.inner
                     .settle_row(&row.id, Settled::Failed(format!("could not start: {e}")))
@@ -422,19 +469,37 @@ impl Subagents {
                 return;
             }
         };
+        // It asked, or was stopped: nothing to settle, so no file is copied for it either.
+        if row.state != SubagentState::Running {
+            return;
+        }
         let settled = match end {
             TurnEnd::Asked => return,
-            TurnEnd::Replied(text) => {
+            TurnEnd::Replied { text, attachments } => {
                 let (result, truncated) = cut(&text, MAX_RESULT_CHARS);
-                Settled::Answered { result, truncated }
+                let files = files::prepare(
+                    &self.inner.storage,
+                    &self.inner.uploads,
+                    session,
+                    &attachments,
+                )
+                .await;
+                Settled::Answered { result, truncated, files }
             }
             TurnEnd::Failed(reason) => Settled::Failed(reason),
         };
         self.inner.settle_row(&row.id, settled).await;
     }
 
-    /// `ask_main_agent`: the worker of `ctx.session` asks its main agent one question.
-    pub async fn ask(&self, ctx: &ToolContext, question: &str) -> crate::Result<Subagent> {
+    /// `ask_main_agent`: the worker of `ctx.session` asks its main agent one question, with the
+    /// files it names and the ones it already attached this turn. Asking ends the turn, so an
+    /// attachment left behind would never arrive.
+    pub async fn ask(
+        &self,
+        ctx: &ToolContext,
+        question: &str,
+        names: &[String],
+    ) -> crate::Result<Subagent> {
         validate_text("the question", question, MAX_QUESTION_BYTES)?;
         let topic = match (&ctx.session.1, ctx.session.2.as_deref()) {
             (VizierChannelId::Subagent | VizierChannelId::Consultation(_), Some(topic)) => topic,
@@ -447,6 +512,21 @@ impl Subagents {
             .await
             .map_err(|e| VizierError(format!("could not read this worker: {e}")))?
             .ok_or_else(|| VizierError("this conversation is not a worker's".into()))?;
+        let named = files::resolve(&self.inner.storage, &ctx.session, names)
+            .await?
+            .map_err(|refusal| VizierError(refusal.message()))?;
+        // Held until the question is recorded: a refused one leaves the attachments in place.
+        let mut pending = ctx.pending_attachments.lock().await;
+        let mut files =
+            files::prepare(&self.inner.storage, &self.inner.uploads, &ctx.session, &pending).await;
+        for file in named {
+            if !files.files.iter().any(|held| held.file_id == file.file_id) {
+                files.files.push(file);
+            }
+        }
+        if files.files.len() > MAX_DELEGATED_FILES {
+            return Err(VizierError(Refusal::TooManyFiles(files.files.len()).message()));
+        }
         let now = crate::time::now();
         let remaining_ms = row
             .deadline_at
@@ -455,7 +535,7 @@ impl Subagents {
         let asked = self
             .inner
             .storage
-            .ask_subagent(&row.id, question.trim(), remaining_ms, now)
+            .ask_subagent(&row.id, question.trim(), files, remaining_ms, now)
             .await
             .map_err(|e| VizierError(format!("could not record the question: {e}")))?
             .ok_or_else(|| {
@@ -464,6 +544,8 @@ impl Subagents {
                     row.state.as_str()
                 ))
             })?;
+        pending.clear();
+        drop(pending);
         self.inner.disarm(&asked.id);
         self.inner.publish(&asked);
         self.inner.poke(&asked);
@@ -476,8 +558,9 @@ impl Subagents {
         ctx: &ToolContext,
         id: &str,
         text: &str,
+        files: &[String],
     ) -> crate::Result<Result<Subagent, Refusal>> {
-        self.reply_in(ctx, id, text, Family::Workers).await
+        self.reply_in(ctx, id, text, files, Family::Workers).await
     }
 
     /// `reply_consultation`: answer a consultation that asked, or follow
@@ -488,8 +571,9 @@ impl Subagents {
         ctx: &ToolContext,
         id: &str,
         text: &str,
+        files: &[String],
     ) -> crate::Result<Result<Subagent, Refusal>> {
-        self.reply_in(ctx, id, text, Family::Consultations).await
+        self.reply_in(ctx, id, text, files, Family::Consultations).await
     }
 
     async fn reply_in(
@@ -497,6 +581,7 @@ impl Subagents {
         ctx: &ToolContext,
         id: &str,
         text: &str,
+        names: &[String],
         family: Family,
     ) -> crate::Result<Result<Subagent, Refusal>> {
         validate_text("the reply", text, MAX_TASK_BYTES)?;
@@ -512,6 +597,10 @@ impl Subagents {
         if row.state != SubagentState::Asking && !follow_up {
             return Ok(Err(refused(row.id, row.state)));
         }
+        let handed = match files::resolve(&self.inner.storage, &ctx.session, names).await? {
+            Ok(handed) => handed,
+            Err(refusal) => return Ok(Err(refusal)),
+        };
         let now = crate::time::now();
         let moved = if follow_up {
             let deadline = now + chrono::Duration::seconds(row.timeout_secs as i64);
@@ -544,12 +633,7 @@ impl Subagents {
             }),
         });
         let request = first_request(ctx, &replied, content);
-        if let Err(e) = self
-            .inner
-            .transport
-            .send_request(replied.worker_session(), request, None)
-            .await
-        {
+        if let Err(e) = self.inner.send_with_files(&replied, request, &handed).await {
             tracing::warn!(subagent = %replied.id, "could not deliver a reply: {e}");
             self.inner
                 .settle_row(
@@ -876,6 +960,21 @@ impl Inner {
         });
     }
 
+    /// Send a request to a worker's conversation, with its files recorded there first.
+    async fn send_with_files(
+        &self,
+        row: &Subagent,
+        mut request: VizierRequest,
+        handed: &[PreparedFile],
+    ) -> crate::Result<()> {
+        let session = row.worker_session();
+        request.attachments = files::record(&self.storage, &session, handed).await?;
+        self.transport
+            .send_request(session, request, None)
+            .await
+            .map_err(|e| VizierError(e.to_string()))
+    }
+
     async fn read(&self, id: &str) -> Option<Subagent> {
         self.storage.get_subagent(id).await.ok().flatten()
     }
@@ -1150,6 +1249,17 @@ pub fn render_update(row: &Subagent) -> String {
                 out.push_str(&format!("\nerror: {error}"));
             }
         }
+    }
+    let summary = row.summary(false);
+    if !summary.files.is_empty() {
+        let list: Vec<String> =
+            summary.files.iter().map(|f| format!("{} ({})", f.filename, f.mime_type)).collect();
+        out.push_str(&format!("\nfiles added to this conversation: {}", list.join(", ")));
+    }
+    if !summary.files_missing.is_empty() {
+        let list: Vec<String> =
+            summary.files_missing.iter().map(|f| format!("{} ({})", f.filename, f.reason)).collect();
+        out.push_str(&format!("\nfiles that could not be handed over: {}", list.join(", ")));
     }
     out
 }

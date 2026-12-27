@@ -8,14 +8,30 @@
 use anyhow::Result;
 
 use crate::{
-    schema::{AgentId, Subagent, SubagentId, SubagentStopReason, VizierSession},
+    schema::{AgentId, MissingFile, Subagent, SubagentId, SubagentStopReason, VizierSession},
     time::Timestamp,
 };
+
+/// An upload ready to be recorded in another conversation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreparedFile {
+    pub filename: String,
+    pub mime_type: String,
+    pub size: u64,
+    pub file_id: String,
+}
+
+/// What a question or an answer brings to the hiring conversation.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PreparedFiles {
+    pub files: Vec<PreparedFile>,
+    pub missing: Vec<MissingFile>,
+}
 
 /// How a worker's turn ended (`settle_subagent`).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Settled {
-    Answered { result: String, truncated: bool },
+    Answered { result: String, truncated: bool, files: PreparedFiles },
     Failed(String),
     TimedOut(String),
 }
@@ -36,11 +52,13 @@ pub trait SubagentStorage {
     async fn open_subagents(&self, rows: Vec<Subagent>) -> Result<()>;
 
     /// `running → asking` with the question; `outcome_seq + 1`, the deadline cleared and the
-    /// remaining time kept. `None` when the row was not running. Fenced.
+    /// remaining time kept. Its files are recorded in the hiring conversation in the same
+    /// transaction. `None` when the row was not running. Fenced.
     async fn ask_subagent(
         &self,
         id: &str,
         question: &str,
+        files: PreparedFiles,
         remaining_ms: i64,
         at: Timestamp,
     ) -> Result<Option<Subagent>>;
@@ -53,8 +71,9 @@ pub trait SubagentStorage {
         at: Timestamp,
     ) -> Result<Option<Subagent>>;
 
-    /// `running → answered | failed | timed_out`; `outcome_seq + 1`, `ended_at` set. `None` when
-    /// the row was not running (it is asking, or already final). Fenced.
+    /// `running → answered | failed | timed_out`; `outcome_seq + 1`, `ended_at` set. An answer's
+    /// files are recorded in the hiring conversation in the same transaction. `None` when the
+    /// row was not running (it is asking, or already final), and then nothing is recorded. Fenced.
     async fn settle_subagent(
         &self,
         id: &str,
@@ -147,10 +166,11 @@ impl SubagentStorage for super::VizierStorage {
         &self,
         id: &str,
         question: &str,
+        files: PreparedFiles,
         remaining_ms: i64,
         at: Timestamp,
     ) -> Result<Option<Subagent>> {
-        self.0.ask_subagent(id, question, remaining_ms, at).await
+        self.0.ask_subagent(id, question, files, remaining_ms, at).await
     }
 
     async fn reply_subagent(

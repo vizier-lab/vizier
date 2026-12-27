@@ -1323,6 +1323,12 @@ message MemoryTargets {
   repeated DocTarget docs = 2;
 }
 
+// A file that was attached to a question or an answer but could not be handed over.
+message MissingFile {
+  string filename = 1;
+  string reason = 2;
+}
+
 message ModelCaps {
   optional bool attachment = 1;
   optional bool image_input = 2;
@@ -1446,6 +1452,13 @@ message NotificationTone {
     failed = 2;
     success = 3;
   }
+}
+
+// A file that came with a question or an answer, as the hiring conversation names it.
+message OutcomeFile {
+  string filename = 1;
+  string mime_type = 2;
+  uint64 size = 3;
 }
 
 // What happens to events that arrive while a run is in progress.

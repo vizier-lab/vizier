@@ -8,12 +8,12 @@ use anyhow::Result;
 
 use crate::{
     schema::{
-        AgentId, Subagent, SubagentId, SubagentState, SubagentStopReason, VizierChannelId,
-        VizierSession,
+        AgentId, OutcomeFile, OutcomeFiles, SessionFileRecord, Subagent, SubagentId, SubagentState,
+        SubagentStopReason, VizierChannelId, VizierSession,
     },
     storage::{
-        sqlite::SqlStorage,
-        subagent::{Settled, StopOutcome, SubagentStorage},
+        sqlite::{SqlStorage, session_file::receive_file},
+        subagent::{PreparedFiles, Settled, StopOutcome, SubagentStorage},
     },
 };
 
@@ -21,7 +21,8 @@ use crate::{
 const COLUMNS: &str = "id, agent_id, hiring_channel, hiring_topic, parent_detached_id, group_id, \
      position, group_size, worker_topic, task, timeout_secs, state, stop_reason, question, result, \
      result_truncated, error, outcome_seq, seen_seq, delivered_seq, deadline_at, remaining_ms, \
-     created_at, updated_at, ended_at, consultee_id, principal_user_id, follow_ups, run_choice";
+     created_at, updated_at, ended_at, consultee_id, principal_user_id, follow_ups, run_choice, \
+     outcome_files";
 
 /// The hiring-conversation predicate, parameters `?1` agent, `?2` channel JSON, `?3` topic.
 const HIRING: &str =
@@ -76,6 +77,7 @@ fn from_row(row: &Row) -> sql::Result<Option<Subagent>> {
     let principal_user_id: Option<String> = row.get(26)?;
     let follow_ups: i64 = row.get(27)?;
     let run_choice: Option<String> = row.get(28)?;
+    let outcome_files: Option<String> = row.get(29)?;
 
     let (Some(state), Some(created_at), Some(updated_at), Ok(channel)) = (
         SubagentState::parse(&state),
@@ -115,6 +117,9 @@ fn from_row(row: &Row) -> sql::Result<Option<Subagent>> {
         follow_ups: follow_ups.clamp(0, u32::MAX as i64) as u32,
         // One a newer build wrote and this one can't read falls back to the agent's setting.
         run_choice: run_choice.and_then(|json| serde_json::from_str(&json).ok()),
+        outcome_files: outcome_files
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default(),
     }))
 }
 
@@ -165,6 +170,44 @@ fn worker_agent_of(tx: &Connection, id: &str) -> Result<Option<String>> {
         .transpose()?)
 }
 
+/// Record what came with a question or an answer in the hiring conversation, and its names on the
+/// row, in the transition's own transaction: only the cause that moved the row hands files over.
+/// Returns the records that are new there.
+fn hand_over(
+    tx: &Connection,
+    row: &mut Subagent,
+    prepared: PreparedFiles,
+) -> Result<Vec<SessionFileRecord>> {
+    let mut added = vec![];
+    let mut outcome = OutcomeFiles { files: vec![], missing: prepared.missing };
+    for file in &prepared.files {
+        let (record, is_new) = receive_file(tx, &row.hiring_session, file, row.worker_agent())?;
+        outcome.files.push(OutcomeFile {
+            filename: record.filename.clone(),
+            mime_type: record.mime_type.clone(),
+            size: record.size,
+        });
+        if is_new {
+            added.push(record);
+        }
+    }
+    let json = (!outcome.is_empty()).then(|| serde_json::to_string(&outcome)).transpose()?;
+    tx.execute("UPDATE subagent SET outcome_files = ?1 WHERE id = ?2", params![json, row.id])?;
+    row.outcome_files = outcome;
+    Ok(added)
+}
+
+impl SqlStorage {
+    /// Tell whoever shows the hiring conversation about files a committed transition added.
+    fn announce_files(&self, row: Option<&Subagent>, added: Vec<SessionFileRecord>) {
+        if let Some(row) = row {
+            for record in added {
+                let _ = self.session_files.send((row.hiring_session.clone(), record));
+            }
+        }
+    }
+}
+
 fn hiring_params(session: &VizierSession) -> Result<(String, String, Option<String>)> {
     Ok((session.0.clone(), channel_column(&session.1)?, session.2.clone()))
 }
@@ -189,7 +232,7 @@ impl SubagentStorage for SqlStorage {
                 &format!(
                     "INSERT INTO subagent ({COLUMNS}, owner_node, owner_token) VALUES \
                      (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
-                     ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31)"
+                     ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32)"
                 ),
                 params![
                     row.id,
@@ -221,6 +264,9 @@ impl SubagentStorage for SqlStorage {
                     row.principal_user_id,
                     row.follow_ups as i64,
                     row.run_choice.as_ref().map(serde_json::to_string).transpose()?,
+                    (!row.outcome_files.is_empty())
+                        .then(|| serde_json::to_string(&row.outcome_files))
+                        .transpose()?,
                     owner_node,
                     owner_token,
                 ],
@@ -234,6 +280,7 @@ impl SubagentStorage for SqlStorage {
         &self,
         id: &str,
         question: &str,
+        files: PreparedFiles,
         remaining_ms: i64,
         at: Timestamp,
     ) -> Result<Option<Subagent>> {
@@ -249,8 +296,14 @@ impl SubagentStorage for SqlStorage {
              WHERE id = ?4 AND state = 'running'",
             params![question, remaining_ms.max(0), at.timestamp_millis(), id],
         )?;
-        let row = if changed == 1 { one(&tx, id)? } else { None };
+        let mut row = if changed == 1 { one(&tx, id)? } else { None };
+        let added = match &mut row {
+            Some(row) => hand_over(&tx, row, files)?,
+            None => vec![],
+        };
         tx.commit()?;
+        drop(conn);
+        self.announce_files(row.as_ref(), added);
         Ok(row)
     }
 
@@ -283,12 +336,16 @@ impl SubagentStorage for SqlStorage {
         at: Timestamp,
     ) -> Result<Option<Subagent>> {
         let timed_out = matches!(settled, Settled::TimedOut(_));
-        let (state, result, truncated, error) = match settled {
-            Settled::Answered { result, truncated } => {
-                (SubagentState::Answered, Some(result), truncated, None)
+        let (state, result, truncated, error, files) = match settled {
+            Settled::Answered { result, truncated, files } => {
+                (SubagentState::Answered, Some(result), truncated, None, files)
             }
-            Settled::Failed(error) => (SubagentState::Failed, None, false, Some(error)),
-            Settled::TimedOut(error) => (SubagentState::TimedOut, None, false, Some(error)),
+            Settled::Failed(error) => {
+                (SubagentState::Failed, None, false, Some(error), PreparedFiles::default())
+            }
+            Settled::TimedOut(error) => {
+                (SubagentState::TimedOut, None, false, Some(error), PreparedFiles::default())
+            }
         };
         let conn = self.conn.lock()?;
         let tx = conn.transaction()?;
@@ -318,8 +375,14 @@ impl SubagentStorage for SqlStorage {
                 id
             ],
         )?;
-        let row = if changed == 1 { one(&tx, id)? } else { None };
+        let mut row = if changed == 1 { one(&tx, id)? } else { None };
+        let added = match &mut row {
+            Some(row) => hand_over(&tx, row, files)?,
+            None => vec![],
+        };
         tx.commit()?;
+        drop(conn);
+        self.announce_files(row.as_ref(), added);
         Ok(row)
     }
 
@@ -642,7 +705,7 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = crate::tests_support::test_store(|| {
             let conn = rusqlite::Connection::open_in_memory().unwrap();
-            crate::storage::sqlite::init_subagent_schema(&conn).unwrap();
+            SqlStorage::init_schema(&conn).unwrap();
             SqlStore::sqlite(conn)
         });
         let storage =
@@ -689,11 +752,12 @@ pub(crate) mod tests {
             principal_user_id: None,
             follow_ups: 0,
             run_choice: None,
+            outcome_files: Default::default(),
         }
     }
 
     fn answered() -> Settled {
-        Settled::Answered { result: "done".into(), truncated: false }
+        Settled::Answered { result: "done".into(), truncated: false, files: Default::default() }
     }
 
     async fn open(storage: &SqlStorage, ids: &[&str], session: VizierSession) {
@@ -740,7 +804,7 @@ pub(crate) mod tests {
         let now = crate::time::now();
 
         assert!(storage.reply_subagent("s_1", now, now).await.unwrap().is_none(), "not asking");
-        let asked = storage.ask_subagent("s_1", "which?", 5_000, now).await.unwrap().unwrap();
+        let asked = storage.ask_subagent("s_1", "which?", Default::default(), 5_000, now).await.unwrap().unwrap();
         assert_eq!(asked.state, SubagentState::Asking);
         assert_eq!(asked.question.as_deref(), Some("which?"));
         assert_eq!(asked.remaining_ms, Some(5_000));
@@ -753,7 +817,7 @@ pub(crate) mod tests {
         assert_eq!(replied.remaining_ms, None);
         assert!(replied.deadline_at.is_some());
 
-        let second = storage.ask_subagent("s_1", "and?", 1_000, now).await.unwrap().unwrap();
+        let second = storage.ask_subagent("s_1", "and?", Default::default(), 1_000, now).await.unwrap().unwrap();
         assert_eq!(second.outcome_seq, 2, "a second question is a new outcome");
         storage.reply_subagent("s_1", now, now).await.unwrap().unwrap();
 
@@ -763,7 +827,7 @@ pub(crate) mod tests {
         assert_eq!(done.outcome_seq, 3);
         assert!(done.ended_at.is_some());
         assert!(storage.settle_subagent("s_1", Settled::Failed("x".into()), now).await.unwrap().is_none(), "final stays final");
-        assert!(storage.ask_subagent("s_1", "late?", 0, now).await.unwrap().is_none());
+        assert!(storage.ask_subagent("s_1", "late?", Default::default(), 0, now).await.unwrap().is_none());
     }
 
     /// Spec 064 research D4: a consultation that answered can be followed up; the next answer
@@ -850,7 +914,7 @@ pub(crate) mod tests {
         assert!(storage.claim_subagent_deliveries(&hiring("t"), &[]).await.unwrap().is_empty());
 
         storage.settle_subagent("s_1", answered(), now).await.unwrap();
-        storage.ask_subagent("s_2", "which?", 1_000, now).await.unwrap();
+        storage.ask_subagent("s_2", "which?", Default::default(), 1_000, now).await.unwrap();
         storage.settle_subagent("s_3", answered(), now).await.unwrap();
         storage.settle_subagent("s_9", answered(), now).await.unwrap();
 
@@ -869,7 +933,7 @@ pub(crate) mod tests {
 
         // The reply, then a second question: deliverable again.
         storage.reply_subagent("s_2", now, now).await.unwrap();
-        storage.ask_subagent("s_2", "and?", 1_000, now).await.unwrap();
+        storage.ask_subagent("s_2", "and?", Default::default(), 1_000, now).await.unwrap();
         let again = storage.claim_subagent_deliveries(&hiring("t"), &[]).await.unwrap();
         assert_eq!(again.len(), 1);
         assert_eq!(again[0].question.as_deref(), Some("and?"));
@@ -893,7 +957,7 @@ pub(crate) mod tests {
         let (storage, _dir) = setup();
         open(&storage, &["s_1"], hiring("t")).await;
         let now = crate::time::now();
-        storage.ask_subagent("s_1", "which?", 1_000, now).await.unwrap();
+        storage.ask_subagent("s_1", "which?", Default::default(), 1_000, now).await.unwrap();
         storage.stop_subagent("s_1", SubagentStopReason::ByAgent, now).await.unwrap();
         assert!(storage.claim_subagent_deliveries(&hiring("t"), &[]).await.unwrap().is_empty());
     }
@@ -931,7 +995,7 @@ pub(crate) mod tests {
         for id in ["s_0", "s_1", "s_2"] {
             storage.settle_subagent(id, answered(), now).await.unwrap();
         }
-        storage.ask_subagent("s_4", "which?", 0, now).await.unwrap();
+        storage.ask_subagent("s_4", "which?", Default::default(), 0, now).await.unwrap();
         let listed = storage.list_subagents(&hiring("t"), 2).await.unwrap();
         let ids: Vec<_> = listed.iter().map(|w| w.id.as_str()).collect();
         assert_eq!(ids.len(), 4, "{ids:?}");
@@ -964,5 +1028,92 @@ pub(crate) mod tests {
         storage.settle_subagent("s_2", answered(), crate::time::now()).await.unwrap();
         let owned = storage.reown_running_subagents(&"agent-1".to_string(), 1).await.unwrap();
         assert_eq!(owned.iter().map(|w| w.id.as_str()).collect::<Vec<_>>(), vec!["s_1"]);
+    }
+
+    use crate::storage::{session_file::SessionFileStorage, subagent::PreparedFile};
+
+    fn file(name: &str, file_id: &str) -> PreparedFile {
+        PreparedFile {
+            filename: name.into(),
+            mime_type: "text/plain".into(),
+            size: 5,
+            file_id: file_id.into(),
+        }
+    }
+
+    fn answered_with(files: Vec<PreparedFile>) -> Settled {
+        let files = PreparedFiles { files, missing: vec![] };
+        Settled::Answered { result: "done".into(), truncated: false, files }
+    }
+
+    fn names(row: &Subagent) -> Vec<&str> {
+        row.outcome_files.files.iter().map(|f| f.filename.as_str()).collect()
+    }
+
+    #[tokio::test]
+    async fn an_answers_files_arrive_with_it_and_replace_nothing() {
+        let (storage, _dir) = setup();
+        let chat = hiring("t");
+        storage.save_session_file(&chat, "a.txt", "text/plain", 1, "theirs").await.unwrap();
+        storage.save_session_file(&chat, "sent.txt", "text/plain", 1, "sent").await.unwrap();
+        storage.label_session_file(&chat, "sent.txt", Some("dani"), None).await.unwrap();
+        open(&storage, &["s_1"], chat.clone()).await;
+        let mut told = storage.subscribe_session_files().unwrap();
+
+        // One clashes with another file's name, one is the person's own upload coming back.
+        let files = vec![file("a.txt", "new"), file("renamed.txt", "sent")];
+        let now = crate::time::now();
+        let row = storage.settle_subagent("s_1", answered_with(files), now).await.unwrap().unwrap();
+        assert_eq!(names(&row), ["a (2).txt", "sent.txt"]);
+        assert_eq!(storage.get_subagent("s_1").await.unwrap().unwrap().outcome_files, row.outcome_files);
+
+        let kept = storage.get_session_file(&chat, "a.txt").await.unwrap().unwrap();
+        assert_eq!(kept.file_id, "theirs");
+        let added = storage.get_session_file(&chat, "a (2).txt").await.unwrap().unwrap();
+        assert_eq!((added.file_id.as_str(), added.sender.as_deref()), ("new", Some("agent-1")));
+        let sent = storage.get_session_file(&chat, "sent.txt").await.unwrap().unwrap();
+        assert_eq!(sent.sender.as_deref(), Some("dani"), "a returned file stays the person's");
+        assert_eq!(storage.list_session_files(&chat).await.unwrap().len(), 3);
+        assert_eq!(told.try_recv().unwrap().1.filename, "a (2).txt");
+        assert!(told.try_recv().is_err(), "only the new file is announced");
+    }
+
+    #[tokio::test]
+    async fn an_outcome_that_loses_hands_no_file_over() {
+        let (storage, _dir) = setup();
+        let chat = hiring("t");
+        open(&storage, &["s_1", "s_2", "s_3"], chat.clone()).await;
+        let now = crate::time::now();
+        storage.stop_subagent("s_1", SubagentStopReason::ByAgent, now).await.unwrap();
+        storage.settle_subagent("s_2", Settled::TimedOut("late".into()), now).await.unwrap().unwrap();
+        for id in ["s_1", "s_2"] {
+            let late = storage.settle_subagent(id, answered_with(vec![file("a.txt", id)]), now).await;
+            assert!(late.unwrap().is_none());
+        }
+        assert!(storage.list_session_files(&chat).await.unwrap().is_empty());
+
+        let answer = || answered_with(vec![file("a.txt", "once")]);
+        assert!(storage.settle_subagent("s_3", answer(), now).await.unwrap().is_some());
+        assert!(storage.settle_subagent("s_3", answer(), now).await.unwrap().is_none());
+        assert_eq!(storage.list_session_files(&chat).await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_questions_files_give_way_to_the_answers() {
+        let (storage, _dir) = setup();
+        let chat = hiring("t");
+        open(&storage, &["s_1"], chat.clone()).await;
+        let now = crate::time::now();
+        let missing = vec![crate::schema::MissingFile { filename: "x.csv".into(), reason: "gone".into() }];
+        let files = PreparedFiles { files: vec![file("draft.txt", "f1")], missing };
+        let asked = storage.ask_subagent("s_1", "ok?", files, 1_000, now).await.unwrap().unwrap();
+        assert_eq!(names(&asked), ["draft.txt"]);
+        assert_eq!(asked.outcome_files.missing.len(), 1);
+        assert!(storage.get_session_file(&chat, "draft.txt").await.unwrap().is_some());
+
+        storage.reply_subagent("s_1", now, now).await.unwrap().unwrap();
+        let done = storage.settle_subagent("s_1", answered(), now).await.unwrap().unwrap();
+        assert!(done.outcome_files.is_empty(), "the question's files are not the answer's");
+        assert!(storage.get_subagent("s_1").await.unwrap().unwrap().outcome_files.is_empty());
     }
 }

@@ -104,6 +104,7 @@ mod service {
 
     struct Fixture {
         subagents: Subagents,
+        storage: Arc<VizierStorage>,
         transport: VizierTransport,
         inbox: Inbox,
         _dir: tempfile::TempDir,
@@ -118,8 +119,10 @@ mod service {
         )));
         let transport = VizierTransport::new();
         let inbox = transport.register_agent("agent-1".into()).await;
-        let subagents = Subagents::new(storage, transport.clone());
-        Fixture { subagents, transport, inbox, _dir: dir }
+        let blobs = Arc::new(crate::storage::blob::LocalBlobStore::new(dir.path()));
+        let uploads = crate::file_manager::FileManager::new(dir.path(), blobs);
+        let subagents = Subagents::new(storage.clone(), transport.clone(), uploads);
+        Fixture { subagents, storage, transport, inbox, _dir: dir }
     }
 
     fn chat() -> VizierSession {
@@ -174,7 +177,7 @@ mod service {
 
     async fn reply(f: &Fixture, worker: &Subagent, text: &str) {
         f.subagents
-            .turn_ended(&worker.worker_session(), TurnEnd::Replied(text.into()))
+            .turn_ended(&worker.worker_session(), TurnEnd::Replied { text: text.into(), attachments: vec![] })
             .await;
     }
 
@@ -248,7 +251,7 @@ mod service {
         let first = workers[0].clone();
         let settle = tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(200)).await;
-            subagents.turn_ended(&first.worker_session(), TurnEnd::Replied("A".into())).await;
+            subagents.turn_ended(&first.worker_session(), TurnEnd::Replied { text: "A".into(), attachments: vec![] }).await;
         });
         let waited = f.subagents.wait(&ctx(chat(), 5), &ids, Until::Any).await.unwrap().unwrap();
         settle.await.unwrap();
@@ -326,11 +329,11 @@ mod service {
         let workers = f.subagents.spawn(&hirer, vec!["find the sheet".into()], 600).await.unwrap();
         let worker_ctx = ctx(workers[0].worker_session(), 1);
 
-        let asked = f.subagents.ask(&worker_ctx, "EU or US?").await.unwrap();
+        let asked = f.subagents.ask(&worker_ctx, "EU or US?", &[]).await.unwrap();
         assert_eq!(asked.state, SubagentState::Asking);
         assert!(asked.deadline_at.is_none() && asked.remaining_ms.unwrap() > 590_000);
         assert_eq!(f.subagents.timer_count(), 0, "asking does not spend the time limit");
-        assert!(f.subagents.ask(&hirer, "not a worker").await.is_err());
+        assert!(f.subagents.ask(&hirer, "not a worker", &[]).await.is_err());
 
         // The question is delivered once, unless the main agent read it first.
         let delivered = f.subagents.claim(&chat()).await;
@@ -338,19 +341,19 @@ mod service {
         assert!(delivered[0].contains("question: EU or US?"));
         assert!(f.subagents.claim(&chat()).await.is_empty());
 
-        let replied = f.subagents.reply(&hirer, &workers[0].id, "EU").await.unwrap().unwrap();
+        let replied = f.subagents.reply(&hirer, &workers[0].id, "EU", &[]).await.unwrap().unwrap();
         assert_eq!(replied.state, SubagentState::Running);
         assert_eq!(f.subagents.timer_count(), 1);
         let envelope = next_of(&f.inbox, "subagent_reply").await;
         assert_eq!(envelope.session, workers[0].worker_session());
         assert_eq!(envelope.request.content.to_string(), "EU");
         assert_eq!(
-            f.subagents.reply(&hirer, &workers[0].id, "again").await.unwrap().unwrap_err(),
+            f.subagents.reply(&hirer, &workers[0].id, "again", &[]).await.unwrap().unwrap_err(),
             Refusal::NotAsking { id: workers[0].id.clone(), state: SubagentState::Running }
         );
 
         // A turn that ends after asking leaves the worker asking.
-        f.subagents.ask(&worker_ctx, "and the currency?").await.unwrap();
+        f.subagents.ask(&worker_ctx, "and the currency?", &[]).await.unwrap();
         reply(&f, &workers[0], "(the step text)").await;
         let got = f.subagents.get(&hirer, &workers[0].id).await.unwrap().unwrap();
         assert_eq!(got.state, SubagentState::Asking);
@@ -365,8 +368,8 @@ mod service {
         let f = fixture().await;
         let hirer = ctx(chat(), 1);
         let workers = f.subagents.spawn(&hirer, vec!["ask".into()], 600).await.unwrap();
-        f.subagents.ask(&ctx(workers[0].worker_session(), 1), "which?").await.unwrap();
-        f.subagents.reply(&hirer, &workers[0].id, "this one").await.unwrap().unwrap();
+        f.subagents.ask(&ctx(workers[0].worker_session(), 1), "which?", &[]).await.unwrap();
+        f.subagents.reply(&hirer, &workers[0].id, "this one", &[]).await.unwrap().unwrap();
         // The asking turn ends only now.
         f.subagents.turn_ended(&workers[0].worker_session(), TurnEnd::Asked).await;
         let got = f.subagents.get(&hirer, &workers[0].id).await.unwrap().unwrap();
@@ -447,9 +450,186 @@ mod service {
     #[tokio::test]
     async fn turn_end_is_a_no_op_outside_a_worker_conversation() {
         let f = fixture().await;
-        f.subagents.turn_ended(&chat(), TurnEnd::Replied("x".into())).await;
+        f.subagents.turn_ended(&chat(), TurnEnd::Replied { text: "x".into(), attachments: vec![] }).await;
         let stray = VizierSession("agent-1".into(), VizierChannelId::Subagent, Some("nobody".into()));
         f.subagents.turn_ended(&stray, TurnEnd::Failed("x".into())).await;
+    }
+
+    use crate::{
+        schema::VizierAttachmentContent,
+        storage::session_file::SessionFileStorage,
+    };
+
+    async fn hold(f: &Fixture, session: &VizierSession, name: &str, file_id: &str) {
+        f.storage.save_session_file(session, name, "text/plain", 5, file_id).await.unwrap();
+    }
+
+    async fn held(f: &Fixture, session: &VizierSession) -> Vec<String> {
+        let mut names: Vec<String> = f
+            .storage
+            .list_session_files(session)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|file| file.filename)
+            .collect();
+        names.sort();
+        names
+    }
+
+    async fn with_files(f: &Fixture, text: &str, names: &[&str]) -> Outgoing {
+        let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+        let files = files::resolve(&f.storage, &chat(), &names).await.unwrap().unwrap();
+        Outgoing { text: text.into(), files }
+    }
+
+    fn upload(name: &str, file_id: &str) -> VizierAttachment {
+        VizierAttachment {
+            filename: name.into(),
+            content: VizierAttachmentContent::Local(format!("/api/v1/files/{file_id}")),
+        }
+    }
+
+    #[tokio::test]
+    async fn only_the_files_named_for_a_worker_reach_it_and_it_keeps_them() {
+        let f = fixture().await;
+        hold(&f, &chat(), "a.txt", "f1").await;
+        hold(&f, &chat(), "b.txt", "f2").await;
+        let tasks = vec![
+            with_files(&f, "one", &["a.txt", "a.txt"]).await,
+            with_files(&f, "two", &["a.txt", "b.txt"]).await,
+            "three".into(),
+        ];
+        let workers = f.subagents.spawn(&ctx(chat(), 1), tasks, 600).await.unwrap();
+        for (worker, expected) in workers.iter().zip([vec!["a.txt"], vec!["a.txt", "b.txt"], vec![]]) {
+            assert_eq!(held(&f, &worker.worker_session()).await, expected);
+            let envelope = next_of(&f.inbox, "subagent_task").await;
+            let told: Vec<&str> =
+                envelope.request.attachments.iter().map(|a| a.filename.as_str()).collect();
+            assert_eq!(told, expected);
+        }
+        // The sender clearing its files takes nothing from the worker, nor the upload itself.
+        f.storage.delete_session_files(&chat()).await.unwrap();
+        assert_eq!(held(&f, &workers[0].worker_session()).await, ["a.txt"]);
+        assert_eq!(f.storage.session_file_reference_count("f1").await.unwrap(), 2);
+    }
+
+    #[tokio::test]
+    async fn unknown_or_too_many_files_are_refused_as_data() {
+        let f = fixture().await;
+        hold(&f, &chat(), "a.txt", "f1").await;
+        let names = ["a.txt".to_string(), "nope.txt".to_string()];
+        let refusal = files::resolve(&f.storage, &chat(), &names).await.unwrap().unwrap_err();
+        assert_eq!(refusal, Refusal::UnknownFiles(vec!["nope.txt".into()]));
+        assert_eq!(refusal.to_json()["status"], "unknown_file");
+        let many: Vec<String> = (0..11).map(|n| format!("{n}.txt")).collect();
+        let refusal = files::resolve(&f.storage, &chat(), &many).await.unwrap().unwrap_err();
+        assert_eq!(refusal, Refusal::TooManyFiles(11));
+        assert_eq!(refusal.to_json()["status"], "invalid_input");
+    }
+
+    #[tokio::test]
+    async fn a_reply_and_a_follow_up_carry_files() {
+        let f = fixture().await;
+        hold(&f, &chat(), "a.txt", "f1").await;
+        hold(&f, &chat(), "b.txt", "f2").await;
+        let hirer = ctx(chat(), 1);
+        let (a, b) = (["a.txt".to_string()], ["b.txt".to_string()]);
+        let _beta = f.transport.register_agent("beta".into()).await;
+        let who = OnBehalf { user_id: "u".into(), display: None };
+        let rows =
+            f.subagents.consult(&hirer, vec![("beta".into(), "hi".into())], 600, who).await.unwrap();
+        let theirs = rows[0].worker_session();
+
+        let early = f.subagents.reply_consultation(&hirer, &rows[0].id, "x", &a).await.unwrap();
+        assert!(matches!(early, Err(Refusal::NotWaiting { .. })));
+        assert!(held(&f, &theirs).await.is_empty(), "a refused reply sends no file");
+
+        f.subagents.ask(&ctx(theirs.clone(), 1), "which?", &[]).await.unwrap();
+        let unknown = f.subagents.reply_consultation(&hirer, &rows[0].id, "x", &["no".into()]).await;
+        assert!(matches!(unknown.unwrap(), Err(Refusal::UnknownFiles(_))));
+        f.subagents.reply_consultation(&hirer, &rows[0].id, "this", &a).await.unwrap().unwrap();
+        assert_eq!(held(&f, &theirs).await, ["a.txt"]);
+        reply(&f, &rows[0], "ok").await;
+        f.subagents.reply_consultation(&hirer, &rows[0].id, "more", &b).await.unwrap().unwrap();
+        assert_eq!(held(&f, &theirs).await, ["a.txt", "b.txt"]);
+    }
+
+    #[tokio::test]
+    async fn an_answers_files_arrive_and_one_that_cannot_is_reported() {
+        let f = fixture().await;
+        let hirer = ctx(chat(), 1);
+        let workers = f.subagents.spawn(&hirer, vec!["a".into(), "b".into()], 600).await.unwrap();
+        let theirs = workers[0].worker_session();
+        hold(&f, &theirs, "chart.png", "f1").await;
+        let gone = upload("gone.csv", "f9");
+        let attachments = vec![upload("chart.png", "f1"), upload("chart.png", "f1"), gone];
+        f.subagents
+            .turn_ended(&theirs, TurnEnd::Replied { text: "see it".into(), attachments })
+            .await;
+        assert_eq!(held(&f, &chat()).await, ["chart.png"]);
+        let delivered = f.subagents.claim(&chat()).await.remove(0);
+        assert!(delivered.contains("result: see it"), "{delivered}");
+        assert!(delivered.contains("files added to this conversation: chart.png (text/plain)"), "{delivered}");
+        assert!(delivered.contains("could not be handed over: gone.csv ("), "{delivered}");
+
+        // A failure brings nothing back.
+        hold(&f, &workers[1].worker_session(), "half.txt", "f2").await;
+        f.subagents.turn_ended(&workers[1].worker_session(), TurnEnd::Failed("boom".into())).await;
+        assert_eq!(held(&f, &chat()).await, ["chart.png"]);
+        let delivered = f.subagents.claim(&chat()).await.remove(0);
+        assert!(!delivered.contains("files"), "{delivered}");
+    }
+
+    #[tokio::test]
+    async fn a_question_takes_its_named_and_attached_files() {
+        let f = fixture().await;
+        let hirer = ctx(chat(), 1);
+        let workers = f.subagents.spawn(&hirer, vec!["a".into()], 600).await.unwrap();
+        let theirs = workers[0].worker_session();
+        hold(&f, &theirs, "draft.txt", "f1").await;
+        hold(&f, &theirs, "queued.txt", "f2").await;
+        let worker_ctx = ctx(theirs, 1);
+        worker_ctx.pending_attachments.lock().await.push(upload("queued.txt", "f2"));
+
+        // A question that is refused keeps what was attached, and the worker stays running.
+        assert!(f.subagents.ask(&worker_ctx, "ok?", &["nope".into()]).await.is_err());
+        assert_eq!(worker_ctx.pending_attachments.lock().await.len(), 1);
+
+        let named = ["draft.txt".to_string(), "queued.txt".to_string()];
+        let asked = f.subagents.ask(&worker_ctx, "ok?", &named).await.unwrap();
+        assert_eq!(asked.summary(false).files.len(), 2);
+        assert_eq!(held(&f, &chat()).await, ["draft.txt", "queued.txt"]);
+        assert!(worker_ctx.pending_attachments.lock().await.is_empty());
+        let delivered = f.subagents.claim(&chat()).await.remove(0);
+        assert!(delivered.contains("question: ok?") && delivered.contains("draft.txt"), "{delivered}");
+
+        f.subagents.reply(&hirer, &workers[0].id, "yes", &[]).await.unwrap().unwrap();
+        reply(&f, &workers[0], "done").await;
+        let row = f.subagents.get(&hirer, &workers[0].id).await.unwrap().unwrap();
+        assert!(row.summary(true).files.is_empty(), "the question's files are not the answer's");
+    }
+
+    #[tokio::test]
+    async fn only_a_worker_or_consultee_is_held_to_the_limit() {
+        use crate::agents::tools::{VizierTool, session_files::SendSessionFile};
+        let f = fixture().await;
+        let tool = SendSessionFile { storage: f.storage.clone() };
+        let worker = VizierSession("agent-1".into(), VizierChannelId::Subagent, Some("w".into()));
+        let consultee = VizierSession(
+            "agent-1".into(),
+            VizierChannelId::Consultation("x".into()),
+            Some("c".into()),
+        );
+        for (session, limited) in [(chat(), false), (worker, true), (consultee, true)] {
+            hold(&f, &session, "a.txt", "f1").await;
+            let ctx = ctx(session, 1);
+            let send = || tool.call(serde_json::from_value(serde_json::json!({ "filename": "a.txt" })).unwrap(), &ctx);
+            for _ in 0..MAX_DELEGATED_FILES {
+                send().await.unwrap();
+            }
+            assert_eq!(send().await.is_err(), limited);
+        }
     }
 }
 

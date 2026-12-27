@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     agents::{
-        subagents::{CONSULTEE_ASK_TOOL, Until, is_consultee, validate_timeout},
+        subagents::{CONSULTEE_ASK_TOOL, Outgoing, Until, files, is_consultee, validate_timeout},
         tools::{ToolCategory, ToolContext, VizierTool},
     },
     consultations::access::{self, Consulter, Refusal},
@@ -68,6 +68,9 @@ pub struct ConsultEntry {
     pub agent: String,
     #[schemars(description = "everything the agent needs: the goal, the context you already have, and the shape of the answer you want. It knows nothing else about this conversation")]
     pub request: String,
+    #[schemars(description = "[optional] session files of this conversation to give this agent, as list_session_files names them, at most 10. It gets its own copies and sees no other file of yours. People who may read that agent's consultations can see them")]
+    #[serde(default)]
+    pub files: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
@@ -89,7 +92,7 @@ impl ConsultAgentTool {
     }
 }
 
-pub const CONSULT_DESCRIPTION: &str = "Consult other agents: send each a request and return handles at once without waiting: {\"group\", \"consultations\": [{\"id\", \"consultee\", \"state\": \"running\", ...}]} in the order given. A consulted agent is a separate agent, not a copy of you: it answers as itself, with its own knowledge, memory and tools, at its own cost, and it cannot see this conversation, so give it the goal, the context and the shape of the answer you want. Never pass on secret values. It can ask you a question (it then reads `asking`); answer with reply_consultation, which also sends a follow-up once it has answered. Consultations keep running when this turn ends; answers you have not waited for arrive later as a `[Consultation update]` message. Use wait_consultations to collect them. For help with your own work, hire a subagent instead.";
+pub const CONSULT_DESCRIPTION: &str = "Consult other agents: send each a request and return handles at once without waiting: {\"group\", \"consultations\": [{\"id\", \"consultee\", \"state\": \"running\", ...}]} in the order given. A consulted agent is a separate agent, not a copy of you: it answers as itself, with its own knowledge, memory and tools, at its own cost, and it cannot see this conversation, so give it the goal, the context and the shape of the answer you want. It sees only the files you name for it in `files`, and people who may read that agent's consultations can see them too; files it attaches to its answer or question arrive in this conversation and are named in its `files`. Never pass on secret values. It can ask you a question (it then reads `asking`); answer with reply_consultation, which also sends a follow-up once it has answered. Consultations keep running when this turn ends; answers you have not waited for arrive later as a `[Consultation update]` message. Use wait_consultations to collect them. For help with your own work, hire a subagent instead.";
 
 #[async_trait::async_trait]
 impl VizierTool for ConsultAgentTool {
@@ -149,11 +152,13 @@ impl VizierTool for ConsultAgentTool {
                 .to_json());
             }
         }
-        let entries = args
-            .consultations
-            .into_iter()
-            .map(|entry| (entry.agent, entry.request))
-            .collect();
+        let mut entries = vec![];
+        for entry in args.consultations {
+            match files::resolve(&self.deps.storage, &ctx.session, &entry.files).await? {
+                Ok(files) => entries.push((entry.agent, Outgoing { text: entry.request, files })),
+                Err(refusal) => return Ok(refusal.to_json()),
+            }
+        }
         match self
             .deps
             .subagents
@@ -215,7 +220,7 @@ impl VizierTool for WaitConsultationsTool {
     }
 
     fn description(&self) -> String {
-        "Wait until one (`until: \"any\"`) or every (`until: \"all\"`, the default) given consultation has settled: answered, failed, timed out, stopped, or asking you a question. Returns {\"met\", \"consultations\": [...]}; `met` is false when this call's time ran out first, and the consultations keep running. Answer an asking one with reply_consultation, then wait again. What this returns is not delivered to you again later.".into()
+        "Wait until one (`until: \"any\"`) or every (`until: \"all\"`, the default) given consultation has settled: answered, failed, timed out, stopped, or asking you a question. Returns {\"met\", \"consultations\": [...]}; `met` is false when this call's time ran out first, and the consultations keep running. Answer an asking one with reply_consultation, then wait again. A consultation's `files` are already session files of this conversation. What this returns is not delivered to you again later.".into()
     }
 
     fn available(&self, ctx: &ToolContext) -> bool {
@@ -250,6 +255,9 @@ pub struct ReplyArgs {
     pub id: String,
     #[schemars(description = "your answer to its question, or your follow-up once it has answered")]
     pub text: String,
+    #[schemars(description = "[optional] session files of this conversation to send with it, at most 10. People who may read that agent's consultations can see them")]
+    #[serde(default)]
+    pub files: Vec<String>,
 }
 
 pub struct ReplyConsultationTool {
@@ -299,7 +307,7 @@ impl VizierTool for ReplyConsultationTool {
         {
             return Ok(refusal.to_json());
         }
-        match self.deps.subagents.reply_consultation(ctx, &args.id, &args.text).await {
+        match self.deps.subagents.reply_consultation(ctx, &args.id, &args.text, &args.files).await {
             Ok(Ok(row)) => Ok(serde_json::json!({ "consultation": summary(&row, false) })),
             Ok(Err(refusal)) => Ok(refusal.to_json()),
             Err(e) if e.0.contains("must not be empty") || e.0.contains("the limit is") => {
@@ -427,7 +435,7 @@ impl VizierTool for GetConsultationTool {
     }
 
     fn description(&self) -> String {
-        "One consultation with its whole request and answer: {\"consultation\"}. Its open question or answer counts as read, so it is not delivered to you again.".into()
+        "One consultation with its whole request and answer: {\"consultation\"}. Its `files` are already session files of this conversation. Its open question or answer counts as read, so it is not delivered to you again.".into()
     }
 
     fn available(&self, ctx: &ToolContext) -> bool {
@@ -500,6 +508,9 @@ impl VizierTool for ListConsultableAgentsTool {
 pub struct AskArgs {
     #[schemars(description = "one clear question only the agent consulting you can answer")]
     pub question: String,
+    #[schemars(description = "[optional] session files of this conversation to send with the question, at most 10, counting files you already attached this turn")]
+    #[serde(default)]
+    pub files: Vec<String>,
 }
 
 pub struct AskConsultingAgentTool {
@@ -541,7 +552,7 @@ impl VizierTool for AskConsultingAgentTool {
     async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         // A refusal is an error here, not a status: a successful call ends the turn, and a
         // question that was not recorded must not.
-        let asked = self.deps.subagents.ask(ctx, &args.question).await?;
+        let asked = self.deps.subagents.ask(ctx, &args.question, &args.files).await?;
         debug_assert_eq!(asked.state, SubagentState::Asking);
         Ok(serde_json::json!({ "status": "asked" }))
     }

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     agents::{
-        subagents::{ASK_TOOL, Until, is_worker, may_hire, validate_timeout},
+        subagents::{ASK_TOOL, Outgoing, Until, files, is_worker, may_hire, validate_timeout},
         tools::{ToolCategory, ToolContext, VizierTool},
     },
     dependencies::VizierDependencies,
@@ -43,6 +43,9 @@ fn offered_to_hirer(deps: &VizierDependencies, ctx: &ToolContext) -> bool {
 pub struct SpawnTask {
     #[schemars(description = "everything the worker needs: the goal, the context you already have, and the shape of the answer you want. The worker knows nothing else")]
     pub task: String,
+    #[schemars(description = "[optional] session files of this conversation to give this worker, as list_session_files names them, at most 10. It gets its own copies and sees no other file of yours")]
+    #[serde(default)]
+    pub files: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
@@ -64,7 +67,7 @@ impl SpawnSubagentsTool {
     }
 }
 
-const SPAWN_DESCRIPTION: &str = "Hire temporary workers, one per task, and return their handles at once without waiting: {\"group\", \"subagents\": [{\"id\", \"position\", \"state\": \"running\", ...}]} in the order given. A worker is you, working on one task: it acts with your tools and memory, cannot talk to the person, and reports back to you. It can ask you a question (it then reads `asking`); answer with reply_subagent. Workers keep running when this turn ends; results you have not waited for arrive later as a `[Subagent update]` message. Use wait_subagents to collect them.";
+const SPAWN_DESCRIPTION: &str = "Hire temporary workers, one per task, and return their handles at once without waiting: {\"group\", \"subagents\": [{\"id\", \"position\", \"state\": \"running\", ...}]} in the order given. A worker is you, working on one task: it acts with your tools and memory, cannot talk to the person, and reports back to you. It can ask you a question (it then reads `asking`); answer with reply_subagent. It sees only the files you name for it in `files`; files it attaches to its answer or question arrive in this conversation and are named in its `files`. Workers keep running when this turn ends; results you have not waited for arrive later as a `[Subagent update]` message. Use wait_subagents to collect them.";
 
 #[async_trait::async_trait]
 impl VizierTool for SpawnSubagentsTool {
@@ -97,7 +100,14 @@ impl VizierTool for SpawnSubagentsTool {
             Ok(secs) => secs,
             Err(e) => return Ok(invalid(e)),
         };
-        let tasks = args.tasks.into_iter().map(|t| t.task).collect();
+        // Every task's files are checked before any worker starts.
+        let mut tasks = vec![];
+        for task in args.tasks {
+            match files::resolve(&self.deps.storage, &ctx.session, &task.files).await? {
+                Ok(files) => tasks.push(Outgoing { text: task.task, files }),
+                Err(refusal) => return Ok(refusal.to_json()),
+            }
+        }
         match self.deps.subagents.spawn(ctx, tasks, timeout_secs).await {
             Ok(workers) => Ok(serde_json::json!({
                 "group": workers.first().map(|w| w.group_id.clone()),
@@ -152,7 +162,7 @@ impl VizierTool for WaitSubagentsTool {
     }
 
     fn description(&self) -> String {
-        "Wait until one (`until: \"any\"`) or every (`until: \"all\"`, the default) given worker has settled: answered, failed, timed out, stopped, or asking you a question. Returns {\"met\", \"subagents\": [...]}; `met` is false when this call's time ran out first, and the workers keep running. Answer an asking worker with reply_subagent, then wait again. What this returns is not delivered to you again later.".into()
+        "Wait until one (`until: \"any\"`) or every (`until: \"all\"`, the default) given worker has settled: answered, failed, timed out, stopped, or asking you a question. Returns {\"met\", \"subagents\": [...]}; `met` is false when this call's time ran out first, and the workers keep running. Answer an asking worker with reply_subagent, then wait again. A worker's `files` are already session files of this conversation. What this returns is not delivered to you again later.".into()
     }
 
     fn available(&self, ctx: &ToolContext) -> bool {
@@ -185,6 +195,9 @@ pub struct ReplyArgs {
     pub id: String,
     #[schemars(description = "your answer to its question")]
     pub text: String,
+    #[schemars(description = "[optional] session files of this conversation to send with the answer, at most 10")]
+    #[serde(default)]
+    pub files: Vec<String>,
 }
 
 pub struct ReplySubagentTool {
@@ -219,7 +232,7 @@ impl VizierTool for ReplySubagentTool {
     }
 
     async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
-        match self.deps.subagents.reply(ctx, &args.id, &args.text).await {
+        match self.deps.subagents.reply(ctx, &args.id, &args.text, &args.files).await {
             Ok(Ok(worker)) => Ok(serde_json::json!({ "subagent": summary(&worker, false) })),
             Ok(Err(refusal)) => Ok(refusal.to_json()),
             Err(e) if e.0.contains("must not be empty") || e.0.contains("the limit is") => Ok(invalid(e)),
@@ -345,7 +358,7 @@ impl VizierTool for GetSubagentTool {
     }
 
     fn description(&self) -> String {
-        "One worker with its whole task and result: {\"subagent\"}. Its open question or result counts as read, so it is not delivered to you again.".into()
+        "One worker with its whole task and result: {\"subagent\"}. Its `files` are already session files of this conversation. Its open question or result counts as read, so it is not delivered to you again.".into()
     }
 
     fn available(&self, ctx: &ToolContext) -> bool {
@@ -366,6 +379,9 @@ impl VizierTool for GetSubagentTool {
 pub struct AskArgs {
     #[schemars(description = "one clear question only your main agent can answer")]
     pub question: String,
+    #[schemars(description = "[optional] session files of this conversation to send with the question, at most 10, counting files you already attached this turn")]
+    #[serde(default)]
+    pub files: Vec<String>,
 }
 
 pub struct AskMainAgentTool {
@@ -407,7 +423,7 @@ impl VizierTool for AskMainAgentTool {
     async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         // A refusal is an error here, not a status: a successful call ends the turn, and a
         // question that was not recorded must not.
-        let asked = self.deps.subagents.ask(ctx, &args.question).await?;
+        let asked = self.deps.subagents.ask(ctx, &args.question, &args.files).await?;
         debug_assert_eq!(asked.state, SubagentState::Asking);
         Ok(serde_json::json!({ "status": "asked" }))
     }

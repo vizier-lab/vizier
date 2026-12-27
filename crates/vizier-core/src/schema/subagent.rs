@@ -20,6 +20,8 @@ pub const MAX_TASK_BYTES: usize = 16 * 1024;
 pub const MAX_QUESTION_BYTES: usize = 4 * 1024;
 /// A worker's stored answer is cut at this many characters.
 pub const MAX_RESULT_CHARS: usize = 20_000;
+/// The most files one delegated message (a task, a reply, a question or an answer) carries.
+pub const MAX_DELEGATED_FILES: usize = 10;
 /// The task as a summary shows it.
 pub const SUMMARY_TASK_CHARS: usize = 200;
 /// The result as the session frame carries it.
@@ -156,6 +158,38 @@ impl SubagentStopReason {
     }
 }
 
+/// A file that came with a question or an answer, as the hiring conversation names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct OutcomeFile {
+    pub filename: String,
+    pub mime_type: String,
+    pub size: u64,
+}
+
+/// A file that was attached to a question or an answer but could not be handed over.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct MissingFile {
+    pub filename: String,
+    pub reason: String,
+}
+
+/// The files of a worker's newest outcome.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OutcomeFiles {
+    #[serde(default)]
+    pub files: Vec<OutcomeFile>,
+    #[serde(default)]
+    pub missing: Vec<MissingFile>,
+}
+
+impl OutcomeFiles {
+    pub fn is_empty(&self) -> bool {
+        self.files.is_empty() && self.missing.is_empty()
+    }
+}
+
 /// One row of `subagent`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Subagent {
@@ -209,6 +243,9 @@ pub struct Subagent {
     /// consultation, whose agent uses its own setting, and for rows from before it was kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_choice: Option<RunChoice>,
+    /// The files of the newest question or answer.
+    #[serde(default, skip_serializing_if = "OutcomeFiles::is_empty")]
+    pub outcome_files: OutcomeFiles,
 }
 
 impl Subagent {
@@ -259,6 +296,10 @@ impl Subagent {
         } else {
             cut(&self.task, SUMMARY_TASK_CHARS)
         };
+        let outcome_files = match self.state {
+            SubagentState::Asking | SubagentState::Answered => self.outcome_files.clone(),
+            _ => OutcomeFiles::default(),
+        };
         SubagentSummary {
             id: self.id.clone(),
             position: self.position,
@@ -277,6 +318,8 @@ impl Subagent {
             topic: self.worker_topic.clone(),
             consultee: self.consultee_id.clone(),
             follow_ups: self.follow_ups,
+            files: outcome_files.files,
+            files_missing: outcome_files.missing,
         }
     }
 
@@ -361,6 +404,12 @@ pub struct SubagentSummary {
     /// Follow-ups sent to a consultation after an answer.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub follow_ups: u32,
+    /// Files that came with the question or the answer, already in the hiring conversation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<OutcomeFile>,
+    /// Files that were attached but could not be handed over.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files_missing: Vec<MissingFile>,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -466,6 +515,7 @@ pub(crate) mod tests_support {
             principal_user_id: None,
             follow_ups: 0,
             run_choice: None,
+            outcome_files: Default::default(),
         }
     }
 }
@@ -531,6 +581,23 @@ mod tests {
         assert_eq!(worker.summary(true).task.len(), SUMMARY_TASK_CHARS + 10);
         worker.state = SubagentState::Running;
         assert_eq!(worker.summary(false).question, None);
+    }
+
+    #[test]
+    fn files_are_shown_only_with_the_outcome_they_came_with() {
+        let mut worker = row(SubagentState::Asking);
+        worker.outcome_files = OutcomeFiles {
+            files: vec![OutcomeFile { filename: "a.png".into(), mime_type: "image/png".into(), size: 3 }],
+            missing: vec![MissingFile { filename: "b.csv".into(), reason: "gone".into() }],
+        };
+        for state in SubagentState::ALL {
+            worker.state = state;
+            let shown = matches!(state, SubagentState::Asking | SubagentState::Answered);
+            let summary = worker.summary(false);
+            assert_eq!(!summary.files.is_empty(), shown, "{state:?}");
+            assert_eq!(!summary.files_missing.is_empty(), shown, "{state:?}");
+            assert_eq!(serde_json::to_value(&summary).unwrap().get("files").is_some(), shown);
+        }
     }
 
     #[test]

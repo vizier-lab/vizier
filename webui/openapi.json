@@ -27877,6 +27877,22 @@
           }
         }
       },
+      "MissingFile": {
+        "type": "object",
+        "description": "A file that was attached to a question or an answer but could not be handed over.",
+        "required": [
+          "filename",
+          "reason"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "ModelCaps": {
         "type": "object",
         "required": [
@@ -28323,6 +28339,28 @@
           "failed",
           "success"
         ]
+      },
+      "OutcomeFile": {
+        "type": "object",
+        "description": "A file that came with a question or an answer, as the hiring conversation names it.",
+        "required": [
+          "filename",
+          "mime_type",
+          "size"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
       },
       "OverlapPolicy": {
         "type": "string",
@@ -32662,6 +32700,20 @@
               "string",
               "null"
             ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutcomeFile"
+            },
+            "description": "Files that came with the question or the answer, already in the hiring conversation."
+          },
+          "files_missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingFile"
+            },
+            "description": "Files that were attached but could not be handed over."
           },
           "follow_ups": {
             "type": "integer",

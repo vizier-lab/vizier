@@ -1856,8 +1856,14 @@ pub async fn handle_request(
                     {
                         TurnEnd::Asked
                     }
-                    VizierResponseContent::Message { content, .. } => TurnEnd::Replied(content.clone()),
-                    _ => TurnEnd::Replied(String::new()),
+                    VizierResponseContent::Message { content, .. } => TurnEnd::Replied {
+                        text: content.clone(),
+                        attachments: res.attachments.clone(),
+                    },
+                    _ => TurnEnd::Replied {
+                        text: String::new(),
+                        attachments: res.attachments.clone(),
+                    },
                 };
                 deps.subagents.turn_ended(&session, end).await;
             }

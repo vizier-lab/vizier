@@ -373,7 +373,11 @@ impl VizierDependencies {
             Ok(purged) => tracing::info!("purged {} notification(s) past retention", purged),
             Err(e) => tracing::warn!("failed to purge old notifications: {e}"),
         }
-        let subagents = crate::agents::subagents::Subagents::new(storage.clone(), transport.clone());
+        let subagents = crate::agents::subagents::Subagents::new(
+            storage.clone(),
+            transport.clone(),
+            file_manager.clone(),
+        );
         let detached = crate::agents::detached::DetachedScripts::new(
             storage.clone(),
             transport.clone(),
