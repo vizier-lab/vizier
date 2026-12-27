@@ -50,16 +50,13 @@ test.describe('Phone layout (quickstart §8, SC-008)', () => {
         })
     }
 
-    test('Home: the agents and the Workspaces as lists, and a drawer for the app', async ({ page }) => {
+    test('Home: a message box, the agents as faces, and a drawer for the app', async ({ page }) => {
         await page.goto('/')
         await expect(page.getByRole('button', { name: 'Open menu' })).toBeVisible()
         await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden()
-        const agents = page.getByRole('region', { name: 'Agents' })
-        await expect(agents).toBeVisible()
-        await expect(agents.getByRole('link', { name: new RegExp(AGENT) })).toBeVisible()
-        await expect(agents.getByRole('button', { name: 'New agent' })).toBeVisible()
-        // The phone's Home is the lists: no greeting, no activity panel.
-        await expect(page.getByRole('region', { name: 'The court' })).toHaveCount(0)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await expect(page.getByRole('textbox').first()).toBeVisible()
+        await expect(page.getByRole('button', { name: 'New agent' })).toBeVisible()
 
         await page.getByRole('button', { name: 'Open menu' }).click()
         const nav = page.getByRole('dialog').getByRole('navigation', { name: 'Main' })

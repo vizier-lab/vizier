@@ -291,7 +291,7 @@ Charts, code, the memory map and agent faces have tokens of their own (`chart-*`
 **Character:** A plain, slightly warm grotesque does nearly all the work, at sizes close together. Weight and grey, more than size, say what matters. The mono marks what a machine would recognize: ids, paths, model names, times.
 
 ### Hierarchy
-- **Display** (600, 32px): the greeting on sign-in and on Home's first run. One per screen, and most screens have none.
+- **Display** (600, 32px): the greeting on sign-in, and Home's headline and first run. One per screen, and most screens have none.
 - **Title** (600, 20px): the question being asked in a step of guided setup. Not a page's title, and not an agent's questions in the chat, which use Heading so they sit in the prose.
 - **Bar** (600, 17px): a page's title in its top corner.
 - **Heading** (600, 15px): dialogs, side panels, empty states.
@@ -453,6 +453,9 @@ A window of its own over other programs (`Island`), so it is the composer's box 
 - **One thing at a time.** A question, a list of agents or conversations, the windows to choose from or a missing permission takes the composer's place. The models open under the message box instead, so what is being written stays in sight: search, the providers by name in a line, the rows, and thinking effort at the foot. "Waiting for you" is an amber dot at the end of the first line.
 - **Off is a state, not a dead end.** While Companion is off the island opens and says so, with Turn on, and the way to its settings.
 - **Close is ×, once.** It goes back from an open list; otherwise it ends companion mode, or hides the island while the agent works.
+
+### Home
+Home holds one thing to do at a time, centred: a headline (a greeting, or how many things wait), the waiting rows with what pressing each does, the message box, and a row of agent faces that chooses who the message goes to. One quiet line under them resumes the last conversation. It carries no lists of chats, charts or totals.
 
 ### Empty and failed states
 An empty page says what would be there and gives the button that starts it, centred and with no box. A search that finds nothing says so and suggests another word. A failure says what happened, what was kept and what to do next.
