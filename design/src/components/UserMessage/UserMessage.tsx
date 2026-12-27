@@ -84,7 +84,7 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
           className={cx(
             "flex max-w-480 min-w-0 flex-col items-start gap-6 rounded-lg border border-border-strong px-14 py-10 [overflow-wrap:anywhere]",
             left ? "rounded-tl-none" : "rounded-tr-none",
-            queued ? "border-dashed" : "bg-surface",
+            queued ? "border-dashed" : "bg-surface in-data-backdrop:surface-lifted",
             mentioned && "border-l-2 border-l-rank",
           )}
         >

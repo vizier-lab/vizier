@@ -15,7 +15,7 @@ export type DropZoneProps = {
   accept?: string;
   multiple?: boolean;
   children?: ReactNode;
-  /** Overlay and cover: what can be dropped ("Files, images and audio"). */
+  /** What can be dropped ("Files, images and audio"), under the words. */
   hint?: ReactNode;
 } & Omit<HTMLAttributes<HTMLDivElement>, "onDrop">;
 
@@ -71,6 +71,7 @@ export function DropZone({ onFiles, look = "inline", active, accept, multiple = 
         <button type="button" onClick={() => input.current?.click()} className="rounded-xs text-fg underline-offset-2 hover:underline">
           browse
         </button>
+        {hint && <span className="block">{hint}</span>}
       </p>
       <input
         ref={input}

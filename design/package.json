@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./styles.css": "./src/styles.css",
     "./tokens.css": "./src/tokens/tokens.css",
-    "./agent-face": "./src/lib/agentFace.ts"
+    "./agent-face": "./src/lib/agentFace.ts",
+    "./scenes": "./src/components/Backdrop/catalogue.ts"
   },
   "scripts": {
     "storybook": "storybook dev -p 6006",

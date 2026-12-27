@@ -239,7 +239,7 @@ Vizier's interface behaves like a well-kept ledger: one line per thing, the name
 
 The pages are black, white and a narrow ramp of cool grey. Agents do the talking, and color is kept for their state: green for alive, amber for waiting, red for wrong. A screen where all is well is nearly colorless, and that is the point. When color shows up, it means something.
 
-What you read is flat, and what you operate feels physical: a key goes down when pressed, a field is a well sunk into the page, a switch slides. It is a screen and its keys, by geometry alone: no gradients, textures or imitation materials.
+What you read is flat, and what you operate feels physical: a key goes down when pressed, a field is a well sunk into the page, a switch slides. It is a screen and its keys, by geometry alone: no gradients, textures or imitation materials. A background someone chose for themselves is the one exception (see Backgrounds).
 
 Structure comes from alignment, space and dotted rules. Cards are the exception, for things that really are objects: a file, a diagram, a question that needs an answer. The few controls that must always be in reach float just above the page in small lifted boxes.
 
@@ -482,6 +482,14 @@ A window of its own over other programs (`Island`), so it is the composer's box 
 ### Home
 Home holds one thing to do at a time, centred: a headline (a greeting, or how many things wait), the waiting rows with what pressing each does, the message box, and a row of agent faces that chooses who the message goes to. One quiet line under them resumes the last conversation. It carries no lists of chats, charts or totals.
 
+### Backgrounds
+A person can put a picture or one of the built-in scenes behind Home and their chats (`Backdrop`). There is none until they choose one, and words come first on every one of them.
+- **Only the page panel has it.** The rail, the sidebar and the shell stay plain, and so does every page that isn't Home or a chat.
+- **It takes the theme's brightness.** A picture keeps its colors but its light and dark are fitted to the theme; in dots it is drawn in the theme's greys. Scenes are drawn from theme tokens, so they are grey in Vizier. Aurora alone brings hues.
+- **Shade, not boxes.** Words get no card behind them. In a conversation the page's own color covers the reading column and eases away to the sides; a new chat has a lighter oval; Home has none, its dots only get finer behind the words. The page fades to its own color under the message box. These are the only gradients in the interface.
+- **Small grey words go up a step** over a background, and every word keeps 4.5:1.
+- **Movement is the person's choice.** It is slow, has a switch, and stops when Vizier is out of sight or the device asks for less motion.
+
 ### Empty and failed states
 An empty page says what would be there and gives the button that starts it, centred and with no box. A search that finds nothing says so and suggests another word. A failure says what happened, what was kept and what to do next.
 
@@ -492,7 +500,7 @@ An empty page says what would be there and gives the button that starts it, cent
 - A message sent from the box on the page travels from its words there to its place (slow, arriving), and gains its bubble on the way. Files the agent hands over are set down just after its words, from 6px above.
 - An agent at work: the dots of its face light in a ripple from the middle (the rail, its turn in the chat, Home, the companion). A pattern or a picture stays still. While an agent is made its tile flickers as an 8×8 grid of dots (`DotGrid`); then its face shows through the dots, which grow until they join (`SigilArrival`), whatever kind of face it is.
 - Loading with room for it is the same grid, rippling, from 22px. Beside a word it is three dots (`DotLoader`).
-- Only running work loops. With reduced motion the change still happens, without the movement.
+- Only running work loops, and a background the person chose. With reduced motion the change still happens, without the movement.
 
 ## Do's and Don'ts
 
