@@ -10,13 +10,13 @@
 
 ## Context
 
-Tools, chat platforms and MCP servers reach agents as **Connections**. New kinds of them can only be added by changing Vizier itself. An administrator can turn a kind off for the whole install, but can't require one, or set it up once for many agents.
+Tools, chat platforms and MCP servers reach agents as **Connections**. New kinds of them can only be added by changing Vizier itself. An administrator can turn a kind off for the whole install, but can't require one. Only MCP servers can be set up once for many agents, as **global servers**, and each agent must still be connected to them by hand.
 
 This feature adds two things that work together:
 
 | Part | What it does |
 |---|---|
-| **Policy** | Says, for each addon, built in or from a plugin, which agents have it and which of its settings are decided for them |
+| **Policy** | Says, for each addon (built in or from a plugin) and each global MCP server, which agents have it. For addons, also which settings are decided for them |
 | **Plugins** | Packages, written in any language, that add tools, hooks, channels and WebUI changes to an install |
 
 | Question | Answer |
@@ -56,9 +56,9 @@ An administrator opens Brave Search in Settings, gives it the install's shared k
 
 ---
 
-### User Story 2 - I require an addon on agents (Priority: P1)
+### User Story 2 - I require an addon or MCP server on agents (Priority: P1)
 
-An administrator makes an addon required for all agents, or for some they choose. Owners see it on their agent as required, and can't remove it or turn it off.
+An administrator makes an addon or a global MCP server required for all agents, or for some they choose. Owners see it on their agent as required, and can't remove it or turn it off.
 
 **Why this priority**: It is a direct request, and it is what makes security plugins worth having.
 
@@ -71,6 +71,9 @@ An administrator makes an addon required for all agents, or for some they choose
 3. **Given** an addon that needs a setting no default provides, **When** an administrator tries to require it, **Then** they are asked to provide it first.
 4. **Given** a required addon, **When** the administrator lifts the requirement, **Then** agents that had set it up themselves keep their own setup, and it is gone from the others.
 5. **Given** an addon that agents already set up themselves, **When** it becomes required, **Then** their own setup is kept, and the policy's locked settings take its place while the policy holds.
+6. **Given** a global MCP server, **When** an administrator requires it for all agents, **Then** every agent, present and future, is connected from its next turn, and no owner or agent can disconnect it.
+7. **Given** a global MCP server on by default, **When** an owner disconnects their agent, **Then** it stays disconnected there.
+8. **Given** a required global server that can't be reached, **When** an agent starts a turn, **Then** the turn runs without its tools, and the agent's page shows the server's state.
 
 ---
 
@@ -214,6 +217,9 @@ An author writes a manifest and a small program, links their folder to a Vizier 
 - **A turn is running when a policy or plugin changes**: the turn keeps the tools it started with. A newly required guard applies from the next turn.
 - **The stored policy can't be read**: no new work starts until it can be, because a required guard might be missing. It never counts as "no policy".
 - **A required addon is also turned off for the install**: the two can't be combined. Turning it off asks to lift the requirement first.
+- **A global server becomes required or on by default, and an agent has a server of its own with that name**: the administrator is told how many agents are in the way before saving. Requiring is refused until the names differ; on by default skips those agents and says so.
+- **Someone adds a server, or renames one, to the name of a required global server**: refused, as for a connected one today.
+- **A required global server is turned off or deleted**: the same as for an addon. The requirement must be lifted first.
 - **Two policies cover the same agent**: one for chosen agents wins over one for all agents, setting by setting, except that a requirement for all agents can't be weakened.
 - **A shared secret is deleted**: agents that rely on it are shown as not set up, naming the policy. A required guard in that state blocks what it guards.
 - **A required guard locks everyone out**: an administrator can always turn the plugin off in Settings, or by command on the server when the WebUI can't be used. Hooks never run on Settings.
@@ -247,6 +253,7 @@ An author writes a manifest and a small program, links their folder to a Vizier 
 **Policy**
 
 - **FR-005**: For each addon, built in or from a plugin, an administrator MUST be able to choose: off, available, on by default, or required. Every addon MUST start as available on upgrade, except those already turned off.
+- **FR-005a**: For each global MCP server, an administrator MUST be able to choose the same: off, available, on by default, or required. Every global server MUST start as available, with today's connections kept.
 - **FR-006**: On by default and required MUST apply either to all agents, present and future, or to chosen ones.
 - **FR-007**: For each setting of an addon, an administrator MUST be able to leave it to the agent, give a default the owner can change, or lock a value.
 - **FR-008**: A policy's secret setting MUST hold a reference to a global secret, never the value itself.
@@ -254,10 +261,12 @@ An author writes a manifest and a small program, links their folder to a Vizier 
 - **FR-010**: Values of shared secrets MUST NOT appear in any page, response, error, log, record, export or agent-readable text.
 - **FR-011**: Refusals under a policy MUST hold for every way there is to change an agent's connections, and MUST name the policy as the reason.
 - **FR-012**: An agent's own setup MUST be kept under a policy, and be in force again when the policy is lifted.
-- **FR-013**: Agent owners MUST see which addons and settings are managed by an administrator, and which are required.
+- **FR-013**: Agent owners MUST see which addons, global servers and settings are managed by an administrator, and which are required.
 - **FR-014**: A policy change MUST apply from each agent's next turn, on every machine, without a restart.
-- **FR-015**: Requiring an addon MUST be refused while it is missing a needed setting or is turned off.
-- **FR-016**: Channels and agents' own MCP servers keep their on/off switch only. Requiring or preconfiguring them is not part of this version.
+- **FR-015**: Requiring an addon or a global server MUST be refused while it is missing a needed setting or is turned off.
+- **FR-016**: A global server's settings MUST stay entirely the administrator's, as today: owners see its name, description and state, never its address or secrets. A policy adds no settings of its own to it.
+- **FR-016a**: A required global server that fails MUST NOT stop an agent's work. Only a plugin's hooks can guard actions.
+- **FR-016b**: Channels and agents' own MCP servers keep their on/off switch only. A server that should be required is set up as a global one.
 
 **Plugin package**
 
@@ -355,7 +364,7 @@ An author writes a manifest and a small program, links their folder to a Vizier 
 - **Manifest**: what the author says about the plugin: description, requirements, build, how it runs, permissions, settings and contributions.
 - **Requirement**: something the machine must have for a plugin to build or run.
 - **Contribution**: one thing a plugin adds, with an id unique within the plugin.
-- **Policy**: for one addon and either all agents or chosen ones: its availability, and the default or locked value of each setting.
+- **Policy**: for one addon or global MCP server, and either all agents or chosen ones: its availability and, for an addon, the default or locked value of each setting.
 - **Hook event**: a record that a hook changed or denied something, or failed.
 - **Widget placement**: where one person keeps one widget, and whether it is collapsed or hidden.
 - **Install change**: a record of one change to a plugin or a policy.
@@ -366,7 +375,7 @@ An author writes a manifest and a small program, links their folder to a Vizier 
 
 - **SC-001**: An administrator gives 50 agents a working search addon with one shared key in under 2 minutes, and no owner enters anything.
 - **SC-002**: No page, response, error, log, record or export shows a shared secret to anyone, and no owner can cause it to be sent to an address of their choosing.
-- **SC-003**: Every way to remove, turn off or change a required addon is covered by a check that it is refused.
+- **SC-003**: Every way to remove, turn off or change a required addon, or disconnect a required global server, is covered by a check that it is refused.
 - **SC-004**: From a Git URL to a tool an agent can call takes under 5 minutes of a person's time for a plugin whose requirements are met.
 - **SC-005**: In every install and update, nothing from a plugin runs before approval.
 - **SC-006**: A person who has not seen the plugin before can say, from the review alone, what it adds, what it can reach and what they must install.

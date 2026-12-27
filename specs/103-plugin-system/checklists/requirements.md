@@ -33,4 +33,4 @@
 
 - MCP, Git and Python are named because administrators and authors meet them directly. Permission names are kept because administrators assign them.
 - The spec is large by decision: one spec, delivered in the order given in Assumptions.
-- No clarification markers. Defaults not discussed with the user, worth a look: replies are held back until a reply hook has passed them (FR-049), policy covers addons but not channels or MCP servers (FR-016), and settings are kept after a plugin is removed (FR-072).
+- No clarification markers. Defaults not discussed with the user, worth a look: replies are held back until a reply hook has passed them (FR-049), policy covers addons and global MCP servers, but not channels or agents' own servers (FR-016b), and settings are kept after a plugin is removed (FR-072).
