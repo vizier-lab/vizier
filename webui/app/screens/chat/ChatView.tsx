@@ -19,6 +19,7 @@ import { renderQuestions } from './Questions'
 import { renderPages } from './UiPages'
 import { SensitiveAskDialog } from '../../components/questions/SensitiveAskDialog'
 import { ConnectionBanner } from '../shared/ConnectionBanner'
+import { PageBackdrop } from '../shared/PageBackdrop'
 import { TopOverlay } from '../shared/TopOverlay'
 import { Composer } from './Composer'
 import { SideChatPanel, useSideAsk } from './SideChatPanel'
@@ -347,6 +348,9 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         [draft, state.files]
     )
 
+    // Nothing said here yet, and that is known: a conversation still loading is not a new one.
+    const fresh = state.entries.length === 0 && state.phase === 'idle' && (!!meta?.loaded || (!!topicId && isNewTopic(topicId)))
+
     const lastRequestText = () => {
         for (let i = state.entries.length - 1; i >= 0; i--) {
             const r = state.entries[i].content.Request
@@ -405,7 +409,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
 
     return (
         <div data-chat-area className="flex min-h-0 flex-1 flex-col">
-            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            <PageBackdrop page={fresh ? 'new' : 'chat'} narrow={mobile || narrow} plain={!!header || !!channelProp}>
                 <TopOverlay
                     ref={topBox}
                     scrolled={scrolled}
@@ -680,7 +684,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                 </div>
                 </div>
                 </div>
-            </div>
+            </PageBackdrop>
 
             <DeleteConversation
                 agentId={agentId}

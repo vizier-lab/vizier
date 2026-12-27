@@ -13,6 +13,7 @@ import { assetSrc } from '../lib/fileUrls'
 import { useHeight } from '../lib/useHeight'
 import { useMobile } from '../lib/useMobile'
 import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
+import { PageBackdrop } from '../screens/shared/PageBackdrop'
 import { TopOverlay } from '../screens/shared/TopOverlay'
 
 const PAGE = 50
@@ -126,7 +127,7 @@ export default function ChatRead() {
     useRecordRecent(state.entries.length ? { href: `/${agentId}/chat/read?${query}`, title, kind: 'chat', agentId } : null)
 
     return (
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <PageBackdrop page="chat" narrow={mobile}>
             <TopOverlay
                 ref={topBox}
                 scrolled={scrolled}
@@ -169,6 +170,6 @@ export default function ChatRead() {
                     byPlatformName
                 />
             )}
-        </div>
+        </PageBackdrop>
     )
 }

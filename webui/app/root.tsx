@@ -18,6 +18,7 @@ import { UpdateBanner } from './screens/desktop/UpdateBanner'
 import { activeAccount, useAccounts } from './stores/accounts'
 import { useAgentAccess } from './stores/agentAccess'
 import { useAppearance } from './stores/appearance'
+import { useBackground } from './stores/background'
 import { isIsland, useCompanion } from './stores/companion'
 import { useDesktop } from './stores/desktop'
 import { endRemote } from './stores/ending'
@@ -70,7 +71,8 @@ function IslandApp() {
         useAccounts.getState().init()
         useCompanion.getState().init()
         useAgentAccess.getState().init()
-        return useAppearance.getState().init()
+        const stop = [useAppearance.getState().init(), useBackground.getState().init()]
+        return () => stop.forEach((off) => off())
     }, [init])
     return ready && loaded ? <Outlet /> : null
 }
@@ -85,6 +87,7 @@ function MainApp() {
     useEffect(() => useAgentAccess.getState().init(), [])
     useEffect(() => accounts.init(), []) // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => useAppearance.getState().init(), [])
+    useEffect(() => useBackground.getState().init(), [])
 
     // The web app's own updater: the worker waits for the person, so nothing reloads on its own.
     useEffect(() => registerServiceWorker(), [])

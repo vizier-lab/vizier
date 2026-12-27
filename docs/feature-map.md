@@ -56,7 +56,7 @@ Path prefixes used below:
 | On-device speech (`local_speech: device`) | `core/speech.rs` (where it runs), `core/local_speech.rs`, `core/download.rs`, `core/config/mod.rs` (`LocalSpeech`) | `http/topic.rs`, `http/api/v1/utils.rs` (capabilities) | `webui/app/lib/speech/`, `webui/app/stores/speech.ts`, `webui/app/screens/chat/{useAgentVoice.ts,SpeechParts.tsx}`, `webui/app/screens/settings/OnDeviceSpeech.tsx`, `design/` `SpeechDownload`; app: `app/src-tauri/src/speech/` | `arch/live-voice.md` |
 | Shared conversations | `core/service/conversations.rs` | `http/api/v1/shares.rs` | `ui/share.tsx`, `ui/settings-shares.tsx` | `arch/tools.md` |
 | Notifications & inbox | `core/notifications/`, `core/storage/sqlite/notification.rs` | `http/inbox.rs`, `http/api/v1/notifications.rs` | `ui/home.tsx` | `arch/notifications.md` |
-| Themes & appearance | — | — | `ui/settings-appearance.tsx`, `ui/settings-appearance-edit.tsx` | `arch/webui.md` |
+| Themes, backgrounds & appearance | — | — | `ui/settings-appearance.tsx`, `ui/settings-appearance-edit.tsx`, `webui/app/screens/appearance/BackgroundSection.tsx`, `webui/app/screens/shared/PageBackdrop.tsx`, `webui/app/stores/{appearance,background}.ts`, `webui/app/lib/clientTools/interface*.ts`, `design/src/components/Backdrop/` | `arch/webui.md` |
 | Shortcuts & commands | — | — | `ui/settings-shortcuts.tsx`, `webui/app/lib/shortcuts/`, `webui/app/stores/{shortcuts,actions}.ts`, `webui/app/layouts/useAppActions.ts`, `design/src/components/ShortcutRow/` | `app/shortcut.rs` (global), `arch/webui.md` |
 
 ## Autonomy & Automation
