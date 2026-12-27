@@ -34,7 +34,6 @@ import { promoteTopicFile } from '../../api/endpoints/artifacts'
 import { PromotionContext } from '../shared/filePromotion'
 import { ReferringContext } from '../shared/references'
 import { OpenWork } from './openWork'
-import { useAgentSkills } from './useAgentSkills'
 import { useCallNote } from './SpeechParts'
 import { useAgentVoice } from './useAgentVoice'
 import { useLiveVoice } from './useLiveVoice'
@@ -52,7 +51,7 @@ import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
 import { canManageArtifacts, useAgentAllows } from '../../lib/access'
 import { useTurns } from '../../stores/turns'
-import { draftKey, draftText, useDrafts } from '../../stores/chatDrafts'
+import { draftKey, useDrafts } from '../../stores/chatDrafts'
 import { handoff } from '../../stores/handoff'
 import { usePin } from './usePin'
 import { conversationTitle, UNTITLED } from '../../lib/conversations'
@@ -348,21 +347,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         [draft, state.files]
     )
 
-    // An empty chat offers a few of the agent's skills. An app's chat has its own opening.
-    const empty = !!draft && !chrome && !!meta?.loaded && state.entries.length === 0
-    const skills = useAgentSkills(empty ? agentId : undefined)
-    const typing = useDrafts((s) => empty && !!draftText(s.text, draft))
-    const starters = empty
-        ? {
-              starters: skills.slice(0, 3),
-              typing,
-              onStart: ({ name }: { name: string }) => {
-                  useDrafts.getState().setText(draft, `/${name} `)
-                  focusMessageField(composerBox.current)
-              },
-          }
-        : undefined
-
     const lastRequestText = () => {
         for (let i = state.entries.length - 1; i >= 0; i--) {
             const r = state.entries[i].content.Request
@@ -518,7 +502,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                             agent={{ id: agentId, name: agentName, image: agentImage, live: ['live', 'running'].includes(agentState(health)) }}
                             greeting={chrome?.greeting ?? opening}
                             greetingMeta={chrome?.greetingMeta}
-                            starters={starters}
                             hasOlder={!!meta?.loaded && !meta.exhausted}
                             loadingOlder={!!meta?.loadingOlder}
                             onLoadOlder={() => void loadOlder(agentId, topicId ?? '')}

@@ -6,7 +6,6 @@ import {
     BackgroundReportCard,
     ChatGreeting,
     DayDivider,
-    type ChatGreetingProps,
     CheckpointDivider,
     HandoverSummary,
     JumpToLatest,
@@ -81,8 +80,6 @@ type Props = {
     greeting?: string
     /** The line under it; "Nothing sent yet" by default. */
     greetingMeta?: string
-    /** What to offer under the greeting. */
-    starters?: Pick<ChatGreetingProps, 'starters' | 'onStart' | 'typing'>
     /** Older history can still be loaded above. */
     hasOlder: boolean
     /** Height of the composer floating over the bottom of the list, which the content scrolls clear of. */
@@ -172,7 +169,7 @@ function inParts(turn: Turn) {
 const sentByPage = (content: object) =>
     'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
 
-export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, starters, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
+export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     const refer = useContext(ReferringContext)?.refer
@@ -877,7 +874,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                         <HistorySkeleton />
                     ) : items.length === 0 && !running ? (
                         <div className="my-auto flex w-full flex-col items-center gap-20">
-                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} {...starters} />
+                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} />
                         </div>
                     ) : (
                         items
