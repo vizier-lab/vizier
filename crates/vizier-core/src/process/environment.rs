@@ -18,7 +18,7 @@ const PASSED: &[&str] = &[
 
 fn passes(name: &str) -> bool {
     let known = |allowed: &&str| if cfg!(windows) { allowed.eq_ignore_ascii_case(name) } else { **allowed == *name };
-    PASSED.iter().any(|allowed| known(allowed)) || name.starts_with("LC_")
+    PASSED.iter().any(known) || name.starts_with("LC_")
 }
 
 /// Replace what `command` would inherit with the few variables above. Call it before adding

@@ -359,6 +359,15 @@ impl VizierRuntime {
 
         let mut readers = None;
         let mut agent_host = None;
+
+        // Known before any agent composes its tools. Programs start in the background.
+        deps.plugins.read(&deps).await.map_err(err)?;
+        {
+            let hosting = roles.contains(ServerRole::Worker) || roles.contains(ServerRole::Channels);
+            let (deps, node) = (deps.clone(), node.clone());
+            subsystems.spawn("plugins", async move { crate::plugins::host::run(deps, node, hosting).await });
+        }
+
         if roles.contains(ServerRole::Worker) {
             // Placement decides which agents the local host holds; the host runs only those.
             // In a single node that is every stored agent, so nothing changes. A host that

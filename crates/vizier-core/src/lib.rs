@@ -125,6 +125,9 @@ pub(crate) mod notifications;
 /// sender is, proven by a one-time code.
 #[doc(hidden)]
 pub mod platform_links;
+/// Plugins: packages from outside that add tools, hooks, channels and parts of the WebUI.
+#[doc(hidden)]
+pub mod plugins;
 #[doc(hidden)]
 pub(crate) mod provider_keys;
 pub(crate) mod provider_migration;

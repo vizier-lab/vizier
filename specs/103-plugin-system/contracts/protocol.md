@@ -48,7 +48,7 @@ Counted as a failure of the hook: no answer in time, an error, an unknown `do`, 
 Values of secrets arrive as `⟦secret:1⟧`. A mark sent back is turned into its value again.
 
 ### `vizier/page.call`
-`{ "surface": "log", "name": "recent", "input": {…} }`, any JSON back. At most 1 MB each way.
+`{ "surface": "log", "name": "recent", "input": {…} }` → `{ "result": <any JSON> }`. It is wrapped because MCP libraries take an answer with `content` or `_meta` at its top for a tool's result, and drop the rest. At most 1 MB each way.
 
 ### `vizier/action`
 `{ "action": "ticket", "at": "message", "message": { "uid", "text" } }`. Answer: `{ "notice": "…" }`, `{ "open": "<page id>" }`, `{ "suggest": "text for the box" }` or `{}`.

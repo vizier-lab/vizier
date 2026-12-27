@@ -101,6 +101,7 @@ tokio-postgres-rustls.workspace = true
 rustls.workspace = true
 rustls-platform-verifier.workspace = true
 bytes.workspace = true
+tokio-util.workspace = true
 rust-embed.workspace = true
 rust_xlsxwriter = { workspace = true, optional = true }
 schemars.workspace = true

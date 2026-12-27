@@ -10,6 +10,7 @@ mod global_config;
 mod history;
 pub mod prune;
 pub mod integration;
+pub mod plugin;
 pub mod policy;
 pub mod learning;
 pub mod metrics;

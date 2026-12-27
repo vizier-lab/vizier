@@ -187,7 +187,7 @@ impl IntegrationHealth {
 }
 
 /// What a contribution was built from: rebuilt only when this changes.
-type Fingerprint = (String, String, serde_json::Value);
+type Fingerprint = (String, String, serde_json::Value, u64);
 
 #[derive(Clone)]
 struct Entry {
@@ -212,6 +212,8 @@ pub struct IntegrationTools {
     pub revision: i64,
     /// [`effective::InUse::secrets_seen`] of what this was composed from.
     pub secrets_seen: Option<i64>,
+    /// [`crate::plugins::host::Plugins::generation`] this was composed at.
+    pub plugins: u64,
     /// The secrets filled into the connections in use.
     secret_values: Vec<String>,
 }
@@ -256,6 +258,7 @@ impl IntegrationTools {
                 integration.kind.clone(),
                 integration.name.clone(),
                 integration.settings.clone(),
+                kind.version(),
             );
             let reused = previous
                 .and_then(|p| p.entries.get(&integration.id))
@@ -331,6 +334,9 @@ pub fn agent_status(
     }
     if let Some(server) = snapshot.mcp_server(&integration.id) {
         return server.status();
+    }
+    if let Some(last_error) = kind.trouble() {
+        return IntegrationStatus::Failed { last_error };
     }
     match health.get(&integration.id) {
         Some(last_error) => IntegrationStatus::Failed { last_error },

@@ -28,6 +28,7 @@ mod history;
 mod history_search_tests;
 mod global_secret;
 mod connection_policy;
+mod plugin;
 mod install_integration;
 mod integration;
 mod learning;
@@ -503,6 +504,7 @@ impl SqlStorage {
         init_task_run_schema(conn)?;
         init_trigger_schema(conn)?;
         init_integration_schema(conn)?;
+        plugin::init_plugin_schema(conn)?;
         init_usage_schema(conn)?;
         init_client_call_schema(conn)?;
         init_question_schema(conn)?;

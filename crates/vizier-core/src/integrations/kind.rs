@@ -48,6 +48,9 @@ pub enum FieldType {
     Number,
     /// A script, edited as code.
     Code,
+    /// A model to ask: `{provider, model}`, chosen from the ones people have. Nothing is the
+    /// agent's own.
+    Model,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -305,6 +308,16 @@ pub trait IntegrationKind: Send + Sync {
     /// The tools this integration adds to one agent. Called only for an enabled integration
     /// with nothing `missing`.
     fn contribute(&self, integration: &Integration, ctx: &AgentToolContext) -> Contribution;
+
+    /// Grows when what [`Self::contribute`] gives may differ for the same settings.
+    fn version(&self) -> u64 {
+        0
+    }
+
+    /// Why it can't be used on this node now, for a person.
+    fn trouble(&self) -> Option<String> {
+        None
+    }
 
     /// The reader for a channel connection attached to `agent_id`, and the platform its
     /// health is reported as.

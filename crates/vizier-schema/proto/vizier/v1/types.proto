@@ -336,6 +336,18 @@ message BlobHeader {
   optional string range = 4;
 }
 
+// Why it can't be installed as it is.
+message Blocker {
+  enum Enum {
+    BLOCKER_UNSPECIFIED = 0;
+    vizier = 1;
+    system = 2;
+    programs = 3;
+    plugins = 4;
+    builds_not_allowed = 5;
+  }
+}
+
 message BreakdownRow {
   uint64 calls = 1;
   optional double cost_usd = 2;
@@ -375,6 +387,16 @@ message ChangeKind {
     removed = 3;
     core = 4;
   }
+}
+
+// What an update changes.
+message Changes {
+  // The commands that build or run it are others than before.
+  bool commands = 1;
+  // The version installed now.
+  string from = 2;
+  repeated PluginTrait less = 3;
+  repeated PluginTrait more = 4;
 }
 
 // One of an agent's platform readers, as its health reports it.
@@ -969,6 +991,7 @@ message FieldType {
     select = 6;
     number = 7;
     code = 8;
+    model = 9;
   }
 }
 
@@ -1102,6 +1125,10 @@ message InstallAction {
     made_available = 6;
     on_by_default = 7;
     required = 8;
+    installed = 9;
+    updated = 10;
+    went_back = 11;
+    removed = 12;
   }
 }
 
@@ -1117,6 +1144,29 @@ message InstallEventItem {
   string subject_name = 7;
 }
 
+// Why an install stopped, for a person and for a client.
+message InstallProblem {
+  // `manifest`, `unsafe_package`, `credentials_in_url`, `fetch_failed`, `build_failed`, …
+  string code = 1;
+  // For a manifest: which field is wrong.
+  optional string field = 2;
+  string message = 3;
+}
+
+// How far an install or update got.
+message InstallState {
+  enum Enum {
+    INSTALL_STATE_UNSPECIFIED = 0;
+    fetching = 1;
+    review = 2;
+    building = 3;
+    checking = 4;
+    ready = 5;
+    failed = 6;
+    cancelled = 7;
+  }
+}
+
 // What an install-wide change was made to.
 message InstallSubject {
   enum Enum {
@@ -1124,6 +1174,7 @@ message InstallSubject {
     kind = 1;
     server = 2;
     secret = 3;
+    plugin = 4;
   }
 }
 
@@ -1558,6 +1609,78 @@ message PlanNote {
   optional string provider = 6;
 }
 
+// What a plugin is doing on one node.
+message PluginHealth {
+  // Which variant this is: `off`, `preparing`, `starting`, `ready`, `restarting`, `failed`, `unmet`, `waiting`.
+  string state = 1;
+  optional string detail = 2;
+  optional uint32 failures = 3;
+  repeated string programs = 4;
+  optional string plugin = 5;
+}
+
+// What a plugin may spend on models each day, across all agents.
+message PluginLimits {
+  optional uint32 daily_calls = 1;
+  // US dollars.
+  optional double daily_cost = 2;
+}
+
+// [`PluginHealth`] as a node last reported it.
+message PluginNode {
+  string at = 1;
+  string fingerprint = 2;
+  PluginHealth health = 3;
+  string node = 4;
+}
+
+// Where a plugin comes from.
+message PluginSource {
+  // Which variant this is: `git`, `archive`, `upload`, `folder`, `link`.
+  string kind = 1;
+  optional string reference = 2;
+  // The name of the global secret to sign in with.
+  optional string secret = 3;
+  // The folder of the repository the plugin is in.
+  optional string subfolder = 4;
+  optional string url = 5;
+  optional string file = 6;
+  optional string path = 7;
+}
+
+message PluginTrait {
+  TraitKind.Enum kind = 1;
+  string name = 2;
+}
+
+// A version somebody approved.
+message PluginVersionView {
+  string approved_at = 1;
+  string approved_by = 2;
+  // The commit of its repository.
+  optional string commit = 3;
+  string fingerprint = 4;
+  string version = 5;
+}
+
+message PluginView {
+  // What it may do and adds, what matters most first.
+  repeated PluginTrait adds = 1;
+  // The agents that have it, by name.
+  repeated UsingAgent agents = 2;
+  bool enabled = 3;
+  // Whether agents can have it, as an addon.
+  bool for_agents = 4;
+  PluginHealth health = 5;
+  string id = 6;
+  string name = 7;
+  // The installed plugins that need it.
+  repeated string needed_by = 8;
+  PluginSource source = 9;
+  string summary = 10;
+  string version = 11;
+}
+
 // What an agent's people are told about the policy on one of its connections. It names no
 // secret, not even the reference to one.
 message PolicyNote {
@@ -1675,6 +1798,36 @@ message ProfileStyle {
   }
 }
 
+// One program a plugin needs, as this machine has it.
+message ProgramCheck {
+  // Needed to build it.
+  bool build = 1;
+  // The command looked for.
+  string command = 2;
+  optional string help = 3;
+  // How its author says to install it on this system.
+  optional string install = 4;
+  string name = 5;
+  bool optional = 6;
+  // Needed whenever it runs.
+  bool run = 7;
+  ProgramState.Enum state = 8;
+  // The version found, once checked.
+  optional string version = 9;
+  optional string wanted = 10;
+  optional string why = 11;
+}
+
+message ProgramState {
+  enum Enum {
+    PROGRAM_STATE_UNSPECIFIED = 0;
+    found = 1;
+    unchecked = 2;
+    missing = 3;
+    wrong_version = 4;
+  }
+}
+
 // What the connect form shows above the fields. Static metadata, never stored or editable.
 message ProviderGuide {
   string intro = 1;
@@ -1772,6 +1925,46 @@ message RequirementState {
 message ResolveLink {
   string kind = 1;
   string name = 2;
+}
+
+// A script its build commands call, for a person to read.
+message ReviewScript {
+  // It is longer than what is shown.
+  bool cut = 1;
+  // The lines, from 1, that seem to bring more from the internet. It may do so elsewhere too.
+  repeated uint64 downloads = 2;
+  string path = 3;
+  string text = 4;
+}
+
+// What a person sees before approving an install or update.
+message ReviewView {
+  repeated PluginTrait adds = 1;
+  optional string author = 2;
+  // Why it can't be approved as it is.
+  repeated Blocker.Enum blocked_by = 3;
+  Changes changes = 4;
+  // The commands that build it, run once after approval.
+  repeated google.protobuf.Value commands = 5;
+  // Markdown.
+  optional string description = 6;
+  repeated KindField fields = 7;
+  optional string homepage = 8;
+  string id = 9;
+  optional string license = 10;
+  PluginLimits limits = 11;
+  // Why it asks a model, if it does.
+  optional string model = 12;
+  string name = 13;
+  // The hosts it says it talks to. Vizier doesn't hold it to them.
+  repeated string network = 14;
+  bool one_for_each_agent = 15;
+  repeated ProgramCheck programs = 16;
+  // The command that runs it, or the address of its service.
+  optional string runs = 17;
+  repeated ReviewScript scripts = 18;
+  string summary = 19;
+  string version = 20;
 }
 
 // One role the identity may assume in an account.
@@ -2122,6 +2315,27 @@ message TodayByKind {
   uint64 chat = 2;
   uint64 dream_stages = 3;
   uint64 scheduled = 4;
+}
+
+// Something a plugin may do or adds. What gives it more reach comes first.
+message TraitKind {
+  enum Enum {
+    TRAIT_KIND_UNSPECIFIED = 0;
+    model = 1;
+    calls_tool = 2;
+    files = 3;
+    notes = 4;
+    network = 5;
+    ability = 6;
+    guard = 7;
+    hook = 8;
+    program = 9;
+    plugin = 10;
+    setting = 11;
+    channel = 12;
+    webui = 13;
+    tool = 14;
+  }
 }
 
 // Optional triage by a model the person chose.

@@ -12,6 +12,7 @@ pub const AVAILABLE_PERMISSIONS: &[&str] = &[
     "settings:providers",
     "settings:integrations",
     "settings:secrets",
+    "settings:plugins",
     "settings:cleanup",
     "agents:view_all",
     "agents:manage_all",

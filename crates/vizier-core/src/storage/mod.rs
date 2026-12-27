@@ -30,6 +30,7 @@ use crate::{
         rail::RailStorage,
         agent_change::AgentChangeStorage,
         connection_policy::ConnectionPolicyStorage,
+        plugin::PluginStorage,
         install_integration::InstallIntegrationStorage,
         provider::{CustomProviderStorage, ProviderStorage},
         question::{QuestionStorage, SensitiveAskStorage},
@@ -68,6 +69,7 @@ pub mod global_config;
 pub mod global_secret;
 pub mod history;
 pub mod connection_policy;
+pub mod plugin;
 pub mod install_integration;
 pub mod integration;
 pub mod learning;
@@ -179,6 +181,7 @@ where
         + AgentChangeStorage
         + InstallIntegrationStorage
         + ConnectionPolicyStorage
+        + PluginStorage
         + global_secret::GlobalSecretStorage
         + learning::LearningStorage
         + whatsapp::WhatsAppStorage

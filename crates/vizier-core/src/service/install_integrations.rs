@@ -206,6 +206,12 @@ impl Having {
     }
 }
 
+/// The agents that have each of these addons, by name.
+pub(super) async fn agents_with(s: &Services, who: &Principal, kinds: &[&str]) -> Result<HashMap<String, Vec<UsingAgent>>, ServiceError> {
+    let having = Having::read(s).await?;
+    Ok(kinds.iter().map(|kind| (kind.to_string(), using(who, &having.agents, &having.addon(kind)))).collect())
+}
+
 /// Refuse a subject that doesn't exist.
 async fn known(s: &Services, subject: &PolicySubject) -> Result<(), ServiceError> {
     match subject.kind {

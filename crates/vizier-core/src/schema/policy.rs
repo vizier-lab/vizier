@@ -157,6 +157,11 @@ impl ConnectionPolicy {
         Self { subject, all: PolicyRule::default(), chosen: ChosenRule::default() }
     }
 
+    /// Whether any agent has it because of this.
+    pub fn gives_it(&self) -> bool {
+        self.all.availability.max(self.chosen.rule.availability) != Availability::Available
+    }
+
     /// The two rules as one, for `agent_id`. Nothing weakens what is required of all agents.
     pub fn for_agent(&self, agent_id: &str) -> PolicyRule {
         let mut rule = self.all.clone();

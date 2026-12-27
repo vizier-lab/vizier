@@ -257,6 +257,8 @@ impl VizierAgent {
         deps: &VizierDependencies,
         previous: Option<&IntegrationTools>,
     ) -> Result<IntegrationTools> {
+        // First, as with the revision: a plugin ready meanwhile has the next start look again.
+        let plugins = deps.plugins.generation();
         let in_use = crate::integrations::effective::in_use(&deps.storage, &deps.integration_kinds, agent_id).await?;
         let self_management = self_management_tools(agent_id, deps).await?;
         let mut layer = IntegrationTools::build(
@@ -266,6 +268,7 @@ impl VizierAgent {
             previous,
         );
         layer.revision = in_use.revision;
+        layer.plugins = plugins;
         layer.secrets_seen = in_use.secrets_seen;
         layer.self_management = self_management;
         Ok(layer)
@@ -333,7 +336,7 @@ impl VizierAgent {
     /// Whether something the tools were composed from may have changed since: what the install
     /// allows or, only for an agent whose connections refer to its secrets, those secrets.
     async fn outdated(&self, composed: &IntegrationTools) -> Result<bool> {
-        if composed.revision < self.storage.install_revision().await? {
+        if composed.revision < self.storage.install_revision().await? || composed.plugins < self.deps.plugins.generation() {
             return Ok(true);
         }
         Ok(match composed.secrets_seen {

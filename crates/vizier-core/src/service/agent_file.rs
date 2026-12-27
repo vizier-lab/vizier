@@ -636,7 +636,7 @@ fn entered(
         }
         let read = || serde_json::from_str::<Value>(&value).ok();
         let typed = match field.field_type {
-            FieldType::Secret | FieldType::SecretMap | FieldType::String | FieldType::Code => None,
+            FieldType::Secret | FieldType::SecretMap | FieldType::String | FieldType::Code | FieldType::Model => None,
             FieldType::Select => {
                 if !field.options.iter().any(|option| *option == value) {
                     return Err(refuse(&format!("it is one of {}", field.options.join(", "))));

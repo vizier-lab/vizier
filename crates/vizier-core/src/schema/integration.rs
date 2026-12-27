@@ -319,6 +319,7 @@ pub enum InstallSubject {
     Server,
     /// A global secret. Listed on its own, not with the others.
     Secret,
+    Plugin,
 }
 
 impl InstallSubject {
@@ -327,6 +328,7 @@ impl InstallSubject {
             Self::Kind => "kind",
             Self::Server => "server",
             Self::Secret => "secret",
+            Self::Plugin => "plugin",
         }
     }
 
@@ -335,6 +337,7 @@ impl InstallSubject {
             "kind" => Self::Kind,
             "server" => Self::Server,
             "secret" => Self::Secret,
+            "plugin" => Self::Plugin,
             _ => return None,
         })
     }
@@ -353,6 +356,11 @@ pub enum InstallAction {
     MadeAvailable,
     OnByDefault,
     Required,
+    /// For a plugin, as are the next three.
+    Installed,
+    Updated,
+    WentBack,
+    Removed,
 }
 
 impl InstallAction {
@@ -366,6 +374,10 @@ impl InstallAction {
             Self::MadeAvailable => "made_available",
             Self::OnByDefault => "on_by_default",
             Self::Required => "required",
+            Self::Installed => "installed",
+            Self::Updated => "updated",
+            Self::WentBack => "went_back",
+            Self::Removed => "removed",
         }
     }
 
@@ -379,6 +391,10 @@ impl InstallAction {
             "made_available" => Self::MadeAvailable,
             "on_by_default" => Self::OnByDefault,
             "required" => Self::Required,
+            "installed" => Self::Installed,
+            "updated" => Self::Updated,
+            "went_back" => Self::WentBack,
+            "removed" => Self::Removed,
             _ => return None,
         })
     }
@@ -436,10 +452,14 @@ mod tests {
             InstallAction::MadeAvailable,
             InstallAction::OnByDefault,
             InstallAction::Required,
+            InstallAction::Installed,
+            InstallAction::Updated,
+            InstallAction::WentBack,
+            InstallAction::Removed,
         ] {
             assert_eq!(InstallAction::parse(action.as_str()), Some(action));
         }
-        for subject in [InstallSubject::Kind, InstallSubject::Server, InstallSubject::Secret] {
+        for subject in [InstallSubject::Kind, InstallSubject::Server, InstallSubject::Secret, InstallSubject::Plugin] {
             assert_eq!(InstallSubject::parse(subject.as_str()), Some(subject));
         }
         let status = serde_json::to_value(IntegrationStatus::TurnedOff).unwrap();
