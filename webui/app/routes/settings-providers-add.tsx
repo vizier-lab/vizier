@@ -43,7 +43,7 @@ export default function SettingsProvidersAdd() {
             {error ? (
                 <PageEmpty kind="error" title="Couldn’t load the catalogue" message={error} />
             ) : !available ? (
-                <Skeleton lines={8} />
+                <Skeleton variant="rows" lines={8} />
             ) : (
                 <ProviderCatalogue
                     providers={available}

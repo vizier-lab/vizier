@@ -233,7 +233,7 @@ export function ArtifactsGallery() {
             ) : empty ? (
                 <PageEmpty kind="empty" icon="folder" title="No artifacts yet" message="Promote a file from a conversation to keep it." />
             ) : loading && items.length === 0 ? (
-                <Skeleton lines={4} />
+                <Skeleton variant="sections" />
             ) : items.length === 0 ? (
                 <NothingMatched message={<button type="button" className="underline underline-offset-2 hover:text-fg" onClick={clear}>Show every file</button>} />
             ) : (

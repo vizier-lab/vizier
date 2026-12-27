@@ -112,7 +112,7 @@ export default function IntegrationsMcp() {
             {error && !data ? (
                 <PageEmpty kind="error" title="Couldn’t load the servers" message={error.message} />
             ) : !data || (!global && !globalError) ? (
-                <Skeleton lines={4} />
+                <Skeleton variant="sections" />
             ) : total === 0 && !globalError ? (
                 <PageEmpty
                     kind="empty"

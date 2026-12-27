@@ -81,6 +81,7 @@ export default function ChatRead() {
 
     const [state, setState] = useState<TopicState>(() => emptyTopic())
     const [exhausted, setExhausted] = useState(false)
+    const [loading, setLoading] = useState(true)
     const [loadingOlder, setLoadingOlder] = useState(false)
     const [error, setError] = useState<string>()
     const { jump, onJumped } = useJump()
@@ -90,11 +91,13 @@ export default function ChatRead() {
         setState(emptyTopic())
         setExhausted(false)
         setError(undefined)
+        setLoading(true)
         topicHistory(agentId, topic, { channel, limit: PAGE }).then(
             (entries) => {
                 if (!live) return
                 setState((s) => reduce(s, { type: 'history', entries: entries ?? [] }))
                 setExhausted((entries?.length ?? 0) < PAGE)
+                setLoading(false)
             },
             (e) => live && setError(e instanceof Error ? e.message : 'The conversation could not be loaded.')
         )
@@ -147,6 +150,7 @@ export default function ChatRead() {
                     topInset={topHeight}
                     onScrolled={setScrolled}
                     state={state}
+                    loading={loading}
                     agent={{ id: agentId, name: agentName, image: assetSrc(agent?.avatar_url) }}
                     hasOlder={!exhausted}
                     loadingOlder={loadingOlder}

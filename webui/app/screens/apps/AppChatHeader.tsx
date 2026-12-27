@@ -2,8 +2,8 @@
 // app's list, over the agent driving the app, which opens the driver picker; then a new
 // conversation and the bell. A draft with nothing to switch to shows only its driver.
 
+import { newTopicId } from '../../lib/newTopic'
 import { Icon, IconButton, PageBar, Sigil } from '@vizier/design'
-import { nanoid } from 'nanoid'
 import { useRef, useState } from 'react'
 import type { AppDriver } from '../../api/endpoints/apps'
 import { assetSrc } from '../../lib/fileUrls'
@@ -47,7 +47,7 @@ export function AppChatHeader({
         s.details[appId]?.conversations.topics.some((t) => t.agent_id === driver.agent_id && t.topic_id !== topicId)
     )
     const listed = !draft || !empty || !!others
-    const fresh = () => onNavigate(nanoid(10))
+    const fresh = () => onNavigate(newTopicId())
 
     return (
         <header>

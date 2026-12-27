@@ -46,7 +46,7 @@ export default function SettingsAddons() {
                         />
                     </FindBar>
                     {!shown ? (
-                        <Skeleton lines={8} />
+                        <Skeleton variant="sections" />
                     ) : shown.length > 0 ? (
                         <Sections>
                             <Section title="Built in" description="Any agent can be given the ones that are on. Turning one off stops it for every agent and keeps its setup.">

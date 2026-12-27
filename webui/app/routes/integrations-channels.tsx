@@ -137,7 +137,7 @@ function Channels({ agentId }: { agentId: string }) {
             {error && !data ? (
                 <PageEmpty kind="error" title="Couldn’t load channels" message={error.message} />
             ) : !data ? (
-                <Skeleton lines={3} />
+                <Skeleton variant="rows" lines={3} />
             ) : rows.length === 0 && built.length > 0 ? (
                 <PageEmpty
                     kind="empty"
@@ -179,7 +179,7 @@ function ChatsOnly({ agentId }: { agentId: string }) {
             {failed ? (
                 <PageEmpty kind="error" title="Couldn’t load channels" message="Open the page again to retry." />
             ) : !counts ? (
-                <Skeleton lines={3} />
+                <Skeleton variant="rows" lines={3} />
             ) : kinds.length === 0 && !countOf(counts, 'consultation') ? (
                 <PageEmpty kind="empty" icon="channels" title="No conversations from other channels" message="What people say to this agent on chat platforms can be read here." />
             ) : (

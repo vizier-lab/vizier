@@ -1,4 +1,4 @@
-import { nanoid } from 'nanoid'
+import { newTopicId } from '../lib/newTopic'
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { isDesktop } from '../api/transport'
@@ -60,7 +60,7 @@ export function useAppActions({ agentId, view, mobile }: { agentId?: string; vie
 
     const go = (path: string) => () => navigate(`/${agentId}${path}`)
     const name = agent?.name
-    useAction('new-chat', allows(agent, 'chat') && { title: `New chat with ${name}`, run: () => go(`/chat/${nanoid(10)}`)() })
+    useAction('new-chat', allows(agent, 'chat') && { title: `New chat with ${name}`, run: () => go(`/chat/${newTopicId()}`)() })
     useAction('new-schedule', canManageTasks(agent) && { title: `New schedule for ${name}`, run: go('/tasks/new/edit') })
     useAction('new-trigger', canManageTriggers(agent) && { title: `New trigger for ${name}`, run: go('/triggers/new/edit') })
     useAction('new-skill', canWriteMemory(agent) && { title: `New skill for ${name}`, run: go('/skills/new/edit?scope=agent') })

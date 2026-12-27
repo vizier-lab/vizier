@@ -86,7 +86,7 @@ export default function Functions() {
             ) : error && !list ? (
                 <PageEmpty kind="error" title="Couldn’t load the functions" message={messageOf(error, '')} action={<Button onClick={load}>Retry</Button>} />
             ) : !list ? (
-                <Skeleton lines={5} />
+                <Skeleton variant="sections" />
             ) : all.length === 0 ? (
                 <PageEmpty
                     icon="functions"

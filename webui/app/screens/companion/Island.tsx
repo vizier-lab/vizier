@@ -1,5 +1,5 @@
+import { newTopicId } from '../../lib/newTopic'
 import { Island, IslandAsk, IslandHead, IslandList, IslandOff, IslandTool, ListItem, Picker, Sigil, SigilProfilesProvider } from '@vizier/design'
-import { nanoid } from 'nanoid'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Agent } from '../../api/endpoints/agents'
 import { getInstanceZone } from '../../api/endpoints/timezone'
@@ -190,7 +190,7 @@ function Opened({ companion, serverName }: { companion: DesktopCompanion; server
         const ids = useAgents.getState().agents.filter((a) => allows(a, 'chat')).map((a) => a.agent_id)
         if (wanted.agent_id && wanted.topic_id && ids.includes(wanted.agent_id)) return begin(wanted.agent_id, wanted.topic_id)
         // With one agent there is nothing to ask.
-        if (ids.length === 1) return begin(ids[0], nanoid(10))
+        if (ids.length === 1) return begin(ids[0], newTopicId())
         setConversation(null)
         // Summoned again it is a new question: nothing typed, the last agent first.
         setAsked((n) => n + 1)
@@ -205,7 +205,7 @@ function Opened({ companion, serverName }: { companion: DesktopCompanion; server
         })
     }, [open])
 
-    const start = (agentId: string, topicId = nanoid(10)) => void begin(agentId, topicId).catch(() => setProblem('no_answer'))
+    const start = (agentId: string, topicId = newTopicId()) => void begin(agentId, topicId).catch(() => setProblem('no_answer'))
 
     // Turned on, here or on the settings page: goes on with what it was opened for.
     useEffect(() => {

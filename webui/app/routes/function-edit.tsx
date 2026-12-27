@@ -130,7 +130,7 @@ export default function FunctionEditPage() {
             }
         >
             {!fn ? (
-                <Skeleton lines={10} className="m-24" />
+                <Skeleton variant="form" className="m-24" />
             ) : (
                 <form
                     id={FORM}

@@ -83,7 +83,7 @@ export function ChannelConversations({ agentId, kind }: { agentId: string; kind:
     }
 
     if (failed && !page) return <PageEmpty kind="error" title="Couldn’t load conversations" message="Open the page again to retry." />
-    if (!page) return <Skeleton lines={5} />
+    if (!page) return <Skeleton variant="rows" lines={5} />
     if (!all && !narrowed) return <PageEmpty kind="empty" icon="chat" title="No conversations yet" message="They show here once someone writes to the agent." />
 
     const top = new Set(pinned.map(keyOf))

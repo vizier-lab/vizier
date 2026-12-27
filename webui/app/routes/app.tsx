@@ -1,5 +1,5 @@
+import { newTopicId } from '../lib/newTopic'
 import { EmptyState } from '@vizier/design'
-import { nanoid } from 'nanoid'
 import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { AppView } from '../screens/apps/AppView'
@@ -23,7 +23,7 @@ export default function AppRoute() {
     // No conversation in the address: the app reopens where it was left, else on a new one.
     const lastTopic = app?.conversations.last_topic
     useEffect(() => {
-        if (!topicId && lastTopic !== undefined) navigate(`/apps/${appId}/${lastTopic || nanoid(10)}`, { replace: true })
+        if (!topicId && lastTopic !== undefined) navigate(`/apps/${appId}/${lastTopic || newTopicId()}`, { replace: true })
     }, [appId, topicId, lastTopic, navigate])
 
     const loaded = !!app
@@ -47,7 +47,7 @@ export default function AppRoute() {
         const before = seen.current
         seen.current = { appId, driver: driverId }
         if (before && before.appId === appId && before.driver !== driverId)
-            navigate(`/apps/${appId}/${lastTopic || nanoid(10)}`, { replace: true })
+            navigate(`/apps/${appId}/${lastTopic || newTopicId()}`, { replace: true })
     }, [appId, driverId, lastTopic, navigate])
 
     const open = useCallback((next: string) => navigate(`/apps/${appId}/${next}`), [appId, navigate])

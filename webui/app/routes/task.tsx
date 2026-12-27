@@ -136,7 +136,7 @@ export default function TaskPage() {
             }
         >
             {!task ? (
-                <Skeleton lines={8} />
+                <Skeleton variant="prose" />
             ) : (
                 <>
                     <Sections>
@@ -146,7 +146,7 @@ export default function TaskPage() {
                                     {open.state === 'interrupted' && <p className="type-ui text-failed-text">It was cut off before it finished.</p>}
                                     {open.state === 'running' && <Status state="running" font="sans" />}
                                     {answer === undefined ? (
-                                        <Skeleton lines={4} />
+                                        <Skeleton variant="lines" lines={4} />
                                     ) : answer ? (
                                         <Markdown size="document" entities={agentId}>{answer}</Markdown>
                                     ) : (

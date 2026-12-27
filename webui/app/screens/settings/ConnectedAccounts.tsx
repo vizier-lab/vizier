@@ -168,7 +168,7 @@ export function ConnectedAccounts() {
                     </Button>
                 </div>
             ) : !connections ? (
-                <Skeleton className="h-120" />
+                <Skeleton variant="rows" lines={3} />
             ) : (
                 <EntryList aria-label="Connected accounts">{listed.map((platform) => row(platform, connections))}</EntryList>
             )}

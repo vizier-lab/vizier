@@ -115,8 +115,7 @@ export default function AgentConfig() {
     if (!form || !detail || !draft) {
         return (
             <PageFrame title="Config" width="narrow">
-                <Skeleton className="h-40" />
-                <Skeleton className="h-40" />
+                <Skeleton variant="sections" />
             </PageFrame>
         )
     }
@@ -215,7 +214,7 @@ function Sharing({ agentId }: { agentId: string }) {
     }
 
     if (problem) return <Notice tone="failed">{problem}</Notice>
-    if (!shares) return <Skeleton className="h-40" />
+    if (!shares) return <Skeleton variant="rows" lines={2} />
     return (
         <ShareList
             people={shares.map((s) => ({ name: nameOf(s), preset: s.preset, note: unavailableNote(s.unavailable) }))}

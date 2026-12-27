@@ -19,7 +19,7 @@ export default function SettingsChannels() {
             {failed ? (
                 <LoadFailed what="channels" onRetry={reload} />
             ) : !channels ? (
-                <Skeleton lines={6} />
+                <Skeleton variant="sections" />
             ) : channels.length === 0 ? (
                 <EmptyState icon="channels" title="No chat apps in this build" message="This server was built without any. Agents still talk in the WebUI." />
             ) : (

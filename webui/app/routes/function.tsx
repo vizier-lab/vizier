@@ -164,7 +164,7 @@ export default function FunctionPage() {
         >
             <div ref={top} />
             {!fn ? (
-                <Skeleton lines={14} />
+                <Skeleton variant="prose" />
             ) : (
                 <>
                     <div className="flex flex-col gap-12 not-empty:pb-8">
@@ -201,12 +201,12 @@ export default function FunctionPage() {
                                         </Button>
                                     )}
                                 </div>
-                                {diff ? <Diff diff={diff} /> : <Skeleton lines={8} />}
+                                {diff ? <Diff diff={diff} /> : <Skeleton variant="lines" lines={8} />}
                             </Section>
                         )}
                         <Section title="History" description={versions && versions.length > 1 ? (canEdit ? 'Pick one to compare or restore.' : 'Pick one to compare.') : undefined}>
                             {versions === null ? (
-                                <Skeleton lines={3} />
+                                <Skeleton variant="rows" lines={3} />
                             ) : (
                                 <Group
                                     label="History"

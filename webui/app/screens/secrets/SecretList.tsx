@@ -114,7 +114,7 @@ export function SecretList({ store, title, refused, empty, note, replacing: repl
             ) : list.error && !list.data ? (
                 <PageEmpty kind="error" title="Couldn’t load the secrets" message={list.error.message} />
             ) : !list.data ? (
-                <Skeleton lines={4} />
+                <Skeleton variant="rows" />
             ) : total === 0 && !searching ? (
                 <PageEmpty
                     kind="empty"

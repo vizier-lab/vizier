@@ -42,7 +42,7 @@ const ran = (r: TriggerRun) => (r.finished_at ? duration(Date.parse(r.finished_a
 export function Events({ agentId, slug, version, onRun }: { agentId: string; slug: string; version: number; onRun: (id: number) => void }) {
     const load = useCallback((before?: TriggerEvent) => triggerEvents(agentId, slug, before), [agentId, slug])
     const { items, more, loading, next } = usePages(load, version)
-    if (!items) return <Skeleton lines={3} />
+    if (!items) return <Skeleton variant="rows" lines={3} />
     if (items.length === 0) return <p className="type-small text-faint">Nothing has happened yet.</p>
     return (
         <div className="flex flex-col gap-12">
@@ -105,7 +105,7 @@ export function RunReport({ agentId, slug, id, latest, version }: { agentId: str
     }, [agentId, slug, id, version])
 
     const title = latest ? 'Last report' : 'Report'
-    if (detail === undefined) return <Section title={title}><Skeleton lines={4} /></Section>
+    if (detail === undefined) return <Section title={title}><Skeleton variant="lines" lines={4} /></Section>
     if (detail === null) return <Section title={title}><p className="type-ui text-muted">This run isn’t there. It may have been deleted.</p></Section>
     const { run, events, history } = detail
     const reply = [...history].reverse().find((h) => h.content.Response && replyText(h.content.Response.content))

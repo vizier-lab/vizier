@@ -2,37 +2,132 @@ import type { HTMLAttributes } from "react";
 import { cx } from "../../lib/cx";
 
 export type SkeletonProps = {
-  /** Card: a surface with a heading bar and lines. Lines: bare text lines (history, lists). */
-  variant?: "card" | "lines";
-  /** Number of text lines. */
+  /**
+   * The shape of what is coming. Block: one box, sized by `className`. Lines: bare text. Rows: an
+   * entry list. Sections: named sections of rows. Prose: a document. Form: labelled fields. Chat:
+   * the turns of a conversation.
+   */
+  variant?: "block" | "lines" | "rows" | "sections" | "prose" | "form" | "chat";
+  /** How many: text lines, rows, sections or fields. */
   lines?: number;
 } & HTMLAttributes<HTMLDivElement>;
 
-// Line lengths cycle so the block reads as text, not a bar chart.
+// Lengths cycle so a placeholder reads as content, not a bar chart.
 const WIDTHS = ["w-full", "w-5/6", "w-11/12", "w-2/3"];
+const ROWS = [
+  ["w-1/5", "w-1/3"],
+  ["w-1/3", "w-1/4"],
+  ["w-1/6", "w-2/5"],
+  ["w-1/4", "w-1/5"],
+];
 
-/** A loading placeholder. Announced once as "Loading". */
-export function Skeleton({ variant = "card", lines = 3, className, ...rest }: SkeletonProps) {
-  const bars = (
-    <>
-      {Array.from({ length: lines }, (_, i) => (
-        <div key={i} className={cx("h-10 rounded-xs bg-raised", WIDTHS[i % WIDTHS.length])} />
-      ))}
-    </>
-  );
+const bar = (className: string, key?: number) => <div key={key} className={cx("shrink-0 rounded-xs bg-raised", className)} />;
+const times = <T,>(n: number, of: (i: number) => T) => Array.from({ length: n }, (_, i) => of(i));
+const text = (n: number, from = 0) => times(n, (i) => bar(cx("h-10", WIDTHS[(i + from) % WIDTHS.length]), i));
+
+// The same box as an EntryList and its 42px rows, so nothing moves when they arrive.
+const rows = (n: number, from = 0) => (
+  <div className="-mx-8 -my-10 flex min-w-0 flex-col">
+    {times(n, (i) => {
+      const [name, detail] = ROWS[(i + from) % ROWS.length];
+      return (
+        <div key={i} className="flex h-42 items-center gap-12 px-8">
+          {bar(cx("h-10", name))}
+          {bar(cx("h-8 opacity-60", detail))}
+          {bar("ml-auto h-8 w-42 opacity-60")}
+        </div>
+      );
+    })}
+  </div>
+);
+
+const who = (
+  <div className="flex items-center gap-8">
+    {bar("size-20")}
+    {bar("h-10 w-64")}
+  </div>
+);
+
+const you = (width: string, n: number) => (
+  <div className="flex flex-col items-end gap-10">
+    <div className="flex items-center gap-8">
+      {bar("h-8 w-32")}
+      {bar("size-20")}
+    </div>
+    <div className={cx("flex max-w-480 flex-col gap-10 rounded-lg bg-surface px-14 py-14", width)}>{text(n)}</div>
+  </div>
+);
+
+const reply = (n: number, from: number) => (
+  <div className="flex flex-col gap-12">
+    {who}
+    {text(n, from)}
+  </div>
+);
+
+function shape(variant: NonNullable<SkeletonProps["variant"]>, lines?: number) {
+  switch (variant) {
+    case "block":
+      return null;
+    case "lines":
+      return text(lines ?? 3);
+    case "rows":
+      return rows(lines ?? 4);
+    case "sections":
+      return times(lines ?? 3, (i) => (
+        <div key={i} className="border-b border-border py-24 first:pt-8 last:border-b-0">
+          <div className="grid grid-cols-1 gap-14 @min-[620px]:grid-cols-[148px_minmax(0,1fr)] @min-[620px]:gap-x-32">
+            <div className="flex flex-col gap-8">
+              {bar("h-10 w-80")}
+              {bar("h-8 w-120 opacity-60")}
+            </div>
+            {rows([2, 3, 2][i % 3], i)}
+          </div>
+        </div>
+      ));
+    case "prose":
+      return (
+        <div className="flex max-w-[72ch] flex-col gap-12">
+          {bar("mb-8 h-16 w-1/2")}
+          {text(lines ?? 4)}
+          {bar("mt-12 h-12 w-1/3")}
+          {text(3, 2)}
+        </div>
+      );
+    case "form":
+      return times(lines ?? 3, (i) => (
+        <div key={i} className="flex flex-col gap-8">
+          {bar("h-10 w-80")}
+          <div className={cx("rounded-md border border-border", i === (lines ?? 3) - 1 ? "h-120" : "h-40")} />
+        </div>
+      ));
+    case "chat":
+      return (
+        <>
+          {you("w-3/5", 2)}
+          {reply(3, 0)}
+          {you("w-2/5", 1)}
+          {reply(4, 1)}
+        </>
+      );
+  }
+}
+
+const LAYOUT: Record<NonNullable<SkeletonProps["variant"]>, string> = {
+  block: "rounded-md bg-raised",
+  lines: "flex flex-col gap-12",
+  rows: "flex flex-col",
+  sections: "@container flex min-w-0 flex-col",
+  prose: "flex flex-col",
+  form: "flex flex-col gap-24",
+  chat: "flex flex-col gap-20",
+};
+
+/** A loading placeholder in the shape of what it stands for. Announced once as "Loading". */
+export function Skeleton({ variant = "block", lines, className, ...rest }: SkeletonProps) {
   return (
-    <div
-      role="status"
-      aria-label="Loading"
-      className={cx(
-        "flex flex-col gap-12 animate-shimmer motion-reduce:animate-none",
-        variant === "card" && "rounded-xl border border-border bg-surface p-20",
-        className,
-      )}
-      {...rest}
-    >
-      {variant === "card" && <div className="h-14 w-1/2 rounded-xs bg-raised" />}
-      {bars}
+    <div role="status" aria-label="Loading" className={cx("animate-shimmer motion-reduce:animate-none", LAYOUT[variant], className)} {...rest}>
+      {shape(variant, lines)}
     </div>
   );
 }

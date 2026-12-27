@@ -358,3 +358,13 @@ describe("the agent's picture", () => {
         expect(turn).toContain('/pic.png')
     })
 })
+
+describe('a conversation whose history is not here yet', () => {
+    const props = { agent: { id: 'oz', name: 'Oz' }, hasOlder: false, loadingOlder: false, onLoadOlder: () => {}, onReact: () => {} }
+    const html = (loading: boolean) => renderToString(<MemoryRouter><MessageList {...props} loading={loading} state={emptyTopic(session)} /></MemoryRouter>)
+
+    it('does not say nothing was sent', () => {
+        expect(html(true)).not.toContain('Nothing sent yet')
+        expect(html(false)).toContain('Nothing sent yet')
+    })
+})

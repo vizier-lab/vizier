@@ -43,7 +43,7 @@ export default function IntegrationsChannel() {
                 />
             )}
             {!agent ? (
-                <Skeleton lines={3} />
+                <Skeleton variant="sections" />
             ) : tab === 'settings' ? (
                 <AgentSecretsProvider agentId={agentId}>
                     <Settings key={kind} agentId={agentId} kind={kind} />
@@ -69,7 +69,7 @@ function Settings({ agentId, kind }: { agentId: string; kind: string }) {
         }
     }
     if (error && !data) return <PageEmpty kind="error" title="Couldn’t load the settings" message={error.message} />
-    if (!data) return <Skeleton lines={3} />
+    if (!data) return <Skeleton variant="sections" />
     const item = data.items.find((i) => i.kind === kind)
     if (!item)
         return data.can_manage ? (

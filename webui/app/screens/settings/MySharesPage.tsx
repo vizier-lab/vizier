@@ -159,7 +159,7 @@ export function MySharesPage() {
             {error ? (
                 <PageEmpty kind="error" title="Couldn’t load the shared conversations" message={error} />
             ) : loading ? (
-                <Skeleton lines={4} />
+                <Skeleton variant="sections" />
             ) : shares.length === 0 ? (
                 <PageEmpty
                     icon="link"

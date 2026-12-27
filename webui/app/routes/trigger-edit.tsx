@@ -45,7 +45,7 @@ export default function TriggerEditRoute() {
     if (!agent || !kinds || (!creating && !trigger)) {
         return (
             <PageFrame title={title} back={{ href: back, label: 'Triggers' }} width="column">
-                <Skeleton lines={10} />
+                <Skeleton variant="form" />
             </PageFrame>
         )
     }

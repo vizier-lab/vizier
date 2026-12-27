@@ -1,4 +1,5 @@
 import {
+    Skeleton,
     AgentHeader,
     AgentReply,
     IconButton,
@@ -73,6 +74,8 @@ type Props = {
     state: TopicState
     /** `live`: the agent is up (live or running), which lights its sigil's dot. */
     agent: { id: string; name: string; live?: boolean; image?: string }
+    /** The history is still being read: nothing yet does not mean nothing was said. */
+    loading?: boolean
     /** What an empty topic opens with. */
     greeting?: string
     /** The line under it; "Nothing sent yet" by default. */
@@ -130,6 +133,8 @@ function isCommand(command: string): command is 'checkpoint' | 'lobotomy' {
     return command === 'checkpoint' || command === 'lobotomy'
 }
 
+const SKELETON_AFTER = 150
+
 /** One shared empty set: a context value that is a fresh object re-renders on every call. */
 const NO_BROKEN: ReadonlySet<string> = new Set()
 
@@ -166,7 +171,7 @@ function inParts(turn: Turn) {
 const sentByPage = (content: object) =>
     'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
 
-export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, starters, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
+export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, starters, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     const refer = useContext(ReferringContext)?.refer
@@ -870,7 +875,9 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
                 {/* max-w-3xl: the messages sit well inside the composer. */}
                 <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-20">
                     {hasOlder && <LoadMore look="auto" label="Load older" loading={loadingOlder} onLoad={onLoadOlder} />}
-                    {items.length === 0 && !running ? (
+                    {items.length === 0 && !running && loading ? (
+                        <HistorySkeleton />
+                    ) : items.length === 0 && !running ? (
                         <div className="my-auto flex w-full flex-col items-center gap-20">
                             <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} {...starters} />
                         </div>
@@ -913,6 +920,16 @@ export function MessageList({ liveReplies, liveSpeaking, state, agent, topicId, 
         </DetachedSource.Provider>
         </EntityBroken.Provider>
     )
+}
+
+// A read that comes back at once should not flash a placeholder.
+function HistorySkeleton() {
+    const [due, setDue] = useState(false)
+    useEffect(() => {
+        const t = setTimeout(() => setDue(true), SKELETON_AFTER)
+        return () => clearTimeout(t)
+    }, [])
+    return due ? <Skeleton variant="chat" className="mt-auto" /> : null
 }
 
 function CheckpointEntry({ handover, kind, agentId }: { handover: string | null; kind: 'checkpoint' | 'lobotomy'; agentId: string }) {

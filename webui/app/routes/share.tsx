@@ -90,7 +90,7 @@ export default function Share() {
             return (
                 <main aria-label="Shared conversation" className="mx-auto max-w-4xl xl:max-w-5xl 2xl:max-w-6xl px-24 py-32" aria-busy="true">
                     <span className="sr-only">Loading the shared conversation…</span>
-                    <Skeleton />
+                    <Skeleton variant="chat" />
                 </main>
             )
         case 'ok':

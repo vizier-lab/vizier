@@ -142,7 +142,7 @@ export default function SettingsProviders() {
             {error ? (
                 <PageEmpty kind="error" title="Couldn’t load the providers" message={error} />
             ) : !connected ? (
-                <Skeleton lines={4} />
+                <Skeleton variant="sections" />
             ) : rows.length === 0 ? (
                 <PageEmpty
                     kind="empty"

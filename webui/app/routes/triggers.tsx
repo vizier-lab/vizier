@@ -127,7 +127,7 @@ function TriggerList({ agentId }: { agentId: string }) {
             {error && !triggers ? (
                 <PageEmpty kind="error" title="Couldn’t load the triggers" message={error.message} />
             ) : !triggers ? (
-                <Skeleton lines={4} />
+                <Skeleton variant="sections" />
             ) : triggers.length === 0 ? (
                 <PageEmpty
                     kind="empty"
