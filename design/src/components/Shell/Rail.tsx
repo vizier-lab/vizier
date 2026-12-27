@@ -177,10 +177,13 @@ function RailTip({ label, muted, children }: { label: string; /** Something open
 
 const TILE = "relative grid size-42 shrink-0 place-items-center rounded-lg transition-colors duration-[var(--vz-duration-base)]";
 
-/** A tile is a key; the one that is open stays down, as a well. */
+/**
+ * A tile is a key; the one that is open stays down, as a well. The well keeps a clear border: without
+ * one, the border it gets back when it comes up would fade in from the text's color, a flash.
+ */
 const seat = (held?: boolean) =>
   held
-    ? "translate-y-1 well text-fg shadow-well"
+    ? "translate-y-1 border border-transparent well text-fg shadow-well"
     : "border border-border-strong bg-ground text-fg shadow-key-shell hover:border-border-hover active:translate-y-1 active:shadow-none";
 
 /** Home and the foot's icons: flat until they are where you are, then held down like a tile. */
