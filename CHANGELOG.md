@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.20.1] - 2026-12-27
+
+### 🚀 Features
+
+- *(live-voice)* Steer by voice, mute, and turn spoken replies on or off (#284)
+- *(webui)* Replies to words and files, starters, day labels and send motion in chat (#285)
+- *(design)* Offer every emoji in the reaction picker
+- *(files)* Safe file serving, smaller pictures, upload progress and limits (#286)
+- *(design)* Let the waveform say what a call is doing
+- *(app)* Switch the web browser and Companion in the app's settings (#287)
+- *(agents)* Share session files with subagents and consulted agents (#288)
+- *(agents)* Move the running script to the background on send now (#289)
+- *(voice)* Run local speech models on the user's device, and call speech on the worker (#290)
+
+### 🐛 Bug Fixes
+
+- *(design)* Make the story tests pass again
+- *(webui)* Order a spoken steer where the running turn read it
+- *(webui)* Open the transcript of a person's voice message by default
+- *(webui)* Put the call row away when the person ends the call
+- *(app)* Say a file is too large when the server's refusal is lost
+
+### ⚡ Performance
+
+- *(webui)* Draw a reopened chat from memory while it is read again
+
+### 🧪 Testing
+
+- *(fleet)* Stop expecting a live lease when the leader steps down
 ## [0.20.0] - 2026-12-25
 
 ### 🚀 Features
@@ -37,6 +66,7 @@ All notable changes to this project will be documented in this file.
 
 - *(release)* [**breaking**] Drop Intel macOS builds and run slow CI checks nightly (#278)
 - Skip CI on the release's version bump (#279)
+- Bump version to 0.20.0
 ## [0.20.0-rc.1] - 2026-12-24
 
 ### 🚀 Features
