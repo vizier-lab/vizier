@@ -261,3 +261,6 @@ export * from "./components/UserMenu";
 export * from "./components/UserMessage";
 export * from "./components/VideoPlayer";
 export * from "./components/VoiceRecorder";
+export * from "./components/ChoicePick";
+export * from "./components/ChoiceList";
+export * from "./components/ManagedField";

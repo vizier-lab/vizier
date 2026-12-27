@@ -16,6 +16,10 @@ pub fn vectors() -> Vec<Vector> {
         v("PUT", "/install-integrations/policies/addon/http", Some(json!({ "all": { "availability": "default" } }))),
         v("POST", "/agents/agent-a/integrations/policy/http", Some(json!({ "on": false }))),
         v("POST", "/agents/agent-b/integrations/policy/http", Some(json!({ "on": false }))),
+        v("PUT", "/install-integrations/policies/addon/http", Some(json!({ "all": { "availability": "required" } }))),
+        // Refused: it is required.
+        v("POST", "/agents/agent-a/integrations/policy/http", Some(json!({ "on": false }))),
+        v("PUT", "/install-integrations/kinds/http", Some(json!({ "on": false }))),
         v("PUT", "/install-integrations/policies/addon/http", Some(json!({}))),
         v("PUT", "/install-integrations/policies/addon/telegram", Some(json!({ "all": { "availability": "required" } }))),
         v("GET", "/install-integrations/policies/server/missing", None),

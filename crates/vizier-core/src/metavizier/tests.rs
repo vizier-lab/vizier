@@ -316,3 +316,52 @@ async fn install_integrations_stop_it_for_every_agent_during_a_turn() {
     crate::integrations::install::set_kind_on(&setup.deps, &SYSTEM, ID, true).await.unwrap();
     acting(&setup.deps, &ctx).await.unwrap();
 }
+
+/// What an administrator decided holds for a person's words as it does for their clicks.
+#[tokio::test]
+async fn what_an_administrator_required_or_locked_is_refused_through_the_agent() {
+    use crate::{
+        agents::tools::metavizier::{ChangeIntegration, ConnectAgentGlobalServer, RemoveIntegration},
+        integrations::install,
+        schema::policy::{Availability, ConnectionPolicy, HeldSetting, Hold, PolicySubject},
+    };
+    let setup = Setup::new().await;
+    setup.deps.storage.update_role(&setup.role, "maker", vec![perm::METAVIZIER.into(), perm::INTEGRATIONS.into()]).await.unwrap();
+    let services = Services::new(setup.deps.clone());
+    let alice = services.resolve(&setup.alice, AuthMethod::Jwt).await.unwrap();
+    let mut ids = vec![];
+    for (kind, settings) in [("http", json!({})), ("brave_search", json!({ "api_key": "x" }))] {
+        let new = CreateIntegration { kind: kind.into(), name: kind.into(), settings, enabled: true };
+        ids.push(service::create(&services, &alice, "research", new).await.unwrap().integration.id);
+    }
+    let server = install::NewServer {
+        name: "wiki".into(),
+        description: String::new(),
+        settings: json!({ "transport": "http", "uri": "http://127.0.0.1:9/mcp" }),
+        enabled: true,
+    };
+    let server = install::create_server(&setup.deps, &SYSTEM, server).await.unwrap();
+    for subject in [PolicySubject::addon("http"), PolicySubject::server(&server.id)] {
+        let mut policy = ConnectionPolicy::new(subject);
+        policy.all.availability = Availability::Required;
+        install::set_policy(&setup.deps, &SYSTEM, policy).await.unwrap();
+    }
+    let mut locked = ConnectionPolicy::new(PolicySubject::addon("brave_search"));
+    locked.all.settings.insert("safesearch".into(), HeldSetting { hold: Hold::Locked, value: json!(true) });
+    install::set_policy(&setup.deps, &SYSTEM, locked).await.unwrap();
+
+    let on = |id: &str, more: serde_json::Value| {
+        let mut args = json!({ "agent_id": "research", "id": id });
+        args.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        args
+    };
+    let who = &setup.alice;
+    assert!(!setup.call(who, RemoveIntegration::new, on(&ids[0], json!({}))).await);
+    assert!(!setup.call(who, ChangeIntegration::new, on(&ids[0], json!({ "enabled": false }))).await);
+    assert!(!setup.call(who, ChangeIntegration::new, on(&ids[1], json!({ "settings": { "safesearch": false } }))).await);
+    let disconnect = json!({ "agent_id": "research", "name": "wiki", "connected": false });
+    assert!(!setup.call(who, ConnectAgentGlobalServer::new, disconnect).await);
+    // The rest is still theirs to change.
+    assert!(setup.call(who, ChangeIntegration::new, on(&ids[1], json!({ "settings": { "api_key": "y" } }))).await);
+    assert!(setup.call(who, RemoveIntegration::new, on(&ids[1], json!({}))).await);
+}

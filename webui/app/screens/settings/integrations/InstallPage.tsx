@@ -1,7 +1,8 @@
-import { Button, Dialog, EmptyState, Switch, UsagePopover } from '@vizier/design'
+import { Button, ChoicePick, Dialog, EmptyState, Switch, UsagePopover } from '@vizier/design'
 import { useState, type ReactNode } from 'react'
 import type { UsingAgent } from '../../../api/endpoints/installIntegrations'
 import { usageText, usageTitle, type Question } from '../../../lib/installIntegrations'
+import { AVAILABILITY, availabilityTone, type Availability } from '../../../lib/policy'
 import { PageFrame } from '../../shared/PageFrame'
 
 /** What someone gets who followed a link here without the permission. */
@@ -62,6 +63,20 @@ export function UsageSwitch({ label, busy, onChange, ...usage }: UsageSwitchProp
         <span className="flex items-center gap-14 type-ui">
             <Usage {...usage} />
             <Switch checked={usage.on} disabled={busy} aria-busy={busy || undefined} aria-label={label} onCheckedChange={onChange} />
+        </span>
+    )
+}
+
+type UsagePickProps = Omit<UsageProps, 'on'> & { value: Availability; busy: boolean; onChange: (value: Availability) => void }
+
+/** The end of a row whose addon or server can be given to agents: how many have it, and which way. */
+export function UsagePick({ value, busy, onChange, ...usage }: UsagePickProps) {
+    return (
+        <span className="flex items-center gap-14 type-ui">
+            <span className="max-sm:hidden">
+                <Usage {...usage} on={value !== 'off'} />
+            </span>
+            <ChoicePick label={`Availability of ${usage.what}`} value={value} options={AVAILABILITY} tone={availabilityTone(value)} busy={busy} onChange={onChange} />
         </span>
     )
 }

@@ -26,9 +26,13 @@ Nobody is notified. The agents' owners see it on their agents' pages.
 > [!NOTE]
 > On a [cluster](../fleet/guide.md), upgrade every node before you turn anything off. A node that still runs an older version does not know about these switches and keeps everything on.
 
+## Giving something to agents
+
+Besides off and available, an addon or a global server can be **On by default** or **Required**, for all agents or chosen ones, with its settings filled in for them. See [Give Agents a Connection](./policy.md).
+
 ## Global MCP servers
 
-A global server is set up once and then connected to as many agents as you like. Add it on **Settings → Integrations → MCP servers** with a name, a description and the same settings as [any MCP server](./mcp.md). Nothing happens until it is connected: whoever manages an agent does that on the agent's **MCP servers** page, with a switch.
+A global server is set up once and then connected to as many agents as you like. Add it on **Settings → Integrations → MCP servers** with a name, a description and the same settings as [any MCP server](./mcp.md). Nothing happens until it is connected: whoever manages an agent does that on the agent's **MCP servers** page, with a switch, or you [give it to agents](./policy.md) yourself.
 
 - **All agents connected to it use the same account.** If the server signs in with your GitHub token, every connected agent acts as you there.
 - A local server runs once for each agent connected to it, each its own process.

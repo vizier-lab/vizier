@@ -87,10 +87,14 @@ impl World {
     }
 
     async fn run(&self, agent: &str, code: &str) -> String {
+        self.try_run(agent, code).await.expect("the turn runs")
+    }
+
+    async fn try_run(&self, agent: &str, code: &str) -> Result<String, String> {
         let session =
             VizierSession(agent.into(), VizierChannelId::HTTP("e2e".into(), "policy".into()), Some("policy".into()));
         let call = json!({ "tool": "execute_python", "arguments": { "intent": "policy", "code": code } });
-        chat(self.runtime.transport(), &session, &call.to_string()).await
+        try_send(self.runtime.transport(), &session, message(&call.to_string(), None)).await
     }
 
     /// Whether `agent` can call `tool` in the turn it starts now.
@@ -161,6 +165,9 @@ async fn a_shared_addon_reaches_every_agent_and_the_key_nobody() {
     assert!(!off.integration.enabled && off.policy.unwrap().turned_off_here);
     assert!(!w.has_tool("iris", "brave_search_web").await);
     assert!(w.has_tool("talos", "brave_search_web").await);
+    let kinds = install::list_kinds(&w.services, &admin()).await.unwrap();
+    let brave = kinds.into_iter().find(|kind| kind.id == "brave_search").unwrap();
+    assert_eq!(brave.agents.iter().map(|a| a.agent_id.as_str()).collect::<Vec<_>>(), ["talos"], "who has it");
 
     // Everything an owner can read, searched for the key and its name.
     let who = owner();
@@ -299,5 +306,28 @@ async fn only_an_administrator_sets_a_policy() {
     w.share_the_key().await;
     let without = person("jo", &[perm::SETTINGS_INTEGRATIONS]);
     assert!(install::set_policy(&w.services, &without, brave(Availability::Default)).await.is_err());
+    w.runtime.shutdown().await.unwrap();
+}
+
+/// An agent that can't tell what it was given or forbidden does nothing until it can.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_work_starts_while_the_policy_cannot_be_read() {
+    let Some(w) = World::start().await else { return };
+    assert!(w.run("talos", "1 + 1").await.contains('2'));
+    w.policy(of(PolicySubject::addon("http"), Availability::Required)).await.unwrap();
+    let db = w._dir.path().join(".runtime").join("vizier.db");
+    let sql = |sql: &str| {
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.busy_timeout(Duration::from_secs(5)).unwrap();
+        conn.execute_batch(sql).unwrap();
+    };
+    // A change the agent has not taken in yet, and then policies that can't be read.
+    sql("ALTER TABLE connection_policy RENAME TO connection_policy_away");
+    sql("INSERT INTO install_integration_event (subject, subject_id, subject_name, actor, action, fields, at) \
+         SELECT subject, subject_id, subject_name, actor, action, fields, at FROM install_integration_event LIMIT 1");
+    let refusal = w.try_run("talos", "1 + 1").await.expect_err("nothing starts");
+    assert!(refusal.contains("Try again in a moment"), "{refusal}");
+    sql("ALTER TABLE connection_policy_away RENAME TO connection_policy");
+    assert!(w.run("talos", "1 + 1").await.contains('2'), "and it works again without a restart");
     w.runtime.shutdown().await.unwrap();
 }

@@ -146,19 +146,29 @@ pub async fn chat(transport: &VizierTransport, session: &VizierSession, text: &s
 
 /// [`chat`], sent by the person with this user id.
 pub async fn chat_as(transport: &VizierTransport, session: &VizierSession, text: &str, user_id: Option<&str>) -> String {
-    let request = VizierRequest {
+    send(transport, session, message(text, user_id)).await
+}
+
+/// A person's message.
+pub fn message(text: &str, user_id: Option<&str>) -> VizierRequest {
+    VizierRequest {
         timestamp: vizier_core::time::now(),
         user: "e2e".into(),
         content: VizierRequestContent::Chat(text.into()),
         metadata: serde_json::json!({}),
         sender: user_id.map(|id| RequestSender { user_id: id.into(), limited: false }),
         ..Default::default()
-    };
-    send(transport, session, request).await
+    }
 }
 
-/// Send `request` and wait for the reply it gets.
+/// Send `request` and wait for the reply it gets. A turn that fails panics.
 pub async fn send(transport: &VizierTransport, session: &VizierSession, request: VizierRequest) -> String {
+    let text = request.content.to_string();
+    try_send(transport, session, request).await.unwrap_or_else(|error| panic!("turn {text:?} failed {error}"))
+}
+
+/// [`send`] for a turn that may fail: what it failed with is the error.
+pub async fn try_send(transport: &VizierTransport, session: &VizierSession, request: VizierRequest) -> Result<String, String> {
     let (tx, rx) = transport.reply_channel().await.expect("open a reply stream");
     let text = request.content.to_string();
     transport
@@ -168,10 +178,8 @@ pub async fn send(transport: &VizierTransport, session: &VizierSession, request:
     let reply = tokio::time::timeout(TURN_TIMEOUT, async {
         while let Ok(response) = rx.recv_async().await {
             match response.content {
-                VizierResponseContent::Message { content, .. } => return content,
-                VizierResponseContent::Error { kind, message } => {
-                    panic!("turn {text:?} failed ({kind:?}): {message}")
-                }
+                VizierResponseContent::Message { content, .. } => return Ok(content),
+                VizierResponseContent::Error { kind, message } => return Err(format!("({kind:?}): {message}")),
                 _ => {}
             }
         }

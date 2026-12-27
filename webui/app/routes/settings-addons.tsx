@@ -5,7 +5,7 @@ import { filterCount, findAddons, type AddonFilter } from '../lib/installIntegra
 import { APP_FEATURE_KINDS } from '../lib/integrations'
 import { LoadFailed, NoAccess, useQuestion } from '../screens/settings/integrations/InstallPage'
 import { KindRow } from '../screens/settings/integrations/KindRow'
-import { questionFor, useInstallKinds } from '../screens/settings/integrations/useInstallKinds'
+import { giveQuestion, useInstallKinds } from '../screens/settings/integrations/useInstallKinds'
 import { FindBar, Section, Sections } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 
@@ -18,7 +18,7 @@ const FILTERS: { value: AddonFilter; label: string }[] = [
 /** The addons this install lets agents have. */
 export default function SettingsAddons() {
     const allowed = useCan(PERMISSIONS.integrations)
-    const { kinds, failed, reload, save, isSaving } = useInstallKinds(allowed)
+    const { kinds, failed, reload, give, isSaving } = useInstallKinds(allowed)
     const { ask, dialog } = useQuestion()
     const [filter, setFilter] = useState<AddonFilter>('all')
     const [query, setQuery] = useState('')
@@ -49,10 +49,16 @@ export default function SettingsAddons() {
                         <Skeleton lines={8} />
                     ) : shown.length > 0 ? (
                         <Sections>
-                            <Section title="Built in" description="Any agent can be given the ones that are on. Turning one off stops it for every agent and keeps its setup.">
+                            <Section title="Built in" description="What agents can be given, and which of them have it.">
                                 <EntryList aria-label="Addons">
                                     {shown.map((kind) => (
-                                        <KindRow key={kind.id} kind={kind} busy={isSaving(kind.id)} onChange={(on) => ask(questionFor(kind, on), () => void save(kind, on))} />
+                                        <KindRow
+                                            key={kind.id}
+                                            kind={kind}
+                                            busy={isSaving(kind.id)}
+                                            onChange={(on) => void give(kind, on ? 'available' : 'off')}
+                                            onAvailability={(value) => ask(giveQuestion(kind, value), () => void give(kind, value))}
+                                        />
                                     ))}
                                 </EntryList>
                             </Section>

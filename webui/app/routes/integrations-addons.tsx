@@ -5,6 +5,7 @@ import {
     createIntegration,
     integrationKinds,
     removeIntegration,
+    setDefaultAddon,
     updateIntegration,
     type IntegrationItem,
     type Kind,
@@ -72,6 +73,9 @@ export default function IntegrationsAddons() {
         const wrong = state === 'failed' ? (stateDetail(item.status) ?? 'It isn’t working.') : undefined
         // Someone who may not add it can still turn it off or take it away.
         const off = state === 'turned-off'
+        const required = item.policy?.availability === 'required'
+        // On this agent only because an administrator put it on all of them.
+        const given = item.id === `policy:${item.kind}`
         const blocked = off || !mayAddAddon(kind, permissions)
         return (
             <EntryRow
@@ -82,29 +86,34 @@ export default function IntegrationsAddons() {
                 detail={open[item.id] ? undefined : kind?.description}
                 open={!!open[item.id]}
                 onOpenChange={(o) => setOpen((s) => ({ ...s, [item.id]: o }))}
-                fact={off ? 'Turned off by an admin' : wrong ? 'Not working' : undefined}
+                fact={off ? 'Turned off by an admin' : wrong ? 'Not working' : required ? 'Required' : undefined}
                 tone={wrong ? 'failed' : undefined}
                 off={off || !item.enabled}
                 action={
-                    !off && <Switch
+                    !off && !required && <Switch
                         checked={item.enabled}
                         disabled={!item.can_edit || (blocked && !item.enabled)}
                         aria-label={`${name} on`}
-                        onCheckedChange={(enabled) => void change(updateIntegration(item.id, { enabled }), 'Couldn’t change the addon')}
+                        onCheckedChange={(enabled) => void change(given ? setDefaultAddon(agentId, item.kind, enabled) : updateIntegration(item.id, { enabled }), 'Couldn’t change the addon')}
                     />
                 }
             >
                 {off && <TurnedOffNote page="addons" />}
                 {wrong && <p className="type-ui break-words text-failed-text">{wrong}</p>}
-                {kind && item.can_edit && !blocked ? (
+                {item.policy && item.policy.availability !== 'available' && (
+                    <p className="max-w-[60ch] type-ui-para text-muted">{required ? 'Your administrator requires this here.' : 'Your administrator turned this on for the agent. You can turn it off.'}</p>
+                )}
+                {kind && item.can_edit && !blocked && !(given && kind.fields.every((f) => item.policy?.locked.includes(f.key))) ? (
                     <AddonForm
                         key={saves[item.id] ?? 0}
                         kind={kind}
                         mode="manage"
                         item={item}
-                        onRemove={() => setRemoving(item)}
+                        onRemove={required || given ? undefined : () => setRemoving(item)}
                         onSave={async (_kind, settings) => {
-                            await updateIntegration(item.id, { settings })
+                            // Settings of its own make it the agent's, still under what the administrator decided.
+                            if (given) await createIntegration(agentId, { kind: item.kind, name: item.name, settings })
+                            else await updateIntegration(item.id, { settings })
                             await reload()
                             setSaves((s) => ({ ...s, [item.id]: (s[item.id] ?? 0) + 1 }))
                             toast.success(`${name} saved`)
@@ -113,7 +122,7 @@ export default function IntegrationsAddons() {
                 ) : (
                     <>
                         <p className="max-w-[60ch] type-ui-para text-muted">{kind?.description ?? 'An addon on this agent.'}</p>
-                        {item.can_edit && (
+                        {item.can_edit && !required && !given && (
                             <div className="flex">
                                 <RemoveLink onClick={() => setRemoving(item)}>Remove {name}</RemoveLink>
                             </div>

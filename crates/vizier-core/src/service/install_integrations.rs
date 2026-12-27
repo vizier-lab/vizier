@@ -2,7 +2,7 @@
 //! global MCP servers, and the record of changes. Writes go through
 //! [`crate::integrations::install`].
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde::Serialize;
 
@@ -18,7 +18,7 @@ use crate::{
         policy,
     },
     schema::{
-        AgentConfig, AgentId, GlobalServer, InstallAction, InstallSubject, IntegrationFamily, MCP_KIND,
+        AgentConfig, AgentId, GlobalServer, InstallAction, InstallSubject, Integration, IntegrationFamily, MCP_KIND,
         policy::{Availability, ChosenRule, ConnectionPolicy, PolicyRule, PolicySubject, PolicySubjectKind},
     },
     storage::{
@@ -53,7 +53,8 @@ pub struct InstallKind {
     pub availability: Availability,
     /// How many agents that is.
     pub agents_covered: usize,
-    /// The agents that have it and have it on themselves, by name: who turning it off affects.
+    /// The agents that have it, by name, set up themselves or given by an administrator: who
+    /// turning it off affects.
     pub agents: Vec<UsingAgent>,
     /// The username of whoever turned it off.
     pub turned_off_by: Option<String>,
@@ -75,7 +76,7 @@ pub struct GlobalServerView {
     pub agents_covered: usize,
     #[cfg_attr(feature = "utoipa", schema(value_type = Object))]
     pub settings: serde_json::Value,
-    /// The agents connected to it, by name.
+    /// The agents that have it, by name, connected by their owner or given by an administrator.
     pub agents: Vec<UsingAgent>,
     /// The global secrets it refers to that don't exist. It doesn't work until they do.
     pub missing_secrets: Vec<String>,
@@ -158,6 +159,51 @@ fn strongest(policy: &ConnectionPolicy) -> Availability {
 async fn policies(s: &Services) -> Result<HashMap<PolicySubject, ConnectionPolicy>, ServiceError> {
     let policies = s.deps().storage.list_policies().await.map_err(storage)?;
     Ok(policies.into_iter().map(|policy| (policy.subject.clone(), policy)).collect())
+}
+
+/// What it takes to say which agents have something.
+struct Having {
+    agents: HashMap<AgentId, AgentConfig>,
+    policies: HashMap<PolicySubject, ConnectionPolicy>,
+    opted_out: BTreeSet<(PolicySubject, AgentId)>,
+    integrations: Vec<Integration>,
+}
+
+impl Having {
+    async fn read(s: &Services) -> Result<Self, ServiceError> {
+        let store = &s.deps().storage;
+        Ok(Self {
+            agents: agents_by_id(s).await,
+            policies: policies(s).await?,
+            opted_out: store.list_opt_outs().await.map_err(storage)?,
+            integrations: store.list_integrations().await.map_err(storage)?,
+        })
+    }
+
+    /// The agents that have `subject`: those in `on`, which set it up themselves, and those a
+    /// policy gives it to. One on by default is not given to the ones in `own_way`.
+    fn with(&self, subject: &PolicySubject, on: HashSet<AgentId>, own_way: &HashSet<AgentId>) -> HashSet<AgentId> {
+        let mut have = on;
+        if let Some(policy) = self.policies.get(subject) {
+            have.extend(covered(policy, &self.agents).into_iter().filter(|id| {
+                let refused = || own_way.contains(id) || self.opted_out.contains(&(subject.clone(), id.clone()));
+                policy.for_agent(id).availability == Availability::Required || !refused()
+            }));
+        }
+        have
+    }
+
+    fn addon(&self, kind: &str) -> HashSet<AgentId> {
+        let rows = || self.integrations.iter().filter(|i| i.kind == kind);
+        let on = rows().filter(|i| i.enabled).flat_map(|i| i.agents.clone()).collect();
+        self.with(&PolicySubject::addon(kind), on, &rows().flat_map(|i| i.agents.clone()).collect())
+    }
+
+    fn server(&self, server: &GlobalServer) -> HashSet<AgentId> {
+        let same_name = self.integrations.iter().filter(|i| i.family == IntegrationFamily::Mcp && i.name == server.name);
+        let own_way = same_name.flat_map(|i| i.agents.clone()).collect();
+        self.with(&PolicySubject::server(&server.id), server.agents.iter().cloned().collect(), &own_way)
+    }
 }
 
 /// Refuse a subject that doesn't exist.
@@ -282,9 +328,8 @@ pub async fn list_kinds(s: &Services, who: &Principal) -> Result<Vec<InstallKind
     require(who)?;
     let store = &s.deps().storage;
     let off = store.list_kinds_off().await.map_err(storage)?;
-    let integrations = store.list_integrations().await.map_err(storage)?;
-    let policies = policies(s).await?;
-    let agents = agents_by_id(s).await;
+    let having = Having::read(s).await?;
+    let (agents, policies) = (&having.agents, &having.policies);
     let users = usernames(s).await;
     let mut out: Vec<InstallKind> = s
         .deps()
@@ -295,7 +340,6 @@ pub async fn list_kinds(s: &Services, who: &Principal) -> Result<Vec<InstallKind
             let listing = kind.listing();
             let off = off.iter().find(|off| off.kind == kind.id());
             let policy = policies.get(&PolicySubject::addon(kind.id()));
-            let have_it_on = integrations.iter().filter(|i| i.kind == kind.id() && i.enabled).flat_map(|i| &i.agents);
             InstallKind {
                 id: kind.id().to_string(),
                 family: kind.family(),
@@ -304,8 +348,8 @@ pub async fn list_kinds(s: &Services, who: &Principal) -> Result<Vec<InstallKind
                 icon: listing.icon.into_owned(),
                 on: off.is_none(),
                 availability: policy.map(strongest).unwrap_or_default(),
-                agents_covered: policy.map_or(0, |policy| covered(policy, &agents).len()),
-                agents: using(who, &agents, have_it_on),
+                agents_covered: policy.map_or(0, |policy| covered(policy, agents).len()),
+                agents: using(who, agents, &having.addon(kind.id())),
                 turned_off_by: off.map(|off| users.get(&off.turned_off_by).unwrap_or(&off.turned_off_by).clone()),
                 turned_off_at: off.map(|off| off.turned_off_at),
             }
@@ -334,19 +378,19 @@ async fn stored_secrets(s: &Services) -> Result<HashSet<String>, ServiceError> {
 fn view(
     s: &Services,
     who: &Principal,
-    agents: &HashMap<AgentId, AgentConfig>,
+    having: &Having,
     secrets: &HashSet<String>,
-    policy: Option<&ConnectionPolicy>,
     server: GlobalServer,
 ) -> GlobalServerView {
+    let policy = having.policies.get(&PolicySubject::server(&server.id));
     let kind = s.deps().integration_kinds.get(MCP_KIND);
     let mut missing_secrets = install::secrets_of(s.deps(), &server);
     missing_secrets.retain(|name| !secrets.contains(name));
     GlobalServerView {
         missing_secrets,
         availability: policy.map(strongest).unwrap_or_default(),
-        agents_covered: policy.map_or(0, |policy| covered(policy, agents).len()),
-        agents: using(who, agents, &server.agents),
+        agents_covered: policy.map_or(0, |policy| covered(policy, &having.agents).len()),
+        agents: using(who, &having.agents, &having.server(&server)),
         settings: kind.map_or_else(|| serde_json::json!({}), |kind| kind.redact(&server.settings)),
         id: server.id,
         name: server.name,
@@ -359,15 +403,14 @@ pub async fn list_servers(s: &Services, who: &Principal) -> Result<Vec<GlobalSer
     require(who)?;
     let servers = s.deps().storage.list_global_servers().await.map_err(storage)?;
     let secrets = stored_secrets(s).await?;
-    let (agents, policies) = (agents_by_id(s).await, policies(s).await?);
-    let policy = |server: &GlobalServer| policies.get(&PolicySubject::server(&server.id));
-    Ok(servers.into_iter().map(|server| view(s, who, &agents, &secrets, policy(&server), server)).collect())
+    let having = Having::read(s).await?;
+    Ok(servers.into_iter().map(|server| view(s, who, &having, &secrets, server)).collect())
 }
 
 pub async fn create_server(s: &Services, who: &Principal, new: NewServer) -> Result<GlobalServerView, ServiceError> {
     require(who)?;
     let server = install::create_server(s.deps(), &actor(who), new).await.map_err(server_refusal)?;
-    Ok(view(s, who, &agents_by_id(s).await, &stored_secrets(s).await?, None, server))
+    Ok(view(s, who, &Having::read(s).await?, &stored_secrets(s).await?, server))
 }
 
 pub async fn update_server(
@@ -378,7 +421,7 @@ pub async fn update_server(
 ) -> Result<GlobalServerView, ServiceError> {
     require(who)?;
     let server = install::update_server(s.deps(), &actor(who), id, patch).await.map_err(server_refusal)?;
-    Ok(view(s, who, &agents_by_id(s).await, &stored_secrets(s).await?, policies(s).await?.get(&PolicySubject::server(id)), server))
+    Ok(view(s, who, &Having::read(s).await?, &stored_secrets(s).await?, server))
 }
 
 /// Delete it for every agent. With agents connected it needs `confirm`.
@@ -396,7 +439,7 @@ pub async fn delete_server(
         .await
         .map_err(storage)?
         .ok_or_else(|| ServiceError::NotFound("global server not found".into()))?;
-    let count = server.agents.len();
+    let count = Having::read(s).await?.server(&server).len();
     if count > 0 && !confirm {
         return Err(ServiceError::Conflict {
             message: format!("in use by {count} agent(s); resend with ?confirm=true to delete anyway"),

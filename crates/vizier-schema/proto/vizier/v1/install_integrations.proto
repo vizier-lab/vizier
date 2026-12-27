@@ -66,7 +66,7 @@ message CreateGlobalServerResponse {
 
 // A global server as the people who set them up see it, its secrets masked.
 message CreateGlobalServerResponseData {
-  // The agents connected to it, by name.
+  // The agents that have it, by name, connected by their owner or given by an administrator.
   repeated UsingAgent agents = 1;
   string description = 2;
   bool enabled = 3;
@@ -126,7 +126,7 @@ message ListGlobalServersResponse {
 
 // A global server as the people who set them up see it, its secrets masked.
 message ListGlobalServersResponseData {
-  // The agents connected to it, by name.
+  // The agents that have it, by name, connected by their owner or given by an administrator.
   repeated UsingAgent agents = 1;
   string description = 2;
   bool enabled = 3;
@@ -165,7 +165,8 @@ message ListInstallKindsResponse {
 }
 
 message ListInstallKindsResponseData {
-  // The agents that have it and have it on themselves, by name: who turning it off affects.
+  // The agents that have it, by name, set up themselves or given by an administrator: who
+  // turning it off affects.
   repeated UsingAgent agents = 1;
   string description = 2;
   IntegrationFamily.Enum family = 3;
@@ -217,7 +218,8 @@ message SetInstallKindResponse {
 }
 
 message SetInstallKindResponseData {
-  // The agents that have it and have it on themselves, by name: who turning it off affects.
+  // The agents that have it, by name, set up themselves or given by an administrator: who
+  // turning it off affects.
   repeated UsingAgent agents = 1;
   string description = 2;
   IntegrationFamily.Enum family = 3;
@@ -251,7 +253,7 @@ message UpdateGlobalServerResponse {
 
 // A global server as the people who set them up see it, its secrets masked.
 message UpdateGlobalServerResponseData {
-  // The agents connected to it, by name.
+  // The agents that have it, by name, connected by their owner or given by an administrator.
   repeated UsingAgent agents = 1;
   string description = 2;
   bool enabled = 3;

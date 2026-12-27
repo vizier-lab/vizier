@@ -38,6 +38,8 @@ const NOT_PAGES = [
     '/:agentId/details',
     '/settings',
     '/settings/appearance/:schemeId',
+    '/settings/addons/:kind',
+    '/settings/mcp/:server',
     '/settings/password',
     '/settings/providers/add',
     '/settings/roles/:roleId',

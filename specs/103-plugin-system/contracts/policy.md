@@ -39,7 +39,7 @@ An entry that exists only through a policy has the id `policy:<kind>` and no oth
 | the agent's own `*_integration` tools | refused | refused |
 | Metavizier, for a person | refused | refused |
 | change settings | | refused |
-| add one of the same kind | refused if it exists | |
+| add one of the same kind | refused if the agent has its own already; a first one holds the settings left to the owner | |
 | importing an agent | kept aside | kept aside |
 | add or rename a server to a required one's name | refused | |
 

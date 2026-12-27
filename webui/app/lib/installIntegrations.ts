@@ -35,6 +35,15 @@ export function turnOffQuestion({ name, family, agents }: Omit<Switchable, 'on'>
     return { title: `Turn off ${name}?`, message: `${effect} ${kept(n)}`, confirm: 'Turn off' }
 }
 
+/** The same for something agents have because an administrator requires it. */
+export function liftQuestion({ name, agents_covered }: { name: string; agents_covered: number }): Question {
+    return {
+        title: `Turn off ${name}?`,
+        message: `It is required on ${count(agents_covered)}. Turning it off lifts that, and they work on without it from the next turn. Their setup is kept.`,
+        confirm: 'Lift and turn off',
+    }
+}
+
 /** Agents' own servers are a rule rather than a thing, so it asks in other words. */
 export function onlyGlobalQuestion({ agents }: UsedBy): Question | null {
     const n = agents.length

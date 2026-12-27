@@ -4276,6 +4276,65 @@
         }
       }
     },
+    "/agents/{agent_id}/integrations/policy/{kind}": {
+      "post": {
+        "tags": [
+          "agent_integrations"
+        ],
+        "operationId": "set_agent_default_addon",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "Addon kind id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDefaultAddon"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The addon an administrator turned on by default is turned off for this agent, or on again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_IntegrationItem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not manage this agent's addons"
+          },
+          "404": {
+            "description": "Agent or addon not found"
+          },
+          "409": {
+            "description": "set_by_administrator: the addon is required"
+          }
+        }
+      }
+    },
     "/agents/{agent_id}/integrations/{integration_id}": {
       "delete": {
         "tags": [
@@ -8968,6 +9027,168 @@
         }
       }
     },
+    "/install-integrations/policies/{subject_kind}/{subject}": {
+      "get": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "get_connection_policy",
+        "parameters": [
+          {
+            "name": "subject_kind",
+            "in": "path",
+            "description": "`addon` or `server`",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PolicySubjectKind"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "path",
+            "description": "Addon kind id, or global server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Which agents have it and which settings are decided for them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PolicyView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations"
+          },
+          "404": {
+            "description": "No such addon or server"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "set_connection_policy",
+        "parameters": [
+          {
+            "name": "subject_kind",
+            "in": "path",
+            "description": "`addon` or `server`",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PolicySubjectKind"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "path",
+            "description": "Addon kind id, or global server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved; agents have it from their next turn. What they set up themselves is kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PolicyView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations, and settings:secrets to share a secret"
+          },
+          "404": {
+            "description": "No such addon or server"
+          },
+          "409": {
+            "description": "needs_setting, turned_off, or name_in_use_on_agents"
+          },
+          "422": {
+            "description": "An unknown setting, a value the addon refuses, or a secret that isn't a reference to a global one"
+          }
+        }
+      }
+    },
+    "/install-integrations/policies/{subject_kind}/{subject}/check": {
+      "post": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "check_connection_policy",
+        "parameters": [
+          {
+            "name": "subject_kind",
+            "in": "path",
+            "description": "`addon` or `server`",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PolicySubjectKind"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "path",
+            "description": "Addon kind id, or global server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What saving it would do. Nothing is changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PolicyCheck"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations"
+          },
+          "404": {
+            "description": "No such addon or server"
+          }
+        }
+      }
+    },
     "/install-integrations/servers": {
       "get": {
         "tags": [
@@ -11710,9 +11931,14 @@
               "name",
               "description",
               "connected",
-              "name_taken"
+              "name_taken",
+              "availability"
             ],
             "properties": {
+              "availability": {
+                "$ref": "#/components/schemas/Availability",
+                "description": "`required`: only an administrator can disconnect it. `default`: every agent has it unless it\nis disconnected."
+              },
               "connected": {
                 "type": "boolean"
               },
@@ -14057,6 +14283,8 @@
               "name",
               "description",
               "enabled",
+              "availability",
+              "agents_covered",
               "settings",
               "agents",
               "missing_secrets"
@@ -14067,7 +14295,16 @@
                 "items": {
                   "$ref": "#/components/schemas/UsingAgent"
                 },
-                "description": "The agents connected to it, by name."
+                "description": "The agents that have it, by name, connected by their owner or given by an administrator."
+              },
+              "agents_covered": {
+                "type": "integer",
+                "description": "How many agents that is.",
+                "minimum": 0
+              },
+              "availability": {
+                "$ref": "#/components/schemas/Availability",
+                "description": "Which agents have it without being connected by anyone."
               },
               "description": {
                 "type": "string"
@@ -14298,6 +14535,8 @@
               "description",
               "icon",
               "on",
+              "availability",
+              "agents_covered",
               "agents"
             ],
             "properties": {
@@ -14306,7 +14545,16 @@
                 "items": {
                   "$ref": "#/components/schemas/UsingAgent"
                 },
-                "description": "The agents that have it and have it on themselves, by name: who turning it off affects."
+                "description": "The agents that have it, by name, set up themselves or given by an administrator: who\nturning it off affects."
+              },
+              "agents_covered": {
+                "type": "integer",
+                "description": "How many agents that is.",
+                "minimum": 0
+              },
+              "availability": {
+                "$ref": "#/components/schemas/Availability",
+                "description": "What agents have it without setting it up themselves."
               },
               "description": {
                 "type": "string"
@@ -14490,6 +14738,17 @@
                     "oneOf": [
                       {
                         "$ref": "#/components/schemas/LegacyLinked"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "policy": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/PolicyNote",
+                        "description": "What an administrator decided about it, if anything."
                       },
                       {
                         "type": "null"
@@ -15491,6 +15750,126 @@
             "properties": {
               "alive": {
                 "type": "boolean"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_PolicyCheck": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What saving a policy would do.",
+            "required": [
+              "agents_covered",
+              "agents_gained",
+              "names_in_the_way",
+              "locked",
+              "needs_settings"
+            ],
+            "properties": {
+              "agents_covered": {
+                "type": "integer",
+                "description": "How many agents have it through the policy.",
+                "minimum": 0
+              },
+              "agents_gained": {
+                "type": "integer",
+                "description": "How many of them don't have it now.",
+                "minimum": 0
+              },
+              "locked": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Settings agents can't change, with those locked because a secret is shared."
+              },
+              "names_in_the_way": {
+                "type": "integer",
+                "description": "How many of them have a server of their own by the same name.",
+                "minimum": 0
+              },
+              "needs_settings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Required settings that need a value first."
+              },
+              "problem": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Why it can't be saved as it is."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_PolicyView": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What an administrator decided about one addon or global server.",
+            "required": [
+              "subject_kind",
+              "subject",
+              "all",
+              "chosen",
+              "own_setups"
+            ],
+            "properties": {
+              "all": {
+                "$ref": "#/components/schemas/PolicyRule",
+                "description": "For all agents, there now or later."
+              },
+              "chosen": {
+                "$ref": "#/components/schemas/ChosenRule",
+                "description": "For agents picked by hand. It wins over `all`, setting by setting."
+              },
+              "own_setups": {
+                "type": "integer",
+                "description": "How many agents have a setup of their own under it, which is kept.",
+                "minimum": 0
+              },
+              "subject": {
+                "type": "string",
+                "description": "The addon's kind id, or the server's id."
+              },
+              "subject_kind": {
+                "$ref": "#/components/schemas/PolicySubjectKind"
               }
             }
           },
@@ -17792,6 +18171,8 @@
                 "name",
                 "description",
                 "enabled",
+                "availability",
+                "agents_covered",
                 "settings",
                 "agents",
                 "missing_secrets"
@@ -17802,7 +18183,16 @@
                   "items": {
                     "$ref": "#/components/schemas/UsingAgent"
                   },
-                  "description": "The agents connected to it, by name."
+                  "description": "The agents that have it, by name, connected by their owner or given by an administrator."
+                },
+                "agents_covered": {
+                  "type": "integer",
+                  "description": "How many agents that is.",
+                  "minimum": 0
+                },
+                "availability": {
+                  "$ref": "#/components/schemas/Availability",
+                  "description": "Which agents have it without being connected by anyone."
                 },
                 "description": {
                   "type": "string"
@@ -17859,6 +18249,8 @@
                 "description",
                 "icon",
                 "on",
+                "availability",
+                "agents_covered",
                 "agents"
               ],
               "properties": {
@@ -17867,7 +18259,16 @@
                   "items": {
                     "$ref": "#/components/schemas/UsingAgent"
                   },
-                  "description": "The agents that have it and have it on themselves, by name: who turning it off affects."
+                  "description": "The agents that have it, by name, set up themselves or given by an administrator: who\nturning it off affects."
+                },
+                "agents_covered": {
+                  "type": "integer",
+                  "description": "How many agents that is.",
+                  "minimum": 0
+                },
+                "availability": {
+                  "$ref": "#/components/schemas/Availability",
+                  "description": "What agents have it without setting it up themselves."
                 },
                 "description": {
                   "type": "string"
@@ -20441,9 +20842,14 @@
           "name",
           "description",
           "connected",
-          "name_taken"
+          "name_taken",
+          "availability"
         ],
         "properties": {
+          "availability": {
+            "$ref": "#/components/schemas/Availability",
+            "description": "`required`: only an administrator can disconnect it. `default`: every agent has it unless it\nis disconnected."
+          },
           "connected": {
             "type": "boolean"
           },
@@ -21448,6 +21854,15 @@
           "public"
         ]
       },
+      "Availability": {
+        "type": "string",
+        "description": "Whether agents have it.",
+        "enum": [
+          "available",
+          "default",
+          "required"
+        ]
+      },
       "BreakdownRow": {
         "type": "object",
         "required": [
@@ -22006,6 +22421,29 @@
             "description": "What the agent receives when this option is chosen. Never travels inside a control id."
           }
         }
+      },
+      "ChosenRule": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PolicyRule"
+          },
+          {
+            "type": "object",
+            "required": [
+              "agents"
+            ],
+            "properties": {
+              "agents": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/String"
+                },
+                "uniqueItems": true
+              }
+            }
+          }
+        ],
+        "description": "The rule for agents picked by hand. It wins over the one for all agents, field by field."
       },
       "CleanupNextRuns": {
         "type": "object",
@@ -25444,6 +25882,8 @@
           "name",
           "description",
           "enabled",
+          "availability",
+          "agents_covered",
           "settings",
           "agents",
           "missing_secrets"
@@ -25454,7 +25894,16 @@
             "items": {
               "$ref": "#/components/schemas/UsingAgent"
             },
-            "description": "The agents connected to it, by name."
+            "description": "The agents that have it, by name, connected by their owner or given by an administrator."
+          },
+          "agents_covered": {
+            "type": "integer",
+            "description": "How many agents that is.",
+            "minimum": 0
+          },
+          "availability": {
+            "$ref": "#/components/schemas/Availability",
+            "description": "Which agents have it without being connected by anyone."
           },
           "description": {
             "type": "string"
@@ -25597,6 +26046,21 @@
           }
         }
       },
+      "HeldSetting": {
+        "type": "object",
+        "required": [
+          "hold",
+          "value"
+        ],
+        "properties": {
+          "hold": {
+            "$ref": "#/components/schemas/Hold"
+          },
+          "value": {
+            "description": "For a secret, a reference to a global one: `${global:secret:NAME}`."
+          }
+        }
+      },
       "HistoryQuery": {
         "type": "object",
         "properties": {
@@ -25639,6 +26103,13 @@
             "description": "The `seq` of the entry `since` names, making it exact. Ignored without `since`."
           }
         }
+      },
+      "Hold": {
+        "type": "string",
+        "enum": [
+          "default",
+          "locked"
+        ]
       },
       "ImageGenProvider": {
         "type": "string",
@@ -25959,7 +26430,10 @@
           "turned_off",
           "created",
           "edited",
-          "deleted"
+          "deleted",
+          "made_available",
+          "on_by_default",
+          "required"
         ]
       },
       "InstallEventItem": {
@@ -26035,6 +26509,8 @@
           "description",
           "icon",
           "on",
+          "availability",
+          "agents_covered",
           "agents"
         ],
         "properties": {
@@ -26043,7 +26519,16 @@
             "items": {
               "$ref": "#/components/schemas/UsingAgent"
             },
-            "description": "The agents that have it and have it on themselves, by name: who turning it off affects."
+            "description": "The agents that have it, by name, set up themselves or given by an administrator: who\nturning it off affects."
+          },
+          "agents_covered": {
+            "type": "integer",
+            "description": "How many agents that is.",
+            "minimum": 0
+          },
+          "availability": {
+            "$ref": "#/components/schemas/Availability",
+            "description": "What agents have it without setting it up themselves."
           },
           "description": {
             "type": "string"
@@ -26226,6 +26711,17 @@
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/LegacyLinked"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "policy": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PolicyNote",
+                    "description": "What an administrator decided about it, if anything."
                   },
                   {
                     "type": "null"
@@ -26673,6 +27169,13 @@
           "required": {
             "type": "boolean"
           },
+          "sent_to": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether this decides where the kind's secrets are sent, such as a server's address. Such a\nfield is locked together with a secret an administrator shares. Absent when nobody has said."
+          },
           "type": {
             "$ref": "#/components/schemas/FieldType"
           }
@@ -26989,7 +27492,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "`role_shell`, `role_functions`, `role_secrets`, `role_integrations`,\n`role_public_webhooks`, `kind_unavailable` or `kind_turned_off`."
+            "description": "`role_shell`, `role_functions`, `role_secrets`, `role_integrations`,\n`role_public_webhooks`, `kind_unavailable`, `kind_turned_off` or `set_by_administrator`."
           },
           "what": {
             "type": "string",
@@ -28824,6 +29327,151 @@
             }
           }
         ]
+      },
+      "PolicyCheck": {
+        "type": "object",
+        "description": "What saving a policy would do.",
+        "required": [
+          "agents_covered",
+          "agents_gained",
+          "names_in_the_way",
+          "locked",
+          "needs_settings"
+        ],
+        "properties": {
+          "agents_covered": {
+            "type": "integer",
+            "description": "How many agents have it through the policy.",
+            "minimum": 0
+          },
+          "agents_gained": {
+            "type": "integer",
+            "description": "How many of them don't have it now.",
+            "minimum": 0
+          },
+          "locked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Settings agents can't change, with those locked because a secret is shared."
+          },
+          "names_in_the_way": {
+            "type": "integer",
+            "description": "How many of them have a server of their own by the same name.",
+            "minimum": 0
+          },
+          "needs_settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Required settings that need a value first."
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it can't be saved as it is."
+          }
+        }
+      },
+      "PolicyNote": {
+        "type": "object",
+        "description": "What an agent's people are told about the policy on one of its connections. It names no\nsecret, not even the reference to one.",
+        "required": [
+          "availability",
+          "locked",
+          "defaults",
+          "values",
+          "turned_off_here"
+        ],
+        "properties": {
+          "availability": {
+            "$ref": "#/components/schemas/Availability"
+          },
+          "defaults": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Settings an administrator gave a value that can be replaced here."
+          },
+          "locked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Settings only an administrator can change."
+          },
+          "turned_off_here": {
+            "type": "boolean",
+            "description": "It is on by default and was turned off for this agent."
+          },
+          "values": {
+            "type": "object",
+            "description": "The values given, without the secret ones."
+          }
+        }
+      },
+      "PolicyRule": {
+        "type": "object",
+        "properties": {
+          "availability": {
+            "$ref": "#/components/schemas/Availability"
+          },
+          "settings": {
+            "type": "object",
+            "description": "By field key. A field that isn't here is each agent's own.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/HeldSetting"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PolicySubjectKind": {
+        "type": "string",
+        "enum": [
+          "addon",
+          "server"
+        ]
+      },
+      "PolicyView": {
+        "type": "object",
+        "description": "What an administrator decided about one addon or global server.",
+        "required": [
+          "subject_kind",
+          "subject",
+          "all",
+          "chosen",
+          "own_setups"
+        ],
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/PolicyRule",
+            "description": "For all agents, there now or later."
+          },
+          "chosen": {
+            "$ref": "#/components/schemas/ChosenRule",
+            "description": "For agents picked by hand. It wins over `all`, setting by setting."
+          },
+          "own_setups": {
+            "type": "integer",
+            "description": "How many agents have a setup of their own under it, which is kept.",
+            "minimum": 0
+          },
+          "subject": {
+            "type": "string",
+            "description": "The addon's kind id, or the server's id."
+          },
+          "subject_kind": {
+            "$ref": "#/components/schemas/PolicySubjectKind"
+          }
+        }
       },
       "Preset": {
         "type": "string",
@@ -32011,6 +32659,17 @@
           }
         }
       },
+      "SetDefaultAddon": {
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        }
+      },
       "SetGrants": {
         "type": "object",
         "description": "A grants request: each family given is turned on or off; one left out stays as it is.",
@@ -32043,6 +32702,18 @@
         "properties": {
           "on": {
             "type": "boolean"
+          }
+        }
+      },
+      "SetPolicy": {
+        "type": "object",
+        "description": "A policy, whole: what is left out is decided by nobody.",
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/PolicyRule"
+          },
+          "chosen": {
+            "$ref": "#/components/schemas/ChosenRule"
           }
         }
       },

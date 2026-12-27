@@ -874,6 +874,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{agent_id}/integrations/policy/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["set_agent_default_addon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agent_id}/integrations/{integration_id}": {
         parameters: {
             query?: never;
@@ -1918,6 +1934,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/install-integrations/policies/{subject_kind}/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_connection_policy"];
+        put: operations["set_connection_policy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/install-integrations/policies/{subject_kind}/{subject}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["check_connection_policy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/install-integrations/servers": {
         parameters: {
             query?: never;
@@ -2697,6 +2745,11 @@ export interface components {
              *     or a setting, on purpose: only those who set up global servers may see them.
              */
             data?: {
+                /**
+                 * @description `required`: only an administrator can disconnect it. `default`: every agent has it unless it
+                 *     is disconnected.
+                 */
+                availability: components["schemas"]["Availability"];
                 connected: boolean;
                 description: string;
                 id: string;
@@ -3362,8 +3415,12 @@ export interface components {
         APIResponse_GlobalServerView: {
             /** @description A global server as the people who set them up see it, its secrets masked. */
             data?: {
-                /** @description The agents connected to it, by name. */
+                /** @description The agents that have it, by name, connected by their owner or given by an administrator. */
                 agents: components["schemas"]["UsingAgent"][];
+                /** @description How many agents that is. */
+                agents_covered: number;
+                /** @description Which agents have it without being connected by anyone. */
+                availability: components["schemas"]["Availability"];
                 description: string;
                 enabled: boolean;
                 id: string;
@@ -3424,8 +3481,15 @@ export interface components {
         };
         APIResponse_InstallKind: {
             data?: {
-                /** @description The agents that have it and have it on themselves, by name: who turning it off affects. */
+                /**
+                 * @description The agents that have it, by name, set up themselves or given by an administrator: who
+                 *     turning it off affects.
+                 */
                 agents: components["schemas"]["UsingAgent"][];
+                /** @description How many agents that is. */
+                agents_covered: number;
+                /** @description What agents have it without setting it up themselves. */
+                availability: components["schemas"]["Availability"];
                 description: string;
                 family: components["schemas"]["IntegrationFamily"];
                 icon: string;
@@ -3474,6 +3538,7 @@ export interface components {
             data?: components["schemas"]["IntegrationView"] & {
                 can_edit: boolean;
                 legacy_linked?: components["schemas"]["LegacyLinked"] | null;
+                policy?: components["schemas"]["PolicyNote"] | null;
                 status: components["schemas"]["IntegrationStatus"];
             };
             message?: string | null;
@@ -3732,6 +3797,43 @@ export interface components {
         APIResponse_PingResponse: {
             data?: {
                 alive: boolean;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_PolicyCheck: {
+            /** @description What saving a policy would do. */
+            data?: {
+                /** @description How many agents have it through the policy. */
+                agents_covered: number;
+                /** @description How many of them don't have it now. */
+                agents_gained: number;
+                /** @description Settings agents can't change, with those locked because a secret is shared. */
+                locked: string[];
+                /** @description How many of them have a server of their own by the same name. */
+                names_in_the_way: number;
+                /** @description Required settings that need a value first. */
+                needs_settings: string[];
+                /** @description Why it can't be saved as it is. */
+                problem?: string | null;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_PolicyView: {
+            /** @description What an administrator decided about one addon or global server. */
+            data?: {
+                /** @description For all agents, there now or later. */
+                all: components["schemas"]["PolicyRule"];
+                /** @description For agents picked by hand. It wins over `all`, setting by setting. */
+                chosen: components["schemas"]["ChosenRule"];
+                /** @description How many agents have a setup of their own under it, which is kept. */
+                own_setups: number;
+                /** @description The addon's kind id, or the server's id. */
+                subject: string;
+                subject_kind: components["schemas"]["PolicySubjectKind"];
             };
             message?: string | null;
             /** Format: int32 */
@@ -4365,8 +4467,12 @@ export interface components {
         };
         APIResponse_Vec_GlobalServerView: {
             data?: {
-                /** @description The agents connected to it, by name. */
+                /** @description The agents that have it, by name, connected by their owner or given by an administrator. */
                 agents: components["schemas"]["UsingAgent"][];
+                /** @description How many agents that is. */
+                agents_covered: number;
+                /** @description Which agents have it without being connected by anyone. */
+                availability: components["schemas"]["Availability"];
                 description: string;
                 enabled: boolean;
                 id: string;
@@ -4381,8 +4487,15 @@ export interface components {
         };
         APIResponse_Vec_InstallKind: {
             data?: {
-                /** @description The agents that have it and have it on themselves, by name: who turning it off affects. */
+                /**
+                 * @description The agents that have it, by name, set up themselves or given by an administrator: who
+                 *     turning it off affects.
+                 */
                 agents: components["schemas"]["UsingAgent"][];
+                /** @description How many agents that is. */
+                agents_covered: number;
+                /** @description What agents have it without setting it up themselves. */
+                availability: components["schemas"]["Availability"];
                 description: string;
                 family: components["schemas"]["IntegrationFamily"];
                 icon: string;
@@ -5088,6 +5201,11 @@ export interface components {
          *     or a setting, on purpose: only those who set up global servers may see them.
          */
         AgentGlobalServer: {
+            /**
+             * @description `required`: only an administrator can disconnect it. `default`: every agent has it unless it
+             *     is disconnected.
+             */
+            availability: components["schemas"]["Availability"];
             connected: boolean;
             description: string;
             id: string;
@@ -5408,6 +5526,11 @@ export interface components {
          * @enum {string}
          */
         Audience: "specific" | "signed_in" | "public";
+        /**
+         * @description Whether agents have it.
+         * @enum {string}
+         */
+        Availability: "available" | "default" | "required";
         BreakdownRow: {
             /** Format: int64 */
             calls: number;
@@ -5590,6 +5713,10 @@ export interface components {
             label: string;
             /** @description What the agent receives when this option is chosen. Never travels inside a control id. */
             value: string;
+        };
+        /** @description The rule for agents picked by hand. It wins over the one for all agents, field by field. */
+        ChosenRule: components["schemas"]["PolicyRule"] & {
+            agents: components["schemas"]["String"][];
         };
         /** @description When each cleanup runs next; `None` for one that is off. */
         CleanupNextRuns: {
@@ -6618,8 +6745,12 @@ export interface components {
         };
         /** @description A global server as the people who set them up see it, its secrets masked. */
         GlobalServerView: {
-            /** @description The agents connected to it, by name. */
+            /** @description The agents that have it, by name, connected by their owner or given by an administrator. */
             agents: components["schemas"]["UsingAgent"][];
+            /** @description How many agents that is. */
+            agents_covered: number;
+            /** @description Which agents have it without being connected by anyone. */
+            availability: components["schemas"]["Availability"];
             description: string;
             enabled: boolean;
             id: string;
@@ -6662,6 +6793,11 @@ export interface components {
             model?: string | null;
             runs: components["schemas"]["SpeechPlace"];
         };
+        HeldSetting: {
+            hold: components["schemas"]["Hold"];
+            /** @description For a secret, a reference to a global one: `${global:secret:NAME}`. */
+            value: unknown;
+        };
         HistoryQuery: {
             /** Format: date-time */
             before?: string | null;
@@ -6685,6 +6821,8 @@ export interface components {
              */
             since_seq?: number | null;
         };
+        /** @enum {string} */
+        Hold: "default" | "locked";
         /** @enum {string} */
         ImageGenProvider: "openai" | "openrouter" | "xai" | "huggingface" | "hyperbolic" | "bedrock" | "venice" | "together" | "dummyplug";
         ImageGenToolSettings: {
@@ -6772,7 +6910,7 @@ export interface components {
         /** @enum {string} */
         IndexerKind: "sqlite";
         /** @enum {string} */
-        InstallAction: "turned_on" | "turned_off" | "created" | "edited" | "deleted";
+        InstallAction: "turned_on" | "turned_off" | "created" | "edited" | "deleted" | "made_available" | "on_by_default" | "required";
         InstallEventItem: {
             action: components["schemas"]["InstallAction"];
             actor_name: string;
@@ -6795,8 +6933,15 @@ export interface components {
             next?: number | null;
         };
         InstallKind: {
-            /** @description The agents that have it and have it on themselves, by name: who turning it off affects. */
+            /**
+             * @description The agents that have it, by name, set up themselves or given by an administrator: who
+             *     turning it off affects.
+             */
             agents: components["schemas"]["UsingAgent"][];
+            /** @description How many agents that is. */
+            agents_covered: number;
+            /** @description What agents have it without setting it up themselves. */
+            availability: components["schemas"]["Availability"];
             description: string;
             family: components["schemas"]["IntegrationFamily"];
             icon: string;
@@ -6851,6 +6996,7 @@ export interface components {
         IntegrationItem: components["schemas"]["IntegrationView"] & {
             can_edit: boolean;
             legacy_linked?: components["schemas"]["LegacyLinked"] | null;
+            policy?: components["schemas"]["PolicyNote"] | null;
             status: components["schemas"]["IntegrationStatus"];
         };
         IntegrationList: {
@@ -6961,6 +7107,11 @@ export interface components {
             label: string;
             options?: string[];
             required?: boolean;
+            /**
+             * @description Whether this decides where the kind's secrets are sent, such as a server's address. Such a
+             *     field is locked together with a secret an administrator shares. Absent when nobody has said.
+             */
+            sent_to?: boolean | null;
             type: components["schemas"]["FieldType"];
         };
         /**
@@ -7054,7 +7205,7 @@ export interface components {
             name: string;
             /**
              * @description `role_shell`, `role_functions`, `role_secrets`, `role_integrations`,
-             *     `role_public_webhooks`, `kind_unavailable` or `kind_turned_off`.
+             *     `role_public_webhooks`, `kind_unavailable`, `kind_turned_off` or `set_by_administrator`.
              */
             reason: string;
             /** @description `shell`, `function`, `secret`, `integration`, `trigger` or `schedule`. */
@@ -7631,6 +7782,57 @@ export interface components {
             telegram: number;
         } | {
             whatsapp: string;
+        };
+        /** @description What saving a policy would do. */
+        PolicyCheck: {
+            /** @description How many agents have it through the policy. */
+            agents_covered: number;
+            /** @description How many of them don't have it now. */
+            agents_gained: number;
+            /** @description Settings agents can't change, with those locked because a secret is shared. */
+            locked: string[];
+            /** @description How many of them have a server of their own by the same name. */
+            names_in_the_way: number;
+            /** @description Required settings that need a value first. */
+            needs_settings: string[];
+            /** @description Why it can't be saved as it is. */
+            problem?: string | null;
+        };
+        /**
+         * @description What an agent's people are told about the policy on one of its connections. It names no
+         *     secret, not even the reference to one.
+         */
+        PolicyNote: {
+            availability: components["schemas"]["Availability"];
+            /** @description Settings an administrator gave a value that can be replaced here. */
+            defaults: string[];
+            /** @description Settings only an administrator can change. */
+            locked: string[];
+            /** @description It is on by default and was turned off for this agent. */
+            turned_off_here: boolean;
+            /** @description The values given, without the secret ones. */
+            values: Record<string, never>;
+        };
+        PolicyRule: {
+            availability?: components["schemas"]["Availability"];
+            /** @description By field key. A field that isn't here is each agent's own. */
+            settings?: {
+                [key: string]: components["schemas"]["HeldSetting"];
+            };
+        };
+        /** @enum {string} */
+        PolicySubjectKind: "addon" | "server";
+        /** @description What an administrator decided about one addon or global server. */
+        PolicyView: {
+            /** @description For all agents, there now or later. */
+            all: components["schemas"]["PolicyRule"];
+            /** @description For agents picked by hand. It wins over `all`, setting by setting. */
+            chosen: components["schemas"]["ChosenRule"];
+            /** @description How many agents have a setup of their own under it, which is kept. */
+            own_setups: number;
+            /** @description The addon's kind id, or the server's id. */
+            subject: string;
+            subject_kind: components["schemas"]["PolicySubjectKind"];
         };
         /**
          * @description A named set of grants. Shares store grants; the preset is read back from them.
@@ -8568,6 +8770,9 @@ export interface components {
         SetCustomToolEnabledRequest: {
             enabled: boolean;
         };
+        SetDefaultAddon: {
+            on: boolean;
+        };
         /** @description A grants request: each family given is turned on or off; one left out stays as it is. */
         SetGrants: {
             addon?: boolean | null;
@@ -8576,6 +8781,11 @@ export interface components {
         };
         SetInstallKind: {
             on: boolean;
+        };
+        /** @description A policy, whole: what is left out is decided by nobody. */
+        SetPolicy: {
+            all?: components["schemas"]["PolicyRule"];
+            chosen?: components["schemas"]["ChosenRule"];
         };
         SetSecretRequest: {
             /** @description The value to store. Never returned by any route. */
@@ -12631,6 +12841,56 @@ export interface operations {
             };
         };
     };
+    set_agent_default_addon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+                /** @description Addon kind id */
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDefaultAddon"];
+            };
+        };
+        responses: {
+            /** @description The addon an administrator turned on by default is turned off for this agent, or on again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_IntegrationItem"];
+                };
+            };
+            /** @description The caller may not manage this agent's addons */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Agent or addon not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description set_by_administrator: the addon is required */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     remove_agent_integration: {
         parameters: {
             query?: never;
@@ -16017,6 +16277,145 @@ export interface operations {
                 content?: never;
             };
             /** @description No such kind */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_connection_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `addon` or `server` */
+                subject_kind: components["schemas"]["PolicySubjectKind"];
+                /** @description Addon kind id, or global server id */
+                subject: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Which agents have it and which settings are decided for them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PolicyView"];
+                };
+            };
+            /** @description Needs settings:integrations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such addon or server */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_connection_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `addon` or `server` */
+                subject_kind: components["schemas"]["PolicySubjectKind"];
+                /** @description Addon kind id, or global server id */
+                subject: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPolicy"];
+            };
+        };
+        responses: {
+            /** @description Saved; agents have it from their next turn. What they set up themselves is kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PolicyView"];
+                };
+            };
+            /** @description Needs settings:integrations, and settings:secrets to share a secret */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such addon or server */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description needs_setting, turned_off, or name_in_use_on_agents */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unknown setting, a value the addon refuses, or a secret that isn't a reference to a global one */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    check_connection_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `addon` or `server` */
+                subject_kind: components["schemas"]["PolicySubjectKind"];
+                /** @description Addon kind id, or global server id */
+                subject: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPolicy"];
+            };
+        };
+        responses: {
+            /** @description What saving it would do. Nothing is changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PolicyCheck"];
+                };
+            };
+            /** @description Needs settings:integrations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such addon or server */
             404: {
                 headers: {
                     [name: string]: unknown;

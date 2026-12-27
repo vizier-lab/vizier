@@ -513,7 +513,10 @@ An administrator installs two plugins. **Auto memory** looks at what an agent fo
 - Global secrets, extended so that policies can refer to them, are the one place shared credentials are kept.
 - People see the word *Connections* for addons and channels from plugins, as for built-in ones, and *Plugins* for the packages.
 - The desktop app can install plugins for the Vizier it hosts, with the same rules. Connected to a server, it shows that server's.
-- Every new screen is shown as a mockup and reviewed before it is built.
+- Every new screen is shown as a mockup and reviewed before it is built. The one for this version is [mockup.html](mockup.html).
+- A reply waits until the hooks on it have answered. It isn't shown first and taken back.
+- Channels and an agent's own MCP servers can't be required: each belongs to one agent and holds its own sign-in. Addons and global MCP servers can.
+- What agents set up for a plugin stays when the plugin is removed, and is there again if it is installed again.
 
 **Not in this version**
 

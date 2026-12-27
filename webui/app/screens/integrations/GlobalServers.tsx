@@ -33,9 +33,10 @@ export function GlobalServers({ agentId, servers, canManage, onChanged }: Props)
     const row = (server: AgentGlobalServer) => {
         const { state, label } = globalServerRow(server)
         const off = state === 'turned-off'
+        const required = server.availability === 'required'
         const { fact, tone } = serverStanding(state, server.status)
         const detail = server.status ? stateDetail(server.status) : undefined
-        const action = !off ? (
+        const action = required ? undefined : !off ? (
             <Switch
                 checked={server.connected}
                 disabled={!canManage || saving === server.id || (!server.connected && server.name_taken)}
@@ -52,7 +53,7 @@ export function GlobalServers({ agentId, servers, canManage, onChanged }: Props)
                 name={server.name}
                 // What is wrong says more than what it is for, until it answers again.
                 detail={(tone === 'failed' && detail) || server.description || undefined}
-                fact={off ? (turnedOff ?? fact) : (label ?? fact)}
+                fact={off ? (turnedOff ?? fact) : (label ?? (required ? (tone === 'failed' ? `Required, ${fact.toLowerCase()}` : 'Required') : fact))}
                 tone={label ? undefined : tone}
                 off={!server.connected || off}
                 action={action}

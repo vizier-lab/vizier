@@ -1,7 +1,7 @@
-import { Button, Dialog, IconButton, Select, SettingsFold, SwitchRow, Textarea, TextField, ToolList } from '@vizier/design'
+import { Button, Dialog, IconButton, ManagedField, Select, SettingsFold, SwitchRow, Textarea, TextField, ToolList } from '@vizier/design'
 import { useState } from 'react'
 import { ApiError } from '../../api/client'
-import type { IntegrationItem, Kind, KindField } from '../../api/endpoints/integrations'
+import type { IntegrationItem, Kind, KindField, PolicyNote } from '../../api/endpoints/integrations'
 import { ADDON_TOOLS } from '../../lib/integrations'
 import { holdsRef } from '../../lib/secretRefs'
 import { SecretInput, SecretTextarea } from '../secrets/SecretInput'
@@ -54,6 +54,7 @@ export function AddonForm({
             // Secrets stay out of the fields: the masked value is the placeholder, and an empty
             // field means "keep it". A reference to a stored one is no secret, and fills its field.
             const next: Record<string, unknown> = { ...item.settings }
+            for (const key of item.policy?.defaults ?? []) next[key] ??= item.policy?.values[key]
             for (const field of kind.fields) if (field.type === 'secret' && !holdsRef(next[field.key])) next[field.key] = ''
             return next
         }
@@ -61,7 +62,8 @@ export function AddonForm({
     })
     const [busy, setBusy] = useState(false)
     const [problem, setProblem] = useState<string>()
-    const ready = kind.fields.every((f) => !f.required || String(values[f.key] ?? '').trim() !== '')
+    const managed = item?.policy?.locked ?? []
+    const ready = kind.fields.every((f) => managed.includes(f.key) || !f.required || String(values[f.key] ?? '').trim() !== '')
     const tools = ADDON_TOOLS[kind.id]
 
     const secrets = kind.fields.filter((f) => f.type === 'secret')
@@ -71,6 +73,8 @@ export function AddonForm({
     // was there is a reference, which was in the field to be cleared.
     const settings = Object.fromEntries(
         kind.fields.flatMap((f) => {
+            // Someone else's: what this agent had for it is kept, and not sent back.
+            if (managed.includes(f.key)) return []
             const value = values[f.key]
             if (f.type === 'secret' && !String(value ?? '').trim() && !holdsRef(item?.settings[f.key])) return []
             return [[f.key, value]]
@@ -97,7 +101,7 @@ export function AddonForm({
             {kind.fields.length === 0 ? (
                 <p className="type-small text-faint">{mode === 'install' ? 'It needs nothing else. Its tools are ready the moment it is added.' : 'Nothing to set up.'}</p>
             ) : (
-                <KindFields kind={kind} values={values} locked={locked} stored={mode === 'manage' ? item?.settings : undefined} onChange={(key, value) => setValues((s) => ({ ...s, [key]: value }))} />
+                <KindFields kind={kind} values={values} policy={item?.policy} locked={locked} stored={mode === 'manage' ? item?.settings : undefined} onChange={(key, value) => setValues((s) => ({ ...s, [key]: value }))} />
             )}
             {tools && (
                 <SettingsFold label="Its tools" summary={tools.length === 1 ? '1 tool' : `${tools.length} tools`}>
@@ -132,6 +136,7 @@ export function KindFields({
     stored,
     only,
     locked,
+    policy,
     onChange,
 }: {
     kind: Kind
@@ -141,6 +146,8 @@ export function KindFields({
     only?: string[]
     /** Why nothing can be changed but taking out the secret it uses. */
     locked?: string
+    /** What an administrator decided: those fields aren't this person's. */
+    policy?: PolicyNote | null
     onChange: (key: string, value: unknown) => void
 }) {
     return (
@@ -148,14 +155,19 @@ export function KindFields({
             {locked && <p className="type-small text-muted">{locked}</p>}
             {kind.fields
                 .filter((f) => !only || only.includes(f.key))
-                .map((f) => (
+                .map((f) => policy?.locked.includes(f.key) ? (
+                    <ManagedField key={f.key} label={f.label} value={managedValue(policy.values[f.key])} />
+                ) : (
                     <AddonField key={f.key} locked={!!locked} field={f} value={values[f.key]} stored={stored?.[f.key]} onChange={(value) => onChange(f.key, value)} />
                 ))}
         </div>
     )
 }
 
-function AddonField({ field, value, stored, locked, onChange }: { field: KindField; locked: boolean; value: unknown; stored: unknown; onChange: (value: unknown) => void }) {
+const managedValue = (value: unknown) => (typeof value === 'boolean' ? (value ? 'On' : 'Off') : value === undefined || value === null || value === '' ? undefined : Array.isArray(value) ? value.join(', ') : String(value))
+
+/** One setting of a kind, by its type. */
+export function AddonField({ field, value, stored, locked, onChange }: { field: KindField; locked: boolean; value: unknown; stored: unknown; onChange: (value: unknown) => void }) {
     if (field.type === 'bool') {
         return <SwitchRow disabled={locked} label={field.label} checked={Boolean(value ?? field.default)} onCheckedChange={onChange} />
     }

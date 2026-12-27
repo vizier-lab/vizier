@@ -25,6 +25,9 @@ pub trait ConnectionPolicyStorage {
     /// What `agent_id` turned off although it is on by default.
     async fn opt_outs(&self, agent_id: &str) -> Result<BTreeSet<PolicySubject>>;
 
+    /// The same for every agent.
+    async fn list_opt_outs(&self) -> Result<BTreeSet<(PolicySubject, AgentId)>>;
+
     /// Turn something that is on by default off for one agent, or on again, recording `event` on
     /// it. Returns whether anything changed; if not, nothing is recorded.
     async fn set_opt_out(
@@ -52,6 +55,10 @@ impl ConnectionPolicyStorage for VizierStorage {
 
     async fn opt_outs(&self, agent_id: &str) -> Result<BTreeSet<PolicySubject>> {
         self.0.opt_outs(agent_id).await
+    }
+
+    async fn list_opt_outs(&self) -> Result<BTreeSet<(PolicySubject, AgentId)>> {
+        self.0.list_opt_outs().await
     }
 
     async fn set_opt_out(

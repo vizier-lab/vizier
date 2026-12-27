@@ -246,6 +246,15 @@ impl ConnectionPolicyStorage for SqlStorage {
         rows.into_iter().map(|(kind, id)| subject(kind, id)).collect()
     }
 
+    async fn list_opt_outs(&self) -> Result<BTreeSet<(PolicySubject, AgentId)>> {
+        let conn = self.conn.lock()?;
+        let mut stmt = conn.prepare("SELECT subject_kind, subject, agent_id FROM policy_opt_out")?;
+        let rows = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .collect::<crate::storage::sql::Result<Vec<(String, String, String)>>>()?;
+        rows.into_iter().map(|(kind, id, agent)| Ok((subject(kind, id)?, agent))).collect()
+    }
+
     async fn set_opt_out(
         &self,
         subject: &PolicySubject,
@@ -408,6 +417,7 @@ mod tests {
         assert!(!s.set_opt_out(&shell, "Shell", "a", true, &event).await.unwrap());
         assert_eq!(s.opt_outs("a").await.unwrap(), [shell.clone()].into());
         assert!(s.opt_outs("b").await.unwrap().is_empty());
+        assert_eq!(s.list_opt_outs().await.unwrap(), [(shell.clone(), "a".to_string())].into());
         assert!(s.set_opt_out(&shell, "Shell", "a", false, &event).await.unwrap());
         assert!(s.opt_outs("a").await.unwrap().is_empty());
     }

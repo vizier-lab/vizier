@@ -2,7 +2,7 @@
 
 ![Connections → MCP servers](../images/mcp.png)
 
-[MCP (Model Context Protocol)](https://modelcontextprotocol.io/) lets an agent use tools exposed by external servers (GitHub, a filesystem, a database, your own service). A server belongs either to **one agent**, described here, or to the whole install: an administrator sets up a [global server](./install-integrations.md#global-mcp-servers) once, and each agent is connected to it with a switch on the same page. Either way each agent runs its own connection.
+[MCP (Model Context Protocol)](https://modelcontextprotocol.io/) lets an agent use tools exposed by external servers (GitHub, a filesystem, a database, your own service). A server belongs either to **one agent**, described here, or to the whole install: an administrator sets up a [global server](./install-integrations.md#global-mcp-servers) once, and each agent is connected to it with a switch on the same page, or [has it from the administrator](./policy.md). Either way each agent runs its own connection.
 
 ## Adding a server
 
