@@ -148,7 +148,7 @@ Clients see a `checkpoint` response event with the handover text. Manual variant
 
 - `/checkpoint` — same as above, on demand
 - `/lobotomy` — checkpoint **without** a handover (clean break, history retained but not summarized)
-- `/abort` — cancel the in-flight response
+- `/abort` — cancel the in-flight response, and stop any script [**Send now**](./channels.md#messages-sent-while-the-agent-works) moved to the background
 
 ## Ownership and sharing
 
@@ -183,7 +183,7 @@ An agent can run slow work in the background (a test suite, several page fetches
 
 - Each background script has a time limit (up to an hour, ten minutes by default).
 - The chat's message box says how many things are **running** and keeps the count until the agent has the results. Press it to see what each script did. A finished script is in the conversation, where its result arrived, and also raises a notification.
-- Cancelling from the WebUI is not available yet; ask the agent to cancel.
+- Cancelling from the WebUI is not available yet; ask the agent to cancel. A script that **Send now** moved to the background also ends when you press Stop.
 - Updating or restarting the agent, or restarting the server, interrupts running scripts, and the agent is told. Deleting the agent or the conversation removes them.
 
 ## Subagents

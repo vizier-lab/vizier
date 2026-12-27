@@ -130,11 +130,13 @@ To line up a separate task instead, so it waits for the current turn to finish a
 
 `/queue` sent while the agent is idle simply starts a turn. `/queue` on its own is answered with how to use it. A skill named `queue` gets no `/queue` command of its own; run it with `/skill queue`.
 
-In the WebUI, a waiting message has a dashed outline and a **Send now** button, whether you sent it with Enter, Ctrl+Enter or `/queue`. Left alone, a plain message is read when the step the agent is on ends. **Send now** cuts that step off so the agent reads the message at once, in the same turn:
+In the WebUI, a waiting message has a dashed outline and a **Send now** button, whether you sent it with Enter, Ctrl+Enter or `/queue`. Left alone, a plain message is read when the step the agent is on ends. **Send now** has the agent read the message at once, in the same turn:
 
-- The agent is told the step was interrupted and may run it again. Anything the step had already changed stays changed.
-- Detached scripts and subagent workers keep running.
-- A command in a Docker shell, or a call to an MCP server or client tool, may still finish on its side.
+- A script that is running moves to the background and carries on. The agent is told so along with your message, and gets the script's result when it ends. It has 10 minutes from when it started, or the agent's tool timeout if that is longer.
+- A script that needs the turn itself (it is waiting for your answer or using your client's tools, or has already asked you questions) is cut off instead. The agent is told it was interrupted and may run it again. Anything it had already changed stays changed.
+- A script in the background can no longer ask you anything or use your client's tools.
+- Stop, or `/abort`, also stops every script **Send now** moved, and its result is not delivered. Scripts the agent put in the background itself and subagent workers keep running.
+- When a script is cut off, a command in a Docker shell, or a call to an MCP server or client tool, may still finish on its side.
 
 Other queued messages keep their order. A queued `/skill` has no such button, because a skill always starts its own turn. Once the agent reads a message mid-turn, the turn is drawn as its work before your message, your message, its work after, then the reply, the same on reload and in every tab.
 

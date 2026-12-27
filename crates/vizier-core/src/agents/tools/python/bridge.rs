@@ -10,6 +10,7 @@ use tokio::sync::{OnceCell, watch};
 
 use crate::{
     agents::{
+        detached::detached_context,
         hook::VizierSessionHook,
         tools::{
             CatalogueEntry, ToolContext, ToolRouter, ToolTarget, VizierToolDyn,
@@ -88,7 +89,21 @@ impl RouterBridge {
         tool: String,
         arguments: String,
     ) -> (Option<String>, Vec<ToolInvocationRecord>, Result<serde_json::Value, String>) {
-        let target = self.entry(&tool).await.map(|entry| entry.target.clone());
+        let entry = self.entry(&tool).await;
+        let target = entry.map(|entry| entry.target.clone());
+        // Held until the call is over, so the script does not leave the turn under it.
+        let hold = match entry.filter(|entry| self.needs_the_turn(entry)) {
+            Some(entry) => match self.ctx.handoff.hold() {
+                Some(hold) => Some((hold, entry.ends_turn)),
+                None => {
+                    let refusal = format!(
+                        "{tool} is not available any more: this script was moved to the background"
+                    );
+                    return (None, vec![], Err(refusal));
+                }
+            },
+            None => None,
+        };
         let call_id = std::sync::Mutex::new(None);
         let nested = std::sync::Mutex::new(vec![]);
         let result = crate::agents::agent::model::usage::MEDIA_SCOPE
@@ -97,11 +112,36 @@ impl RouterBridge {
                 self.dispatch_to(tool, arguments, target, &call_id, &nested),
             )
             .await;
+        if let Some((hold, true)) = hold
+            && result.as_ref().is_ok_and(|value| !is_deferred(value))
+        {
+            hold.for_good();
+        }
         (
             call_id.into_inner().unwrap_or_default(),
             nested.into_inner().unwrap_or_default(),
             result,
         )
+    }
+
+    /// Whether a call of `entry` only works while the turn is there: a detached script is not
+    /// offered it.
+    fn needs_the_turn(&self, entry: &CatalogueEntry) -> bool {
+        entry.ends_turn
+            || is_client(entry)
+            || matches!(&entry.target, ToolTarget::Native(tool)
+                if self.router.get_native(tool).is_some_and(|tool| {
+                    !tool.available(&detached_context(&self.ctx, "", tokio::time::Instant::now()))
+                }))
+    }
+
+    /// Returns when a call given `limit` is out of time. One whose script moved to the
+    /// background meanwhile has as long as the script.
+    async fn out_of_time(&self, limit: Duration) {
+        tokio::time::sleep(limit).await;
+        if let Some(moved) = self.ctx.handoff.moved().await {
+            tokio::time::sleep_until(moved.deadline).await;
+        }
     }
 
     async fn dispatch_to(
@@ -120,6 +160,13 @@ impl RouterBridge {
                 .map_err(|err| err.to_string())?;
         }
 
+        // In the background, a call runs as any detached script's does.
+        let moved = self.ctx.handoff.moved().await;
+        let background = moved.as_ref().map(|moved| detached_context(&self.ctx, &moved.id, moved.deadline));
+        let ctx = background.as_ref().unwrap_or(&self.ctx);
+        let limit = moved.map_or(self.tool_timeout, |moved| {
+            moved.deadline.saturating_duration_since(tokio::time::Instant::now())
+        });
         let call = async {
             match &target {
                 Some(ToolTarget::Turn { source }) => {
@@ -128,13 +175,13 @@ impl RouterBridge {
                     };
                     let env = BridgeEnv {
                         router: &self.router,
-                        tool_timeout: self.tool_timeout,
+                        tool_timeout: limit,
                         call_id,
                         nested,
                     };
-                    source.call(&tool, arguments, &self.ctx, &env).await
+                    source.call(&tool, arguments, ctx, &env).await
                 }
-                _ => self.router.call(tool.clone(), arguments, &self.ctx).await,
+                _ => self.router.call(tool.clone(), arguments, ctx).await,
             }
         };
         // A cancel (the sandbox dropped, or a detached script cancelled) stops whatever call
@@ -144,13 +191,12 @@ impl RouterBridge {
         if *cancelled.borrow() {
             return Err("tool call cancelled".to_string());
         }
-        let timed = tokio::time::timeout(self.tool_timeout, call);
         let result = tokio::select! {
-            result = timed => result,
+            result = call => result,
+            _ = self.out_of_time(limit) => return Err(format!("timed out after {limit:?}")),
             _ = cancelled.changed() => return Err("tool call cancelled".to_string()),
         };
         let mut response = result
-            .map_err(|_| format!("timed out after {:?}", self.tool_timeout))?
             .map_err(|err| err.to_string())?;
 
         if let Some(hooks) = &self.ctx.hooks {
@@ -213,8 +259,7 @@ impl SandboxBridge for RouterBridge {
             }
         };
         let tool = entry.name.clone();
-        let is_client = entry.target
-            == ToolTarget::Turn { source: crate::agents::client::ClientSource::ID };
+        let is_client = is_client(entry);
         let flagged = entry.ends_turn;
 
         let started = Instant::now();
@@ -270,6 +315,11 @@ impl SandboxBridge for RouterBridge {
     }
 }
 
+/// Whether `entry` runs on the person's client.
+fn is_client(entry: &CatalogueEntry) -> bool {
+    entry.target == ToolTarget::Turn { source: crate::agents::client::ClientSource::ID }
+}
+
 /// A client call that was handed on for later rather than answered: not a result, so it
 /// never ends the turn.
 fn is_deferred(value: &serde_json::Value) -> bool {
@@ -289,9 +339,12 @@ mod tests {
 
     use super::*;
     use crate::{
-        agents::tools::{ToolCategory, ToolContext, VizierTool, VizierToolSet},
+        agents::{
+            handoff::{Handoff, Moved},
+            tools::{ToolCategory, ToolContext, VizierTool, VizierToolSet},
+        },
         error::VizierError,
-        schema::{VizierChannelId, VizierSession},
+        schema::{RequestSender, VizierChannelId, VizierRequest, VizierRequestContent, VizierSession},
     };
 
     const TOKEN: &str = "ghp_nested-secret-value-99";
@@ -342,6 +395,7 @@ mod tests {
             reserved: Arc::new(vec![]),
         };
         let ctx = ToolContext {
+            handoff: Default::default(),
             direct_message: None,
             session: VizierSession(
                 "agent-1".into(),
@@ -486,5 +540,145 @@ mod tests {
             bridge.call("finish_with_page", serde_json::json!({})).await,
             Err(BridgeError::UnknownFunction)
         ));
+    }
+
+    /// A bridge of a script that can be moved, over the tools of a live turn.
+    fn movable(tool_timeout: Duration) -> (RouterBridge, Handoff) {
+        let router = ToolRouter {
+            default_toolset: VizierToolSet::new().tool(Finish).tool(Ask).tool(Look).tool(Slow),
+            user_toolset: VizierToolSet::new(),
+            integration_toolset: VizierToolSet::new(),
+            addons: Default::default(),
+            mcp: Default::default(),
+            reserved: Arc::new(vec![]),
+        };
+        let handoff = Handoff::new();
+        handoff.offer();
+        let asked = VizierRequest {
+            content: VizierRequestContent::Chat("go".into()),
+            sender: Some(RequestSender { user_id: "u-1".into(), limited: false }),
+            ..Default::default()
+        };
+        let asker = crate::agents::asker::Asker::from_request(&asked);
+        let ctx = ToolContext { handoff: handoff.clone(), asker, ..bridge().ctx };
+        (RouterBridge::new(router, ctx, tool_timeout), handoff)
+    }
+
+    fn move_for(handoff: &Handoff, limit: Duration) {
+        assert!(handoff.request());
+        handoff.complete(Moved { id: "d_moved".into(), deadline: tokio::time::Instant::now() + limit });
+    }
+
+    /// Tells what its context says about the turn.
+    struct Look;
+
+    #[async_trait::async_trait]
+    impl VizierTool for Look {
+        type Input = serde_json::Value;
+        type Output = String;
+        fn category() -> Option<ToolCategory> {
+            Some(ToolCategory::Secrets)
+        }
+        fn name() -> String {
+            "look_around".into()
+        }
+        fn description(&self) -> String {
+            "Test.".into()
+        }
+        async fn call(&self, _: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+            Ok(format!(
+                "interactive={} asker={} detached={} depth={} parent={:?}",
+                ctx.interactive,
+                ctx.asker.person().is_ok(),
+                ctx.detached,
+                ctx.background_depth,
+                ctx.parent_detached_id
+            ))
+        }
+    }
+
+    /// Takes 300 ms.
+    struct Slow;
+
+    #[async_trait::async_trait]
+    impl VizierTool for Slow {
+        type Input = serde_json::Value;
+        type Output = String;
+        fn category() -> Option<ToolCategory> {
+            Some(ToolCategory::Secrets)
+        }
+        fn name() -> String {
+            "take_a_while".into()
+        }
+        fn description(&self) -> String {
+            "Test.".into()
+        }
+        async fn call(&self, _: Self::Input, _: &ToolContext) -> Result<Self::Output, VizierError> {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            Ok("done".into())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_call_that_needs_the_turn_holds_the_script_while_it_runs() {
+        let (bridge, handoff) = movable(Duration::from_secs(5));
+        for (name, needs) in [("ask_the_person", true), ("finish_with_page", true), ("look_around", false)] {
+            assert_eq!(bridge.needs_the_turn(bridge.entry(name).await.unwrap()), needs, "{name}");
+        }
+        let mut on_their_device = bridge.entry("look_around").await.unwrap().clone();
+        on_their_device.target = ToolTarget::Turn { source: crate::agents::client::ClientSource::ID };
+        assert!(bridge.needs_the_turn(&on_their_device));
+
+        // Answered, an ask lets the script go again; a call that ends the turn never does.
+        bridge.call("ask_the_person", serde_json::json!({})).await.unwrap();
+        bridge.call("finish_with_page", serde_json::json!({})).await.unwrap();
+        assert!(!handoff.request(), "it was about to end the turn");
+        let (bridge, handoff) = movable(Duration::from_secs(5));
+        bridge.call("ask_the_person", serde_json::json!({})).await.unwrap();
+        assert!(handoff.request());
+    }
+
+    #[tokio::test]
+    async fn after_the_move_calls_run_in_the_background_and_none_reaches_the_turn() {
+        let (bridge, handoff) = movable(Duration::from_secs(5));
+        let before = bridge.call("look_around", serde_json::json!({})).await.unwrap();
+        assert_eq!(before, "interactive=true asker=true detached=false depth=0 parent=None");
+        // What the script was offered does not change under it.
+        move_for(&handoff, Duration::from_secs(5));
+
+        let after = bridge.call("look_around", serde_json::json!({})).await.unwrap();
+        assert_eq!(after, "interactive=false asker=false detached=true depth=1 parent=Some(\"d_moved\")");
+        for tool in ["ask_the_person", "finish_with_page"] {
+            let Err(BridgeError::Tool(refusal)) = bridge.call(tool, serde_json::json!({})).await else {
+                panic!("{tool} still reaches the turn");
+            };
+            assert_eq!(
+                refusal,
+                format!("{tool} is not available any more: this script was moved to the background")
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_call_in_flight_at_the_move_gets_the_scripts_limit() {
+        let slow = || movable(Duration::from_millis(100));
+        let (bridge, _in_turn) = slow();
+        assert!(bridge.call("take_a_while", serde_json::json!({})).await.is_err(), "past the tool timeout");
+
+        let (bridge, handoff) = slow();
+        let moving = async {
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            move_for(&handoff, Duration::from_secs(5));
+        };
+        let (answer, ()) = tokio::join!(bridge.call("take_a_while", serde_json::json!({})), moving);
+        assert_eq!(answer.unwrap(), "done");
+
+        let (bridge, handoff) = slow();
+        let moving = async {
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            move_for(&handoff, Duration::from_millis(120));
+        };
+        let (answer, ()) = tokio::join!(bridge.call("take_a_while", serde_json::json!({})), moving);
+        assert!(answer.is_err(), "past the script's limit");
     }
 }

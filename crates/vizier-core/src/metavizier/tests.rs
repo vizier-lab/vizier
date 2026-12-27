@@ -77,6 +77,7 @@ impl Setup {
         };
         let session = VizierSession("steward".into(), VizierChannelId::from_web("someone", "web"), Some("t".into()));
         ToolContext {
+            handoff: Default::default(),
             asker: Asker::from_request(&request),
             interactive: true,
             ..crate::agents::tools::tests_support::context(session)

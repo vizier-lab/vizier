@@ -250,6 +250,7 @@ struct Env {
 fn env() -> Env {
     let (storage, manager, dir) = super::tests::files();
     let ctx = ToolContext {
+        handoff: Default::default(),
         direct_message: None,
         session: VizierSession("agent-pdf".into(), VizierChannelId::HTTP("u".into(), "c".into()), None),
         pending_attachments: Default::default(),

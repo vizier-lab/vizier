@@ -42,7 +42,7 @@ describe('detachedReport', () => {
     expect(r.error?.message).toBe('Ran out of time')
     expect(r.error?.limit).toContain('600s')
     const c = detachedReport(detail({ state: 'cancelled' }))
-    expect(c.error?.message).toBe('Cancelled by the agent')
+    expect(c.error?.message).toBe('Cancelled')
   })
 })
 

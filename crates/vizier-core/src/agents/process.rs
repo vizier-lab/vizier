@@ -25,7 +25,7 @@ use crate::{
     indexer::VizierIndexer,
     learning::run::Reflections,
     schema::{
-        AgentActivity, AgentConfig, AgentId, DreamStage, ErrorKind, SessionHistoryContent, VizierChannelId,
+        AgentActivity, AgentConfig, AgentId, Canceller, DreamStage, ErrorKind, SessionHistoryContent, VizierChannelId,
         VizierRequest, VizierRequestContent, VizierResponse, VizierResponseContent, VizierSession,
         VizierSessionDetail, dream_journal::DreamJournalEntry,
     },
@@ -139,6 +139,8 @@ pub async fn agent_process(
     stop_mode: crate::agents::supervisor::StopMode,
 ) -> Result<()> {
     let mut turns = SessionTurns::default();
+    // Who stopped each turn whose task has yet to end.
+    let mut stopped_by: HashMap<TaskId, String> = HashMap::new();
     let mut thinking_handles = HashMap::<VizierSession, Arc<JoinHandle<()>>>::new();
     let mut detail_tasks = JoinSet::new();
     let mut side_chats = JoinSet::new();
@@ -310,6 +312,7 @@ pub async fn agent_process(
                             )
                             .await;
 
+                        let stopping = turns.task_of(&session);
                         abort_session_notify(
                             &session,
                             &mut turns,
@@ -320,6 +323,19 @@ pub async fn agent_process(
                             &response_tx,
                         )
                         .await;
+                        // A dialog belongs to the turn that opened it, and that turn is over.
+                        crate::questions::sensitive::abandon_session(
+                            &deps.storage,
+                            &deps.transport,
+                            &deps.questions,
+                            &session,
+                        )
+                        .await;
+                        let by = Canceller::Person(request.user.clone());
+                        deps.detached.cancel_moved(&session, by).await;
+                        if let Some(task) = stopping {
+                            stopped_by.insert(task, request.user);
+                        }
                         continue;
                     }
 
@@ -415,7 +431,20 @@ pub async fn agent_process(
                 // An aborted turn, or one a newer turn has replaced: `/abort` already reset
                 // the session, and the queue belongs to whatever runs there now.
                 if !finished.current {
+                    // It may have handed its script to the background just as it was stopped.
+                    if let Some(user) = stopped_by.remove(&finished.task) {
+                        deps.detached.cancel_moved(&finished.session, Canceller::Person(user)).await;
+                    }
                     if !session_is_busy(&turns, &session_queues, &finished.session) {
+                        // Or opened a dialog just then. With a newer turn running, the open
+                        // dialog may be that one's.
+                        crate::questions::sensitive::abandon_session(
+                            &deps.storage,
+                            &deps.transport,
+                            &deps.questions,
+                            &finished.session,
+                        )
+                        .await;
                         clear_idle_scratch(&deps.storage, &finished.session).await;
                     }
                     continue;
@@ -809,6 +838,7 @@ async fn refresh_session_detail(
         request_prompt
     );
     let ctx = ToolContext {
+        handoff: Default::default(),
         direct_message: None,
         loaded_images: Default::default(),
         client: None,
@@ -891,6 +921,7 @@ enum TurnOutcome {
 
 /// A turn whose task has ended, with where its response was going.
 struct FinishedTurn {
+    task: TaskId,
     session: VizierSession,
     response_tx: Option<crate::transport::ResponseSender>,
     turn: TurnRef,
@@ -949,6 +980,10 @@ impl SessionTurns {
         self.spawned.get(id)?.1.clone()
     }
 
+    fn task_of(&self, session: &VizierSession) -> Option<TaskId> {
+        self.running.get(session).map(|(id, _)| *id)
+    }
+
     fn is_running(&self, session: &VizierSession) -> bool {
         self.running.contains_key(session)
     }
@@ -992,6 +1027,7 @@ impl SessionTurns {
                 self.running.remove(&session);
             }
             return Some(FinishedTurn {
+                task: id,
                 session,
                 response_tx,
                 turn,
@@ -1340,6 +1376,7 @@ async fn run_checkpoint(
     let messages = agent.replay(&history);
     let reactions = crate::agents::agent::system_prompt::reactions::reaction_digest(&history, 0);
     let ctx = ToolContext {
+        handoff: Default::default(),
         direct_message: None,
         loaded_images: Default::default(),
         client: None,

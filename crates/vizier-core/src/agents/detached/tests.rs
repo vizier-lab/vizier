@@ -51,6 +51,7 @@ fn chat() -> VizierSession {
 
 fn ctx(session: VizierSession, depth: u8) -> ToolContext {
     ToolContext {
+        handoff: Default::default(),
         direct_message: None,
         loaded_images: Default::default(),
         client: None,
@@ -74,7 +75,13 @@ fn ctx(session: VizierSession, depth: u8) -> ToolContext {
 }
 
 fn launch(code: &str, timeout_secs: u64) -> Launch {
-    Launch { intent: "test the thing".into(), code: code.into(), timeout_secs }
+    Launch {
+        intent: "test the thing".into(),
+        code: code.into(),
+        timeout_secs,
+        started: tokio::time::Instant::now(),
+        moved: false,
+    }
 }
 
 fn report(ok: bool, result: serde_json::Value) -> ExecutionReport {
@@ -215,6 +222,21 @@ async fn the_time_limit_stops_the_script() {
     assert_eq!(f.scripts.claim(&chat()).await.len(), 1, "a timed-out script is delivered");
 }
 
+/// A script that was already running when it was launched has only what is left of its limit.
+#[tokio::test]
+async fn the_time_limit_counts_from_when_the_script_started() {
+    let f = fixture();
+    let mut earlier = launch("1", 60);
+    earlier.started = tokio::time::Instant::now().checked_sub(Duration::from_secs(59)).unwrap();
+    let launched = std::time::Instant::now();
+    let script = f.scripts.launch(&ctx(chat(), 0), earlier, hanging(Default::default())).await.unwrap();
+    assert!(script.elapsed_secs(crate::time::now()) >= 59, "{:?}", script.created_at);
+
+    let stored = until_final(&f.storage, &script.id).await;
+    assert_eq!(stored.state, DetachedScriptState::TimedOut);
+    assert!(launched.elapsed() < Duration::from_secs(5), "{:?}", launched.elapsed());
+}
+
 #[tokio::test]
 async fn cancel_stops_the_task_and_nothing_is_delivered() {
     let f = fixture();
@@ -259,6 +281,38 @@ async fn cancel_cascades_to_a_script_launched_beneath_it() {
     let outcome = f.scripts.cancel(&outer.id, Canceller::Agent("agent-1".into())).await.unwrap();
     assert_eq!(outcome, CancelOutcome::Cancelled(vec![outer.id.clone(), inner.id.clone()]));
     until(|| outer_dropped.load(Ordering::SeqCst) && inner_dropped.load(Ordering::SeqCst)).await;
+}
+
+/// Stopping a conversation stops what the person moved out of its turns, and nothing else.
+#[tokio::test]
+async fn stopping_a_conversation_cancels_only_its_moved_scripts() {
+    let f = fixture();
+    let elsewhere = VizierSession("agent-1".into(), chat().1, Some("other".into()));
+    let mut ids = vec![];
+    for (session, moved) in [(chat(), true), (chat(), false), (elsewhere, true)] {
+        let launch = Launch { moved, ..launch("1", 60) };
+        ids.push(f.scripts.launch(&ctx(session, 0), launch, hanging(Default::default())).await.unwrap().id);
+    }
+    let person = Canceller::Person("dani".into());
+    let states = async || {
+        let mut states = vec![];
+        for id in &ids {
+            states.push(f.storage.get_detached_script(id).await.unwrap().unwrap().state);
+        }
+        states
+    };
+    let expected =
+        [DetachedScriptState::Cancelled, DetachedScriptState::Running, DetachedScriptState::Running];
+
+    f.scripts.cancel_moved(&chat(), person.clone()).await;
+    assert_eq!(states().await, expected);
+    let stopped = f.storage.get_detached_script(&ids[0]).await.unwrap().unwrap();
+    assert_eq!(stopped.cancelled_by, Some(person));
+    until(|| f.scripts.live_count() == 2).await;
+    assert!(f.scripts.claim(&chat()).await.is_empty(), "nothing is delivered for it");
+
+    f.scripts.cancel_moved(&chat(), Canceller::Person("someone else".into())).await;
+    assert_eq!(states().await, expected);
 }
 
 /// Another process cancelled the row: the task sees it at its next progress write and stops.
@@ -336,6 +390,61 @@ fn a_huge_outcome_is_cut_to_fit() {
     assert!(outcome.to_string().len() <= MAX_OUTCOME_BYTES, "{}", outcome.to_string().len());
     assert!(outcome["result"].as_str().unwrap().ends_with(delivery::CUT_MARKER));
     assert_eq!(outcome["files"][0], "a.png");
+}
+
+/// A call that never returns.
+struct Forever;
+
+#[async_trait::async_trait]
+impl crate::agents::tools::VizierTool for Forever {
+    type Input = serde_json::Value;
+    type Output = String;
+    fn category() -> Option<crate::agents::tools::ToolCategory> {
+        Some(crate::agents::tools::ToolCategory::Time)
+    }
+    fn name() -> String {
+        "wait_forever".into()
+    }
+    fn description(&self) -> String {
+        "Test.".into()
+    }
+    async fn call(&self, _: Self::Input, _: &ToolContext) -> Result<Self::Output, VizierError> {
+        std::future::pending().await
+    }
+}
+
+/// The message is read whatever happens to the script, and the agent is told why it is gone.
+#[tokio::test]
+async fn a_script_whose_move_cannot_be_recorded_is_cut_off_with_the_reason() {
+    let f = fixture();
+    let empty = rusqlite::Connection::open_in_memory().unwrap();
+    let nowhere = Arc::new(VizierStorage::new(SqlStorage::new(crate::storage::sql::SqlStore::sqlite(empty))));
+    let scripts = DetachedScripts::new(
+        nowhere.clone(),
+        VizierTransport::new(),
+        crate::file_manager::FileManager::new(
+            f._dir.path(),
+            Arc::new(crate::storage::blob::LocalBlobStore::new(f._dir.path())),
+        ),
+        Notifications::new(nowhere),
+    );
+    let router = ToolRouter { default_toolset: VizierToolSet::new().tool(Forever), ..ToolRouter::empty() };
+    let limits = SandboxLimits { timeout: Duration::from_secs(20), tools_enabled: true };
+    let tool = crate::agents::tools::python_for_tests(router, limits, Some(scripts.clone()));
+    let handoff = crate::agents::handoff::Handoff::new();
+    let ctx = ToolContext { handoff: handoff.clone(), ..ctx(chat(), 0) };
+
+    let input = serde_json::json!({ "intent": "wait", "code": "wait_forever()" });
+    let call = tool.call(serde_json::from_value(input).unwrap(), &ctx);
+    let press = async {
+        while !handoff.request() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    let (answer, ()) = tokio::time::timeout(Duration::from_secs(5), async { tokio::join!(call, press) }).await.unwrap();
+    let err = answer.unwrap_err();
+    assert!(err.0.starts_with("Interrupted: ") && err.0.contains("could not record the detached script"), "{err}");
+    assert_eq!(scripts.live_count(), 0);
 }
 
 /// Through the real `execute_python`: the handle comes back at once, and a value the turn

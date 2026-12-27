@@ -67,6 +67,7 @@ impl VizierAgent {
         history.extend(model.replay(&stretch.history));
 
         let ctx = ToolContext {
+            handoff: Default::default(),
             direct_message: None,
             loaded_images: Default::default(),
             client: None,
