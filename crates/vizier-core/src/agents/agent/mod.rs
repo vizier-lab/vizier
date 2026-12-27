@@ -1080,6 +1080,8 @@ impl VizierAgent {
                     self.transport.clone(),
                 );
                 client.announce().await;
+                let (storage, agent_id, lent) = (self.storage.clone(), session.0.clone(), client.names());
+                tokio::spawn(async move { crate::custom_tools::lent::remember(&storage, &agent_id, lent).await });
                 Some(client)
             }
             true => None,

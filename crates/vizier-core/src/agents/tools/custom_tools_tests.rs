@@ -97,6 +97,7 @@ fn fixture(interactive: bool) -> Fixture {
     let store = crate::tests_support::test_store(|| {
         let conn = rusqlite::Connection::open_in_memory().unwrap();
         crate::storage::sqlite::init_custom_tool_schema(&conn).unwrap();
+        conn.execute_batch("CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT NOT NULL)").unwrap();
         crate::storage::sql::SqlStore::sqlite(conn)
     });
     let storage = Arc::new(VizierStorage::new(SqlStorage::new(
@@ -372,4 +373,20 @@ async fn a_tool_attached_later_wins_the_name_and_the_custom_tool_needs_attention
     let names = crate::custom_tools::router_names(&f.router, &f.ctx).await;
     let listed = service.list("agent-1", Some(&names), None, true).await.unwrap();
     assert_eq!(listed["tools"][0]["needs_attention"]["name_taken"], true, "{listed}");
+}
+
+/// A function that calls a tool the person's app lends says so where that tool is not there.
+#[tokio::test]
+async fn a_lent_tool_that_is_not_here_is_named() {
+    let f = fixture(true);
+    let service = f.ctx.custom.tools.clone().unwrap();
+    crate::custom_tools::lent::remember(service.storage(), "agent-1", vec!["computer_do".into()]).await;
+    let object = json!({"type": "object"});
+    assert!(script(&f, &create("fill", object, "computer_do(steps=[])", "")).await.ok);
+    for code in ["fill()", "computer_do(steps=[])"] {
+        let message = script(&f, code).await.error.unwrap().message;
+        assert!(message.contains("computer_do is available only in some conversations"), "{code}: {message}");
+    }
+    let message = script(&f, "computer_dot()").await.error.unwrap().message;
+    assert!(!message.contains("only in some conversations"), "{message}");
 }

@@ -442,6 +442,11 @@ impl ClientTools {
             .map(|entry| &entry.declaration)
     }
 
+    /// The names the agent calls these tools by.
+    pub fn names(&self) -> Vec<String> {
+        self.entries.iter().map(|entry| entry.name.clone()).collect()
+    }
+
     /// The `client_tools_resolved` frame for one connection: the tools it declared.
     pub fn resolved_frame(&self, connection_id: &str) -> serde_json::Value {
         use crate::transport::frames::{ResolvedClientTool, ServerFrame};

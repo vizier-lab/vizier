@@ -19,6 +19,7 @@ use crate::{
         },
     },
     agents::tools::python::docs_tools::entry_doc,
+    custom_tools::lent,
     sandbox::{BridgeError, SandboxBridge, ToolFunctionDoc, ToolInvocationRecord, docs},
     schema::{VizierAttachment, VizierResponseContent},
 };
@@ -254,7 +255,14 @@ impl SandboxBridge for RouterBridge {
             None => {
                 return Err(match retired_hint(function) {
                     Some(hint) => BridgeError::Tool(hint.into()),
-                    None => BridgeError::UnknownFunction,
+                    None => match &self.ctx.custom.tools {
+                        Some(tools)
+                            if lent::names(tools.storage(), &self.ctx.session.0).await.iter().any(|name| name == function) =>
+                        {
+                            BridgeError::Tool(lent::not_here(function))
+                        }
+                        _ => BridgeError::UnknownFunction,
+                    },
                 });
             }
         };

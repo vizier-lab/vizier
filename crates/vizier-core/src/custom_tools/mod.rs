@@ -27,6 +27,7 @@ use crate::{
 pub mod access;
 pub mod calls;
 pub mod catalogue;
+pub mod lent;
 pub mod naming;
 pub mod run;
 pub mod schema;
@@ -79,6 +80,10 @@ pub struct ToolNames {
     /// The category each name is listed under, which an app's requirement check reads.
     #[serde(default)]
     pub categories: std::collections::BTreeMap<String, String>,
+    /// Tools a client has lent this agent in some conversation ([`lent`]). A custom tool may call
+    /// them, though they are not there everywhere. Read where the names are used, never published.
+    #[serde(skip)]
+    pub lent: Vec<String>,
 }
 
 impl ToolNames {
@@ -89,11 +94,18 @@ impl ToolNames {
             names: tools.iter().map(|(name, _)| name.clone()).collect(),
             model_backed: router.model_backed_names(),
             categories: tools.into_iter().collect(),
+            lent: vec![],
         }
     }
 
-    fn known(&self) -> HashSet<String> {
+    /// The names that are taken.
+    pub fn known(&self) -> HashSet<String> {
         self.names.iter().cloned().collect()
+    }
+
+    /// The names a client lends.
+    pub fn lent(&self) -> HashSet<String> {
+        self.lent.iter().cloned().collect()
     }
 
     fn backed(&self) -> HashSet<String> {
@@ -252,7 +264,8 @@ impl CustomTools {
     /// The agent's published tool names, if they are published and live.
     pub async fn published_names(&self, agent_id: &str) -> Option<ToolNames> {
         let state = self.state.as_ref()?;
-        crate::agents::views::read_tool_names_from(state, agent_id).await
+        let names = crate::agents::views::read_tool_names_from(state, agent_id).await?;
+        Some(ToolNames { lent: lent::names(&self.storage, agent_id).await, ..names })
     }
 
     /// The category lines a turn starting now shows: categories with at least one enabled
@@ -322,9 +335,11 @@ impl CustomTools {
     ) -> anyhow::Result<(Value, Option<CustomTool>)> {
         let tools = self.tools(&env.agent_id).await?;
         let known = env.names.as_ref().map(ToolNames::known);
+        let lent = lent::names(&self.storage, &env.agent_id).await.into_iter().collect();
         let checked = validate::validate_definition(
             &mut definition,
             known.as_ref(),
+            &lent,
             &tools,
             editing.map(|tool| tool.id.as_str()),
         );
@@ -669,6 +684,7 @@ impl CustomTools {
     ) -> anyhow::Result<Value> {
         let tools = self.tools(agent_id).await?;
         let known = names.map(ToolNames::known);
+        let lent = lent::names(&self.storage, agent_id).await.into_iter().collect();
         let backed = names.map(ToolNames::backed).unwrap_or_default();
         let listed: Vec<Value> = tools
             .iter()
@@ -681,8 +697,12 @@ impl CustomTools {
                     row["disabled_by"] = json!(by.label());
                 }
                 row["model_backed"] = json!(validate::model_backed(&tool.current.definition.calls, &backed, &tools));
-                if let Some(attention) = validate::attention(tool, known.as_ref(), &tools) {
+                if let Some(attention) = validate::attention(tool, known.as_ref(), &lent, &tools) {
                     row["needs_attention"] = attention;
+                }
+                let some = validate::lent_calls(&tool.current.definition.calls, &lent, &tools);
+                if !some.is_empty() {
+                    row["lent_tools"] = json!(some);
                 }
                 row["author"] = json!(tool.current.actor.label());
                 row["description"] = json!(tool.current.definition.description);
@@ -723,8 +743,9 @@ impl CustomTools {
             _ => tool.current.clone(),
         };
         let known = names.map(ToolNames::known);
+        let lent = lent::names(&self.storage, agent_id).await.into_iter().collect();
         let backed = names.map(ToolNames::backed).unwrap_or_default();
-        let attention = validate::attention(tool, known.as_ref(), &tools);
+        let attention = validate::attention(tool, known.as_ref(), &lent, &tools);
         Ok(json!({
             "name": tool.name,
             "call_as": tool.name,
@@ -742,6 +763,7 @@ impl CustomTools {
             "callers": validate::callers(&tool.name, &tools),
             "model_backed": validate::model_backed(&tool.current.definition.calls, &backed, &tools),
             "needs_attention": attention,
+            "lent_tools": validate::lent_calls(&tool.current.definition.calls, &lent, &tools),
             "updated_at": tool.updated_at,
             "last_called_at": tool.last_called_at,
         }))
