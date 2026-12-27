@@ -8,6 +8,8 @@
 
 **Input**: User description: "Make Companion mode faster, in one spec. Part A: fewer rounds (several steps in one call that name controls directly, what changed returned after each action, fewer failed calls, saved functions working with Companion). Part B: a fast path that runs simple commands such as 'scroll down', 'press Save' or 'switch to tab 2' without the model, and later runs saved functions the same way. Everything keeps the existing consent, per-step question and Stop checks."
 
+**Builds on**: [091-companion-mode](../091-companion-mode/spec.md), [100-send-now-background](../100-send-now-background/spec.md) (what "Send now" does to a running step) and [101-on-device-speech](../101-on-device-speech/spec.md) (where speech is recognised).
+
 ## Where the time goes today
 
 Measured from the local app's records (metadata only). The sample is small: 7 Companion turns, nearly all on one fast model. It is the baseline the success criteria compare against.
@@ -123,6 +125,8 @@ A person types or says "scroll down", "press Save" or "switch to tab 2", and it 
 5. **Given** "press Send", **When** it matches, **Then** the person is still asked before it is sent.
 6. **Given** a command was done this way, **When** the person next asks the agent something, **Then** the agent knows what was done.
 7. **Given** the agent is working, or waiting for an answer to a question it asked, **When** the person sends words that would match, **Then** they go to the agent.
+8. **Given** speech is recognised on the person's computer, or on the server, **When** they say a command, **Then** it behaves the same in both.
+9. **Given** words said that are not a command, **When** the fast path lets them go, **Then** they reach the agent in the order they were said, as a spoken message with its recording, as today.
 
 ---
 
@@ -149,9 +153,13 @@ A person says the name of a function, or a phrase they set for it, and it runs a
 - A question to the person inside a function waits longer than a function is normally allowed to run: the wait for the person is not cut off.
 - The text that says what changed contains a password field or instructions written by someone else: passwords stay left out, and the text stays other people's content, never instructions.
 - Several windows are shared and a command names a control that is in more than one, or "scroll down" does not say which: the words go to the agent.
+- The person presses "Send now", or a call is cancelled or times out, while a list of steps is running: no further step runs, and the agent is not left believing the rest happened.
+- A saved function is moved to the background by "Send now" before it first touches the screen: its screen step is refused with that reason, and nothing on screen is done.
 - The window changes between matching a command and acting on it: nothing is done to a different control; the words go to the agent.
 - A command is matched but fails before anything changed: the words go to the agent with what happened. If something may already have changed, the person is told and nothing is retried.
 - Speech is misheard: only an exact match acts, and sends and deletes are still asked about.
+- Speech can't be recognised (the model isn't downloaded, recognition fails, or speech is unavailable for this agent): there are no spoken commands, the person is told as today, and typed commands still work.
+- A sentence is said while an earlier one is still being recognised or has gone to the agent: it does not act ahead of the earlier one.
 - A message has attachments or other things added to it, or is a skill or queued command: it is never treated as a fast command.
 - Click and type is not allowed by the level, or nothing is shared: the fast path does nothing and the words go to the agent.
 - The server is too old to record a fast command: the fast path is off and everything goes to the agent.
@@ -171,6 +179,7 @@ A person says the name of a function, or a phrase they set for it, and it runs a
 - **FR-004**: The agent MUST be able to send an ordered list of steps in one call, each naming its control by what it is called and, where needed, what kind it is, without having read the window first.
 - **FR-005**: Each step's control MUST be found when the step is reached. A missing or ambiguous control MUST stop the list with nothing done for that step, and MUST NOT be guessed.
 - **FR-006**: The result MUST say which steps were done, which one stopped the list and why, and which did not run.
+- **FR-025**: When the call that carries a list is cancelled for any reason (Stop, "Send now", a time limit, a lost connection), no further step MUST run.
 - **FR-007**: A keyboard step MUST accept a sequence of key combinations, each held to the existing key rules.
 - **FR-008**: Each step MUST state what it causes (nothing, sends, deletes), as a single action does today.
 
@@ -194,7 +203,8 @@ A person says the name of a function, or a phrase they set for it, and it runs a
 
 - **FR-016**: The system MUST run a command without the model only when the whole of the words match a small, fixed set of command forms and name exactly one thing on screen. Matching by similarity of meaning MUST NOT decide what runs.
 - **FR-017**: The first set MUST cover pressing a named control, scrolling up and down, and switching to a tab by number or name.
-- **FR-018**: The fast path MUST apply to both typed messages and complete live voice sentences, with the same rules, for agents on this computer and on a server.
+- **FR-018**: The fast path MUST apply to both typed messages and complete live voice sentences, with the same rules, for agents on this computer and on a server, and wherever their speech is recognised.
+- **FR-026**: A spoken sentence MUST NOT reach the agent before it is known whether it is a command. One that runs as a command MUST keep its recording and words in the conversation and MUST NOT start or join an agent turn; any other MUST be sent as today.
 - **FR-019**: Anything that does not match exactly MUST reach the agent unchanged, with no noticeable added delay.
 - **FR-020**: A fast command and its outcome MUST be recorded in the conversation, visible to the person on every device and known to the agent from its next turn.
 - **FR-021**: The fast path MUST NOT act while the agent is working or has a question open.
@@ -223,7 +233,7 @@ A fixed set of tasks of the same kinds as the baseline (filling in a form, filli
 - **SC-002**: Time to finish the tasks, not counting the person's time answering questions, drops by at least 40%.
 - **SC-003**: Failed screen calls drop from 21% to 10% or less, and failed background actions from 48% to 15% or less.
 - **SC-004**: A repeated task saved as a function finishes in 3 rounds or fewer in a new conversation.
-- **SC-005**: A typed fast command takes effect within 1 second of being sent; a spoken one within 1 second of its words being recognised. Neither uses the model.
+- **SC-005**: A typed fast command takes effect within 1 second of being sent; a spoken one within 1 second of its words being recognised. Neither uses the agent's model, and a spoken sentence that is not a command reaches the agent no more than 0.2 seconds later than today.
 - **SC-006**: On a test set of at least 50 near-miss phrases (negations, additions, ambiguous names, ordinary talk), the fast path acts on none.
 - **SC-007**: No send or delete happens without the question that is asked today, in any of the new ways of acting.
 
@@ -236,6 +246,8 @@ A fixed set of tasks of the same kinds as the baseline (filling in a form, filli
 - Where the system cannot borrow the mouse (Linux on Wayland), commands that need it go to the agent.
 - From reading the code, not running it: a function saved in a Companion chat can already call screen tools. Planning must confirm this before building story 4.
 - A function can use a lent tool in validation only if the system has seen that tool offered to the agent; how long it remembers that is for planning.
-- Spoken sentences are recognised away from the screen today and go straight to the agent. Planning must settle how a matching sentence is held back, for local and server agents alike.
+- Spoken commands mean sentences in a live voice call. A voice message recorded and then sent is an ordinary message.
+- Speech is recognised either on the server (by the agent's worker) or on the person's computer, as set for the deployment. In both, the sentence is sent to the agent by whoever holds the call, without asking the screen first. Planning must settle how it is held back in each; with recognition on the computer the words are known there first, on the server they are not.
+- "Send now" already cuts off a step that is using the person's device. The app does not yet stop its own work when such a call is cancelled, so FR-025 is new behaviour.
 - No new screens are expected for stories 1 to 3 and 5 beyond how steps and fast commands read in the conversation. Those, the Functions page note and the function phrase setting need a design before UI work.
 - Out of scope: matching by similarity of meaning, recording the person's own actions to replay, commands in languages other than English, and any change to what Companion may see or do.
