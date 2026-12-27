@@ -10,6 +10,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 use tokio_tungstenite::tungstenite::{self, Message, client::IntoClientRequest, http::HeaderValue};
+use vizier_core::service::files::too_large;
 use vizier_http::ApiVersion;
 
 use super::{
@@ -29,6 +30,9 @@ pub const REQUIRED_API: ApiVersion = vizier_http::API_VERSION;
 /// How long a request may take before the server counts as unreachable. A file transfer is
 /// bounded by progress, not by this.
 const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// What an upload may weigh beside its file, as the server allows it.
+const FORM_ALLOWANCE: u64 = 64 * 1024;
 
 /// Called when the server answers `401`: the session is gone (revoked, expired, password
 /// changed), and the account is now signed out.
@@ -86,6 +90,19 @@ impl Remote {
         let content_type = response.headers().get("content-type").and_then(|v| v.to_str().ok()).map(str::to_owned);
         let bytes = response.bytes().await.map_err(|e| unreachable(&e))?;
         ipc::api_reply(status, content_type.as_deref(), &bytes)
+    }
+
+    /// The server refuses a file over its limit without reading it, and closing on a sender
+    /// that is still writing can lose that answer. It is given here instead.
+    async fn refused_for_size(&self, length: u64) -> Option<ApiReply> {
+        let url = format!("{}/api/v1/utils/capabilities", self.base_url);
+        let reply = self.reply(self.http.get(url).bearer_auth(&self.token)).await.ok()?;
+        let limit = reply.body["data"]["max_upload_bytes"].as_u64()?;
+        // `length` counts the form around the file too.
+        (length > limit + FORM_ALLOWANCE).then(|| {
+            let (status, body) = vizier_http::error::envelope(&too_large(Some(limit)));
+            ApiReply { status, body }
+        })
     }
 
     fn socket_url(&self, path: &str) -> String {
@@ -183,7 +200,10 @@ impl Backend for Remote {
             .header("content-type", content_type)
             .header("content-length", length)
             .body(reqwest::Body::wrap_stream(body));
-        self.reply(request).await
+        match self.reply(request).await {
+            Err(e) if e.code == "unreachable" => self.refused_for_size(length).await.ok_or(e),
+            reply => reply,
+        }
     }
 
     async fn download(&self, uri: &str) -> Result<StreamReply, IpcError> {
