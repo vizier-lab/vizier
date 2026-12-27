@@ -22,7 +22,7 @@ Two operations are added to `AgentsClient` (`crates/vizier-core/src/agents_clien
 | Case | Caller sees | The call |
 |---|---|---|
 | Nobody holds the agent | `AgentUnavailable(NoOwner)`, at once | stays open, sentence reported as failed |
-| Worker lost, or too old to know the operation | `AgentUnavailable(OwnerLost)`, after `SPEECH_TIMEOUT` (60 s) | same |
+| Worker lost, or too old to know the operation | `AgentUnavailable(OwnerLost)`, after `SPEECH_TIMEOUT` (120 s: a long sentence on a slow worker takes over a minute) | same |
 | Agent has no recogniser any more | refusal `no_recognizer` | ends with `agent_changed` |
 | Agent has no voice any more | refusal `no_voice` | goes on in text; `replies` control sent |
 | Model or provider failed | its message | stays open, shown as today |

@@ -98,4 +98,6 @@ About 1.8 GB of memory (dev build, CPU). The file is 327 MB. The same 71 charact
 - Linux and Windows get no such help, so **step 3 starts by measuring an ordinary laptop on each**. If they can't keep up, the app says the computer is too slow for the voice and answers in text.
 - A 400-character segment is about 25 s, or 0.8 MB at 16 kHz, so R2's blob path is rare.
 
-**Not measured**: the hop to the worker (SC-009). It needs step 1's code, and quickstart section 1 says how.
+**The trip to the worker (SC-009)**, `measure_the_trip_to_the_worker` in `crates/vizier-fleet/tests/vizier_bus.rs`: a gateway asks a worker that joined Vizier's bus over TCP, 500 sentences, twice. Dev build, same computer, other builds running: median 0.3 to 0.4 ms, 95% within 0.5 to 0.9 ms, worst 8.4 ms. The reply is 0.1 s of sound (3 KB), and both ends share one computer, so a data centre's network and a full-size reply (up to 1 MB) come on top. The limit is 150 ms.
+
+**Not measured**: a Windows, Linux or older Mac laptop; SC-003 and SC-004 in the app itself; the trip on a cluster of several machines, or over NATS.

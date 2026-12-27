@@ -111,7 +111,7 @@ docs/architecture/{live-voice,agents,desktop,tools}.md, docs/feature-map.md
 |---|---|
 | Waiting for the device's text blocks its own socket | Sentences wait in the session, not in the reading loop; a test sends the end and the text on one socket. |
 | Sentences reach the agent out of order | One queue, released from the front. |
-| The first sentence after an agent moves waits for a model to load | The call says it is waiting; the 60 s limit covers a load, not a download, which happens while the agent is built. |
+| The first sentence after an agent moves waits for a model to load | The call says it is waiting; the 120 s limit covers a load, not a download, which happens while the agent is built. |
 | A malicious server names a model to download | A fixed list in the app, and a checksum. |
 | Slow computers can't speak in real time (likely: an M5 needs 0.57 s per second of sound today) | Accelerate on macOS; a measurement on ordinary laptops opens step 3; a computer that can't keep up answers in text and says why. |
 | Both models take about 2.4 GB of memory on the person's computer | A model is loaded on first use and freed when the call or message is done with it for a while. |

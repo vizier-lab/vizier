@@ -26,7 +26,7 @@ One function computes it, for hearing and for speaking. Building an agent makes 
 | `hears`, `speaks` | the place of each half, for this call |
 | `awaiting_text` | closed sentences waiting for the device's text, oldest first: id, recording, when it was said |
 
-A sentence: open → closed (`heard`) → text → sent. It leaves the queue on text, error, or the call's end.
+A sentence: open → closed (`heard`) → text → sent. It leaves the queue on text or error, in order. An interruption, or an ending by force, drops it; hanging up does not, so what was just said is still sent, as before.
 
 ## On-device model (files in the app)
 

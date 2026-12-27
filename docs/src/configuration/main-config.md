@@ -43,6 +43,9 @@ vizier:
       jwt_expiry_hours: 720           # default 720 (30 days)
       ws_idle_timeout_secs: 300       # default 300 (5 minutes)
 
+  # ── Speech (read every start) ──
+  local_speech: server                # default server; device = the desktop app runs whisper and kokoro
+
   # ── Runtime ──
   worker_threads: 4                   # tokio worker threads, default 4
 
@@ -95,6 +98,22 @@ vizier:
 Also `--max-upload-mb` or `VIZIER_MAX_UPLOAD_MB`, which win over the file. A file over the limit is refused; one sent through Discord, Telegram or WhatsApp is left out, and the message says so. A proxy in front of Vizier may have a lower limit of its own, such as nginx's `client_max_body_size`. In a [cluster](../fleet/guide.md), give every node the same value.
 
 The desktop app has no limit on this computer. To set one, add `"max_upload_mb": 100` to its `desktop.json` and start the app again.
+
+### `local_speech`
+
+Where Vizier's own speech models, `whisper` and `kokoro`, run.
+
+| Value | Description |
+|-------|-------------|
+| `server` (default) | On the server; in a [cluster](../fleet/guide.md), on the agent's worker. |
+| `device` | In the desktop app of whoever is talking to the agent. The server never downloads or loads them. |
+
+```yaml
+vizier:
+  local_speech: device
+```
+
+With `device`, agents on these models can't hear or speak in browsers, chat channels, API clients or unattended work: see [On-device speech](./live-voice.md#on-device-speech). Hosted speech providers work the same either way. Any other value stops the server at start. In a cluster, set the same value on every node. The desktop app's own agents ignore it.
 
 ### `subagents`
 

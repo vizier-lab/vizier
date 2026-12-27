@@ -32,6 +32,8 @@ Each feature has a switch and its own provider and model. In the API the switch 
 
 Cloud providers use the credentials you saved under **Settings → Providers** (or the provider's environment variable); there is no separate key per feature.
 
+`kokoro` and `whisper` run on the server by default. A server can leave them to the desktop app instead, with [`local_speech: device`](./live-voice.md#on-device-speech).
+
 ## TTS providers (`tts_settings.provider`)
 
 | Provider | Default model | Default voice | Credential |

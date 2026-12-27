@@ -1,6 +1,6 @@
 # Contract: topic socket and API additions
 
-All additive: `API_VERSION` 1.7 → 1.8, with `api.lock.json`, `webui/app/api/schema.d.ts` and the proto regenerated. A client that knows none of this works as before in server mode.
+All additive: `API_VERSION` 1.9 → 1.10, with `api.lock.json`, `webui/app/api/schema.d.ts` and the proto regenerated. A client that knows none of this works as before in server mode.
 
 ## REST
 
