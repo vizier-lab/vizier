@@ -171,6 +171,15 @@ impl ClientConnection {
         }
     }
 
+    /// Write one frame, waiting for room: for what may not be lost. `false` once the socket is gone.
+    pub async fn deliver(&self, frame: serde_json::Value) -> bool {
+        let outbound = self.outbound.lock().ok().and_then(|tx| tx.clone());
+        match outbound {
+            Some(tx) => tx.send(frame).await.is_ok(),
+            None => false,
+        }
+    }
+
     /// The socket ended: every waiting call is answered `Disconnected`, and nothing more is
     /// written.
     pub fn close(&self) {

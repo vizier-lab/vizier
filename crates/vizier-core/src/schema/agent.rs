@@ -746,6 +746,11 @@ impl TtsProvider {
         })
     }
 
+    /// Whether this is a model Vizier runs itself, rather than a service it calls.
+    pub fn is_own_model(&self) -> bool {
+        matches!(self, Self::Kokoro)
+    }
+
     pub fn default_voice(&self) -> &str {
         match self {
             Self::Openai => "alloy",
@@ -814,6 +819,11 @@ impl SttProvider {
             Self::Gemini => ProviderId::GOOGLE,
             Self::Whisper | Self::Dummyplug => return None,
         })
+    }
+
+    /// Whether this is a model Vizier runs itself, rather than a service it calls.
+    pub fn is_own_model(&self) -> bool {
+        matches!(self, Self::Whisper)
     }
 
     pub fn default_model(&self) -> &str {

@@ -299,8 +299,9 @@ message GetAgentResponseData {
   bool image_gen = 14;
   ImageGenToolSettings image_gen_settings = 15;
   IndexerConfig indexer = 16;
-  // Whether this agent can hold a live voice conversation: it has speech recognition. With no
-  // voice (`tts`) it answers in text.
+  // Whether this agent can hold a live voice conversation from any client: it has speech
+  // recognition on the server. With no voice (`tts`) it answers in text. `false` when `speech`
+  // says it listens on the device; the desktop app can hold a call with it all the same.
   bool live_voice = 17;
   // How long a silence ends the utterance, from the agent's live voice settings (G1).
   //
@@ -329,6 +330,7 @@ message GetAgentResponseData {
   bool reflection_enabled = 37;
   Activities activities = 38;
   optional Effort.Enum effort = 39;
+  AgentSpeechPlaces speech = 40;
 }
 
 message GetAgentSharingRequest {

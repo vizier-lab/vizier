@@ -85,6 +85,17 @@ pub(crate) fn over_limit_note(filename: &str, size: u64, limit: Option<u64>) -> 
     ))
 }
 
+/// What the agent is told of a voice message it has no way to listen to, because speech is
+/// recognised on people's own computers and a chat platform isn't one. `None` when it can listen,
+/// or was never meant to.
+#[cfg(any(feature = "channel-discord", feature = "channel-whatsapp"))]
+pub(crate) async fn unheard_note(deps: &VizierDependencies, agent_id: &str) -> Option<String> {
+    use crate::storage::agent::AgentStorage;
+    let config = deps.storage.get_agent(agent_id).await.ok().flatten()?;
+    let hears = crate::speech::hears(&config, deps.config.local_speech);
+    (hears == crate::speech::SpeechPlace::Device).then(|| crate::speech::UNHEARD_NOTE.to_string())
+}
+
 /// Say `notes` after what the person wrote.
 #[cfg(any(feature = "channel-discord", feature = "channel-telegram", feature = "channel-whatsapp"))]
 pub(crate) fn with_notes(text: String, notes: &[String]) -> String {
@@ -132,5 +143,34 @@ mod over_limit_tests {
         assert_eq!(with_notes(String::new(), std::slice::from_ref(&note)), note);
         assert_eq!(with_notes("look".into(), &[]), "look");
         assert_eq!(with_notes("look".into(), std::slice::from_ref(&note)), format!("look\n\n{note}"));
+    }
+}
+
+#[cfg(all(test, any(feature = "channel-discord", feature = "channel-whatsapp")))]
+mod unheard_tests {
+    use super::*;
+    use crate::config::{LocalSpeech, VizierConfig};
+    use crate::schema::agent::SttProvider;
+    use crate::storage::agent::AgentStorage;
+
+    /// Only an agent whose recogniser moved to people's computers says it can't listen.
+    #[tokio::test]
+    async fn a_voice_message_is_noted_only_when_nobody_here_can_listen() {
+        for (local_speech, enabled, provider, noted) in [
+            (LocalSpeech::Device, true, SttProvider::Whisper, true),
+            (LocalSpeech::Device, true, SttProvider::Groq, false),
+            (LocalSpeech::Device, false, SttProvider::Whisper, false),
+            (LocalSpeech::Server, true, SttProvider::Whisper, false),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let config = VizierConfig { local_speech, ..VizierConfig::with_workspace(dir.path().to_path_buf()) };
+            let deps = VizierDependencies::new(config).await.unwrap();
+            let mut agent = crate::tests_support::agent_config("ada");
+            agent.tools.stt.enabled = enabled;
+            agent.tools.stt.settings.provider = provider.clone();
+            deps.storage.create_agent("ada", &agent).await.unwrap();
+            let note = unheard_note(&deps, "ada").await;
+            assert_eq!(note.is_some(), noted, "{local_speech:?} {enabled} {provider:?}");
+        }
     }
 }

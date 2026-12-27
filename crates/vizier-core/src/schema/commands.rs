@@ -252,6 +252,38 @@ pub enum AgentCommand {
         check: crate::schema::trigger::MonitorCheck,
         resp: tokio::sync::oneshot::Sender<crate::schema::trigger::CheckOutcome>,
     },
+    /// Recognise a stored recording with the agent's own Speech-to-Text. Never waits for a turn.
+    Transcribe {
+        agent_id: String,
+        session: crate::schema::VizierSession,
+        recording: VizierAttachment,
+        resp: tokio::sync::oneshot::Sender<Result<String, SpeechFailure>>,
+    },
+    /// Say a text in the agent's own voice. Never waits for a turn.
+    Speak {
+        agent_id: String,
+        session: crate::schema::VizierSession,
+        text: String,
+        resp: tokio::sync::oneshot::Sender<Result<SpokenAudio, SpeechFailure>>,
+    },
+}
+
+/// Why an agent could not hear or speak.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SpeechFailure {
+    /// The agent has no Speech-to-Text.
+    NoRecognizer,
+    /// The agent has no Text-to-Speech.
+    NoVoice,
+    Failed(String),
+}
+
+/// PCM16 mono at 16 kHz.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SpokenAudio {
+    Pcm(Vec<u8>),
+    /// Too long for one bus message: a blob the reader deletes once it has it.
+    Stored { key: String },
 }
 
 impl AgentCommand {
@@ -266,6 +298,8 @@ impl AgentCommand {
             | Self::IntegrationStatus { agent_id, .. }
             | Self::Restart { agent_id, .. }
             | Self::RunCheck { agent_id, .. }
+            | Self::Transcribe { agent_id, .. }
+            | Self::Speak { agent_id, .. }
             | Self::AgentHealth { agent_id, .. } => agent_id,
             Self::HealthCheck { .. } => "",
         }

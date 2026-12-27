@@ -154,6 +154,7 @@ impl VizierScheduler {
                             Ok(purged) => tracing::info!("purged {} notification(s) past retention", purged),
                             Err(e) => tracing::warn!("failed to purge old notifications: {}", e),
                         }
+                        crate::cleanup::purge_speech(&self.deps, crate::time::now()).await;
                         // Connect codes nobody redeemed.
                         let now_ms = crate::time::now().timestamp_millis();
                         if let Err(e) = self.deps.storage.purge_expired_connect_codes(now_ms).await {

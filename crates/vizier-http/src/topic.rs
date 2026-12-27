@@ -22,6 +22,7 @@ use vizier_core::{
         Borrower, VizierAttachmentContent, VizierChannelId, VizierRequest, VizierRequestContent, VizierSession,
     },
     service::ServiceError,
+    speech::{self, SpeechPlace},
     storage::agent::AgentStorage,
     storage::user::UserStorage,
     transport::{
@@ -168,6 +169,8 @@ pub struct TopicConnection {
     storage: Arc<vizier_core::storage::VizierStorage>,
     limits: ClientLimits,
     connection: Arc<ClientConnection>,
+    /// The call this socket ended last, which may still be owed the words of what was just said.
+    ended_call: std::sync::Mutex<Option<Arc<vizier_core::live_voice::LiveVoiceSession>>>,
     /// Where this process finds the socket a request names; the binding holds only its id.
     connections: vizier_core::agents::client::ClientConnections,
     /// Which device lends its tools to which conversation.
@@ -290,6 +293,7 @@ impl TopicConnection {
             storage: deps.storage.clone(),
             limits,
             connection,
+            ended_call: Default::default(),
             connections: deps.client_connections.clone(),
             hosts,
             hosting: AtomicBool::new(false),
@@ -510,6 +514,18 @@ impl TopicConnection {
                         return;
                     }
                 };
+                let config = self.services.deps().storage.get_agent(&self.session.0).await.ok().flatten();
+                let local_speech = self.services.deps().config.local_speech;
+                let places = config
+                    .as_ref()
+                    .map(|config| (speech::hears(config, local_speech), speech::speaks(config, local_speech)));
+                if places.is_some_and(|(hears, _)| hears == SpeechPlace::Device) && !start.device.hears {
+                    self.send_live_voice(LiveVoiceControl::Error {
+                        kind: EndReason::OnDeviceOnly,
+                        message: "this agent listens on your own computer; call it from the Vizier desktop app".into(),
+                    });
+                    return;
+                }
                 if let Some(existing) = sessions.get(&self.session).filter(|call| {
                     // One that ended without being cleared away is no reason to refuse a new one.
                     if call.is_stopped() {
@@ -522,6 +538,9 @@ impl TopicConnection {
                         // re-binds the lane, which is what keeps the session from going silent.
                         existing.rebind(self.connection.clone());
                         existing.set_client(client);
+                        if let Some((hears, speaks)) = places {
+                            existing.share_with(start.device, hears, speaks);
+                        }
                         existing.settle();
                         existing.set_spoken_replies(start.spoken_replies);
                         return;
@@ -533,17 +552,14 @@ impl TopicConnection {
                     return;
                 }
 
-                let config = match self.services.deps().storage.get_agent(&self.session.0).await {
-                    Ok(Some(config)) => config,
-                    _ => {
-                        self.send_live_voice(LiveVoiceControl::Error {
-                            kind: EndReason::AgentChanged,
-                            message: "the agent is not available".into(),
-                        });
-                        return;
-                    }
+                let (Some(config), Some((hears, speaks))) = (config, places) else {
+                    self.send_live_voice(LiveVoiceControl::Error {
+                        kind: EndReason::AgentChanged,
+                        message: "the agent is not available".into(),
+                    });
+                    return;
                 };
-                if !vizier_core::service::agents::live_voice_available(&config) {
+                if hears == SpeechPlace::Off {
                     // An agent that cannot hear holds no call; the frame is ignored and the socket
                     // stays open.
                     return;
@@ -557,33 +573,18 @@ impl TopicConnection {
                     agent_id = %self.session.0,
                     stt_provider = ?stt.provider,
                     stt_model = stt.model.as_deref().unwrap_or("-"),
-                    voice = config.tools.tts.enabled,
+                    hears = ?hears,
+                    speaks = ?speaks,
                     tts_provider = ?tts.provider,
                     tts_model = tts.model.as_deref().unwrap_or("-"),
                     tts_voice = tts.voice.as_deref().unwrap_or("-"),
                     "live voice engines chosen for this call"
                 );
-                let engines = match vizier_core::live_voice::CascadeEngines::of_agent(
-                    &config,
-                    self.services.deps(),
-                    &self.session.0,
-                )
-                .await
-                {
-                    Ok(engines) => std::sync::Arc::new(engines)
-                        as std::sync::Arc<dyn vizier_core::live_voice::LiveVoiceEngines>,
-                    Err(e) => {
-                        self.send_live_voice(LiveVoiceControl::Error {
-                            kind: EndReason::ProviderFailed,
-                            message: format!("the speech providers could not start: {e}"),
-                        });
-                        return;
-                    }
-                };
+                let engines =
+                    vizier_core::live_voice::AgentSpeech::of_call(self.services.deps(), &self.session, &config);
                 // T095-T097: one call per person, across conversations. Starting here
                 // moves the one that is running elsewhere instead of leaving two behind. This runs
-                // after the engines are ready, so a start that cannot begin does not kill a call
-                // that is already working.
+                // last, so a start that cannot begin does not kill a call that is already working.
                 if let Some(previous) = sessions
                     .move_owned_elsewhere(
                         &self.session,
@@ -594,13 +595,11 @@ impl TopicConnection {
                 {
                     debug_assert_eq!(previous.state(), SessionState::Ended);
                 }
-                let language = stt.language.clone();
                 let session = sessions
                     .start(self.session.clone(), || {
                         vizier_core::live_voice::LiveVoiceSession::new(
                             self.session.clone(),
                             self.principal.username.clone(),
-                            language,
                             settings,
                             self.connection.clone(),
                             self.transport.clone(),
@@ -609,6 +608,7 @@ impl TopicConnection {
                     .unwrap_or_else(|existing| existing);
                 session.set_engines(engines);
                 session.set_storage(self.storage.clone(), self.services.deps().file_manager.clone());
+                session.share_with(start.device, hears, speaks);
                 session.set_description(description);
                 session.set_client(client);
                 // T110: remember which key opened this call, so revoking or lapsing it can end the
@@ -686,6 +686,21 @@ impl TopicConnection {
                     }
                 }
             }
+            ClientAction::UtteranceText(said) => {
+                use vizier_core::live_voice::Words;
+                let words = match said.error {
+                    Some(_) => Words::Failed("the computer could not recognise that; say it again".into()),
+                    None if said.text.trim().is_empty() => Words::Nothing,
+                    None => Words::Text(said.text),
+                };
+                // The words of the last sentence may come after the person hung up.
+                let ended = self.ended_call.lock().ok().and_then(|call| call.clone());
+                for call in sessions.get(&self.session).filter(|s| owned(s)).into_iter().chain(ended) {
+                    if call.device_heard(&said.utterance_id, words.clone()).await {
+                        return;
+                    }
+                }
+            }
             ClientAction::SpeechStart(start) => {
                 let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
                     return;
@@ -723,6 +738,9 @@ impl TopicConnection {
                 };
                 session.end(EndReason::PressedAgain);
                 sessions.remove(&self.session, &session);
+                if let Ok(mut ended) = self.ended_call.lock() {
+                    *ended = Some(session);
+                }
             }
         }
     }
@@ -789,8 +807,11 @@ impl TopicConnection {
         Ok(request)
     }
 
-    /// Recognise one closed utterance and, if it said anything, drive a spoken turn. `extras` is
-    /// what its end frame carried; one the length limit closed has none.
+    /// Keep one closed utterance's recording and hand it to the call, which recognises it and sends
+    /// it. `extras` is what its end frame carried; one the length limit closed has none.
+    ///
+    /// Recognition is never awaited here: the next frame on this socket may be a typed message or
+    /// the end of the call.
     async fn drive_utterance(
         &self,
         session: std::sync::Arc<vizier_core::live_voice::LiveVoiceSession>,
@@ -801,107 +822,56 @@ impl TopicConnection {
 
         // The moment the person finished: what the message is stamped with.
         let said_at = vizier_core::time::now();
-        if utterance.too_short() {
-            // FR-024: the audio stopped, nothing is submitted, the session listens again.
+        let not_sent = || {
             self.send_live_voice(LiveVoiceControl::Transcript {
                 utterance_id: utterance.id.clone(),
                 text: String::new(),
                 submitted: false,
                 carried: false,
             });
+        };
+        if utterance.too_short() {
+            not_sent();
             return;
         }
-        let Some(engines) = session.engines() else {
-            return;
-        };
         let carried = extras.is_some() && !self.live_voice_only();
         // Before recognition: nothing is transcribed for a sentence that can't be sent.
         let mut request = match self.sentence(&session, extras.unwrap_or_default()).await {
             Ok(request) => request,
             Err(message) => {
-                self.send_live_voice(LiveVoiceControl::Transcript {
-                    utterance_id: utterance.id.clone(),
-                    text: String::new(),
-                    submitted: false,
-                    carried: false,
-                });
+                not_sent();
                 self.send_live_voice(LiveVoiceControl::Error { kind: EndReason::Refused, message });
                 return;
             }
         };
-        // What was said is kept and shown at once, as a voice message, before recognition has an
-        // answer: the tab draws the recording now and the transcript when it arrives.
-        let audio = match self
-            .services
-            .deps()
-            .file_manager
-            .upload(&utterance.filename(), utterance.wav())
-            .await
-        {
-            Ok(record) => {
-                self.send_live_voice(LiveVoiceControl::Heard {
-                    utterance_id: utterance.id.clone(),
-                    filename: utterance.filename(),
-                    url: record.url.clone(),
-                });
-                Some(vizier_core::schema::VizierAttachment {
-                    filename: utterance.filename(),
-                    content: vizier_core::schema::VizierAttachmentContent::Local(record.url),
-                })
-            }
+        // So the thread orders it by when it was said, not by when recognition let it go.
+        request.timestamp = said_at;
+        // Kept and shown at once, as a voice message: the tab draws the recording now and the
+        // transcript when it arrives. The worker recognises this stored copy.
+        let filename = utterance.filename();
+        let audio_ms = utterance.duration_ms();
+        let url = match self.services.deps().file_manager.upload(&filename, utterance.wav()).await {
+            Ok(record) => record.url,
             Err(e) => {
-                // Not kept: the turn still runs, as text.
                 tracing::warn!("live voice utterance audio upload failed: {e}");
-                None
-            }
-        };
-        // The utterance is recorded in the call's conversation.
-        let scope =
-            vizier_core::agents::agent::model::usage::UsageScope::media(Some(session.session.clone()));
-        let text = match vizier_core::agents::agent::model::usage::MEDIA_SCOPE
-            .scope(
-                scope,
-                engines.transcribe(
-                    &utterance.wav(),
-                    &utterance.filename(),
-                    session.language().as_deref(),
-                ),
-            )
-            .await
-        {
-            Ok(text) => text,
-            Err(e) => {
+                not_sent();
                 self.send_live_voice(LiveVoiceControl::Error {
                     kind: EndReason::ProviderFailed,
-                    message: format!("recognition failed: {e}"),
+                    message: "the recording could not be stored; say it again".into(),
                 });
                 return;
             }
         };
-        if text.is_empty() {
-            // FR-031: told, nothing submitted, listening again.
-            self.send_live_voice(LiveVoiceControl::Error {
-                kind: EndReason::Unintelligible,
-                message: "that was not intelligible; say it again".into(),
-            });
-            return;
-        }
-        self.send_live_voice(LiveVoiceControl::Transcript {
+        self.send_live_voice(LiveVoiceControl::Heard {
             utterance_id: utterance.id.clone(),
-            text: text.clone(),
-            submitted: true,
-            carried,
+            filename: filename.clone(),
+            url: url.clone(),
         });
-        // When it was said, not when recognition let it go, so the thread orders it by that.
-        request.timestamp = said_at;
-        request.content = match audio {
-            Some(audio) => VizierRequestContent::AudioChat(audio, Some(text)),
-            None => VizierRequestContent::Chat(text),
+        let recording = vizier_core::schema::VizierAttachment {
+            filename,
+            content: VizierAttachmentContent::Local(url),
         };
-        // Sent before the next frame is read, so sentences keep the order they were said in.
-        if let Some(sent) = session.send_turn(request).await {
-            tokio::spawn(vizier_core::live_voice::LiveVoiceSession::follow(sent));
-        }
+        session.hear(vizier_core::live_voice::Sentence { id: utterance.id, request, recording, audio_ms: audio_ms.into(), carried });
     }
 
     /// Control frames go to this socket straight away (they are also on the broadcast, which is
@@ -955,6 +925,7 @@ impl TopicConnection {
                     })?;
             }
         }
+        self.check_recording(&request.content).await?;
         // What the client says it can render: checked here, like the tool declarations, so a
         // malformed note is refused before a turn starts.
         check_client_context(&mut request)?;
@@ -1000,6 +971,26 @@ impl TopicConnection {
             }
         }
         Ok(request)
+    }
+
+    /// A voice message for an agent that listens on the person's own computer brings its words:
+    /// nothing on this server can listen to it.
+    async fn check_recording(&self, content: &VizierRequestContent) -> Result<(), serde_json::Value> {
+        let VizierRequestContent::AudioChat(recording, words) = content else { return Ok(()) };
+        let deps = self.services.deps();
+        let Ok(Some(config)) = self.storage.get_agent(&self.session.0).await else { return Ok(()) };
+        if speech::hears(&config, deps.config.local_speech) != SpeechPlace::Device {
+            return Ok(());
+        }
+        if words.is_none() {
+            return Err(client_error(
+                "speech_on_device",
+                None,
+                "this agent listens on your own computer; send voice messages from the Vizier desktop app",
+            ));
+        }
+        speech::record_recording(deps, self.session.clone(), recording.clone());
+        Ok(())
     }
 
     pub async fn handle_inbound(&self, frame: serde_json::Value) {
@@ -1114,6 +1105,14 @@ impl TopicConnection {
                                 let mut error = client_error("send_now_failed", None, "the message could not be sent now");
                                 error["client_error"]["request_timestamp"] = name.into();
                                 send_frame(error).await;
+                            }
+                        } else if let Some(payload) = client_frame("reply_audio") {
+                            let kept = match serde_json::from_value(payload.clone()) {
+                                Ok(audio) => vizier_core::service::topics::keep_reply_audio(&self.services, &self.session, audio).await,
+                                Err(_) => Err(ServiceError::invalid("reply_audio needs a history_uid, a filename and a url")),
+                            };
+                            if let Err(error) = kept {
+                                send_frame(client_error("reply_audio_refused", None, error.message())).await;
                             }
                         } else if let Some(payload) = client_frame("client_tool_result") {
                             if let Err(error) = client_tool_result(self.services.deps(), &self.session, &self.connection, payload).await {
@@ -1333,7 +1332,6 @@ mod tests {
                 Some("topic-1".into()),
             ),
             "olive".into(),
-            None,
             vizier_core::schema::agent::LiveVoiceSettings::default(),
             vizier_core::agents::client::ClientConnection::new(out_tx),
             transport,
@@ -1483,12 +1481,7 @@ mod tests {
 
     #[async_trait::async_trait]
     impl vizier_core::live_voice::engines::LiveVoiceEngines for SilentVoice {
-        async fn transcribe(
-            &self,
-            _wav: &[u8],
-            _filename: &str,
-            _language: Option<&str>,
-        ) -> vizier_core::Result<String> {
+        async fn transcribe(&self, _: &vizier_core::schema::VizierAttachment) -> vizier_core::Result<String> {
             Ok("hello".into())
         }
 
@@ -1560,7 +1553,6 @@ mod tests {
         let session = vizier_core::live_voice::LiveVoiceSession::new(
             conversation.clone(),
             principal.username.clone(),
-            None,
             vizier_core::schema::agent::LiveVoiceSettings::default(),
             connection.clone(),
             deps.transport.clone(),
@@ -1592,6 +1584,7 @@ mod tests {
                 )),
             },
             connection,
+            ended_call: Default::default(),
             connections: deps.client_connections.clone(),
             hosts: ClientHosts::new(deps.transport.bus()),
             hosting: AtomicBool::new(false),

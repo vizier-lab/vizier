@@ -38,7 +38,7 @@ use crate::channels::side_chat::{
     self, AbortOnDrop, ExchangeId, Lifetime, ReplyKind, SideChatError, SideChats,
 };
 use crate::channels::woken;
-use crate::channels::{FatalChannelError, VizierChannel, over_limit_note, with_notes};
+use crate::channels::{FatalChannelError, VizierChannel, over_limit_note, unheard_note, with_notes};
 use crate::dependencies::VizierDependencies;
 use crate::schema::{
     PlatformMessageId, SideChat, SideChatTurn, TopicId, VizierAttachment, VizierAttachmentContent, VizierChannelId,
@@ -56,6 +56,10 @@ pub struct DiscordChannelReader {
     token: String,
     agent_id: String,
     shutdown: (flume::Sender<bool>, flume::Receiver<bool>),
+}
+
+fn is_audio(attachment: &twilight_model::channel::Attachment) -> bool {
+    attachment.content_type.as_deref().is_some_and(|kind| kind.starts_with("audio/"))
 }
 
 /// Why the gateway stream ended. Close codes Discord says not to reconnect after (a bad
@@ -1421,6 +1425,10 @@ If I am halucinating, feel free to `/lobotomy` me
                 }
         }
 
+        if msg.attachments.iter().any(is_audio) {
+            notes.extend(unheard_note(&self.deps, &self.agent_id).await);
+        }
+
         let transport = self.deps.transport.clone();
 
         let replied_to = msg
@@ -1826,6 +1834,18 @@ fn render_mentions(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_voice_message_is_known_by_its_type() {
+        let attachment = |kind: &str| -> twilight_model::channel::Attachment {
+            serde_json::from_value(serde_json::json!({
+                "id": "1", "filename": "a", "size": 1, "url": "u", "proxy_url": "u", "content_type": kind,
+            }))
+            .unwrap()
+        };
+        assert!(is_audio(&attachment("audio/ogg")));
+        assert!(!is_audio(&attachment("image/png")));
+    }
 
     #[test]
     fn text_abort_is_recognised_with_or_without_a_mention() {

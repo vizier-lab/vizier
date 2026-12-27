@@ -163,7 +163,7 @@ protox = "0.10"
 prost-reflect = "0.16"
 # Rust names of the generated messages, as prost spells them (`vizier-grpc`'s build script).
 heck = "0.5"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Threading"] }
 # The workspace's own crates. One version for all seven, bumped in this file only.
 vizier-derive = { path = "crates/vizier-derive", version = "0.20.0" }
 vizier-core = { path = "crates/vizier-core", version = "0.20.0" }

@@ -20,9 +20,10 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 
 use crate::schema::{
-    AgentCommand, AgentCommandResult, AgentConfig, AgentHealthStatus, AgentSummary, ErrorKind, IntegrationStatus, VizierRequest, VizierRequestContent,
-    VizierResponse, VizierSession,
+    AgentCommand, AgentCommandResult, AgentConfig, AgentHealthStatus, AgentSummary, ErrorKind, IntegrationStatus, SpeechFailure, SpokenAudio,
+    VizierAttachment, VizierRequest, VizierRequestContent, VizierResponse, VizierSession,
 };
+use crate::storage::blob::{BlobKey, BlobStore};
 use crate::transport::VizierTransport;
 use crate::{Result, VizierError};
 
@@ -101,6 +102,15 @@ pub const REPLY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5)
 /// this is the deadline the manager's own commands have today; shortening it would
 /// refuse an update that is still on its way.
 pub const CHANGE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// How long recognising or saying one sentence may take. A long sentence on a slow worker takes
+/// over a minute. It covers loading a model, not downloading one: that is part of building the agent.
+pub const SPEECH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// The refusal of an agent with no Speech-to-Text.
+pub const NO_RECOGNIZER: &str = "no_recognizer";
+/// The refusal of an agent with no Text-to-Speech.
+pub const NO_VOICE: &str = "no_voice";
 
 /// The marker a refusal carries, so the service layer can tell a refusal - the `400` it
 /// has always been - from a failure to reach the agent.
@@ -244,6 +254,14 @@ pub trait AgentsClient: Send + Sync {
         check: crate::schema::trigger::MonitorCheck,
     ) -> crate::schema::trigger::CheckOutcome;
 
+    /// Recognise a stored recording with the agent's own Speech-to-Text and language. Empty is
+    /// nothing intelligible. Refused with [`NO_RECOGNIZER`]. Never waits for a turn.
+    async fn transcribe(&self, agent_id: &str, session: &VizierSession, recording: &VizierAttachment)
+        -> Result<String>;
+
+    /// Say a text in the agent's own voice, as PCM16 mono at 16 kHz. Refused with [`NO_VOICE`].
+    /// Never waits for a turn.
+    async fn speak(&self, agent_id: &str, session: &VizierSession, text: &str) -> Result<Vec<u8>>;
 }
 
 /// The seam's local implementation: it reaches the agent manager over the in-process bus.
@@ -254,11 +272,30 @@ pub trait AgentsClient: Send + Sync {
 /// and the fleet-wide `agents.cmd` for a create.
 pub struct LocalAgentsClient {
     transport: VizierTransport,
+    /// Where speech too long for one message is read from.
+    blobs: Option<Arc<dyn BlobStore>>,
 }
 
 impl LocalAgentsClient {
     pub fn new(transport: VizierTransport) -> Self {
-        Self { transport }
+        Self { transport, blobs: None }
+    }
+
+    pub fn with_blobs(mut self, blobs: Arc<dyn BlobStore>) -> Self {
+        self.blobs = Some(blobs);
+        self
+    }
+
+    /// Read speech a worker stored, and delete it: nobody else needs it.
+    async fn stored_speech(&self, key: &str) -> Result<Vec<u8>> {
+        let missing = || VizierError("the agent's speech could not be read back".into());
+        let blobs = self.blobs.as_ref().ok_or_else(missing)?;
+        let blob = BlobKey::new(key).map_err(|e| VizierError(e.to_string()))?;
+        let audio = blobs.get(&blob).await.map_err(|e| VizierError(e.to_string()))?.ok_or_else(missing)?;
+        if let Err(e) = blobs.delete(&blob).await {
+            tracing::warn!("speech {key} was left behind until the next cleanup: {e}");
+        }
+        Ok(audio.to_vec())
     }
 
     /// A bus failure, as the seam's own vocabulary: the two reasons the contract tells apart
@@ -454,6 +491,56 @@ impl AgentsClient for LocalAgentsClient {
             .map_err(|e| self.failure(agent_id, e))
     }
 
+    async fn transcribe(
+        &self,
+        agent_id: &str,
+        session: &VizierSession,
+        recording: &VizierAttachment,
+    ) -> Result<String> {
+        let (resp, rx) = tokio::sync::oneshot::channel();
+        let command = AgentCommand::Transcribe {
+            agent_id: agent_id.to_string(),
+            session: session.clone(),
+            recording: recording.clone(),
+            resp,
+        };
+        self.transport
+            .send_agent_command_to(agent_id, command, SPEECH_TIMEOUT)
+            .await
+            .map_err(|e| self.failure(agent_id, e))?;
+        match rx.await {
+            Ok(words) => words.map_err(speech_failure),
+            Err(_) => Err(AgentUnavailable::new(agent_id, AgentUnavailableReason::OwnerLost).into()),
+        }
+    }
+
+    async fn speak(&self, agent_id: &str, session: &VizierSession, text: &str) -> Result<Vec<u8>> {
+        let (resp, rx) = tokio::sync::oneshot::channel();
+        let command = AgentCommand::Speak {
+            agent_id: agent_id.to_string(),
+            session: session.clone(),
+            text: text.to_string(),
+            resp,
+        };
+        self.transport
+            .send_agent_command_to(agent_id, command, SPEECH_TIMEOUT)
+            .await
+            .map_err(|e| self.failure(agent_id, e))?;
+        match rx.await {
+            Ok(Ok(SpokenAudio::Pcm(pcm))) => Ok(pcm),
+            Ok(Ok(SpokenAudio::Stored { key })) => self.stored_speech(&key).await,
+            Ok(Err(why)) => Err(speech_failure(why)),
+            Err(_) => Err(AgentUnavailable::new(agent_id, AgentUnavailableReason::OwnerLost).into()),
+        }
+    }
+}
+
+fn speech_failure(why: SpeechFailure) -> VizierError {
+    match why {
+        SpeechFailure::NoRecognizer => refuse(NO_RECOGNIZER),
+        SpeechFailure::NoVoice => refuse(NO_VOICE),
+        SpeechFailure::Failed(message) => VizierError(message),
+    }
 }
 
 /// One call the fake was asked for.
@@ -468,6 +555,8 @@ pub enum FakeCall {
     Health { agent_id: String },
     IntegrationStatus { agent_id: String },
     RefreshIntegrations { agent_id: String },
+    Transcribe { agent_id: String, recording: VizierAttachment },
+    Speak { agent_id: String, text: String },
 }
 
 impl FakeCall {
@@ -482,7 +571,9 @@ impl FakeCall {
             | Self::Restart { agent_id }
             | Self::Health { agent_id }
             | Self::IntegrationStatus { agent_id }
-            | Self::RefreshIntegrations { agent_id } => agent_id,
+            | Self::RefreshIntegrations { agent_id }
+            | Self::Transcribe { agent_id, .. }
+            | Self::Speak { agent_id, .. } => agent_id,
         }
     }
 }
@@ -719,6 +810,30 @@ impl AgentsClient for FakeAgentsClient {
         crate::schema::trigger::CheckOutcome::failed("the fake agent client runs no checks")
     }
 
+    /// The fake hears nothing intelligible in any recording.
+    async fn transcribe(
+        &self,
+        agent_id: &str,
+        _session: &VizierSession,
+        recording: &VizierAttachment,
+    ) -> Result<String> {
+        let mut state = self.state.lock().expect("the fake's state");
+        state.calls.push(FakeCall::Transcribe { agent_id: agent_id.to_string(), recording: recording.clone() });
+        match &state.failure {
+            Some(message) => Err(VizierError(message.clone())),
+            None => Ok(String::new()),
+        }
+    }
+
+    /// The fake says everything in 20 ms of silence.
+    async fn speak(&self, agent_id: &str, _session: &VizierSession, text: &str) -> Result<Vec<u8>> {
+        let mut state = self.state.lock().expect("the fake's state");
+        state.calls.push(FakeCall::Speak { agent_id: agent_id.to_string(), text: text.to_string() });
+        match &state.failure {
+            Some(message) => Err(VizierError(message.clone())),
+            None => Ok(vec![0; 640]),
+        }
+    }
 }
 
 
@@ -873,6 +988,41 @@ mod tests {
         let failure = AgentUnavailable::parse(&error.0).expect("an availability failure");
         assert_eq!(failure.reason, AgentUnavailableReason::NoOwner);
         assert_eq!(failure.agent_id, "ghost");
+    }
+
+    /// Answer one `speak` for `alpha` with `said`, as its worker would.
+    async fn worker_says(transport: &crate::transport::VizierTransport, said: std::result::Result<SpokenAudio, SpeechFailure>) {
+        let mut commands = transport.serve_agent_commands_for("alpha").await.unwrap();
+        tokio::spawn(async move {
+            if let Some(AgentCommand::Speak { resp, .. }) = commands.recv().await {
+                let _ = resp.send(said);
+            }
+            std::future::pending::<()>().await;
+        });
+    }
+
+    #[tokio::test]
+    async fn speech_too_long_for_one_message_arrives_whole_and_leaves_nothing_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = crate::config::VizierConfig::with_workspace(dir.path().to_path_buf());
+        let blobs = crate::storage::blob::open(&config).await.unwrap();
+        let pcm: Vec<u8> = (0..vizier_schema::MAX_PAYLOAD + 2).map(|n| n as u8).collect();
+        let key = BlobKey::new("speech/long").unwrap();
+        blobs.put(&key, pcm.clone().into()).await.unwrap();
+
+        let transport = crate::transport::VizierTransport::new();
+        worker_says(&transport, Ok(SpokenAudio::Stored { key: key.to_string() })).await;
+        let client = LocalAgentsClient::new(transport).with_blobs(blobs.clone());
+        assert!(client.speak("alpha", &session("alpha"), "a long text").await.unwrap() == pcm);
+        assert!(blobs.get(&key).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn an_agent_without_a_voice_refuses_to_speak() {
+        let transport = crate::transport::VizierTransport::new();
+        worker_says(&transport, Err(SpeechFailure::NoVoice)).await;
+        let error = LocalAgentsClient::new(transport).speak("alpha", &session("alpha"), "hi").await.unwrap_err();
+        assert_eq!(refusal(&error.0).as_deref(), Some(NO_VOICE));
     }
 
     #[tokio::test]

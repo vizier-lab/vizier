@@ -10,15 +10,20 @@ use crate::{
     access::{AgentAction, Caller, allows, can_view_agent, platform_of_slug},
     artifacts::access as artifacts_access,
     auth::Principal,
+    file_manager::UPLOAD_URL,
     schema::{
-        Artifact, Requester, SessionHistory, TopicId, VizierChannelId, VizierSession,
+        Artifact, Requester, SessionHistory, SessionHistoryContent, TopicId, VizierAttachment,
+        VizierAttachmentContent, VizierChannelId, VizierResponse, VizierResponseContent, VizierSession,
         VizierSessionDetail, session_file::SessionFileRecord,
     },
     session_files::ClearError,
+    speech::{self, SpeechPlace},
     storage::{
-        agent::AgentStorage, detached_script::DetachedScriptStorage, history::HistoryStorage,
+        agent::AgentStorage, reaction::ReactionStorage, detached_script::DetachedScriptStorage, history::HistoryStorage,
         session::SessionStorage, session_file::SessionFileStorage, share::ShareStorage,
     },
+    transport::{SessionEvent, SessionFrame},
+    usage::record::wav_duration_ms,
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -44,6 +49,58 @@ impl From<VizierSessionDetail> for TopicEntry {
             running_scripts: 0,
         }
     }
+}
+
+/// The recording of a reply that a person's own computer read aloud.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct ReplyAudio {
+    pub history_uid: String,
+    pub filename: String,
+    /// The upload's address, as `POST /files/upload` gave it.
+    pub url: String,
+}
+
+/// Keep what a person's computer read aloud with the reply it was made from, so it can be played
+/// again anywhere. Only once, and only for an agent whose voice runs there.
+pub async fn keep_reply_audio(
+    s: &Services,
+    session: &VizierSession,
+    audio: ReplyAudio,
+) -> Result<(), ServiceError> {
+    let refused = |why: &str| ServiceError::invalid(why);
+    let deps = s.deps();
+    let config = deps
+        .storage
+        .get_agent(&session.0)
+        .await
+        .map_err(internal)?
+        .ok_or_else(|| ServiceError::NotFound("agent not found".into()))?;
+    if speech::speaks(&config, deps.config.local_speech) != SpeechPlace::Device {
+        return Err(refused("this agent's voice runs on the server"));
+    }
+    let entry = deps.storage.get_history_entry(&audio.history_uid).await.map_err(internal)?;
+    let text = match entry.filter(|entry| &entry.vizier_session == session).map(|entry| entry.content) {
+        Some(SessionHistoryContent::Response(VizierResponse {
+            content: VizierResponseContent::Message { content, .. },
+            ..
+        })) => content,
+        _ => return Err(refused("there is no such reply in this conversation, or it has a recording already")),
+    };
+    // An address outside the uploads would be fetched later as if it were one.
+    let id = audio.url.strip_prefix(UPLOAD_URL).ok_or_else(|| refused("the recording must be an upload"))?;
+    let (_, bytes) = deps.file_manager.get(id).await.map_err(|_| refused("the recording was not found"))?;
+    let audio_ms = wav_duration_ms(&bytes).ok_or_else(|| refused("the recording is not a WAV file"))?;
+    let recording =
+        VizierAttachment { filename: audio.filename, content: VizierAttachmentContent::Local(audio.url) };
+    deps.storage.save_reply_audio(&audio.history_uid, &recording).await.map_err(internal)?;
+    speech::record_spoken(deps.storage.clone(), session.clone(), text.chars().count() as u64, audio_ms);
+    if let Some(entry) = deps.storage.get_history_entry(&audio.history_uid).await.map_err(internal)? {
+        deps.transport.publish_session_event(SessionEvent {
+            session: session.clone(),
+            frame: SessionFrame::HistoryEntry(entry),
+        });
+    }
+    Ok(())
 }
 
 /// A page of session files, newest first.

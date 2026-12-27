@@ -117,6 +117,7 @@ pub fn onboard(args: OnboardArgs) -> Result<()> {
         triggers: Default::default(),
         reflection: Default::default(),
         uploads: Default::default(),
+        local_speech: Default::default(),
         cleanup: Default::default(),
     };
 

@@ -22,6 +22,7 @@ impl Server for ServerRpcs {
             flavour: build.flavour,
             max_upload_bytes: vizier_core::service::files::max_bytes(&self.0.svc),
             api_version: vizier_http::API_VERSION,
+            local_speech: self.0.svc.deps().config.local_speech,
         }))
     }
 

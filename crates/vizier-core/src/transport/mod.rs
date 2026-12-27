@@ -648,7 +648,7 @@ impl VizierTransport {
                 vizier_schema::BusError::Timeout => anyhow::anyhow!("the agent manager did not answer in time"),
                 other => anyhow::Error::from(other),
             })?;
-        match reply.decode::<wire::AgentCommandReply>()? {
+        match wire::AgentCommandReply::decode(reply)? {
             wire::AgentCommandReply::Dropped => awaiting.abandon(),
             reply => awaiting.fulfil(reply),
         }
@@ -673,7 +673,7 @@ impl VizierTransport {
         let reply = self
             .ask(&Subject::agent_cmd(agent_id), envelope, timeout)
             .await?;
-        match reply.decode::<wire::AgentCommandReply>()? {
+        match wire::AgentCommandReply::decode(reply)? {
             wire::AgentCommandReply::Dropped => awaiting.abandon(),
             reply => awaiting.fulfil(reply),
         }
@@ -985,9 +985,11 @@ impl AgentCommands {
             tokio::spawn(
                 async move {
                     let reply = answer.into_reply().await.unwrap_or(wire::AgentCommandReply::Dropped);
-                    if let Ok(out) = Envelope::json(kind, &reply)
-                        && let Err(e) = vizier_schema::reply(messaging.as_ref(), &envelope, out).await
-                    {
+                    let sent = match reply.encode(kind) {
+                        Ok(out) => vizier_schema::reply(messaging.as_ref(), &envelope, out).await,
+                        Err(e) => Err(e),
+                    };
+                    if let Err(e) = sent {
                         tracing::warn!("could not answer an agent command: {e}");
                     }
                 }

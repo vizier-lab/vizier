@@ -107,3 +107,42 @@ async fn when_a_worker_leaves_control_moves_its_agents_to_another() {
     w2.shutdown().await.expect("shutdown");
     control.shutdown().await.expect("shutdown");
 }
+
+/// What a gateway needs from speech arrives over the bus, whichever worker has the agent.
+#[tokio::test]
+async fn a_call_is_heard_and_spoken_by_whichever_worker_has_the_agent() {
+    use vizier_core::agents_client::{AgentUnavailable, AgentUnavailableReason};
+    use vizier_core::schema::{VizierAttachment, VizierAttachmentContent, VizierChannelId, VizierSession};
+    use vizier_core::storage::agent::AgentStorage;
+
+    let harness = Harness::new().await.expect("harness");
+    let mut config = serde_json::to_value(cluster::agent_config("alpha")).expect("a config");
+    let dummyplug = serde_json::json!({ "enabled": true, "settings": { "provider": "dummyplug" } });
+    config["tools"]["stt"] = dummyplug.clone();
+    config["tools"]["tts"] = dummyplug;
+    harness.storage.create_agent("alpha", &serde_json::from_value(config).expect("a config")).await.expect("stored");
+
+    let gateway = harness.start_gateway_http("g1").await.expect("gateway");
+    let deps = gateway.runtime().deps().clone();
+    let call = VizierSession("alpha".into(), VizierChannelId::from_web("olive", "web"), Some("t".into()));
+
+    let error = deps.agents.speak("alpha", &call, "hello").await.expect_err("nobody runs it yet");
+    assert_eq!(AgentUnavailable::parse(&error.0).map(|f| f.reason), Some(AgentUnavailableReason::NoOwner));
+
+    let speaks = || async { deps.agents.speak("alpha", &call, "hello").await.ok() };
+    place(&harness, "alpha", "w1", 1).await;
+    let w1 = harness.start_worker("w1").await.expect("w1");
+    assert_eq!(eventually("w1 to speak", speaks).await.len(), 3200);
+
+    place(&harness, "alpha", "w2", 2).await;
+    let w2 = harness.start_worker("w2").await.expect("w2");
+    eventually("w2 to hold alpha", || holds(&w2, "alpha")).await;
+    assert_eq!(eventually("w2 to speak", speaks).await.len(), 3200);
+
+    let missing = VizierAttachment { filename: "x.wav".into(), content: VizierAttachmentContent::Local("/files/none/x.wav".into()) };
+    let failed = deps.agents.transcribe("alpha", &call, &missing).await.expect_err("nothing to read");
+    assert!(AgentUnavailable::parse(&failed.0).is_none(), "the worker answered: {failed}");
+
+    w1.shutdown().await.expect("shutdown");
+    w2.shutdown().await.expect("shutdown");
+}

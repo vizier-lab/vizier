@@ -163,6 +163,10 @@ impl AgentHostHandle {
     }
 }
 
+fn not_running() -> crate::schema::SpeechFailure {
+    crate::schema::SpeechFailure::Failed("the agent is still starting; try again in a moment".into())
+}
+
 /// The next `agents.cmd` command; never resolves on a host that does not serve them.
 async fn fleet_command(commands: &mut Option<crate::transport::AgentCommands>) -> Option<AgentCommand> {
     match commands {
@@ -687,6 +691,27 @@ impl AgentHost {
                 }
                 None => {
                     let _ = resp.send(crate::schema::trigger::CheckOutcome::unavailable("the agent is not running"));
+                }
+            },
+            // Both off the command loop, and beside whatever turn is running.
+            AgentCommand::Transcribe { agent_id, session, recording, resp } => match self.current(&agent_id) {
+                Some(agent) => {
+                    tokio::spawn(async move {
+                        let _ = resp.send(agent.hear(session, &recording).await);
+                    });
+                }
+                None => {
+                    let _ = resp.send(Err(not_running()));
+                }
+            },
+            AgentCommand::Speak { agent_id, session, text, resp } => match self.current(&agent_id) {
+                Some(agent) => {
+                    tokio::spawn(async move {
+                        let _ = resp.send(agent.say(session, &text).await);
+                    });
+                }
+                None => {
+                    let _ = resp.send(Err(not_running()));
                 }
             },
             AgentCommand::IntegrationStatus { agent_id, resp } => match self.current(&agent_id) {

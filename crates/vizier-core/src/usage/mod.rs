@@ -1530,6 +1530,10 @@ mod tests {
 
         let local = p.priced(UsageKind::Speech, "kokoro", "Kokoro-82M", None, true, &none, &no_tokens);
         assert_eq!(local, (Some(0.0), SourceId::LOCAL));
+        let minute = MediaUnits { audio_ms: 60_000, ..Default::default() };
+        let heard = Some(crate::speech::ON_DEVICE);
+        let own = p.priced(UsageKind::Transcription, "whisper", "ggml-small", heard, true, &minute, &no_tokens);
+        assert_eq!(own, (Some(0.0), SourceId::LOCAL), "a person's own computer costs nothing");
 
         let catalogue = p.priced(
             UsageKind::Embedding, "amazon-bedrock", "amazon.nova-lite-v1:0", None, false, &none, &tokens(1_000_000),

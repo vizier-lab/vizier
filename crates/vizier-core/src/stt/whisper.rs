@@ -17,7 +17,7 @@ const WHISPER_SAMPLE_RATE: u32 = 16_000;
 
 /// Map the artifact name a setting names to the GGML file whisper.cpp expects. A saved agent
 /// may still name a sherpa artifact (`large-v3`), which is the same model under its GGML name.
-fn ggml_artifact(short_name: &str) -> String {
+pub(crate) fn ggml_artifact(short_name: &str) -> String {
     let name = short_name.trim().rsplit('/').next().unwrap_or(short_name);
     let name = name.strip_suffix(".bin").unwrap_or(name);
     if name.starts_with("ggml-") {
@@ -169,17 +169,18 @@ impl WhisperSttModel {
         self.ensure_model().await?;
 
         let model_file = self.model_file.clone();
-        self.ctx
-            .get_or_load(move || {
-                // whisper.cpp logs to stderr by default; route it through tracing instead.
-                static LOGGING: std::sync::Once = std::sync::Once::new();
-                LOGGING.call_once(whisper_rs::install_logging_hooks);
-
-                WhisperContext::new_with_params(&model_file, WhisperContextParameters::default())
-                    .map_err(|e| VizierError(format!("load whisper model: {e}")))
-            })
-            .await
+        self.ctx.get_or_load(move || load(&model_file)).await
     }
+}
+
+/// Read a GGML file into memory. It blocks for as long as that takes.
+pub(crate) fn load(model_file: &Path) -> Result<WhisperContext> {
+    // whisper.cpp logs to stderr by default; route it through tracing instead.
+    static LOGGING: std::sync::Once = std::sync::Once::new();
+    LOGGING.call_once(whisper_rs::install_logging_hooks);
+
+    WhisperContext::new_with_params(model_file, WhisperContextParameters::default())
+        .map_err(|e| VizierError(format!("load whisper model: {e}")))
 }
 
 /// symphonia's codecs plus Opus, which it does not ship.
@@ -313,20 +314,27 @@ impl VizierSttModel for WhisperSttModel {
         filename: &str,
         language: Option<&str>,
     ) -> Result<String> {
-        // Decoding, inference and model loading are CPU-bound and can take seconds; keep them
-        // off the async workers so other turns keep running.
-        let (audio, filename) = (audio.to_vec(), filename.to_string());
-        let pcm = tokio::task::spawn_blocking(move || decode_to_whisper_pcm(&audio, &filename))
-            .await
-            .map_err(|e| VizierError(format!("audio decode task: {e}")))??;
-
+        let pcm = decode(audio, filename).await?;
         let ctx = self.context().await?;
-        let language = language.map(str::to_string);
-
-        tokio::task::spawn_blocking(move || run_whisper(&ctx, &pcm, language.as_deref()))
-            .await
-            .map_err(|e| VizierError(format!("whisper task: {e}")))?
+        recognise(ctx, pcm, language).await
     }
+}
+
+// Decoding, inference and model loading are CPU-bound and can take seconds; they stay off the
+// async workers so everything else keeps running.
+
+pub(crate) async fn decode(audio: &[u8], filename: &str) -> Result<Vec<f32>> {
+    let (audio, filename) = (audio.to_vec(), filename.to_string());
+    tokio::task::spawn_blocking(move || decode_to_whisper_pcm(&audio, &filename))
+        .await
+        .map_err(|e| VizierError(format!("audio decode task: {e}")))?
+}
+
+pub(crate) async fn recognise(ctx: Arc<WhisperContext>, pcm: Vec<f32>, language: Option<&str>) -> Result<String> {
+    let language = language.map(str::to_string);
+    tokio::task::spawn_blocking(move || run_whisper(&ctx, &pcm, language.as_deref()))
+        .await
+        .map_err(|e| VizierError(format!("whisper task: {e}")))?
 }
 
 fn run_whisper(ctx: &WhisperContext, pcm: &[f32], language: Option<&str>) -> Result<String> {

@@ -269,3 +269,73 @@ async fn ownership_lost_releases_agent() {
     assert!(released, "the agent was never released");
     running.abort();
 }
+
+/// An agent with dummyplug speech, or without either half.
+fn speaking(agent_id: &str, stt: bool, tts: bool) -> vizier_core::schema::AgentConfig {
+    let mut config = serde_json::to_value(config(agent_id)).unwrap();
+    config["tools"]["stt"] = serde_json::json!({ "enabled": stt, "settings": { "provider": "dummyplug" } });
+    config["tools"]["tts"] = serde_json::json!({ "enabled": tts, "settings": { "provider": "dummyplug" } });
+    serde_json::from_value(config).unwrap()
+}
+
+/// Wait until the agent answers for its speech, whatever the answer is.
+async fn hears(client: &LocalAgentsClient, call: &vizier_core::schema::VizierSession, recording: &vizier_core::schema::VizierAttachment) -> vizier_core::Result<String> {
+    for _ in 0..200 {
+        match client.transcribe(&call.0, call, recording).await {
+            Err(e) if e.0.contains("still starting") => tokio::time::sleep(std::time::Duration::from_millis(50)).await,
+            answer => return answer,
+        }
+    }
+    panic!("the agent never started");
+}
+
+/// The agent hears a stored recording and speaks, each recorded once in the call's conversation.
+#[tokio::test]
+async fn an_agent_hears_and_speaks_for_a_call() {
+    use vizier_core::schema::{VizierAttachment, VizierAttachmentContent, VizierChannelId, VizierSession};
+    use vizier_core::storage::agent::AgentStorage;
+    use vizier_core::storage::usage::{UsageQuery, UsageStorage};
+
+    let (deps, _dir) = deps_with("deaf").await;
+    deps.storage.create_agent("alpha", &speaking("alpha", true, true)).await.unwrap();
+    let mut host = AgentHost::new(deps.clone(), vec!["alpha".into(), "deaf".into()]).await.unwrap();
+    let running = tokio::spawn(async move { host.run().await });
+    let client = LocalAgentsClient::new(deps.transport.clone()).with_blobs(deps.blobs.clone());
+    let call = |agent: &str| VizierSession(agent.into(), VizierChannelId::from_web("olive", "web"), Some("t-1".into()));
+    let stored = deps.file_manager.upload("u-1.wav", b"RIFF".to_vec()).await.unwrap();
+    let recording = VizierAttachment { filename: "u-1.wav".into(), content: VizierAttachmentContent::Local(stored.url) };
+
+    assert_eq!(hears(&client, &call("alpha"), &recording).await.unwrap(), "dummyplug transcript");
+    let pcm = client.speak("alpha", &call("alpha"), "hello").await.unwrap();
+    assert_eq!(pcm.len(), 3200, "100 ms of PCM16 at 16 kHz, without the WAV header");
+
+    let missing = VizierAttachment { filename: "x.wav".into(), content: VizierAttachmentContent::Local("/files/none/x.wav".into()) };
+    let failed = client.transcribe("alpha", &call("alpha"), &missing).await.unwrap_err();
+    assert!(vizier_core::agents_client::refusal(&failed.0).is_none(), "a failure, not a refusal: {failed}");
+
+    let query = UsageQuery {
+        agent_id: "alpha".into(),
+        start: vizier_core::time::now() - chrono::Duration::hours(1),
+        end: vizier_core::time::now() + chrono::Duration::hours(1),
+        activity: None,
+        kind: None,
+        conversation: Some((call("alpha").1.to_slug(), Some("t-1".into()))),
+    };
+    let mut rows = deps.storage.conversation_usage(&query, 10).await.unwrap();
+    for _ in 0..40 {
+        if rows.total >= 2 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        rows = deps.storage.conversation_usage(&query, 10).await.unwrap();
+    }
+    assert_eq!(rows.total, 2, "one transcription and one speech: {rows:?}");
+
+    // An agent with neither says which one it lacks.
+    let refused = |e: vizier_core::error::VizierError| vizier_core::agents_client::refusal(&e.0);
+    let heard = hears(&client, &call("deaf"), &recording).await.unwrap_err();
+    assert_eq!(refused(heard).as_deref(), Some("no_recognizer"));
+    let said = client.speak("deaf", &call("deaf"), "hello").await.unwrap_err();
+    assert_eq!(refused(said).as_deref(), Some("no_voice"));
+    running.abort();
+}

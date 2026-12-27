@@ -33,6 +33,7 @@ message GetCapabilitiesResponseData {
   ApiVersion api_version = 5;
   // The largest file `POST /files/upload` accepts, in bytes; null for no limit.
   optional uint64 max_upload_bytes = 6;
+  LocalSpeech.Enum local_speech = 7;
   reserved 1;
   reserved "apps";
 }

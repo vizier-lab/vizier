@@ -411,7 +411,7 @@ impl VizierDependencies {
         // path a networked implementation takes. Built before the transport
         // is moved into the struct.
         let agents: Arc<dyn crate::agents_client::AgentsClient> =
-            Arc::new(crate::agents_client::LocalAgentsClient::new(transport.clone()));
+            Arc::new(crate::agents_client::LocalAgentsClient::new(transport.clone()).with_blobs(blobs.clone()));
 
         // The setup board publishes the setup views, so it needs the bus.
         let setup = crate::setup::SetupBoard::default();
