@@ -43,6 +43,7 @@ mod question;
 mod reaction;
 mod scratch;
 mod share;
+pub(crate) mod upload;
 mod secret;
 mod custom_tool;
 pub(crate) use custom_tool::delete_agent_custom_tools;
@@ -518,6 +519,7 @@ impl SqlStorage {
         init_custom_tool_schema(conn)?;
         init_ui_page_schema(conn)?;
         share::init_share_schema(conn)?;
+        upload::init_upload_schema(conn)?;
         platform_link::init_platform_link_schema(conn)?;
         rail::init_rail_schema(conn)?;
         conversation_pin::init_conversation_pin_schema(conn)?;

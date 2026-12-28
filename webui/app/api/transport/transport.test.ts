@@ -347,3 +347,27 @@ describe('where Vizier runs', () => {
         expect(tauri.authMode).toBe('desktop')
     })
 })
+
+describe('the files cookie', () => {
+    const page = (protocol: string) => {
+        vi.stubGlobal('document', { cookie: '' })
+        vi.stubGlobal('location', { protocol })
+    }
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('carries the session to file addresses only, and goes with it', async () => {
+        const { setToken } = await import('./common')
+        page('https:')
+        setToken('abc')
+        expect(document.cookie).toBe('vizier_files=abc; Path=/api/v1/files; SameSite=Strict; Max-Age=31536000; Secure')
+        setToken(null)
+        expect(document.cookie).toBe('vizier_files=; Path=/api/v1/files; SameSite=Strict; Max-Age=0; Secure')
+    })
+
+    it('works on a server without https', async () => {
+        const { setFilesCookie } = await import('./common')
+        page('http:')
+        setFilesCookie('abc')
+        expect(document.cookie).not.toContain('Secure')
+    })
+})

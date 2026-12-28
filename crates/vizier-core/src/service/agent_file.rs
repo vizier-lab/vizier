@@ -345,6 +345,7 @@ pub async fn import(
     let mut file = open(path)?;
     let deps = s.deps();
     let (agent_id, config) = super::agents::prepare_create(who, choices.agent.clone())?;
+    super::files::check_picture(s, who, config.avatar_url.as_deref(), None).await?;
     let taken = || ServiceError::Conflict {
         message: format!("An agent with the ID '{agent_id}' already exists"),
         code: Some("id_taken".into()),

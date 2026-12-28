@@ -11,7 +11,7 @@ use vizier_core::{
     config::VizierConfig,
     runtime::{RuntimeOptions, VizierRuntime},
     schema::{AgentConfig, Requester, VizierChannelId, VizierSession},
-    storage::{agent::AgentStorage, session_file::SessionFileStorage, user::UserStorage},
+    storage::{agent::AgentStorage, session_file::SessionFileStorage, upload::UploadStorage, user::UserStorage},
 };
 use vizier_http::embedded::Dispatcher;
 
@@ -69,6 +69,7 @@ async fn env() -> Env {
 impl Env {
     async fn upload(&self, name: &str, bytes: Vec<u8>) -> String {
         let record = self.runtime.deps().file_manager.upload(name, bytes).await.unwrap();
+        self.runtime.deps().storage.set_upload_owner(&record.id, &self.owner).await.unwrap();
         format!("/api/v1/files/{}", record.id)
     }
 
@@ -173,7 +174,7 @@ async fn an_upload_is_kept_for_good() {
     for uri in [at.clone(), format!("{at}?size=card"), format!("{at}?size=screen")] {
         let first = env.get(&uri).await;
         assert_eq!(first.header("cache-control"), KEEP);
-        assert_eq!(first.header("vary"), "", "its address is the only key it needs");
+        assert_eq!(first.header("vary"), "Authorization, Cookie", "who asks decides the answer");
         let tag = first.header("etag").to_string();
         for known in [tag.clone(), format!("W/{tag}"), format!("\"other\", {tag}"), "*".into()] {
             let again = env.get_as(&env.owner, &uri, &[("if-none-match", &known)]).await;
@@ -195,7 +196,7 @@ async fn an_artifact_is_kept_only_under_its_current_version() {
     let at = env.artifact("plot.png", "image/png", &picture(900, 900, [250, 0, 0])).await;
     let keeps = async |uri: String| {
         let reply = env.get(&uri).await;
-        assert_eq!((reply.status, reply.header("vary")), (200, "Authorization"), "{uri}");
+        assert_eq!((reply.status, reply.header("vary")), (200, "Authorization, Cookie"), "{uri}");
         reply.header("cache-control").to_string()
     };
     assert_eq!(keeps(format!("{at}?v=1")).await, KEEP);

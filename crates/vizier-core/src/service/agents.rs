@@ -880,6 +880,7 @@ pub async fn create(
     body: CreateAgentRequest,
 ) -> Result<AgentSaved, ServiceError> {
     let (agent_id, config) = prepare_create(who, body)?;
+    super::files::check_picture(s, who, config.avatar_url.as_deref(), None).await?;
     if super::agent_file::importing(s.deps(), &agent_id) {
         return Err(id_being_imported(&agent_id));
     }
@@ -970,6 +971,7 @@ pub async fn update(
     if config.avatar_url.is_none() {
         config.avatar_url = existing.avatar_url.clone();
     }
+    super::files::check_picture(s, who, config.avatar_url.as_deref(), existing.avatar_url.as_deref()).await?;
     save(s, agent_id, &existing, config).await
 }
 
@@ -1355,7 +1357,9 @@ pub async fn update_profile(
     });
     check_profile(&profile)?;
     config.profile = Some(profile).filter(|profile| !profile.is_empty());
-    config.avatar_url = body.avatar_url.filter(|url| !url.trim().is_empty());
+    let picture = body.avatar_url.filter(|url| !url.trim().is_empty());
+    super::files::check_picture(s, who, picture.as_deref(), config.avatar_url.as_deref()).await?;
+    config.avatar_url = picture;
 
     s.deps().storage.update_agent(agent_id, &config).await.map_err(internal)?;
     Ok(ProfileSaved {
@@ -1510,14 +1514,7 @@ pub async fn chat(
         });
     }
     let mut attachments = body.attachments.unwrap_or_default();
-    for attachment in attachments.iter_mut() {
-        match s.deps().file_manager.adopt(attachment).await {
-            Ok(file) => {
-                attachment.content = crate::schema::VizierAttachmentContent::Local(file.url);
-            }
-            Err(e) => tracing::error!("failed to keep an attachment: {e}"),
-        }
-    }
+    super::files::accept_attachments(s, &who, &mut attachments).await?;
 
     let request = VizierRequest {
         trace: Default::default(),

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { setToken, getToken, setUnauthorizedHandler, redirectToLogin } from '../api/client'
+import { setToken, setFilesCookie, getToken, setUnauthorizedHandler, redirectToLogin } from '../api/client'
 import { transport, transportReady, type AccountsView, type DesktopState } from '../api/transport'
 import { currentUser, login as apiLogin, type CurrentUser } from '../api/endpoints/auth'
 import { clearRecent } from '../screens/search/recent'
@@ -75,6 +75,8 @@ export const useSession = create<SessionStore>()((set, get) => ({
             set({ user: null, token: null, loading: false })
             return
         }
+        // A session from before the cookie, or a browser that dropped it.
+        setFilesCookie(getToken())
         try {
             set({ user: await currentUser(), token: getToken(), loading: false })
         } catch {

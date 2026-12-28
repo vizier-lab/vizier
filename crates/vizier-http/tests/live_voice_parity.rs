@@ -113,6 +113,14 @@ async fn call_on(caller: Caller, answers: bool) -> Call {
 }
 
 impl Call {
+    /// The upload is the caller's, as if they had sent it.
+    async fn owned(&self, file_id: &str) {
+        use vizier_core::storage::upload::UploadStorage;
+        let storage = &self.runtime.deps().storage;
+        let olive = storage.get_user("olive").await.unwrap().unwrap();
+        storage.set_upload_owner(file_id, &olive.user_id).await.unwrap();
+    }
+
     async fn start(&mut self, client: Value) {
         self.topic.handle_inbound(json!({ "live_voice_start": client })).await;
         assert_eq!(self.frame("state").await["state"], "listening");
@@ -181,6 +189,7 @@ impl Call {
 
     async fn upload(&self) -> Value {
         let file = self.runtime.deps().file_manager.upload("plan.txt", b"the plan".to_vec()).await.unwrap();
+        self.owned(&file.id).await;
         json!({ "filename": "plan.txt", "content": { "local": file.url } })
     }
 }

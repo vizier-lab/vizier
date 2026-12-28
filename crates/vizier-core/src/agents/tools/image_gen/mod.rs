@@ -196,10 +196,7 @@ mod tests {
     fn files() -> (Arc<VizierStorage>, FileManager, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
         let conn = rusqlite::Connection::open_in_memory().unwrap();
-        conn.execute_batch(
-            "CREATE TABLE session_file (id TEXT PRIMARY KEY, session_slug TEXT NOT NULL, agent_id TEXT NOT NULL, data TEXT NOT NULL);",
-        )
-        .unwrap();
+        crate::storage::sqlite::SqlStorage::init_schema(&conn).unwrap();
         let storage = VizierStorage::new(crate::storage::sqlite::SqlStorage::new(
             crate::storage::sql::SqlStore::sqlite(conn),
         ));

@@ -8,7 +8,7 @@ use crate::{
         reaction::{Platform, ReactionStorage, Reactor},
         sqlite::{
             SqlStorage,
-            history::{fill_client_calls, fill_question_sets, fill_reactions, fill_reply_audio, fill_ui_pages, parse_history_row},
+            history::{fill_client_calls, fill_question_sets, fill_reactions, fill_reply_audio, fill_ui_pages, history_row, parse_history_row},
         },
     },
 };
@@ -149,7 +149,8 @@ impl ReactionStorage for SqlStorage {
         audio: &crate::schema::VizierAttachment,
     ) -> Result<()> {
         let conn = self.conn.lock()?;
-        conn.execute(
+        let tx = conn.unchecked_transaction()?;
+        tx.execute(
             "INSERT INTO reply_audio (history_uid, attachment, added_at) VALUES (?1, ?2, ?3)
              ON CONFLICT (history_uid) DO UPDATE SET attachment = excluded.attachment,
                  added_at = excluded.added_at",
@@ -159,6 +160,13 @@ impl ReactionStorage for SqlStorage {
                 crate::time::now().timestamp_millis()
             ],
         )?;
+        let entry = tx
+            .query_row("SELECT data, seq FROM session_history WHERE uid = ?1", params![history_uid], history_row)
+            .optional()?;
+        if let Some(entry) = entry.and_then(parse_history_row) {
+            super::upload::link_attachment(&tx, &entry.vizier_session, audio)?;
+        }
+        tx.commit()?;
         Ok(())
     }
 }

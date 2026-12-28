@@ -1,6 +1,6 @@
 import { transport } from './transport'
 import type { UploadInit } from './transport/common'
-export { isAborted, ApiError, TOKEN_KEY, API_BASE, getToken, setToken, setUnauthorizedHandler, redirectToLogin } from './transport/common'
+export { isAborted, ApiError, TOKEN_KEY, API_BASE, getToken, setToken, setFilesCookie, setUnauthorizedHandler, redirectToLogin } from './transport/common'
 
 /** Sends a request and unwraps the `APIResponse` envelope. */
 export function request<T>(method: string, path: string, body?: unknown, init?: { signal?: AbortSignal; raw?: boolean; onProgress?: UploadInit['onProgress'] }): Promise<T> {

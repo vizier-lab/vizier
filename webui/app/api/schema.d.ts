@@ -15660,7 +15660,16 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_String"];
                 };
             };
-            /** @description File not found */
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description No such file, or not one the caller may read */
             404: {
                 headers: {
                     [name: string]: unknown;

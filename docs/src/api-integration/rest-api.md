@@ -277,7 +277,7 @@ See [Skills → HTTP API](../configuration/skills.md#http-api).
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `POST` | `/files/upload` | required | A form (`multipart/form-data`) with the file in `file` → `{ file_id, filename, url }` where `url` is `/api/v1/files/{file_id}` |
-| `GET` | `/files/{file_id}` | none | Download; `Range` supported. `?size=card` or `?size=screen` for a smaller copy of an image |
+| `GET` | `/files/{file_id}` | required | Download a file you uploaded, one in a conversation you may open, or the picture of an agent you may see; any other answers 404. `Range` supported. `?size=card` or `?size=screen` for a smaller copy of an image |
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" -F file=@photo.jpg http://localhost:9999/api/v1/files/upload

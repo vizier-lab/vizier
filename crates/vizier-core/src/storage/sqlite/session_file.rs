@@ -71,6 +71,7 @@ fn insert_under_free_name(
          agent_id = excluded.agent_id, data = excluded.data",
         params![id, session_slug, session.0, data],
     )?;
+    super::upload::link_upload(tx, session, file_id)?;
     Ok(record)
 }
 
@@ -132,12 +133,15 @@ impl SessionFileStorage for SqlStorage {
 
         let data = serde_json::to_string(&record)?;
         let conn = self.conn.lock()?;
-        conn.execute(
+        let tx = conn.unchecked_transaction()?;
+        tx.execute(
             "INSERT INTO session_file (id, session_slug, agent_id, data) VALUES (?1, ?2, ?3, ?4) \
              ON CONFLICT (id) DO UPDATE SET session_slug = excluded.session_slug, \
              agent_id = excluded.agent_id, data = excluded.data",
             params![id, session_slug, session.0, data],
         )?;
+        super::upload::link_upload(&tx, session, file_id)?;
+        tx.commit()?;
 
         drop(conn);
         let _ = self.session_files.send((session.clone(), record.clone()));

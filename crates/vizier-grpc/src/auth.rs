@@ -21,14 +21,13 @@ use vizier_core::{
 };
 use vizier_http::auth::middleware::{AuthError, TokenExpiry, resolve_credential};
 
-/// Operations anyone may call, as over REST: their own argument (a ticket, a secret, a file id)
+/// Operations anyone may call, as over REST: their own argument (a ticket, a secret)
 /// or nothing at all is the proof.
 pub const PUBLIC_OPERATIONS: &[&str] = &[
     "ping",
     "get_status",
     "login",
     "get_capabilities",
-    "download_file",
     "receive_trigger_hook",
     "get_ui_frame",
     "get_ui_frame_asset",
