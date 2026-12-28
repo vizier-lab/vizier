@@ -42,7 +42,7 @@ Names are 1 to 40 characters and unique, ignoring case. You can keep 50 of your 
 
 ## Background
 
-**Background**, under the themes, puts something behind Home and your chats. The sidebar and every other page stay plain. It starts as **None**.
+**Background**, at the end of the page, puts something behind Home and your chats. The sidebar and every other page stay plain. It starts as **None**.
 
 - **Built in**: Tide, Inner circle, Drizzle, Contours, Hills, Aurora and Colony. They move slowly and are drawn in your theme's colors, so they change when the theme does.
 - **Your own**: drop in a picture or a GIF, up to 20 MB. It keeps its colors, but its brightness is fitted to the theme so words stay easy to read. Drag the preview to choose what stays in view. Your picture stays as a tile when you pick a built-in one, until you replace or remove it.
