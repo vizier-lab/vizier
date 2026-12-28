@@ -323,7 +323,8 @@ pub async fn history(
 }
 
 /// One message a person sent in a conversation, for the WebUI's prompt ruler: where it is in
-/// the history (`uid`, `seq`, `timestamp`, the history cursor) and the start of what it said.
+/// the history (`uid`, `seq`, `timestamp`, the history cursor), the start of what it said and
+/// the start of what the agent answered.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct PromptMark {
@@ -332,10 +333,16 @@ pub struct PromptMark {
     pub timestamp: chrono::DateTime<chrono::Local>,
     /// The first line of the message, at most [`PROMPT_PREVIEW_CHARS`] characters.
     pub preview: String,
+    /// The start of the agent's reply as plain text. Absent while there is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reply: Option<String>,
 }
 
-/// How much of a prompt the ruler's label shows.
+/// How much of a prompt the ruler's preview shows.
 pub const PROMPT_PREVIEW_CHARS: usize = 120;
+
+/// How much of a reply the ruler's preview shows.
+const REPLY_PREVIEW_CHARS: usize = 200;
 
 /// The person's messages in one conversation, oldest first: what they typed, spoke, answered
 /// or sent from a page the agent drew. Requests a machine sent (a delivery, a scheduled run, a
@@ -349,17 +356,66 @@ pub async fn prompts(
 ) -> Result<Vec<PromptMark>, ServiceError> {
     authorize_topic(s, who, agent_id, channel_id).await?;
     let session = readable_session(agent_id.to_string(), &who.username, channel_id, topic_id);
-    let requests = s
+    let exchanges = s
         .deps()
         .storage
-        .list_session_requests(session)
+        .list_session_exchanges(session)
         .await
         .map_err(|_| ServiceError::NotFound("Not found".into()))?;
-    Ok(requests.iter().filter_map(prompt_mark).collect())
+    Ok(prompt_marks(&exchanges))
+}
+
+/// The prompts among a conversation's requests and responses, each with the reply that answered
+/// it. A message read in the middle of a turn shares that turn's reply with the one before it.
+fn prompt_marks(exchanges: &[SessionHistory]) -> Vec<PromptMark> {
+    let mut marks: Vec<PromptMark> = Vec::new();
+    let mut answered = 0;
+    for entry in exchanges {
+        if let SessionHistoryContent::Response(response) = &entry.content {
+            let reply = reply_preview(&response.content);
+            for mark in &mut marks[answered..] {
+                mark.reply.clone_from(&reply);
+            }
+            answered = marks.len();
+        } else if let Some(mark) = prompt_mark(entry) {
+            marks.push(mark);
+        }
+    }
+    marks
+}
+
+/// The words of a reply without its markdown, on one line and cut like a prompt's preview.
+fn reply_preview(content: &VizierResponseContent) -> Option<String> {
+    use pulldown_cmark::{Event, Parser, Tag, TagEnd};
+    let text = match content {
+        VizierResponseContent::Message { content, .. } => content.as_str(),
+        VizierResponseContent::AudioReply(_, Some(transcript), _) => transcript.as_str(),
+        _ => return None,
+    };
+    let mut plain = String::new();
+    let mut in_code = false;
+    for event in Parser::new(text) {
+        match event {
+            // A block of code says little in two lines; the words around it say what it is.
+            Event::Start(Tag::CodeBlock(_)) => in_code = true,
+            Event::End(TagEnd::CodeBlock) => in_code = false,
+            Event::Text(t) if !in_code => plain.push_str(&t),
+            Event::Code(t) => plain.push_str(&t),
+            Event::SoftBreak
+            | Event::HardBreak
+            | Event::End(TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::Item) => plain.push(' '),
+            _ => {}
+        }
+        if plain.len() > REPLY_PREVIEW_CHARS * 4 {
+            break;
+        }
+    }
+    let line = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!line.is_empty()).then(|| cut(&line, REPLY_PREVIEW_CHARS))
 }
 
 fn prompt_mark(entry: &SessionHistory) -> Option<PromptMark> {
-    use crate::schema::{SessionHistoryContent, VizierRequestContent as C};
+    use crate::schema::VizierRequestContent as C;
     let SessionHistoryContent::Request(request) = &entry.content else { return None };
     let text = match &request.content {
         C::Chat(text) | C::Prompt(text) => text.clone(),
@@ -379,17 +435,21 @@ fn prompt_mark(entry: &SessionHistory) -> Option<PromptMark> {
             n => format!("{n} attachments"),
         };
     }
-    Some(PromptMark { uid: entry.uid.clone(), seq: entry.seq, timestamp: entry.timestamp, preview })
+    Some(PromptMark { uid: entry.uid.clone(), seq: entry.seq, timestamp: entry.timestamp, preview, reply: None })
 }
 
 /// The first non-empty line, cut at [`PROMPT_PREVIEW_CHARS`] characters with an ellipsis.
 fn preview_of(text: &str) -> String {
     let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
-    if line.chars().count() <= PROMPT_PREVIEW_CHARS {
+    cut(line, PROMPT_PREVIEW_CHARS)
+}
+
+fn cut(line: &str, max: usize) -> String {
+    if line.chars().count() <= max {
         return line.to_string();
     }
-    let cut: String = line.chars().take(PROMPT_PREVIEW_CHARS - 1).collect();
-    format!("{}…", cut.trim_end())
+    let start: String = line.chars().take(max - 1).collect();
+    format!("{}…", start.trim_end())
 }
 
 pub async fn list_files(
@@ -608,7 +668,76 @@ pub async fn delete(
 
 #[cfg(test)]
 mod prompt_tests {
-    use super::preview_of;
+    use super::{preview_of, prompt_marks, reply_preview};
+    use crate::schema::{
+        SessionHistory, SessionHistoryContent, VizierChannelId, VizierRequest, VizierRequestContent,
+        VizierResponse, VizierResponseContent, VizierSession,
+    };
+
+    fn entry(content: SessionHistoryContent) -> SessionHistory {
+        SessionHistory {
+            uid: "u".into(),
+            vizier_session: VizierSession(
+                "a".into(),
+                VizierChannelId::HTTP("me".into(), "webui".into()),
+                Some("t".into()),
+            ),
+            content,
+            timestamp: chrono::Local::now(),
+            reactions: vec![],
+            seq: None,
+        }
+    }
+    fn asked(content: VizierRequestContent) -> SessionHistory {
+        entry(SessionHistoryContent::Request(VizierRequest { content, ..Default::default() }))
+    }
+    fn message(text: &str) -> VizierResponseContent {
+        VizierResponseContent::Message { content: text.into(), stats: None }
+    }
+    fn answered(content: VizierResponseContent) -> SessionHistory {
+        entry(SessionHistoryContent::Response(VizierResponse {
+            timestamp: chrono::Local::now(),
+            content,
+            attachments: vec![],
+            history_uid: None,
+            resumed: false,
+        }))
+    }
+
+    #[test]
+    fn a_prompt_carries_the_reply_that_answered_it() {
+        let chat = |t: &str| asked(VizierRequestContent::Chat(t.into()));
+        let marks = prompt_marks(&[
+            chat("one"),
+            answered(message("first")),
+            chat("stopped"),
+            answered(VizierResponseContent::Abort),
+            chat("two"),
+            chat("and this"),
+            answered(message("both")),
+            chat("waiting"),
+        ]);
+        let replies: Vec<_> = marks.iter().map(|m| (m.preview.as_str(), m.reply.as_deref())).collect();
+        assert_eq!(
+            replies,
+            [
+                ("one", Some("first")),
+                ("stopped", None),
+                ("two", Some("both")),
+                ("and this", Some("both")),
+                ("waiting", None),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_reply_preview_is_words_without_markdown() {
+        let text = "## Done\n\nIt is **cached** in `cities.yaml`:\n\n```rust\nfn x() {}\n```\n\n- [one](https://a.b)\n- two";
+        assert_eq!(reply_preview(&message(text)).as_deref(), Some("Done It is cached in cities.yaml: one two"));
+        assert_eq!(reply_preview(&message("  ")), None);
+        let long = reply_preview(&message(&"word ".repeat(200))).unwrap();
+        assert!(long.chars().count() <= super::REPLY_PREVIEW_CHARS && long.ends_with('…'));
+    }
 
     #[test]
     fn a_preview_is_the_first_line_that_says_something() {

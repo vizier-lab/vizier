@@ -1946,6 +1946,7 @@ ListTopicPromptsResponseData.preview 1
 ListTopicPromptsResponseData.seq 2
 ListTopicPromptsResponseData.timestamp 3
 ListTopicPromptsResponseData.uid 4
+ListTopicPromptsResponseData.reply 5
 ListTopicsRequest.agent_id 1
 ListTopicsRequest.channel_id 2
 ListTopicsResponse.data 1

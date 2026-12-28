@@ -4572,6 +4572,8 @@ export interface components {
             data?: {
                 /** @description The first line of the message, at most [`PROMPT_PREVIEW_CHARS`] characters. */
                 preview: string;
+                /** @description The start of the agent's reply as plain text. Absent while there is none. */
+                reply?: string | null;
                 /** Format: int64 */
                 seq?: number | null;
                 /** Format: date-time */
@@ -7735,6 +7737,8 @@ export interface components {
         PromptMark: {
             /** @description The first line of the message, at most [`PROMPT_PREVIEW_CHARS`] characters. */
             preview: string;
+            /** @description The start of the agent's reply as plain text. Absent while there is none. */
+            reply?: string | null;
             /** Format: int64 */
             seq?: number | null;
             /** Format: date-time */
