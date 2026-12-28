@@ -1,6 +1,7 @@
 import { useState, type HTMLAttributes, type ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
+import { useAgentNameColor } from "../AgentName/AgentName";
 
 export type TrailCallState = "done" | "running" | "failed" | "limit" | "lookup";
 
@@ -27,6 +28,8 @@ export type TrailCallProps = {
   defaultOpen?: boolean;
   /** The step opens something elsewhere (a worker's conversation) instead of unfolding here. */
   onOpen?: () => void;
+  /** Whose step: while it runs its icon takes the agent's color. */
+  agentId?: string;
 } & HTMLAttributes<HTMLLIElement>;
 
 const TONE: Record<TrailCallState, string> = {
@@ -53,14 +56,21 @@ export function TrailCall({
   children,
   defaultOpen = false,
   onOpen,
+  agentId,
   className,
   ...rest
 }: TrailCallProps) {
   const lookup = state === "lookup";
+  const agentColor = useAgentNameColor(agentId ?? "");
+  const color = state === "running" ? agentColor : undefined;
   const [open, setOpen] = useState(defaultOpen);
   const inner = (
     <>
-      <span aria-hidden className={cx("flex size-14 shrink-0 items-center justify-center", TONE[state])}>
+      <span
+        aria-hidden
+        className={cx("flex size-14 shrink-0 items-center justify-center", TONE[state])}
+        style={color ? { color } : undefined}
+      >
         {icon ?? <span className="size-5 rounded-pill bg-current" />}
       </span>
       {label != null ? (
@@ -73,7 +83,8 @@ export function TrailCall({
       )}
       {more ? <span className="shrink-0 type-mono-xs text-faint">+{more}</span> : null}
       {!lookup && (
-        <span className={cx("shrink-0 type-mono-xs", TONE[state])}>
+        // Not every agent's color can be read at this size, so beside a colored icon the word is grey.
+        <span className={cx("shrink-0 type-mono-xs", color ? "text-muted" : TONE[state])}>
           {state === "running" ? "running…" : duration}
           {state === "failed" && <span className="sr-only"> (failed)</span>}
         </span>

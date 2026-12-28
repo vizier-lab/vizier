@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type ReactNode } from "react";
 import { expect, userEvent, within } from "storybook/test";
+import { SigilProfilesProvider } from "../../lib/SigilProfiles";
 import { Icon } from "../../icons/Icon";
 import { ActivityTrail } from "../ActivityTrail/ActivityTrail";
 import { AgentName } from "../AgentName/AgentName";
@@ -456,4 +457,21 @@ export const Off: Story = {
       </Island>
     </div>
   ),
+};
+
+/** While the message is written the edge is in the agent's color, as in the chat's composer. */
+export const FocusInAgentColor: Story = {
+  render: () => (
+    <Island agentId="ledger">
+      <IslandHead agent={{ agentId: "ledger", name: "Ledger" }}>{close}</IslandHead>
+      <textarea aria-label="Message" className="resize-none bg-transparent outline-none" />
+    </Island>
+  ),
+  decorators: [(Story) => <SigilProfilesProvider profiles={{ ledger: { color: "blue" } }}>{Story()}</SigilProfilesProvider>],
+  play: async ({ canvasElement }) => {
+    const island = within(canvasElement).getByRole("region", { name: "Companion" });
+    await userEvent.click(within(canvasElement).getByLabelText("Message"));
+    const name = within(canvasElement).getAllByText("Ledger")[0];
+    expect(getComputedStyle(island).borderTopColor).toBe(getComputedStyle(name).color);
+  },
 };

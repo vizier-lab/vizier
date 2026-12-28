@@ -619,6 +619,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         call={
                             call.state && (
                                 <LiveCallRow
+                                    agentId={agentId}
                                     aria-label="Live voice"
                                     role="group"
                                     state={call.state}

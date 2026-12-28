@@ -286,6 +286,14 @@ describe('a narrow chat beside a page', () => {
         expect(html).toContain('aria-valuetext')
     })
 
+    it('puts the prompt ruler at the right of the chat, for the whole of it', () => {
+        const html = drawAt(false)
+        const ruler = html.slice(html.indexOf('role="slider"'))
+        expect(ruler).toContain('aria-label="Prompts"')
+        expect(ruler).toContain('aria-valuetext="1 of 1: hi"')
+        expect(html).toMatch(/absolute left-0 hidden md:block" style="[^"]*right:0/)
+    })
+
     it('tightens its sides and leaves the ruler out', () => {
         const html = drawAt(true)
         expect(html).toContain('md:[--list-pad:16px]')

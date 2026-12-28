@@ -135,14 +135,16 @@ pub trait HistoryStorage {
             .collect())
     }
 
-    /// Every request a session stored, oldest first, not filled: the cheap read behind the
-    /// list of a conversation's prompts.
-    async fn list_session_requests(&self, session: VizierSession) -> Result<Vec<SessionHistory>> {
+    /// Every request and response a session stored, oldest first, not filled and without the work
+    /// between them: the cheap read behind the list of a conversation's prompts.
+    async fn list_session_exchanges(&self, session: VizierSession) -> Result<Vec<SessionHistory>> {
         Ok(self
             .list_session_history(session, None, None, None)
             .await?
             .into_iter()
-            .filter(|entry| matches!(entry.content, SessionHistoryContent::Request(_)))
+            .filter(|entry| {
+                matches!(entry.content, SessionHistoryContent::Request(_) | SessionHistoryContent::Response(_))
+            })
             .collect())
     }
 
@@ -295,8 +297,8 @@ impl HistoryStorage for VizierStorage {
             .await
     }
 
-    async fn list_session_requests(&self, session: VizierSession) -> Result<Vec<SessionHistory>> {
-        self.0.list_session_requests(session).await
+    async fn list_session_exchanges(&self, session: VizierSession) -> Result<Vec<SessionHistory>> {
+        self.0.list_session_exchanges(session).await
     }
 
     async fn list_session_by_time_window(

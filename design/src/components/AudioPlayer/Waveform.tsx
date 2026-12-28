@@ -38,10 +38,10 @@ export function tailLevels(levels: number[], n: number): number[] {
  * on. Columns before `progress` (0–1) are lit. It fills the width it is given, a column every 4px,
  * resampling `levels` to fit; with no room to grow it keeps one column per level. `live` draws a
  * microphone as it is heard: one column per level, the newest at the right, scrolling left as
- * levels arrive. `voice` says whose sound it is in a call: the agent's is live-colored, and silence
+ * levels arrive. `voice` says whose sound it is in a call: the agent's is live-colored, or in `color` when it has one, and silence
  * is a faint line rather than lit dots.
  */
-export function Waveform({ levels, progress = 1, live, voice, className }: { levels: number[]; progress?: number; live?: boolean; voice?: "person" | "agent"; className?: string }) {
+export function Waveform({ levels, progress = 1, live, voice, color, className }: { levels: number[]; progress?: number; live?: boolean; voice?: "person" | "agent"; color?: string; className?: string }) {
   const box = useRef<HTMLSpanElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -67,13 +67,16 @@ export function Waveform({ levels, progress = 1, live, voice, className }: { lev
       <span ref={box} className="flex min-w-0 grow justify-center overflow-hidden">
         {/* Whole cells only, so no dot is cut at the edge. The unlit dots are one background, not elements. */}
         <span className="flex h-20 shrink-0 items-center text-unlit/50 dot-cells" style={{ width: fit * PITCH }}>
-          {columns.map((l, i) => (
-            <span
-              key={i}
-              className={cx("w-4 shrink-0 dot-cells", i / columns.length < progress && !(voice && l <= REST) ? lit : "text-faint/60")}
-              style={{ height: litDots(l) * PITCH }}
-            />
-          ))}
+          {columns.map((l, i) => {
+            const on = i / columns.length < progress && !(voice && l <= REST);
+            return (
+              <span
+                key={i}
+                className={cx("w-4 shrink-0 dot-cells", on ? lit : "text-faint/60")}
+                style={{ height: litDots(l) * PITCH, ...(on && voice === "agent" && color ? { color } : null) }}
+              />
+            );
+          })}
         </span>
       </span>
     </span>

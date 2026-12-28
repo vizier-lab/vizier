@@ -749,9 +749,9 @@ impl HistoryStorage for SqlStorage {
         self.list_history_between(session, Some((from, from_seq)), before, before_seq, None)
     }
 
-    async fn list_session_requests(&self, session: VizierSession) -> Result<Vec<SessionHistory>> {
+    async fn list_session_exchanges(&self, session: VizierSession) -> Result<Vec<SessionHistory>> {
         let conn = self.conn.lock()?;
-        let mut sql = "SELECT data, seq FROM session_history WHERE agent_id = ?1 AND channel = ?2 AND content_type = 'Request'"
+        let mut sql = "SELECT data, seq FROM session_history WHERE agent_id = ?1 AND channel = ?2 AND content_type IN ('Request', 'Response')"
             .to_string();
         let mut params: Vec<Box<dyn sql::ToSql>> =
             vec![Box::new(session.0.clone()), Box::new(session.1.to_slug())];
@@ -1138,10 +1138,10 @@ mod tests {
         }
     }
 
-    /// The prompt ruler's two reads: the requests alone, and a jump back to an older entry
+    /// The prompt ruler's two reads: the requests without the entries between them, and a jump back to an older entry
     /// that returns everything between it and the oldest page held, with no gap.
     #[tokio::test]
-    async fn requests_alone_and_a_range_back_to_one_entry() {
+    async fn exchanges_alone_and_a_range_back_to_one_entry() {
         let (storage, _dir) = setup();
         for i in 0..8 {
             storage.save_session_history(session(), request(&format!("p{i}"))).await.unwrap();
@@ -1153,7 +1153,7 @@ mod tests {
         // One millisecond for all of them: only `seq` tells them apart.
         collapse_timestamps(&storage);
 
-        let requests = storage.list_session_requests(session()).await.unwrap();
+        let requests = storage.list_session_exchanges(session()).await.unwrap();
         assert_eq!(prompts(&requests), (0..8).map(|i| format!("p{i}")).collect::<Vec<_>>());
         assert!(requests.iter().all(|e| matches!(e.content, SessionHistoryContent::Request(_))));
 

@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
+import { expect } from "storybook/test";
+import { SigilProfilesProvider } from "../../lib/SigilProfiles";
 import { CallRow, type CallState } from "./CallRow";
 import { sampleLevels } from "../AudioPlayer/Waveform";
 
@@ -112,5 +114,16 @@ export const Note: Story = {
         to hear them.
       </>
     ),
+  },
+};
+
+/** The agent's voice, in its color. */
+export const SpeakingInAgentColor: Story = {
+  args: { state: "speaking", agentId: "ledger" },
+  decorators: [(Story) => <SigilProfilesProvider profiles={{ ledger: { color: "blue" } }}>{Story()}</SigilProfilesProvider>],
+  play: async ({ canvasElement }) => {
+    const marks = [...canvasElement.querySelectorAll<HTMLElement>(".dot-cells.text-live")];
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks) expect(mark.style.color).not.toBe("");
   },
 };

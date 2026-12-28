@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 11
+    "minor": 12
   },
   "openapi": {
     "components": {
@@ -6998,6 +6998,12 @@
                 "properties": {
                   "preview": {
                     "type": "string"
+                  },
+                  "reply": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "seq": {
                     "format": "int64",
@@ -16826,6 +16832,12 @@
           "properties": {
             "preview": {
               "type": "string"
+            },
+            "reply": {
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "seq": {
               "format": "int64",

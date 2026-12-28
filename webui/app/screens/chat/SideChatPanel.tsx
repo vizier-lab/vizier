@@ -120,7 +120,7 @@ export function SideChatPanel({ agentId, agentName, agentImage, modelName, quest
                         <span />
                     </AgentReply>
                 ) : (
-                    <Thinking>{`${agentName} is ${word}`}</Thinking>
+                    <Thinking agentId={agentId}>{`${agentName} is ${word}`}</Thinking>
                 )}
             </div>
         </div>

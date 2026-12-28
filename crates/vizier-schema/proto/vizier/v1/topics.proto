@@ -447,13 +447,16 @@ message ListTopicPromptsResponse {
 }
 
 // One message a person sent in a conversation, for the WebUI's prompt ruler: where it is in
-// the history (`uid`, `seq`, `timestamp`, the history cursor) and the start of what it said.
+// the history (`uid`, `seq`, `timestamp`, the history cursor), the start of what it said and
+// the start of what the agent answered.
 message ListTopicPromptsResponseData {
   // The first line of the message, at most [`PROMPT_PREVIEW_CHARS`] characters.
   string preview = 1;
   optional int64 seq = 2;
   string timestamp = 3;
   string uid = 4;
+  // The start of the agent's reply as plain text. Absent while there is none.
+  optional string reply = 5;
 }
 
 message ListTopicsRequest {

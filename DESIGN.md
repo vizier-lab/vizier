@@ -32,7 +32,7 @@ colors:
   failed-line: "#f5c9c0"
   rank-text: "#3651c4"
   rank-bg: "#e6ebfb"
-  selection: "#047857"
+  selection: "#6b6b76"
   selection-text: "#ffffff"
   # Dark theme
   ground-dark: "#0b0b0c"
@@ -263,7 +263,6 @@ A cool, nearly neutral grey ramp, with a few status colors that are used only fo
 
 ### Secondary
 - **Steward Emerald** (`live`, #059669 / #10b981): something is alive, running or being typed into. Live dots, the running glyph, the text caret of a streaming reply, the edge of a focused field. Words in it use `live-text` (#046c4e / #10b981).
-- **Selection Emerald** (`selection`, #047857 in both themes, white letters): selected text only.
 
 ### Tertiary
 - **Waiting Amber** (`retrying`, #a86a12 / #e2b04a): not broken, but waiting for something: a retry, an unverified account, a count of things that need the person.
@@ -271,6 +270,7 @@ A cool, nearly neutral grey ramp, with a few status colors that are used only fo
 - **Lapis** (`rank-text` on `rank-bg`, #3651c4 on #e6ebfb / #9db1f5 on #1e2540): identity and unread marks: the Owner tag, an @mention, an unread count on the rail. It is not used for buttons or links.
 
 ### Neutral
+- **Selection** (`selection`, #6b6b76 in both themes, white letters): selected text only. Selecting is the person's act, so it is never emerald nor an agent's color; other themes use their accent.
 - **Shell** (`shell`, #f1f1f3 / #070708): the darkest layer, behind the rail and sidebar.
 - **Panel** (`panel`, #ffffff / #0b0b0c): the page itself.
 - **Surface** (`surface`, #f4f4f5 / #151518): one step off the page: a hovered row, the person's own message, a search field.
@@ -278,7 +278,7 @@ A cool, nearly neutral grey ramp, with a few status colors that are used only fo
 - **Border** (`border`, #e4e4e7 / #242428): lines inside tables and panels, the edge of a field and of the page panel. **Border strong** (#d4d4d8 / #303036) edges a control, and **border hover** (#a1a1aa / #45454d) its hover.
 - **Text** (#111114 / #ededef) for names and prose, **soft** (#3f3f46 / #d6d6dc) for field labels, **muted** (#5b5b66 / #a0a0aa) for a detail beside a name, **faint** (#6e6e78 / #8b8b96) for facts, helper text and counts.
 
-Charts, code, the memory map and agent faces have tokens of their own (`chart-*`, `code-*`, `graph-*`, `agent-*`). An agent's face and name may carry the color its owner chose; in that agent's composer so do Send, the edge and caret of the focused field, an active companion button and the light that circles the box while the agent works. Nothing else on the page picks that color up, and a plain agent keeps ink and emerald.
+Charts, code, the memory map and agent faces have tokens of their own (`chart-*`, `code-*`, `graph-*`, `agent-*`). An agent's face and name may carry the color its owner chose; in that agent's composer so do Send, the edge and caret of the focused field, an active companion button and the light that circles the box while the agent works. The same color marks the agent at work in its own chat: the spinner and the icon of the tool in use now, the last thinking dot, its voice in a live call, the mark of your place on the prompt ruler and the companion window's focused edge. These are small marks, never a tinted surface. Nothing else on the page picks that color up: statuses mean the same for every agent, so running dots stay emerald, and the word "running…" beside a colored icon is grey, since not every agent color can be read that small. A plain agent keeps ink and emerald.
 
 ### Named Rules
 **The Color Means State Rule.** Green, amber and red say that something is alive, waiting or wrong. A healthy fact stays faint. Never use them to decorate, to group or to make a page livelier.
@@ -454,6 +454,7 @@ Progress towards an end (a download, an upload) is a row of segments that light 
 ### Chat
 - **The person's message** sits at the right in a flat surface bubble up to 480px wide, with a hairline edge and one square corner, under their face (top left for someone else in a Workspace). It has no lower edge: it is read, not pressed. Files and voice messages sit under the bubble as cards of their own; a message with no words has no bubble. The **agent's reply** is plain prose on the page, under its face and name.
 - **A message the agent has not read** has a dashed outline, with the same square corner. Where a sent message has its time, one that can join the turn has Send now, in the same small muted type and with no edge until hovered. Pressed, that becomes "Sending…". One that can only wait says nothing more.
+- **The prompt ruler** is a small drum of marks at the right of the chat: the whole conversation in at most 13, with your place in the agent's color. Resting on it opens a card with that turn as the chat draws it, only smaller (the bubble, the face and name, the start of the reply) under one mono line with its number and time. The wheel rolls it prompt by prompt; a click goes there. The magnifier above the marks appears with the card and finds a prompt by its words. Lists in it end plainly: no faded edges.
 - **An agent's questions** are a card: a 15px title, each question's prompt at 14px medium with its help under it, choices as full-width rows that fill when chosen (Yes/No is a pair of them), and Submit, a plain Dismiss and a faint count of what is left. Once answered it becomes a short record, each question muted beside its answer; dismissed or withdrawn, one quiet line. A value that must stay secret is asked in a dialog that says who asks and why, and that it goes to that run only.
 - **What a reply is written in** (`Prose`) is mostly type, with depth in three places only. What opens something in Vizier (a memory, an artifact, a task, a skill, a function) is a small key with its icon, and so is Copy. Code is sunken like a display, and a diff tints whole lines. A callout (`> [!WARNING]`) has a lamp; only a warning and a caution have a status color. Everything else is flat: web links are underlined, a task's box is a plain tick because it can't be pressed, a table has a frame with its figures in mono, a quote has dots down its side, and a divider is the dotted rule.
 - **Color in a reply** comes from the theme: the accent for links, list marks and the wash behind inline code, and the palette hues for the highlight (`hue-4`) and each kind of key. Vizier's own hues are greys, so it stays monochrome there.
