@@ -32,7 +32,7 @@ colors:
   failed-line: "#f5c9c0"
   rank-text: "#3651c4"
   rank-bg: "#e6ebfb"
-  selection: "#047857"
+  selection: "#6b6b76"
   selection-text: "#ffffff"
   # Dark theme
   ground-dark: "#0b0b0c"
@@ -263,7 +263,6 @@ A cool, nearly neutral grey ramp, with a few status colors that are used only fo
 
 ### Secondary
 - **Steward Emerald** (`live`, #059669 / #10b981): something is alive, running or being typed into. Live dots, the running glyph, the text caret of a streaming reply, the edge of a focused field. Words in it use `live-text` (#046c4e / #10b981).
-- **Selection Emerald** (`selection`, #047857 in both themes, white letters): selected text only.
 
 ### Tertiary
 - **Waiting Amber** (`retrying`, #a86a12 / #e2b04a): not broken, but waiting for something: a retry, an unverified account, a count of things that need the person.
@@ -271,6 +270,7 @@ A cool, nearly neutral grey ramp, with a few status colors that are used only fo
 - **Lapis** (`rank-text` on `rank-bg`, #3651c4 on #e6ebfb / #9db1f5 on #1e2540): identity and unread marks: the Owner tag, an @mention, an unread count on the rail. It is not used for buttons or links.
 
 ### Neutral
+- **Selection** (`selection`, #6b6b76 in both themes, white letters): selected text only. Selecting is the person's act, so it is never emerald nor an agent's color; other themes use their accent.
 - **Shell** (`shell`, #f1f1f3 / #070708): the darkest layer, behind the rail and sidebar.
 - **Panel** (`panel`, #ffffff / #0b0b0c): the page itself.
 - **Surface** (`surface`, #f4f4f5 / #151518): one step off the page: a hovered row, the person's own message, a search field.
