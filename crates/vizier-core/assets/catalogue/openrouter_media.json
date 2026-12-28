@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": "2026-12-27T15:55:30Z",
+  "fetched_at": "2026-12-28T10:43:41Z",
   "speech": [
     {"id": "resembleai/chatterbox-multilingual", "name": "Resemble AI: Chatterbox Multilingual", "voices": ["default"]},
     {"id": "resembleai/chatterbox-turbo", "name": "Resemble AI: Chatterbox Turbo", "voices": ["default"]},

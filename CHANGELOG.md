@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.20.3] - 2026-12-28
+
+### 🚀 Features
+
+- Adjust appearance menu arrangement
+
+### 🐛 Bug Fixes
+
+- *(http)* [**breaking**] Check who may read an uploaded file (#294)
 ## [0.20.2] - 2026-12-27
 
 ### 🚀 Features
@@ -21,6 +30,10 @@ All notable changes to this project will be documented in this file.
 ### 🧪 Testing
 
 - *(design)* Give the work divider its inventory id
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.20.2
 ## [0.20.1] - 2026-12-27
 
 ### 🚀 Features
