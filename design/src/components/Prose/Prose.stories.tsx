@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { CheckMark } from "../Checkbox";
-import { Prose } from "./Prose";
+import { Prose, ProseTable } from "./Prose";
+import { TaskMark } from "./TaskMark";
 
 const sample = (
   <>
@@ -61,12 +61,53 @@ const marks = (
     </p>
     <ul className="contains-task-list">
       <li className="task-list-item">
-        <CheckMark checked /> a finished task
+        <TaskMark done /> a finished task
       </li>
       <li className="task-list-item">
-        <CheckMark checked={false} /> an unfinished task
+        <TaskMark done={false} /> an unfinished task
       </li>
     </ul>
+    <blockquote>
+      <p>Keep benchmark numbers in comparison notes.</p>
+      <blockquote>
+        <p>And date them.</p>
+      </blockquote>
+    </blockquote>
+    <ProseTable>
+      <table>
+        <thead>
+          <tr>
+            <th>Store</th>
+            <th style={{ textAlign: "right" }}>Search</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>sqlite-vec</td>
+            <td style={{ textAlign: "right" }}>412 ms</td>
+          </tr>
+          <tr>
+            <td>Qdrant</td>
+            <td style={{ textAlign: "right" }}>9 ms</td>
+          </tr>
+        </tbody>
+      </table>
+    </ProseTable>
+    <hr />
+    <p>
+      Search is faster
+      <sup>
+        <a href="#note" data-footnote-ref>
+          1
+        </a>
+      </sup>
+      , see <a href="#docs">the docs</a>.
+    </p>
+    <section data-footnotes>
+      <ol>
+        <li id="note">Median of 200 queries.</li>
+      </ol>
+    </section>
     <p>{"x".repeat(160)}</p>
     <p>
       <code>{"abcdefghij".repeat(16)}</code>
@@ -92,5 +133,5 @@ export const Reply: Story = {};
 /** In Core and the skill editor. */
 export const Document: Story = { args: { size: "document" } };
 
-/** The smaller headings, the rarer marks, a task list, and words longer than the line. */
+/** The smaller headings, the rarer marks, tasks, quotes, figures, footnotes, and words longer than the line. */
 export const Marks: Story = { args: { children: marks } };

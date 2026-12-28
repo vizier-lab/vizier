@@ -380,6 +380,21 @@
   background-repeat: repeat-x;
 }
 
+/* The same rule along the top of what it starts. */
+@utility dotted-top {
+  background-image: radial-gradient(circle, var(--vz-unlit) calc(var(--vz-space-2) * 0.65), transparent calc(var(--vz-space-2) * 0.85));
+  background-size: var(--vz-space-8) var(--vz-space-4);
+  background-position: left top;
+  background-repeat: repeat-x;
+}
+/* A quote's edge: dots down its left side, in a softened accent. */
+@utility dotted-side {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--vz-accent-text) 60%, transparent) calc(var(--vz-space-2) * 0.65), transparent calc(var(--vz-space-2) * 0.85));
+  background-size: var(--vz-space-4) var(--vz-space-6);
+  background-position: left top;
+  background-repeat: repeat-y;
+}
+
 /* A small dot-matrix display: a dot in every 4px cell, in the text colour. */
 @utility dot-cells {
   background-image: radial-gradient(circle, currentColor calc(var(--vz-space-2) * 0.65), transparent calc(var(--vz-space-2) * 0.85));

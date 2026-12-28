@@ -2,22 +2,24 @@
 // but for the few bare formatting tags `remarkInlineHtml` draws.
 // A link follows the link rules (https, http, mailto; the host shown when the label hides it), any
 // other scheme is plain text, and an image is never fetched: only its alt text is drawn.
-import { CheckMark, CodeBlock, Kbd, Prose } from '@vizier/design'
-import { useMemo, type ComponentProps } from 'react'
+import { CodeBlock, Prose } from '@vizier/design'
+import { useId, useMemo, type ComponentProps } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeKatex from 'rehype-katex'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import { SafeLink } from '../lib/generativeUi/registry/anchor'
 import { highlightCode } from '../lib/highlight'
+import { proseElements, scrollToTarget } from '../lib/proseElements'
 import { remarkBreaks } from '../lib/remarkBreaks'
+import { remarkCallouts } from '../lib/remarkCallouts'
 import { remarkGuardedMath } from '../lib/remarkGuardedMath'
 import { remarkInlineHtml } from '../lib/remarkInlineHtml'
 import { rewriteTexDelimiters } from '../lib/texDelimiters'
 
 // The guard comes before the breaks: the text it puts back is prose, and prose breaks on a
 // newline like every other prose.
-const PLUGINS: NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']> = [remarkGfm, remarkMath, remarkGuardedMath, remarkInlineHtml, remarkBreaks]
+const PLUGINS: NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']> = [remarkGfm, remarkMath, remarkGuardedMath, remarkInlineHtml, remarkCallouts, remarkBreaks]
 const REHYPE: NonNullable<ComponentProps<typeof ReactMarkdown>['rehypePlugins']> = [rehypeKatex]
 
 function Fenced({ text, lang }: { text: string; lang: string | undefined }) {
@@ -26,20 +28,16 @@ function Fenced({ text, lang }: { text: string; lang: string | undefined }) {
 }
 
 const components: ComponentProps<typeof ReactMarkdown>['components'] = {
-    a: ({ node: _n, href, children }) => <SafeLink href={href ?? ''} label={children} />,
+    ...proseElements,
+    a: ({ node: _n, href, children, ...p }) =>
+        href?.startsWith('#') ? (
+            <a href={href} {...p} onClick={scrollToTarget}>
+                {children}
+            </a>
+        ) : (
+            <SafeLink href={href ?? ''} label={children} />
+        ),
     img: ({ node: _n, alt }) => <span className="type-small text-faint">[image{alt ? `: ${alt}` : ''}]</span>,
-    kbd: ({ children }) => <Kbd>{children}</Kbd>,
-    input: ({ checked }) => (
-        <>
-            <CheckMark checked={!!checked} />
-            <span className="sr-only">{checked ? 'Done:' : 'To do:'}</span>
-        </>
-    ),
-    table: ({ node: _n, ...p }) => (
-        <div className="max-w-full overflow-x-auto">
-            <table {...p} />
-        </div>
-    ),
     pre: ({ children }) => <>{children}</>,
     // The page's title is its one `h1`; a message's headings sit one level below it, so a
     // conversation never draws a second first-level heading or jumps a level.
@@ -59,10 +57,13 @@ const keepUrl = (url: string) => url
 
 export function ViewerMarkdown({ children, size = 'reply' }: { children: string; size?: 'reply' | 'document' }) {
     const text = useMemo(() => rewriteTexDelimiters(children), [children])
+    // Two messages may both have a footnote 1: each keeps its own ids.
+    const id = useId()
+    const rehypeOptions = useMemo(() => ({ clobberPrefix: `md${id.replace(/\W/g, '')}-` }), [id])
     return (
         <div className="min-w-0 max-w-full">
             <Prose size={size}>
-                <ReactMarkdown remarkPlugins={PLUGINS} rehypePlugins={REHYPE} components={components} urlTransform={keepUrl}>
+                <ReactMarkdown remarkPlugins={PLUGINS} rehypePlugins={REHYPE} remarkRehypeOptions={rehypeOptions} components={components} urlTransform={keepUrl}>
                     {text}
                 </ReactMarkdown>
             </Prose>

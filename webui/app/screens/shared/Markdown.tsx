@@ -1,13 +1,15 @@
-import { CheckMark, CodeBlock, Kbd, MentionChip, Prose } from '@vizier/design'
-import { createContext, useContext, useMemo, type ComponentProps } from 'react'
+import { CodeBlock, EntityKey, MentionChip, Prose } from '@vizier/design'
+import { createContext, useContext, useId, useMemo, type ComponentProps, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeKatex from 'rehype-katex'
-import { Link } from 'react-router'
+import { Link, useHref, useLinkClickHandler } from 'react-router'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
-import { EntityBroken, entityFromHref, linkKey, rewriteEntityLinks } from '../../lib/entityLinks'
+import { EntityBroken, entityFromHref, linkKey, rewriteEntityLinks, type LinkTarget } from '../../lib/entityLinks'
 import { highlightCode } from '../../lib/highlight'
+import { proseElements, scrollToTarget } from '../../lib/proseElements'
 import { remarkBreaks } from '../../lib/remarkBreaks'
+import { remarkCallouts } from '../../lib/remarkCallouts'
 import { remarkGuardedMath } from '../../lib/remarkGuardedMath'
 import { remarkInlineHtml } from '../../lib/remarkInlineHtml'
 import { remarkSlashWords } from '../../lib/remarkSlashWords'
@@ -28,7 +30,7 @@ type Props = {
 // Module level: a fresh plugin array on every render re-parses the whole document each time.
 // The guard comes before the breaks: the text it puts back is prose, and prose breaks on a
 // newline like every other prose.
-const PLUGINS: NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']> = [remarkGfm, remarkMath, remarkGuardedMath, remarkInlineHtml, remarkBreaks]
+const PLUGINS: NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']> = [remarkGfm, remarkMath, remarkGuardedMath, remarkInlineHtml, remarkCallouts, remarkBreaks]
 const PERSON_PLUGINS: NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']> = [...PLUGINS, remarkSlashWords]
 
 // KaTeX is the one rehype pass. It rewrites math nodes only — `inlineMath` and `math`, which
@@ -61,21 +63,33 @@ function InlineCode({ text }: { text: string }) {
     return <code>{text}</code>
 }
 
+/** A link to something of an agent's: a key, which still opens in a new tab when asked to. */
+function EntityLink({ to, kind, children }: { to: string; kind: LinkTarget['kind']; children: ReactNode }) {
+    return (
+        <EntityKey kind={kind} href={useHref(to)} onClick={useLinkClickHandler(to)}>
+            {children}
+        </EntityKey>
+    )
+}
+
 const components: ComponentProps<typeof ReactMarkdown>['components'] = {
+    ...proseElements,
     // A link into the app (a memory wiki link) stays in the tab; anything else opens a new one.
     // An entity link the enclosing scope resolved as missing draws broken, and goes nowhere.
     a: ({ node: _n, href, children, ...p }) => {
         if (href?.startsWith('/') && !href.startsWith('//')) {
             const Broken = useContext(EntityBroken)
-            const entity = Broken && entityFromHref(href)
-            if (entity && Broken.has(linkKey(entity.kind, entity.name)))
+            const entity = entityFromHref(href)
+            if (entity && Broken?.has(linkKey(entity.kind, entity.name)))
                 return (
                     <span className="text-faint line-through" title="Not found">
                         {children}
                     </span>
                 )
+            if (entity) return <EntityLink to={href} kind={entity.kind}>{children}</EntityLink>
             return <Link to={href} {...p}>{children}</Link>
         }
+        if (href?.startsWith('#')) return <a href={href} {...p} onClick={scrollToTarget}>{children}</a>
         return (
             <a href={href} {...p} target="_blank" rel="noreferrer noopener">
                 {children}
@@ -92,20 +106,6 @@ const components: ComponentProps<typeof ReactMarkdown>['components'] = {
             referrerPolicy="no-referrer"
             loading="lazy"
         />
-    ),
-    kbd: ({ children }) => <Kbd>{children}</Kbd>,
-    // The one input markdown makes is a task's box. It reports; it can't be pressed.
-    input: ({ checked }) => (
-        <>
-            <CheckMark checked={!!checked} />
-            <span className="sr-only">{checked ? 'Done:' : 'To do:'}</span>
-        </>
-    ),
-    // A table whose cells can't get narrower scrolls in its own box, not the page.
-    table: ({ node: _n, ...p }) => (
-        <div className="max-w-full overflow-x-auto">
-            <table {...p} />
-        </div>
     ),
     // No rehype pass may rewrite a block: `code` reads its children as the source text, and a plugin
     // that highlights (rehype-highlight) replaces that text with elements, which draws as [object Object].
@@ -135,9 +135,12 @@ export function Markdown({ children, size = 'reply', tone, slashWords, entities 
         const source = rewriteTexDelimiters(children)
         return entities ? rewriteEntityLinks(entities, source) : source
     }, [entities, children])
+    // Two messages may both have a footnote 1: each keeps its own ids.
+    const id = useId()
+    const rehypeOptions = useMemo(() => ({ clobberPrefix: `md${id.replace(/\W/g, '')}-` }), [id])
     return (
         <Prose size={size} tone={tone}>
-            <ReactMarkdown remarkPlugins={slashWords ? PERSON_PLUGINS : PLUGINS} rehypePlugins={REHYPE} components={components}>
+            <ReactMarkdown remarkPlugins={slashWords ? PERSON_PLUGINS : PLUGINS} rehypePlugins={REHYPE} remarkRehypeOptions={rehypeOptions} components={components}>
                 {text}
             </ReactMarkdown>
         </Prose>
