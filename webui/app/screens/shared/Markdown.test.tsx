@@ -206,6 +206,41 @@ describe('markdown math', () => {
     })
 })
 
+describe('inline HTML', () => {
+    /** Without React's hydration comments between two text nodes. */
+    const bare = (markdown: string) => draw(markdown).replace(/<!--.*?-->/g, '')
+
+    it('draws the bare formatting tags', () => {
+        const html = draw('<u>under</u> x<sup>2</sup> H<sub>2</sub>O <mark>**hot**</mark> <kbd>Ctrl</kbd>')
+        expect(html).toContain('<u>under</u>')
+        expect(html).toContain('<sup>2</sup>')
+        expect(html).toContain('<sub>2</sub>')
+        expect(html).toContain('<mark><strong>hot</strong></mark>')
+        expect(html).toMatch(/<kbd [^>]*>Ctrl<\/kbd>/)
+    })
+
+    it('breaks a line at <br>, in a table cell too', () => {
+        expect(bare('| a |\n| - |\n| 1<br>2 |')).toMatch(/<td>1<br\/>\s*2<\/td>/)
+    })
+
+    it('keeps any other HTML, and an unclosed or crossed tag, as the text it is', () => {
+        for (const md of ['a <u>b', 'a </u> b', 'a <u onclick="x()">b</u>', 'a <script>x</script>', 'a <img src=x onerror=y>']) {
+            expect(text(draw(md))).toBe(md)
+        }
+        expect(bare('a <u>b <sup>c</u> d</sup>')).toContain('<u>b &lt;sup&gt;c</u> d&lt;/sup&gt;')
+        expect(draw('`<u>x</u>`')).toContain('&lt;u&gt;')
+    })
+})
+
+describe('task lists', () => {
+    it('says which are done', () => {
+        const html = draw('- [x] one\n- [ ] two')
+        expect(html).not.toContain('<input')
+        expect(html).toContain('Done:')
+        expect(html).toContain('To do:')
+    })
+})
+
 describe('markdown diagrams', () => {
     // Drawn on the client, so a render without effects shows the source — which is also the
     // fallback when mermaid cannot parse it.

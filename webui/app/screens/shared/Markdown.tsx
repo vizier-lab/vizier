@@ -1,4 +1,4 @@
-import { CodeBlock, MentionChip, Prose } from '@vizier/design'
+import { CheckMark, CodeBlock, Kbd, MentionChip, Prose } from '@vizier/design'
 import { createContext, useContext, useMemo, type ComponentProps } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeKatex from 'rehype-katex'
@@ -9,6 +9,7 @@ import { EntityBroken, entityFromHref, linkKey, rewriteEntityLinks } from '../..
 import { highlightCode } from '../../lib/highlight'
 import { remarkBreaks } from '../../lib/remarkBreaks'
 import { remarkGuardedMath } from '../../lib/remarkGuardedMath'
+import { remarkInlineHtml } from '../../lib/remarkInlineHtml'
 import { remarkSlashWords } from '../../lib/remarkSlashWords'
 import { rewriteTexDelimiters } from '../../lib/texDelimiters'
 import { Mermaid } from './Mermaid'
@@ -19,7 +20,7 @@ type Props = {
     tone?: ComponentProps<typeof Prose>['tone']
     /** A person's message: every `/word` in it is drawn in the live colour. */
     slashWords?: boolean
-    /** The agent whose `[[artifact:x]]`-style entity links the text may carry: they become links
+    /** The agent whose `[[artifact:x]]` and `[[bundle/document]]` links the text may carry: they become links
      * to that agent's pages. Unset, they stay text. */
     entities?: string
 }
@@ -27,7 +28,7 @@ type Props = {
 // Module level: a fresh plugin array on every render re-parses the whole document each time.
 // The guard comes before the breaks: the text it puts back is prose, and prose breaks on a
 // newline like every other prose.
-const PLUGINS: NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']> = [remarkGfm, remarkMath, remarkGuardedMath, remarkBreaks]
+const PLUGINS: NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']> = [remarkGfm, remarkMath, remarkGuardedMath, remarkInlineHtml, remarkBreaks]
 const PERSON_PLUGINS: NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']> = [...PLUGINS, remarkSlashWords]
 
 // KaTeX is the one rehype pass. It rewrites math nodes only — `inlineMath` and `math`, which
@@ -91,6 +92,20 @@ const components: ComponentProps<typeof ReactMarkdown>['components'] = {
             referrerPolicy="no-referrer"
             loading="lazy"
         />
+    ),
+    kbd: ({ children }) => <Kbd>{children}</Kbd>,
+    // The one input markdown makes is a task's box. It reports; it can't be pressed.
+    input: ({ checked }) => (
+        <>
+            <CheckMark checked={!!checked} />
+            <span className="sr-only">{checked ? 'Done:' : 'To do:'}</span>
+        </>
+    ),
+    // A table whose cells can't get narrower scrolls in its own box, not the page.
+    table: ({ node: _n, ...p }) => (
+        <div className="max-w-full overflow-x-auto">
+            <table {...p} />
+        </div>
     ),
     // No rehype pass may rewrite a block: `code` reads its children as the source text, and a plugin
     // that highlights (rehype-highlight) replaces that text with elements, which draws as [object Object].

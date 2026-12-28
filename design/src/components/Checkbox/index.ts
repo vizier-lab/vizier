@@ -1,1 +1,1 @@
-export { Checkbox, type CheckboxProps } from "./Checkbox";
+export { CheckMark, Checkbox, type CheckboxProps } from "./Checkbox";

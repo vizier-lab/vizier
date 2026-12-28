@@ -165,7 +165,7 @@ function Drawn({ call, ctx, spec, title }: { call: ClientCallView; ctx: ClientCa
                         </JSONUIProvider>
                     </MediaFiles.Provider>
                     {logicError && (
-                        <p role="alert" className="type-mono-xs text-failed-text">
+                        <p role="alert" className="type-mono-xs text-failed-text [overflow-wrap:anywhere]">
                             {logicError.fn}: {logicError.message}
                         </p>
                     )}

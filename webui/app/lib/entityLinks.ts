@@ -1,10 +1,12 @@
 /**
  * The `[[kind:name]]` entity wiki-link grammar.
  * Kinds are reserved words: a `[[...]]` whose pre-colon word is one of these is an entity
- * link; every other `[[...]]` keeps its memory meaning and passes through untouched.
+ * link. A memory link is `[[bundle/document]]`, or `[[memory:...]]` as the message box writes it.
+ * A bare `[[word]]` passes through untouched: only a memory document can tell it is a bundle.
  */
 
 import { createContext } from 'react'
+import { bundleHref, docHref } from './memoryTree'
 
 export const ENTITY_KINDS = ['artifact', 'function', 'skill', 'task'] as const
 
@@ -28,8 +30,11 @@ export function entityHref(agentId: string, kind: EntityKind, name: string): str
     }
 }
 
+/** What a `[[...]]` points at: an entity, or a memory bundle or document. */
+export type LinkTarget = { kind: EntityKind | 'memory'; name: string }
+
 /** Read a kind back out of an internal entity href, or null for any other URL. */
-export function entityFromHref(href: string): { kind: EntityKind; name: string } | null {
+export function entityFromHref(href: string): LinkTarget | null {
     const q = href.indexOf('?')
     const path = q === -1 ? href : href.slice(0, q)
     const parts = path.split('/').filter(Boolean)
@@ -37,6 +42,7 @@ export function entityFromHref(href: string): { kind: EntityKind; name: string }
         const name = new URLSearchParams(q === -1 ? '' : href.slice(q + 1)).get('artifact')
         return name ? { kind: 'artifact', name } : null
     }
+    if (parts[1] === 'memory' && parts.length > 2) return { kind: 'memory', name: parts.slice(2).map(decodeURIComponent).join('/') }
     if (parts.length !== 3) return null
     const kind =
         parts[1] === 'functions' ? 'function' : parts[1] === 'skills' ? 'skill' : parts[1] === 'tasks' ? 'task' : null
@@ -62,11 +68,28 @@ export function parseEntityLink(target: string): ParsedEntityLink | null {
     return { kind: kind as EntityKind, name, alias }
 }
 
+/** `bundle/document`, however deep, with nothing a path would not hold: `[[ -f a/b ]]` is shell. */
+const MEMORY_PATH = /^[\p{L}\p{N}_.-]+(?:\/[\p{L}\p{N}_.-]+)+$/u
+
+/** The bundle or document a `[[...]]` target names, or null when it isn't clearly a memory link. */
+export function parseMemoryLink(target: string): string | null {
+    const trimmed = target.trim()
+    const marked = /^memory\s*:\s*(.+)$/.exec(trimmed)
+    const name = (marked ? marked[1] : trimmed).replace(/\.md$/, '')
+    return marked || MEMORY_PATH.test(name) ? name : null
+}
+
+function memoryHref(agentId: string, name: string): string {
+    const slash = name.indexOf('/')
+    const href = slash === -1 ? bundleHref(agentId, name) : docHref(agentId, name.slice(0, slash), name.slice(slash + 1))
+    return href.replace(/\(/g, '%28').replace(/\)/g, '%29')
+}
+
 const LINK_RE = /\[\[([^\]\n|]+?)(?:\|([^\]\n]+))?\]\]/g
 
 /**
- * Rewrite entity links into ordinary markdown links (label = alias or name), leaving
- * fenced/inline code and every non-entity `[[...]]` (the memory forms) untouched.
+ * Rewrite entity and memory links into ordinary markdown links (label = alias or name), leaving
+ * fenced/inline code and every other `[[...]]` untouched.
  */
 export function rewriteEntityLinks(agentId: string, markdown: string): string {
     return markdown
@@ -76,7 +99,10 @@ export function rewriteEntityLinks(agentId: string, markdown: string): string {
                 ? part
                 : part.replace(LINK_RE, (match, target: string, alias?: string) => {
                       const parsed = parseEntityLink(alias === undefined ? target : `${target}|${alias}`)
-                      if (!parsed) return match
+                      if (!parsed) {
+                          const memory = parseMemoryLink(target)
+                          return memory ? `[${(alias ?? memory).trim()}](${memoryHref(agentId, memory)})` : match
+                      }
                       const label = (parsed.alias ?? parsed.name).trim()
                       return `[${label}](${entityHref(agentId, parsed.kind, parsed.name)})`
                   })
@@ -98,14 +124,16 @@ export function insertEntityLink(value: string, start: number, kind: EntityKind 
     return `${value.slice(0, start)}[[${kind}:${name}]] `
 }
 
-/** Every entity link a text carries, in order, code spans excluded. */
-export function collectEntityLinks(markdown: string): { kind: EntityKind; name: string }[] {
-    const found: { kind: EntityKind; name: string }[] = []
+/** Every entity and memory link a text carries, in order, code spans excluded. */
+export function collectEntityLinks(markdown: string): LinkTarget[] {
+    const found: LinkTarget[] = []
     for (const part of markdown.split(/(```[\s\S]*?```|`[^`\n]*`)/g)) {
         if (!part || part.startsWith('```') || part.startsWith('`')) continue
         for (const match of part.matchAll(/\[\[([^\]\n|]+?)(?:\|[^\]\n]+)?\]\]/g)) {
             const parsed = parseEntityLink(match[1])
+            const memory = parsed ? null : parseMemoryLink(match[1])
             if (parsed) found.push({ kind: parsed.kind, name: parsed.name })
+            else if (memory) found.push({ kind: 'memory', name: memory })
         }
     }
     return found

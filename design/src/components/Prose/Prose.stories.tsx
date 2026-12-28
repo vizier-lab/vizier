@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { CheckMark } from "../Checkbox";
 import { Prose } from "./Prose";
 
 const sample = (
@@ -50,6 +51,29 @@ const sample = (
   </>
 );
 
+const marks = (
+  <>
+    <h4>Heading 4</h4>
+    <h5>Heading 5</h5>
+    <h6>Heading 6</h6>
+    <p>
+      <u>underlined</u>, x<sup>2</sup>, H<sub>2</sub>O, <mark>marked</mark>
+    </p>
+    <ul className="contains-task-list">
+      <li className="task-list-item">
+        <CheckMark checked /> a finished task
+      </li>
+      <li className="task-list-item">
+        <CheckMark checked={false} /> an unfinished task
+      </li>
+    </ul>
+    <p>{"x".repeat(160)}</p>
+    <p>
+      <code>{"abcdefghij".repeat(16)}</code>
+    </p>
+  </>
+);
+
 const meta = {
   title: "Components/Rich text/Prose",
   component: Prose,
@@ -67,3 +91,6 @@ export const Reply: Story = {};
 
 /** In Core and the skill editor. */
 export const Document: Story = { args: { size: "document" } };
+
+/** The smaller headings, the rarer marks, a task list, and words longer than the line. */
+export const Marks: Story = { args: { children: marks } };
