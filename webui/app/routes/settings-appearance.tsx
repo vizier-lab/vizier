@@ -78,7 +78,6 @@ export default function SettingsAppearance() {
                             )}
                         </div>
                     </Section>
-                    <BackgroundSection />
                     <Section title="Your themes" description="Kept in this browser, so export the ones you’d miss.">
                         {customs.length > 0 ? (
                             <PresetGrid schemes={customs} selectedId={schemeId} mode={mode} deviceIsDark={deviceIsDark} onSelect={select} />
@@ -115,6 +114,7 @@ export default function SettingsAppearance() {
                     <Section title="Preview">
                         <SchemePreview variant={scheme[appearance]!} appearance={appearance} />
                     </Section>
+                    <BackgroundSection />
                 </Sections>
             )}
             <ConfirmDialog
