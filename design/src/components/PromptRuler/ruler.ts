@@ -1,78 +1,65 @@
-/** Space between two marks, in pixels. */
-export const STEP = 14;
+/** Space between two marks before the drum bends them together, in pixels. */
+export const PITCH = 10;
 
-/** Every this many prompts a longer mark, numbered once the ruler is windowed. */
-export const MAJOR_EVERY = 10;
+/** The most marks the ruler shows; a longer conversation is thinned to this many. */
+export const MAX_MARKS = 13;
 
-export type Mark = {
-  /** 0-based index of the prompt. */
-  index: number;
-  /** Offset from the ruler's middle, in marks (negative is above). */
-  offset: number;
-  kind: "current" | "major" | "minor";
-  /** 0..1; marks fade towards an edge that has more prompts beyond it. */
-  opacity: number;
-  /** The 1-based number written beside a major mark, when the ruler is windowed. */
-  number?: number;
-};
+/** Half of the drum's visible arc, in radians: how much the marks close up towards the ends. */
+const HALF_ARC = 1.06;
 
-export type Window = {
-  marks: Mark[];
-  /** More prompts than fit: only a window is shown, and every tenth is numbered. */
-  windowed: boolean;
-};
-
-/**
- * The marks of a window of `radius * 2 + 1` prompts around `center`, always full: near either
- * end the window stops at the first or last prompt instead of leaving half the ruler empty, so
- * the centre is then off the middle. `current` (the prompt being read) is the long mark wherever
- * it falls. Marks fade towards an edge only when more prompts lie beyond it.
- */
-export function marksAround(total: number, center: number, current: number, radius: number): Window {
-  if (total <= 0) return { marks: [], windowed: false };
-  const size = radius * 2 + 1;
-  const windowed = total > size;
-  const first = windowed ? clamp(center - radius, 0, total - size) : 0;
-  const last = windowed ? first + size - 1 : total - 1;
-  // The middle of what is shown: the window's own centre, or the middle of a short list.
-  const middle = (first + last) / 2;
-  const moreAbove = first > 0;
-  const moreBelow = last < total - 1;
-  const marks: Mark[] = [];
-  for (let index = first; index <= last; index += 1) {
-    const offset = index - middle;
-    const major = (index + 1) % MAJOR_EVERY === 0;
-    const kind = index === current ? "current" : major ? "major" : "minor";
-    // Distance from the window's edge on a side that continues, in marks.
-    const fades = (offset < 0 && moreAbove) || (offset > 0 && moreBelow);
-    const opacity = index === current ? 1 : fades ? Math.max(0.12, 0.85 - Math.abs(offset) / (radius + 1)) : windowed ? 0.7 : 0.5;
-    marks.push({ index, offset, kind, opacity, number: windowed && major && index !== current ? index + 1 : undefined });
-  }
-  return { marks, windowed };
+/** Where slot `slot` of `count` starts, in pixels from the top. The marks sit evenly round a drum. */
+export function slotTop(slot: number, count: number): number {
+  const half = (count * PITCH) / 2;
+  return half * (1 + Math.sin(((slot * 2) / count - 1) * HALF_ARC) / Math.sin(HALF_ARC));
 }
 
-/** The prompt under a point `dy` pixels below the ruler's middle, or null between none. */
-export function indexAt(marks: Mark[], dy: number): number | null {
-  let best: Mark | null = null;
-  for (const mark of marks) {
-    if (Math.abs(mark.offset * STEP - dy) <= STEP / 2 && (!best || Math.abs(mark.offset * STEP - dy) < Math.abs(best.offset * STEP - dy))) best = mark;
-  }
-  return best?.index ?? null;
+/** The middle of a slot, where its mark is drawn. */
+export const slotMiddle = (slot: number, count: number) => (slotTop(slot, count) + slotTop(slot + 1, count)) / 2;
+
+/** How near a slot is to the front of the drum: 1 in the middle, less towards the ends. */
+export const slotDepth = (slot: number, count: number) => Math.max(0, Math.cos((((slot + 0.5) * 2) / count - 1) * HALF_ARC));
+
+/** The slot under a point `y` pixels from the ruler's top; beyond an end, the slot at that end. */
+export function slotAt(y: number, count: number): number {
+  let slot = 0;
+  while (slot < count - 1 && slotTop(slot + 1, count) <= y) slot += 1;
+  return slot;
+}
+
+/** The whole of a list as at most `max` marks, evenly thinned. `keep` always has a mark of its own. */
+export function thin(total: number, keep: number, max = MAX_MARKS): number[] {
+  const count = Math.min(max, total);
+  if (count <= 1) return count === 1 ? [clamp(keep, 0, total - 1)] : [];
+  const marks = Array.from({ length: count }, (_, i) => Math.round((i * (total - 1)) / (count - 1)));
+  marks[Math.round((keep * (count - 1)) / (total - 1))] = keep;
+  return marks;
+}
+
+/** The rows a search shows round the chosen one: up to `room` others, using the space an end leaves. */
+export function rowsAround(total: number, at: number, room: number): { from: number; to: number } {
+  const after = total - 1 - at;
+  const above = Math.min(at, Math.max(Math.floor(room / 2), room - after));
+  return { from: at - above, to: at + Math.min(after, room - above) };
 }
 
 export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
+/** A trackpad moves one prompt for this many pixels. */
+const TRACKPAD_STEP = 48;
+/** One notch of a mouse wheel, as browsers report it in pixels. */
+const NOTCH = 120;
+
 /**
- * Turns wheel movement into whole prompts: one per notch however the device reports it, so a
- * trackpad's stream of small deltas does not skip dozens.
+ * Turns wheel movement into whole prompts: one per notch of a mouse, however the device reports
+ * it, while a trackpad's small deltas are summed so that they don't skip dozens.
  */
 export function wheelSteps(carry: number, deltaY: number, deltaMode: number): { steps: number; carry: number } {
-  // Lines and pages are notches already; pixels are summed until one notch's worth.
-  const NOTCH = 50;
-  const px = deltaMode === 0 ? deltaY : Math.sign(deltaY) * NOTCH;
-  const sum = carry + px;
-  const steps = Math.trunc(sum / NOTCH);
-  return { steps, carry: sum - steps * NOTCH };
+  if (deltaMode !== 0) return { steps: Math.sign(deltaY), carry: 0 };
+  if (Math.abs(deltaY) >= 100) return { steps: Math.sign(deltaY) * Math.max(1, Math.round(Math.abs(deltaY) / NOTCH)), carry: 0 };
+  // Turning back starts afresh, or the first nudge only undoes what was left over.
+  const sum = Math.sign(carry) === -Math.sign(deltaY) ? deltaY : carry + deltaY;
+  const steps = Math.trunc(sum / TRACKPAD_STEP);
+  return { steps, carry: sum - steps * TRACKPAD_STEP };
 }
 
 /** "1,240", the way the counter writes numbers. */

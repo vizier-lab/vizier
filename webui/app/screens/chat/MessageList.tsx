@@ -701,8 +701,8 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
 
     const source = useMemo(() => (topicId ? { agentId: agent.id, topicId } : null), [agent.id, topicId])
 
-    // The prompt ruler (left edge, from tablet width up): one mark per prompt, the one being read
-    // in the middle. Jumps scroll to a prompt, loading the history back to it when needed.
+    // The prompt ruler (right edge, from tablet width up): the whole conversation as a few marks,
+    // with a card for the prompt they are rolled to. Jumps scroll to a prompt, loading the history back to it when needed.
     const index = useMemo(() => withWaiting(promptIndex(prompts ?? [], entries), state.queued), [prompts, entries, state.queued])
     const showRuler = index.length > 0
     // Unmeasured, the newest prompt: a conversation opens at its end.
@@ -842,7 +842,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     const describe = useCallback(
         (i: number) => {
             const mark = index[i]
-            return mark ? { text: mark.preview, time: mark.timestamp ? markTime(mark.timestamp) : undefined } : undefined
+            return mark ? { text: mark.preview, reply: mark.reply ?? undefined, time: mark.timestamp ? markTime(mark.timestamp) : undefined } : undefined
         },
         [index]
     )
@@ -885,8 +885,8 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 <div ref={spacer} aria-hidden className="shrink-0 transition-[height] duration-[var(--vz-duration-slow)]" style={{ height: bottomInset + 16 }} />
             </div>
             {showRuler && !compact && (
-                <div className="pointer-events-none absolute left-8 hidden items-center md:flex" style={{ top: topInset, bottom: bottomInset }}>
-                    <PromptRuler agentId={agent.id} className="pointer-events-auto" total={index.length} current={current} preview={describe} onJump={jump} />
+                <div className="pointer-events-none absolute left-0 hidden md:block" style={{ top: topInset, bottom: bottomInset, right: insetRight }}>
+                    <PromptRuler agentId={agent.id} agentName={agent.name} agentImage={agent.image} total={index.length} current={current} preview={describe} onJump={jump} />
                 </div>
             )}
             {refer && <QuoteSelection scroller={scroller} topInset={topInset} onQuote={refer} />}
