@@ -830,6 +830,8 @@ impl SqlStorage {
             "DELETE FROM session_file WHERE agent_id = ?1",
             params![agent_id],
         )?;
+        // Another agent created with this id must not inherit its conversations' files.
+        conn.execute("DELETE FROM upload_link WHERE agent_id = ?1", params![agent_id])?;
         conn.execute(
             "DELETE FROM artifact_reference WHERE agent_id = ?1",
             params![agent_id],

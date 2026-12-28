@@ -79,6 +79,7 @@ pub mod rail;
 pub mod conversation_pin;
 pub mod agent_change;
 pub mod share;
+pub mod upload;
 pub mod provider;
 pub mod question;
 pub mod reaction;
@@ -174,6 +175,7 @@ where
         + PlatformLinkStorage
         + RailStorage
         + conversation_pin::ConversationPinStorage
+        + upload::UploadStorage
         + AgentChangeStorage
         + InstallIntegrationStorage
         + global_secret::GlobalSecretStorage

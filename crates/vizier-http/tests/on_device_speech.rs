@@ -179,10 +179,17 @@ impl Desk {
         response
     }
 
+    /// The upload is the person's, as if they had sent it.
+    async fn owned(&self, file_id: &str) {
+        use vizier_core::storage::upload::UploadStorage;
+        self.runtime.deps().storage.set_upload_owner(file_id, &self.who.user_id).await.unwrap();
+    }
+
     async fn recording(&self, samples: usize) -> Value {
         let mut wav = wav_header(samples).to_vec();
         wav.resize(44 + samples * 2, 0);
         let file = self.runtime.deps().file_manager.upload("voice.wav", wav).await.unwrap();
+        self.owned(&file.id).await;
         json!({ "filename": "voice.wav", "content": { "local": file.url } })
     }
 
@@ -367,6 +374,7 @@ async fn a_reply_s_recording_is_refused_when_it_does_not_belong() {
     let uid = desk.answer("Here you are.").await.history_uid.unwrap();
     let url = desk.recording(16_000).await["content"]["local"].clone();
     let text = desk.runtime.deps().file_manager.upload("notes.txt", b"not sound".to_vec()).await.unwrap();
+    desk.owned(&text.id).await;
     let deps = desk.runtime.deps();
     let question = deps
         .storage

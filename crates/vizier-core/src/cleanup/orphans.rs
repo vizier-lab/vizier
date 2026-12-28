@@ -7,6 +7,7 @@ use chrono::Duration;
 use crate::dependencies::VizierDependencies;
 use crate::storage::blob::BlobKey;
 use crate::storage::cleanup::CleanupStorage;
+use crate::storage::upload::UploadStorage;
 use crate::time::Timestamp;
 
 /// An upload younger than this may still be on its way into a conversation.
@@ -95,6 +96,9 @@ pub(crate) async fn sweep(
         match deps.file_manager.delete_upload(&file_id).await {
             Ok(()) => {
                 tracing::info!(file_id, "cleanup: removed an unused upload");
+                if let Err(e) = deps.storage.forget_upload(&file_id).await {
+                    tracing::warn!(file_id, "cleanup: could not drop what was known of an upload: {e}");
+                }
                 swept.files += 1;
                 swept.bytes += upload.size;
             }

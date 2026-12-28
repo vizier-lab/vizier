@@ -65,7 +65,7 @@ pub trait CleanupStorage {
     ) -> Result<Trimmed>;
 
     /// Whether anything still points at upload `file_id`: a conversation file, a reply
-    /// recording, a message's attachment or a memory document. Every place that keeps an
+    /// recording, a message's attachment, a memory document or an agent's picture. Every place that keeps an
     /// upload's id is listed here; the others copy the bytes (artifacts) or keep files under
     /// their own prefix (apps).
     async fn is_upload_referenced(&self, file_id: &str) -> Result<bool>;

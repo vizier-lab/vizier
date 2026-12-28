@@ -94,6 +94,7 @@ pub(super) fn write_history_entry_at(
             entry.content.searchable_text().map(|(_, text)| text),
         ],
     )?;
+    super::upload::link_content(tx, session, &entry.content)?;
     for (agent_id, artifact_id) in references {
         tx.execute(
                 "INSERT INTO artifact_reference \
@@ -147,7 +148,7 @@ pub(super) fn insert_history_entry(
             entry.content.searchable_text().map(|(_, text)| text),
         ],
     )?;
-    Ok(())
+    super::upload::link_content(conn, session, &entry.content)
 }
 
 pub(super) fn parse_history_row((data, seq): (String, Option<i64>)) -> Option<SessionHistory> {

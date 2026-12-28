@@ -6,7 +6,7 @@ use reqwest::StatusCode;
 
 use crate::{
     api::v1::agents::agents,
-    auth::middleware::{PermissionState, optional_auth, require_auth, require_permission},
+    auth::middleware::{PermissionState, files_cookie, optional_auth, require_auth, require_permission},
     models::{
         self,
         response::{APIResponse, api_response},
@@ -259,7 +259,14 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
             post(files::upload_file)
                 .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
-        .route("/files/{file_id}", get(files::download_file))
+        // The one route that also takes the session from a cookie: a page's pictures and players
+        // load it themselves and can send no header.
+        .route(
+            "/files/{file_id}",
+            get(files::download_file)
+                .layer(middleware::from_fn_with_state(state.clone(), require_auth))
+                .layer(middleware::from_fn(files_cookie)),
+        )
         // Webhook triggers: public, the trigger's own secret is the proof. The body
         // limit is above the kind's own cap, so size is refused only after authentication.
         .route(

@@ -231,6 +231,12 @@ const MIGRATIONS: &[Migration] = &[
         sql: include_str!("migrations/0035_subagent_files.sql"),
         convert: None,
     },
+    Migration {
+        version: 36,
+        name: "0036_upload_access",
+        sql: include_str!("migrations/0036_upload_access.sql"),
+        convert: None,
+    },
 ];
 
 /// The newest migration this binary carries, e.g. `0023_agent_change`: the schema a node of this

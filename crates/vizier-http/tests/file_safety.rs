@@ -45,6 +45,7 @@ impl Env {
     async fn store(&self, name: &str, bytes: &[u8]) -> [String; 2] {
         let deps = self.runtime.deps();
         let upload = deps.file_manager.upload(name, bytes.to_vec()).await.unwrap();
+        vizier_core::storage::upload::UploadStorage::set_upload_owner(deps.storage.as_ref(), &upload.id, &self.owner).await.unwrap();
         let mime = mime_guess::from_path(name).first_or_octet_stream().to_string();
         let now = vizier_core::time::now();
         let artifact = deps
@@ -130,9 +131,9 @@ async fn html_named_as_an_image_is_only_ever_an_image() {
     }
 }
 
-/// The network router, with no credential, answers an upload the same way.
+/// The network router, with no credential, answers nothing of an upload.
 #[tokio::test]
-async fn an_upload_opened_without_signing_in_is_just_as_safe() {
+async fn an_upload_is_not_opened_without_signing_in() {
     let env = env().await;
     let [upload, _] = env.store("page.html", SCRIPT).await;
     let http = env.runtime.deps().config.channels.http.clone().unwrap();
@@ -140,7 +141,5 @@ async fn an_upload_opened_without_signing_in_is_just_as_safe() {
         .oneshot(Request::builder().uri(&upload).body(Body::empty()).unwrap())
         .await
         .unwrap();
-    assert_eq!(res.status(), 200);
-    assert!(header(&res, "content-disposition").starts_with("attachment"));
-    assert_eq!(header(&res, "content-security-policy"), SANDBOX);
+    assert_eq!(res.status(), 401);
 }

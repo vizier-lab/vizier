@@ -20,7 +20,7 @@ use crate::{
     speech::{self, SpeechPlace},
     storage::{
         agent::AgentStorage, reaction::ReactionStorage, detached_script::DetachedScriptStorage, history::HistoryStorage,
-        session::SessionStorage, session_file::SessionFileStorage, share::ShareStorage,
+        session::SessionStorage, session_file::SessionFileStorage, share::ShareStorage, subagent::SubagentStorage,
     },
     transport::{SessionEvent, SessionFrame},
     usage::record::wav_duration_ms,
@@ -64,6 +64,7 @@ pub struct ReplyAudio {
 /// again anywhere. Only once, and only for an agent whose voice runs there.
 pub async fn keep_reply_audio(
     s: &Services,
+    who: &Principal,
     session: &VizierSession,
     audio: ReplyAudio,
 ) -> Result<(), ServiceError> {
@@ -88,6 +89,9 @@ pub async fn keep_reply_audio(
     };
     // An address outside the uploads would be fetched later as if it were one.
     let id = audio.url.strip_prefix(UPLOAD_URL).ok_or_else(|| refused("the recording must be an upload"))?;
+    if !super::files::may_read(s, who, id).await? {
+        return Err(refused("the recording was not found"));
+    }
     let (_, bytes) = deps.file_manager.get(id).await.map_err(|_| refused("the recording was not found"))?;
     let audio_ms = wav_duration_ms(&bytes).ok_or_else(|| refused("the recording is not a WAV file"))?;
     let recording =
@@ -232,6 +236,48 @@ pub async fn authorize_topic(
     }
     authorize_web_channel(s, who, channel_id).await?;
     Ok(config)
+}
+
+/// May `who` open this stored conversation: the rule of the routes that show each kind.
+/// [`authorize_topic`] decides the same for a channel named in an address.
+pub async fn may_open(s: &Services, who: &Principal, session: &VizierSession) -> Result<bool, ServiceError> {
+    let storage = &s.deps().storage;
+    let mut session = session.clone();
+    // A worker's conversation, a dream and a reflection follow the one they came from. The
+    // bound only guards against rows that name each other.
+    for _ in 0..8 {
+        let Some(config) = storage.get_agent(&session.0).await.map_err(internal)? else {
+            return Ok(false);
+        };
+        if !can_view_agent(who, &config) {
+            return Ok(false);
+        }
+        session = match session.1 {
+            VizierChannelId::HTTP(owner, _) | VizierChannelId::App(owner, _) | VizierChannelId::Project(owner, _) => {
+                return Ok(owner == who.username);
+            }
+            VizierChannelId::DiscordChanel(_) | VizierChannelId::TelegramChannel(_) | VizierChannelId::WhatsApp(_) => {
+                return Ok(allows(who, &config, AgentAction::ReadPlatformChats));
+            }
+            VizierChannelId::Consultation(_) => return Ok(allows(who, &config, AgentAction::EditConfig)),
+            VizierChannelId::Task(..) | VizierChannelId::Trigger(..) => {
+                return Ok(allows(who, &config, AgentAction::ReadTasks));
+            }
+            VizierChannelId::Dream(from, _) | VizierChannelId::Reflection(from) => *from,
+            VizierChannelId::Subagent => {
+                let topic = session.2.unwrap_or_default();
+                match storage.subagent_by_worker(&topic).await.map_err(internal)? {
+                    Some(worker) => worker.hiring_session,
+                    None => return Ok(false),
+                }
+            }
+            // No route shows these.
+            VizierChannelId::Workspace(_) | VizierChannelId::InterAgent(_) | VizierChannelId::System => {
+                return Ok(false);
+            }
+        };
+    }
+    Ok(false)
 }
 
 /// May `who` pick the model for a turn with `agent_id`.

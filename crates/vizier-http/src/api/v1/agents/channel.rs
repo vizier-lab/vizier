@@ -559,7 +559,8 @@ async fn is_client_call_in(
 
 /// A `client_tool_result` (protocol §4): `Err` is the `client_error` frame to send back.
 pub(crate) async fn client_tool_result(
-    deps: &vizier_core::dependencies::VizierDependencies,
+    services: &vizier_core::service::Services,
+    who: &crate::auth::Principal,
     session: &VizierSession,
     connection: &ClientConnection,
     payload: &serde_json::Value,
@@ -580,7 +581,7 @@ pub(crate) async fn client_tool_result(
             ));
         }
         // Refused files leave the call pending, as a result that is too large does.
-        let files = check_files(&deps.file_manager, &deps.storage, session, payload.get("files"))
+        let files = check_files(services, who, session, payload.get("files"))
             .await
             .map_err(|message| client_error("invalid_file", Some(call_id), message))?;
         ClientAnswer::Ok {

@@ -334,6 +334,11 @@ impl VizierDependencies {
 
         // Entries saved before history had a text column become searchable meanwhile.
         crate::storage::migrations::history_text_fill::spawn(sql.clone());
+        // Files stored before their conversations were recorded.
+        match crate::storage::migrations::upload_link_fill::begin(&sql) {
+            Ok(()) => crate::storage::migrations::upload_link_fill::spawn(sql.clone()),
+            Err(e) => tracing::error!("could not start linking older files, will try on the next start: {e:#}"),
+        }
 
         let storage = Arc::new(storage);
         // Artifacts and session files are constructed once; the file manager gets the artifact
