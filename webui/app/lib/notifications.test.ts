@@ -49,9 +49,8 @@ describe('notifications helpers', () => {
     })
 
     it('states the count and busy state in words', () => {
-        expect(entryLabel(3, false)).toBe('Notifications, 3 unread')
-        expect(entryLabel(0, true)).toBe('Notifications, setting up')
-        expect(entryLabel(0, false)).toBe('Notifications')
+        expect(entryLabel(3)).toBe('Notifications, 3 unread')
+        expect(entryLabel(0)).toBe('Notifications')
     })
 
     it('knows the conversation being looked at', () => {

@@ -29,6 +29,8 @@ export type RailAgent = {
   imageSrc?: string;
   /** Being created: the tile is busy, not yet a link, and shows a scrim with a spinner. */
   pending?: boolean;
+  /** Starting, or fetching a model: its dots flicker over its face. Still a link. */
+  busy?: boolean;
   /** Replies not yet read in this person's chats; a count on the tile's corner. */
   unread?: number;
   /** Pages this person may not see of this agent, in its right-click menu. */
@@ -615,6 +617,13 @@ export function Rail({
       live: a.state === "live" || a.state === "running",
       working: a.state === "running",
     } as const;
+    if (a.busy)
+      return (
+        <>
+          <Sigil {...face} working={false} className="opacity-40" />
+          <DotGrid size={SIGIL_SIZES.rail.grid} motion="flicker" over className="absolute inset-0 items-center justify-center" />
+        </>
+      );
     return made.has(a.agentId) ? <SigilArrival {...face} onArrived={() => made.delete(a.agentId)} /> : <Sigil {...face} />;
   };
 
@@ -633,7 +642,7 @@ export function Rail({
       </RailTip>
     ) : (
       <RailLink
-        label={a.unread ? `${a.name}, ${a.unread} unread` : a.name}
+        label={[a.name, a.busy && "getting ready", a.unread && `${a.unread} unread`].filter(Boolean).join(", ")}
         href={a.href}
         active={a.agentId === activeAgentId}
         marker={marker}

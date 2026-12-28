@@ -33,11 +33,11 @@ export function ProgressBar({ label, value, state = "running", detail, compact, 
         aria-valuemax={100}
         aria-valuenow={indeterminate || stopped ? undefined : Math.round(pct)}
         aria-label={typeof label === "string" ? label : undefined}
-        className={cx("relative overflow-hidden rounded-xs bg-border-strong segmented", compact ? "h-4" : "h-6")}
+        className={cx("relative overflow-hidden rounded-pill bg-border-strong", compact ? "h-4" : "h-6")}
       >
         <div
           className={cx(
-            "absolute inset-y-0 left-0",
+            "absolute inset-y-0 left-0 rounded-pill",
             failed ? "bg-failed" : state === "done" ? "bg-muted" : "bg-live",
             indeterminate && "w-1/3 animate-indeterminate motion-reduce:animate-none",
           )}

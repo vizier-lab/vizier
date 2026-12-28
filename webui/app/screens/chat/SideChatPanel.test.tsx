@@ -7,17 +7,10 @@ const draw = () =>
     renderToString(<SideChatPanel agentId="oz" agentName="Archivist" question="What is the parser doing?" />)
 
 describe('the side chat while it waits for an answer', () => {
-    it('says what the agent is doing, as the activity trail does', () => {
+    it('says what the agent is doing on the live line of the main chat', () => {
         const html = draw()
-        expect(html).toContain('Archivist is ')
-        expect(html).not.toContain('Thinking…')
-    })
-
-    it('draws the same three dots as the trail, after the line', () => {
-        const html = draw()
-        expect(html.match(/rounded-pill animate-dot-wave/g) ?? []).toHaveLength(3)
-        // The dots follow the line, as they do on a trail head.
-        expect(html.indexOf('Archivist is ')).toBeLessThan(html.indexOf('animate-dot-wave'))
+        expect(html).toContain('>is ')
+        expect(html).toContain('text-sweep')
     })
 
     it('is a status, not just a line of text', () => {

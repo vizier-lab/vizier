@@ -184,13 +184,6 @@ export function onSetup(s: InboxSetups, state: SetupState, now: number): InboxSe
     return { setups: { ...s.setups, [state.agent_id]: state }, samples }
 }
 
-/** The downloads `after` has begun that `before` did not have: one toast each. */
-export function startedDownloads(before: SetupState | undefined, after: SetupState): SetupDownload[] {
-    // A failed one that starts again (a retry) is a new start.
-    const had = new Set((before?.downloads ?? []).filter((d) => !d.error).map((d) => d.kind))
-    return after.downloads.filter((d) => !had.has(d.kind) && !d.error)
-}
-
 /** The setup is gone. */
 export function onSetupCleared(s: InboxSetups, agentId: string): InboxSetups {
     const setups = { ...s.setups }

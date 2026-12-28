@@ -1,11 +1,11 @@
-import { AgentName, Banner, Button, TextLink } from '@vizier/design'
+import { AgentName, Banner, Button } from '@vizier/design'
 import type { AgentHealth } from '../../api/endpoints/agents'
 import type { ConnectionState } from '../../api/socket'
-import { eta, setupProgress, type SetupSample } from '../../stores/agents'
+import { setupLine, type SetupSample } from '../../lib/setupProgress'
 import type { SetupState } from '../../api/endpoints/agents'
 import { useConnectivity } from '../../stores/connectivity'
-import { useNotifications } from '../../stores/notifications'
 import { relativeTime } from '../../lib/format'
+import { SetupBanner } from '../shared/SetupBanner'
 
 type Props = {
     agentName: string
@@ -16,59 +16,22 @@ type Props = {
     connection: ConnectionState
     /** The connection came back a moment ago. */
     reconnected?: boolean
-    queued: number
     onRetryNow: () => void
     configHref: string
-}
-
-function etaText(seconds: number | null): string | undefined {
-    if (seconds == null) return undefined
-    if (seconds < 60) return `about ${seconds} s`
-    return `about ${Math.ceil(seconds / 60)} min`
 }
 
 /**
  * Why the agent can't answer right now, or that the connection dropped for a moment. One that
  * stays lost is the app's own banner (`OfflineBanner`), which also reconnects this conversation.
  */
-export function AgentStateBanner({ agentName, agentId, health, setup, samples, connection, reconnected, queued, onRetryNow, configHref }: Props) {
-    const openNotifications = useNotifications((s) => s.openPanel)
+export function AgentStateBanner({ agentName, agentId, health, setup, samples, connection, reconnected, onRetryNow, configHref }: Props) {
     const offline = useConnectivity((s) => s.offline)
     const lines = []
 
-    // Setup is shown in full in the notification panel; here it is one line, so
-    // the conversation keeps its room. The failure banner below stays: it is
-    // where the person is blocked and can act.
-    if (health?.state === 'starting') {
-        const pct = setup ? setupProgress(setup) : null
-        const remaining = etaText(eta(samples))
-        lines.push(
-            <p key="starting" className="flex flex-wrap items-center gap-6 rounded-md border border-border-strong bg-surface px-12 py-8 type-small text-muted">
-                <span aria-hidden className="size-6 shrink-0 rounded-pill bg-live animate-dot-wave motion-reduce:animate-none" />
-                <span className="type-small text-fg">Starting <AgentName agentId={agentId}>{agentName}</AgentName></span>
-                <span aria-hidden>·</span>
-                <span className="min-w-0 truncate">{setup?.message ?? 'Building tools'}</span>
-                {pct != null && (
-                    <>
-                        <span aria-hidden>·</span>
-                        <span>{Math.round(pct * 100)}%</span>
-                    </>
-                )}
-                {remaining && (
-                    <>
-                        <span aria-hidden>·</span>
-                        <span>{remaining}</span>
-                    </>
-                )}
-                <span aria-hidden>·</span>
-                <span>
-                    {queued > 0
-                        ? `${queued} message${queued === 1 ? '' : 's'} waiting`
-                        : 'Messages wait in line'}
-                </span>
-                <TextLink onClick={openNotifications}>View in Notifications</TextLink>
-            </p>
-        )
+    // An agent that already runs says it too, while it fetches a model.
+    const starting = health?.state === 'starting'
+    if (starting || (health?.state !== 'failed' && setupLine(setup, samples).downloading)) {
+        lines.push(<SetupBanner key="setup" agentId={agentId} agentName={agentName} setup={setup} samples={samples} starting={starting} />)
     } else if (health?.state === 'failed') {
         lines.push(
             <Banner

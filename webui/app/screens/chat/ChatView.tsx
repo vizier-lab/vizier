@@ -427,7 +427,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 samples={samples}
                                 connection={connection}
                                 reconnected={reconnected}
-                                queued={state.queued.length}
                                 onRetryNow={() =>
                                     void restartAgent(agentId).catch((e) =>
                                         toast.error("Couldn't restart the agent", e.message)

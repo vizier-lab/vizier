@@ -417,11 +417,6 @@
   mask-position: calc(50% + var(--face-pitch) / 2) calc(50% + var(--face-pitch) / 2);
 }
 
-/* Progress drawn as a row of lights: laid over the track, it cuts the fill into segments. */
-@utility segmented {
-  mask-image: repeating-linear-gradient(90deg, black 0 var(--vz-space-6), transparent var(--vz-space-6) var(--vz-space-8));
-}
-
 /* A box that floats over the page: a page's buttons and the composer. White on a light page and a
    step lighter than a dark one, worked out from the panel so every theme gets it. Pair it with
    `shadow-lift` and a transparent border, which forced colours make visible. */

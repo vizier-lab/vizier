@@ -12,13 +12,12 @@ import {
     type NotificationItem,
 } from '../api/endpoints/notifications'
 import { transport, type ConnectionState } from '../api/transport'
-import { absorb, onHello, onRead, parseFrame, startedDownloads, type InboxFrame } from '../lib/inboxFrames'
+import { absorb, onHello, onRead, parseFrame, type InboxFrame } from '../lib/inboxFrames'
 import { applyAllRead, applyRead, belongs, mergePage, samePath, type ViewFilter } from '../lib/notifications'
 
 export type { ViewFilter }
 import { useAgents } from './agents'
 import { islandChat } from './companion'
-import { useToasts } from './toasts'
 
 const PAGE = 20
 
@@ -300,27 +299,9 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
                 set(onRead(s, frame.id, frame.read, frame.counts))
                 void get().loadChats()
                 break
-            case 'setup': {
-                const agents = useAgents.getState()
-                const started = startedDownloads(agents.setups[frame.state.agent_id], frame.state)
-                agents.applySetup(frame.state)
-                // A download can take minutes: say it began, and where to follow it.
-                if (started.length) {
-                    const name =
-                        frame.state.name ||
-                        agents.agents.find((a) => a.agent_id === frame.state.agent_id)?.name ||
-                        frame.state.agent_id
-                    useToasts.getState().push({
-                        tone: 'info',
-                        title: name,
-                        message: started.map((d) => d.label || 'Downloading a model').join(' · '),
-                        excerpt: 'Progress is in notifications.',
-                        agent: { id: frame.state.agent_id, name },
-                        onSelect: get().openPanel,
-                    })
-                }
+            case 'setup':
+                useAgents.getState().applySetup(frame.state)
                 break
-            }
             case 'setup_cleared':
                 useAgents.getState().clearSetup(frame.agent_id)
                 break

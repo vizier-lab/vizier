@@ -21,6 +21,8 @@ export type DotGridProps = {
   size?: number;
   /** `ripple` for loading; `flicker` for a face that is not there yet. */
   motion?: "ripple" | "flicker";
+  /** Only the lights, without the unlit dots: over a face that stays in view. */
+  over?: boolean;
   /** Flicker only: the dots go out one by one, as the face takes their place. */
   leaving?: boolean;
   /** Accessible name. Decorative when omitted. */
@@ -28,7 +30,7 @@ export type DotGridProps = {
 } & HTMLAttributes<HTMLSpanElement>;
 
 /** Loading, on the 8×8 grid the agents' faces are drawn on. */
-export function DotGrid({ size = 32, motion = "ripple", leaving, label, className, ...rest }: DotGridProps) {
+export function DotGrid({ size = 32, motion = "ripple", over, leaving, label, className, ...rest }: DotGridProps) {
   return (
     <span role={label ? "status" : undefined} aria-label={label} aria-hidden={label ? undefined : true} className={cx("inline-flex shrink-0", className)} {...rest}>
       <svg viewBox="0 0 16 16" width={size} height={size} aria-hidden>
@@ -36,7 +38,7 @@ export function DotGrid({ size = 32, motion = "ripple", leaving, label, classNam
           const at = { cx: (i % 8) * 2 + 1, cy: Math.floor(i / 8) * 2 + 1, r: 0.7 };
           return (
             <g key={i} className={leaving ? "animate-dot-leave motion-reduce:animate-none motion-reduce:opacity-0" : undefined} style={leaving ? { animationDelay: `${(noise(i, 3) * 0.4).toFixed(2)}s` } : undefined}>
-              <circle {...at} className="fill-unlit" />
+              {!over && <circle {...at} className="fill-unlit" />}
               <circle
                 {...at}
                 className={cx("fill-live opacity-0 motion-reduce:animate-none", motion === "ripple" ? "animate-dot-light" : "animate-dot-flicker")}

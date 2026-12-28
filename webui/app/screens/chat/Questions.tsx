@@ -14,8 +14,10 @@ export function renderQuestions(
 ): ReactNode {
     const sets = turn.questions.flatMap((entry) => (entry.content.QuestionSet ? [entry.content.QuestionSet] : []))
     if (sets.length === 0) return null
+    // Sets nobody answered are quiet lines, so they sit as close to the words as a line of work.
+    const quiet = sets.every((set) => set.state === 'declined' || set.state === 'withdrawn')
     return (
-        <div className="flex flex-col gap-10">
+        <div data-work={quiet || undefined} className="flex flex-col gap-10">
             {sets.map((set) => (
                 <QuestionCard
                     key={set.set_id}

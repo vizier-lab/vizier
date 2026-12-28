@@ -477,7 +477,8 @@ export function Trail({
         <Tools.Provider value={tools}>
         <AgentOf.Provider value={agentId}>
         <ActivityTrail
-            state={live ? 'live' : failed || aborted ? 'failed' : 'done'}
+            // Stopping is the person's choice, not a failure.
+            state={live ? 'live' : failed ? 'failed' : 'done'}
             title={agentName ? words : sentence}
             agentId={agentId}
             agentName={agentName && agentId ? <AgentName agentId={agentId}>{agentName}</AgentName> : agentName}

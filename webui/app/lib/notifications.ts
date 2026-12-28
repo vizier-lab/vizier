@@ -102,10 +102,9 @@ export function applyAllRead(
 }
 
 /** The entry's accessible name, so the badge is not the only carrier. */
-export function entryLabel(unread: number, busy: boolean): string {
+export function entryLabel(unread: number): string {
     const parts = ['Notifications']
     if (unread > 0) parts.push(`${unread} unread`)
-    if (busy) parts.push('setting up')
     return parts.join(', ')
 }
 

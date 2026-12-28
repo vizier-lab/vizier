@@ -3,7 +3,10 @@ import {
     AgentHeader,
     AgentReply,
     IconButton,
-    BackgroundReportCard,
+    DeliveryLine,
+    TrailItem,
+    ActivityTrail,
+    AgentName,
     ChatGreeting,
     DayDivider,
     CheckpointDivider,
@@ -11,7 +14,6 @@ import {
     JumpToLatest,
     LoadMore,
     PromptRuler,
-    StoppedNote,
     UserMessage,
     WorkDivider,
 } from '@vizier/design'
@@ -126,7 +128,7 @@ function stopTime(entry: ChatMessage | undefined) {
     return entry?.timestamp ? time(entry.timestamp) : ''
 }
 
-/** The commands that draw their own line; `abort` is named by its StoppedNote instead. */
+/** The commands that draw their own line; `abort` is named by the line that says the agent stopped. */
 function isCommand(command: string): command is 'checkpoint' | 'lobotomy' {
     return command === 'checkpoint' || command === 'lobotomy'
 }
@@ -158,7 +160,7 @@ function lobotomyAt(entries: ChatMessage[], checkpoint: ChatMessage) {
  * A turn's column. Its work is part of what the agent says, so a line of work sits closer to the
  * words on either side of it than two paragraphs do; cards, questions and the person keep their room.
  */
-const TURN = 'flex flex-col gap-20 [&>[data-said]+[data-work]]:-mt-12 [&>[data-work]+[data-said]]:-mt-12'
+const TURN = 'flex flex-col gap-20 [&>[data-said]+[data-work]]:-mt-12 [&>[data-work]+[data-said]]:-mt-12 [&>[data-work]+[data-work]]:-mt-12'
 
 /** Whether a turn has more than one part, so each trail shows its own time and the reply the whole. */
 function inParts(turn: Turn) {
@@ -343,7 +345,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
 
     // The agent's name line, once at the top of a turn (and again where it carries on after a
     // message the person sent mid-turn).
-    const head = (at?: string, working?: boolean) => <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} working={working} image={agent.image} time={time(at)} />
+    const head = (at?: string, working?: boolean, note?: string) => <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} working={working} image={agent.image} time={time(at)} note={note} />
 
     // Replies that came as text. Turning spoken replies on afterwards must not turn one of them into
     // a player waiting for a recording that never comes.
@@ -401,7 +403,6 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                         </div>
                     </AgentReply>
                 )}
-                {outcome?.content.Response?.resumed && <StoppedNote>Picked up where it left off after vizier restarted.</StoppedNote>}
             </div>
         )
     }
@@ -478,7 +479,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         const body = [...parts(turn, false), clientCalls?.(turn, false), pages?.(turn), questions?.(turn)].filter(Boolean)
         return (
         <div key={key} className="flex flex-col gap-10">
-            {head(turn.outcome?.timestamp)}
+            {head(turn.outcome?.timestamp, false, turn.outcome?.content.Response?.resumed ? 'resumed after a restart' : undefined)}
             {/* A question card is part of what the agent said, so the reply's reactions and model line
                 close the turn below it. */}
             <div className={TURN}>
@@ -579,20 +580,16 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 const r = content.background_report
                 const found = r.entries ?? []
                 arrive(
-                    <BackgroundReportCard
-                        key={e.uid}
-                        agentId={agent.id}
-                        meta={`${found.length} piece${found.length === 1 ? '' : 's'}`}
-                        linkLabel="What each piece found"
-                        details={found.map((en, i) => (
-                            <div key={i} className="flex flex-col gap-4">
+                    <DeliveryLine key={e.uid} subject="Background work" words="reported" time={`${found.length} piece${found.length === 1 ? '' : 's'}`}>
+                        {found.map((en, i) => (
+                            <TrailItem key={i} className="flex flex-col gap-4">
                                 <p className="type-small text-faint">
                                     {i + 1}. {en.prompt} · {en.state}
                                 </p>
                                 <Markdown size="document" entities={agent.id}>{en.text || '_No answer._'}</Markdown>
-                            </div>
+                            </TrailItem>
                         ))}
-                    />,
+                    </DeliveryLine>,
                     e.uid
                 )
                 continue
@@ -613,8 +610,12 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                     items.push(<div key={`turn-${turnId(turn)}`}>{block(turn, undefined, true)}</div>)
                 } else arrive(block(turn, `turn-${e.uid}`), `turn-${e.uid}`)
             }
-            // A trail already says it stopped; the note is left only for a turn stopped before any step.
-            if (c.Command === 'abort' && turn.aborted && !turn.blocks.some((b) => b.kind === 'trail')) arrive(<StoppedNote key={`stop-${e.uid}`}>Stopped by you at {stopTime(e)}</StoppedNote>, `stop-${e.uid}`)
+            // A trail already says it stopped; a turn stopped before any step gets the same line.
+            if (c.Command === 'abort' && turn.aborted && !turn.blocks.some((b) => b.kind === 'trail'))
+                arrive(
+                    <ActivityTrail key={`stop-${e.uid}`} state="done" agentName={<AgentName agentId={agent.id}>{agent.name}</AgentName>} title="stopped" counts={stopTime(e)} />,
+                    `stop-${e.uid}`
+                )
         }
         if (c.Checkpoint !== undefined) {
             const handover = typeof c.Checkpoint === 'string' ? c.Checkpoint : c.Checkpoint?.handover
@@ -624,8 +625,8 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             arrive(<CheckpointEntry key={`cp-${e.uid}`} handover={handover ?? null} kind={kind} agentId={agent.id} />, `cp-${e.uid}`)
         }
         // A command the person ran: `/checkpoint` and `/lobotomy` are drawn as the message they
-        // typed, since the divider alone does not say one was asked for. An abort already has its
-        // StoppedNote.
+        // typed, since the divider alone does not say one was asked for. An abort already
+        // has the line that says the agent stopped.
         if (c.Command && c.Command !== 'abort' && isCommand(c.Command)) {
             arrive(
                 <UserMessage key={`cmd-${e.uid}`} seed={me?.username} time={time(e.timestamp)}>

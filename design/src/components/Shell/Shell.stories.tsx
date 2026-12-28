@@ -265,6 +265,16 @@ export const OpenFaces: Story = {
   ),
 };
 
+/** Quill is fetching a model: its dots flicker over its face, and it still opens. */
+export const AgentGettingReady: Story = {
+  args: { rail: null, children: null },
+  render: () => (
+    <div className="flex h-360">
+      <Rail homeHref="#home" agents={asTiles([FACES[0]!, { agentId: "quill", name: "Quill", state: "live", href: "#quill", busy: true }, { agentId: "ledger", name: "Ledger", state: "starting", href: "#ledger", imageSrc: PICTURE, busy: true }])} apps={[]} settingsHref="#settings" user={null} />
+    </div>
+  ),
+};
+
 /** An agent is made: its tile flickers until it exists, then its face arrives, once. */
 function MakingDemo() {
   const [made, setMade] = useState(false);

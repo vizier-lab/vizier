@@ -163,7 +163,6 @@ To approve, change `tags: ["needs-review"]` to `["approved"]` in the story file 
 | ✅ | D44 | `Components/Chat/AgentHeader` | approved |
 | ✅ | D45 | `Components/Chat/AgentReply` | approved |
 | ✅ | D46 | `Components/Chat/Composer` | approved |
-| ✅ | D47 | `Components/Chat/Thinking` | approved |
 | ✅ | D48 | `Components/Chat/CheckpointDivider` | approved |
 | ✅ | D49 | `Components/Chat/ActivityTrail` | approved |
 | ✅ | D50 | `Components/Chat/TrailHead` | approved |
@@ -218,7 +217,6 @@ To approve, change `tags: ["needs-review"]` to `["approved"]` in the story file 
 | ✅ | X29 | `Components/Lists/RecalledMemoryRow` | approved |
 | ✅ | X30 | `Components/Lists/AgentRow` | approved |
 | ✅ | X31 | `Components/Chat/HandoverSummary` | approved |
-| ✅ | X32 | `Components/Chat/StoppedNote` | approved |
 | ✅ | X33 | `Components/Chat/SkillMenu` | approved |
 | ✅ | X34 | `Components/Chat/ChatGreeting` | approved |
 | ✅ | X35 | `Components/Chat/VoiceRecorder` | approved |
@@ -230,7 +228,6 @@ To approve, change `tags: ["needs-review"]` to `["approved"]` in the story file 
 | ✅ | X41 | `Components/Actions & inputs/Picker` | approved |
 | ✅ | X42 | `Components/Chat/TopicHeader` | approved |
 | ✅ | X43 | `Components/Chat/JumpToLatest` | approved |
-| ✅ | X44 | `Components/Chat/BackgroundReportCard` | approved |
 | ✅ | X45 | `Components/Chat/AudioPlayer` | approved |
 | ✅ | X46 | `Components/Chat/VideoPlayer` | approved |
 | ✅ | X47 | `Components/Chat/InteractivePage` | approved |
@@ -243,11 +240,9 @@ To approve, change `tags: ["needs-review"]` to `["approved"]` in the story file 
 | ✅ | X54 | `Components/Agents & dreams/SetupStepCard` | approved |
 | ✅ | X55 | `Components/Agents & dreams/AgentPreviewCard` | approved |
 | ✅ | X57 | `Components/Agents & dreams/PermissionRow` | approved |
-| ✅ | X58 | `Components/Agents & dreams/AgentStartingCard` | approved |
 | ✅ | X59 | `Components/Integrations & settings/IntegrationCard` | approved |
 | ✅ | X60 | `Components/Integrations & settings/IntegrationLogo` | approved |
 | ✅ | X60 | `Components/Chat/MentionChip` | approved |
-| ✅ | X61 | `Components/Chat/MentionNote` | approved |
 | ✅ | X61 | `Components/Integrations & settings/ToolList` | approved |
 | ✅ | X62 | `Components/Integrations & settings/ServerRow` | approved |
 | ✅ | X63 | `Components/Integrations & settings/ProviderLogo` | approved |

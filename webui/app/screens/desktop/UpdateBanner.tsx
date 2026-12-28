@@ -24,10 +24,14 @@ export function UpdateBanner() {
             />
         )
     }
-    const measured = view.value === undefined ? view.detail : `${Math.round(view.value)}% · ${view.detail}`
     return (
-        <Banner tone="working" title={install.version ? `Updating Vizier to ${install.version}` : 'Updating Vizier'}>
-            <ProgressBar compact label={view.label} value={view.value} detail={measured ?? view.label} />
+        <Banner
+            tone="working"
+            title={install.version ? `Updating Vizier to ${install.version}` : 'Updating Vizier'}
+            message={view.detail ?? view.label}
+            meta={view.value === undefined ? undefined : `${Math.round(view.value)}%`}
+        >
+            <ProgressBar compact label={view.label} value={view.value} />
         </Banner>
     )
 }

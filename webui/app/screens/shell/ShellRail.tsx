@@ -19,7 +19,7 @@ import { useCapabilities } from '../../stores/capabilities'
 import { useNav } from '../../stores/nav'
 import { useOmnisearch } from '../../stores/omnisearch'
 import { useKeys } from '../../stores/shortcuts'
-import { pendingAgents } from '../../lib/pendingAgents'
+import { building, pendingAgents } from '../../lib/pendingAgents'
 import { useRail } from '../../stores/rail'
 import { newAgentOpen, withNewAgent } from '../agents/NewAgent'
 import { PAGE_PATH, navPageOf, pageOf, type ShellView } from './pages'
@@ -71,6 +71,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 name: a.name,
                 state: agentState(health[a.agent_id]),
                 href: `/${a.agent_id}/chat`,
+                busy: !!setups[a.agent_id] && building(setups[a.agent_id]),
                 unread: unread[a.agent_id],
                 // The same rules as the agent's own column and card.
                 hiddenPages: [...hiddenEssentialPages(a), ...hiddenMenuPages(a)],

@@ -61,14 +61,3 @@ export const WithCount: Story = {
 export const ManyUnread: Story = {
   args: { icon: "bell", "aria-label": "Notifications, 120 unread", variant: "ghost", count: 120 },
 };
-
-/** A separate busy dot for setup activity — never part of the count. */
-export const CountAndBusy: Story = {
-  args: {
-    icon: "bell",
-    "aria-label": "Notifications, 3 unread, setting up",
-    variant: "ghost",
-    count: 3,
-    busy: true,
-  },
-};
