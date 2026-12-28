@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { failedLoad, folderWorker, frameFolder } from './loads'
+import { blockedLoads, failedLoad, folderWorker, frameFolder } from './loads'
 
 // Stand-ins for the elements: the tests run without a DOM.
 const element = (tagName: string, fields: Record<string, string>) => ({ tagName, ...fields }) as unknown as EventTarget
@@ -18,6 +18,15 @@ describe('failed loads', () => {
         expect(failedLoad(null)).toBeNull()
         expect(failedLoad({} as EventTarget)).toBeNull()
         expect(failedLoad(element('DIV', {}))).toBeNull()
+    })
+})
+
+describe('blocked loads', () => {
+    it('knows the failed load of a file the policy blocked, whatever its fragment', () => {
+        const blocked = blockedLoads()
+        blocked.add('https://elsewhere.test/a.js')
+        expect(blocked.has('https://elsewhere.test/a.js#x')).toBe(true)
+        expect(blocked.has('https://elsewhere.test/b.js')).toBe(false)
     })
 })
 

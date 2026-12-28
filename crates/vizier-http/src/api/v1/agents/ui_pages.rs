@@ -176,7 +176,9 @@ pub async fn ui_frame(
     (
         [
             (header::CONTENT_TYPE, "text/html; charset=utf-8".to_string()),
-            (header::CACHE_CONTROL, "no-store".to_string()),
+            // `no-transform`: a proxy in front (Cloudflare's Web Analytics) may otherwise add a script
+            // of its own, which the policy blocks and the page then reports as its problem.
+            (header::CACHE_CONTROL, "no-store, no-transform".to_string()),
             (header::CONTENT_SECURITY_POLICY, policy),
             (header::REFERRER_POLICY, "no-referrer".to_string()),
         ],

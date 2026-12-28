@@ -100,7 +100,7 @@ async fn a_ticket_opens_a_sandboxed_frame_with_the_runtime() {
     let csp = frame.headers["content-security-policy"].to_str().unwrap();
     assert!(csp.contains("sandbox allow-scripts") && csp.contains("connect-src 'none'"), "{csp}");
     assert!(!csp.contains("ui-frames") && !csp.contains("wasm-unsafe-eval"), "a reply page reaches no folder: {csp}");
-    assert_eq!(frame.headers["cache-control"], "no-store");
+    assert_eq!(frame.headers["cache-control"], "no-store, no-transform", "a proxy may not add scripts to the page");
     assert!(frame.body.contains(&format!("\"pageId\":\"{}\"", page.id)), "boot data");
     assert!(frame.body.contains("\"state\":{\"n\":1}"), "the saved state is in the boot data");
     // CI's Rust jobs build without the WebUI, so there is no kit to inline; with one (a local
