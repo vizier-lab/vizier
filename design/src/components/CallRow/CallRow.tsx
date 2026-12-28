@@ -2,6 +2,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import type { IconName } from "../../icons/map";
 import { DotLoader } from "../DotLoader/DotLoader";
+import { useAgentNameColor } from "../AgentName/AgentName";
 import { Waveform } from "../AudioPlayer/Waveform";
 import { cx } from "../../lib/cx";
 
@@ -17,6 +18,8 @@ export type CallState =
 
 export type CallRowProps = {
   state: CallState;
+  /** Whose call: its voice is drawn in its color. */
+  agentId?: string;
   /** Seconds since the call started, shown as m:ss. */
   elapsedSeconds?: number;
   /**
@@ -102,6 +105,7 @@ function Switch({ label, title, icon, off, onClick }: { label: string; title: st
  */
 export function CallRow({
   state,
+  agentId,
   elapsedSeconds = 0,
   levels = [],
   reason,
@@ -116,6 +120,7 @@ export function CallRow({
   className,
   ...rest
 }: CallRowProps) {
+  const color = useAgentNameColor(agentId ?? "");
   const over = state === "ended" || state === "failed";
   if (over) {
     return (
@@ -168,7 +173,7 @@ export function CallRow({
         <span className="flex min-w-0 flex-1 items-center"><DotLoader className="text-faint" /></span>
       ) : (
         // Muted, the row stays and lies still: what the microphone picks up is not heard.
-        <Waveform levels={muted && state !== "speaking" ? [] : levels} live voice={state === "speaking" ? "agent" : "person"} />
+        <Waveform levels={muted && state !== "speaking" ? [] : levels} live voice={state === "speaking" ? "agent" : "person"} color={color} />
       )}
       <span className="shrink-0 type-mono-sm-medium tabular-nums text-muted" aria-label={`${clock(elapsedSeconds)} elapsed`}>
         {clock(elapsedSeconds)}

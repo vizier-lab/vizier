@@ -53,6 +53,16 @@ export function Spinner({ agentId }: { agentId?: string }) {
   );
 }
 
+/** The glyph of the tool in use now, among `tools`: it pulses, in the same color as the spinner. */
+export function LiveTool({ agentId, children }: { agentId?: string; children: ReactNode }) {
+  const color = useAgentNameColor(agentId ?? "");
+  return (
+    <span className={cx("flex motion-safe:animate-pulse", !color && "text-live-text")} style={color ? { color } : undefined}>
+      {children}
+    </span>
+  );
+}
+
 /**
  * The line a stretch of work is drawn as, between the person's message and the agent's reply; it
  * opens and folds the steps. While the work runs a spinner leads it, its words shimmer and the tools

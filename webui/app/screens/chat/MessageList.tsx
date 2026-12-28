@@ -886,7 +886,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             </div>
             {showRuler && !compact && (
                 <div className="pointer-events-none absolute left-8 hidden items-center md:flex" style={{ top: topInset, bottom: bottomInset }}>
-                    <PromptRuler className="pointer-events-auto" total={index.length} current={current} preview={describe} onJump={jump} />
+                    <PromptRuler agentId={agent.id} className="pointer-events-auto" total={index.length} current={current} preview={describe} onJump={jump} />
                 </div>
             )}
             {refer && <QuoteSelection scroller={scroller} topInset={topInset} onQuote={refer} />}

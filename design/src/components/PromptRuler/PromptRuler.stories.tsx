@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect } from "storybook/test";
+import { SigilProfilesProvider } from "../../lib/SigilProfiles";
 import { PromptRuler } from "./PromptRuler";
 
 const SAMPLE = [
@@ -48,3 +50,14 @@ export const Many: Story = { render: () => <Live total={1240} start={411} /> };
 
 /** At the very start of a long conversation. */
 export const AtTheStart: Story = { render: () => <Live total={1240} start={0} /> };
+
+/** The prompt being read is marked in the agent's color. */
+export const InAgentColor: Story = {
+  args: { agentId: "ledger" },
+  decorators: [(Story) => <SigilProfilesProvider profiles={{ ledger: { color: "blue" } }}>{Story()}</SigilProfilesProvider>],
+  play: async ({ canvasElement }) => {
+    const marks = [...canvasElement.querySelectorAll<HTMLElement>(".bg-live")];
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks) expect(mark.style.backgroundColor).not.toBe("");
+  },
+};

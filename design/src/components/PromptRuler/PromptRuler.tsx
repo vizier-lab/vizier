@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 import { cx } from "../../lib/cx";
+import { useAgentNameColor } from "../AgentName/AgentName";
 import { STEP, clamp, count, indexAt, marksAround, wheelSteps } from "./ruler";
 
 export type PromptPreview = {
@@ -20,6 +21,8 @@ export type PromptRulerProps = {
   onJump: (index: number) => void;
   /** Marks shown on each side of the middle; a longer conversation is windowed. */
   radius?: number;
+  /** Whose chat: the mark of the prompt being read takes its color. */
+  agentId?: string;
   className?: string;
   style?: CSSProperties;
 };
@@ -37,7 +40,8 @@ const DRAG_PX = 3;
  * prompts, always full: near either end it stops at the first or last prompt. Every tenth is
  * numbered, with a counter below.
  */
-export function PromptRuler({ total, current, preview, onJump, radius = 10, className, style }: PromptRulerProps) {
+export function PromptRuler({ total, current, preview, onJump, radius = 10, agentId, className, style }: PromptRulerProps) {
+  const color = useAgentNameColor(agentId ?? "");
   // The prompt the window is centred on: the one being read, or where browsing has got to.
   const [center, setCenter] = useState(current);
   const [browsing, setBrowsing] = useState<"pointer" | "keys" | null>(null);
@@ -182,10 +186,10 @@ export function PromptRuler({ total, current, preview, onJump, radius = 10, clas
             <span
               className={cx(
                 "block h-2 rounded-pill transition-[width,background-color,opacity] duration-[var(--vz-duration-fast)]",
-                // The prompt being read is lit in the live emerald; a hovered mark in the text colour.
+                // The prompt being read is lit in the agent's color, emerald for a plain one; a hovered mark in the text colour.
                 mark.kind === "current" ? "bg-live" : lit ? "bg-fg" : "bg-faint",
               )}
-              style={{ width, opacity: lit ? 1 : mark.opacity }}
+              style={{ width, opacity: lit ? 1 : mark.opacity, ...(mark.kind === "current" && color ? { backgroundColor: color } : null) }}
             />
             {mark.number != null && (
               <span className="type-mono-xs ml-6 text-faint" style={{ opacity: Math.min(1, mark.opacity + 0.1), fontSize: 9 }}>

@@ -318,7 +318,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     const waitingFor = question ? (question.kind === 'step' ? 'needs you' : 'waiting for you') : asksSecret ? 'waiting for you' : undefined
 
     return (
-        <Island ref={boxRef} windowed>
+        <Island ref={boxRef} windowed agentId={agentId}>
             <IslandHead
                 data-tauri-drag-region
                 agent={agent}
@@ -420,6 +420,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                     call={
                         call.state && (
                             <LiveCallRow
+                                agentId={agentId}
                                 aria-label="Live voice"
                                 role="group"
                                 state={call.state}

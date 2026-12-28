@@ -1,9 +1,9 @@
-import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { Sigil } from "../../brand/Sigil/Sigil";
 import { Icon } from "../../icons/Icon";
 import type { IconName } from "../../icons/map";
 import { cx } from "../../lib/cx";
-import { AgentName } from "../AgentName/AgentName";
+import { AgentName, useAgentNameColor } from "../AgentName/AgentName";
 import { Button } from "../Button/Button";
 import { compact, Ring } from "../ContextRing/ContextRing";
 import { TextLink } from "../TextLink/TextLink";
@@ -15,23 +15,27 @@ export type IslandAgent = { agentId: string; name: string; imageSrc?: string };
 export type IslandProps = {
   /** The island is a window of its own, which has the shadow and the outer corners. */
   windowed?: boolean;
+  /** Whose chat: the edge takes its color while the message is being written. */
+  agentId?: string;
 } & HTMLAttributes<HTMLDivElement>;
 
 /**
  * Companion mode's window on top of the screen: the message box of a chat, with what the agent can
  * see, does and asks inside the same box.
  */
-export const Island = forwardRef<HTMLDivElement, IslandProps>(function Island({ windowed, className, ...rest }, ref) {
+export const Island = forwardRef<HTMLDivElement, IslandProps>(function Island({ windowed, agentId, className, style, ...rest }, ref) {
+  const color = useAgentNameColor(agentId ?? "");
   return (
     <div
       ref={ref}
       role="region"
       aria-label="Companion"
       className={cx(
-        "relative flex w-540 flex-col gap-10 border border-border-strong px-14 pt-14 pb-12 surface-lifted text-fg has-[textarea:focus]:border-live",
+        "relative flex w-540 flex-col gap-10 border border-border-strong px-14 pt-14 pb-12 surface-lifted text-fg has-[textarea:focus]:border-(--island-edge)",
         windowed ? "rounded-md" : "max-w-full rounded-xl shadow-lift",
         className,
       )}
+      style={{ "--island-edge": color ?? "var(--vz-live)", ...style } as CSSProperties}
       {...rest}
     />
   );

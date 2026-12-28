@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
+import { SigilProfilesProvider } from "../../lib/SigilProfiles";
 import { CallGlyphIcon } from "../CallIcons/CallIcons";
 import { ScriptCall } from "../ScriptCall/ScriptCall";
 import { TrailCall } from "./TrailCall";
@@ -67,4 +69,15 @@ export const PlainTrail: Story = {
       <TrailCall label="Draft the weekly summary" state="running" icon={memory} />
     </>
   ),
+};
+
+/** Running, the icon takes the agent's color and the word beside it is grey. */
+export const RunningInAgentColor: Story = {
+  args: { ...Plain.args, state: "running", agentId: "ledger" },
+  decorators: [(Story) => <SigilProfilesProvider profiles={{ ledger: { color: "blue" } }}>{Story()}</SigilProfilesProvider>],
+  play: async ({ canvasElement }) => {
+    const marks = [...canvasElement.querySelectorAll<HTMLElement>("[aria-hidden].text-live-text")];
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks) expect(mark.style.color).not.toBe("");
+  },
 };
