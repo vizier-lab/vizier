@@ -35,6 +35,8 @@ describe('parseFrame', () => {
         expect(parseFrame({ type: 'setup_cleared', agent_id: 'a' })).not.toBeNull()
         expect(parseFrame({ type: 'setup', state: setup() })).not.toBeNull()
         expect(parseFrame({ type: 'read', read: true, counts })).not.toBeNull()
+        expect(parseFrame({ type: 'activity', agent_id: 'a', category: 'task_run' })).not.toBeNull()
+        expect(parseFrame({ type: 'activity', agent_id: 'a' })).toBeNull()
         expect(parseFrame({ type: 'notification', item: item(1), counts })).not.toBeNull()
         expect(parseFrame({ type: 'hello', counts, latest_id: 1, setups: [] })).not.toBeNull()
         expect(parseFrame({ type: 'from_the_future' })).toBeNull()

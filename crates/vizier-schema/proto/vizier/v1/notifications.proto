@@ -16,6 +16,10 @@ service Notifications {
 }
 
 message CountNotificationsRequest {
+  // Only these notifications, comma-separated: category names, and `failed` for anything that
+  // failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+  // cover the same ones.
+  optional string category = 1;
 }
 
 message CountNotificationsResponse {
@@ -37,6 +41,10 @@ message ListNotificationsRequest {
   optional string before = 2;
   // 1–50; default 20.
   optional uint64 limit = 3;
+  // Only these notifications, comma-separated: category names, and `failed` for anything that
+  // failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+  // cover the same ones.
+  optional string category = 4;
 }
 
 message ListNotificationsResponse {
@@ -68,6 +76,10 @@ message ListUnreadChatsResponseData {
 }
 
 message ReadAllNotificationsRequest {
+  // Only these notifications, comma-separated: category names, and `failed` for anything that
+  // failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+  // cover the same ones.
+  optional string category = 1;
 }
 
 message ReadAllNotificationsResponse {
@@ -85,6 +97,10 @@ message ReadAllNotificationsResponseData {
 message ReadChatNotificationsRequest {
   // The conversation's `href`, as `GET /notifications/chats` gives it.
   optional string href = 1;
+  // Only these notifications, comma-separated: category names, and `failed` for anything that
+  // failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+  // cover the same ones.
+  optional string category = 2;
 }
 
 message ReadChatNotificationsResponse {
@@ -104,6 +120,10 @@ message SetNotificationReadRequest {
   int64 id = 1;
   // `true` marks it read, `false` marks it unread.
   optional bool read = 2;
+  // Only these notifications, comma-separated: category names, and `failed` for anything that
+  // failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+  // cover the same ones.
+  optional string category = 3;
 }
 
 message SetNotificationReadResponse {

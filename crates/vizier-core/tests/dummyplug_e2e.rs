@@ -718,6 +718,9 @@ async fn a_detached_script_returns_at_once_and_wakes_the_idle_conversation() {
     use vizier_core::schema::DetachedScriptState;
     let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
     let session = web_session("idle");
+    let storage = runtime.deps().storage.clone();
+    let role = storage.create_role("chatter", vec![], false).await.unwrap();
+    let person = storage.create_user("e2e", "", &role.role_id).await.unwrap().user_id;
     // A page that watches the conversation is shown the delivery as it starts the turn.
     let mut events = runtime.transport().subscribe_session_events();
 
@@ -757,6 +760,18 @@ async fn a_detached_script_returns_at_once_and_wakes_the_idle_conversation() {
         }
     }
     assert!(pushed, "the woken delivery was saved but not pushed to the page");
+
+    // The reply to the delivery is a chat notification like the first one, for a client that
+    // shows nothing else.
+    eventually(10, || async {
+        use vizier_core::{
+            schema::{NotificationCategory, NotificationKind},
+            storage::notification::NotificationStorage,
+        };
+        let chat = [NotificationKind::Category(NotificationCategory::ChatReply)];
+        storage.notification_counts(&person, &["plug".into()], &chat).await.unwrap().all == 2
+    })
+    .await;
 
     runtime.shutdown().await.unwrap();
 }

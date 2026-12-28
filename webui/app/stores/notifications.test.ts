@@ -17,6 +17,7 @@ vi.mock('../api/endpoints/notifications', async (importOriginal) => {
 
 import * as api from '../api/endpoints/notifications'
 import { useNotifications } from './notifications'
+import { useTriggers } from './triggers'
 
 const list = vi.mocked(api.listNotifications)
 const readOne = vi.mocked(api.setNotificationRead)
@@ -229,6 +230,28 @@ describe('the notifications store', () => {
         receive({ type: 'notification', item: item(2), counts })
         expect(useNotifications.getState().arrived).toEqual([])
         expect(useNotifications.getState().items.map((i) => i.id)).toEqual([2, 1])
+    })
+
+    it('takes activity as a cue for the trigger pages, never as a notification', () => {
+        const { receive } = useNotifications.getState()
+        receive({ type: 'hello', counts, latest_id: 1, setups: [] })
+        const version = () => useTriggers.getState().version.scribe ?? 0
+        const before = version()
+        receive({ type: 'activity', agent_id: 'scribe', category: 'trigger_result' })
+        expect(version()).toBe(before + 1)
+        receive({ type: 'activity', agent_id: 'scribe', category: 'task_run' })
+        expect(version()).toBe(before + 1)
+        expect(useNotifications.getState().arrived).toEqual([])
+        expect(useNotifications.getState().counts).toEqual(counts)
+    })
+
+    it('shows a failed trigger and has its pages read again', () => {
+        const { receive } = useNotifications.getState()
+        receive({ type: 'hello', counts, latest_id: 1, setups: [] })
+        const before = useTriggers.getState().version.scribe ?? 0
+        receive({ type: 'notification', item: { ...item(2), category: 'trigger_notice', tone: 'failed' }, counts })
+        expect(useTriggers.getState().version.scribe).toBe(before + 1)
+        expect(useNotifications.getState().arrived.map((i) => i.id)).toEqual([2])
     })
 
     it('applies a read frame from another client', () => {

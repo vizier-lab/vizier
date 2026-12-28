@@ -2,7 +2,7 @@
 // contracts/inbox-stream.md). Pure: each function takes the slice of state it reads and returns
 // the patch to apply, so the rules are tested without a socket and the stores stay thin.
 import type { SetupDownload, SetupState } from '../api/endpoints/agents'
-import type { NotificationCounts, NotificationItem } from '../api/endpoints/notifications'
+import type { NotificationCategory, NotificationCounts, NotificationItem } from '../api/endpoints/notifications'
 import type { ViewFilter } from './notifications'
 import { applyAllRead, applyRead, isViewing, mergePage } from './notifications'
 import { SAMPLES, setupProgress, type SetupSample } from './setupProgress'
@@ -10,6 +10,8 @@ import { SAMPLES, setupProgress, type SetupSample } from './setupProgress'
 export type InboxFrame =
     | { type: 'hello'; counts: NotificationCounts; latest_id: number; setups: SetupState[] }
     | { type: 'notification'; item: NotificationItem; counts: NotificationCounts }
+    /** Something happened that is not shown here: only a cue for pages about that agent. */
+    | { type: 'activity'; agent_id: string; category: NotificationCategory }
     | { type: 'read'; id?: number; read: boolean; counts: NotificationCounts }
     | { type: 'setup'; state: SetupState }
     | { type: 'setup_cleared'; agent_id: string }
@@ -35,6 +37,10 @@ export function parseFrame(data: unknown): InboxFrame | null {
                 : null
         case 'notification':
             return isObject(data.item) && isObject(data.counts) ? (data as unknown as InboxFrame) : null
+        case 'activity':
+            return typeof data.agent_id === 'string' && typeof data.category === 'string'
+                ? (data as unknown as InboxFrame)
+                : null
         case 'read':
             return typeof data.read === 'boolean' && isObject(data.counts) ? (data as unknown as InboxFrame) : null
         case 'setup':

@@ -303,15 +303,15 @@ async fn a_webhook_event_starts_one_run_and_the_reply_reaches_only_its_setter() 
     eventually(10, || async {
         let mine = deps
             .storage
-            .list_notifications(&owner, &agents, NotificationFilter::All, None, 20)
+            .list_notifications(&owner, &agents, NotificationFilter::All, &[], None, 20)
             .await
             .unwrap();
         mine.iter().any(|n| n.category == NotificationCategory::TriggerResult)
     })
     .await;
-    let mine = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, None, 20).await.unwrap();
+    let mine = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, &[], None, 20).await.unwrap();
     assert_eq!(mine.iter().filter(|n| n.category == NotificationCategory::TriggerResult).count(), 1);
-    let theirs = deps.storage.list_notifications(&other, &agents, NotificationFilter::All, None, 20).await.unwrap();
+    let theirs = deps.storage.list_notifications(&other, &agents, NotificationFilter::All, &[], None, 20).await.unwrap();
     assert!(theirs.iter().all(|n| n.category != NotificationCategory::TriggerResult));
 
     let events = deps.storage.list_trigger_events(&trigger.id, None, 10).await.unwrap();
@@ -492,7 +492,7 @@ async fn an_agent_creates_a_trigger_only_as_far_as_its_person_may_and_it_waits_f
     assert!(tested.contains("awaiting_approval"), "{tested}");
 
     let agents = vec!["plug".to_string()];
-    let notes = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, None, 20).await.unwrap();
+    let notes = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, &[], None, 20).await.unwrap();
     assert!(notes.iter().any(|n| n.category == NotificationCategory::TriggerNotice), "the owner is told");
     runtime.shutdown().await.unwrap();
 }
@@ -551,7 +551,7 @@ async fn events_failing_during_recovery_are_reported() {
     assert!(vizier_core::recovery::recover_control(deps, &fence).await.complete);
 
     let agents = vec!["plug".to_string()];
-    let notes = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, None, 20).await.unwrap();
+    let notes = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, &[], None, 20).await.unwrap();
     assert!(notes.iter().any(|n| format!("{n:?}").contains("some events could not be handled")), "{notes:?}");
     runtime.shutdown().await.unwrap();
 }
@@ -841,7 +841,7 @@ async fn triage_lets_only_important_events_through_within_the_limit() {
     let agents = vec!["plug".to_string()];
     let results = || async {
         deps.storage
-            .list_notifications(&owner, &agents, NotificationFilter::All, None, 50)
+            .list_notifications(&owner, &agents, NotificationFilter::All, &[], None, 50)
             .await
             .unwrap()
             .into_iter()
@@ -893,7 +893,7 @@ async fn triage_lets_only_important_events_through_within_the_limit() {
     settled(&runtime, &trigger.id).await;
     let marked = deps.storage.get_trigger_by_id(&trigger.id).await.unwrap().unwrap();
     assert!(marked.needs_attention.is_some() && marked.is_active, "{marked:?}");
-    let notes = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, None, 50).await.unwrap();
+    let notes = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, &[], None, 50).await.unwrap();
     assert_eq!(notes.iter().filter(|n| n.text.contains("needs a triage model")).count(), 1);
     runtime.shutdown().await.unwrap();
 }
@@ -953,11 +953,11 @@ async fn a_run_with_nothing_to_report_delivers_nothing_and_reaches_the_summary()
 
     triggers::tick(deps).await;
     let agents = vec!["plug".to_string()];
-    let notes = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, None, 50).await.unwrap();
+    let notes = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, &[], None, 50).await.unwrap();
     assert!(notes.iter().all(|n| n.category != NotificationCategory::TriggerResult), "{notes:?}");
     assert_eq!(notes.iter().filter(|n| n.category == NotificationCategory::TriggerNotice).count(), 1);
     triggers::tick(deps).await;
-    let again = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, None, 50).await.unwrap();
+    let again = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, &[], None, 50).await.unwrap();
     assert_eq!(again.len(), notes.len(), "one summary per window");
     runtime.shutdown().await.unwrap();
 }

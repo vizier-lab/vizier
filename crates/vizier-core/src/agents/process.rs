@@ -1846,8 +1846,7 @@ pub async fn handle_request(
             let injected_context = (!memory.is_empty()).then_some(memory.len());
             let turn_start = crate::time::now();
             let skills = agent.recommend_skills(&prompt).await.unwrap_or_default();
-            // A WebUI reply is news for the person whose conversation it is. A woken
-            // background report already has its own job notification, so it is left out.
+            // A WebUI reply is news for the person whose conversation it is.
             let notifies_chat = session.1.web_user().is_some()
                 && matches!(
                     &request.content,
@@ -1859,6 +1858,9 @@ pub async fn handle_request(
                         // no job notification of its own, so it takes the chat one — the point of
                         // the feature is that the work appears where the person is looking.
                         | VizierRequestContent::Woken(_)
+                        // What came of background work is a reply too: the script's own row says
+                        // it finished, and a client that shows only chat replies never sees it.
+                        | VizierRequestContent::DetachedDelivery(_)
                         // And an app's scheduled ask, in the schedule's own conversation.
                         | VizierRequestContent::AppScheduled(_)
                 );

@@ -8506,8 +8506,18 @@
               }
             }
           },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "File not found",
+            "description": "No such file, or not one the caller may read",
             "content": {
               "application/json": {
                 "schema": {
@@ -8830,9 +8840,30 @@
           "inbox"
         ],
         "operationId": "stream_inbox",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Only these notifications, comma-separated: category names, and `failed` for anything that\nfailed whatever its category (`chat_reply,failed`). All of them when absent. The counts\ncover the same ones.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "101": {
-            "description": "WebSocket established. The server pushes JSON frames (`hello`, `notification`, `read`, `setup`, `setup_cleared`, `resync`) and ignores anything the client sends"
+            "description": "WebSocket established. The server pushes JSON frames (`hello`, `notification`, `activity`, `read`, `setup`, `setup_cleared`, `resync`) and ignores anything the client sends"
+          },
+          "400": {
+            "description": "An unknown category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
           },
           "401": {
             "description": "Missing, invalid or expired credentials",
@@ -9359,6 +9390,15 @@
               ],
               "minimum": 0
             }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Only these notifications, comma-separated: category names, and `failed` for anything that\nfailed whatever its category (`chat_reply,failed`). All of them when absent. The counts\ncover the same ones.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9373,7 +9413,7 @@
             }
           },
           "400": {
-            "description": "An unknown filter, or a cursor that isn't one",
+            "description": "An unknown filter or category, or a cursor that isn't one",
             "content": {
               "application/json": {
                 "schema": {
@@ -9411,6 +9451,17 @@
           "notifications"
         ],
         "operationId": "read_chat_notifications",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Only these notifications, comma-separated: category names, and `failed` for anything that\nfailed whatever its category (`chat_reply,failed`). All of them when absent. The counts\ncover the same ones.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -9433,7 +9484,7 @@
             }
           },
           "400": {
-            "description": "A missing or empty `href`",
+            "description": "A missing or empty `href`, or an unknown category",
             "content": {
               "application/json": {
                 "schema": {
@@ -9451,6 +9502,17 @@
           "notifications"
         ],
         "operationId": "count_notifications",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Only these notifications, comma-separated: category names, and `failed` for anything that\nfailed whatever its category (`chat_reply,failed`). All of them when absent. The counts\ncover the same ones.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Unread and total counts across the caller's visible agents",
@@ -9458,6 +9520,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse_NotificationCounts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An unknown category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
                 }
               }
             }
@@ -9471,13 +9543,34 @@
           "notifications"
         ],
         "operationId": "read_all_notifications",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Only these notifications, comma-separated: category names, and `failed` for anything that\nfailed whatever its category (`chat_reply,failed`). All of them when absent. The counts\ncover the same ones.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Marks every visible unread notification read, with the new counts",
+            "description": "Marks every visible unread notification read, or those of the named categories, with the new counts",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse_NotificationCounts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An unknown category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
                 }
               }
             }
@@ -9500,6 +9593,15 @@
             "schema": {
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Only these notifications, comma-separated: category names, and `failed` for anything that\nfailed whatever its category (`chat_reply,failed`). All of them when absent. The counts\ncover the same ones.",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -9525,7 +9627,7 @@
             }
           },
           "400": {
-            "description": "A missing or non-boolean `read`",
+            "description": "A missing or non-boolean `read`, or an unknown category",
             "content": {
               "application/json": {
                 "schema": {
@@ -18573,7 +18675,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "One message a person sent in a conversation, for the WebUI's prompt ruler: where it is in\nthe history (`uid`, `seq`, `timestamp`, the history cursor) and the start of what it said.",
+              "description": "One message a person sent in a conversation, for the WebUI's prompt ruler: where it is in\nthe history (`uid`, `seq`, `timestamp`, the history cursor), the start of what it said and\nthe start of what the agent answered.",
               "required": [
                 "uid",
                 "timestamp",
@@ -18583,6 +18685,13 @@
                 "preview": {
                   "type": "string",
                   "description": "The first line of the message, at most [`PROMPT_PREVIEW_CHARS`] characters."
+                },
+                "reply": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The start of the agent's reply as plain text. Absent while there is none."
                 },
                 "seq": {
                   "type": [
@@ -25855,6 +25964,29 @@
           },
           {
             "type": "object",
+            "description": "A row this person may see was created outside the kinds this connection asked for.\nIt says only that something happened, so a view built from it (an agent's triggers) can\nread again; it is no notification.",
+            "required": [
+              "agent_id",
+              "category",
+              "type"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string"
+              },
+              "category": {
+                "$ref": "#/components/schemas/NotificationCategory"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "activity"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "This person's read state changed on any client. No `id` means mark-all.",
             "required": [
               "read",
@@ -28291,7 +28423,7 @@
       },
       "NotificationCategory": {
         "type": "string",
-        "description": "What kind of event a notification records. Exposed for semantics and tests; never offered as\na filter.",
+        "description": "What kind of event a notification records. A client may ask for some categories only.",
         "enum": [
           "agent_start_failure",
           "agent_setup_ready",
@@ -29091,7 +29223,7 @@
       },
       "PromptMark": {
         "type": "object",
-        "description": "One message a person sent in a conversation, for the WebUI's prompt ruler: where it is in\nthe history (`uid`, `seq`, `timestamp`, the history cursor) and the start of what it said.",
+        "description": "One message a person sent in a conversation, for the WebUI's prompt ruler: where it is in\nthe history (`uid`, `seq`, `timestamp`, the history cursor), the start of what it said and\nthe start of what the agent answered.",
         "required": [
           "uid",
           "timestamp",
@@ -29101,6 +29233,13 @@
           "preview": {
             "type": "string",
             "description": "The first line of the message, at most [`PROMPT_PREVIEW_CHARS`] characters."
+          },
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The start of the agent's reply as plain text. Absent while there is none."
           },
           "seq": {
             "type": [

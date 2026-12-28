@@ -6750,6 +6750,11 @@ export interface components {
             /** @enum {string} */
             type: "notification";
         } | {
+            agent_id: string;
+            category: components["schemas"]["NotificationCategory"];
+            /** @enum {string} */
+            type: "activity";
+        } | {
             counts: components["schemas"]["NotificationCounts"];
             /** Format: int64 */
             id?: number | null;
@@ -7461,8 +7466,7 @@ export interface components {
         /** @enum {string} */
         NoLinkReason: "no_web_page" | "deleted";
         /**
-         * @description What kind of event a notification records. Exposed for semantics and tests; never offered as
-         *     a filter.
+         * @description What kind of event a notification records. A client may ask for some categories only.
          * @enum {string}
          */
         NotificationCategory: "agent_start_failure" | "agent_setup_ready" | "task_run" | "dream_cycle" | "background_work" | "integration" | "chat_reply" | "trigger_result" | "trigger_notice" | "app_driver_lost" | "app_schedule_failed" | "agent_changed";
@@ -7732,7 +7736,8 @@ export interface components {
         };
         /**
          * @description One message a person sent in a conversation, for the WebUI's prompt ruler: where it is in
-         *     the history (`uid`, `seq`, `timestamp`, the history cursor) and the start of what it said.
+         *     the history (`uid`, `seq`, `timestamp`, the history cursor), the start of what it said and
+         *     the start of what the agent answered.
          */
         PromptMark: {
             /** @description The first line of the message, at most [`PROMPT_PREVIEW_CHARS`] characters. */
@@ -15913,19 +15918,35 @@ export interface operations {
     };
     stream_inbox: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only these notifications, comma-separated: category names, and `failed` for anything that
+                 *     failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+                 *     cover the same ones.
+                 */
+                category?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description WebSocket established. The server pushes JSON frames (`hello`, `notification`, `read`, `setup`, `setup_cleared`, `resync`) and ignores anything the client sends */
+            /** @description WebSocket established. The server pushes JSON frames (`hello`, `notification`, `activity`, `read`, `setup`, `setup_cleared`, `resync`) and ignores anything the client sends */
             101: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description An unknown category */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
             };
             /** @description Missing, invalid or expired credentials */
             401: {
@@ -16373,7 +16394,14 @@ export interface operations {
     };
     list_notifications: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only these notifications, comma-separated: category names, and `failed` for anything that
+                 *     failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+                 *     cover the same ones.
+                 */
+                category?: string;
+            };
             header?: never;
             path: {
                 /** @description `all` (default), `unread` or `read`. */
@@ -16396,7 +16424,7 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_NotificationPage"];
                 };
             };
-            /** @description An unknown filter, or a cursor that isn't one */
+            /** @description An unknown filter or category, or a cursor that isn't one */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16429,7 +16457,14 @@ export interface operations {
     };
     read_chat_notifications: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only these notifications, comma-separated: category names, and `failed` for anything that
+                 *     failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+                 *     cover the same ones.
+                 */
+                category?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -16449,7 +16484,7 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_NotificationCounts"];
                 };
             };
-            /** @description A missing or empty `href` */
+            /** @description A missing or empty `href`, or an unknown category */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16462,7 +16497,14 @@ export interface operations {
     };
     count_notifications: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only these notifications, comma-separated: category names, and `failed` for anything that
+                 *     failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+                 *     cover the same ones.
+                 */
+                category?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -16478,18 +16520,34 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_NotificationCounts"];
                 };
             };
+            /** @description An unknown category */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
         };
     };
     read_all_notifications: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only these notifications, comma-separated: category names, and `failed` for anything that
+                 *     failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+                 *     cover the same ones.
+                 */
+                category?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Marks every visible unread notification read, with the new counts */
+            /** @description Marks every visible unread notification read, or those of the named categories, with the new counts */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -16498,11 +16556,27 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_NotificationCounts"];
                 };
             };
+            /** @description An unknown category */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
         };
     };
     set_notification_read: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only these notifications, comma-separated: category names, and `failed` for anything that
+                 *     failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+                 *     cover the same ones.
+                 */
+                category?: string;
+            };
             header?: never;
             path: {
                 /** @description The notification's public id */
@@ -16525,7 +16599,7 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_NotificationCounts"];
                 };
             };
-            /** @description A missing or non-boolean `read` */
+            /** @description A missing or non-boolean `read`, or an unknown category */
             400: {
                 headers: {
                     [name: string]: unknown;

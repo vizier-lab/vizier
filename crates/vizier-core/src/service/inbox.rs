@@ -12,7 +12,7 @@ use serde::Serialize;
 use crate::{
     access::can_view_agent,
     auth::{AuthMethod, Principal},
-    schema::{AgentConfig, NotificationCounts, NotificationItem},
+    schema::{AgentConfig, NotificationCategory, NotificationCounts, NotificationItem, NotificationKind},
     service::{ServiceError, Services, setup_state},
     setup::SetupState,
     storage::{agent::AgentStorage, notification::NotificationStorage},
@@ -36,6 +36,13 @@ pub enum InboxFrame {
     Notification {
         item: NotificationItem,
         counts: NotificationCounts,
+    },
+    /// A row this person may see was created outside the kinds this connection asked for.
+    /// It says only that something happened, so a view built from it (an agent's triggers) can
+    /// read again; it is no notification.
+    Activity {
+        agent_id: String,
+        category: NotificationCategory,
     },
     /// This person's read state changed on any client. No `id` means mark-all.
     Read {
@@ -74,8 +81,14 @@ pub enum Delivery {
 }
 
 /// The pure rule: may `principal` be told about `event`, and as what? `agents` is every stored
-/// agent, because whether a setup belongs to an agent not yet stored matters.
-pub fn judge(principal: &Principal, agents: &[(String, AgentConfig)], event: &InboxEvent) -> Option<InboxFrame> {
+/// agent, because whether a setup belongs to an agent not yet stored matters. `kinds` is
+/// what the connection asked for, empty for everything.
+pub fn judge(
+    principal: &Principal,
+    agents: &[(String, AgentConfig)],
+    kinds: &[NotificationKind],
+    event: &InboxEvent,
+) -> Option<InboxFrame> {
     let can_view = |agent_id: &str| {
         agents
             .iter()
@@ -89,6 +102,9 @@ pub fn judge(principal: &Principal, agents: &[(String, AgentConfig)], event: &In
                 && audience.as_deref().is_none_or(mine)
                 && author.as_deref() != Some(principal.user_id.as_str());
             visible.then(|| {
+                if !kinds.is_empty() && !kinds.iter().any(|kind| kind.matches(item)) {
+                    return InboxFrame::Activity { agent_id: item.agent_id.clone(), category: item.category };
+                }
                 // The item's own session is not serialized, so it came separately.
                 let mut item = item.clone();
                 item.source_session = source_session.clone();
@@ -129,6 +145,7 @@ pub async fn deliver(
     services: &Services,
     user_id: &str,
     method: AuthMethod,
+    kinds: &[NotificationKind],
     events: &[InboxEvent],
 ) -> Delivery {
     let principal = match services.resolve(user_id, method).await {
@@ -148,7 +165,7 @@ pub async fn deliver(
     };
     let mut frames: Vec<InboxFrame> = events
         .iter()
-        .filter_map(|event| judge(&principal, &agents, event))
+        .filter_map(|event| judge(&principal, &agents, kinds, event))
         .collect();
     for frame in frames.iter_mut() {
         if let InboxFrame::Notification { item, .. } = frame {
@@ -156,7 +173,7 @@ pub async fn deliver(
         }
     }
     if frames.iter().any(InboxFrame::needs_counts) {
-        match counts(services, &principal).await {
+        match counts(services, &principal, kinds).await {
             Ok(fresh) => frames.iter_mut().for_each(|frame| frame.set_counts(fresh)),
             // Better a frame with stale counts than a dropped notification: the next
             // `hello` or `resync` corrects the number.
@@ -166,28 +183,36 @@ pub async fn deliver(
     Delivery::Frames(frames)
 }
 
-/// This person's counts over the agents they may view.
-pub async fn counts(services: &Services, principal: &Principal) -> Result<NotificationCounts, ServiceError> {
+/// This person's counts over the agents they may view and the kinds asked for.
+pub async fn counts(
+    services: &Services,
+    principal: &Principal,
+    kinds: &[NotificationKind],
+) -> Result<NotificationCounts, ServiceError> {
     let agents = visible_ids(services, principal).await?;
     services
         .deps()
         .storage
-        .notification_counts(&principal.user_id, &agents)
+        .notification_counts(&principal.user_id, &agents, kinds)
         .await
         .map_err(|e| ServiceError::Internal(e.to_string()))
 }
 
 /// What a connection sends first: the counts, the high-water mark and the setups in progress.
-pub async fn hello(services: &Services, principal: &Principal) -> Result<InboxFrame, ServiceError> {
+pub async fn hello(
+    services: &Services,
+    principal: &Principal,
+    kinds: &[NotificationKind],
+) -> Result<InboxFrame, ServiceError> {
     let agents = visible_ids(services, principal).await?;
     let storage = &services.deps().storage;
     let internal = |e: anyhow::Error| ServiceError::Internal(e.to_string());
     let counts = storage
-        .notification_counts(&principal.user_id, &agents)
+        .notification_counts(&principal.user_id, &agents, kinds)
         .await
         .map_err(internal)?;
     let latest_id = storage
-        .latest_notification_id(&principal.user_id, &agents)
+        .latest_notification_id(&principal.user_id, &agents, kinds)
         .await
         .map_err(internal)?;
     let setups = setup_state::states(services, principal).await?.setups;
@@ -196,9 +221,14 @@ pub async fn hello(services: &Services, principal: &Principal) -> Result<InboxFr
 
 /// [`hello`] for a person identified by id and how they authenticated, resolved just now. This
 /// is what a connection sends again after it fell behind. `Unauthorized` means they are gone.
-pub async fn hello_for(services: &Services, user_id: &str, method: AuthMethod) -> Result<InboxFrame, ServiceError> {
+pub async fn hello_for(
+    services: &Services,
+    user_id: &str,
+    method: AuthMethod,
+    kinds: &[NotificationKind],
+) -> Result<InboxFrame, ServiceError> {
     let principal = services.resolve(user_id, method).await?;
-    hello(services, &principal).await
+    hello(services, &principal, kinds).await
 }
 
 async fn visible_ids(services: &Services, principal: &Principal) -> Result<Vec<String>, ServiceError> {
@@ -214,7 +244,7 @@ mod tests {
     use super::*;
     use crate::{
         auth::AuthMethod,
-        schema::{NotificationCategory, NotificationTone},
+        schema::NotificationTone,
         setup::SetupPhase,
         storage::user::Role,
         tests_support::agent_config,
@@ -281,10 +311,10 @@ mod tests {
     fn a_row_reaches_those_who_can_view_its_agent_and_nobody_else() {
         let ana = principal("ana", false, &[]);
         let admin = principal("root", true, &[]);
-        assert!(judge(&ana, &agents(), &created("mine", None)).is_some());
-        assert!(judge(&ana, &agents(), &created("theirs", None)).is_none(), "a hidden agent");
-        assert!(judge(&admin, &agents(), &created("theirs", None)).is_some());
-        assert!(judge(&ana, &agents(), &created("gone", None)).is_none(), "an agent not stored");
+        assert!(judge(&ana, &agents(), &[], &created("mine", None)).is_some());
+        assert!(judge(&ana, &agents(), &[], &created("theirs", None)).is_none(), "a hidden agent");
+        assert!(judge(&admin, &agents(), &[], &created("theirs", None)).is_some());
+        assert!(judge(&ana, &agents(), &[], &created("gone", None)).is_none(), "an agent not stored");
     }
 
     #[test]
@@ -292,19 +322,48 @@ mod tests {
         let mut event = created("gone", Some("ana"));
         let InboxEvent::Created { item, .. } = &mut event else { unreachable!() };
         item.category = NotificationCategory::AgentChanged;
-        assert!(judge(&principal("ana", false, &[]), &agents(), &event).is_some());
-        assert!(judge(&principal("bob", false, &[]), &agents(), &event).is_none());
+        assert!(judge(&principal("ana", false, &[]), &agents(), &[], &event).is_some());
+        assert!(judge(&principal("bob", false, &[]), &agents(), &[], &event).is_none());
     }
 
     #[test]
     fn an_addressed_row_reaches_its_person_only() {
         let admin = principal("root", true, &[]);
         let ana = principal("ana", false, &[]);
-        assert!(judge(&ana, &agents(), &created("mine", Some("ana"))).is_some());
+        assert!(judge(&ana, &agents(), &[], &created("mine", Some("ana"))).is_some());
         assert!(
-            judge(&admin, &agents(), &created("mine", Some("ana"))).is_none(),
+            judge(&admin, &agents(), &[], &created("mine", Some("ana"))).is_none(),
             "even someone who can view the agent does not see another person's conversation"
         );
+    }
+
+    #[test]
+    fn a_row_outside_the_asked_kinds_is_only_activity() {
+        let ana = principal("ana", false, &[]);
+        let chat = [NotificationKind::Category(NotificationCategory::ChatReply), NotificationKind::Failed];
+        // `created` makes task runs.
+        assert_eq!(
+            judge(&ana, &agents(), &chat, &created("mine", None)),
+            Some(InboxFrame::Activity { agent_id: "mine".into(), category: NotificationCategory::TaskRun })
+        );
+        assert!(
+            judge(&ana, &agents(), &chat, &created("theirs", None)).is_none(),
+            "a hidden agent's activity stays hidden"
+        );
+        let mut failed = created("mine", None);
+        let InboxEvent::Created { item, .. } = &mut failed else { unreachable!() };
+        item.tone = NotificationTone::Failed;
+        assert!(matches!(
+            judge(&ana, &agents(), &chat, &failed),
+            Some(InboxFrame::Notification { .. })
+        ));
+        let mut reply = created("mine", Some("ana"));
+        let InboxEvent::Created { item, .. } = &mut reply else { unreachable!() };
+        item.category = NotificationCategory::ChatReply;
+        assert!(matches!(
+            judge(&ana, &agents(), &chat, &reply),
+            Some(InboxFrame::Notification { .. })
+        ));
     }
 
     #[test]
@@ -313,21 +372,21 @@ mod tests {
         let bob = principal("bob", false, &[]);
         let event = InboxEvent::Read { user_id: "ana".into(), id: Some(7), read: true };
         assert!(matches!(
-            judge(&ana, &agents(), &event),
+            judge(&ana, &agents(), &[], &event),
             Some(InboxFrame::Read { id: Some(7), read: true, .. })
         ));
-        assert!(judge(&bob, &agents(), &event).is_none());
+        assert!(judge(&bob, &agents(), &[], &event).is_none());
         let all = InboxEvent::Read { user_id: "ana".into(), id: None, read: true };
-        assert!(matches!(judge(&ana, &agents(), &all), Some(InboxFrame::Read { id: None, .. })));
+        assert!(matches!(judge(&ana, &agents(), &[], &all), Some(InboxFrame::Read { id: None, .. })));
     }
 
     #[test]
     fn a_setup_of_a_stored_agent_follows_who_may_view_it() {
         let ana = principal("ana", false, &[]);
         let event = InboxEvent::Setup { state: setup("mine"), owner_id: None };
-        assert!(matches!(judge(&ana, &agents(), &event), Some(InboxFrame::Setup { .. })));
+        assert!(matches!(judge(&ana, &agents(), &[], &event), Some(InboxFrame::Setup { .. })));
         let hidden = InboxEvent::Setup { state: setup("theirs"), owner_id: None };
-        assert!(judge(&ana, &agents(), &hidden).is_none());
+        assert!(judge(&ana, &agents(), &[], &hidden).is_none());
     }
 
     #[test]
@@ -335,8 +394,8 @@ mod tests {
         let owner = principal("ana", false, &[]);
         let stranger = principal("bob", false, &[]);
         let event = InboxEvent::Setup { state: setup("scout"), owner_id: Some("ana".into()) };
-        assert!(judge(&owner, &agents(), &event).is_some());
-        assert!(judge(&stranger, &agents(), &event).is_none());
+        assert!(judge(&owner, &agents(), &[], &event).is_some());
+        assert!(judge(&stranger, &agents(), &[], &event).is_none());
     }
 
     #[test]
@@ -344,13 +403,13 @@ mod tests {
         let ana = principal("ana", false, &[]);
         let for_ana = InboxEvent::Stale { user: Some("ana".into()), agent_id: None };
         let for_bob = InboxEvent::Stale { user: Some("bob".into()), agent_id: None };
-        assert_eq!(judge(&ana, &agents(), &for_ana), Some(InboxFrame::Resync));
-        assert!(judge(&ana, &agents(), &for_bob).is_none());
+        assert_eq!(judge(&ana, &agents(), &[], &for_ana), Some(InboxFrame::Resync));
+        assert!(judge(&ana, &agents(), &[], &for_bob).is_none());
         let mine = InboxEvent::Stale { user: None, agent_id: Some("mine".into()) };
         let theirs = InboxEvent::Stale { user: None, agent_id: Some("theirs".into()) };
-        assert!(judge(&ana, &agents(), &mine).is_some());
-        assert!(judge(&ana, &agents(), &theirs).is_none());
-        assert!(judge(&ana, &agents(), &InboxEvent::Stale { user: None, agent_id: None }).is_some());
+        assert!(judge(&ana, &agents(), &[], &mine).is_some());
+        assert!(judge(&ana, &agents(), &[], &theirs).is_none());
+        assert!(judge(&ana, &agents(), &[], &InboxEvent::Stale { user: None, agent_id: None }).is_some());
     }
 
     #[test]

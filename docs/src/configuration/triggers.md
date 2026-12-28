@@ -43,7 +43,7 @@ If a run fails or is interrupted, its events get one more run, no sooner than fi
 
 ### Delivery
 
-Vizier sends each run's reply to the **person who set the trigger up**, in their notification inbox, which links to the report on the trigger's page. A run can also send a separate message with the agent's own send tools. Nobody else who can see the agent gets it. If that person can no longer view the trigger, results go to the agent's owner.
+Vizier sends each run's reply to the **person who set the trigger up**, in their notification inbox, which links to the report on the trigger's page. The WebUI and the app show only chat replies and failures as notifications, so there the report is read on the trigger's page; the [API](../api-integration/rest-api.md#notifications) serves the inbox itself. A run can also send a separate message with the agent's own send tools. Nobody else who can see the agent gets it. If that person can no longer view the trigger, results go to the agent's owner.
 
 Every few hours (5 by default, adjustable or off) the same person gets one **summary** listing the runs that had nothing to report and the events triage judged unimportant. It is built without a model, and an empty window sends nothing.
 

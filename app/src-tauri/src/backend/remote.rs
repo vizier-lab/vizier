@@ -272,8 +272,12 @@ impl Backend for Remote {
         self.open_socket(&path, sink).await
     }
 
-    async fn open_inbox(&self, sink: Sink) -> Result<Arc<dyn Stream>, TopicRefused> {
-        self.open_socket("/api/v1/inbox/stream", sink).await
+    async fn open_inbox(&self, category: Option<&str>, sink: Sink) -> Result<Arc<dyn Stream>, TopicRefused> {
+        let query = category.map_or_else(String::new, |names| {
+            let names: String = url::form_urlencoded::byte_serialize(names.as_bytes()).collect();
+            format!("?category={names}")
+        });
+        self.open_socket(&format!("/api/v1/inbox/stream{query}"), sink).await
     }
 
     fn browser_profile_key(&self) -> String {

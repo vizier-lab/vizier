@@ -1,6 +1,7 @@
 import { useTriggers } from './triggers'
 import { create } from 'zustand'
 import {
+    SHOWN,
     listNotifications,
     markAllNotificationsRead,
     markChatRead,
@@ -8,6 +9,7 @@ import {
     setNotificationRead,
     unreadChats,
     type ChatUnread,
+    type NotificationCategory,
     type NotificationCounts,
     type NotificationItem,
 } from '../api/endpoints/notifications'
@@ -104,6 +106,11 @@ function optimisticCounts(
 
 /** Which `unreadChats` answer is the latest asked for, so a slower, older one is dropped. */
 let chatsAsked = 0
+
+/** A trigger reported or ran into something: its pages and badge read again. */
+function refreshTriggers(category: NotificationCategory, agentId: string) {
+    if (category.startsWith('trigger_')) useTriggers.getState().changed(agentId)
+}
 
 export const useNotifications = create<NotificationStore>()((set, get) => {
     /**
@@ -291,10 +298,12 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
                 for (const id of markRead) void setNotificationRead(id, true).catch(() => {})
                 // A reply to the chat on screen is read on arrival: its `read` frame counts again.
                 if (frame.item.category === 'chat_reply' && !markRead.length) void get().loadChats()
-                // A trigger reported or ran into something: its pages and badge read again.
-                if (frame.item.category.startsWith('trigger_')) useTriggers.getState().changed(frame.item.agent_id)
+                refreshTriggers(frame.item.category, frame.item.agent_id)
                 break
             }
+            case 'activity':
+                refreshTriggers(frame.category, frame.agent_id)
+                break
             case 'read':
                 set(onRead(s, frame.id, frame.read, frame.counts))
                 void get().loadChats()
@@ -343,6 +352,7 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
 
     start: () => {
         const handle = transport.openInbox({
+            category: SHOWN,
             onFrame: (data) => {
                 const frame = parseFrame(data)
                 if (!frame) return

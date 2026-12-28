@@ -64,8 +64,9 @@ pub trait Backend: Send + Sync {
     async fn open_topic(&self, agent_id: &str, channel_id: &str, topic_id: &str, sink: Sink)
     -> Result<Arc<dyn Stream>, TopicRefused>;
 
-    /// Opens the inbox stream: the `hello`, then every frame.
-    async fn open_inbox(&self, sink: Sink) -> Result<Arc<dyn Stream>, TopicRefused>;
+    /// Opens the inbox stream: the `hello`, then every frame. `category` names the notification
+    /// categories to send, comma-separated; without it, all of them.
+    async fn open_inbox(&self, category: Option<&str>, sink: Sink) -> Result<Arc<dyn Stream>, TopicRefused>;
 
     /// Names this account's browser profiles apart from every other account's, so an agent on
     /// one server never shares sign-ins with an agent of the same id elsewhere (FR-020).
@@ -141,7 +142,7 @@ impl Backend for Unavailable {
     async fn open_topic(&self, _: &str, _: &str, _: &str, _: Sink) -> Result<Arc<dyn Stream>, TopicRefused> {
         Err(TopicRefused { status: 503 })
     }
-    async fn open_inbox(&self, _: Sink) -> Result<Arc<dyn Stream>, TopicRefused> {
+    async fn open_inbox(&self, _: Option<&str>, _: Sink) -> Result<Arc<dyn Stream>, TopicRefused> {
         Err(TopicRefused { status: 503 })
     }
     fn browser_profile_key(&self) -> String {

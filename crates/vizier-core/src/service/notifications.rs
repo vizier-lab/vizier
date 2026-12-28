@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use crate::{
     auth::Principal,
     notifications::cursor,
-    schema::{ChatUnread, NotificationCounts, NotificationFilter, NotificationItem, NotificationPage, VizierSession},
+    schema::{ChatUnread, NotificationCounts, NotificationFilter, NotificationItem, NotificationKind, NotificationPage, VizierSession},
     service::{ServiceError, Services, overview::visible_agents},
     storage::{notification::NotificationStorage, session::SessionStorage},
     transport::InboxEvent,
@@ -72,12 +72,24 @@ fn internal(e: impl std::fmt::Display) -> ServiceError {
     ServiceError::Internal(e.to_string())
 }
 
-/// `filter` is `all` (default), `unread` or `read`; `before` the `next` of the previous page;
+/// The kinds a request's `category` names, comma-separated; none when it is absent, which is every row.
+pub fn kinds(category: Option<&str>) -> Result<Vec<NotificationKind>, ServiceError> {
+    match category {
+        None => Ok(vec![]),
+        Some(names) => {
+            NotificationKind::parse_list(names).ok_or_else(|| ServiceError::invalid("unknown category"))
+        }
+    }
+}
+
+/// `filter` is `all` (default), `unread` or `read`; `category` narrows the rows and the counts
+/// (here and in every operation below that answers with counts); `before` the `next` of the previous page;
 /// `limit` is clamped to 1–50 (default 20).
 pub async fn list(
     services: &Services,
     user: &Principal,
     filter: Option<&str>,
+    category: Option<&str>,
     before: Option<&str>,
     limit: Option<usize>,
 ) -> Result<NotificationPage, ServiceError> {
@@ -86,6 +98,7 @@ pub async fn list(
         Some(None) => return Err(ServiceError::invalid("unknown filter")),
         None => NotificationFilter::All,
     };
+    let kinds = kinds(category)?;
     let before = match before.map(cursor::decode) {
         Some(Some(cursor)) => Some(cursor),
         Some(None) => return Err(ServiceError::invalid("malformed cursor")),
@@ -97,7 +110,7 @@ pub async fn list(
     let storage = &services.deps().storage;
     // One more than a page, to know whether there is another.
     let mut items = storage
-        .list_notifications(&user.user_id, &agents, filter, before, limit + 1)
+        .list_notifications(&user.user_id, &agents, filter, &kinds, before, limit + 1)
         .await
         .map_err(internal)?;
     fill_titles(services, user, &mut items).await;
@@ -106,18 +119,23 @@ pub async fn list(
         cursor::encode(items[limit - 1].at, items[limit - 1].id)
     });
     let counts = storage
-        .notification_counts(&user.user_id, &agents)
+        .notification_counts(&user.user_id, &agents, &kinds)
         .await
         .map_err(internal)?;
     Ok(NotificationPage { items, counts, next })
 }
 
-pub async fn count(services: &Services, user: &Principal) -> Result<NotificationCounts, ServiceError> {
+pub async fn count(
+    services: &Services,
+    user: &Principal,
+    category: Option<&str>,
+) -> Result<NotificationCounts, ServiceError> {
+    let kinds = kinds(category)?;
     let agents = visible(services, user).await;
     services
         .deps()
         .storage
-        .notification_counts(&user.user_id, &agents)
+        .notification_counts(&user.user_id, &agents, &kinds)
         .await
         .map_err(internal)
 }
@@ -129,10 +147,12 @@ pub async fn set_read(
     user: &Principal,
     id: i64,
     read: Option<bool>,
+    category: Option<&str>,
 ) -> Result<NotificationCounts, ServiceError> {
     let Some(read) = read else {
         return Err(ServiceError::invalid("a `read` boolean is required"));
     };
+    let kinds = kinds(category)?;
     let agents = visible(services, user).await;
     let storage = &services.deps().storage;
     match storage
@@ -150,7 +170,7 @@ pub async fn set_read(
         read,
     });
     storage
-        .notification_counts(&user.user_id, &agents)
+        .notification_counts(&user.user_id, &agents, &kinds)
         .await
         .map_err(internal)
 }
@@ -172,10 +192,12 @@ pub async fn mark_chat_read(
     services: &Services,
     user: &Principal,
     href: Option<&str>,
+    category: Option<&str>,
 ) -> Result<NotificationCounts, ServiceError> {
     let Some(href) = href.filter(|h| !h.is_empty()) else {
         return Err(ServiceError::invalid("an `href` is required"));
     };
+    let kinds = kinds(category)?;
     let agents = visible(services, user).await;
     let storage = &services.deps().storage;
     let marked = storage
@@ -190,25 +212,32 @@ pub async fn mark_chat_read(
         });
     }
     storage
-        .notification_counts(&user.user_id, &agents)
+        .notification_counts(&user.user_id, &agents, &kinds)
         .await
         .map_err(internal)
 }
 
-pub async fn read_all(services: &Services, user: &Principal) -> Result<NotificationCounts, ServiceError> {
+/// Marks everything read, or everything of the named kinds.
+pub async fn read_all(
+    services: &Services,
+    user: &Principal,
+    category: Option<&str>,
+) -> Result<NotificationCounts, ServiceError> {
+    let kinds = kinds(category)?;
     let agents = visible(services, user).await;
     let storage = &services.deps().storage;
     storage
-        .mark_all_notifications_read(&user.user_id, crate::time::now(), &agents)
+        .mark_all_notifications_read(&user.user_id, crate::time::now(), &agents, &kinds)
         .await
         .map_err(internal)?;
-    services.deps().transport.publish_inbox_event(InboxEvent::Read {
-        user_id: user.user_id.clone(),
-        id: None,
-        read: true,
+    // A `read` with no id tells a client that everything is read, which only a mark-all without
+    // kinds makes true; otherwise their clients look again.
+    services.deps().transport.publish_inbox_event(match kinds.is_empty() {
+        true => InboxEvent::Read { user_id: user.user_id.clone(), id: None, read: true },
+        false => InboxEvent::Stale { user: Some(user.user_id.clone()), agent_id: None },
     });
     storage
-        .notification_counts(&user.user_id, &agents)
+        .notification_counts(&user.user_id, &agents, &kinds)
         .await
         .map_err(internal)
 }

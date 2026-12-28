@@ -330,12 +330,13 @@ fn topic_close(id: u64, shell: State<'_, Shell>) {
 }
 
 /// Opens the inbox stream: notifications, read state and
-/// setup progress as the frames `GET /api/v1/inbox/stream` pushes, the `hello` first.
+/// setup progress as the frames `GET /api/v1/inbox/stream` pushes, the `hello` first. `category`
+/// is that route's.
 #[tauri::command]
-async fn inbox_open(frames: Channel<Value>, shell: State<'_, Shell>) -> Result<Value, Value> {
+async fn inbox_open(category: Option<String>, frames: Channel<Value>, shell: State<'_, Shell>) -> Result<Value, Value> {
     match shell
         .inboxes
-        .open(&*shell.sessions.backend(), move |frame| {
+        .open(&*shell.sessions.backend(), category.as_deref(), move |frame| {
             let _ = frames.send(frame);
         })
         .await

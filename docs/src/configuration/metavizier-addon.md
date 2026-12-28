@@ -51,7 +51,7 @@ The agent acts only when it knows which Vizier user is asking:
 
 **Settings → Agent changes** lists everything agents changed for you, or on your agents, newest first: what changed, through which agent, and who asked. Someone who manages every agent sees all of it. Entries stay after an agent is deleted. Setting names are recorded, never their values.
 
-When someone else has an agent of yours changed this way, you also get a notification that opens the list.
+When someone else has an agent of yours changed this way, a notification that opens the list is also kept for you. The WebUI and the app show only chat replies and failures as notifications, so look at the list there; the [API](../api-integration/rest-api.md#notifications) serves the notification.
 
 The same list is served by [`GET /agent-changes`](../api-integration/rest-api.md#agent-changes).
 

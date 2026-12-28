@@ -50,13 +50,24 @@ pub fn inbox() -> Router<HTTPState> {
 /// frame, so the chat socket's idle timeout would drop every quiet inbox.
 const PING_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
 
+#[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct CategoryQuery {
+    /// Only these notifications, comma-separated: category names, and `failed` for anything that
+    /// failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+    /// cover the same ones.
+    pub category: Option<String>,
+}
+
 #[utoipa::path(
     get,
     tag = "inbox",
     operation_id = "stream_inbox",
     path = "/inbox/stream",
+    params(CategoryQuery),
     responses(
-        (status = 101, description = "WebSocket established. The server pushes JSON frames (`hello`, `notification`, `read`, `setup`, `setup_cleared`, `resync`) and ignores anything the client sends"),
+        (status = 101, description = "WebSocket established. The server pushes JSON frames (`hello`, `notification`, `activity`, `read`, `setup`, `setup_cleared`, `resync`) and ignores anything the client sends"),
+        (status = 400, description = "An unknown category", body = APIResponse<String>),
         (status = 401, description = "Missing, invalid or expired credentials", body = APIResponse<String>)
     )
 )]
@@ -65,9 +76,10 @@ pub async fn stream(
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
     Extension(expiry): Extension<TokenExpiry>,
+    Query(query): Query<CategoryQuery>,
 ) -> axum::response::Response {
     let (out_tx, out_rx) = flume::unbounded();
-    let connection = match InboxConnection::open(&state, &user, out_tx).await {
+    let connection = match InboxConnection::open(&state, &user, query.category.as_deref(), out_tx).await {
         Ok(connection) => connection,
         Err(e) => {
             if matches!(e, vizier_core::service::ServiceError::Internal(_)) {
@@ -161,21 +173,23 @@ pub struct NotificationQuery {
     tag = "notifications",
     operation_id = "list_notifications",
     path = "/notifications",
-    params(NotificationQuery),
+    params(NotificationQuery, CategoryQuery),
     responses(
         (status = 200, description = "The caller's inbox, newest first, with counts for its filters", body = APIResponse<NotificationPage>),
-        (status = 400, description = "An unknown filter, or a cursor that isn't one", body = APIResponse<String>)
+        (status = 400, description = "An unknown filter or category, or a cursor that isn't one", body = APIResponse<String>)
     )
 )]
 pub async fn list(
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
     Query(query): Query<NotificationQuery>,
+    Query(only): Query<CategoryQuery>,
 ) -> models::response::Response<NotificationPage> {
     match notifications::list(
         &auth::services(&state),
         &user,
         query.filter.as_deref(),
+        only.category.as_deref(),
         query.before.as_deref(),
         query.limit,
     )
@@ -191,13 +205,18 @@ pub async fn list(
     tag = "notifications",
     operation_id = "count_notifications",
     path = "/notifications/count",
-    responses((status = 200, description = "Unread and total counts across the caller's visible agents", body = APIResponse<NotificationCounts>))
+    params(CategoryQuery),
+    responses(
+        (status = 200, description = "Unread and total counts across the caller's visible agents", body = APIResponse<NotificationCounts>),
+        (status = 400, description = "An unknown category", body = APIResponse<String>)
+    )
 )]
 pub async fn count(
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
+    Query(query): Query<CategoryQuery>,
 ) -> models::response::Response<NotificationCounts> {
-    match notifications::count(&auth::services(&state), &user).await {
+    match notifications::count(&auth::services(&state), &user, query.category.as_deref()).await {
         Ok(counts) => api_response(StatusCode::OK, counts),
         Err(e) => auth::err(e),
     }
@@ -216,10 +235,10 @@ pub struct NotificationReadRequest {
     operation_id = "set_notification_read",
     path = "/notifications/{id}/read",
     request_body = NotificationReadRequest,
-    params(("id" = i64, Path, description = "The notification's public id")),
+    params(("id" = i64, Path, description = "The notification's public id"), CategoryQuery),
     responses(
         (status = 200, description = "This person's new read state, with the inbox counts", body = APIResponse<NotificationCounts>),
-        (status = 400, description = "A missing or non-boolean `read`", body = APIResponse<String>),
+        (status = 400, description = "A missing or non-boolean `read`, or an unknown category", body = APIResponse<String>),
         (status = 404, description = "No such notification for this person to see", body = APIResponse<String>)
     )
 )]
@@ -227,11 +246,12 @@ pub async fn set_read(
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
     Path(id): Path<i64>,
+    Query(query): Query<CategoryQuery>,
     body: Result<Json<NotificationReadRequest>, JsonRejection>,
 ) -> models::response::Response<NotificationCounts> {
     // A body that doesn't parse is a missing `read`, which the service refuses.
     let read = body.ok().and_then(|Json(body)| body.read);
-    match notifications::set_read(&auth::services(&state), &user, id, read).await {
+    match notifications::set_read(&auth::services(&state), &user, id, read, query.category.as_deref()).await {
         Ok(counts) => api_response(StatusCode::OK, counts),
         Err(e) => auth::err(e),
     }
@@ -242,13 +262,18 @@ pub async fn set_read(
     tag = "notifications",
     operation_id = "read_all_notifications",
     path = "/notifications/read-all",
-    responses((status = 200, description = "Marks every visible unread notification read, with the new counts", body = APIResponse<NotificationCounts>))
+    params(CategoryQuery),
+    responses(
+        (status = 200, description = "Marks every visible unread notification read, or those of the named categories, with the new counts", body = APIResponse<NotificationCounts>),
+        (status = 400, description = "An unknown category", body = APIResponse<String>)
+    )
 )]
 pub async fn read_all(
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
+    Query(query): Query<CategoryQuery>,
 ) -> models::response::Response<NotificationCounts> {
-    match notifications::read_all(&auth::services(&state), &user).await {
+    match notifications::read_all(&auth::services(&state), &user, query.category.as_deref()).await {
         Ok(counts) => api_response(StatusCode::OK, counts),
         Err(e) => auth::err(e),
     }
@@ -284,18 +309,20 @@ pub struct ChatReadRequest {
     operation_id = "read_chat_notifications",
     path = "/notifications/chats/read",
     request_body = ChatReadRequest,
+    params(CategoryQuery),
     responses(
         (status = 200, description = "Marks one conversation's replies read for the caller, with the new counts", body = APIResponse<NotificationCounts>),
-        (status = 400, description = "A missing or empty `href`", body = APIResponse<String>)
+        (status = 400, description = "A missing or empty `href`, or an unknown category", body = APIResponse<String>)
     )
 )]
 pub async fn read_chat(
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
+    Query(query): Query<CategoryQuery>,
     body: Result<Json<ChatReadRequest>, JsonRejection>,
 ) -> models::response::Response<NotificationCounts> {
     let href = body.ok().and_then(|Json(body)| body.href);
-    match notifications::mark_chat_read(&auth::services(&state), &user, href.as_deref()).await {
+    match notifications::mark_chat_read(&auth::services(&state), &user, href.as_deref(), query.category.as_deref()).await {
         Ok(counts) => api_response(StatusCode::OK, counts),
         Err(e) => auth::err(e),
     }
@@ -422,6 +449,7 @@ mod tests {
                 before: None,
                 limit: Some(2),
             }),
+            Query(CategoryQuery::default()),
         )
         .await;
         assert_eq!(status, StatusCode::OK);
@@ -439,6 +467,7 @@ mod tests {
                 before: Some(next),
                 limit: Some(2),
             }),
+            Query(CategoryQuery::default()),
         )
         .await;
         assert_eq!(status, StatusCode::OK);
@@ -447,12 +476,12 @@ mod tests {
         assert!(page.next.is_none());
 
         // A stranger sees nothing: ownership is the visibility rule.
-        let (status, Json(empty)) = count(State(state.clone()), Extension(user("stranger", false))).await;
+        let (status, Json(empty)) = count(State(state.clone()), Extension(user("stranger", false)), Query(CategoryQuery::default())).await;
         assert_eq!(status, StatusCode::OK);
         let counts = empty.data.unwrap();
         assert_eq!((counts.all, counts.unread), (0, 0));
 
-        let (status, Json(owners)) = count(State(state), Extension(user("u1", false))).await;
+        let (status, Json(owners)) = count(State(state), Extension(user("u1", false)), Query(CategoryQuery::default())).await;
         assert_eq!(status, StatusCode::OK);
         let counts = owners.data.unwrap();
         assert_eq!((counts.all, counts.unread), (2, 2));
@@ -465,7 +494,7 @@ mod tests {
         put(&state, "1", "a").await;
         let id = state
             .storage
-            .list_notifications("u1", &["a".into()], NotificationFilter::All, None, 1)
+            .list_notifications("u1", &["a".into()], NotificationFilter::All, &[], None, 1)
             .await
             .unwrap()[0]
             .id;
@@ -474,6 +503,7 @@ mod tests {
             State(state.clone()),
             Extension(user("u1", false)),
             Path(id),
+            Query(CategoryQuery::default()),
             Ok(Json(NotificationReadRequest { read: Some(true) })),
         )
         .await;
@@ -482,7 +512,7 @@ mod tests {
         assert_eq!(
             state
                 .storage
-                .notification_counts("u1", &["a".into()])
+                .notification_counts("u1", &["a".into()], &[])
                 .await
                 .unwrap(),
             NotificationCounts {
@@ -497,19 +527,20 @@ mod tests {
             State(state.clone()),
             Extension(user("stranger", false)),
             Path(id),
+            Query(CategoryQuery::default()),
             Ok(Json(NotificationReadRequest { read: Some(true) })),
         )
         .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
 
         // Mark-all leaves nothing unread for the reader, and another person still sees unread.
-        let (status, Json(all)) = read_all(State(state.clone()), Extension(user("u1", false))).await;
+        let (status, Json(all)) = read_all(State(state.clone()), Extension(user("u1", false)), Query(CategoryQuery::default())).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(all.data.unwrap().unread, 0);
         assert_eq!(
             state
                 .storage
-                .notification_counts("u1", &["a".into()])
+                .notification_counts("u1", &["a".into()], &[])
                 .await
                 .unwrap()
                 .unread,
@@ -517,7 +548,7 @@ mod tests {
         );
         let other = state
             .storage
-            .notification_counts("u2", &["a".into()])
+            .notification_counts("u2", &["a".into()], &[])
             .await
             .unwrap();
         assert_eq!(other.unread, 1);
@@ -534,6 +565,7 @@ mod tests {
                 before: None,
                 limit: None,
             }),
+            Query(CategoryQuery::default()),
         )
         .await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
@@ -546,9 +578,16 @@ mod tests {
                 before: Some("not a cursor".into()),
                 limit: None,
             }),
+            Query(CategoryQuery::default()),
         )
         .await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
+
+        let nope = || Query(CategoryQuery { category: Some("chat_reply,nope".into()) });
+        let (status, _) = count(State(state.clone()), Extension(user("root", true)), nope()).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let (status, _) = read_all(State(state.clone()), Extension(user("root", true)), nope()).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "an unknown category never means every category");
 
         // The same visibility rule the Home page uses, for the record.
         let mut config = agent_config("a");
