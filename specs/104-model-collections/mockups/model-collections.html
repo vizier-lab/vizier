@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup · Model collections</title>
+<style>
+@font-face { font-family:"Schibsted Grotesk Variable"; src:url("../design/node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight:400 900; }
+@font-face { font-family:"JetBrains Mono Variable"; src:url("../design/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight:100 800; }
+:root { --sans:"Schibsted Grotesk Variable",ui-sans-serif,system-ui,sans-serif; --mono:"JetBrains Mono Variable",ui-monospace,Menlo,monospace; }
+[data-theme=light] { color-scheme:light; --shell:#f1f1f3; --panel:#fff; --float:#fff; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --border:#e4e4e7; --strong:#d4d4d8; --hover:#a1a1aa; --focus:#3f3f46; --fg:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --ink:#111114; --inkh:#2e2e33; --on:#fff; --live:#059669; --wait:#8a5508; --failed:#b4321c; --failedline:#f5c9c0; --well:#f1f1f3; --edge:#d4d4d8; --lift:0 1px 3px rgb(0 0 0/.08),0 8px 24px -6px rgb(0 0 0/.16); --pop:0 12px 32px -8px rgb(0 0 0/.3); }
+[data-theme=dark] { color-scheme:dark; --shell:#070708; --panel:#0b0b0c; --float:#151518; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --border:#242428; --strong:#303036; --hover:#45454d; --focus:#d6d6dc; --fg:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --ink:#f2f2f5; --inkh:#d6d6dc; --on:#0b0b0c; --live:#10b981; --wait:#e2b04a; --failed:#f0a394; --failedline:#4a2a26; --well:#060607; --edge:#000; --lift:0 10px 28px -4px rgb(0 0 0/.7); --pop:0 12px 32px -8px rgb(0 0 0/.7); }
+* { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:var(--strong) transparent; }
+html,body { height:100%; }
+body { margin:0; display:flex; flex-direction:column; background:var(--shell); color:var(--fg); font:400 13px/20px var(--sans); }
+button,input,select { font:inherit; color:inherit; } button { background:none; border:0; padding:0; cursor:pointer; text-align:left; }
+h1,h2,h3,p,ul,ol { margin:0; padding:0; } ul,ol { list-style:none; }
+svg { width:16px; height:16px; flex:none; display:block; } svg.i { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+
+/* The review bar. Not part of the design. */
+.review { flex:none; display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--border); font-size:12.5px; color:var(--muted); }
+.review > div { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+.review button { height:28px; padding:0 10px; border-radius:6px; color:var(--soft); } .review button:hover { background:var(--raised); } .review button[aria-pressed=true] { background:var(--ink); color:var(--on); }
+.stage { flex:1; min-height:0; display:flex; justify-content:center; }
+.app { flex:1; min-width:0; display:flex; position:relative; }
+.notes { width:280px; flex:none; overflow:auto; padding:20px; background:var(--panel); border-left:1px solid var(--border); color:var(--soft); } .notes h2 { font-size:13px; font-weight:600; margin-bottom:8px; } .notes li { margin-bottom:12px; } .notes b { font-weight:600; color:var(--fg); }
+
+.rail { width:66px; flex:none; padding:32px 0; display:flex; flex-direction:column; align-items:center; gap:10px; color:var(--muted); }
+.rail span { width:40px; height:40px; display:grid; place-items:center; border-radius:10px; font-weight:600; } .rail .key { background:var(--float); box-shadow:0 1px 0 1px var(--strong); } .rail .on { background:var(--raised); color:var(--fg); } .rail i { flex:1; }
+.side { width:256px; flex:none; padding:32px 12px 12px 0; overflow:auto; } .side h2 { height:52px; display:flex; align-items:center; padding:0 14px; font-size:20px; font-weight:600; }
+.lab { font:500 10.5px/16px var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--faint); padding:14px 10px 6px; }
+.nav { width:100%; height:31px; margin-bottom:2px; display:flex; align-items:center; gap:10px; padding:0 10px; border-radius:8px; font-size:14px; color:var(--muted); } button.nav:hover { background:var(--surface); } .nav[aria-current] { background:var(--raised); color:var(--fg); font-weight:500; }
+.page { flex:1; min-width:0; margin:12px 12px 12px 0; position:relative; overflow:hidden; background:var(--panel); border:1px solid var(--border); border-radius:16px; container-type:inline-size; }
+.head { position:absolute; inset:0 0 auto; z-index:3; height:56px; display:flex; align-items:center; gap:6px; padding:0 12px 0 24px; background:var(--panel); } .head h1 { flex:1; min-width:0; font-size:17px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.box { display:flex; align-items:center; gap:6px; padding:4px; border-radius:12px; background:var(--float); box-shadow:var(--lift); }
+.scroll { height:100%; overflow:auto; padding:56px 24px 0; } .col { max-width:768px; min-height:100%; margin:auto; padding-bottom:48px; display:flex; flex-direction:column; }
+.sec { display:grid; grid-template-columns:148px minmax(0,1fr); gap:12px 32px; padding:24px 0; background:radial-gradient(circle,var(--strong) 1px,transparent 1.3px) left bottom/6px 3px repeat-x; } .sec:last-of-type { background:none; }
+.sec h2 { font-size:13px; font-weight:600; } .sec header p,.help { font-size:12.5px; line-height:18px; color:var(--faint); } .sec header p { margin-top:4px; } .sec > div { min-width:0; display:flex; flex-direction:column; gap:14px; align-items:stretch; }
+.sec .b { align-self:flex-start; } .rows + .b { margin-top:6px; }
+@container (max-width:620px) { .sec { grid-template-columns:minmax(0,1fr); } .main { flex-wrap:wrap; column-gap:12px; row-gap:0; } .main .dt { order:3; flex-basis:100%; padding-left:36px; } .main .ft { margin-left:auto; } .main .nm + .dt + .chev { margin-left:auto; } .main { padding-block:8px; row-gap:2px; } .scroll { padding-inline:16px; } .head { padding-left:16px; } }
+
+.b { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:34px; padding:0 14px; border-radius:8px; border:1px solid var(--strong); background:var(--float); box-shadow:0 1px 0 var(--edge); font-weight:500; white-space:nowrap; flex:none; transition:background .12s; } .b:hover { background:var(--raised); } .b:active { transform:translateY(1px); box-shadow:none; }
+.b.p { background:var(--ink); border-color:var(--ink); color:var(--on); font-weight:600; } .b.p:hover { background:var(--inkh); } .b.sm { height:28px; padding:0 10px; border-radius:6px; } .b:disabled { opacity:.4; pointer-events:none; } .b.d { color:var(--failed); border-color:var(--failedline); }
+.ib { width:28px; height:28px; display:grid; place-items:center; border-radius:6px; color:var(--muted); flex:none; } .ib:hover { background:var(--raised); color:var(--fg); } .ib:disabled { opacity:.3; pointer-events:none; }
+.rows { margin:-10px -8px; } .row { display:flex; align-items:center; min-height:42px; border-radius:8px; padding-right:8px; } .row:hover { background:var(--surface); } .main { flex:1; min-width:0; min-height:42px; display:flex; align-items:center; gap:12px; padding:6px 8px; border-radius:8px; } .main:focus-visible { outline-offset:-2px; }
+.nm { font-weight:500; white-space:nowrap; } .off .nm { color:var(--faint); } .dt { flex:1 1 0; min-width:0; font-size:12.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ft { flex:none; margin-left:auto; font-size:12.5px; color:var(--faint); } .ft.wait,.help.wait,p.wait.wait.wait { color:var(--wait); }
+.chev { width:14px; height:14px; color:var(--faint); transition:transform .15s; } [aria-expanded=true] > .chev { transform:rotate(90deg); }
+.logo { width:24px; height:24px; flex:none; display:grid; place-items:center; border-radius:6px; background:var(--surface); border:1px solid var(--border); } .logo svg { width:20px; height:20px; } .logo.c { color:var(--muted); } .logo.t { font-size:12px; font-weight:600; color:var(--soft); } .logo.c svg { width:14px; height:14px; }
+.openrow { background:var(--surface); border-radius:8px; } .openrow > .row:hover { background:none; } .edit { padding:6px 8px 14px 44px; display:flex; flex-direction:column; gap:14px; }
+.fld { display:flex; flex-direction:column; gap:6px; font-weight:500; color:var(--soft); } .in { height:40px; width:100%; padding:0 12px; border:1px solid var(--strong); border-radius:8px; background:var(--well); font-size:14px; font-weight:400; color:var(--fg); } .in:focus { outline:0; border-color:var(--live); }
+.steps li { display:flex; align-items:center; gap:10px; min-height:38px; } .steps .n { width:14px; font:400 11.5px var(--mono); color:var(--faint); text-align:right; } .steps .nm { overflow:hidden; text-overflow:ellipsis; } .steps .r { margin-left:auto; display:flex; }
+.steps li:hover .r .ib { color:var(--fg); }
+.acts { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; }
+.rules { display:flex; flex-direction:column; gap:12px; } .rules li { display:flex; gap:10px; } .rules .n { width:14px; padding-top:6px; font:400 11.5px var(--mono); color:var(--faint); text-align:right; } .rule { flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; } .rule .in { height:32px; flex:1 1 180px; width:auto; min-width:0; font-size:13px; } .rule .use { flex-basis:100%; display:flex; align-items:center; gap:8px; min-width:0; font-weight:400; color:var(--muted); } .rule .use .r { margin-left:auto; display:flex; } .reader { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+select.b,select.b:hover { appearance:none; padding-right:28px; max-width:100%; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808089' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 8px center; background-size:14px; }
+.seg { display:inline-flex; align-self:flex-start; padding:2px; border-radius:8px; background:var(--well); border:1px solid var(--border); } .seg button { height:28px; padding:0 12px; border-radius:6px; font-weight:500; color:var(--muted); } .seg [aria-pressed=true] { background:var(--float); color:var(--fg); box-shadow:0 1px 0 1px var(--strong); }
+.sw { width:32px; height:18px; padding:2px; border-radius:99px; background:var(--strong); flex:none; transition:background .15s; } .sw::after { content:""; display:block; width:14px; height:14px; border-radius:99px; background:var(--panel); transition:transform .15s; } .sw[aria-checked=true] { background:var(--ink); } .sw[aria-checked=true]::after { transform:translateX(14px); }
+.dock { position:sticky; bottom:16px; margin-top:auto; padding-top:24px; display:flex; justify-content:flex-end; } .dock .box { flex-wrap:wrap; justify-content:flex-end; } .dock p { padding:0 8px 0 12px; font-size:12.5px; color:var(--muted); }
+
+/* Chat */
+.chat { height:100%; padding:72px 24px 16px; display:flex; flex-direction:column; } .talk { flex:1; min-height:0; overflow:auto; width:100%; max-width:768px; margin:auto; display:flex; flex-direction:column; gap:20px; font-size:15px; line-height:24px; } .me { align-self:flex-end; max-width:480px; padding:10px 14px; border-radius:10px 10px 4px 10px; background:var(--surface); border:1px solid var(--border); } .who { display:flex; flex-wrap:wrap; align-items:center; gap:0 8px; margin-bottom:4px; } .who b { font-size:14px; font-weight:600; } .who span { font-size:12.5px; color:var(--faint); } .face { width:26px; height:26px; border-radius:7px; background:var(--raised); display:grid; place-items:center; font-size:12px; font-weight:600; }
+.comp { position:relative; width:100%; max-width:800px; margin:12px auto 0; border-radius:12px; background:var(--float); box-shadow:var(--lift); padding:12px; } .comp > p { font-size:15px; color:var(--faint); padding:2px 4px 14px; } .tools { display:flex; align-items:center; gap:8px; } .ctx { margin-left:auto; display:flex; align-items:center; gap:8px; height:30px; padding:0 8px; border-radius:6px; color:var(--muted); } .ctx:hover,.ctx[aria-expanded=true] { background:var(--raised); } .ring { width:14px; height:14px; border-radius:50%; background:conic-gradient(var(--muted) 18%,var(--strong) 0); -webkit-mask:radial-gradient(circle,transparent 4px,#000 4.6px); mask:radial-gradient(circle,transparent 4px,#000 4.6px); } .send { width:32px; height:32px; border-radius:8px; background:var(--ink); color:var(--on); display:grid; place-items:center; }
+.pick { position:absolute; right:0; bottom:calc(100% + 8px); width:400px; max-width:100%; background:var(--float); border:1px solid var(--strong); border-radius:10px; box-shadow:var(--pop); overflow:hidden; } .pick .q { display:flex; align-items:center; gap:8px; padding:0 14px; height:42px; border-bottom:1px solid var(--border); color:var(--faint); } .pick .q span { flex:1; } .pick .two { display:flex; height:216px; } .pick .pr { width:46px; padding:6px 0; border-right:1px solid var(--border); display:flex; flex-direction:column; align-items:center; gap:6px; } .pr button { padding:4px; border-radius:8px; } .pr [aria-pressed=true] { background:var(--pressed); } .pick .ls { flex:1; min-width:0; padding:6px; overflow:auto; } .ls button { width:100%; min-height:36px; padding:0 10px; border-radius:6px; display:flex; align-items:center; gap:10px; } .ls button:hover { background:var(--raised); } .ls .ft { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.phone .app { max-width:390px; border-inline:1px solid var(--border); } .phone .rail,.phone .side { display:none; } .phone .page { margin:0; border:0; border-radius:0; } .phone .chat { padding-inline:12px; }
+@media (max-width:1180px) { .notes { display:none; } } @media (max-width:860px) { .rail,.side { display:none; } .page { margin:0; border:0; border-radius:0; } }
+@media (prefers-reduced-motion:reduce) { * { transition:none!important; } }
+</style>
+</head>
+<body>
+<div class="review" id="review"></div>
+<div class="stage" id="stage"><div class="app" id="app"></div><aside class="notes" id="notes" aria-label="Notes"></aside></div>
+<script>
+const LOGO = {"anthropic":"<svg width=\"24\" height=\"24\" viewBox=\"0 0 40 40\" xmlns=\"http://www.w3.org/2000/svg\">\r<path d=\"M26.9568 9.88184H22.1265L30.7753 31.7848H35.4917L26.9568 9.88184ZM13.028 9.88184L4.4917 31.7848H9.32203L11.2305 27.1793H20.2166L22.0126 31.6724H26.8444L18.0832 9.88184H13.028ZM12.5783 23.1361L15.4987 15.3853L18.5315 23.1361H12.5783Z\" fill=\"currentColor\"/>\r</svg>","openai":"<svg width=\"24\" height=\"24\" viewBox=\"0 0 40 40\" xmlns=\"http://www.w3.org/2000/svg\">\r<path d=\"M32.8377 17.282C33.2127 16.25 33.3072 15.218 33.2127 14.1875C33.1197 13.1571 32.7447 12.1251 32.2752 11.1876C31.4322 9.78209 30.2127 8.6571 28.8072 8.0001C27.3072 7.34461 25.7127 7.15711 24.1197 7.53211C23.3698 6.78212 22.5253 6.12512 21.5878 5.65713C20.6503 5.18913 19.5253 5.00013 18.4948 5.00013C16.8851 4.99074 15.3125 5.48246 13.9948 6.40712C12.6824 7.34311 11.7449 8.6571 11.2754 10.1571C10.1504 10.4376 9.21289 10.9071 8.27539 11.4696C7.4324 12.1251 6.77541 12.9696 6.21291 13.8126C5.36992 15.2195 5.08792 16.8125 5.27542 18.407C5.46399 19.9968 6.11605 21.496 7.1504 22.718C6.79608 23.7086 6.66795 24.7659 6.77541 25.8124C6.86991 26.8444 7.2449 27.8749 7.7129 28.8124C8.55739 30.2194 9.77538 31.3444 11.1824 31.9999C12.6824 32.6569 14.2753 32.8444 15.8698 32.4694C16.6198 33.2194 17.4628 33.8749 18.4003 34.3444C19.3378 34.8139 20.4628 34.9999 21.4948 34.9999C23.1043 35.0097 24.6769 34.5185 25.9947 33.5944C27.3072 32.6569 28.2447 31.3444 28.7127 29.8444C29.7719 29.6432 30.7682 29.1934 31.6197 28.5319C32.4627 27.8749 33.2127 27.1249 33.6822 26.1874C34.5251 24.7819 34.8071 23.1875 34.6196 21.5945C34.4322 20 33.8697 18.5015 32.8377 17.282ZM21.5878 33.0304C20.0878 33.0304 18.9628 32.5609 17.9323 31.7179C17.9323 31.7179 18.0253 31.6234 18.1198 31.6234L24.1197 28.1554C24.2862 28.0803 24.4196 27.9469 24.4947 27.7804C24.5698 27.636 24.6021 27.4731 24.5877 27.3109V18.875L27.1197 20.375V27.3124C27.1455 28.0547 27.0215 28.7945 26.755 29.4878C26.4885 30.181 26.085 30.8134 25.5687 31.3473C25.0523 31.8811 24.4337 32.3054 23.7497 32.5949C23.0658 32.8843 22.3305 33.0314 21.5878 33.0304ZM9.49488 27.8749C8.83789 26.7499 8.55739 25.4374 8.83789 24.125C8.83789 24.125 8.93239 24.2195 9.02539 24.2195L15.0253 27.6874C15.1693 27.7638 15.3325 27.7966 15.4948 27.7819C15.6823 27.7819 15.8698 27.7819 15.9628 27.6874L23.2753 23.4695V26.3749L17.1823 29.9374C16.5506 30.3042 15.8527 30.5427 15.1287 30.6393C14.4046 30.7358 13.6686 30.6884 12.9629 30.4999C11.4629 30.1249 10.2449 29.1874 9.49488 27.8749ZM7.9004 14.8445C8.56239 13.7234 9.58826 12.8627 10.8074 12.4056V19.532C10.8074 19.718 10.8074 19.907 10.9004 20C10.9755 20.1665 11.1089 20.2998 11.2754 20.375L18.5878 24.5944L16.0573 26.0944L10.0574 22.625C9.41842 22.2639 8.85742 21.7797 8.40684 21.2004C7.95627 20.6211 7.62506 19.9582 7.4324 19.25C7.05741 17.8445 7.1504 16.157 7.9004 14.8445ZM28.6197 19.625L21.3073 15.407L23.8377 13.9071L29.8377 17.375C30.7752 17.9375 31.5252 18.6875 31.9947 19.625C32.4642 20.5625 32.7447 21.5945 32.6502 22.7195C32.5603 23.7755 32.1699 24.7837 31.5252 25.6249C30.8697 26.4694 30.0252 27.1249 28.9947 27.4999V20.375C28.9947 20.1875 28.9947 20 28.9002 19.907C28.9002 19.907 28.8072 19.718 28.6197 19.625ZM31.1502 15.875C31.1502 15.875 31.0572 15.782 30.9627 15.782L24.9627 12.3126C24.7752 12.2196 24.6822 12.2196 24.4947 12.2196C24.3072 12.2196 24.1197 12.2196 24.0252 12.3126L16.7128 16.532V13.6251L22.8073 10.0626C23.7448 9.50009 24.7752 9.31259 25.9002 9.31259C26.9322 9.31259 27.9627 9.68759 28.9002 10.3446C29.7447 11.0001 30.4947 11.8446 30.8697 12.7821C31.2447 13.7196 31.3377 14.8445 31.1502 15.875ZM15.4003 21.125L12.8699 19.625V12.5946C12.8699 11.5626 13.1503 10.4376 13.7128 9.59459C14.2753 8.6571 15.1198 8.0001 16.0573 7.53211C17.0127 7.05249 18.0956 6.88812 19.1503 7.06261C20.1823 7.15711 21.2128 7.62511 22.0573 8.2821C22.0573 8.2821 21.9628 8.3751 21.8698 8.3751L15.8698 11.8446C15.7033 11.9197 15.57 12.0531 15.4948 12.2196C15.4003 12.4071 15.4003 12.5001 15.4003 12.6876V21.125ZM16.7128 18.125L19.9948 16.25L23.2753 18.125V21.875L19.9948 23.75L16.7128 21.875V18.125Z\" fill=\"currentColor\"/>\r</svg>","google":"<svg width=\"24\" height=\"24\" viewBox=\"0 0 40 40\" xmlns=\"http://www.w3.org/2000/svg\">\r<path d=\"M37 20.034C27.8809 20.5837 20.5808 27.8809 20.0326 37H19.966C19.4163 27.8809 12.1177 20.5837 3 20.034V19.9674C12.1191 19.4163 19.4163 12.1191 19.966 3H20.0326C20.5822 12.1191 27.8809 19.4163 37 19.9674V20.034Z\" fill=\"currentColor\"/>\r</svg>","groq":"<svg width=\"24\" height=\"24\" viewBox=\"0 0 40 40\" xmlns=\"http://www.w3.org/2000/svg\">\r<path d=\"M20.056 4.50022C14.0839 4.44597 9.20616 9.15015 9.15036 15.0106C9.09611 20.8726 13.8855 25.6621 19.8576 25.7163H23.6085V21.7391H20.056C16.3252 21.7825 13.2671 18.8468 13.2237 15.1827C13.1787 11.5216 16.1702 8.52086 19.901 8.47746H20.056C23.7868 8.47746 26.8108 11.4457 26.8216 15.1083V24.8809C26.8216 28.5109 23.8085 31.4683 20.1211 31.5132C18.3617 31.5007 16.6759 30.8049 15.42 29.5726L12.551 32.3905C14.5529 34.3571 17.239 35.4715 20.0451 35.4998H20.1877C26.0823 35.413 30.8175 30.7212 30.85 24.9351V14.8603C30.7059 9.0928 25.9165 4.50022 20.056 4.50022Z\" fill=\"currentColor\"/>\r</svg>"};
+const P = { anthropic:'Anthropic', openai:'OpenAI', google:'Google', groq:'Groq' };
+const M = {
+  sonnet:['anthropic','Claude Sonnet 5.6',1000,1], opus:['anthropic','Claude Opus 5.6',1000,1], haiku:['anthropic','Claude Haiku 5.5',1000,1],
+  gpt:['openai','GPT-5.6',1050,1], mini:['openai','GPT-5.4 mini',400,1],
+  gemini:['google','Gemini 3.7 Flash',1049,1], lite:['google','Gemini 3.5 Flash Lite',1049,1],
+  oss:['groq','GPT OSS 120B',131,0],
+  gptimg:['openai','GPT Image 1',0,1,1,16], dalle:['openai','DALL·E 3',0,1,1,0], nano:['google','Nano Banana 2',0,1,1,16],
+};
+const first = () => ({
+  team:{ name:'Team models', agents:5, models:[ {name:'Everyday',steps:['sonnet','gpt','gemini'],reader:'haiku',rules:[{when:'about',text:'writing or reviewing code',to:'opus'},{when:'images',to:'gemini'}]}, {name:'Deep work',steps:['opus','gpt']}, {name:'Quick',steps:['haiku']}, {name:'Pictures',image:true,steps:['nano','gptimg'],reader:'haiku',rules:[{when:'about',text:'logos or posters with text',to:'gptimg'}]} ] },
+  budget:{ name:'Budget', agents:2, models:[ {name:'Cheap and fast',steps:['lite','mini']}, {name:'Open',steps:['oss']} ] },
+});
+const copy = (x) => JSON.parse(JSON.stringify(x));
+let saved = first(), draft = copy(saved);
+const AGENTS = [ {name:'Nancy',uses:'team',on:'Everyday',work:'Everything'}, {name:'Pele',uses:'openai',on:'GPT-5.6',work:'Everything'}, {name:'Rex',uses:'budget',on:'Cheap and fast',work:'Everything'}, {name:'Nora',uses:'google',on:'Gemini 3.7 Flash',work:'Learning only'}, {name:'Iris',uses:'openai',on:'GPT Image 1',work:'Drawing only'} ];
+const role0 = { every:false, on:{ team:true, budget:true, anthropic:false, openai:false, google:false, groq:false } };
+let roleSaved = copy(role0), role = copy(role0);
+const s = { page:'providers', theme:'light', phone:false, col:'team', open:0, answer:'rule', pick:false, tab:'team', chosen:['team',0] };
+
+const I = { cloud:'<path d="M17.5 19a4.5 4.5 0 0 0 .5-8.97A7 7 0 0 0 4.6 12.2 3.5 3.5 0 0 0 5.5 19Z"/>', user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.500-1 8-4 8-9V6Z"/>', gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>', stack:'<path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/>', chev:'<path d="m9 6 6 6-6 6"/>', back:'<path d="m15 6-6 6 6 6"/>', up:'<path d="M12 19V5m-6 6 6-6 6 6"/>', down:'<path d="M12 5v14m-6-6 6 6 6-6"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>', plus:'<path d="M12 5v14M5 12h14"/>', check:'<path d="m5 12 5 5 9-10"/>', search:'<circle cx="11" cy="11" r="6"/><path d="m20 20-4.500-4.500"/>', dots:'<path d="M5 12h.01M12 12h.01M19 12h.01"/>', palette:'<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/>', chat:'<path d="M4 5h16v11H9l-5 4Z"/>', broom:'<path d="M14 4 9 13m-4 7c0-4 2-7 4-7l5 3c0 2-2 4-4 4Z"/>' };
+const i = (n, c='') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const esc = (t) => t.replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const logo = (p) => `<span class="logo">${LOGO[p] || ''}</span>`;
+const stackLogo = `<span class="logo c">${i('stack')}</span>`;
+const mark = (c) => `<span class="logo c t">${esc((c.name.trim()[0] || '?').toUpperCase())}</span>`;
+const btn = (act, label, c='', extra='') => `<button class="b ${c}" data-a="${act}" ${extra}>${label}</button>`;
+const ico = (act, icon, label, off) => `<button class="ib" data-a="${act}" aria-label="${esc(label)}" title="${esc(label)}" ${off ? 'disabled' : ''}>${i(icon)}</button>`;
+const sec = (title, about, body) => `<section class="sec"><header><h2>${title}</h2>${about ? `<p>${about}</p>` : ''}</header><div>${body}</div></section>`;
+const sw = (act, label, on) => `<button class="sw" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${act}"></button>`;
+const row = ({ lead='', name, detail='', fact='', act, expanded, end='', off }) => {
+  const inner = `${lead}<span class="nm">${esc(name)}</span><span class="dt">${esc(detail)}</span>${fact ? `<span class="ft">${fact}</span>` : ''}${act ? i('chev','chev') : ''}`;
+  return `<div class="row ${off ? 'off' : ''}">${act ? `<button class="main" data-a="${act}" ${expanded === undefined ? '' : `aria-expanded="${expanded}"`}>${inner}</button>` : `<div class="main">${inner}</div>`}${end}</div>`;
+};
+const rulesOf = (m) => m.rules || [];
+const WHENI = { about:'The picture is about…', refs:'Reference images are given' };
+const whenOf = (m) => m.image ? WHENI : WHEN;
+const WHEN = { about:'The message is about…', images:'Images are attached', long:'The chat passes 200k tokens' };
+const bad = (m) => !m.steps.length || !m.name.trim() || rulesOf(m).some((x) => x.when === 'about' && !x.text.trim());
+const n = (k, one, many=one+'s') => `${k} ${k === 1 ? one : many}`;
+const list = (steps) => steps.map((x) => M[x][1]).join(', then ');
+const size = (k) => k >= 1000 ? '1M' : k + 'k';
+const providersIn = (c) => new Set(c.models.flatMap((m) => [...m.steps, ...rulesOf(m).map((x) => x.to)].map((x) => M[x][0]))).size;
+const summary = (c) => `${n(c.models.length,'model')} from ${n(providersIn(c),'provider')}`;
+const frame = (title, body, { back, actions='', dock='' } = {}) => `<header class="head">${back ? ico('go:' + back[0], 'back', 'Back to ' + back[1]) : ''}<h1>${esc(title)}</h1>${actions ? `<div class="box">${actions}</div>` : ''}</header><div class="scroll"><div class="col">${body}${dock ? `<div class="dock"><div class="box">${dock}</div></div>` : ''}</div></div>`;
+
+const pages = {
+  providers() {
+    const used = { anthropic:'used by 4 agents', openai:'used by 1 agent', google:'', groq:'' };
+    return frame('Providers',
+      sec('Connected', 'Keys are stored in Vizier; environment variables still work.', `<div class="rows">${Object.keys(P).map((p) => row({ lead:logo(p), name:P[p], detail:'API key saved', fact:used[p] || 'not used', end:ico('noop','dots','More for ' + P[p]) })).join('')}</div>`) +
+      sec('Collections', 'Your own sets of models, picked from any connected provider.', `<div class="rows">${Object.entries(draft).map(([id, c]) => row({ lead:mark(c), name:c.name, detail:summary(c), fact:c.agents ? `used by ${n(c.agents,'agent')}` : 'not used', act:'col:' + id })).join('')}</div>${btn('newcol', i('plus') + 'New collection')}`) +
+      sec('Catalogue', 'The providers and models Vizier knows.', `<div class="acts"><p>From models.dev <span class="help">refreshed 2 hours ago</span></p>${btn('noop','Refresh')}</div>`),
+      { actions:btn('noop', i('plus') + 'Add provider','p') });
+  },
+  collection() {
+    const c = draft[s.col], dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+    const roles = [['Member', role.every || role.on[s.col]], ['Owner', true]].filter((r) => r[1]);
+    return frame(c.name,
+      sec('Models', 'People and agents see these names. Each one is a model, with rules and fallbacks if you like.',
+        `<div class="rows">${c.models.map((m, k) => {
+          const open = s.open === k;
+          const head = row({ lead:m.steps.length ? logo(M[m.steps[0]][0]) : stackLogo, name:m.name || 'Unnamed', detail:open ? '' : list(m.steps), fact:open ? '' : [m.image && 'Images', rulesOf(m).length && n(rulesOf(m).length,'rule'), m.steps.length > 1 && n(m.steps.length - 1,'fallback')].filter(Boolean).join(' · '), act:'open:' + k, expanded:open });
+          return open ? `<div class="openrow">${head}${editor(m, k)}</div>` : head;
+        }).join('')}</div><div class="acts" style="justify-content:flex-start">${btn('addmodel', i('plus') + 'Add chat model')}${btn('addimage', i('plus') + 'Add image model')}</div>`) +
+      sec('How it chooses', 'The same for every model here.', `<p>The model is chosen once for each message and stays until the reply is finished. With a rule about the message, a follow-up like “ok, go on” keeps the model of the message before it.</p><p>If that model is down, over its limit, or its key stops working, the usual model and its fallbacks are tried in order. The one that failed is left alone for 5 minutes.</p><p>A model that can’t take what was sent is skipped. If a rule chose it, the next rule is checked.</p>`) +
+      sec('Who can use it', '', `<div class="rows">${roles.map(([r]) => row({ name:r, detail:r === 'Owner' ? 'Every provider and collection' : '', act:r === 'Owner' ? '' : 'go:role' })).join('')}</div>`) +
+      sec('Delete', c.agents ? `${n(c.agents,'agent')} would need another model.` : 'No agent uses it.', btn('noop','Delete ' + esc(c.name),'d')),
+      { back:['providers','Providers'], actions:btn('noop','Rename'), dock:dirty ? `<p>${c.agents ? `Applies to the ${n(c.agents,'agent')} using it, on their next reply.` : 'Nobody uses it yet.'}</p>${btn('discard','Discard')}${btn('save','Save','p', c.models.some(bad) ? 'disabled' : '')}` : '' });
+  },
+  role() {
+    const dirty = JSON.stringify(role) !== JSON.stringify(roleSaved);
+    const line = (id, lead, name, detail) => row({ lead, name, detail, off:!role.on[id], end:sw('allow:' + id, name, !!role.on[id]) });
+    const any = Object.values(role.on).some(Boolean);
+    const stops = (x) => role.every || role.on[x.uses] ? '' : roleSaved.every || roleSaved.on[x.uses] ? 'Will stop' : 'Stopped';
+    const hit = AGENTS.filter(stops), fresh = hit.filter((x) => stops(x) === 'Will stop').length;
+    return frame('Member',
+      sec('People', '', `<div class="rows">${row({ name:'8 people hold this role', fact:'See them', act:'noop' })}</div>`) +
+      sec('Models', 'What these people can choose for their agents and chats, drawing included.',
+        `<div class="seg" role="group" aria-label="Which models"><button data-a="every:1" aria-pressed="${role.every}">Every provider</button><button data-a="every:0" aria-pressed="${!role.every}">Only these</button></div>` +
+        (role.every ? '<p class="help">Including providers and collections added later.</p>' :
+        `<div><div class="lab" style="padding:0 0 6px">Collections</div><div class="rows" style="margin-block:0">${Object.entries(draft).map(([id, c]) => line(id, mark(c), c.name, summary(c))).join('')}</div><div class="lab" style="padding:12px 0 6px">Providers</div><div class="rows" style="margin-block:0">${Object.keys(P).map((p) => line(p, logo(p), P[p], 'All its models')).join('')}</div></div>
+         <p class="help ${any ? '' : 'wait'}">${any ? 'A collection gives its own models only, not the rest of the provider they come from.' : 'With nothing on, these people can’t choose a model for a new agent.'}</p>
+         ${hit.length ? `<div><div class="lab" style="padding:0 0 6px">Agents on other models</div><div class="rows" style="margin-block:0">${hit.map((x) => row({ name:x.name, detail:`${x.on} · ${x.work}`, fact:stops(x), act:'noop' })).join('')}</div><p class="help" style="margin-top:6px">They stop until their model is changed or allowed again. A reply being written is finished first.</p></div>` : ''}`)) +
+      sec('Permissions', 'As today.', '<p class="help">The role’s other switches, unchanged.</p>'),
+      { back:['providers','Roles'], actions:btn('noop','Duplicate'), dock:dirty ? `<p class="${fresh ? 'wait' : ''}">${fresh ? `${n(fresh,'agent')} will stop.` : 'Applies to everyone who holds it.'}</p>${btn('rdiscard','Discard')}${btn('rsave','Save','p')}` : '' });
+  },
+  chat() {
+    const allowed = [...Object.keys(draft), ...Object.keys(P)].filter((id) => role.every || role.on[id]);
+    if (!allowed.includes(s.tab)) s.tab = allowed[0];
+    const now = draft[s.chosen[0]]?.models[s.chosen[1]] || draft.team.models[0];
+    const hitRule = s.answer === 'rule' && rulesOf(now)[0], fell = s.answer === 'fallback' && now.steps.length > 1;
+    const why = !hitRule ? '' : hitRule.when === 'about' ? 'The message was about ' + hitRule.text : WHEN[hitRule.when];
+    const ask = hitRule?.when === 'images' ? 'What is wrong in this screenshot?' : hitRule?.when === 'about' ? 'Review the export function before we ship it.' : 'Turn the numbers from this week into three lines for the team.';
+    const said = hitRule ? 'The file is read whole into memory, which is why large exports fail. Read it in parts and write each part as you go. The rest is fine to ship.' : 'Sign-ups rose 12% to 480, most of them from the docs. Support tickets fell to 31, the lowest this month. Two exports still fail on large files; a fix is planned for Tuesday.';
+    const note = hitRule ? [M[hitRule.to][1], why] : fell ? [M[now.steps[1]][1], M[now.steps[0]][1] + ' was over its limit'] : null;
+    const stopped = s.answer === 'stopped';
+    const items = draft[s.tab] ? draft[s.tab].models.map((m, k) => m.image ? '' : `<button data-a="choose:${s.tab}:${k}"><span class="nm">${esc(m.name)}</span><span class="ft">${rulesOf(m).length ? 'Chosen per message' : m.steps.length ? esc(M[m.steps[0]][1]) : ''}</span>${m === now ? i('check') : ''}</button>`) : Object.values(M).filter((m) => m[0] === s.tab && !m[4]).map((m) => `<button data-a="noop"><span class="nm">${m[1]}</span></button>`);
+    return `<header class="head"><h1>Weekly report</h1></header><div class="chat"><div class="talk">
+      <div class="me">${ask}</div>
+      <div><div class="who"><span class="face">N</span><b>Nancy</b><span>14:32</span>${note ? `<span title="${esc(note[1])}">answered by ${esc(note[0])}</span>` : ''}</div>
+      <p>${said}</p></div>
+    </div><div class="comp">${s.pick ? `<div class="pick" role="dialog" aria-label="Chat model"><div class="q">${i('search')}<span>Search models</span>${ico('pick','x','Close')}</div><div class="two"><div class="pr" role="group" aria-label="Providers">${allowed.map((id) => `<button data-a="tab:${id}" aria-pressed="${s.tab === id}" aria-label="${esc(draft[id]?.name || P[id])}" title="${esc(draft[id]?.name || P[id])}">${draft[id] ? mark(draft[id]) : logo(id)}</button>`).join('')}</div><div class="ls">${allowed.length ? `<div class="lab" style="padding:6px 10px">${esc(draft[s.tab]?.name || P[s.tab])}</div>${items.join('')}` : '<p class="help" style="padding:12px">Your role has no models to choose from.</p>'}</div></div></div>` : ''}
+      ${stopped ? `<div class="acts" style="padding:2px 4px 14px"><p class="wait">Nancy can’t answer. Claude Opus 5.6 is no longer allowed for your role.</p>${btn('pick','Choose another model')}</div>` : '<p>Message Nancy</p>'}<div class="tools">${ico('noop','plus','Add')}<button class="ctx" data-a="pick" aria-expanded="${s.pick}"><i class="ring"></i>${stopped ? 'Claude Opus 5.6' : esc(now.name)}</button><button class="send" data-a="noop" aria-label="Send" ${stopped ? 'disabled style="opacity:.4"' : ''}>${i('up')}</button></div></div></div>`;
+  },
+};
+const models = (skip, image) => Object.keys(P).map((p) => { const xs = Object.keys(M).filter((x) => !!M[x][4] === !!image && M[x][0] === p && !skip.includes(x)); return xs.length ? [P[p], xs] : null; }).filter(Boolean);
+const options = (skip, chosen, image) => models(skip, image).map(([p, xs]) => `<optgroup label="${p}">${xs.map((x) => `<option value="${x}" ${x === chosen ? 'selected' : ''}>${M[x][1]}</option>`).join('')}</optgroup>`).join('');
+function editor(m, k) {
+  const ms = m.steps.map((x) => M[x]), rules = rulesOf(m);
+  const plain = ms.filter((x) => m.image && !x[5]);
+  const blind = ms.filter((x) => !x[3]), small = ms.filter((x) => x[2] < (ms[0]?.[2] || 0) / 2);
+  const skips = blind.length && blind.length < ms.length ? blind : [];
+  const warn = [skips.length && `${skips[0][1]} is skipped when there are images, which it can’t read.`, small.length && `${small[0][1]} is skipped once a chat passes ${size(small[0][2])} tokens.`].filter(Boolean);
+  const facts = !ms.length ? 'Choose a model to start.' : m.image ? (plain.length ? `${plain[0][1]} is skipped when a picture is edited: it takes no reference images.` : 'Draws and edits pictures.') : warn.length ? warn.join(' ') : `${blind.length ? 'Text only' : 'Reads images'} · ${size(ms[0][2])} tokens of context`;
+  const move = (kind, j, len, what, min) => `<span class="r">${ico(`up:${kind}:${k}:${j}`,'up',`Move ${what} up`,j === 0)}${ico(`down:${kind}:${k}:${j}`,'down',`Move ${what} down`,j === len - 1)}${ico(`drop:${kind}:${k}:${j}`,'x',`Remove ${what}`,len <= min)}</span>`;
+  const rule = (x, j) => `<li><span class="n">${j + 1}</span><div class="rule"><select class="b sm" data-when="${k}:${j}" aria-label="When">${Object.entries(whenOf(m)).map(([w, l]) => `<option value="${w}" ${w === x.when ? 'selected' : ''}>${l}</option>`).join('')}</select>${x.when === 'about' ? `<input class="in" data-text="${k}:${j}" value="${esc(x.text)}" placeholder="${m.image ? 'logos or posters with text' : 'legal or contract questions'}" aria-label="${m.image ? 'What the picture is about' : 'What the message is about'}">` : ''}<span class="use">use <select class="b sm" data-to="${k}:${j}" aria-label="Model to use">${options([], x.to, m.image)}</select>${move('rules', j, rules.length, 'rule ' + (j + 1), 0)}</span>${m.image ? (M[x.to][5] || x.when !== 'refs' ? '' : `<p class="help wait" style="flex-basis:100%">Never applies: ${M[x.to][1]} takes no reference images.</p>`) : M[x.to][3] ? '' : `<p class="help wait" style="flex-basis:100%">${x.when === 'images' ? `Never applies: ${M[x.to][1]} can’t read images.` : `Passed over when there are images, which ${M[x.to][1]} can’t read.`}</p>`}</div></li>`;
+  const about = rules.some((x) => x.when === 'about');
+  return `<div class="edit"><label class="fld">Name<input class="in" data-name="${k}" value="${esc(m.name)}" placeholder="Everyday"></label>
+    <div class="fld">Rules, the first that fits wins${rules.length ? `<ol class="rules">${rules.map(rule).join('')}</ol>` : `<p class="help" style="font-weight:400">None, so every ${m.image ? 'picture' : 'message'} goes to the usual model.</p>`}</div>
+    ${btn('addrule:' + k, i('plus') + 'Add rule','sm')}
+    ${about ? `<div><div class="reader">${m.image ? 'Requests' : 'Messages'} are read by <select class="b sm" data-reader="${k}" aria-label="Model that reads them">${options([], m.reader)}</select></div><p class="help" style="margin-top:6px">${m.image ? 'It sees what the agent asks to be drawn, which adds a moment and a small cost each time. When it isn’t sure, the usual model draws.' : 'It sees the message and the few before it, which adds a moment and a small cost each time. When it isn’t sure, the usual model answers.'}</p></div>` : ''}
+    <div class="fld">Usual model${ms.length > 1 ? ', then its fallbacks in order' : ''}<ol class="steps">${m.steps.map((x, j) => `<li><span class="n">${j + 1}</span>${logo(M[x][0])}<span class="nm">${M[x][1]}</span>${move('steps', j, m.steps.length, M[x][1], 1)}</li>`).join('')}</ol></div>
+    <p class="help ${warn.length || plain.length ? 'wait' : ''}">${facts}</p>
+    <div class="acts"><select class="b sm" data-add="${k}" aria-label="Add a model"><option value="">${ms.length ? '+ Add a fallback' : '+ Choose a model'}</option>${options(m.steps, '', m.image)}</select>${btn('delmodel:' + k,'Remove from collection','sm d')}</div></div>`;
+}
+const notes = {
+  providers:['<b>One new section.</b> A collection sits beside the real providers, because everywhere else it acts like one.','<b>“Collection”, not “virtual provider”.</b> “Custom provider” already means another server address.'],
+  collection:['<b>One row does it all.</b> One model is a pick. Fallbacks and rules are added only if you want them; compare Quick, Deep work and Everyday.','<b>Rules by meaning are plain words,</b> read by a small model you choose. Images and long chats are checked by Vizier itself, at no cost.','<b>Image models work the same way</b> and are marked “Images”. They are offered where an agent’s “Draw pictures” is set, never in the chat picker. Open Pictures, then add DALL·E 3 as a fallback.','<b>Try it:</b> add GPT OSS 120B to Everyday. The line under the list says when it is skipped.'],
+  role:['<b>The owner’s role decides</b> for an agent, its schedules and triggers. A model picked in a chat follows the role of whoever picked it.','<b>Agents on a model that isn’t allowed stop.</b> They are listed before you save. Only the work that uses the model stops: Nora still chats.','<b>Try it:</b> turn off Team models to see Nancy about to stop, or turn on OpenAI to bring Pele back.'],
+  chat:['<b>The picker is today’s picker.</b> A collection is one more entry in its left column. It lists what the Member role allows.','<b>A rule or a fallback is one quiet fact</b> beside the time. Rest on it for the reason; the buttons on top switch between them. Usage counts the model that really answered.','<b>Not allowed:</b> the owner can choose another model right there. Someone it is shared with reads “Ask its owner to choose another” instead.'],
+};
+const reviewBar = () => {
+  const set = (key, opts) => `<div>${opts.map(([v, l]) => `<button data-a="set:${key}:${v}" aria-pressed="${String(s[key]) === v}">${l}</button>`).join('')}</div>`;
+  return set('page',[['providers','1 Providers'],['collection','2 Collection'],['role','3 Role'],['chat','4 Chat']]) + set('theme',[['light','Light'],['dark','Dark']]) + set('phone',[['false','Desktop'],['true','Phone']]) + (s.page === 'chat' ? set('answer',[['usual','Usual model'],['rule','A rule matched'],['fallback','Fallback'],['stopped','Not allowed']]) : '');
+};
+const side = () => {
+  if (s.page === 'chat') return `<nav class="side"><h2>Nancy</h2><div class="nav" aria-current="page">${i('chat')}Weekly report</div></nav>`;
+  const it = (icon, l, on, go) => go ? `<button class="nav" data-a="go:${go}" ${on ? 'aria-current="page"' : ''}>${i(icon)}${l}</button>` : `<div class="nav">${i(icon)}${l}</div>`;
+  return `<nav class="side" aria-label="Settings"><h2>Settings</h2><div class="lab">Account</div>${it('user','Profile')}${it('palette','Appearance')}<div class="lab">Administration</div>${it('cloud','Providers',s.page !== 'role','providers')}${it('user','Users')}${it('shield','Roles',s.page === 'role','role')}${it('broom','Cleanup')}</nav>`;
+};
+let last = '';
+function draw(focus) {
+  document.documentElement.dataset.theme = s.theme;
+  document.getElementById('stage').classList.toggle('phone', s.phone);
+  const key = s.page + s.col, top = key === last ? document.querySelector('.scroll')?.scrollTop : 0; last = key;
+  document.getElementById('review').innerHTML = reviewBar();
+  document.getElementById('app').innerHTML = `<div class="rail"><span class="key ${s.page === 'chat' ? 'on' : ''}">N</span><span class="key">P</span><i></i><span class="${s.page === 'chat' ? '' : 'on'}">${i('gear')}</span></div>${side()}<main class="page">${pages[s.page]()}</main>`;
+  document.getElementById('notes').innerHTML = `<h2>Notes</h2><ul>${notes[s.page].map((x) => `<li>${x}</li>`).join('')}</ul>`;
+  const sc = document.querySelector('.scroll'); if (sc && top) sc.scrollTop = top;
+  if (focus) document.querySelector(focus)?.focus({ preventScroll:true });
+}
+const swap = (a, x, y) => { [a[x], a[y]] = [a[y], a[x]]; };
+const acts = {
+  noop() {}, go(p) { s.page = p; }, col(id) { s.col = id; s.page = 'collection'; s.open = null; },
+  set(k, v) { s[k] = v === 'true' ? true : v === 'false' ? false : v; if (k === 'page') s.pick = v === 'chat'; if (v === 'stopped') s.pick = false; },
+  open(k) { s.open = s.open === +k ? null : +k; },
+  up(l, k, j) { swap(draft[s.col].models[k][l], +j, j - 1); }, down(l, k, j) { swap(draft[s.col].models[k][l], +j, +j + 1); },
+  addrule(k) { const m = draft[s.col].models[k]; (m.rules ||= []).push({ when:'about', text:'', to:m.image ? 'gptimg' : 'opus' }); m.reader ||= 'haiku'; },
+  drop(l, k, j) { draft[s.col].models[k][l].splice(j, 1); }, delmodel(k) { draft[s.col].models.splice(k, 1); s.open = null; },
+  addmodel() { draft[s.col].models.push({ name:'', steps:[] }); s.open = draft[s.col].models.length - 1; },
+  addimage() { draft[s.col].models.push({ name:'', image:true, steps:[] }); s.open = draft[s.col].models.length - 1; },
+  newcol() { const id = 'c' + Date.now(); draft[id] = { name:'New collection', agents:0, models:[] }; saved = copy(draft); role.on[id] = false; roleSaved.on[id] = false; acts.col(id); },
+  save() { saved = copy(draft); s.open = null; }, discard() { draft = copy(saved); s.open = null; if (!draft[s.col]) s.page = 'providers'; },
+  every(v) { role.every = v === '1'; }, allow(id) { role.on[id] = !role.on[id]; }, rsave() { roleSaved = copy(role); }, rdiscard() { role = copy(roleSaved); },
+  pick() { s.pick = !s.pick; }, tab(id) { s.tab = id; }, choose(id, k) { s.chosen = [id, +k]; if (s.answer === 'stopped') { s.answer = 'usual'; s.pick = false; } },
+};
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a]');
+  if (!el) { if (s.pick && !e.target.closest('.pick')) { s.pick = false; draw(); } return; }
+  const [a, ...args] = el.dataset.a.split(':');
+  if (a === 'noop') return;
+  acts[a](...args); draw(`[data-a="${el.dataset.a}"]`);
+});
+document.addEventListener('change', (e) => { const k = e.target.dataset.add; if (k !== undefined && e.target.value) { draft[s.col].models[k].steps.push(e.target.value); draw(`[data-add="${k}"]`); }
+  const d = e.target.dataset, at = d.when || d.to;
+  if (d.reader) { draft[s.col].models[d.reader].reader = e.target.value; draw(`[data-reader="${d.reader}"]`); }
+  if (at) { const [m, j] = at.split(':'), x = draft[s.col].models[m].rules[j]; if (d.when) { x.when = e.target.value; x.text ||= ''; } else x.to = e.target.value; draw(d.when ? `[data-when="${at}"]` : `[data-to="${at}"]`); } });
+document.addEventListener('input', (e) => { const tx = e.target.dataset.text; if (tx) { const [m, j] = tx.split(':'), at = e.target.selectionStart; draft[s.col].models[m].rules[j].text = e.target.value; draw(`[data-text="${tx}"]`); document.querySelector(`[data-text="${tx}"]`).setSelectionRange(at, at); return; } const k = e.target.dataset.name; if (k === undefined) return; const at = e.target.selectionStart; draft[s.col].models[k].name = e.target.value; draw(`[data-name="${k}"]`); document.querySelector(`[data-name="${k}"]`).setSelectionRange(at, at); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && s.pick) { s.pick = false; draw('.ctx'); } });
+const h = new URLSearchParams(location.hash.slice(1)); for (const [k, v] of h) if (k in s) acts.set(k, v);
+draw();
+</script>
+</body>
+</html>

@@ -6,7 +6,7 @@
 
 **Tests**: Included. The contracts name what tests must pin, and the constitution asks for an end-to-end check.
 
-**Design**: The mockup was approved by the maintainer on 2026-12-29, so UI tasks are not blocked. Anything it does not show is drawn first (T068, T077).
+**Design**: The [mockup](mockups/model-collections.html) was approved by the maintainer on 2026-12-29, so UI tasks are not blocked. Anything it does not show is drawn first (T068, T077).
 
 **Paths**: `core/` is `crates/vizier-core/src/`, `http/` is `crates/vizier-http/src/`, `grpc/` is `crates/vizier-grpc/`.
 
@@ -193,7 +193,7 @@
 
 ### Design
 
-- [ ] T068 [US6] Draw the "Draw pictures" choice with a collection in it, and its stopped state, as a mockup, and get the maintainer's approval before T074
+- [ ] T068 [US6] Draw the "Draw pictures" choice with a collection in it, and its stopped state, as a mockup in `mockups/`, and get the maintainer's approval before T074
 
 ### Implementation
 
@@ -221,7 +221,7 @@
 
 ### Design
 
-- [ ] T077 [US7] Draw the import page with a collection that will be made, one that is here, and one that cannot be made, and the export review that names collections, as a mockup; get the maintainer's approval before T083
+- [ ] T077 [US7] Draw the import page with a collection that will be made, one that is here, and one that cannot be made, and the export review that names collections, as a mockup in `mockups/`; get the maintainer's approval before T083
 
 ### Implementation
 

@@ -37,7 +37,7 @@ Collections are stored sets of models that act as providers. A stored choice sta
 | III. Self-contained | Pass. No service needed; works with local models. |
 | IV. Portability | Pass. Nothing touches the system. |
 | V. Errors and logging | Pass. The typed failure is internal to `llm/` and becomes `VizierError` at the edge, as `LlmError` does. |
-| Design before UI | Pass. Mockup of all four screens; new parts go to `design/` with stories first. The maintainer's review of the last changes to the role and chat screens is needed before UI code. |
+| Design before UI | Pass. [Mockup](mockups/model-collections.html) of all four screens, approved on 2026-12-29; new parts go to `design/` with stories first. |
 | API carries its proto | Planned with each API change. |
 | End to end with dummyplug | [quickstart.md](quickstart.md); topic quality and moves between real providers are marked live. |
 | Compatibility tracked | One `add_column_if_missing` gets an entry in #82. |
@@ -55,6 +55,7 @@ specs/104-model-collections/
 ├── research.md
 ├── data-model.md
 ├── quickstart.md
+├── mockups/model-collections.html
 ├── contracts/
 │   ├── rest-api.md
 │   └── model-choice.md

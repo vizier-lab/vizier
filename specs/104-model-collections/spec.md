@@ -10,7 +10,7 @@
 
 **Builds on**: [015-provider-catalog](../015-provider-catalog/spec.md) (providers and models), [068-catalogue-sources](../068-catalogue-sources/spec.md) (prices), and [087-agent-export-import](../087-agent-export-import/spec.md) (moving an agent).
 
-**Mockup**: approved by the maintainer on 2026-12-29 (Providers, Collection, Role, Chat).
+**Mockup**: [mockups/model-collections.html](mockups/model-collections.html), approved by the maintainer on 2026-12-29 (Providers, Collection, Role, Chat).
 
 ## Words used here
 
