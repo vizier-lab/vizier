@@ -1,4 +1,4 @@
-import { Icon, PageBar, PageHeader, type PageHeaderProps } from '@vizier/design'
+import { Icon, PageBar, PageCrown, PageHeader, type PageHeaderProps } from '@vizier/design'
 import type { ReactNode } from 'react'
 import { useMobile } from '../../lib/useMobile'
 import { Link } from 'react-router'
@@ -59,7 +59,8 @@ export function PageFrame({ children, width = 'full', fill, back, description, a
     )
     if (fill)
         return (
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div className="relative isolate flex min-h-0 flex-1 flex-col">
+                {!mobile && <PageCrown />}
                 {bar}
                 {!mobile && <ConnectionBanner />}
                 <div className="flex min-h-0 flex-1 flex-col">{children}</div>

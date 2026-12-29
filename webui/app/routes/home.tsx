@@ -1,4 +1,4 @@
-import { Button, PageBar } from '@vizier/design'
+import { Button, PageBar, PageCrown } from '@vizier/design'
 import { useNavigate } from 'react-router'
 import { useMobile } from '../lib/useMobile'
 import { FirstRun } from '../screens/home/FirstRun'
@@ -21,7 +21,8 @@ export default function Home() {
 
     if (firstRun)
         return (
-            <div className="relative flex min-h-0 flex-1 flex-col">
+            <div className="relative isolate flex min-h-0 flex-1 flex-col">
+                {!mobile && <PageCrown />}
                 {!mobile && (
                     <div className="absolute top-16 right-20 z-10">
                         <NotificationsBell />

@@ -1,6 +1,6 @@
 import { isNewTopic, newTopicId, topicUsed } from '../../lib/newTopic'
 import { DeleteConversation, type DeleteTarget } from './DeleteConversation'
-import { HostLine, IconButton, focusMessageField } from '@vizier/design'
+import { HostLine, IconButton, PageCrown, focusMessageField } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { agentState, getAgent } from '../../api/endpoints/agents'
@@ -164,6 +164,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     // The header floats over the messages, with any banner under it. An app's chat on a phone is a
     // sheet with a bar of its own, so there the header keeps its row.
     const [topBox, topHeight] = useHeight(56)
+    const [barBox, barHeight] = useHeight(56)
     const stillTop = mobile && !!header
     useEffect(() => {
         const el = composerBox.current
@@ -408,12 +409,14 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     )
 
     return (
-        <div data-chat-area className="flex min-h-0 flex-1 flex-col">
+        <div data-chat-area className="relative isolate flex min-h-0 flex-1 flex-col">
+            {!mobile && <PageCrown agentId={agentId} />}
             <PageBackdrop page={fresh ? 'new' : state.entries.length > 0 || meta?.loaded ? 'chat' : undefined} narrow={mobile || narrow} plain={!!header || !!channelProp}>
                 <TopOverlay
                     ref={topBox}
                     scrolled={scrolled}
-                    ownShadow={mobile}
+                    barRef={barBox}
+                    solid={mobile}
                     still={stillTop}
                     below={
                         <>
@@ -500,6 +503,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                             compact={narrow}
                             onScrollbarWidth={setScrollbarWidth}
                             onScrolled={setScrolled}
+                            meltAt={mobile ? undefined : barHeight}
                             state={state}
                             loading={!meta?.loaded && !(topicId && isNewTopic(topicId))}
                             agent={{ id: agentId, name: agentName, image: agentImage, live: ['live', 'running'].includes(agentState(health)) }}

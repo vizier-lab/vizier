@@ -312,6 +312,7 @@ To approve, change `tags: ["needs-review"]` to `["approved"]` in the story file 
 | ⬜ | X108 | `Components/Integrations & settings/UsagePopover` | needs-review |
 | ⬜ | X110 | `Components/Actions & inputs/MoreMenu` | needs-review |
 | ⬜ | X115 | `Layout/PageBar` | needs-review |
+| ⬜ | X145 | `Layout/PageCrown` | needs-review |
 | ⬜ | X132 | `Components/Layout/StepBar` | needs-review |
 | ⬜ | X124 | `Components/Chat/QuestionSet` | needs-review |
 | ⬜ | X125 | `Components/Actions & inputs/SearchDialog` | needs-review |

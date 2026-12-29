@@ -278,7 +278,7 @@ A cool, nearly neutral grey ramp, with a few status colors that are used only fo
 - **Border** (`border`, #e4e4e7 / #242428): lines inside tables and panels, the edge of a field and of the page panel. **Border strong** (#d4d4d8 / #303036) edges a control, and **border hover** (#a1a1aa / #45454d) its hover.
 - **Text** (#111114 / #ededef) for names and prose, **soft** (#3f3f46 / #d6d6dc) for field labels, **muted** (#5b5b66 / #a0a0aa) for a detail beside a name, **faint** (#6e6e78 / #8b8b96) for facts, helper text and counts.
 
-Charts, code, the memory map and agent faces have tokens of their own (`chart-*`, `code-*`, `graph-*`, `agent-*`). An agent's face and name may carry the color its owner chose; in that agent's composer so do Send, the edge and caret of the focused field, an active companion button and the light that circles the box while the agent works. The same color marks the agent at work in its own chat: the spinner and the icon of the tool in use now, the last thinking dot, its voice in a live call, the mark of your place on the prompt ruler and the companion window's focused edge. These are small marks, never a tinted surface; only an agent's portrait is lit by its face. Nothing else on the page picks that color up: statuses mean the same for every agent, so running dots stay emerald, and the word "running…" beside a colored icon is grey, since not every agent color can be read that small. A plain agent keeps ink and emerald.
+Charts, code, the memory map and agent faces have tokens of their own (`chart-*`, `code-*`, `graph-*`, `agent-*`). An agent's face and name may carry the color its owner chose; in that agent's composer so do Send, the edge and caret of the focused field, an active companion button and the light that circles the box while the agent works. The same color marks the agent at work in its own chat: the spinner and the icon of the tool in use now, the last thinking dot, its voice in a live call, the mark of your place on the prompt ruler and the companion window's focused edge. These are small marks, never a tinted surface, with two exceptions: an agent's portrait is lit by its face, and the top of its own chat has a light wash of its color. Nothing else on the page picks that color up: statuses mean the same for every agent, so running dots stay emerald, and the word "running…" beside a colored icon is grey, since not every agent color can be read that small. A plain agent keeps ink and emerald.
 
 ### Named Rules
 **The Color Means State Rule.** Green, amber and red say that something is alive, waiting or wrong. A healthy fact stays faint. Never use them to decorate, to group or to make a page livelier.
@@ -319,7 +319,7 @@ Use the `type-*` utilities (`type-ui-medium`, `type-small`). Tailwind's own font
 
 **The shell.** On a wide screen the rail (66px, one face per agent or app) and the sidebar (256px) sit directly on the shell. The page is a panel inset from its edge by 12px. What a page shows beside itself (a log, one item's details, an app's chat) opens as a second inset on the right, 380px by default, with a handle in the 16px gap. The page narrows for it and stays in use. Nothing slides over a page on a wide screen.
 
-**The page.** The title is plain text in the top left corner; the page's buttons are in a small floating box at the top right. Content scrolls underneath. Together they take 56px. At the top of the page nothing marks the header. Once the page scrolls, the header turns solid in the panel's own color, flush with its edges, with the edge shadow below, and the button box melts into it. A banner (the connection, the agent's state) is not part of the header: it is a card of its own just under it, lifted once the page passes behind. Never a fade: over a dark picture it reads as smoke.
+**The page.** The title is plain text in the top left corner; the page's buttons are in a small floating box at the top right. Content scrolls underneath. Together they take 56px. Nothing marks where the header ends: no plate, line or shadow. What scrolls goes out just below the title (`melt-under`), only once the page has scrolled, and the button box keeps floating. A banner (the connection, the agent's state) is not part of the header: it is a card of its own just under it, lifted once the page passes behind. The page itself fades, never a veil laid over it: over a dark picture a veil reads as smoke. The inset is a sheet with a bright upper edge just above the shell, and the mark's dots spread from its top right corner, in grey (`PageCrown`). In an agent's own conversation its color is washed over the top, very lightly; a plain agent has none, and neither has any other page. A background someone chose takes the place of both.
 
 **The column.** Rows, sections and forms are held to one 768px column, centred (`PageFrame width="column"`). Galleries and calendars get 1024px. The page's gutter is 24px, or 16px on a phone. Every Settings page and agent page uses the same column, so moving between them shifts nothing.
 
@@ -348,7 +348,7 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 
 **Lifted** (`surface-lifted` + `shadow-lift`) is for controls that stay above the page while it scrolls: the page's button box, save bars, the message box. It is opaque, with no visible border.
 
-**Edge** (`surface-under-bar`, which has `shadow-edge`) is the page's header while the page is scrolled under it. It is quieter than lifted and fades in over 150ms. The phone's header has it all the time.
+**Edge** (`shadow-edge`) is the phone's header, all the time. It is quieter than lifted. On a wide screen the header has none.
 
 **Floating** (`surface-float` + a strong border + `shadow-popover` or `shadow-dialog`) is for what opens and closes: menus, pickers, dialogs. It is solid, a step above the page, with no blur. The exceptions are an agent's portrait, which is glass (the page shows through it, blurred), and what is laid over a picture: see Picture light.
 
@@ -375,7 +375,7 @@ Both are worked out from the ground they stand on, so installed themes get them 
 
 ### Shadow Vocabulary
 - **Lift** (light `0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.16)`; dark `0 10px 28px -4px rgb(0 0 0 / 0.7)`): lifted controls.
-- **Edge** (light `0 1px 2px rgb(0 0 0 / 0.05), 0 6px 16px -4px rgb(0 0 0 / 0.09)`; dark a 1px line in the border color and `0 8px 20px -4px rgb(0 0 0 / 0.6)`): a page's header while scrolled.
+- **Edge** (light `0 1px 2px rgb(0 0 0 / 0.05), 0 6px 16px -4px rgb(0 0 0 / 0.09)`; dark a 1px line in the border color and `0 8px 20px -4px rgb(0 0 0 / 0.6)`): the phone's header.
 - **Popover** (`0 12px 32px -8px rgb(0 0 0 / 0.5)`): menus, pickers, toasts.
 - **Dialog** (`0 20px 48px -12px rgb(0 0 0 / 0.55)`): dialogs, over a 60% scrim of the ground color.
 - **Tuck** (`inset 0 -16px 16px -16px rgb(0 0 0 / 0.3)`): the foot of a panel that goes behind the message box.
@@ -503,7 +503,7 @@ Home holds one thing to do at a time, centred: a headline (a greeting, or how ma
 A person can put a picture or one of the built-in scenes behind Home and their chats (`Backdrop`). There is none until they choose one, and words come first on every one of them.
 - **Only the page panel has it.** The rail, the sidebar and the shell stay plain, and so does every page that isn't Home or a chat.
 - **It takes the theme's brightness.** A picture keeps its colors but its light and dark are fitted to the theme; in dots it is drawn in the theme's greys. Scenes are drawn from theme tokens, so they are grey in Vizier. Aurora alone brings hues.
-- **Shade, not boxes.** Words get no card behind them. In a conversation the page's own color covers the reading column and eases away to the sides; a new chat has a lighter oval; Home has none, its dots only get finer behind the words. The page fades to its own color under the message box, and an oval of it lies behind the prompt ruler, whose marks are brighter there. These, and the light and sheen on an agent's portrait, are the only gradients in the interface.
+- **Shade, not boxes.** Words get no card behind them. In a conversation the page's own color covers the reading column and eases away to the sides; a new chat has a lighter oval; Home has none, its dots only get finer behind the words. The page fades to its own color under the message box, and an oval of it lies behind the prompt ruler, whose marks are brighter there. These, the light and sheen on an agent's portrait, the picture light, and the top of a page are the only gradients in the interface.
 - **Small grey words go up a step** over a background, and every word keeps 4.5:1.
 - **Movement is the person's choice.** It is slow, has a switch, and stops when Vizier is out of sight or the device asks for less motion.
 

@@ -17,7 +17,7 @@ import {
     UserMessage,
     WorkDivider,
 } from '@vizier/design'
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Presence } from '@vizier/design'
 import type { ChatMessage, SessionFileRecord, Turn } from '../../api/frames'
@@ -96,6 +96,8 @@ type Props = {
     onScrollbarWidth?: (px: number) => void
     /** Told whether the list is away from its top, so the header over it can stand out. */
     onScrolled?: (scrolled: boolean) => void
+    /** The height of the header it goes out behind once scrolled. Without one, nothing does. */
+    meltAt?: number
     loadingOlder: boolean
     onLoadOlder: () => void
     onReact: (uid: string, emoji: string, action: 'added' | 'removed') => void
@@ -171,7 +173,7 @@ function inParts(turn: Turn) {
 const sentByPage = (content: object) =>
     'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
 
-export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
+export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, meltAt, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     const refer = useContext(ReferringContext)?.refer
@@ -239,7 +241,12 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         if (el.firstElementChild) ro.observe(el.firstElementChild)
         return () => ro.disconnect()
     }, [scrollEl, onScrollbarWidth])
-    useEffect(() => onScrolled?.((scrollEl?.scrollTop ?? 0) > 0), [scrollEl, onScrolled])
+    const [melting, setMelting] = useState(false)
+    useEffect(() => {
+        const scrolled = (scrollEl?.scrollTop ?? 0) > 0
+        setMelting(scrolled)
+        onScrolled?.(scrolled)
+    }, [scrollEl, onScrolled])
     const [pinned, setPinned] = useState(true)
     const [unseen, setUnseen] = useState(0)
     const lastCount = useRef(entries.length)
@@ -855,8 +862,9 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         <div className="relative flex min-h-0 flex-1 flex-col">
             <div
                 ref={attachScroller}
-                className={`flex min-h-0 flex-1 flex-col overflow-y-auto [--list-pad:24px] ${compact ? 'md:[--list-pad:16px]' : showRuler ? 'md:[--list-pad:56px]' : ''}`}
-                style={{ paddingTop: topInset + 24, scrollPaddingTop: topInset, paddingLeft: 'var(--list-pad)', paddingRight: `calc(var(--list-pad) + ${insetRight}px)` }}
+                className={`flex min-h-0 flex-1 flex-col overflow-y-auto [--list-pad:24px] ${meltAt ? 'melt-under' : ''} ${compact ? 'md:[--list-pad:16px]' : showRuler ? 'md:[--list-pad:56px]' : ''}`}
+                data-melting={melting || undefined}
+                style={{ '--melt-at': `${meltAt ?? 0}px`, paddingTop: topInset + 24, scrollPaddingTop: topInset + (meltAt ? 20 : 0), paddingLeft: 'var(--list-pad)', paddingRight: `calc(var(--list-pad) + ${insetRight}px)` } as CSSProperties}
                 // The person scrolling themself lets go of a prompt jumped to.
                 onWheel={release}
                 onTouchStart={release}
@@ -864,6 +872,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 onKeyDown={release}
                 onScroll={(e) => {
                     const el = e.currentTarget
+                    setMelting(el.scrollTop > 0)
                     onScrolled?.(el.scrollTop > 0)
                     setPinned(el.scrollHeight - el.scrollTop - el.clientHeight < 48)
                     measureSoon()
