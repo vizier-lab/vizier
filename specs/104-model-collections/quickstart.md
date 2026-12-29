@@ -61,6 +61,15 @@ With real keys, begin a turn that uses tools, and make the first provider fail a
 
 Step 1 reaches the network to be refused. The same case runs offline in `collections_e2e.rs`.
 
-## 8. Nothing else changed
+## 8. Moving an agent
+
+1. Export the agent of section 1, which uses "Our models". **Expect** the review to name it. Open the file: references such as `collection.1`, not the real ids, and no key.
+2. Import it on the same install. **Expect** "uses Our models", and no second collection after Create.
+3. Start a second install with an empty data folder and only dummyplug connected. Import as the owner. **Expect** the page to list "Our models" as new, with the models that are not connected; after Create the collection is there and `tools` is answered through it.
+4. On another empty install, import as a member who may create agents. **Expect** the reason and a model to choose, and no collection.
+5. As the owner there, import and choose dummyplug itself for everything. **Expect** no collection.
+6. Repeat step 3 from the command line with a dry run. **Expect** the same report, and nothing made.
+
+## 9. Nothing else changed
 
 An install upgraded from before, with no collection and no limit: every existing test passes, and `GET /auth/roles` shows `models: null` for each role.

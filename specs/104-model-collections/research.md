@@ -153,7 +153,7 @@ A collection model's limits and abilities are its usual model's; it reads images
 
 ## R16. Agent files and Metavizier
 
-**Decision**: Export writes the choice as it is. On import, `model_state` finds no such collection and answers "not connected", so the person is asked for a model, as with any missing provider. Agent changes made through Metavizier go through `agent_patch::chat_model` and are covered by the service check.
+**Decision**: A collection travels with the agent as a requirement (R24). Agent changes made through Metavizier go through `agent_patch::chat_model` and are covered by the service check.
 
 ## R17. Image models: where the choice lives
 
@@ -210,3 +210,24 @@ A size that is not `WxH` is only sent to OpenRouter and Venice, which understand
 **Decision**: The same list and the same check (R11), by the owner's role, when `image_gen` is on: once when the setting is saved, and on each call. A refusal is the tool's error; the tool stays in the agent's list, so the agent can say why it cannot draw. `stopped_work` and the role check gain the work `image_gen`.
 
 Providers that only make media (Hyperbolic) appear on the role page when connected, since they are now something to allow.
+
+## R24. Collections in agent files
+
+**Decision**: `Requirements` in the Vizierfile gets `collections`, a list left out when empty. Every choice in the file that names a collection (the agent's own, activities, `read_image`, `image_gen`, and the triage of each exported trigger) is rewritten to a name that only means something in the file: `collection.1`, `m-1`. One function walks all of them, used by export, inspect and import, so a new place that takes a model is added once.
+
+**Matching** is by the collection's name, then the model's name and kind, regardless of case. Names are already unique in an install.
+
+**Import**: `inspect::plan` answers for each collection `here`, `will_create` or `unavailable` with a reason, and rewrites references to a collection that is `here` to its real ids. The page sends file references back for one that will be made. On Create the server works the state out again, creates what is still used through a function in `service/collections.rs` that shares its validation but accepts models that are not connected, and replaces the references with the new ids before the agent's config is checked and stored. `Staged` keeps the ids it made; undoing removes them, unless another agent has begun to use one.
+
+If two imports make the same collection at once, the unique name lets one win and the other uses it when the needed model is there.
+
+**The whole collection travels**, not only the models used. Otherwise the first import would make a partial collection, and a second agent that needs another model of it could not be served, because existing collections are not changed.
+
+**Format**: stays the same. An older Vizier lists the key among those it does not know and shows the model as not connected.
+
+**Alternatives considered**:
+- Matching by id: reliable after a rename, but files must not hold identifiers of the install they come from (087, FR-005).
+- Adding the missing model to the existing collection: an import of one agent would change what others can choose, and what limited roles allow.
+- Making a second collection, "Team models 2": copies pile up with every import.
+
+**Trust**: a file is untrusted. What it holds goes through the same validation and limits as the REST body, and the person sees the models, rules and reader before anything is made, since a reader and a fallback receive messages.

@@ -72,6 +72,14 @@ Every operation has the matching gRPC handler, and the proto is regenerated in t
 
 `stopped`: not allowed by the saved limit either. An agent with work on several models that are not allowed has one entry per model. Only the name of an agent is given, never its configuration.
 
+## Importing an agent (changed)
+
+- `ImportPlan` gets `collections: PlannedCollection[]` (data-model.md). `agent` names the real ids of a collection that is `here`, and the file's reference for any other.
+- `ImportPlan.model` is `met` for a collection that is `here` or `will_create` when its usual model or a fallback is connected; else `provider_not_connected`. An activity's note follows the same rule.
+- The import request takes the file's references wherever a model is chosen. One that cannot be made: `422` `requirement_unmet`, as for any unmet requirement, naming the field. A reference that is not in the file: `400`.
+- `ExportSummary` gets `collections: string[]`, the names that go along with the agent itself; each trigger item names its own.
+- An import that makes a collection needs `settings:providers`, checked again on Create.
+
 ## Agents and chat (changed)
 
 - Setting a model the owner's role does not allow, when creating, changing, importing or patching an agent, or in `read_image`, `image_gen` or trigger triage settings: `403`, code `model_not_allowed`. An unchanged value is not checked.

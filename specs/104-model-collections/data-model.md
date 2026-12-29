@@ -47,6 +47,20 @@ New `models: Option<Vec<ProviderId>>`. `None`: every provider, also later ones. 
 
 Ids that no longer exist stay in the list without effect. Deleting a collection removes its id from every role, so a limited role never becomes unlimited.
 
+## Agent file (`agent_file/vizierfile.rs`, changed)
+
+`Requirements` gets `collections: Vec<CollectionRequirement>`, left out when empty.
+
+**CollectionRequirement**: `{ ref, name, models }`. `ref` is `collection.<n>`; `models` are CollectionModels whose `id` is `m-<n>`, unique in the file. The rest is as above, without dates. A choice elsewhere in the file uses `ref` as its provider and `m-<n>` as its model. Real ids have 8 hex digits, so the two are never confused, and a file reference is refused everywhere but in an import. A repeated `ref`, a reference to nothing, or a value that breaks a rule makes the file unreadable, with the reason.
+
+**PlannedCollection** (`agent_file/mod.rs`): the requirement, `state`, and `unavailable` (its real models that no connected provider offers).
+
+| `state` | When | Create |
+|---|---|---|
+| `here` (`id`) | one of that name has the models the file uses | uses it, unchanged |
+| `will_create` | none has that name, and the person may make it and use it | makes it, if still used |
+| `unavailable` (`reason`) | `model_missing`, `role_providers` or `role_models` | needs another model |
+
 ## Reply stats (`schema/response.rs`, changed)
 
 Both optional and left out when absent, so old replies read as before.

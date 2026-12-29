@@ -6,9 +6,9 @@
 
 **Status**: Draft
 
-**Input**: User description: "Virtual models: several models behind one name, with fallback when one fails and routing by what the prompt is about, both in the first version. Virtual providers: a provider of your own, holding models picked from any provider, later used as the list of what a role may use." Later the same day: "Do the same for image models."
+**Input**: User description: "Virtual models: several models behind one name, with fallback when one fails and routing by what the prompt is about, both in the first version. Virtual providers: a provider of your own, holding models picked from any provider, later used as the list of what a role may use." Later the same day: "Do the same for image models." and "If the exported agent has collections, and the importer has the permission, recreate the collections that don't exist yet."
 
-**Builds on**: [015-provider-catalog](../015-provider-catalog/spec.md) (providers and models) and [068-catalogue-sources](../068-catalogue-sources/spec.md) (prices).
+**Builds on**: [015-provider-catalog](../015-provider-catalog/spec.md) (providers and models), [068-catalogue-sources](../068-catalogue-sources/spec.md) (prices), and [087-agent-export-import](../087-agent-export-import/spec.md) (moving an agent).
 
 **Mockup**: approved by the maintainer on 2026-12-29 (Providers, Collection, Role, Chat).
 
@@ -22,7 +22,7 @@
 
 ## User Scenarios & Testing *(mandatory)*
 
-All six stories belong to the first version. The order is the order to build them in.
+All seven stories belong to the first version. The order is the order to build them in.
 
 ### User Story 1 - Put chosen models under one name (Priority: P1)
 
@@ -137,6 +137,23 @@ An administrator adds an image model called "Pictures" to "Team models": a usual
 6. **Given** an image model refuses the request because of its content, **When** it answers so, **Then** no other model is tried and the agent is told.
 7. **Given** a role that does not allow the image model an agent draws with, **When** the agent tries to draw, **Then** it is refused with the reason, and the agent's chat goes on.
 
+### User Story 7 - Take collections along with an agent (Priority: P3)
+
+An administrator exports Nancy, who uses "Everyday" from "Team models", and imports her on another install. That install has no "Team models", so it is made there with everything in it, and Nancy uses it at once.
+
+**Why this priority**: Without it an agent still moves, but someone has to rebuild the collection by hand.
+
+**Independent Test**: Export an agent that uses a collection. Import it on an install without that collection as someone who may manage providers: the collection is there and the agent answers through it. Import it again: nothing new is made, and the second agent uses the same collection.
+
+**Acceptance Scenarios**:
+
+1. **Given** a file whose agent uses a collection this install does not have, **When** a person who may manage providers imports it, **Then** the page says before Create which collection will be made and what is in it, and Create makes it.
+2. **Given** an install that already has a collection of that name with that model, **When** the agent is imported by anyone whose role allows it, **Then** the agent uses the one that is here, and it is not changed.
+3. **Given** a person who may not manage providers, and no such collection, **When** they import the agent, **Then** nothing is made, and they are told why and asked to choose another model.
+4. **Given** a collection with models from providers that are not connected here, **When** it is made, **Then** they stay in it, marked as not connected, and work once the provider is connected.
+5. **Given** the person chooses other models for everything that used the collection, **When** they press Create, **Then** the collection is not made.
+6. **Given** an import that fails, **When** it is undone, **Then** a collection it made is gone too.
+
 ### Edge Cases
 
 - **A provider in a collection is disconnected**: its models are marked as not connected in the collection and skipped. If none is left, the collection model fails with a reason that says so.
@@ -152,7 +169,11 @@ An administrator adds an image model called "Pictures" to "Team models": a usual
 - **A size the next image model does not understand**, such as "2K": that model draws at its own default size.
 - **No image model takes the reference images**: the agent is told so and nothing is drawn.
 - **A provider answers too late**: the picture it may still make is not used, though the provider may charge for it.
-- **An agent is brought in from another install and used a collection**: the collection is not brought along; the person chooses a model, from those allowed.
+- **The collection here has the same name but not the model the agent needs**: it is not changed. The person is told and chooses a model.
+- **The collection was renamed here after an earlier import**: it is no longer recognized, so a new one is made under the name in the file.
+- **None of the models an imported agent's chat would use is connected**: as with any model that is not connected, the person connects a provider or chooses another model before Create.
+- **The importer may manage providers, but their role allows only some**: a new collection would not be allowed for the agent, so it is not made, and they choose a model.
+- **An agent used a collection that no longer exists when it was exported**: there is nothing to take along; the person chooses a model on import.
 
 ## Requirements *(mandatory)*
 
@@ -217,6 +238,14 @@ An administrator adds an image model called "Pictures" to "Team models": a usual
 - **FR-040**: One request MUST save at most one picture, however many models were tried.
 - **FR-041**: The result the agent gets MUST name the real model and the reason when a rule or a fallback decided it. The agent's step in the chat shows it with the rest of the result.
 
+**Moving an agent**
+
+- **FR-042**: An exported agent MUST carry every collection used by what is in the file, whole: names, kinds, usual models, fallbacks, rules and readers. It MUST NOT carry keys, the collection's identity on its install, or the roles that allow it. The export's review MUST name the collections that go along.
+- **FR-043**: On import, a collection here with the same name, regardless of case, that has a model of the same name and kind MUST be used as it is. An import MUST NOT change or add to an existing collection.
+- **FR-044**: When no collection here has that name, it MUST be made from the file if the person may manage providers, their role would allow it, and something in the new agent still uses it. Otherwise the person MUST be told why and choose another model.
+- **FR-045**: Before Create, the person MUST see which collections will be made, with their models and which of those are not connected here, and which existing ones will be used. A dry run from the command line MUST report the same.
+- **FR-046**: A new collection MUST follow the rules of FR-002 and FR-003, except that its models need not be connected. It MUST NOT be added to any role's limit. It is part of the import's all or nothing.
+
 ### Key Entities
 
 - **Collection**: a name and an ordered list of collection models. Its identity does not change when it is renamed.
@@ -240,6 +269,7 @@ An administrator adds an image model called "Pictures" to "Team models": a usual
 - **SC-008**: Agents and roles that use no collection and no limit behave exactly as before the update.
 - **SC-009**: The cost shown for a reply equals the cost of the real models that worked on it, the reader included.
 - **SC-010**: With the usual image model down and a working fallback, 100% of test requests give exactly one saved picture, with its cost under the model that drew it.
+- **SC-011**: An agent that uses a collection, moved to an install with the same providers connected and imported by an administrator, answers through that collection with nothing set up by hand.
 
 ## Assumptions
 
@@ -256,6 +286,7 @@ Defaults chosen here, open to change in clarification:
 - The pause is 5 minutes, the reader's limit 5 seconds, and the long-chat mark 200,000 tokens. None is a setting.
 - When an install runs on several machines, each may keep its own pauses.
 - "Image models" was read as models that draw. Models that look at images are chat models and were already covered.
+- Collections are recognized by name when an agent is moved, and a whole collection travels, so a second agent from the same install finds what it needs. Anyone who may export an agent can therefore read what its collections hold: model names and rule topics, never keys.
 - A stopped agent shows its state where it is used; no new kind of notification is added.
 
-Out of scope: collections for embedding or speech models; collections inside collections; collections made by people who may not manage providers; spending limits; choosing by price or speed; checking the quality of an answer to try another model; exporting collections.
+Out of scope: collections for embedding or speech models; collections inside collections; collections made by people who may not manage providers; spending limits; choosing by price or speed; checking the quality of an answer to try another model; exporting a collection without an agent; updating an existing collection from a file.

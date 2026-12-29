@@ -6,7 +6,7 @@
 
 ## Summary
 
-Collections are stored sets of models that act as providers. A stored choice stays the pair (provider, model), with the collection's id as the provider. `VizierModel`, which every text call already passes through, opens a collection into an ordered list of real models, picks by the rules, and moves down the list when one fails. `VizierImageGen` does the same for models that draw, with the same code for choosing. Roles get an optional list of allowed collections and providers, checked when a model is set and again when work starts.
+Collections are stored sets of models that act as providers. A stored choice stays the pair (provider, model), with the collection's id as the provider. `VizierModel`, which every text call already passes through, opens a collection into an ordered list of real models, picks by the rules, and moves down the list when one fails. `VizierImageGen` does the same for models that draw, with the same code for choosing. Roles get an optional list of allowed collections and providers, checked when a model is set and again when work starts. An exported agent carries its collections, and an import makes those that are missing.
 
 ## Technical Context
 
@@ -26,7 +26,7 @@ Collections are stored sets of models that act as providers. A stored choice sta
 
 **Constraints**: replies by a real model chosen directly are unchanged; a running reply is never disturbed by a saved change; works when agents and gateway are on different machines
 
-**Scale/Scope**: tens of collections, up to 20 rules in a model; 5 new REST operations and 1 role check; 4 screens changed or added
+**Scale/Scope**: tens of collections, up to 20 rules in a model; 5 new REST operations and 1 role check; 4 screens changed or added, and the export and import pages
 
 ## Constitution Check
 
@@ -84,7 +84,7 @@ crates/vizier-core/src/
 ├── agents/tools/, triggers/triage.rs    # role check for read_image and triage; image_gen result
 ├── service/collections.rs               # new: rules, in use, delete
 ├── service/{catalogue,roles,agents,agent_patch,usage}.rs
-└── agent_file/inspect.rs
+└── agent_file/{collections (new),vizierfile,export,inspect,import}.rs, service/agent_file.rs
 crates/vizier-core/tests/collections_e2e.rs
 crates/vizier-http/src/api/v1/           # collections.rs new; catalogue, auth, agents; topic.rs
 crates/vizier-grpc/                      # collections service, generated proto
@@ -92,6 +92,7 @@ design/src/components/                   # CollectionModelEditor, CollectionMark
 webui/app/routes/                        # settings-collection.tsx new; settings-providers, settings-role
 webui/app/screens/chat/                  # modelChoices, MessageList; Composer
 webui/app/screens/agents/                # MediaProviderSelect, MediaModelSelect: collections for images
+webui/app/screens/agents/{export,import}/ # the collections that go along, and that will be made
 docs/                                    # architecture/{providers,agents}.md, src/configuration/providers.md, feature-map.md
 ```
 
@@ -108,7 +109,8 @@ Each step can be merged and leaves the app working.
 5. **Role limits**: storage, `model_access`, service and engine checks, the role check, the role screen and the stopped composer. (Story 4)
 6. **Who answered**: the line on a reply, and the price from `also_used`. (Story 5)
 7. **Pictures**: image models in a collection, typed failures in the image clients, rules, the role check, the choice under "Draw pictures". (Story 6)
-8. **Docs, feature map, #82, quickstart.**
+8. **Moving an agent**: collections in the file, the plan, making them on Create, the export and import pages. (Story 7)
+9. **Docs, feature map, #82, quickstart.**
 
 ## Risks
 
@@ -119,6 +121,7 @@ Each step can be merged and leaves the app working.
 | A place that builds a model forgets the role check | `for_choice` takes who it is for, so it cannot be built without. |
 | A picture is paid for but came too late | A long limit per model; stated in the docs. |
 | One switch stops many agents | The list before saving, and turning it back brings them back at once. |
+| An imported file makes something the whole install sees | Only for people who may manage providers, shown before Create, never changing what exists, and not added to limited roles. |
 | The size estimate is off | It is held to `checkpoint_threshold`, which leaves room, and "does not fit" moves on without a pause. |
 
 ## Complexity Tracking

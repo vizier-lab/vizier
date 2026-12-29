@@ -6,7 +6,7 @@
 
 **Tests**: Included. The contracts name what tests must pin, and the constitution asks for an end-to-end check.
 
-**Design**: The mockup was approved by the maintainer on 2026-12-29, so UI tasks are not blocked. Anything it does not show is drawn first (T068).
+**Design**: The mockup was approved by the maintainer on 2026-12-29, so UI tasks are not blocked. Anything it does not show is drawn first (T068, T077).
 
 **Paths**: `core/` is `crates/vizier-core/src/`, `http/` is `crates/vizier-http/src/`, `grpc/` is `crates/vizier-grpc/`.
 
@@ -204,18 +204,46 @@
 - [ ] T073 [US6] Accept `kind: image` in `core/service/collections.rs`; check the setting in `core/service/agents.rs` and `agent_patch.rs`; add `image_gen` to `stopped_work`, the role check and the use counts; `kind=image` and `capability=image` in `core/service/catalogue.rs`; API
 - [ ] T074 [US6] Offer image collection models in `webui/app/screens/agents/MediaProviderSelect.tsx`, `MediaModelSelect.tsx` and `settings/Abilities.tsx`, with the field in `webui/app/lib/agentForm.ts`; "Add image model" in `settings-collection.tsx`; vitest
 
-**Checkpoint**: all six stories work.
+**Checkpoint**: collections work for pictures.
 
 ---
 
-## Phase 9: Polish
+## Phase 9: User Story 7 - Take collections along with an agent (P3)
 
-- [ ] T075 [P] Write the docs people read: `docs/src/configuration/providers.md` (collections, fallback, rules, what is sent to the reader), `sharing.md` or the roles page (limits), `tools-embedding.md` (image collections, and that a late picture may be billed), `docs/src/api-integration/rest-api.md`
-- [ ] T076 [P] Update `docs/architecture/providers.md` (choosing, failures, pauses) and `docs/architecture/agents.md` (the role check, who it is for), add one line to "Rules that are easy to break" in `CLAUDE.md`, and add the entry points to `docs/feature-map.md`
-- [ ] T077 [P] Add checklist entries to #82 for the `role.models` column and any other compatibility code (GitHub issue, no file)
-- [ ] T078 Lint hygiene: zero clippy warnings in the root workspace (Linux or WSL) and in `app/`, `just web-check` clean, no spec or task ids in comments, only new lines formatted
-- [ ] T079 Run `cargo test --workspace`, the PostgreSQL storage tests with migration `0037`, `proto_in_sync`, `every_operation_served` and `scripts/048-agent-state-read-check.sh`
-- [ ] T080 Walk [quickstart.md](quickstart.md) on a running binary with dummyplug, sections 1 to 5, 7 and 8, and note what was and was not run in `specs/104-model-collections/quickstart.md`. The look of the WebUI is checked by the maintainer
+**Goal**: An import makes the collections an agent needs, when the person may.
+
+**Independent Test**: quickstart section 8.
+
+### Tests
+
+- [ ] T075 [P] [US7] In `crates/vizier-core/tests/agent_file_export.rs`: every place that names a collection is rewritten (agent, activities, `read_image`, `image_gen`, triage), the whole collection goes along, a trigger left out does not bring its own, a deleted collection brings nothing, and the file holds no real id
+- [ ] T076 [P] [US7] In `crates/vizier-core/tests/agent_file_import.rs`: made when missing; reused by name regardless of case and left unchanged; `model_missing`, `role_providers` and `role_models` make nothing; not made when nothing uses it any more; models that are not connected are kept; a failed import leaves none; a second agent finds the collection of the first; a broken or unknown reference is refused
+
+### Design
+
+- [ ] T077 [US7] Draw the import page with a collection that will be made, one that is here, and one that cannot be made, and the export review that names collections, as a mockup; get the maintainer's approval before T083
+
+### Implementation
+
+- [ ] T078 [US7] Add `CollectionRequirement` to `core/agent_file/vizierfile.rs` with its checks, and create `core/agent_file/collections.rs`: the one walk over every model choice in a file, and the rewrite in both directions (research R24)
+- [ ] T079 [US7] Write collections in `core/agent_file/export.rs` and name them in `ExportSummary` in `core/service/agent_file.rs`
+- [ ] T080 [US7] Work out `PlannedCollection` in `core/agent_file/inspect.rs`, and let `model_state` and the activity notes answer for a collection
+- [ ] T081 [US7] On Create, make what is still used and replace the references before the config is checked, in `core/service/agent_file.rs`, through a function in `core/service/collections.rs` that accepts models that are not connected; record what was made in `Staged` and remove it when undoing, in `core/agent_file/import.rs`
+- [ ] T082 [US7] API for T079 to T081 in `http/api/v1/agents/agent_file.rs`; report collections in the dry run in `crates/vizier/src/cli/agent_file.rs`
+- [ ] T083 [US7] Show them in `webui/app/screens/agents/export/ReviewStep.tsx`, `webui/app/screens/agents/import/SetupStep.tsx` and `webui/app/routes/agent-import.tsx`, offer one that will be made in the model choices of that page, and handle both in `webui/app/lib/importDraft.ts`; vitest
+
+**Checkpoint**: all seven stories work.
+
+---
+
+## Phase 10: Polish
+
+- [ ] T084 [P] Write the docs people read: `docs/src/configuration/providers.md` (collections, fallback, rules, what is sent to the reader), `sharing.md` or the roles page (limits), `tools-embedding.md` (image collections, and that a late picture may be billed), `docs/src/getting-started/moving-an-agent.md` (collections that go along), `docs/src/api-integration/rest-api.md`
+- [ ] T085 [P] Update `docs/architecture/providers.md` (choosing, failures, pauses) and `docs/architecture/agents.md` (the role check, who it is for), add one line to "Rules that are easy to break" in `CLAUDE.md`, and add the entry points to `docs/feature-map.md`
+- [ ] T086 [P] Add checklist entries to #82 for the `role.models` column and any other compatibility code (GitHub issue, no file)
+- [ ] T087 Lint hygiene: zero clippy warnings in the root workspace (Linux or WSL) and in `app/`, `just web-check` clean, no spec or task ids in comments, only new lines formatted
+- [ ] T088 Run `cargo test --workspace`, the PostgreSQL storage tests with migration `0037`, `proto_in_sync`, `every_operation_served` and `scripts/048-agent-state-read-check.sh`
+- [ ] T089 Walk [quickstart.md](quickstart.md) on a running binary with dummyplug, sections 1 to 5 and 7 to 9, and note what was and was not run in `specs/104-model-collections/quickstart.md`. The look of the WebUI is checked by the maintainer
 
 ---
 
@@ -226,7 +254,7 @@ Setup → Foundational → US1 → US2 → US3
                         │      │
                         │      └→ US5 (route, also_used)
                         └→ US4 (needs collections only)
-US2 + US3 + US4 → US6 → Polish
+US2 + US3 + US4 → US6 → US7 → Polish
 ```
 
 - T004 needs T003. T006 needs T005.
@@ -236,6 +264,7 @@ US2 + US3 + US4 → US6 → Polish
 - **US4**: T049 → T050 → T051 → T052 to T056 → T057 → T059, T060. May start after US1, but T051 and T029 change the same function, so one goes in first.
 - **US5**: T063 and T064 need T034. The rule reasons show once US3 is in.
 - **US6**: T069 and T070 → T071 → T072, T073 → T074, which also needs T068.
+- **US7**: T078 → T079, T080 → T081 → T082 → T083, which also needs T077. Needs US4 for the role check and US6 for image choices.
 
 ## Parallel Examples
 
@@ -250,8 +279,8 @@ US2 + US3 + US4 → US6 → Polish
 
 1. **First to merge**: Phases 1 to 3. One name for a model that can be changed in one place, useful without the rest.
 2. **Then** US2, then US3. These finish what was asked for the first version of routing.
-3. **Then** US4, US5 and US6, each its own pull request.
+3. **Then** US4, US5, US6 and US7, each its own pull request.
 
-The spec puts all six stories in the first version, so a release waits for all of them even if they are merged one by one.
+The spec puts all seven stories in the first version, so a release waits for all of them even if they are merged one by one.
 
 T036 and T045 need real keys. They block calling their story done, not the work after it.
