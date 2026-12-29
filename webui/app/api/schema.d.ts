@@ -6453,7 +6453,7 @@ export interface components {
             provider: components["schemas"]["EmbeddingProvider"];
         };
         /** @enum {string} */
-        EmbeddingProvider: "local" | "openrouter" | "ollama" | "openai" | "gemini" | "voyageai" | "mistral" | "together" | "cohere" | "copilot" | "bedrock" | "dummyplug";
+        EmbeddingProvider: "local" | "openrouter" | "ollama" | "openai" | "gemini" | "voyageai" | "mistral" | "together" | "cohere" | "copilot" | "bedrock" | "byteplus_agent_plan" | "dummyplug";
         /**
          * @description Why a session ended, or why a frame reports a failure. One list, used for `state.reason` and
          *     for `error.kind`, so the client has one vocabulary.

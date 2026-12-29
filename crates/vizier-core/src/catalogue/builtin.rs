@@ -46,8 +46,8 @@ pub struct BuiltinProvider {
     pub env: &'static [&'static str],
     pub default_base_url: Option<&'static str>,
     /// The catalogue provider whose models this entry serves, when it is the same list under a
-    /// second identity. The SSO Bedrock provider is the only one today: it answers with
-    /// `amazon-bedrock`'s models rather than duplicating them.
+    /// second identity: the SSO Bedrock provider answers with `amazon-bedrock`'s models rather
+    /// than duplicating them. A built-in the catalogue describes under its own id names itself.
     pub model_source: Option<ProviderId>,
     /// How its usage is priced before any source is asked.
     pub billing: Billing,
@@ -138,13 +138,14 @@ pub fn builtins() -> &'static [BuiltinProvider] {
             },
             BuiltinProvider {
                 id: ProviderId::BYTEPLUS_AGENT_PLAN,
-                name: "BytePlus Agent Plan (subscription)",
-                kind: ProviderKind::Media,
-                dialect: None,
+                name: super::sources::byteplus_agent_plan::NAME,
+                kind: ProviderKind::Cloud,
+                dialect: Some(DialectKind::OpenAiChat),
                 fields: &[ApiKey],
-                env: &["BYTEPLUS_AGENT_PLAN_API_KEY"],
+                env: &[super::sources::byteplus_agent_plan::API_KEY_ENV],
                 default_base_url: Some(crate::llm::media::BYTEPLUS_AGENT_PLAN_BASE_URL),
-                model_source: None,
+                // Its own catalogue entry: this row only adds that the plan is flat-rate.
+                model_source: Some(ProviderId::BYTEPLUS_AGENT_PLAN),
                 billing: Billing::Subscription,
             },
             sso_bedrock(),

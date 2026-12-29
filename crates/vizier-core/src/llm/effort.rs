@@ -171,7 +171,7 @@ enum Route {
     Responses,
     Chat,
     OpenRouter,
-    /// Chat Completions with a `thinking` switch beside `reasoning_effort` (DeepSeek, Z.ai).
+    /// Chat Completions with a `thinking` switch beside `reasoning_effort` (DeepSeek, Z.ai, BytePlus Agent Plan).
     ChatThinking,
     GeminiLevel,
     GeminiBudget,
@@ -232,7 +232,8 @@ impl Target<'_> {
             DialectKind::OpenAiResponses => Route::Responses,
             DialectKind::OpenAiChat => match self.provider.as_str() {
                 "openrouter" => Route::OpenRouter,
-                "deepseek" | "zai" | "zai-coding-plan" | "zhipuai" | "zhipuai-coding-plan" => {
+                "deepseek" | "zai" | "zai-coding-plan" | "zhipuai" | "zhipuai-coding-plan"
+                | "byteplus-agent-plan" => {
                     Route::ChatThinking
                 }
                 // OpenAI's reasoning models refuse an effort together with tools on this API,

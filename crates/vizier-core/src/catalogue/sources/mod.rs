@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use super::source::CatalogueSource;
 
+pub mod byteplus_agent_plan;
 pub mod curated;
 pub mod models_dev;
 pub mod openrouter;
@@ -17,6 +18,7 @@ pub fn standard() -> Vec<Arc<dyn CatalogueSource>> {
     vec![
         Arc::new(openrouter::source()),
         Arc::new(venice::source()),
+        Arc::new(byteplus_agent_plan::ByteplusAgentPlan),
         Arc::new(curated::Curated),
     ]
 }

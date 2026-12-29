@@ -134,6 +134,7 @@ Defaults when omitted on create: `local` / `all_mini_lml6_v2` and `sqlite` index
 | `cohere` | `embed-english-v3.0` | |
 | `copilot` | `text-embedding-3-small` | |
 | `bedrock` | `amazon.titan-embed-text-v2:0` (default when empty) | Uses the `amazon-bedrock` connection; see below |
+| `byteplus_agent_plan` | `skylark-embedding-vision` (default when empty) | Uses the `byteplus-agent-plan` key |
 
 Cloud providers use the credentials of the matching provider in Settings → Providers, or its environment variable (see [Providers](./providers.md#connecting-a-provider)). There is no per-agent embedding key; an `api_key`/`base_url` saved on an older agent is ignored.
 

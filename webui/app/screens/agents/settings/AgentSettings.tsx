@@ -269,7 +269,7 @@ function MemorySearch({ form, errors, set }: { form: AgentForm; errors: Record<s
                     value={form.embeddingModel}
                     invalid={!!errors.embeddingModel}
                     placeholder={EMBEDDING_DEFAULT_MODELS[form.embeddingProvider] ?? 'Model name'}
-                    helper={errors.embeddingModel ?? (form.embeddingProvider === 'bedrock' ? 'Empty uses Titan Text Embeddings V2.' : 'Changing this or its model indexes the memory again.')}
+                    helper={errors.embeddingModel ?? (form.embeddingProvider === 'bedrock' ? 'Empty uses Titan Text Embeddings V2.' : form.embeddingProvider === 'byteplus_agent_plan' ? 'Empty uses Skylark Embedding Vision.' : 'Changing this or its model indexes the memory again.')}
                     onChange={(e) => set({ embeddingModel: e.target.value })}
                 />
             )}
