@@ -274,9 +274,8 @@
   --vz-glass-edge: 95%;
   --vz-glass-light: 1.06;
   --vz-glass-glow: 0.5;
-  /* The light its picture throws on a portrait, and the sheen that crosses it once. */
+  /* The light its picture throws on a portrait. */
   --vz-portrait-blur: blur(26px) saturate(1.7);
-  --vz-portrait-foil: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.34) 48%, rgb(255 255 255 / 0.1) 54%, transparent 62%);
   --vz-glass-sheen: rgb(255 255 255 / var(--vz-glass-white));
   --vz-glass-filter: blur(9px) saturate(1.7) brightness(var(--vz-glass-light));
   --vz-shadow-glass: 0 0 0 1px rgb(0 0 0 / 0.12), var(--vz-shadow-popover);

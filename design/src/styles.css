@@ -197,12 +197,6 @@
   @keyframes slide-down-in {
     from { opacity: 0; transform: translateY(calc(-1 * var(--vz-space-6))); }
   }
-  /* The sheen that crosses an agent's portrait once. */
-  --animate-foil: foil 0.9s var(--vz-ease-standard) 0.15s both;
-  @keyframes foil {
-    from { background-position: 130% 0; }
-    to { background-position: -30% 0; }
-  }
   /* A live light breathes, so a running thing never looks switched off. */
   --animate-live-glow: live-glow 2.4s ease-in-out infinite;
   /* A comet running once round a border, drawn with pathLength 100, so a lap is 100. Linear, so it
@@ -424,10 +418,6 @@
 
 @utility portrait-edge {
   box-shadow: var(--vz-shadow-glass-edge);
-}
-
-@utility portrait-foil {
-  background: var(--vz-portrait-foil) no-repeat 130% 0 / 300% 100%;
 }
 
 /* The face of something that can be pressed, and the ground of something that takes a value. Both

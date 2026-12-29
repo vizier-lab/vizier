@@ -19,8 +19,8 @@ export type AgentPortraitProps = {
 /**
  * Who an agent is, as a card to look at: its face from edge to edge, melting into glass that blurs
  * what is behind the card and is lit by the face, and on it the name in its color, what it is for and
- * its model. Always the size of a trading card (5:7), whatever it says, and a sheen crosses it once as
- * it appears. It is only read, never pressed; `AgentPortraits` shows it beside a small face or a name.
+ * its model. Always the size of a trading card (5:7), whatever it says.
+ * It is only read, never pressed; `AgentPortraits` shows it beside a small face or a name.
  */
 export function AgentPortrait({ agentId, name, imageSrc, description, model, sharedBy, className, ...rest }: AgentPortraitProps) {
   const color = useAgentNameColor(agentId);
@@ -57,7 +57,6 @@ export function AgentPortrait({ agentId, name, imageSrc, description, model, sha
           </div>
         )}
       </div>
-      <span aria-hidden className="pointer-events-none absolute inset-0 animate-foil portrait-foil motion-reduce:hidden" />
       {/* The glass's bright edge, over the face too. */}
       <span aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl portrait-edge" />
     </div>
