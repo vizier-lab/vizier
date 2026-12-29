@@ -21,7 +21,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Create the matching submodule branches with `just checkout 104-model-collections` (Justfile); confirm the workspace stays on its branch and `mockups/` stays untracked
+- [ ] T001 Create the matching submodule branches with `just checkout 104-model-collections` (Justfile); confirm the workspace stays on its branch
 - [ ] T002 [P] Make the test servers in `crates/vizier-core/tests/fixtures/fake_provider.rs`: a local OpenAI-shaped HTTP server that can answer with text, answer with a tool call, return a given status and body, never answer, or answer with a fixed token, and that records the requests it got (research R15)
 
 ---
@@ -193,7 +193,7 @@
 
 ### Design
 
-- [ ] T068 [US6] Draw the "Draw pictures" choice with a collection in it, and its stopped state, in `mockups/model-collections.html` (untracked), and get the maintainer's approval before T074
+- [ ] T068 [US6] Draw the "Draw pictures" choice with a collection in it, and its stopped state, as a mockup, and get the maintainer's approval before T074
 
 ### Implementation
 

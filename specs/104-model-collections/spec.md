@@ -10,7 +10,7 @@
 
 **Builds on**: [015-provider-catalog](../015-provider-catalog/spec.md) (providers and models) and [068-catalogue-sources](../068-catalogue-sources/spec.md) (prices).
 
-**Mockup**: `mockups/model-collections.html` (Providers, Collection, Role, Chat).
+**Mockup**: approved by the maintainer on 2026-12-29 (Providers, Collection, Role, Chat).
 
 ## Words used here
 
