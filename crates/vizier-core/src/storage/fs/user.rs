@@ -207,6 +207,7 @@ impl UserStorage for FileSystemStorage {
             permissions,
             is_system,
             created_at: crate::time::now(),
+            models: None,
         };
 
         store.roles.push(role.clone());
@@ -261,6 +262,26 @@ impl UserStorage for FileSystemStorage {
 
         std::fs::write(path, serde_json::to_string_pretty(&store)?)?;
 
+        Ok(())
+    }
+
+    async fn update_role_models(
+        &self,
+        role_id: &str,
+        models: Option<Vec<crate::config::provider::ProviderId>>,
+    ) -> Result<()> {
+        let path = build_path(&self.workspace, &[ROLES_PATH]);
+        if !path.exists() {
+            return Err(anyhow::anyhow!("Role store not found"));
+        }
+        let raw = std::fs::read_to_string(&path)?;
+        let mut store: RoleStore = serde_json::from_str(&raw)?;
+        if let Some(role) = store.roles.iter_mut().find(|r| r.role_id == role_id) {
+            role.models = models;
+        } else {
+            return Err(anyhow::anyhow!("Role not found"));
+        }
+        std::fs::write(path, serde_json::to_string_pretty(&store)?)?;
         Ok(())
     }
 

@@ -266,7 +266,7 @@ pub async fn vizierfile(
     if !gone.is_empty() {
         return Err(ItemsGone(gone).into());
     }
-    Ok(Vizierfile {
+    let mut file = Vizierfile {
         format: FORMAT,
         vizier_version: VIZIER_VERSION.to_string(),
         agent: definition(agent_id, config),
@@ -276,10 +276,13 @@ pub async fn vizierfile(
             model: ModelRequirement { provider: config.provider.clone(), model: config.model.clone() },
             integrations,
             secrets,
+            collections: vec![],
         },
         schedules,
         triggers,
-    })
+    };
+    super::collections::rewrite_for_export(deps, &mut file).await?;
+    Ok(file)
 }
 
 pub fn spec_of(schedule: &TaskSchedule) -> ScheduleSpec {

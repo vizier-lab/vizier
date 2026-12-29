@@ -504,3 +504,7 @@ To build a turn's activity without gaps or repeats, **open the socket first, the
 A request is recorded when it is accepted and removed when its turn ends. If vizier restarts (or the agent is updated) while a turn runs, the turn resumes from its last saved step: a call that was cut off is closed with a `Stopped:`/`Interrupted:` result and not run again. Its final reply carries `"resumed": true`. Requests that were queued come back in order. `abort` discards all of it. A turn that brings vizier down repeatedly without making progress is given up on with an `error` reply.
 
 Requests to a session that is already processing one are **queued** and run in order after it finishes. `command: "abort"` (and `checkpoint`/`lobotomy`) cancels the in-flight request (you receive `abort`) **and discards the queue**.
+
+## Collections and limits
+
+Collections are read and written under `/api/v1/collections` and listed by the catalogue as providers with `origin: "collection"`. Replies carry `stats.route` and `stats.also_used`. Roles carry `models`, and `POST /api/v1/auth/roles/{role_id}/model-check` previews which agents would stop. Agent responses include `stopped_work` when a role limit or missing collection stops work. Errors gain the kind `model_not_allowed`.

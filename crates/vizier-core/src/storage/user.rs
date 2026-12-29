@@ -1,3 +1,4 @@
+use crate::config::provider::ProviderId;
 use crate::time::Timestamp;
 use anyhow::Result;
 use chrono::{DateTime, Local};
@@ -104,6 +105,10 @@ pub struct Role {
     pub permissions: Vec<String>,
     pub is_system: bool,
     pub created_at: Timestamp,
+    /// `None`: every provider, including ones added later. `Some(list)`: only these collections
+    /// and providers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub models: Option<Vec<ProviderId>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -223,6 +228,12 @@ pub trait UserStorage {
     async fn get_role(&self, role_id: &str) -> Result<Option<Role>>;
     async fn list_roles(&self) -> Result<Vec<Role>>;
     async fn update_role(&self, role_id: &str, name: &str, permissions: Vec<String>) -> Result<()>;
+    /// Replace the role's model limit: `None` allows every provider, `Some(list)` only those.
+    async fn update_role_models(
+        &self,
+        role_id: &str,
+        models: Option<Vec<ProviderId>>,
+    ) -> Result<()>;
     async fn delete_role(&self, role_id: &str) -> Result<()>;
     async fn get_system_role(&self) -> Result<Option<Role>>;
 

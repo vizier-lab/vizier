@@ -128,6 +128,8 @@ pub struct VizierDependencies {
     pub agents: Arc<dyn crate::agents_client::AgentsClient>,
     /// What this node's agents share when reflecting on chats.
     pub(crate) learning: crate::learning::run::NodeLearning,
+    /// Failed collection models, passed over until their pause ends.
+    pub model_pauses: crate::collections::pauses::ModelPauses,
     /// Where the cleanup periods come from: the config file, or the database (the desktop app).
     pub cleanup_source: crate::cleanup::CleanupSource,
     /// Held while a cleanup runs on this node.
@@ -436,6 +438,7 @@ impl VizierDependencies {
             agent_imports: Default::default(),
             config: Arc::new(config.clone()),
             learning: crate::learning::run::NodeLearning::new(&config.reflection),
+            model_pauses: Default::default(),
             cleanup_source: crate::cleanup::CleanupSource::default(),
             cleanup_lock: crate::cleanup::CleanupLock::default(),
             storage,

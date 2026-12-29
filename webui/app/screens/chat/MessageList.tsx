@@ -33,6 +33,8 @@ import {
     requestAttachments,
     requestSpoken,
     requestText,
+    alsoUsedCost,
+    routeFact,
     statsLine,
     time,
 } from '../../lib/messages'
@@ -372,12 +374,16 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             (said.spoken === true || 'audio_chat' in said.content)
         const stats = content ? replyStats(content) : undefined
         if (stats?.provider && stats.model) prices.load(stats.provider, stats.model)
+        for (const extra of stats?.also_used ?? []) prices.load(extra.provider, extra.model)
         const price = stats?.provider && stats.model ? prices.prices[`${stats.provider}/${stats.model}`] : undefined
+        const alsoCost = stats ? alsoUsedCost(stats, prices.prices) : 0
+        const fact = routeFact(stats)
         return (
             <div key={`reply-${turn.key}`} data-history-uid={outcome?.uid} className="flex flex-col gap-8">
                 {(text != null || attachments.length > 0) && (
                     <AgentReply
-                        stats={stats ? statsLine(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined) : undefined}
+                        stats={stats ? statsLine(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined, alsoCost) : undefined}
+                        route={fact}
                         onReply={refer && text ? () => replyTo(text, outcome?.uid) : undefined}
                         onCopy={text != null ? () => void navigator.clipboard?.writeText(text) : undefined}
                         reactions={

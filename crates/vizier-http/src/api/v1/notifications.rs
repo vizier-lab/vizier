@@ -397,6 +397,7 @@ mod tests {
                 permissions: vec![],
                 is_system: system,
                 created_at: vizier_core::time::now(),
+                models: None,
             },
             permissions: vec![],
             method: AuthMethod::Jwt,

@@ -85,6 +85,11 @@ impl ProviderId {
             })
     }
 
+    /// Whether the id names a model collection rather than a real provider.
+    pub fn is_collection(&self) -> bool {
+        self.0.starts_with("collection.")
+    }
+
     /// The legacy `ProviderVariant` name → new id map (contract `provider-id-migration.md`).
     /// Names that are unchanged, and `galadriel`/`mira` (kept as given, then refused at build),
     /// return `None`.
@@ -234,6 +239,12 @@ mod provider_id_tests {
             serde_json::to_value(ProviderId::GOOGLE).unwrap(),
             serde_json::json!("google")
         );
+    }
+
+    #[test]
+    fn recognises_collection_ids() {
+        assert!(ProviderId::parse("collection.12345678").unwrap().is_collection());
+        assert!(!ProviderId::parse("openai").unwrap().is_collection());
     }
 
     #[test]

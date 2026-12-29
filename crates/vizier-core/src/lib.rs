@@ -96,6 +96,7 @@ pub mod artifacts;
 pub mod catalogue;
 /// Deleting old conversations and files.
 pub mod cleanup;
+pub mod collections;
 #[doc(hidden)]
 pub mod channels;
 #[doc(hidden)]
@@ -110,6 +111,7 @@ pub mod integrations;
 pub mod learning;
 #[doc(hidden)]
 pub mod llm;
+pub mod model_access;
 pub(crate) mod download;
 pub(crate) mod local_models;
 #[cfg(feature = "provider-media")]

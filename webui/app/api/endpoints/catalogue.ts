@@ -11,7 +11,7 @@ export type ProviderGuide = {
 export type ProviderSummary = {
     id: string
     name: string
-    origin: 'catalogue' | 'builtin' | 'custom'
+    origin: 'catalogue' | 'builtin' | 'custom' | 'collection'
     kind: string
     dialect?: string | null
     logo?: string | null
@@ -40,6 +40,8 @@ export type ModelSummary = {
     cost?: { input: number; output: number; cache_read?: number | null; cache_write?: number | null } | null
     status: 'active' | 'beta' | 'alpha' | 'deprecated'
     origin?: string
+    /// True when a collection model has rules that choose the real model per message.
+    routed?: boolean
 }
 
 /** Providers an agent can run on: everything but the media-only ones (speech, embeddings). */

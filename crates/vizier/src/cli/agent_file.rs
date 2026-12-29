@@ -256,6 +256,16 @@ fn preview_text(path: &Path, preview: &ImportPreview) -> String {
     if !parts.is_empty() {
         out.push(format!("  parts      {}", parts.join(" · ")));
     }
+    for r in plan["collections"].as_array().into_iter().flatten() {
+        let name = s(&r["name"]);
+        let state = match s(&r["state"]).as_str() {
+            "here" => "here".to_string(),
+            "will_create" => "will create".to_string(),
+            "unavailable" => format!("unavailable ({})", s(&r["reason"])),
+            other => other.to_string(),
+        };
+        out.push(format!("  collection {name}   {state}"));
+    }
     for r in plan["integrations"].as_array().into_iter().flatten() {
         let name = s(&r["name"]);
         let needs: Vec<String> = r["missing"].as_array().into_iter().flatten().map(s).collect();

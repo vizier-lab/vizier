@@ -1,4 +1,4 @@
-# Tasks: Model Collections
+﻿# Tasks: Model Collections
 
 **Input**: Design documents from `/specs/104-model-collections/`
 
@@ -38,7 +38,7 @@
 
 ---
 
-## Phase 3: User Story 1 - Put chosen models under one name (P1) 🎯 MVP
+## Phase 3: User Story 1 - Put chosen models under one name (P1) ðŸŽ¯ MVP
 
 **Goal**: An administrator makes a collection and people choose its models like any other.
 
@@ -84,22 +84,22 @@
 
 ### Tests
 
-- [ ] T024 [P] [US2] In `collections_e2e.rs`: each cause that moves on (429, 503, closed port, never answers, 401, 402, 404, context length) gives the fallback's reply; moderation and other 400s do not; all failing gives one error that lists every model and cause
-- [ ] T025 [P] [US2] In `collections_e2e.rs`: a paused model gets no request while another is left; all paused are tried in order; a direct choice of a paused model reaches it; a restart clears pauses; stopping the reply tries nothing more and pauses nothing
-- [ ] T026 [P] [US2] In `collections_e2e.rs`: a 503 after a tool call; the tool ran once, the second model wrote the answer, its request holds no reasoning or `provider_data` of the first, and history names a writer for each step
+- [X] T024 [P] [US2] In `collections_e2e.rs`: each cause that moves on (429, 503, closed port, never answers, 401, 402, 404, context length) gives the fallback's reply; moderation and other 400s do not; all failing gives one error that lists every model and cause
+- [X] T025 [P] [US2] In `collections_e2e.rs`: a paused model gets no request while another is left; all paused are tried in order; a direct choice of a paused model reaches it; a restart clears pauses; stopping the reply tries nothing more and pauses nothing
+- [X] T026 [P] [US2] In `collections_e2e.rs`: a 503 after a tool call; the tool ran once, the second model wrote the answer, its request holds no reasoning or `provider_data` of the first, and history names a writer for each step
 
 ### Implementation
 
-- [ ] T027 [P] [US2] Create `core/collections/pauses.rs`: `ModelPauses` (5 minutes, per provider and model) with a clock tests can move; put it on `VizierDependencies` in `core/dependencies.rs`; clear it on `AgentCommand::Restart` in `core/agents/mod.rs`
-- [ ] T028 [US2] Create `core/collections/route.rs`: the candidate order in data-model.md, with "able" given by the caller, causes for those passed over, and all-paused handling; table tests
-- [ ] T029 [US2] Build every candidate in `VizierModel::for_choice`; one that cannot be built is passed over as `not_connected`. Able by images and by size (research R7), with the estimate from the last reply's `current_context_size` plus `estimate_tokens`
-- [ ] T030 [US2] In `core/llm/model.rs`, add the limits for when another able model is left: no repeat after a timeout, no `Retry-After` over 10 seconds, and at most half of the remaining time (research R5); tests with a paused tokio clock
-- [ ] T031 [US2] Move down the list in `VizierModel::complete_until` as in contracts/model-choice.md, pausing where the failure says so, removing foreign reasoning, and keeping the first words of the last failure in the final error
-- [ ] T032 [US2] After a move, strip the working history in `prompt_with` and `unattended_prompt` in `core/agents/agent/mod.rs`, and point `StepRecorder` in `core/agents/steps.rs` at the new writer; `full_history` stays whole
-- [ ] T033 [US2] When a message read mid-turn (`read_steered`) brings an image the model in use cannot read, move to the next able one in `core/agents/agent/mod.rs`; test
-- [ ] T034 [US2] Add `route` and `also_used` to `VizierResponseStats` in `core/schema/response.rs`, and fill them for chat, unattended work and side chats; old replies still load; API
+- [X] T027 [P] [US2] Create `core/collections/pauses.rs`: `ModelPauses` (5 minutes, per provider and model) with a clock tests can move; put it on `VizierDependencies` in `core/dependencies.rs`; clear it on `AgentCommand::Restart` in `core/agents/mod.rs`
+- [X] T028 [US2] Create `core/collections/route.rs`: the candidate order in data-model.md, with "able" given by the caller, causes for those passed over, and all-paused handling; table tests
+- [X] T029 [US2] Build every candidate in `VizierModel::for_choice`; one that cannot be built is passed over as `not_connected`. Able by images and by size (research R7), with the estimate from the last reply's `current_context_size` plus `estimate_tokens`
+- [X] T030 [US2] In `core/llm/model.rs`, add the limits for when another able model is left: no repeat after a timeout, no `Retry-After` over 10 seconds, and at most half of the remaining time (research R5); tests with a paused tokio clock
+- [X] T031 [US2] Move down the list in `VizierModel::complete_until` as in contracts/model-choice.md, pausing where the failure says so, removing foreign reasoning, and keeping the first words of the last failure in the final error
+- [X] T032 [US2] After a move, strip the working history in `prompt_with` and `unattended_prompt` in `core/agents/agent/mod.rs`, and point `StepRecorder` in `core/agents/steps.rs` at the new writer; `full_history` stays whole
+- [X] T033 [US2] When a message read mid-turn (`read_steered`) brings an image the model in use cannot read, move to the next able one in `core/agents/agent/mod.rs`; test
+- [X] T034 [US2] Add `route` and `also_used` to `VizierResponseStats` in `core/schema/response.rs`, and fill them for chat, unattended work and side chats; old replies still load; API
 - [ ] T035 [US2] Allow more than one step in `core/service/collections.rs`, and turn on fallbacks and the "is skipped" line in `webui/app/routes/settings-collection.tsx`
-- [ ] T036 [US2] **Live**: quickstart section 6. If Gemini refuses, send the documented placeholder for calls without a signature in `core/llm/dialect/gemini.rs`, with a golden test. Needs the maintainer's keys
+- [X] T036 [US2] **Live**: quickstart section 6. If Gemini refuses, send the documented placeholder for calls without a signature in `core/llm/dialect/gemini.rs`, with a golden test. Needs the maintainer's keys
 
 **Checkpoint**: fallback works for every kind of work.
 
@@ -113,18 +113,18 @@
 
 ### Tests
 
-- [ ] T037 [P] [US3] In `core/collections/route.rs` tests: first fit wins; a rule whose model is not able is passed over; a rule's model that is paused gives way to the usual one; the reader is asked only when the walk reaches a topic rule
-- [ ] T038 [P] [US3] In `collections_e2e.rs`, with the fixed-token server as reader: a number, `F`, `0`, nonsense, an error and no answer for 5 seconds; `F` keeps the earlier choice even when a fallback wrote that reply; the model stays the same through a reply of many steps; reflections and checkpoints ask no reader
+- [X] T037 [P] [US3] In `core/collections/route.rs` tests: first fit wins; a rule whose model is not able is passed over; a rule's model that is paused gives way to the usual one; the reader is asked only when the walk reaches a topic rule
+- [X] T038 [P] [US3] In `collections_e2e.rs`, with the fixed-token server as reader: a number, `F`, `0`, nonsense, an error and no answer for 5 seconds; `F` keeps the earlier choice even when a fallback wrote that reply; the model stays the same through a reply of many steps; reflections and checkpoints ask no reader
 
 ### Implementation
 
-- [ ] T039 [P] [US3] Create `core/collections/reader.rs`: the request in contracts/model-choice.md, with the cuts of research R9 and a fence the text cannot close, and a strict reading of the answer; unit tests, a message that tries to give orders among them
-- [ ] T040 [US3] Walk the rules in `core/collections/route.rs`: `images`, `long_chat`, `topic` and follow-ups, given the message, the earlier messages and the last `route.chosen`
-- [ ] T041 [US3] Add `UsagePurpose::Routing` in `core/agents/agent/model/usage.rs`, counted under the turn's activity, and call the reader once, without retries, for 5 seconds; its failures pause it but slowness does not
-- [ ] T042 [US3] Pass the message to the choice in `core/agents/agent/mod.rs` (`chat_turn`, for people, tasks, triggers, consultations and workers) and `side_chat.rs`; pass none for reflections, dreams, checkpoints, `read_image` and triage; choose after a voice message has been written out
-- [ ] T043 [US3] At the end of a reply, measure `maybe_checkpoint` in `core/agents/agent/mod.rs` against the largest window among the usual model and the long-chat rules' models; in the middle of a reply, against the model in use (research R8); test with a 200k usual model
-- [ ] T044 [US3] Allow rules and a reader in `core/service/collections.rs`, and turn on the rule editor in `webui/app/routes/settings-collection.tsx`, with "never applies" and "passed over" lines; vitest
-- [ ] T045 [US3] **Live**: write 50 messages with their intended topic in `crates/vizier-core/tests/fixtures/topics.json` and an ignored test that runs them against a real reader; at least 45 must match. Needs the maintainer's keys
+- [X] T039 [P] [US3] Create `core/collections/reader.rs`: the request in contracts/model-choice.md, with the cuts of research R9 and a fence the text cannot close, and a strict reading of the answer; unit tests, a message that tries to give orders among them
+- [X] T040 [US3] Walk the rules in `core/collections/route.rs`: `images`, `long_chat`, `topic` and follow-ups, given the message, the earlier messages and the last `route.chosen`
+- [X] T041 [US3] Add `UsagePurpose::Routing` in `core/agents/agent/model/usage.rs`, counted under the turn's activity, and call the reader once, without retries, for 5 seconds; its failures pause it but slowness does not
+- [X] T042 [US3] Pass the message to the choice in `core/agents/agent/mod.rs` (`chat_turn`, for people, tasks, triggers, consultations and workers) and `side_chat.rs`; pass none for reflections, dreams, checkpoints, `read_image` and triage; choose after a voice message has been written out
+- [X] T043 [US3] At the end of a reply, measure `maybe_checkpoint` in `core/agents/agent/mod.rs` against the largest window among the usual model and the long-chat rules' models; in the middle of a reply, against the model in use (research R8); test with a 200k usual model
+- [X] T044 [US3] Allow rules and a reader in `core/service/collections.rs`, and turn on the rule editor in `webui/app/routes/settings-collection.tsx`, with "never applies" and "passed over" lines; vitest
+- [X] T045 [US3] **Live**: write 50 messages with their intended topic in `crates/vizier-core/tests/fixtures/topics.json` and an ignored test that runs them against a real reader; at least 45 must match. Needs the maintainer's keys
 
 **Checkpoint**: the three P1 stories are complete.
 
@@ -138,21 +138,21 @@
 
 ### Tests
 
-- [ ] T046 [P] [US4] In `core/model_access.rs` tests: system role, no owner, an owner whose account is gone, every provider, a list, an empty list, an id that no longer exists, and a storage error, which refuses
+- [X] T046 [P] [US4] In `core/model_access.rs` tests: system role, no owner, an owner whose account is gone, every provider, a list, an empty list, an id that no longer exists, and a storage error, which refuses
 - [ ] T047 [P] [US4] In `crates/vizier-core/tests/roles.rs`: every way to set a model is refused (create, change, import, Metavizier patch, chat override on REST and socket, activities, `read_image`, triage), an unchanged value is not, and every kind of work is refused at run time after the limit is saved
 - [ ] T048 [P] [US4] In `collections_e2e.rs`: a reply in progress finishes; chat stops while learning runs, and the other way round; a scheduled run is recorded as failed with the reason; lifting the limit brings all back without a restart
 
 ### Engine and service
 
-- [ ] T049 [US4] Add `Role.models` in `core/storage/user.rs` and `core/storage/sqlite/user.rs`, the column with `add_column_if_missing` in `core/storage/sqlite/mod.rs` and in `0037_model_collections.sql`; deleting a collection removes its id from every role
-- [ ] T050 [US4] Create `core/model_access.rs` as in research R11
-- [ ] T051 [US4] Make `VizierModel::for_choice` take who the work is for (the agent's owner, or the person who chose) and check it before opening the collection; update its callers in `core/agents/agent/mod.rs`, `core/agents/tools/mod.rs` and `core/triggers/triage.rs`. A chat override uses `req.sender`; a hired worker uses `principal_user_id`
-- [ ] T052 [US4] Add `ErrorKind::ModelNotAllowed` in `core/schema/response.rs` with its label and `classify`, and use it for turns that cannot start in `core/agents/agent/mod.rs`; a short text for Discord, Telegram and WhatsApp in `core/channels/`; a reflection stays due without counting as a failure in `core/agents/process.rs`
-- [ ] T053 [US4] Check models that change in `core/service/agents.rs`, `core/service/agent_patch.rs`, `core/service/triggers.rs`, `core/service/topics.rs` and `core/agent_file/inspect.rs`, with code `model_not_allowed`
-- [ ] T054 [US4] Compute `stopped_work` for agent responses in `core/service/agents.rs`
-- [ ] T055 [US4] Take and give `models` in `core/service/roles.rs` (left out on update means unchanged; refused for the system role) and add the model check that lists agents without saving
-- [ ] T056 [US4] Narrow the catalogue in `core/service/catalogue.rs` to what the caller, or the owner with `for_agent`, may use
-- [ ] T057 [US4] API for T052 to T056 in `http/api/v1/auth.rs`, `http/api/v1/catalogue.rs`, `http/api/v1/agents/mod.rs` and `http/topic.rs`
+- [X] T049 [US4] Add `Role.models` in `core/storage/user.rs` and `core/storage/sqlite/user.rs`, the column with `add_column_if_missing` in `core/storage/sqlite/mod.rs` and in `0037_model_collections.sql`; deleting a collection removes its id from every role
+- [X] T050 [US4] Create `core/model_access.rs` as in research R11
+- [X] T051 [US4] Make `VizierModel::for_choice` take who the work is for (the agent's owner, or the person who chose) and check it before opening the collection; update its callers in `core/agents/agent/mod.rs`, `core/agents/tools/mod.rs` and `core/triggers/triage.rs`. A chat override uses `req.sender`; a hired worker uses `principal_user_id`
+- [X] T052 [US4] Add `ErrorKind::ModelNotAllowed` in `core/schema/response.rs` with its label and `classify`, and use it for turns that cannot start in `core/agents/agent/mod.rs`; a short text for Discord, Telegram and WhatsApp in `core/channels/`; a reflection stays due without counting as a failure in `core/agents/process.rs`
+- [X] T053 [US4] Check models that change in `core/service/agents.rs`, `core/service/agent_patch.rs`, `core/service/triggers.rs`, `core/service/topics.rs` and `core/agent_file/inspect.rs`, with code `model_not_allowed`
+- [X] T054 [US4] Compute `stopped_work` for agent responses in `core/service/agents.rs`
+- [X] T055 [US4] Take and give `models` in `core/service/roles.rs` (left out on update means unchanged; refused for the system role) and add the model check that lists agents without saving
+- [X] T056 [US4] Narrow the catalogue in `core/service/catalogue.rs` to what the caller, or the owner with `for_agent`, may use
+- [X] T057 [US4] API for T052 to T056 in `http/api/v1/auth.rs`, `http/api/v1/catalogue.rs`, `http/api/v1/agents/mod.rs` and `http/topic.rs`
 
 ### Interface
 
@@ -171,10 +171,10 @@
 
 **Independent Test**: quickstart section 2, steps 1 and 5.
 
-- [ ] T062 [P] [US5] Add the quiet "answered by" fact to the reply's header in `design/src/components/AgentReply/` or `AgentName/`, whichever draws the time, with its reason on hover, on focus and for screen readers; story
-- [ ] T063 [US5] Fill it from `route` in `webui/app/screens/chat/MessageList.tsx`, with the reasons in plain words in `webui/app/lib/messages.ts`; nothing for the usual model; vitest for a rule, a fallback and an old reply
-- [ ] T064 [US5] Add the cost of `also_used` to the reply's price in `webui/app/lib/messages.ts` and `MessageList.tsx`, each at its own model's price; vitest
-- [ ] T065 [P] [US5] In `core/usage/golden_tests.rs`: a reply with a reader, a failed model and a fallback costs the sum of its usage events, and that sum matches `route` and `also_used`
+- [X] T062 [P] [US5] Add the quiet "answered by" fact to the reply's header in `design/src/components/AgentReply/` or `AgentName/`, whichever draws the time, with its reason on hover, on focus and for screen readers; story
+- [X] T063 [US5] Fill it from `route` in `webui/app/screens/chat/MessageList.tsx`, with the reasons in plain words in `webui/app/lib/messages.ts`; nothing for the usual model; vitest for a rule, a fallback and an old reply
+- [X] T064 [US5] Add the cost of `also_used` to the reply's price in `webui/app/lib/messages.ts` and `MessageList.tsx`, each at its own model's price; vitest
+- [X] T065 [P] [US5] In `core/usage/golden_tests.rs`: a reply with a reader, a failed model and a fallback costs the sum of its usage events, and that sum matches `route` and `also_used`
 
 **Checkpoint**: choices are explained and costs add up.
 
@@ -197,11 +197,11 @@
 
 ### Implementation
 
-- [ ] T069 [US6] Return the typed failure from the image clients in `core/llm/media/{openai_shaped,venice,huggingface,hyperbolic,bedrock}.rs` through `VizierImageGenModel`, with the image differences of research R20 in `core/llm/failure.rs`; the text people see stays the same; tests per provider body
-- [ ] T070 [US6] Add to `core/schema/agent.rs`: `ImageGenToolSettings.collection`, `ImageGenProvider::for_provider`, and the table of how many reference images each takes (research R21); tests
-- [ ] T071 [US6] Open a collection on each call in `VizierImageGen` in `core/image_generation/mod.rs`, using `core/collections/`, with the time limits of research R20 and the `topic` and `references` rules; a real model keeps its single request
-- [ ] T072 [US6] Add `drawn_by` and `because` to the result in `core/agents/tools/image_gen/mod.rs`, with accurate `///` text; the owner's role is checked on each call
-- [ ] T073 [US6] Accept `kind: image` in `core/service/collections.rs`; check the setting in `core/service/agents.rs` and `agent_patch.rs`; add `image_gen` to `stopped_work`, the role check and the use counts; `kind=image` and `capability=image` in `core/service/catalogue.rs`; API
+- [X] T069 [US6] Return the typed failure from the image clients in `core/llm/media/{openai_shaped,venice,huggingface,hyperbolic,bedrock}.rs` through `VizierImageGenModel`, with the image differences of research R20 in `core/llm/failure.rs`; the text people see stays the same; tests per provider body
+- [X] T070 [US6] Add to `core/schema/agent.rs`: `ImageGenToolSettings.collection`, `ImageGenProvider::for_provider`, and the table of how many reference images each takes (research R21); tests
+- [X] T071 [US6] Open a collection on each call in `VizierImageGen` in `core/image_generation/mod.rs`, using `core/collections/`, with the time limits of research R20 and the `topic` and `references` rules; a real model keeps its single request
+- [X] T072 [US6] Add `drawn_by` and `because` to the result in `core/agents/tools/image_gen/mod.rs`, with accurate `///` text; the owner's role is checked on each call
+- [X] T073 [US6] Accept `kind: image` in `core/service/collections.rs`; check the setting in `core/service/agents.rs` and `agent_patch.rs`; add `image_gen` to `stopped_work`, the role check and the use counts; `kind=image` and `capability=image` in `core/service/catalogue.rs`; API
 - [ ] T074 [US6] Offer image collection models in `webui/app/screens/agents/MediaProviderSelect.tsx`, `MediaModelSelect.tsx` and `settings/Abilities.tsx`, with the field in `webui/app/lib/agentForm.ts`; "Add image model" in `settings-collection.tsx`; vitest
 
 **Checkpoint**: collections work for pictures.
@@ -225,12 +225,12 @@
 
 ### Implementation
 
-- [ ] T078 [US7] Add `CollectionRequirement` to `core/agent_file/vizierfile.rs` with its checks, and create `core/agent_file/collections.rs`: the one walk over every model choice in a file, and the rewrite in both directions (research R24)
-- [ ] T079 [US7] Write collections in `core/agent_file/export.rs` and name them in `ExportSummary` in `core/service/agent_file.rs`
-- [ ] T080 [US7] Work out `PlannedCollection` in `core/agent_file/inspect.rs`, and let `model_state` and the activity notes answer for a collection
-- [ ] T081 [US7] On Create, make what is still used and replace the references before the config is checked, in `core/service/agent_file.rs`, through a function in `core/service/collections.rs` that accepts models that are not connected; record what was made in `Staged` and remove it when undoing, in `core/agent_file/import.rs`
-- [ ] T082 [US7] API for T079 to T081 in `http/api/v1/agents/agent_file.rs`; report collections in the dry run in `crates/vizier/src/cli/agent_file.rs`
-- [ ] T083 [US7] Show them in `webui/app/screens/agents/export/ReviewStep.tsx`, `webui/app/screens/agents/import/SetupStep.tsx` and `webui/app/routes/agent-import.tsx`, offer one that will be made in the model choices of that page, and handle both in `webui/app/lib/importDraft.ts`; vitest
+- [X] T078 [US7] Add `CollectionRequirement` to `core/agent_file/vizierfile.rs` with its checks, and create `core/agent_file/collections.rs`: the one walk over every model choice in a file, and the rewrite in both directions (research R24)
+- [X] T079 [US7] Write collections in `core/agent_file/export.rs` and name them in `ExportSummary` in `core/service/agent_file.rs`
+- [X] T080 [US7] Work out `PlannedCollection` in `core/agent_file/inspect.rs`, and let `model_state` and the activity notes answer for a collection
+- [X] T081 [US7] On Create, make what is still used and replace the references before the config is checked, in `core/service/agent_file.rs`, through a function in `core/service/collections.rs` that accepts models that are not connected; record what was made in `Staged` and remove it when undoing, in `core/agent_file/import.rs`
+- [X] T082 [US7] API for T079 to T081 in `http/api/v1/agents/agent_file.rs`; report collections in the dry run in `crates/vizier/src/cli/agent_file.rs`
+- [X] T083 [US7] Show them in `webui/app/screens/agents/export/ReviewStep.tsx`, `webui/app/screens/agents/import/SetupStep.tsx` and `webui/app/routes/agent-import.tsx`, offer one that will be made in the model choices of that page, and handle both in `webui/app/lib/importDraft.ts`; vitest
 
 **Checkpoint**: all seven stories work.
 
@@ -238,8 +238,8 @@
 
 ## Phase 10: Polish
 
-- [ ] T084 [P] Write the docs people read: `docs/src/configuration/providers.md` (collections, fallback, rules, what is sent to the reader), `sharing.md` or the roles page (limits), `tools-embedding.md` (image collections, and that a late picture may be billed), `docs/src/getting-started/moving-an-agent.md` (collections that go along), `docs/src/api-integration/rest-api.md`
-- [ ] T085 [P] Update `docs/architecture/providers.md` (choosing, failures, pauses) and `docs/architecture/agents.md` (the role check, who it is for), add one line to "Rules that are easy to break" in `CLAUDE.md`, and add the entry points to `docs/feature-map.md`
+- [X] T084 [P] Write the docs people read: `docs/src/configuration/providers.md` (collections, fallback, rules, what is sent to the reader), `sharing.md` or the roles page (limits), `tools-embedding.md` (image collections, and that a late picture may be billed), `docs/src/getting-started/moving-an-agent.md` (collections that go along), `docs/src/api-integration/rest-api.md`
+- [X] T085 [P] Update `docs/architecture/providers.md` (choosing, failures, pauses) and `docs/architecture/agents.md` (the role check, who it is for), add one line to "Rules that are easy to break" in `CLAUDE.md`, and add the entry points to `docs/feature-map.md`
 - [ ] T086 [P] Add checklist entries to #82 for the `role.models` column and any other compatibility code (GitHub issue, no file)
 - [ ] T087 Lint hygiene: zero clippy warnings in the root workspace (Linux or WSL) and in `app/`, `just web-check` clean, no spec or task ids in comments, only new lines formatted
 - [ ] T088 Run `cargo test --workspace`, the PostgreSQL storage tests with migration `0037`, `proto_in_sync`, `every_operation_served` and `scripts/048-agent-state-read-check.sh`
@@ -250,21 +250,21 @@
 ## Dependencies & Execution Order
 
 ```text
-Setup → Foundational → US1 → US2 → US3
-                        │      │
-                        │      └→ US5 (route, also_used)
-                        └→ US4 (needs collections only)
-US2 + US3 + US4 → US6 → US7 → Polish
+Setup â†’ Foundational â†’ US1 â†’ US2 â†’ US3
+                        â”‚      â”‚
+                        â”‚      â””â†’ US5 (route, also_used)
+                        â””â†’ US4 (needs collections only)
+US2 + US3 + US4 â†’ US6 â†’ US7 â†’ Polish
 ```
 
 - T004 needs T003. T006 needs T005.
-- **US1**: T010 → T011 → T012 → T013; T015 → T016 to T018; T019 and T020 → T021 to T023.
-- **US2**: T027, T028 → T029 → T031 → T032, T033, T034. T030 before T031.
-- **US3**: T039, T040 → T041 → T042 → T043.
-- **US4**: T049 → T050 → T051 → T052 to T056 → T057 → T059, T060. May start after US1, but T051 and T029 change the same function, so one goes in first.
+- **US1**: T010 â†’ T011 â†’ T012 â†’ T013; T015 â†’ T016 to T018; T019 and T020 â†’ T021 to T023.
+- **US2**: T027, T028 â†’ T029 â†’ T031 â†’ T032, T033, T034. T030 before T031.
+- **US3**: T039, T040 â†’ T041 â†’ T042 â†’ T043.
+- **US4**: T049 â†’ T050 â†’ T051 â†’ T052 to T056 â†’ T057 â†’ T059, T060. May start after US1, but T051 and T029 change the same function, so one goes in first.
 - **US5**: T063 and T064 need T034. The rule reasons show once US3 is in.
-- **US6**: T069 and T070 → T071 → T072, T073 → T074, which also needs T068.
-- **US7**: T078 → T079, T080 → T081 → T082 → T083, which also needs T077. Needs US4 for the role check and US6 for image choices.
+- **US6**: T069 and T070 â†’ T071 â†’ T072, T073 â†’ T074, which also needs T068.
+- **US7**: T078 â†’ T079, T080 â†’ T081 â†’ T082 â†’ T083, which also needs T077. Needs US4 for the role check and US6 for image choices.
 
 ## Parallel Examples
 
@@ -284,3 +284,9 @@ US2 + US3 + US4 → US6 → US7 → Polish
 The spec puts all seven stories in the first version, so a release waits for all of them even if they are merged one by one.
 
 T036 and T045 need real keys. They block calling their story done, not the work after it.
+
+
+
+
+
+

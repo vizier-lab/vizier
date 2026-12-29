@@ -187,3 +187,7 @@ The tool asks for one image per call. A blocked prompt or a response with no ima
 |--------|-------------|
 | `sqlite` (default, only option) | Vector index in the workspace SQLite database via `sqlite-vec` |
 
+
+## Image collections
+
+Image generation can choose an image collection instead of one provider and model. The same fallback, pause and rule behaviour applies; `references` rules choose models that accept reference images, and a model that takes none is skipped. An image request that draws very late may still be billed by the provider even when another model answers first.

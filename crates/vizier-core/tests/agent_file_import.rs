@@ -75,7 +75,7 @@ fn person(user_id: &str, permissions: &[&str]) -> Principal {
     Principal {
         user_id: user_id.into(),
         username: user_id.into(),
-        role: Role { role_id: "r".into(), name: "r".into(), permissions: permissions.clone(), is_system: false, created_at: vizier_core::time::now() },
+        role: Role { role_id: "r".into(), name: "r".into(), permissions: permissions.clone(), is_system: false, created_at: vizier_core::time::now(), models: None },
         permissions,
         method: AuthMethod::Jwt,
     }

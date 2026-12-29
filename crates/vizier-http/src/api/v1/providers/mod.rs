@@ -489,6 +489,7 @@ mod dummyplug_provider_tests {
                 permissions: vec![],
                 is_system: true,
                 created_at: vizier_core::time::now(),
+                models: None,
             },
             permissions: vec![],
             method: crate::auth::AuthMethod::Jwt,
@@ -921,8 +922,9 @@ mod dummyplug_provider_tests {
 
         let models = list_models(
             State(state.clone()),
+            Extension(principal()),
             Path("amazon-bedrock-sso".into()),
-            Query(ModelsQuery { all: true, capability: None }),
+            Query(ModelsQuery { all: true, capability: None, for_agent: None }),
         )
         .await;
         assert_eq!(models.0, StatusCode::OK, "{:?}", models.1.0);

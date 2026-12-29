@@ -762,11 +762,10 @@ impl TelegramChannelReader {
                             break;
                         }
                         VizierResponseContent::Error { kind, message } => {
-                            let kind_str = kind.label();
                             let _ = crate::utils::telegram::send_message(
                                 &bot,
                                 chat_id,
-                                format!("**{}**: {}", kind_str, message),
+                                crate::channels::error_notice(&kind, &message),
                             )
                             .await;
                             break;
@@ -815,11 +814,10 @@ impl TelegramChannelReader {
                             break;
                         }
                         VizierResponseContent::Error { kind, message } => {
-                            let kind_str = kind.label();
                             let _ = crate::utils::telegram::send_message(
                                 &bot,
                                 chat_id,
-                                format!("**{}**: {}", kind_str, message),
+                                crate::channels::error_notice(&kind, &message),
                             )
                             .await;
                             break;
@@ -1359,11 +1357,10 @@ impl TurnRenderer {
                     if let Some(handle) = typing_handle.take() {
                         handle.abort();
                     }
-                    let kind_str = kind.label();
                     let _ = crate::utils::telegram::send_message(
                         &bot,
                         chat_id_copy,
-                        format!("**{}**: {}", kind_str, message),
+                        crate::channels::error_notice(&kind, &message),
                     )
                     .await;
                 }

@@ -130,3 +130,110 @@ fn fr021_every_old_figure_is_unchanged_or_explained() {
          entries that no longer change: {stale:#?}"
     );
 }
+
+#[test]
+fn a_reply_with_reader_failed_and_fallback_costs_the_sum_of_its_events() {
+    let catalogue = Catalogue::standard(load_seed());
+    let mut pricer = Pricer::new(&catalogue);
+    let sample = |n: u64| TokenCounts {
+        input: n * 1000,
+        cached: 0,
+        cache_write: 0,
+        output: n * 100,
+    };
+    let units = MediaUnits::default();
+    let mut picked: Vec<(String, String)> = Vec::new();
+    for (pid, provider) in &catalogue.models_dev().providers {
+        for model in provider.models.keys() {
+            let (cost, _) = pricer.priced(
+                UsageKind::Text,
+                &pid.to_string(),
+                model,
+                None,
+                false,
+                &units,
+                &sample(1),
+            );
+            if cost.is_some_and(|c| c > 0.0) {
+                picked.push((pid.to_string(), model.clone()));
+                if picked.len() == 3 {
+                    break;
+                }
+            }
+        }
+        if picked.len() == 3 {
+            break;
+        }
+    }
+    assert_eq!(picked.len(), 3, "three priced text models in the seed");
+    let mut price = |index: usize, n: u64| {
+        let (provider, model) = &picked[index];
+        pricer
+            .priced(UsageKind::Text, provider, model, None, false, &units, &sample(n))
+            .0
+            .expect("a priced model")
+    };
+    // One usage event each for the reader, the failed model and the fallback that answered.
+    let (reader, failed, fallback) = (1u64, 2u64, 3u64);
+    let sum_events = price(0, reader) + price(1, failed) + price(2, fallback);
+
+    let route = crate::schema::RouteInfo {
+        collection: crate::schema::new_collection_id(),
+        model: "m-1".into(),
+        chosen: crate::schema::RealModel::new(
+            picked[1].0.parse().unwrap(),
+            picked[1].1.clone(),
+        ),
+        reason: Some(crate::schema::RouteReason::Fallback {
+            from: crate::schema::RealModel::new(
+                picked[1].0.parse().unwrap(),
+                picked[1].1.clone(),
+            ),
+            cause: crate::llm::failure::Cause::Unavailable,
+        }),
+    };
+    let also_used = vec![
+        crate::schema::AlsoUsed {
+            provider: picked[0].0.parse().unwrap(),
+            model: picked[0].1.clone(),
+            input_tokens: sample(reader).input,
+            cached_input_tokens: 0,
+            cache_creation_input_tokens: 0,
+            output_tokens: sample(reader).output,
+        },
+        crate::schema::AlsoUsed {
+            provider: picked[1].0.parse().unwrap(),
+            model: picked[1].1.clone(),
+            input_tokens: sample(failed).input,
+            cached_input_tokens: 0,
+            cache_creation_input_tokens: 0,
+            output_tokens: sample(failed).output,
+        },
+    ];
+    let route_cost = price(2, fallback);
+    let also_cost = also_used
+        .iter()
+        .map(|model| {
+            pricer
+                .priced(
+                    UsageKind::Text,
+                    &model.provider.to_string(),
+                    &model.model,
+                    None,
+                    false,
+                    &units,
+                    &TokenCounts {
+                        input: model.input_tokens,
+                        cached: model.cached_input_tokens,
+                        cache_write: model.cache_creation_input_tokens,
+                        output: model.output_tokens,
+                    },
+                )
+                .0
+                .expect("a priced model")
+        })
+        .sum::<f64>();
+    assert_eq!(route.chosen.model, picked[1].1);
+    assert_eq!(also_used.len(), 2, "the reader and the failed model are both listed");
+    assert!((sum_events - (route_cost + also_cost)).abs() < 1e-9);
+}

@@ -70,10 +70,17 @@ export function useCatalogueProviders() {
     }
 }
 
+/** The letter tile a collection carries, from its name. */
+export function collectionMark(name: string): string {
+    const word = name.trim()
+    return (word[0] ?? '?').toUpperCase()
+}
+
 /** The props ProviderLogo / ProviderTile / ProviderRow take for a catalogue entry's logo. */
-export const logoOf = (p?: { logo?: string | null; logo_full_color?: boolean }) => ({
+export const logoOf = (p?: { logo?: string | null; logo_full_color?: boolean; origin?: string; name?: string }) => ({
     src: assetSrc(p?.logo),
     fullColor: p?.logo_full_color,
+    mark: p?.origin === 'collection' ? collectionMark(p.name ?? '') : undefined,
 })
 
 /** What the catalogue says about one model: null when it isn't listed, undefined while it loads. */

@@ -51,7 +51,7 @@ pub use api_version::ApiVersion;
 /// The API version this build serves, reported in `/utils/capabilities`. Raise `minor` in the
 /// same change that adds to the API, and refresh `api.lock.json` with `just api-lock`;
 /// `tests/api_lock.rs` refuses anything else (`docs/architecture/desktop.md`).
-pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 13 };
+pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 14 };
 
 /// The whole HTTP surface (REST API, WebSocket, OpenAPI and Swagger UI, the embedded WebUI)
 /// over a running engine, for a host that serves it itself.
@@ -406,6 +406,11 @@ where
         api::v1::providers::custom::remove,
         api::v1::providers::custom::fetch_models,
         api::v1::providers::custom::test,
+        api::v1::collections::list,
+        api::v1::collections::create,
+        api::v1::collections::get_collection,
+        api::v1::collections::update,
+        api::v1::collections::remove,
         api::v1::catalogue::catalogue_status,
         api::v1::catalogue::list_providers,
         api::v1::catalogue::list_models,
@@ -444,6 +449,17 @@ where
             vizier_core::catalogue::media::MediaCapability,
             vizier_core::catalogue::media::MediaModelSummary,
             api::v1::catalogue::MediaModels,
+            api::v1::collections::CollectionResponse,
+            api::v1::collections::CollectionDetailResponse,
+            api::v1::collections::CollectionBody,
+            vizier_core::service::collections::UsedByAgent,
+            vizier_core::service::collections::UsedModel,
+            vizier_core::service::collections::RoleRef,
+            vizier_core::schema::CollectionModel,
+            vizier_core::schema::CollectionKind,
+            vizier_core::schema::RealModel,
+            vizier_core::schema::Rule,
+            vizier_core::schema::RuleWhen,
             api::v1::ServerStatus,
             api::v1::search::SearchAgent,
             api::v1::search::SearchGroup,

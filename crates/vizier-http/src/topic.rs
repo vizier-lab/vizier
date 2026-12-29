@@ -929,6 +929,20 @@ impl TopicConnection {
                             error.message(),
                         )
                     })?;
+                vizier_core::service::topics::check_model_override_choice(
+                    &self.services,
+                    &principal,
+                    &choice.provider,
+                    &choice.model,
+                )
+                .await
+                .map_err(|error| {
+                    client_error(
+                        error.code().unwrap_or("model_not_allowed"),
+                        None,
+                        error.message(),
+                    )
+                })?;
             }
         }
         if let VizierRequestContent::AudioChat(recording, _) | VizierRequestContent::AudioPrompt(recording, _) =
@@ -1355,6 +1369,7 @@ mod tests {
                 permissions: vec![],
                 is_system: false,
                 created_at: vizier_core::time::now(),
+                models: None,
             },
             permissions: vec![],
             method,
@@ -1398,6 +1413,7 @@ mod tests {
                 permissions: vec![],
                 is_system: false,
                 created_at: vizier_core::time::now(),
+                models: None,
             },
             permissions: vec![],
             method,
@@ -1521,6 +1537,7 @@ mod tests {
                 permissions: vec![],
                 is_system: false,
                 created_at: vizier_core::time::now(),
+                models: None,
             },
             permissions: vec![],
             method,

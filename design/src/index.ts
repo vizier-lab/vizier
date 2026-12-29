@@ -49,6 +49,8 @@ export * from "./components/AgentHeader";
 export * from "./components/AgentName";
 export * from "./components/AgentPreviewCard";
 export * from "./components/AgentReply";
+export * from "./components/CollectionMark";
+export * from "./components/CollectionModelEditor";
 export * from "./components/AgentRow";
 export * from "./components/AgentDetailsList";
 export * from "./components/AgentSwitcher";

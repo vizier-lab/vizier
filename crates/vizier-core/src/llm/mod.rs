@@ -9,6 +9,7 @@ pub mod bedrock;
 pub mod dialect;
 pub mod effort;
 pub mod error;
+pub mod failure;
 pub mod http;
 pub mod media;
 pub mod model;

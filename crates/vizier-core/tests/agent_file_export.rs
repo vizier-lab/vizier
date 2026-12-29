@@ -63,6 +63,7 @@ fn person(user_id: &str, permissions: &[&str]) -> Principal {
             permissions: permissions.clone(),
             is_system: false,
             created_at: vizier_core::time::now(),
+            models: None,
         },
         permissions,
         method: AuthMethod::Jwt,

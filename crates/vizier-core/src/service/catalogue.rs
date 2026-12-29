@@ -19,9 +19,13 @@ use crate::{
     config::provider::ProviderId,
     dependencies::VizierDependencies,
     llm::{DialectKind, Effort, effort::Target},
-    schema::{CustomProvider, ProfileEntry},
+    schema::{Collection, CollectionKind, CustomProvider, ProfileEntry, RealModel},
     service::ServiceError,
-    storage::provider::{CustomProviderStorage, ProviderStorage},
+    storage::{
+        agent::AgentStorage,
+        collection::CollectionStorage,
+        provider::{CustomProviderStorage, ProviderStorage},
+    },
 };
 
 pub use crate::catalogue::RefreshStatus;
@@ -181,9 +185,10 @@ pub struct ProviderSummary {
 impl ProviderSummary {
     /// Whether an agent's chat model can be chosen from this provider now.
     pub fn can_chat(&self) -> bool {
-        self.dialect.is_some()
-            && self.kind != ProviderKind::Media
-            && (self.connection.status == "connected" || self.kind == ProviderKind::Local)
+        (self.origin == ProviderOrigin::Collection && self.model_count > 0)
+            || (self.dialect.is_some()
+                && self.kind != ProviderKind::Media
+                && (self.connection.status == "connected" || self.kind == ProviderKind::Local))
     }
 }
 
@@ -354,6 +359,9 @@ pub struct ModelSummary {
     /// models, which carry their own `cost`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pricing: Option<EntryPricingView>,
+    /// A collection model that has rules: the model it runs on depends on the message.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub routed: bool,
 }
 
 /// The thinking levels to offer for a model with these `caps`.
@@ -401,6 +409,7 @@ fn summarize(catalogue: &Catalogue, id: &ProviderId, m: &CatalogueModel) -> Mode
         origin: None,
         filled_from_catalogue: None,
         pricing: None,
+        routed: false,
     }
 }
 
@@ -429,6 +438,7 @@ fn bare(provider: &str, id: &str, context: Option<u64>, origin: &str) -> ModelSu
         origin: Some(origin.into()),
         filled_from_catalogue: None,
         pricing: None,
+        routed: false,
     }
 }
 
@@ -486,6 +496,7 @@ pub fn custom_models(deps: &VizierDependencies, custom: &CustomProvider) -> Vec<
                 origin: None,
                 filled_from_catalogue: Some(filled),
                 pricing: None,
+                routed: false,
             }
         })
         .collect()
@@ -528,6 +539,120 @@ async fn fill_ollama_levels(deps: &VizierDependencies, models: &mut [ModelSummar
         model.caps.effort =
             levels(&deps.catalogue, &ProviderId::OLLAMA, &model.id, Some(DialectKind::Ollama), &caps);
     }
+}
+
+/// One real model as a picker knows it, without the collection around it.
+async fn real_model_summary(
+    deps: &VizierDependencies,
+    real: &RealModel,
+    all: bool,
+    capability: ModelCapability,
+) -> Option<ModelSummary> {
+    if real.provider.is_collection() {
+        return None;
+    }
+    Box::pin(models_for(deps, &real.provider, all, capability))
+        .await?
+        .into_iter()
+        .find(|m| m.id == real.model)
+}
+
+/// A collection's models for one capability. Each takes its usual model's limits and
+/// abilities, and reads images when any model in it does.
+async fn collection_models(
+    deps: &VizierDependencies,
+    collection: &Collection,
+    capability: ModelCapability,
+    all: bool,
+) -> Option<Vec<ModelSummary>> {
+    let kind = match capability {
+        ModelCapability::Chat => CollectionKind::Chat,
+        ModelCapability::Image => CollectionKind::Image,
+        ModelCapability::Embedding => return None,
+    };
+    let mut out = Vec::new();
+    for model in collection.models.iter().filter(|m| m.kind == kind) {
+        let Some(usual) = model.steps.first() else {
+            continue;
+        };
+        let base = match real_model_summary(deps, usual, all, capability).await {
+            Some(summary) => summary,
+            None => bare(usual.provider.as_str(), &usual.model, None, "server"),
+        };
+        let mut reads_images = base.caps.image_input == Some(true);
+        for real in model
+            .steps
+            .iter()
+            .skip(1)
+            .chain(model.rules.iter().map(|r| &r.r#use))
+            .chain(model.reader.iter())
+        {
+            if !reads_images
+                && let Some(summary) = real_model_summary(deps, real, all, capability).await
+            {
+                reads_images = summary.caps.image_input == Some(true);
+            }
+        }
+        out.push(ModelSummary {
+            id: model.id.clone(),
+            name: model.name.clone(),
+            default: false,
+            logo: None,
+            logo_full_color: false,
+            limit: base.limit,
+            caps: ModelCaps {
+                image_input: reads_images.then_some(true).or(base.caps.image_input),
+                ..base.caps
+            },
+            cost: base.cost,
+            status: base.status,
+            release_date: base.release_date,
+            knowledge: base.knowledge,
+            origin: None,
+            filled_from_catalogue: None,
+            pricing: None,
+            routed: !model.rules.is_empty(),
+        });
+    }
+    Some(out)
+}
+
+/// Collections that hold at least one chat model, as provider summaries for the chat picker.
+async fn collection_summaries(deps: &VizierDependencies, kind: CollectionKind) -> Vec<ProviderSummary> {
+    let collections = deps.storage.list_collections().await.unwrap_or_default();
+    collections
+        .into_iter()
+        .filter_map(|collection| {
+            let model_count = collection
+                .models
+                .iter()
+                .filter(|m| m.kind == kind)
+                .count();
+            if model_count == 0 {
+                return None;
+            }
+            Some(ProviderSummary {
+                id: collection.id,
+                name: collection.name,
+                origin: ProviderOrigin::Collection,
+                kind: ProviderKind::Cloud,
+                dialect: None,
+                logo: None,
+                logo_full_color: false,
+                model_count,
+                connection: Connection {
+                    status: "connected".into(),
+                    source: None,
+                },
+                env: vec![],
+                fields: vec![],
+                popular: false,
+                endpoint: None,
+                doc: None,
+                guide: None,
+            })
+        })
+        .collect()
 }
 
 /// What a picker is choosing a model for (contracts `media-and-test.md` §2–§3, FR-033a).
@@ -603,6 +728,10 @@ pub async fn models_for(
     all: bool,
     capability: ModelCapability,
 ) -> Option<Vec<ModelSummary>> {
+    if id.is_collection() {
+        let collection = deps.storage.get_collection(id).await.ok().flatten()?;
+        return collection_models(deps, &collection, capability, all).await;
+    }
     if let Ok(Some(custom)) = deps.storage.get_custom_provider(id).await {
         return Some(custom_models(deps, &custom));
     }
@@ -915,6 +1044,7 @@ fn entry_model(catalogue: &Catalogue, entry: &ProfileEntry) -> ModelSummary {
         origin: Some(INFERENCE_PROFILE_ORIGIN.into()),
         filled_from_catalogue: None,
         pricing: Some(EntryPricingView::of(&pricing)),
+        routed: false,
     }
 }
 
@@ -991,6 +1121,57 @@ pub async fn refresh(
 }
 
 /// The selectable providers, filtered by name, kind and connection.
+/// What the caller may use: the agent owner's limit for `for_agent`, else the caller's role
+/// (or everything with `settings:providers`). A storage error refuses.
+pub async fn allowed_for(
+    deps: &VizierDependencies,
+    who: &Principal,
+    for_agent: Option<&str>,
+) -> Result<crate::model_access::Allowed, ServiceError> {
+    if let Some(agent_id) = for_agent {
+        let config = deps
+            .storage
+            .get_agent(agent_id)
+            .await
+            .map_err(|e| ServiceError::Internal(e.to_string()))?
+            .ok_or_else(|| ServiceError::NotFound("Agent not found".into()))?;
+        if !crate::access::can_view_agent(who, &config) {
+            return Err(ServiceError::Forbidden("Access denied".into()));
+        }
+        return Ok(crate::model_access::for_agent(&deps.storage, &config)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!("could not read the role model limit; refusing: {e}");
+                crate::model_access::Allowed::Only(Vec::new())
+            }));
+    }
+    if who.permissions.iter().any(|p| p == "settings:providers")
+        || who.role.permissions.iter().any(|p| p == "settings:providers")
+    {
+        return Ok(crate::model_access::Allowed::Every);
+    }
+    Ok(crate::model_access::for_person(&deps.storage, &who.user_id)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!("could not read the role model limit; refusing: {e}");
+            crate::model_access::Allowed::Only(Vec::new())
+        }))
+}
+
+pub async fn list_providers_allowed(
+    deps: &VizierDependencies,
+    allowed: &crate::model_access::Allowed,
+    q: Option<&str>,
+    kind: Option<&str>,
+    connected: Option<bool>,
+) -> Vec<ProviderSummary> {
+    list_providers(deps, q, kind, connected)
+        .await
+        .into_iter()
+        .filter(|p| allowed.permits(&p.id))
+        .collect()
+}
+
 pub async fn list_providers(
     deps: &VizierDependencies,
     q: Option<&str>,
@@ -999,8 +1180,14 @@ pub async fn list_providers(
 ) -> Vec<ProviderSummary> {
     crate::catalogue::maybe_refresh(deps);
     let q = q.map(str::to_lowercase).filter(|q| !q.is_empty());
-    provider_summaries(deps)
-        .await
+    let mut summaries = provider_summaries(deps).await;
+    if kind == Some("chat") {
+        summaries.extend(collection_summaries(deps, CollectionKind::Chat).await);
+    }
+    if kind == Some("image") {
+        summaries.extend(collection_summaries(deps, CollectionKind::Image).await);
+    }
+    summaries
         .into_iter()
         .filter(|p| {
             q.as_deref().is_none_or(|q| {
@@ -1008,7 +1195,11 @@ pub async fn list_providers(
             })
         })
         .filter(|p| match kind {
-            Some("chat") => p.dialect.is_some(),
+            Some("chat") => p.dialect.is_some() || p.origin == ProviderOrigin::Collection,
+            Some("image") => {
+                crate::schema::agent::ImageGenProvider::for_provider(&p.id).is_some()
+                    || p.origin == ProviderOrigin::Collection
+            }
             Some("media") => p.kind == ProviderKind::Media || MEDIA_PROVIDERS.contains(&p.id.as_str()),
             Some("local") => p.kind == ProviderKind::Local,
             Some("custom") => p.origin == ProviderOrigin::Custom,
@@ -1021,6 +1212,21 @@ pub async fn list_providers(
 /// One provider's models for one capability. `capability` is `chat` when absent, so every
 /// existing caller keeps the list it had; an unknown value is refused rather than read as chat,
 /// because a media picker silently handed chat models would offer what the call later refuses.
+pub async fn list_models_allowed(
+    deps: &VizierDependencies,
+    id: &str,
+    all: bool,
+    capability: Option<&str>,
+    allowed: &crate::model_access::Allowed,
+) -> Result<Vec<ModelSummary>, ServiceError> {
+    if let Ok(parsed) = ProviderId::parse(id)
+        && !allowed.permits(&parsed)
+    {
+        return Ok(Vec::new());
+    }
+    list_models(deps, id, all, capability).await
+}
+
 pub async fn list_models(
     deps: &VizierDependencies,
     id: &str,
@@ -1055,6 +1261,23 @@ pub async fn validate_chat_model_override(
         code: Some("model_override_unavailable".into()),
     };
     let provider = ProviderId::parse(&choice.provider).map_err(|_| unavailable())?;
+    if provider.is_collection() {
+        let collection = deps
+            .storage
+            .get_collection(&provider)
+            .await
+            .ok()
+            .flatten()
+            .ok_or_else(unavailable)?;
+        if collection
+            .models
+            .iter()
+            .any(|m| m.id == choice.model && m.kind == CollectionKind::Chat)
+        {
+            return Ok((provider, choice.model.clone()));
+        }
+        return Err(unavailable());
+    }
     let providers = provider_summaries(deps).await;
     let eligible = providers.iter().any(|summary| summary.id == provider && summary.can_chat());
     if !eligible {

@@ -16,7 +16,7 @@ use crate::{
     agents::steps::{StepRecorder, TurnRef},
     agents::{
         agent::{
-            model::{VizierModel, usage::UsageScope},
+            model::{ForWhom, ModelCache, RouteInput, VizierModel, strip_foreign_reasoning, usage::UsageScope},
             system_prompt::{
                 boot::boot_md,
                 context::{changed_client_context, context_md, context_md_with, with_context},
@@ -94,6 +94,8 @@ pub struct VizierAgent {
     agent_id: AgentId,
     deps: VizierDependencies,
     model: VizierModel,
+    /// Built real models kept between pieces of work; dropped when the agent restarts.
+    model_cache: ModelCache,
     /// Built once per instance; integration changes never rebuild it.
     base: Arc<BaseTools>,
     /// The composed tools. A turn loads one snapshot at its start and keeps it to the end
@@ -107,7 +109,7 @@ pub struct VizierAgent {
     pub(crate) checkpointed: Arc<tokio::sync::Notify>,
     stt: Option<Arc<VizierStt>>,
     tts: Option<Arc<VizierTts>>,
-    image_gen: Option<Arc<VizierImageGen>>,
+image_gen: Option<Arc<VizierImageGen>>,
 }
 
 /// Why a run can't start: which of the agent's models, and whose setting names it.
@@ -224,6 +226,7 @@ impl VizierAgent {
             agent_id,
             deps: deps.clone(),
             model,
+            model_cache: ModelCache::default(),
             base,
             tools,
             refresh_lock: Arc::new(Mutex::new(())),
@@ -787,18 +790,42 @@ impl VizierAgent {
         span
     }
 
-    /// The model `activity` runs on.
+    /// The model `activity` runs on. The agent's own models follow its owner's role.
     async fn model_for(&self, activity: AgentActivity) -> Result<VizierModel> {
         let choice = self.config.choice_for(activity);
-        self.model_of(&choice).await.map_err(|error| unavailable_model(activity, &choice, &error))
+        self.model_of(&choice, ForWhom::Owner)
+            .await
+            .map_err(|error| unavailable_model(activity, &choice, &error))
     }
 
-    /// The agent's own model when `choice` is it, else one built for the turn.
-    async fn model_of(&self, choice: &RunChoice) -> Result<VizierModel> {
-        if choice == self.model.choice() {
-            return Ok(self.model.clone());
+    /// The agent's own model when `choice` is it, else one built for the turn. A collection is
+    /// always built anew so a saved change applies from the next piece of work.
+    async fn model_of(&self, choice: &RunChoice, whom: ForWhom<'_>) -> Result<VizierModel> {
+        if !choice.provider.is_collection() && choice == self.model.choice() {
+            // Still check the role: an agent stopped by a limit must not reuse the model it
+            // started with.
+            let allowed = match whom {
+                ForWhom::Owner => {
+                    crate::model_access::for_agent(&self.storage, &self.config).await
+                }
+                ForWhom::Person(user_id) => {
+                    crate::model_access::for_person(&self.storage, user_id).await
+                }
+            };
+            let permitted = allowed.map(|a| a.permits(&choice.provider)).unwrap_or(false);
+            if permitted {
+                return Ok(self.model.clone());
+            }
         }
-        VizierModel::for_choice(&self.agent_id, &self.deps, &self.config, choice.clone()).await
+        VizierModel::for_choice_with_cache(
+            &self.agent_id,
+            &self.deps,
+            &self.config,
+            choice.clone(),
+            Some(&self.model_cache),
+            whom,
+        )
+        .await
     }
 
     /// The model a turn runs on: what its message chose, else what the hiring turn ran on for a
@@ -810,8 +837,13 @@ impl VizierAgent {
             choice.effort = req.effort_override;
         }
         let Some(chosen) = &req.model_override else {
+            let principal = self.hired_principal(session).await;
+            let whom = match principal.as_deref() {
+                Some(user_id) => ForWhom::Person(user_id),
+                None => ForWhom::Owner,
+            };
             return self
-                .model_of(&choice)
+                .model_of(&choice, whom)
                 .await
                 .map_err(|error| unavailable_model(activity, &choice, &error));
         };
@@ -820,7 +852,11 @@ impl VizierAgent {
                 crate::service::catalogue::validate_chat_model_override(&self.deps, chosen)
                     .await
                     .map_err(|error| anyhow::anyhow!(error.message().to_string()))?;
-            self.model_of(&RunChoice { provider, model, ..choice }).await
+            let whom = match req.sender.as_ref() {
+                Some(sender) => ForWhom::Person(sender.user_id.as_str()),
+                None => ForWhom::Owner,
+            };
+            self.model_of(&RunChoice { provider, model, ..choice }, whom).await
         }
         .await
         .map_err(|error: anyhow::Error| anyhow::anyhow!("The selected model is unavailable: {error}"))
@@ -833,6 +869,20 @@ impl VizierAgent {
         };
         use crate::storage::subagent::SubagentStorage as _;
         self.storage.subagent_by_worker(topic).await.ok().flatten()?.run_choice
+    }
+
+    /// The person a temporary worker's principal is, when it has one.
+    async fn hired_principal(&self, session: &VizierSession) -> Option<String> {
+        let (VizierChannelId::Subagent, Some(topic)) = (&session.1, session.2.as_deref()) else {
+            return None;
+        };
+        use crate::storage::subagent::SubagentStorage as _;
+        self.storage
+            .subagent_by_worker(topic)
+            .await
+            .ok()
+            .flatten()?
+            .principal_user_id
     }
 
     /// What a conversation's runs use when a message doesn't choose for itself.
@@ -917,11 +967,12 @@ impl VizierAgent {
             Ok(model) => model,
             // Never another model instead: whoever set this one is told it can't run.
             Err(error) => {
+                let message = error.to_string();
                 let response = VizierResponse {
                     timestamp: crate::time::now(),
                     content: VizierResponseContent::Error {
-                        kind: ErrorKind::ProviderUnavailable,
-                        message: error.to_string(),
+                        kind: ErrorKind::classify(&message),
+                        message,
                     },
                     attachments: vec![],
                     ..Default::default()
@@ -972,6 +1023,28 @@ impl VizierAgent {
                     }
                     other => other,
                 };
+            }
+        }
+
+        // Choose the model by the message (after voice is written out). This changes which real
+        // model answers, not the choice pair the agent was built from.
+        let session_channel = session.1.clone();
+        let routing_message = match &session_channel {
+            VizierChannelId::Dream(..) | VizierChannelId::Reflection(_) => None,
+            _ => route_message_text(&req),
+        };
+        if let Some(text) = routing_message {
+            let (earlier, last, chat_tokens) = routing_history(&session_history, &text);
+            let input = RouteInput {
+                message: Some(text),
+                earlier,
+                has_images: has_image_attachments(&req),
+                chat_tokens,
+                last,
+                session: Some(session.clone()),
+            };
+            if let Err(e) = turn_model.choose_with_route(&self.deps, &self.config, input).await {
+                tracing::debug!("collection route choice failed: {e}");
             }
         }
 
@@ -1342,7 +1415,10 @@ impl VizierAgent {
         ),
         (anyhow::Error, Vec<Message>),
     > {
-        let model = match self.model_of(&self.session_choice(&ctx.session).await).await {
+        let model = match self
+            .model_of(&self.session_choice(&ctx.session).await, ForWhom::Owner)
+            .await
+        {
             Ok(model) => model,
             Err(error) => return Err((error, history)),
         };
@@ -1462,14 +1538,18 @@ impl VizierAgent {
         session: &VizierSession,
         asker: &crate::agents::asker::Asker,
         client_told: &mut Vec<String>,
-    ) -> Vec<Part> {
+    ) -> (Vec<Part>, bool) {
         let taken = inbox.take();
         if taken.is_empty() {
-            return vec![];
+            return (vec![], false);
         }
+        let mut brought_image = false;
         let mut prepared = Vec::with_capacity(taken.len());
         for item in &taken {
             let mut request = item.request.clone();
+            if request.attachments.iter().any(attachment_is_image) {
+                brought_image = true;
+            }
             let files = self.admit_attachments(session, &mut request).await;
             request.mid_turn = true;
             let mut text = request
@@ -1493,7 +1573,7 @@ impl VizierAgent {
                 for item in taken.into_iter().rev() {
                     queue.push_front(item);
                 }
-                return vec![];
+                return (vec![], false);
             }
         };
         let mut parts = Vec::with_capacity(saved.len());
@@ -1537,7 +1617,7 @@ impl VizierAgent {
         for skipped in taken.into_iter().flatten() {
             tracing::debug!(agent_id = %session.0, turn = ?skipped.turn.id, "a waiting message was cancelled before the turn could read it");
         }
-        parts
+        (parts, brought_image)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1653,6 +1733,8 @@ impl VizierAgent {
                 .record("vizier.prune.outputs", pruned.pruned as u64)
                 .record("vizier.prune.tokens_removed", pruned.tokens_removed);
             let scope = UsageScope::turn(Some(ctx.session.clone()), guard.turn(), turn_depth as u32);
+            model.set_last_context_size(current_context_size);
+            let mark = model.candidate_index();
             // The wrap-up is left to finish: a message waiting for it runs as its own turn.
             let response = tokio::select! {
                 biased;
@@ -1662,9 +1744,15 @@ impl VizierAgent {
             let Some(response) = response else {
                 // Nothing of the dropped attempt was shown: read the message and ask again.
                 if let Some(inbox) = steer {
-                    let arrived = self
+                    let (arrived, brought_image) = self
                         .read_steered(inbox, &ctx.session, &ctx.asker, &mut client_told)
                         .await;
+                    if brought_image && model.move_for_images() {
+                        strip_foreign_reasoning(&mut history);
+                        if let Some(recorder) = steps.as_deref_mut() {
+                            recorder.set_writer(model.model_ref());
+                        }
+                    }
                     if !arrived.is_empty() {
                         history.push(message.clone());
                         full_history.push(message.clone());
@@ -1676,6 +1764,12 @@ impl VizierAgent {
             };
             let response = response
                 .map_err(|e| fail_turn(e, full_history.clone(), Some(message.clone()), vec![]))?;
+            if model.moved_since(mark) {
+                strip_foreign_reasoning(&mut history);
+                if let Some(recorder) = steps.as_deref_mut() {
+                    recorder.set_writer(model.model_ref());
+                }
+            }
             let (choices, usage) = (response.content, response.usage);
             let choices = if wrapping_up {
                 answer_without_tool_calls(choices)
@@ -1725,6 +1819,7 @@ impl VizierAgent {
             total_output_tokens += usage.output_tokens;
             total_tokens += usage.total_tokens;
             current_context_size = Some(usage.input_tokens);
+            model.set_last_context_size(current_context_size);
 
             let (tool_calls, others): (Vec<_>, Vec<_>) = choices
                 .iter()
@@ -1754,6 +1849,7 @@ impl VizierAgent {
                 // and it's what keeps the session's next turn small.
                 self.maybe_checkpoint(
                     model,
+                    true,
                     snapshot,
                     current_context_size,
                     &mut history,
@@ -1987,7 +2083,16 @@ impl VizierAgent {
                 arrived.push(Part::Text(text));
             }
             if let Some(inbox) = steer {
-                arrived.extend(self.read_steered(inbox, &ctx.session, &ctx.asker, &mut client_told).await);
+                let (steered, brought_image) = self
+                    .read_steered(inbox, &ctx.session, &ctx.asker, &mut client_told)
+                    .await;
+                arrived.extend(steered);
+                if brought_image && model.move_for_images() {
+                    strip_foreign_reasoning(&mut history);
+                    if let Some(recorder) = steps.as_deref_mut() {
+                        recorder.set_writer(model.model_ref());
+                    }
+                }
             }
             let delivery = (!arrived.is_empty()).then_some(Message::User(arrived));
 
@@ -2026,40 +2131,49 @@ impl VizierAgent {
 
             // Only now, with every tool call of the reply answered: checkpointing between the
             // completion and its tool results dropped the calls the results answer (#63).
-            self.maybe_checkpoint(
-                model,
-                snapshot,
-                current_context_size,
-                &mut history,
-                &request,
-                Some(&message),
-                &hooks,
-                ctx,
-            )
-            .await;
+            let checkpointed = self
+                .maybe_checkpoint(
+                    model,
+                    false,
+                    snapshot,
+                    current_context_size,
+                    &mut history,
+                    &request,
+                    Some(&message),
+                    &hooks,
+                    ctx,
+                )
+                .await;
+            if checkpointed {
+                current_context_size = None;
+                model.set_last_context_size(None);
+            }
         }
 
         let attachments = ctx.pending_attachments.lock().await.drain(..).collect();
 
         guard.succeeded();
+        let totals = model.current_totals();
         Ok((
             output,
             VizierResponseStats {
                 total_tokens,
-                total_cached_input_tokens,
-                total_input_tokens,
-                total_output_tokens,
+                total_cached_input_tokens: totals.cached,
+                total_input_tokens: totals.input,
+                total_output_tokens: totals.output,
                 input_tokens,
                 cached_input_tokens,
                 duration: start.elapsed(),
                 cache_creation_input_tokens,
-                total_cache_creation_input_tokens,
+                total_cache_creation_input_tokens: totals.cache_write,
                 current_context_size,
                 context_window: model.context_window(),
                 depth_exhausted,
                 ended_by_tool,
                 provider: Some(model.info().provider.clone()),
                 model: Some(model.info().model.clone()),
+                route: model.route_info(),
+                also_used: model.also_used(),
             },
             attachments,
             full_history,
@@ -2108,6 +2222,7 @@ impl VizierAgent {
     async fn maybe_checkpoint(
         &self,
         model: &VizierModel,
+        end_of_reply: bool,
         tools: &VizierTools,
         context_size: Option<u64>,
         history: &mut Vec<Message>,
@@ -2115,13 +2230,13 @@ impl VizierAgent {
         next: Option<&Message>,
         hooks: &Option<Arc<VizierSessionHooks>>,
         ctx: &ToolContext,
-    ) {
-        let (Some(ctx_size), Some(ctx_window)) = (context_size, model.context_window()) else {
-            return;
+    ) -> bool {
+        let (Some(ctx_size), Some(ctx_window)) = (context_size, model.checkpoint_window(end_of_reply)) else {
+            return false;
         };
         let usage_ratio = ctx_size as f64 / ctx_window as f64;
         if usage_ratio < self.config.checkpoint_threshold {
-            return;
+            return false;
         }
         tracing::info!(
             "Context window usage at {:.1}% ({} / {} tokens), creating checkpoint",
@@ -2147,7 +2262,7 @@ impl VizierAgent {
                     "checkpoint handover failed, continuing without compacting: {}",
                     e
                 );
-                return;
+                return false;
             }
         };
 
@@ -2187,6 +2302,7 @@ impl VizierAgent {
         }
         history.push(request.clone());
         history.extend(in_progress);
+        true
     }
 
     /// Save one tool attachment as a session file of the turn's conversation; answers the name
@@ -2303,12 +2419,17 @@ impl VizierAgent {
         ctx: &ToolContext,
     ) -> Result<Option<String>> {
         let scope = UsageScope::handover(Some(ctx.session.clone()));
-        generate_handover_with_model(&self.model, history, reactions, &scope).await
+        let model = self.model_for(AgentActivity::Chat).await?;
+        generate_handover_with_model(&model, history, reactions, &scope).await
     }
 
-    /// `entries` as the agent's own model is sent them.
-    pub fn replay(&self, entries: &[SessionHistory]) -> Vec<Message> {
-        self.model.replay(entries)
+    /// `entries` as the agent's chat model of the moment is sent them.
+    pub async fn replay(&self, entries: &[SessionHistory]) -> Vec<Message> {
+        let choice = self.config.choice_for(AgentActivity::Chat);
+        match self.model_of(&choice, ForWhom::Owner).await {
+            Ok(model) => model.replay(entries),
+            Err(_) => self.model.replay(entries),
+        }
     }
 
     pub fn skills(&self) -> &VizierSkills {
@@ -2486,16 +2607,23 @@ impl VizierAgent {
                     message = with_wrap_up_note(message, max_turn_depth);
                 }
 
+                let request = if pruned {
+                    pruned_completion_request(&history, &message, &tools, wrapping_up).0
+                } else {
+                    completion_request(&history, &message, &tools, wrapping_up)
+                };
+                model.set_last_context_size(current_context_size);
+                let mark = model.candidate_index();
                 let response = model
-                    .complete(
-                        if pruned {
-                            pruned_completion_request(&history, &message, &tools, wrapping_up).0
-                        } else {
-                            completion_request(&history, &message, &tools, wrapping_up)
-                        },
+                    .complete_until(
+                        request,
+                        Some(start + *self.config.prompt_timeout),
                         &UsageScope::turn(Some(ctx.session.clone()), &turn, turn_depth as u32),
                     )
                     .await?;
+                if model.moved_since(mark) {
+                    strip_foreign_reasoning(&mut history);
+                }
                 let usage = response.usage;
                 let choices = if wrapping_up {
                     answer_without_tool_calls(response.content)
@@ -2519,6 +2647,7 @@ impl VizierAgent {
                 total_output_tokens += usage.output_tokens;
                 total_tokens += usage.total_tokens;
                 current_context_size = Some(usage.input_tokens);
+                model.set_last_context_size(current_context_size);
 
                 let (tool_calls, others): (Vec<_>, Vec<_>) = choices
                     .iter()
@@ -2650,24 +2779,27 @@ impl VizierAgent {
                 }
             }
 
-            Ok((
+                let totals = model.current_totals();
+                Ok((
                 output,
                 VizierResponseStats {
                     total_tokens,
-                    total_cached_input_tokens,
-                    total_input_tokens,
-                    total_output_tokens,
+                    total_cached_input_tokens: totals.cached,
+                    total_input_tokens: totals.input,
+                    total_output_tokens: totals.output,
                     input_tokens,
                     cached_input_tokens,
                     duration: start.elapsed(),
                     cache_creation_input_tokens,
-                    total_cache_creation_input_tokens,
+                    total_cache_creation_input_tokens: totals.cache_write,
                     current_context_size,
                     context_window: model.context_window(),
                     depth_exhausted,
                     ended_by_tool: None,
                     provider: Some(model.info().provider.clone()),
                     model: Some(model.info().model.clone()),
+                    route: model.route_info(),
+                    also_used: model.also_used(),
                 },
             ))
         })
@@ -2677,6 +2809,81 @@ impl VizierAgent {
         }
         outcome
     }
+}
+
+/// The model is not asked for a title or other extra work when a request carries no message.
+fn route_message_text(req: &VizierRequest) -> Option<String> {
+    let text = match &req.content {
+        VizierRequestContent::Chat(text)
+        | VizierRequestContent::Prompt(text)
+        | VizierRequestContent::Unattended(text) => text.clone(),
+        VizierRequestContent::AudioChat(_, Some(text))
+        | VizierRequestContent::AudioPrompt(_, Some(text)) => text.clone(),
+        VizierRequestContent::SubagentTask(brief) => brief.text.clone(),
+        VizierRequestContent::SubagentReply(reply) => reply.text.clone(),
+        VizierRequestContent::QuestionAnswer(answer) => answer.text.clone(),
+        _ => return None,
+    };
+    (!text.trim().is_empty()).then_some(text)
+}
+
+fn attachment_is_image(attachment: &VizierAttachment) -> bool {
+    get_mime_type(&attachment.filename).starts_with("image/")
+}
+
+fn has_image_attachments(req: &VizierRequest) -> bool {
+    req.attachments.iter().any(attachment_is_image)
+}
+
+/// The texts before this message, the last reply's route and the chat's estimated tokens.
+fn routing_history(
+    session_history: &[SessionHistory],
+    message: &str,
+) -> (Vec<String>, Option<crate::schema::RouteInfo>, u64) {
+    let mut texts: Vec<String> = Vec::new();
+    let mut last_route = None;
+    let mut last_context_size = None;
+    for entry in session_history {
+        match &entry.content {
+            SessionHistoryContent::Request(req) => {
+                if let Some(text) = route_message_text(req) {
+                    texts.push(text);
+                }
+            }
+            SessionHistoryContent::Response(response) => {
+                let (content, stats) = match &response.content {
+                    VizierResponseContent::Message { content, stats } => {
+                        (Some(content.as_str()), stats.as_ref())
+                    }
+                    VizierResponseContent::AudioReply(_, content, stats) => {
+                        (content.as_deref(), stats.as_ref())
+                    }
+                    _ => (None, None),
+                };
+                if let Some(text) = content
+                    && !text.is_empty()
+                {
+                    texts.push(text.to_string());
+                }
+                if let Some(stats) = stats {
+                    if stats.current_context_size.is_some() {
+                        last_context_size = stats.current_context_size;
+                    }
+                    if stats.route.is_some() {
+                        last_route = stats.route.clone();
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let estimate = |parts: &[String]| crate::usage::record::estimate_tokens(parts);
+    let new_tokens = estimate(&[message.to_string()]);
+    let chat_tokens = match last_context_size {
+        Some(previous) => previous.saturating_add(new_tokens),
+        None => estimate(&texts).saturating_add(new_tokens),
+    };
+    (texts, last_route, chat_tokens)
 }
 
 /// The checkpoint handover as a system message.

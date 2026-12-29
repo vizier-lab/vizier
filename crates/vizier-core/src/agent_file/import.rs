@@ -53,6 +53,8 @@ pub struct Staged {
     skills: Vec<String>,
     tasks: Vec<(Task, bool)>,
     triggers: Vec<(crate::schema::trigger::Trigger, bool)>,
+    /// Collections made just for this import, removed when the import is undone.
+    pub collections: Vec<crate::config::provider::ProviderId>,
 }
 
 /// Writes one part of the file under `agent_id`.
@@ -340,6 +342,11 @@ pub async fn purge(deps: &VizierDependencies, agent_id: &str, staged: &Staged) {
     for slug in &staged.skills {
         if let Err(e) = deps.skills.remove(&scope, slug).await {
             tracing::warn!(agent_id, slug, "could not remove a skill a failed import staged: {e}");
+        }
+    }
+    for id in &staged.collections {
+        if let Err(e) = crate::storage::collection::CollectionStorage::delete_collection(&*deps.storage, id).await {
+            tracing::warn!(collection = %id, "could not remove a collection a failed import made: {e}");
         }
     }
 }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
 import { allProviders, type ProviderSummary } from '../api/endpoints/catalogue'
+import { listCollections, type Collection } from '../api/endpoints/collections'
 import {
     catalogueStatus,
     connectedProviders,
@@ -39,6 +40,7 @@ export default function SettingsProviders() {
     const [connected, setConnected] = useState<ConnectedProvider[]>()
     const [custom, setCustom] = useState<CustomProvider[]>([])
     const [catalogue, setCatalogue] = useState<ProviderSummary[]>([])
+    const [collections, setCollections] = useState<Collection[]>([])
     const [status, setStatus] = useState<CatalogueStatus>()
     const [error, setError] = useState<string>()
     const [connecting, setConnecting] = useState<{ provider: ProviderSummary; editing: boolean; session?: SsoStateView } | null>(
@@ -52,11 +54,12 @@ export default function SettingsProviders() {
     const load = useCallback(async () => {
         invalidateCatalogue()
         try {
-            const [c, cu, all, st] = await Promise.all([connectedProviders(), customProviders(), allProviders(), catalogueStatus().catch(() => undefined)])
+            const [c, cu, all, st, cols] = await Promise.all([connectedProviders(), customProviders(), allProviders(), catalogueStatus().catch(() => undefined), listCollections().catch(() => [])])
             setConnected(c ?? [])
             setCustom(cu ?? [])
             setCatalogue(all ?? [])
             setStatus(st)
+            setCollections(cols ?? [])
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Providers could not be loaded.')
         }
@@ -157,6 +160,17 @@ export default function SettingsProviders() {
                     <Sections>
                         <Section title="Connected" description="Keys are stored in Vizier; environment variables still work.">
                             {found.length > 0 ? <EntryList aria-label="Connected providers">{found.map(entry)}</EntryList> : <NothingMatched />}
+                        </Section>
+                        <Section title="Collections" description="Named sets of models that agents and people can choose.">
+                            {collections.length > 0 ? (
+                                <EntryList aria-label="Model collections">
+                                    {collections.map((collection) => (
+                                        <EntryRow key={collection.id} name={collection.name} fact={`${collection.models.length} ${collection.models.length === 1 ? 'model' : 'models'}`} href={`/settings/collections/${encodeURIComponent(collection.id)}`} />
+                                    ))}
+                                </EntryList>
+                            ) : (
+                                <p className="type-ui text-muted">No collections yet.</p>
+                            )}
                         </Section>
                         <Section title="Catalogue" description="The providers and models Vizier knows.">
                             <div className="flex flex-wrap items-center gap-12">

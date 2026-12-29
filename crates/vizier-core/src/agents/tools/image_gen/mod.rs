@@ -34,6 +34,12 @@ pub struct ImageGenerateArgs {
 pub struct ImageGenerateOutput {
     pub filename: String,
     pub size: u64,
+    /// The real model that drew the picture, when a rule or a fallback decided.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawn_by: Option<crate::schema::RealModel>,
+    /// Why that model drew it, when a rule or a fallback decided.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub because: Option<String>,
 }
 
 pub struct ImageGenerate {
@@ -85,7 +91,8 @@ impl VizierTool for ImageGenerate {
         )
         .await?;
 
-        let (image_bytes, mime_type) = self.image_gen.generate(&args.prompt, size, &references, &crate::agents::agent::model::usage::media_scope()).await?;
+        let out = self.image_gen.generate_detailed(&args.prompt, size, &references, &crate::agents::agent::model::usage::media_scope()).await?;
+        let (image_bytes, mime_type) = (out.bytes, out.mime);
 
         let filename = args
             .filename
@@ -111,6 +118,8 @@ impl VizierTool for ImageGenerate {
         Ok(ImageGenerateOutput {
             filename,
             size: file_record.size,
+            drawn_by: out.drawn_by,
+            because: out.because,
         })
     }
 }

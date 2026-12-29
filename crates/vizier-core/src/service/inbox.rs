@@ -260,6 +260,7 @@ mod tests {
                 permissions: vec![],
                 is_system: system,
                 created_at: crate::time::now(),
+                models: None,
             },
             permissions: permissions.iter().map(|p| p.to_string()).collect(),
             method: AuthMethod::Jwt,

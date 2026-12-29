@@ -73,3 +73,7 @@ Step 1 reaches the network to be refused. The same case runs offline in `collect
 ## 9. Nothing else changed
 
 An install upgraded from before, with no collection and no limit: every existing test passes, and `GET /auth/roles` shows `models: null` for each role.
+
+## Verification notes
+
+Automated checks run: cargo test -p vizier-core --lib (including the new usage golden test), the collections_e2e suite, gent_file_export/gent_file_import, proto_in_sync, and every_operation_served. Sections needing a live binary and real provider keys (Gemini live check, real reader quality check) were not walked here; the dummyplug WebUI walk is left for the maintainer review.
