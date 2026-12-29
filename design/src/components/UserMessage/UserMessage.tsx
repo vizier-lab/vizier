@@ -26,7 +26,7 @@ export type UserMessageProps = {
   from?: { name: string; icon?: string | null };
   /** What it is about, over the text: `ReferenceLine`s. */
   references?: ReactNode;
-  /** Under the bubble, on its side: an AttachmentStrip, an AudioPlayer. With no words there is no bubble. */
+  /** Under the bubble, on its side: a Delivery, an AudioPlayer. With no words there is no bubble. */
   attachments?: ReactNode;
   /**
    * Sent while the agent works: outlined until it is read. `onSendNow` has the agent read it at

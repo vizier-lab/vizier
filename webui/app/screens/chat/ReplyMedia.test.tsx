@@ -72,9 +72,9 @@ describe('attachments in the desktop app and the browser', () => {
     })
 })
 
-describe('what the agent hands over', () => {
+describe('the files of a message', () => {
     const file = (filename: string): VizierAttachment => ({ filename, content: { local: `/api/v1/files/${filename}` } })
-    const html = (names: string[]) => renderToString(<ReplyMedia attachments={names.map(file)} delivered />)
+    const html = (names: string[]) => renderToString(<ReplyMedia attachments={names.map(file)} />)
 
     it('shows one document as itself, with Open', () => {
         const out = html(['summary.pdf'])
@@ -100,8 +100,15 @@ describe('what the agent hands over', () => {
         expect(out).toContain('walkthrough.mp4')
     })
 
-    it('keeps a person\'s files as small cards', () => {
-        const out = renderToString(<ReplyMedia attachments={[file('summary.pdf')]} />)
-        expect(out).not.toContain('>Open<')
+    it('shows a person\'s files the same way', () => {
+        const out = renderToString(<ReplyMedia mine attachments={[file('summary.pdf')]} />)
+        expect(out).toContain('>Open<')
+    })
+
+    it('keeps the recording a message was said in as a plain player', () => {
+        const voice = file('voice.ogg')
+        const out = renderToString(<ReplyMedia mine attachments={[voice, file('summary.pdf')]} spoken={{ attachment: voice, transcript: 'Read this' }} />)
+        expect(out).not.toContain('voice.ogg<')
+        expect(out).toContain('>Open<')
     })
 })

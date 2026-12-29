@@ -9,7 +9,7 @@ import { IconButton } from "../IconButton/IconButton";
 import { GlassEdge, PictureLight } from "../PictureLight/PictureLight";
 
 /**
- * A file the agent hands over in its reply (D72): lifted off the page, so it never reads as the small
+ * A file in a message, a person's or the agent's (D72): lifted off the page, so it never reads as the small
  * cards of work in progress. One file shows as itself; several share one card.
  */
 export function Delivery({ className, children, ...rest }: HTMLAttributes<HTMLDivElement>) {

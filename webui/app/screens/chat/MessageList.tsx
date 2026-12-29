@@ -324,6 +324,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 attachments={
                     attachments.length ? (
                         <ReplyMedia
+                            mine
                             attachments={attachments}
                             spoken={spoken}
                             openTranscript
@@ -406,7 +407,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                             )}
                             {waitingForAudio && text && <PendingAudio transcript={text} speaking={liveSpeaking} />}
                             {/* A written reply's prose is the reply, not what an audio beside it says. */}
-                            <ReplyMedia attachments={attachments} spoken={spoken} openTranscript={!!spoken} delivered />
+                            <ReplyMedia attachments={attachments} spoken={spoken} openTranscript={!!spoken} />
                         </div>
                     </AgentReply>
                 )}
@@ -689,13 +690,14 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 attachments={
                     q.recording ? (
                         <ReplyMedia
+                            mine
                             attachments={[q.recording]}
                             spoken={{ attachment: q.recording, transcript: q.text || null }}
                             openTranscript
                             transcribing={!q.text}
                         />
                     ) : q.attachments?.length ? (
-                        <ReplyMedia attachments={q.attachments} />
+                        <ReplyMedia mine attachments={q.attachments} />
                     ) : undefined
                 }
             >
