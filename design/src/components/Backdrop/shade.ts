@@ -13,6 +13,9 @@ const STEPS = 24;
 const panel = (percent: number) => `color-mix(in srgb, var(--vz-panel) ${percent.toFixed(1)}%, transparent)`;
 const steps = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS);
 
+/** The same color behind the prompt ruler: an oval round its marks, 23px in from the right edge. */
+export const RULER_SHADE = `radial-gradient(ellipse 50px 50% at calc(100% - 23px) 50%, ${steps.map((t) => `${panel(CENTER * ease(1 - t))} ${(t * 100).toFixed(1)}%`).join(", ")})`;
+
 /** The page's own color over a background, strongest where the words are and easing away. Null on Home. */
 export function shadeOf(page: BackdropPage, narrow: boolean): string | null {
   if (page === "home") return null;

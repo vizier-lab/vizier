@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { SigilProfilesProvider } from "../../lib/SigilProfiles";
+import { BackdropPanel } from "../Backdrop/BackdropPanel";
 import { PromptRuler } from "./PromptRuler";
 
 const SAMPLE: [string, string | undefined][] = [
@@ -49,6 +50,17 @@ export const Few: Story = { render: () => <Live total={9} start={4} /> };
 
 /** 1,240 prompts, thinned to the marks that fit. Once rolled, each mark is one prompt from the next. */
 export const Many: Story = { render: () => <Live total={1240} start={411} /> };
+
+/** Over a background the page's color eases in behind the marks, and they are brighter. */
+export const OverABackground: Story = {
+  render: () => (
+    <div className="flex h-480 bg-panel">
+      <BackdropPanel page="chat" backdrop={{ scene: "tide", strength: 100, play: false }}>
+        <PromptRuler total={1240} current={700} preview={preview} onJump={() => {}} agentId="ledger" agentName="Ledger" />
+      </BackdropPanel>
+    </div>
+  ),
+};
 
 /** The arrow keys roll it and Enter goes there; Escape closes it. */
 export const WithTheKeys: Story = {

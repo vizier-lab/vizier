@@ -490,7 +490,7 @@ Home holds one thing to do at a time, centred: a headline (a greeting, or how ma
 A person can put a picture or one of the built-in scenes behind Home and their chats (`Backdrop`). There is none until they choose one, and words come first on every one of them.
 - **Only the page panel has it.** The rail, the sidebar and the shell stay plain, and so does every page that isn't Home or a chat.
 - **It takes the theme's brightness.** A picture keeps its colors but its light and dark are fitted to the theme; in dots it is drawn in the theme's greys. Scenes are drawn from theme tokens, so they are grey in Vizier. Aurora alone brings hues.
-- **Shade, not boxes.** Words get no card behind them. In a conversation the page's own color covers the reading column and eases away to the sides; a new chat has a lighter oval; Home has none, its dots only get finer behind the words. The page fades to its own color under the message box. These are the only gradients in the interface.
+- **Shade, not boxes.** Words get no card behind them. In a conversation the page's own color covers the reading column and eases away to the sides; a new chat has a lighter oval; Home has none, its dots only get finer behind the words. The page fades to its own color under the message box, and an oval of it lies behind the prompt ruler, whose marks are brighter there. These are the only gradients in the interface.
 - **Small grey words go up a step** over a background, and every word keeps 4.5:1.
 - **Movement is the person's choice.** It is slow, has a switch, and stops when Vizier is out of sight or the device asks for less motion.
 

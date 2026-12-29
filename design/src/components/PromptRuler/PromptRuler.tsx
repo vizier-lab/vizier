@@ -5,6 +5,7 @@ import { useDismiss } from "../../lib/dismiss";
 import { Presence } from "../../lib/Motion";
 import { motionDurations, motionEases } from "../../tokens/tokens";
 import { useAgentNameColor } from "../AgentName/AgentName";
+import { RULER_SHADE } from "../Backdrop/shade";
 import { IconButton } from "../IconButton/IconButton";
 import { SearchCard, TurnCard } from "./RulerCard";
 import { PITCH, clamp, slotAt, slotDepth, slotMiddle, thin, wheelSteps } from "./ruler";
@@ -41,6 +42,8 @@ const OPEN_MS = 200;
 const LEAVE_MS = 260;
 /** What the search card may grow to, so its field stays where it is while the list gets shorter. */
 const SEARCH_HEIGHT = 376;
+/** How far the shade over a background reaches past the marks, above and below. */
+const SHADE_REACH = 44;
 
 /** The card is open on one prompt. The marks are those of the whole conversation until it is rolled; then each is one prompt from the next. */
 type Open = { mode: "open"; at: number; slot: number; marks: number[]; rolled: boolean; direction: number };
@@ -218,7 +221,7 @@ export function PromptRuler({ total, current, preview = none, onJump, agentId, a
   return (
     <div
       ref={root}
-      className={cx("pointer-events-none absolute inset-0", className)}
+      className={cx("pointer-events-none absolute inset-0 [--ruler-rest:0.45] in-data-backdrop:[--ruler-rest:0.75]", className)}
       style={style}
       onWheel={onWheel}
       onPointerEnter={() => stop(leaving)}
@@ -232,6 +235,12 @@ export function PromptRuler({ total, current, preview = none, onJump, agentId, a
         if (view && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close();
       }}
     >
+      {/* Over a background, the page's color behind the marks. It lies under the messages, so it never dims one. */}
+      <div
+        aria-hidden
+        className="absolute top-1/2 right-0 -z-1 hidden w-73 -translate-y-1/2 in-data-backdrop:block"
+        style={{ height: slots * PITCH + SHADE_REACH * 2, background: RULER_SHADE }}
+      />
       <div className="absolute top-1/2 right-12 w-40 -translate-y-1/2" style={{ height: Math.max(1, slots) * PITCH }}>
         <div
           ref={ruler}
@@ -263,7 +272,7 @@ export function PromptRuler({ total, current, preview = none, onJump, agentId, a
             const depth = slotDepth(s, slots);
             const seen = index !== undefined && s >= 0 && s < slots;
             const width = chosen ? 18 : (reading ? 12 : view ? 10 : 6) * (view ? depth : 1);
-            const opacity = !seen ? 0 : chosen || reading ? 1 : view ? 0.15 + depth * depth * 0.6 : 0.45;
+            const opacity = !seen ? 0 : chosen || reading ? 1 : view ? 0.15 + depth * depth * 0.6 : "var(--ruler-rest)";
             return (
               <span
                 key={search ? `found-${s}` : travel + s}
