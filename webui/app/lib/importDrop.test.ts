@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { agentFileOf, placeOf } from './importDrop'
+import { agentFileForBox, agentFileOf, placeOf } from './importDrop'
 
 const at = (id: string, may = true, railOnly = false) => {
     const place = placeOf(document.getElementById(id), may, railOnly)
@@ -51,6 +51,18 @@ describe('where a dropped file is imported', () => {
         document.body.innerHTML = '<main id="main"><p id="words"></p></main>'
         expect(at('words')).toEqual({ over: 'page', cover: 'main' })
     })
+})
+
+it('imports an agent’s file dropped where a message box takes files', () => {
+    document.body.innerHTML = '<main><section data-inset data-takes-files><p id="words"></p></section></main><div data-takes-files id="box"></div>'
+    const drop = (id: string, names: string[], may = true) => agentFileForBox(document.getElementById(id), names.map((n) => new File([''], n)), may)?.name
+    expect(drop('words', ['pele.vz'])).toBe('pele.vz')
+    expect(drop('words', ['Pele.Vizierfile'])).toBe('Pele.Vizierfile')
+    expect(drop('words', ['notes.pdf'])).toBeUndefined()
+    expect(drop('words', ['notes.pdf', 'pele.vz'])).toBeUndefined()
+    expect(drop('words', ['pele.vz'], false)).toBeUndefined()
+    // A small box that takes files is aimed at.
+    expect(drop('box', ['pele.vz'])).toBeUndefined()
 })
 
 it('picks the agent’s file out of several', () => {

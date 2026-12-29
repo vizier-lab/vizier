@@ -25,6 +25,7 @@ import { useAgentSkills } from './useAgentSkills'
 import { useFileDrop } from '../../lib/useFileDrop'
 import { useMobile } from '../../lib/useMobile'
 import { useCapabilities } from '../../stores/capabilities'
+import { useSession } from '../../stores/session'
 import { draftFiles, draftReferences, draftText, useDrafts, type DraftFile } from '../../stores/chatDrafts'
 import { toast } from '../../stores/toasts'
 import { leaveBox } from '../../lib/sendMotion'
@@ -350,7 +351,8 @@ export function Composer({
 
     // The box is too small to aim at: the whole panel takes the files. The island is small itself.
     const drop = useFileDrop(box, add, bare)
-    const dropZone = <DropZone look={bare ? 'overlay' : 'cover'} active={drop.over} hint="Files, images and audio" />
+    const mayImport = useSession((s) => !bare && s.can('agents:create'))
+    const dropZone = <DropZone look={bare ? 'overlay' : 'cover'} active={drop.over} hint={mayImport ? 'Files, images and audio. An agent’s file is imported.' : 'Files, images and audio'} />
 
     /** Takes a file out of the message, calling off its upload when one is running. */
     const remove = (p: DraftFile) => {

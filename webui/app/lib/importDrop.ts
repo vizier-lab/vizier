@@ -19,10 +19,17 @@ export const TAKES_FILES = 'data-takes-files'
 /** On the rail. */
 export const IMPORTS = 'data-imports'
 
-const NAMED = /(\.vz|\.?vizierfile)$/i
+const NAMED = /(\.vz|(^|\.)vizierfile)$/i
 
 /** The one to import: the first that is named as an agent's file, or the first, to be told what is wrong with it. */
 export const agentFileOf = (files: File[]): File | undefined => files.find((f) => NAMED.test(f.name)) ?? files[0]
+
+/**
+ * An agent's file let go of over a page with a message box, which would attach it: only its name,
+ * known at the drop, tells it from any other. Among other files it is one of the attachments.
+ */
+export const agentFileForBox = (target: Element | null, files: File[], may: boolean): File | undefined =>
+    may && files.length === 1 && NAMED.test(files[0].name) && target?.closest(`[${TAKES_FILES}]`)?.matches('[data-inset], main') ? files[0] : undefined
 
 /**
  * What a file held over `target` would do. A page with a message box attaches files, which the box
@@ -41,7 +48,7 @@ export function placeOf(target: Element | null, may: boolean, railOnly: boolean)
 }
 
 /**
- * Takes an agent's file dropped on the rail or on a page without a message box. Files let go of
+ * Takes an agent's file dropped on the rail or on a page, before a message box there can. Files let go of
  * anywhere else in the app do nothing: a browser would leave the app to open them.
  */
 export function useImportDrops(may: boolean, railOnly: boolean, onFile: (file: File) => void) {
@@ -80,9 +87,12 @@ export function useImportDrops(may: boolean, railOnly: boolean, onFile: (file: F
         const drop = (e: DragEvent) => {
             const at = place(e)
             leave()
-            if (at === null) return
+            const files = Array.from(e.dataTransfer?.files ?? [])
+            const boxed = at === null && !own.ours() ? agentFileForBox(e.target instanceof Element ? e.target : null, files, now.current.may) : undefined
+            if (at === null && !boxed) return
             e.preventDefault()
-            const file = agentFileOf(Array.from(e.dataTransfer!.files))
+            if (boxed) e.stopPropagation()
+            const file = boxed ?? agentFileOf(files)
             if (at === 'nowhere' || !file) return
             useImportDrop.setState({ landing: { x: e.clientX, y: e.clientY } })
             now.current.onFile(file)
@@ -90,14 +100,15 @@ export function useImportDrops(may: boolean, railOnly: boolean, onFile: (file: F
         document.addEventListener('dragenter', over)
         document.addEventListener('dragover', over)
         document.addEventListener('dragleave', out)
-        document.addEventListener('drop', drop)
+        // On the way down, ahead of the message box.
+        document.addEventListener('drop', drop, true)
         return () => {
             leave()
             own.stop()
             document.removeEventListener('dragenter', over)
             document.removeEventListener('dragover', over)
             document.removeEventListener('dragleave', out)
-            document.removeEventListener('drop', drop)
+            document.removeEventListener('drop', drop, true)
         }
     }, [])
 }

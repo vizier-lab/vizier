@@ -178,6 +178,8 @@ export function QuietHome({ phone }: { phone: boolean }) {
                 <Composer
                     agentId={target.agent_id}
                     agentName={target.name}
+                    // Still there after a file dropped here has been imported.
+                    draft={`home.${user?.user_id ?? ''}`}
                     busy={false}
                     placeholder={`Message ${target.name}`}
                     onSend={(text, attachments, spoken) => {
