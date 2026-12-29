@@ -1,7 +1,11 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { CollectionModelEditor } from "./CollectionModelEditor";
 
-const meta: Meta<typeof CollectionModelEditor> = { title: "Components/CollectionModelEditor", component: CollectionModelEditor };
+const meta: Meta<typeof CollectionModelEditor> = {
+  title: "Components/CollectionModelEditor",
+  component: CollectionModelEditor,
+  parameters: { vizier: { id: "CollectionModelEditor", replaces: null } },
+};
 export default meta;
 type Story = StoryObj<typeof CollectionModelEditor>;
 

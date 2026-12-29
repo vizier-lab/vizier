@@ -160,7 +160,7 @@ pub(crate) mod constant;
 pub(crate) mod embedding;
 pub(crate) mod encryption;
 pub(crate) mod file_manager;
-pub(crate) mod image_generation;
+pub mod image_generation;
 pub(crate) mod indexer;
 pub(crate) mod process;
 pub(crate) mod sandbox;

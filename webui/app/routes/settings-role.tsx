@@ -2,7 +2,9 @@ import { Button, Dialog, EntryList, EntryRow, Skeleton, Switch } from '@vizier/d
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { availablePermissions, createRole, deleteRole, getRole, updateRole, type Role } from '../api/endpoints/auth'
+import { availablePermissions, createRole, deleteRole, getRole, modelCheck, updateRole, type Role, type RoleModelCheckAgent } from '../api/endpoints/auth'
+import { allProviders } from '../api/endpoints/catalogue'
+import { listCollections } from '../api/endpoints/collections'
 import { groupsFor } from '../lib/permissions'
 import { RoleNameForm } from '../screens/settings/RoleNameForm'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
@@ -19,6 +21,10 @@ export default function SettingsRole() {
     const [missing, setMissing] = useState(false)
     const [available, setAvailable] = useState<string[]>([])
     const [granted, setGranted] = useState<Set<string>>(new Set())
+    const [everyModel, setEveryModel] = useState(true)
+    const [allowed, setAllowed] = useState<Set<string>>(new Set())
+    const [modelOptions, setModelOptions] = useState<{ id: string; name: string }[]>([])
+    const [stopping, setStopping] = useState<RoleModelCheckAgent[]>([])
     const [busy, setBusy] = useState(false)
     const [naming, setNaming] = useState(false)
     const [deleting, setDeleting] = useState(false)
@@ -27,11 +33,22 @@ export default function SettingsRole() {
         availablePermissions().then(setAvailable, () => setAvailable([]))
     }, [])
     useEffect(() => {
+        Promise.all([allProviders().catch(() => []), listCollections().catch(() => [])]).then(([providers, collections]) =>
+            setModelOptions([
+                ...(providers ?? []).filter((p) => p.origin !== 'collection').map((p) => ({ id: p.id, name: p.name })),
+                ...(collections ?? []).map((c) => ({ id: c.id, name: c.name })),
+            ])
+        )
+    }, [])
+    useEffect(() => {
         setRole(null)
+        setStopping([])
         getRole(roleId).then(
             (r) => {
                 setRole(r)
                 setGranted(new Set(r.permissions))
+                setEveryModel(r.models == null)
+                setAllowed(new Set(r.models ?? []))
             },
             (e) => {
                 if (e instanceof ApiError && e.status === 404) setMissing(true)
@@ -50,8 +67,27 @@ export default function SettingsRole() {
         )
     }
 
+    useEffect(() => {
+        if (!role || role.is_system || everyModel) {
+            setStopping([])
+            return
+        }
+        let live = true
+        modelCheck(role.role_id, [...allowed]).then((r) => live && setStopping(r.agents), () => live && setStopping([]))
+        return () => { live = false }
+    }, [role, everyModel, allowed])
+
     const builtIn = !!role?.is_system
-    const dirty = !!role && !builtIn && (granted.size !== role.permissions.length || role.permissions.some((p) => !granted.has(p)))
+    const wasEvery = role?.models == null
+    const modelsDirty = !!role && !builtIn && (everyModel !== wasEvery || (!everyModel && (allowed.size !== (role.models?.length ?? 0) || (role.models ?? []).some((m) => !allowed.has(m)))))
+    const dirty = !!role && !builtIn && (granted.size !== role.permissions.length || role.permissions.some((p) => !granted.has(p)) || modelsDirty)
+    const toggleModel = (id: string, on: boolean) =>
+        setAllowed((list) => {
+            const next = new Set(list)
+            if (on) next.add(id)
+            else next.delete(id)
+            return next
+        })
     const toggle = (permission: string, on: boolean) =>
         setGranted((g) => {
             const next = new Set(g)
@@ -64,9 +100,9 @@ export default function SettingsRole() {
         if (!role) return
         setBusy(true)
         try {
-            await updateRole(role.role_id, role.name, [...granted])
+            await updateRole(role.role_id, role.name, [...granted], everyModel ? null : [...allowed])
             toast.success('Role saved')
-            setRole({ ...role, permissions: [...granted] })
+            setRole({ ...role, permissions: [...granted], models: everyModel ? null : [...allowed] })
         } catch (e) {
             toast.error('Couldn’t save the role', e instanceof Error ? e.message : undefined)
         } finally {
@@ -115,6 +151,37 @@ export default function SettingsRole() {
                                 </Section>
                             ))
                         )}
+                        <Section title="Models" description="Which providers and collections the people who hold this role may use.">
+                            {builtIn ? (
+                                <p className="type-ui text-fg">Every provider and collection, including ones added later.</p>
+                            ) : (
+                                <>
+                                    <EntryList aria-label="Model limit mode">
+                                        <EntryRow
+                                            name="Every provider"
+                                            detail="Includes collections and providers added later."
+                                            action={<Switch aria-label="Every provider" checked={everyModel} onCheckedChange={setEveryModel} />}
+                                        />
+                                    </EntryList>
+                                    {!everyModel && (
+                                        <>
+                                            <EntryList aria-label="Allowed models">
+                                                {modelOptions.map((m) => (
+                                                    <EntryRow key={m.id} name={m.name} action={<Switch aria-label={m.name} checked={allowed.has(m.id)} onCheckedChange={(on) => toggleModel(m.id, on)} />} />
+                                                ))}
+                                            </EntryList>
+                                            {stopping.length > 0 && (
+                                                <EntryList aria-label="Agents that will stop">
+                                                    {stopping.map((a) => (
+                                                        <EntryRow key={`${a.id}-${a.model}`} name={a.name} fact={`${a.state === 'stopped' ? 'Stopped' : 'Will stop'}: ${a.work.join(', ')}`} detail={a.model} />
+                                                    ))}
+                                                </EntryList>
+                                            )}
+                                        </>
+                                    )}
+                                </>
+                            )}
+                        </Section>
                         {!builtIn && <DeleteSection what={role.people > 0 ? 'Move the people who hold it to another role first.' : 'No one holds it.'} onClick={() => setDeleting(true)}>Delete {role.name}</DeleteSection>}
                     </Sections>
                     {dirty && (
@@ -123,7 +190,11 @@ export default function SettingsRole() {
                             discardLabel="Discard"
                             saving={busy}
                             onSave={() => void save()}
-                            onDiscard={() => setGranted(new Set(role.permissions))}
+                            onDiscard={() => {
+                                setGranted(new Set(role.permissions))
+                                setEveryModel(role.models == null)
+                                setAllowed(new Set(role.models ?? []))
+                            }}
                         />
                     )}
                 </>
@@ -135,7 +206,7 @@ export default function SettingsRole() {
                         initial={`${role.name}-copy`}
                         onCancel={() => setNaming(false)}
                         onCreate={async (name) => {
-                            const made = await createRole(name, role.is_system ? available : [...granted])
+                            const made = await createRole(name, role.is_system ? available : [...granted], role.models ?? null)
                             setNaming(false)
                             navigate(`/settings/roles/${encodeURIComponent(made.role_id)}`)
                         }}

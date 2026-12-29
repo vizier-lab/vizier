@@ -42,15 +42,24 @@ export type ModelSummary = {
     origin?: string
     /// True when a collection model has rules that choose the real model per message.
     routed?: boolean
+    /// The usual real model's name behind a collection model, when known.
+    runs_on?: string | null
 }
 
 /** Providers an agent can run on: everything but the media-only ones (speech, embeddings). */
 export const chatProviders = () =>
     api.get<ProviderSummary[]>('/catalogue/providers').then((all) => (all ?? []).filter((p) => p.kind !== 'media'))
-export const providerModels = (id: string) => api.get<ModelSummary[]>(`/catalogue/providers/${encodeURIComponent(id)}/models`)
+export const providerModels = (id: string, capability?: 'chat' | 'image', forAgent?: string) => {
+    const q = new URLSearchParams()
+    if (capability) q.set('capability', capability)
+    if (forAgent) q.set('for_agent', forAgent)
+    const suffix = q.size ? `?${q}` : ''
+    return api.get<ModelSummary[]>(`/catalogue/providers/${encodeURIComponent(id)}/models${suffix}`)
+}
 
 /** Every provider the catalogue lists, for the "Add a provider" grid. */
-export const allProviders = () => api.get<ProviderSummary[]>('/catalogue/providers')
+export const allProviders = (forAgent?: string) =>
+    api.get<ProviderSummary[]>(`/catalogue/providers${forAgent ? `?for_agent=${encodeURIComponent(forAgent)}` : ''}`)
 
 /** One of OpenRouter's media model capabilities. */
 export type MediaCapability = 'speech' | 'transcription' | 'image'

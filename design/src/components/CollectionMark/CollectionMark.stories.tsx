@@ -1,7 +1,11 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { CollectionMark } from "./CollectionMark";
 
-const meta: Meta<typeof CollectionMark> = { title: "Components/CollectionMark", component: CollectionMark };
+const meta: Meta<typeof CollectionMark> = {
+  title: "Components/CollectionMark",
+  component: CollectionMark,
+  parameters: { vizier: { id: "CollectionMark", replaces: null } },
+};
 export default meta;
 type Story = StoryObj<typeof CollectionMark>;
 

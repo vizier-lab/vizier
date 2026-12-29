@@ -45,15 +45,16 @@ export type MediaProviderRow = {
 
 /** A catalogue local provider counts as connected without any setup. */
 export const isConnected = (p: ProviderSummary) =>
-    p.connection.status === 'connected' && (p.connection.source != null || p.origin === 'builtin')
+    p.connection.status === 'connected' && (p.connection.source != null || p.origin === 'builtin' || p.origin === 'collection')
 
 /** One row per allowed setting value, in the list's own order. */
 export function mediaProviderRows(values: string[], catalogue: ProviderSummary[] | undefined): MediaProviderRow[] {
     return values.map((value) => {
-        const id = CATALOGUE_ID[value]
+        const isCollection = value.startsWith('collection.')
+        const id = CATALOGUE_ID[value] ?? (isCollection ? value : undefined)
         if (!id) return { value, name: LOCAL_NAMES[value] ?? value, local: true, connected: true }
         const entry = catalogue?.find((p) => p.id === id)
-        return { value, name: entry?.name ?? value, entry, local: false, connected: entry ? isConnected(entry) : false }
+        return { value, name: entry?.name ?? value, entry, local: false, connected: isCollection || (entry ? isConnected(entry) : false) }
     })
 }
 

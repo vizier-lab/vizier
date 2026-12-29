@@ -125,6 +125,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const [topics, setTopics] = useState<Topic[]>([])
     const userId = useSession((s) => s.user?.user_id)
     const canOverrideModel = useAgentAllows(agentId, 'override_model')
+    const canEditConfig = useAgentAllows(agentId, 'edit_config')
+    const stoppedChat = agent?.stopped_work?.find((w) => w.work === 'chat')
     const preferenceKey = useMemo(() => userId && topicId ? {
         userId,
         agentId,
@@ -640,6 +642,24 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         agentVoice={voice}
                         busy={state.phase !== 'idle'}
                         placeholder={chrome?.placeholder}
+                        stopped={
+                            stoppedChat
+                                ? {
+                                      message:
+                                          stoppedChat.reason === 'missing'
+                                              ? `The model “${stoppedChat.name}” is missing.`
+                                              : canEditConfig
+                                                ? `The model “${stoppedChat.name}” is not allowed for this role.`
+                                                : `The model “${stoppedChat.name}” is not allowed for this agent. Ask its owner to choose another.`,
+                                      action:
+                                          stoppedChat.reason === 'not_allowed' && canEditConfig ? (
+                                              <a href={`/${agentId}/config`} className="shrink-0 underline underline-offset-2">
+                                                  Choose another model
+                                              </a>
+                                          ) : undefined,
+                                  }
+                                : undefined
+                        }
                         disabledReason={
                             chrome?.disabledReason
                                 ? chrome.disabledReason

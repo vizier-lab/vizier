@@ -232,6 +232,22 @@ describe('media providers', () => {
         expect(f.sttModel).toBe('')
         expect(f.imageGenProvider).toBe('openrouter')
         expect(f.imageGenModel).toBe('')
+        expect(f.imageGenCollection).toBe('')
+    })
+
+    it('round-trips an image collection model', () => {
+        const f = { ...emptyForm(), imageGen: true, imageGenCollection: 'collection.abcd1234', imageGenModel: 'm-1234', imageGenSize: '1024x1024' }
+        expect(toInput(f).tools?.image_gen_settings).toMatchObject({
+            collection: { id: 'collection.abcd1234', model: 'm-1234' },
+            size: '1024x1024',
+        })
+        const back = fromDetail(detail({
+            image_gen: true,
+            image_gen_settings: { collection: { id: 'collection.abcd1234', model: 'm-1234' }, size: '1024x1024' },
+        }))
+        expect(back.imageGenCollection).toBe('collection.abcd1234')
+        expect(back.imageGenModel).toBe('m-1234')
+        expect(back.imageGenSize).toBe('1024x1024')
     })
 })
 

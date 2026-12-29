@@ -15,20 +15,21 @@ use vizier_core::{
     config::{VizierConfig, provider::ProviderId},
     runtime::{RuntimeOptions, VizierRuntime},
     schema::{
-        AgentConfig, AgentToolsConfig, Requester, Task, TaskSchedule,
-        provider::{ProviderCredentials, ProviderEntry},
+        AgentConfig, AgentToolsConfig, Collection, CollectionKind, CollectionModel, RealModel, Requester,
+        Task, TaskSchedule, provider::{ProviderCredentials, ProviderEntry},
         revision::{RevisionActor, RevisionOrigin, RevisionTrigger},
     },
     service::{ServiceError, agent_file},
     storage::{
         agent::AgentStorage,
         artifact::ArtifactStorage,
+        collection::CollectionStorage,
         custom_tool::{CustomToolActor, CustomToolDefinition, CustomToolStorage, NewVersion, VersionTrigger},
         memory::MemoryStorage,
         provider::ProviderStorage,
         secret::SecretStorage,
         task::TaskStorage,
-        user::Role,
+        user::{Role, UserStorage},
     },
 };
 
@@ -922,4 +923,183 @@ async fn secret_refs_travel_and_their_secret_is_asked_for() {
     agent_file::import(&s, &who, file.path(), with("typed", "Bearer mine")).await.unwrap();
     let made = to.deps().storage.list_agent_integrations("typed").await.unwrap();
     assert_eq!(made[0].settings["headers"]["Authorization"], "Bearer mine");
+}
+
+fn creator(user: &str) -> Principal {
+    person(user, &[vizier_core::access::perm::CREATE, "settings:providers"])
+}
+
+fn collection(name: &str, model_name: &str, model_id: &str, steps: Vec<(&str, &str)>) -> Collection {
+    let now = vizier_core::time::now();
+    Collection {
+        id: vizier_core::config::provider::ProviderId::new_static("collection.deadbeef"),
+        name: name.into(),
+        models: vec![CollectionModel {
+            id: model_id.into(),
+            name: model_name.into(),
+            kind: CollectionKind::Chat,
+            steps: steps
+                .into_iter()
+                .map(|(p, m)| RealModel::new(ProviderId::new(p).unwrap(), m))
+                .collect(),
+            rules: vec![],
+            reader: None,
+        }],
+        created_at: now,
+        updated_at: now,
+    }
+}
+
+/// A file from another install whose agent uses a collection named Team models.
+async fn collection_file() -> tempfile::NamedTempFile {
+    let (from, _dir) = install().await;
+    let storage = &from.deps().storage;
+    let made = collection(
+        "Team models",
+        "Everyday",
+        "m-11111111",
+        vec![("dummyplug", "dummyplug"), ("openai", "gpt-4o")],
+    );
+    storage.upsert_collection(&made).await.unwrap();
+    let mut config = agent_config();
+    config.provider = made.id.clone();
+    config.model = "m-11111111".into();
+    storage.create_agent("pele", &config).await.unwrap();
+    let choice = ExportChoice::default();
+    agent_file::export(&from.services(), &person(OWNER, &[]), "pele", &choice)
+        .await
+        .unwrap()
+        .file
+}
+
+async fn import_plan_file(target: &VizierRuntime, who: &Principal, file: &std::path::Path) -> vizier_core::agent_file::ImportPlan {
+    agent_file::inspect(&target.services(), who, file).await.unwrap()
+}
+
+#[tokio::test]
+async fn a_collection_used_by_the_agent_is_made_once_and_kept_whole() {
+    let file = collection_file().await;
+    let (to, _dir) = install().await;
+    let who = creator("maker");
+    let plan = import_plan_file(&to, &who, file.path()).await;
+    assert_eq!(plan.collections.len(), 1);
+    assert!(matches!(plan.collections[0].state, vizier_core::agent_file::PlannedCollectionState::WillCreate));
+    assert_eq!(plan.model, vizier_core::agent_file::RequirementState::Met);
+    let saved = agent_file::import(&to.services(), &who, file.path(), choices(&plan)).await.unwrap();
+    let storage = &to.deps().storage;
+    let config = storage.get_agent(&saved.summary.agent_id).await.unwrap().unwrap();
+    assert!(config.provider.is_collection());
+    assert_ne!(config.provider.as_str(), "collection.1");
+    let made = storage.get_collection(&config.provider).await.unwrap().unwrap();
+    assert_eq!(made.name, "Team models");
+    assert_eq!(made.models[0].steps.len(), 2, "models that are not connected are kept");
+    assert_eq!(made.models[0].steps[1].provider.as_str(), "openai");
+    assert_ne!(config.model, "m-1");
+    assert_eq!(made.models[0].id, config.model);
+
+    // A second agent finds the collection of the first and makes nothing new.
+    let file2 = collection_file().await;
+    let before = storage.list_collections().await.unwrap().len();
+    let plan2 = import_plan_file(&to, &who, file2.path()).await;
+    assert!(matches!(plan2.collections[0].state, vizier_core::agent_file::PlannedCollectionState::Here { .. }));
+    agent_file::import(&to.services(), &who, file2.path(), choices(&plan2)).await.unwrap();
+    assert_eq!(storage.list_collections().await.unwrap().len(), before);
+}
+
+#[tokio::test]
+async fn an_existing_collection_is_reused_by_name_ignoring_case_and_left_unchanged() {
+    let file = collection_file().await;
+    let (to, _dir) = install().await;
+    let storage = &to.deps().storage;
+    let existing = collection("TEAM MODELS", "everyday", "host-model-1", vec![("dummyplug", "dummyplug")]);
+    let existing_id = existing.id.clone();
+    storage.upsert_collection(&existing).await.unwrap();
+    let who = creator("maker");
+    let plan = import_plan_file(&to, &who, file.path()).await;
+    assert!(matches!(&plan.collections[0].state, vizier_core::agent_file::PlannedCollectionState::Here { id } if *id == existing_id));
+    agent_file::import(&to.services(), &who, file.path(), choices(&plan)).await.unwrap();
+    let after = storage.get_collection(&existing_id).await.unwrap().unwrap();
+    assert_eq!(after, existing, "an import never changes an existing collection");
+    assert_eq!(storage.list_collections().await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn missing_or_refused_collections_make_nothing() {
+    let file = collection_file().await;
+    let (to, _dir) = install().await;
+    let storage = &to.deps().storage;
+
+    // Existing collection without a model of the needed name.
+    storage
+        .upsert_collection(&collection("Team models", "Something else", "host-model-1", vec![("dummyplug", "dummyplug")]))
+        .await
+        .unwrap();
+    let who = creator("maker");
+    let plan = import_plan_file(&to, &who, file.path()).await;
+    assert!(matches!(
+        &plan.collections[0].state,
+        vizier_core::agent_file::PlannedCollectionState::Unavailable { reason } if reason == "model_missing"
+    ));
+    match agent_file::import(&to.services(), &who, file.path(), choices(&plan)).await {
+        Err(ServiceError::Unprocessable { code, .. }) => assert_eq!(code, "requirement_unmet"),
+        other => panic!("expected model_missing refusal, got {other:?}"),
+    }
+
+    let (to2, _dir2) = install().await;
+    // Role may not manage providers.
+    let plain = importer();
+    let plan = import_plan_file(&to2, &plain, file.path()).await;
+    assert!(matches!(
+        &plan.collections[0].state,
+        vizier_core::agent_file::PlannedCollectionState::Unavailable { reason } if reason == "role_providers"
+    ));
+    match agent_file::import(&to2.services(), &plain, file.path(), choices(&plan)).await {
+        Err(ServiceError::Unprocessable { code, .. }) => assert_eq!(code, "requirement_unmet"),
+        other => panic!("expected role_providers refusal, got {other:?}"),
+    }
+
+    // Role has a model limit, even though it may manage providers.
+    let role = to2.deps().storage.create_role("limited", vec![vizier_core::access::perm::CREATE.to_string(), "settings:providers".into()], false).await.unwrap();
+    to2.deps().storage.update_role_models(&role.role_id, Some(vec![])).await.unwrap();
+    let user = to2.deps().storage.create_user("limited-user", "unused", &role.role_id).await.unwrap();
+    let limited = Principal {
+        user_id: user.user_id.clone(),
+        username: user.username.clone(),
+        role,
+        permissions: vec![vizier_core::access::perm::CREATE.to_string(), "settings:providers".into()],
+        method: AuthMethod::Jwt,
+    };
+    let plan = import_plan_file(&to2, &limited, file.path()).await;
+    assert!(matches!(
+        &plan.collections[0].state,
+        vizier_core::agent_file::PlannedCollectionState::Unavailable { reason } if reason == "role_models"
+    ));
+
+    // A failed import removes a collection made for it.
+    let (to3, _dir3) = install().await;
+    let who3 = creator("maker");
+    to3.deps().storage.create_agent("pele", &agent_config()).await.unwrap();
+    let plan = import_plan_file(&to3, &who3, file.path()).await;
+    assert!(matches!(plan.collections[0].state, vizier_core::agent_file::PlannedCollectionState::WillCreate));
+    let mut collide = choices(&plan);
+    collide.agent.agent_id = "pele".into();
+    assert!(agent_file::import(&to3.services(), &who3, file.path(), collide).await.is_err());
+    assert!(to3.deps().storage.list_collections().await.unwrap().is_empty(), "no collection is left behind");
+}
+
+#[tokio::test]
+async fn a_broken_or_unknown_collection_reference_is_refused() {
+    let file = collection_file().await;
+    let text = std::fs::read_to_string(file.path()).unwrap();
+    let mut value: serde_yaml::Value = serde_yaml::from_str(&text).unwrap();
+    value["agent"]["provider"] = serde_yaml::Value::String("collection.9".into());
+    let broken = serde_yaml::to_string(&value).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("broken.vz");
+    std::fs::write(&path, broken).unwrap();
+    let (to, _dir) = install().await;
+    match agent_file::inspect(&to.services(), &creator("maker"), &path).await {
+        Err(ServiceError::Invalid { .. }) | Err(ServiceError::Unprocessable { .. }) => {}
+        other => panic!("expected refused reference, got {other:?}"),
+    }
 }

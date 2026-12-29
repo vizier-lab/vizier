@@ -33,6 +33,8 @@ pub enum Reply {
     Token(String),
     /// A raw completion body, for cases that need reasoning or provider data.
     Raw(Value),
+    /// A generated image as an OpenAI-shaped image response.
+    Image(Vec<u8>),
 }
 
 /// A request the server got.
@@ -159,6 +161,13 @@ async fn handle(State(s): State<Shared>, uri: Uri, headers: HeaderMap, body: Byt
     match reply {
         Reply::Text(text) | Reply::Token(text) => json_response(200, chat_body(&text, None)),
         Reply::Raw(body) => json_response(200, body),
+        Reply::Image(bytes) => {
+            use base64::Engine;
+            json_response(
+                200,
+                json!({"data": [{"b64_json": base64::engine::general_purpose::STANDARD.encode(bytes)}]}),
+            )
+        }
         Reply::Tool { name, arguments } => {
             let call = json!({
                 "id": "call_1",

@@ -92,6 +92,9 @@ pub async fn check_agent_changes(
         }
     }
     let image_gen = |config: &AgentConfig| -> Option<(ProviderId, String)> {
+        if !config.tools.image_gen.enabled {
+            return None;
+        }
         let settings = &config.tools.image_gen.settings;
         if let Some(collection) = &settings.collection {
             return Some((collection.id.clone(), collection.model.clone()));

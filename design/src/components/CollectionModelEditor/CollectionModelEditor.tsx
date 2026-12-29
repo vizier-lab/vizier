@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Button, TextField } from "@vizier/design";
+import { Button } from "../Button";
+import { TextField } from "../TextField";
 import { CollectionMark } from "../CollectionMark";
 
 export type EditorModel = {

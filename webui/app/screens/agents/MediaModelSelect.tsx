@@ -1,7 +1,8 @@
 import { Badge, Button, HighlightMatch, Icon, Picker } from '@vizier/design'
-import { useState } from 'react'
-import type { MediaCapability } from '../../api/endpoints/catalogue'
+import { useEffect, useState } from 'react'
+import type { MediaCapability, ModelSummary } from '../../api/endpoints/catalogue'
 import { PERMISSIONS, useCan } from '../../lib/access'
+import { loadModels } from '../../lib/catalogue'
 import { modelSections, sourceLine, triggerLabel, type ModelRow } from '../../lib/mediaModels'
 import type { MediaModelsState } from './useMediaModels'
 
@@ -13,6 +14,8 @@ type Props = {
     /** The local defaults map's value, shown before the list has loaded. */
     fallbackDefault: string
     media: MediaModelsState
+    /** When set, the model is one of this image collection's models. */
+    collection?: string
     onChange: (model: string) => void
 }
 
@@ -25,12 +28,53 @@ const trigger =
  * missing. Opening it is what fetches the list; a refresh only replaces the options and never
  * touches the chosen value.
  */
-export function MediaModelSelect({ capability, label = 'Model', model, fallbackDefault, media, onChange }: Props) {
+export function MediaModelSelect({ capability, label = 'Model', model, fallbackDefault, media, collection, onChange }: Props) {
     const canRefresh = useCan(PERMISSIONS.providers)
     const [query, setQuery] = useState('')
+    const [collectionModels, setCollectionModels] = useState<ModelSummary[]>([])
+    useEffect(() => {
+        if (!collection) return setCollectionModels([])
+        let live = true
+        loadModels(collection, false, 'image').then((list) => live && setCollectionModels(list), () => live && setCollectionModels([]))
+        return () => { live = false }
+    }, [collection])
     const sections = modelSections(media.data?.models, query)
     const shown = triggerLabel(media.data?.models, model, fallbackDefault)
     const refreshOff = media.data !== undefined && media.data.refresh.enabled === false
+    const pickedCollection = collection ? collectionModels.find((m) => m.id === model) : undefined
+
+    if (collection) {
+        return (
+            <div className="flex flex-col gap-6">
+                <span className="type-ui-medium text-soft">{label}</span>
+                <Picker<ModelSummary>
+                    label={label}
+                    width={420}
+                    itemHeight={44}
+                    search={{ placeholder: 'Search models', total: `${collectionModels.length}`, value: query, onChange: setQuery }}
+                    sections={[{ items: collectionModels.filter((m) => !query.trim() || m.name.toLowerCase().includes(query.toLowerCase()) || m.id.includes(query.toLowerCase())) }]}
+                    getKey={(m) => m.id}
+                    selectedKey={model}
+                    trigger={
+                        <button type="button" aria-label={`${label}: ${pickedCollection?.name ?? (model || 'none chosen')}`} className={trigger}>
+                            <span className={model ? 'min-w-0 flex-1 truncate' : 'min-w-0 flex-1 truncate text-faint'}>
+                                {model ? (pickedCollection?.name ?? model) : 'Choose a model'}
+                            </span>
+                            <Icon name="chevron-down" size={14} tone="muted" />
+                        </button>
+                    }
+                    renderItem={(m, { query: q }) => (
+                        <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate type-ui text-fg"><HighlightMatch text={m.name} query={q} /></span>
+                            {m.routed && <span className="type-small text-faint">Chosen per message</span>}
+                        </span>
+                    )}
+                    onSelect={(m) => onChange(m.id)}
+                    empty="No models in this collection."
+                />
+            </div>
+        )
+    }
 
     return (
         <div className="flex flex-col gap-6">

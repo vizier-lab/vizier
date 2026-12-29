@@ -85,6 +85,8 @@ type Props = {
     busy: boolean
     /** Why it can't send (the agent is down), in place of the placeholder. */
     disabledReason?: string
+    /** Work stopped by a role limit or a missing collection. */
+    stopped?: { message: string; action?: ReactNode }
     /** The placeholder, in place of "Message <agent> …". */
     placeholder?: string
     onSend: (
@@ -147,6 +149,7 @@ export function Composer({
     call,
     busy,
     disabledReason,
+    stopped,
     placeholder,
     onSend,
     onSendAudio,
@@ -315,7 +318,7 @@ export function Composer({
         setValue(text)
         requestAnimationFrame(() => focusMessageField(box.current, 'end'))
     }
-    const typing = !disabledReason && !voice
+    const typing = !disabledReason && !stopped && !voice
     useAction('side-question', typing && !!onSideChat && { detail: '/btw', run: () => put(/^\/btw\b/.test(value) ? value : `/btw ${value}`) })
     useAction(
         'checkpoint',
@@ -666,6 +669,7 @@ export function Composer({
                 phone={mobile}
                 onStop={onStop}
                 disabledReason={disabledReason}
+                stopped={stopped}
                 placeholder={placeholder}
                 skills={skills}
                 mic={micHere}

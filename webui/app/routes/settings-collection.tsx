@@ -1,7 +1,8 @@
-import { Button, CollectionMark, CollectionModelEditor, Dialog, EntryList, EntryRow, Section, Sections, Skeleton } from '@vizier/design'
+import { Button, CollectionMark, CollectionModelEditor, Dialog, EntryList, EntryRow, Skeleton } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { getCollection, updateCollection, deleteCollection, type CollectionModel, type CollectionDetail } from '../api/endpoints/collections'
+import { Section, Sections } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 
@@ -42,7 +43,18 @@ export default function SettingsCollection() {
                     <input aria-label="Collection name" className="h-40 w-full rounded-md border border-border well px-12 type-body" value={name} onChange={(e) => setName(e.target.value)} />
                 </Section>
                 <Section title="Models" description="The usual model, its fallbacks, rules and reader.">
-                    <CollectionModelEditor models={models as never} onChange={(next) => setModels(next as never)} />
+                    <CollectionModelEditor
+                        models={models as never}
+                        onChange={(next) => setModels(next as never)}
+                        warnings={collection.unavailable.map((r) => `${r.provider}/${r.model} is skipped: not connected here.`)}
+                    />
+                    <Button
+                        variant="ghost"
+                        icon="plus"
+                        onClick={() => setModels([...models, { id: '', name: 'Image model', kind: 'image', steps: [], rules: [], reader: null }])}
+                    >
+                        Add image model
+                    </Button>
                 </Section>
                 <Section title="How it chooses" description="Rules run in order; the first fitting rule picks the model.">
                     <p className="type-ui text-muted">Each message is sent to the first fitting rule, then the usual model, then fallbacks. Failed models are skipped and paused.</p>

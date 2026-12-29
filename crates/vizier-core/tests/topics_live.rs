@@ -1,4 +1,4 @@
-//! Live topic-reading check (T045): needs a real reader model and provider keys, so it is
+//! Live topic-reading check: needs a real reader model and provider keys, so it is
 //! ignored by default.
 
 use std::time::Duration;
@@ -7,7 +7,6 @@ use vizier_core::{
     collections::reader::{self, Reading},
     config::{VizierConfig, provider::ProviderId},
     dependencies::VizierDependencies,
-    llm::CompletionModel as _,
     schema::agent::CompletionRetryConfig,
 };
 

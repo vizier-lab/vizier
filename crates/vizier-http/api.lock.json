@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 14
+    "minor": 15
   },
   "openapi": {
     "components": {
@@ -372,6 +372,12 @@
                 "speech": {
                   "$ref": "#/components/schemas/AgentSpeechPlaces"
                 },
+                "stopped_work": {
+                  "items": {
+                    "$ref": "#/components/schemas/StoppedWork"
+                  },
+                  "type": "array"
+                },
                 "stt": {
                   "type": "boolean"
                 },
@@ -715,6 +721,12 @@
                 "shared_to": {
                   "items": {
                     "type": "string"
+                  },
+                  "type": "array"
+                },
+                "stopped_work": {
+                  "items": {
+                    "$ref": "#/components/schemas/StoppedWork"
                   },
                   "type": "array"
                 }
@@ -2633,6 +2645,12 @@
           "properties": {
             "data": {
               "properties": {
+                "collections": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "definition_bytes": {
                   "format": "int64",
                   "minimum": 0,
@@ -2833,6 +2851,12 @@
                 "agent": {
                   "$ref": "#/components/schemas/CreateAgentRequest"
                 },
+                "collections": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlannedCollection"
+                  },
+                  "type": "array"
+                },
                 "file": {
                   "$ref": "#/components/schemas/FileFacts"
                 },
@@ -2896,6 +2920,7 @@
                 "agent",
                 "parts",
                 "model",
+                "collections",
                 "integrations",
                 "secrets",
                 "schedules",
@@ -5896,6 +5921,12 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  "stopped_work": {
+                    "items": {
+                      "$ref": "#/components/schemas/StoppedWork"
+                    },
+                    "type": "array"
                   }
                 },
                 "required": [
@@ -8809,6 +8840,12 @@
             "speech": {
               "$ref": "#/components/schemas/AgentSpeechPlaces"
             },
+            "stopped_work": {
+              "items": {
+                "$ref": "#/components/schemas/StoppedWork"
+              },
+              "type": "array"
+            },
             "stt": {
               "type": "boolean"
             },
@@ -9238,6 +9275,12 @@
                 "type": "string"
               },
               "type": "array"
+            },
+            "stopped_work": {
+              "items": {
+                "$ref": "#/components/schemas/StoppedWork"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -9258,6 +9301,43 @@
           "required": [
             "code",
             "message"
+          ],
+          "type": "object"
+        },
+        "AlsoUsed": {
+          "properties": {
+            "cache_creation_input_tokens": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cached_input_tokens": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "input_tokens": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "model": {
+              "type": "string"
+            },
+            "output_tokens": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "provider": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "provider",
+            "model",
+            "input_tokens",
+            "output_tokens"
           ],
           "type": "object"
         },
@@ -10133,6 +10213,25 @@
           ],
           "type": "object"
         },
+        "Cause": {
+          "enum": [
+            "rate_limited",
+            "unavailable",
+            "key_rejected",
+            "no_credit",
+            "missing",
+            "too_long",
+            "refused",
+            "request_error",
+            "out_of_time",
+            "no_images",
+            "no_references",
+            "bad_size",
+            "paused",
+            "not_connected"
+          ],
+          "type": "string"
+        },
         "ChangeKind": {
           "enum": [
             "wrote",
@@ -10981,6 +11080,28 @@
           "required": [
             "name",
             "steps"
+          ],
+          "type": "object"
+        },
+        "CollectionRequirement": {
+          "properties": {
+            "models": {
+              "items": {
+                "$ref": "#/components/schemas/CollectionModel"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ref",
+            "name",
+            "models"
           ],
           "type": "object"
         },
@@ -13365,7 +13486,8 @@
             "prompt_timeout",
             "rate_limited",
             "provider_unavailable",
-            "agent_unavailable"
+            "agent_unavailable",
+            "model_not_allowed"
           ],
           "type": "string"
         },
@@ -13519,6 +13641,12 @@
         },
         "ExportSummary": {
           "properties": {
+            "collections": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "definition_bytes": {
               "format": "int64",
               "minimum": 0,
@@ -13898,6 +14026,21 @@
           },
           "type": "object"
         },
+        "ImageGenCollection": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "model"
+          ],
+          "type": "object"
+        },
         "ImageGenProvider": {
           "enum": [
             "openai",
@@ -13914,6 +14057,17 @@
         },
         "ImageGenToolSettings": {
           "properties": {
+            "collection": {
+              "default": null,
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ImageGenCollection"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "model": {
               "default": null,
               "type": [
@@ -13957,6 +14111,12 @@
           "properties": {
             "agent": {
               "$ref": "#/components/schemas/CreateAgentRequest"
+            },
+            "collections": {
+              "items": {
+                "$ref": "#/components/schemas/PlannedCollection"
+              },
+              "type": "array"
             },
             "file": {
               "$ref": "#/components/schemas/FileFacts"
@@ -14021,6 +14181,7 @@
             "agent",
             "parts",
             "model",
+            "collections",
             "integrations",
             "secrets",
             "schedules",
@@ -16835,6 +16996,81 @@
             }
           ]
         },
+        "PlannedCollection": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/CollectionRequirement"
+            },
+            {
+              "$ref": "#/components/schemas/PlannedCollectionState"
+            },
+            {
+              "properties": {
+                "unavailable": {
+                  "items": {
+                    "$ref": "#/components/schemas/RealModel"
+                  },
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        "PlannedCollectionState": {
+          "oneOf": [
+            {
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/ProviderId"
+                },
+                "state": {
+                  "enum": [
+                    "here"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "state": {
+                  "enum": [
+                    "will_create"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "reason": {
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "unavailable"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason",
+                "state"
+              ],
+              "type": "object"
+            }
+          ]
+        },
         "PlannedIntegration": {
           "allOf": [
             {
@@ -18379,6 +18615,15 @@
             "is_system": {
               "type": "boolean"
             },
+            "models": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
             "name": {
               "type": "string"
             },
@@ -18473,6 +18718,85 @@
             "restored_from"
           ],
           "type": "object"
+        },
+        "RouteInfo": {
+          "properties": {
+            "chosen": {
+              "$ref": "#/components/schemas/RealModel"
+            },
+            "collection": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "reason": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RouteReason"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "collection",
+            "model",
+            "chosen"
+          ],
+          "type": "object"
+        },
+        "RouteReason": {
+          "oneOf": [
+            {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "rule"
+                  ],
+                  "type": "string"
+                },
+                "topic": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "when": {
+                  "$ref": "#/components/schemas/RuleWhen"
+                }
+              },
+              "required": [
+                "when",
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "cause": {
+                  "$ref": "#/components/schemas/Cause"
+                },
+                "from": {
+                  "$ref": "#/components/schemas/RealModel"
+                },
+                "kind": {
+                  "enum": [
+                    "fallback"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "cause",
+                "kind"
+              ],
+              "type": "object"
+            }
+          ]
         },
         "Rule": {
           "properties": {
@@ -20526,6 +20850,33 @@
             "unreadable"
           ],
           "type": "string"
+        },
+        "StoppedWork": {
+          "properties": {
+            "model": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "work": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "work",
+            "provider",
+            "model",
+            "name",
+            "reason"
+          ],
+          "type": "object"
         },
         "String": {
           "type": "string"
@@ -23088,6 +23439,12 @@
         },
         "VizierResponseStats": {
           "properties": {
+            "also_used": {
+              "items": {
+                "$ref": "#/components/schemas/AlsoUsed"
+              },
+              "type": "array"
+            },
             "cache_creation_input_tokens": {
               "format": "int64",
               "minimum": 0,
@@ -23141,6 +23498,16 @@
               "type": [
                 "string",
                 "null"
+              ]
+            },
+            "route": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RouteInfo"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "total_cache_creation_input_tokens": {
@@ -30172,6 +30539,14 @@
                   "null"
                 ]
               }
+            },
+            {
+              "in": "query",
+              "name": "for_agent",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
             }
           ],
           "responses": {
@@ -30216,6 +30591,14 @@
                   "string",
                   "null"
                 ]
+              }
+            },
+            {
+              "in": "query",
+              "name": "for_agent",
+              "required": false,
+              "schema": {
+                "type": "string"
               }
             }
           ],

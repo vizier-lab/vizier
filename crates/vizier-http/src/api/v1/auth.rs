@@ -76,7 +76,7 @@ pub struct CreateRoleRequest {
     pub name: String,
     pub permissions: Vec<String>,
     #[serde(default)]
-    #[cfg_attr(feature = "utoipa", schema(value_type = Option<Vec<String>>))]
+    #[schema(value_type = Option<Vec<String>>)]
     pub models: Option<Vec<vizier_core::config::provider::ProviderId>>,
 }
 
@@ -85,14 +85,14 @@ pub struct UpdateRoleRequest {
     pub name: String,
     pub permissions: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "vizier_core::schema::agent::given")]
-    #[cfg_attr(feature = "utoipa", schema(value_type = Option<Vec<String>>))]
+    #[schema(value_type = Option<Vec<String>>)]
     pub models: Option<Option<Vec<vizier_core::config::provider::ProviderId>>>,
 }
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct RoleModelCheckRequest {
     #[serde(default)]
-    #[cfg_attr(feature = "utoipa", schema(value_type = Option<Vec<String>>))]
+    #[schema(value_type = Option<Vec<String>>)]
     pub models: Option<Vec<vizier_core::config::provider::ProviderId>>,
 }
 

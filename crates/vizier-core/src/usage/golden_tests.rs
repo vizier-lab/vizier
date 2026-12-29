@@ -147,7 +147,7 @@ fn a_reply_with_reader_failed_and_fallback_costs_the_sum_of_its_events() {
         for model in provider.models.keys() {
             let (cost, _) = pricer.priced(
                 UsageKind::Text,
-                &pid.to_string(),
+                pid.as_str(),
                 model,
                 None,
                 false,
@@ -192,7 +192,7 @@ fn a_reply_with_reader_failed_and_fallback_costs_the_sum_of_its_events() {
             cause: crate::llm::failure::Cause::Unavailable,
         }),
     };
-    let also_used = vec![
+    let also_used = [
         crate::schema::AlsoUsed {
             provider: picked[0].0.parse().unwrap(),
             model: picked[0].1.clone(),
@@ -217,7 +217,7 @@ fn a_reply_with_reader_failed_and_fallback_costs_the_sum_of_its_events() {
             pricer
                 .priced(
                     UsageKind::Text,
-                    &model.provider.to_string(),
+                    model.provider.as_str(),
                     &model.model,
                     None,
                     false,

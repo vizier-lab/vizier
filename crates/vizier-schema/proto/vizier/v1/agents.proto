@@ -101,6 +101,8 @@ message AgentExportSummaryResponseData {
   repeated ExportItem schedule_items = 11;
   // By title.
   repeated ExportItem trigger_items = 12;
+  // The names of the collections that go along with the agent.
+  repeated string collections = 13;
 }
 
 message AgentImportInspectRequest {
@@ -129,6 +131,8 @@ message AgentImportInspectResponseData {
   repeated ScheduleDefinition schedules = 8;
   repeated google.protobuf.Value secrets = 9;
   repeated TriggerDefinition triggers = 10;
+  // Collections the file carries, before anything is made.
+  repeated google.protobuf.Value collections = 11;
 }
 
 message AgentImportRequest {

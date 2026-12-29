@@ -125,6 +125,7 @@ pub struct ProvidersQuery {
     pub kind: Option<String>,
     pub connected: Option<bool>,
     /// Answer with what this agent's owner's role allows.
+    #[param(ignore)]
     pub for_agent: Option<String>,
 }
 
@@ -133,7 +134,7 @@ pub struct ProvidersQuery {
     tag = "catalogue",
     operation_id = "list_catalogue_providers",
     path = "/catalogue/providers",
-    params(ProvidersQuery),
+    params(ProvidersQuery, ("for_agent" = Option<String>, Query, description = "Answer with what this agent's owner's role allows")),
     responses((status = 200, description = "Selectable providers", body = APIResponse<Vec<ProviderSummary>>))
 )]
 pub async fn list_providers(
@@ -168,6 +169,7 @@ pub struct ModelsQuery {
     /// ARN is a chat model.
     pub capability: Option<String>,
     /// Answer with what this agent's owner's role allows.
+    #[param(ignore)]
     pub for_agent: Option<String>,
 }
 
@@ -176,7 +178,7 @@ pub struct ModelsQuery {
     tag = "catalogue",
     operation_id = "list_catalogue_models",
     path = "/catalogue/providers/{id}/models",
-    params(("id" = String, Path, description = "Provider id"), ModelsQuery),
+    params(("id" = String, Path, description = "Provider id"), ModelsQuery, ("for_agent" = Option<String>, Query, description = "Answer with what this agent's owner's role allows")),
     responses(
         (status = 200, description = "The provider's models, newest first", body = APIResponse<Vec<ModelSummary>>),
         (status = 400, description = "Unknown capability", body = APIResponse<String>),

@@ -19,6 +19,8 @@ type Props = {
     needsImages?: boolean
     /** Leave out the card of limits and prices under the pair (secondary models). */
     compact?: boolean
+    /** Check the agent owner's role limits, for an existing agent's config. */
+    forAgent?: string
 }
 
 const trigger =
@@ -37,8 +39,8 @@ const caps = (m: ModelSummary) =>
  * and a provider that isn't connected yet gets its credentials form right here, so choosing a
  * model never sends anyone to Settings and back.
  */
-export function ModelSelect({ provider, model, onChange, providerLabel = 'Provider', modelLabel = 'Model', disabled, needsImages, compact }: Props) {
-    const { providers, failed, reload } = useCatalogueProviders()
+export function ModelSelect({ provider, model, onChange, providerLabel = 'Provider', modelLabel = 'Model', disabled, needsImages, compact, forAgent }: Props) {
+    const { providers, failed, reload } = useCatalogueProviders(forAgent)
     const [models, setModels] = useState<ModelSummary[]>()
     const [showAll, setShowAll] = useState(false)
     const [providerQuery, setProviderQuery] = useState('')
@@ -50,14 +52,14 @@ export function ModelSelect({ provider, model, onChange, providerLabel = 'Provid
         if (!provider) return setModels(undefined)
         let live = true
         setModels(undefined)
-        loadModels(provider, showAll).then(
+        loadModels(provider, showAll, undefined, forAgent).then(
             (m) => live && setModels(m),
             () => live && setModels([])
         )
         return () => {
             live = false
         }
-    }, [provider, showAll])
+    }, [provider, showAll, forAgent])
 
     const selected = providers?.find((p) => p.id === provider)
     const info = models?.find((m) => m.id === model)
@@ -90,7 +92,7 @@ export function ModelSelect({ provider, model, onChange, providerLabel = 'Provid
         setProviderQuery('')
         setDismissed(null)
         if (p.id === provider) return
-        const all = await loadModels(p.id).catch(() => [] as ModelSummary[])
+        const all = await loadModels(p.id, false, undefined, forAgent).catch(() => [] as ModelSummary[])
         const ok = all.filter((m) => !(needsImages && m.caps.image_input === false) && m.status !== 'deprecated')
         const first = ok.find((m) => m.default) ?? ok[0]
         onChange({ provider: p.id, model: first?.id ?? '', info: first })

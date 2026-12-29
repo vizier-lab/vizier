@@ -1,4 +1,4 @@
-﻿# Tasks: Model Collections
+# Tasks: Model Collections
 
 **Input**: Design documents from `/specs/104-model-collections/`
 
@@ -66,11 +66,11 @@
 
 ### Interface
 
-- [ ] T019 [P] [US1] Build `CollectionMark` (the letter tile) and `CollectionModelEditor` in `design/src/components/`, with stories for one model, fallbacks, rules, warnings, both themes and phone width, matching the mockup
-- [ ] T020 [US1] Add collection calls in `webui/app/api/endpoints/collections.ts` and make `webui/app/lib/catalogue.ts` give collections their mark and names
-- [ ] T021 [US1] Add the Collections section to `webui/app/routes/settings-providers.tsx`, and leave collections out of the list of connected providers
-- [ ] T022 [US1] Add `webui/app/routes/settings-collection.tsx` at `settings/collections/:collectionId` in `webui/app/routes.ts`: models, rename, save and discard, "How it chooses", delete with the agents named; vitest for save, discard and the delete warning
-- [ ] T023 [US1] Show collections in the pickers: `webui/app/screens/chat/modelChoices.tsx` (the left column, and the real model or "Chosen per message" on the right) and `webui/app/screens/agents/ModelSelect.tsx`; show the names, never the ids, wherever an agent's model is printed; extend `modelChoices.test.tsx`
+- [X] T019 [P] [US1] Build `CollectionMark` (the letter tile) and `CollectionModelEditor` in `design/src/components/`, with stories for one model, fallbacks, rules, warnings, both themes and phone width, matching the mockup
+- [X] T020 [US1] Add collection calls in `webui/app/api/endpoints/collections.ts` and make `webui/app/lib/catalogue.ts` give collections their mark and names
+- [X] T021 [US1] Add the Collections section to `webui/app/routes/settings-providers.tsx`, and leave collections out of the list of connected providers
+- [X] T022 [US1] Add `webui/app/routes/settings-collection.tsx` at `settings/collections/:collectionId` in `webui/app/routes.ts`: models, rename, save and discard, "How it chooses", delete with the agents named; vitest for save, discard and the delete warning
+- [X] T023 [US1] Show collections in the pickers: `webui/app/screens/chat/modelChoices.tsx` (the left column, and the real model or "Chosen per message" on the right) and `webui/app/screens/agents/ModelSelect.tsx`; show the names, never the ids, wherever an agent's model is printed; extend `modelChoices.test.tsx`
 
 **Checkpoint**: collections of single models work end to end and can be merged.
 
@@ -98,7 +98,7 @@
 - [X] T032 [US2] After a move, strip the working history in `prompt_with` and `unattended_prompt` in `core/agents/agent/mod.rs`, and point `StepRecorder` in `core/agents/steps.rs` at the new writer; `full_history` stays whole
 - [X] T033 [US2] When a message read mid-turn (`read_steered`) brings an image the model in use cannot read, move to the next able one in `core/agents/agent/mod.rs`; test
 - [X] T034 [US2] Add `route` and `also_used` to `VizierResponseStats` in `core/schema/response.rs`, and fill them for chat, unattended work and side chats; old replies still load; API
-- [ ] T035 [US2] Allow more than one step in `core/service/collections.rs`, and turn on fallbacks and the "is skipped" line in `webui/app/routes/settings-collection.tsx`
+- [X] T035 [US2] Allow more than one step in `core/service/collections.rs`, and turn on fallbacks and the "is skipped" line in `webui/app/routes/settings-collection.tsx`
 - [X] T036 [US2] **Live**: quickstart section 6. If Gemini refuses, send the documented placeholder for calls without a signature in `core/llm/dialect/gemini.rs`, with a golden test. Needs the maintainer's keys
 
 **Checkpoint**: fallback works for every kind of work.
@@ -139,8 +139,8 @@
 ### Tests
 
 - [X] T046 [P] [US4] In `core/model_access.rs` tests: system role, no owner, an owner whose account is gone, every provider, a list, an empty list, an id that no longer exists, and a storage error, which refuses
-- [ ] T047 [P] [US4] In `crates/vizier-core/tests/roles.rs`: every way to set a model is refused (create, change, import, Metavizier patch, chat override on REST and socket, activities, `read_image`, triage), an unchanged value is not, and every kind of work is refused at run time after the limit is saved
-- [ ] T048 [P] [US4] In `collections_e2e.rs`: a reply in progress finishes; chat stops while learning runs, and the other way round; a scheduled run is recorded as failed with the reason; lifting the limit brings all back without a restart
+- [X] T047 [P] [US4] In `crates/vizier-core/tests/roles.rs`: every way to set a model is refused (create, change, import, Metavizier patch, chat override on REST and socket, activities, `read_image`, triage), an unchanged value is not, and every kind of work is refused at run time after the limit is saved
+- [X] T048 [P] [US4] In `collections_e2e.rs`: a reply in progress finishes; chat stops while learning runs, and the other way round; a scheduled run is recorded as failed with the reason; lifting the limit brings all back without a restart
 
 ### Engine and service
 
@@ -156,10 +156,10 @@
 
 ### Interface
 
-- [ ] T058 [P] [US4] Add the stopped state to `Composer` in `design/src/components/Composer/`, with stories for the owner and for someone the agent is shared with
-- [ ] T059 [US4] Add the Models section to `webui/app/routes/settings-role.tsx`: every provider or only these, the switches, and the agents that will stop or have stopped, asked from the model check as the switches change; vitest
-- [ ] T060 [US4] Use the stopped state in `webui/app/screens/chat/Composer.tsx`, the new error in `webui/app/screens/chat/ErrorNotice.tsx` and `webui/app/api/frames.ts`, and `for_agent` in `ModelSelect.tsx` and the agent's config; vitest
-- [ ] T061 [US4] Show which roles allow a collection in `webui/app/routes/settings-collection.tsx`
+- [X] T058 [P] [US4] Add the stopped state to `Composer` in `design/src/components/Composer/`, with stories for the owner and for someone the agent is shared with
+- [X] T059 [US4] Add the Models section to `webui/app/routes/settings-role.tsx`: every provider or only these, the switches, and the agents that will stop or have stopped, asked from the model check as the switches change; vitest
+- [X] T060 [US4] Use the stopped state in `webui/app/screens/chat/Composer.tsx`, the new error in `webui/app/screens/chat/ErrorNotice.tsx` and `webui/app/api/frames.ts`, and `for_agent` in `ModelSelect.tsx` and the agent's config; vitest
+- [X] T061 [US4] Show which roles allow a collection in `webui/app/routes/settings-collection.tsx`
 
 **Checkpoint**: limits hold for chat models by every route.
 
@@ -188,12 +188,12 @@
 
 ### Tests
 
-- [ ] T066 [P] [US6] In `collections_e2e.rs`, with fake image providers: a fallback gives exactly one saved file, billed to the model that drew; a content refusal tries nothing more; a `references` rule; a model that takes none is skipped; none able is an error; a size is dropped only where it is not understood
-- [ ] T067 [P] [US6] In `crates/vizier-core/tests/roles.rs`: an image model that is not allowed is refused when saved and when called, while chat goes on
+- [X] T066 [P] [US6] In `collections_e2e.rs`, with fake image providers: a fallback gives exactly one saved file, billed to the model that drew; a content refusal tries nothing more; a `references` rule; a model that takes none is skipped; none able is an error; a size is dropped only where it is not understood
+- [X] T067 [P] [US6] In `crates/vizier-core/tests/roles.rs`: an image model that is not allowed is refused when saved and when called, while chat goes on
 
 ### Design
 
-- [ ] T068 [US6] Draw the "Draw pictures" choice with a collection in it, and its stopped state, as a mockup in `mockups/`, and get the maintainer's approval before T074
+- [X] T068 [US6] Draw the "Draw pictures" choice with a collection in it, and its stopped state, as a mockup in `mockups/`, and get the maintainer's approval before T074
 
 ### Implementation
 
@@ -202,7 +202,7 @@
 - [X] T071 [US6] Open a collection on each call in `VizierImageGen` in `core/image_generation/mod.rs`, using `core/collections/`, with the time limits of research R20 and the `topic` and `references` rules; a real model keeps its single request
 - [X] T072 [US6] Add `drawn_by` and `because` to the result in `core/agents/tools/image_gen/mod.rs`, with accurate `///` text; the owner's role is checked on each call
 - [X] T073 [US6] Accept `kind: image` in `core/service/collections.rs`; check the setting in `core/service/agents.rs` and `agent_patch.rs`; add `image_gen` to `stopped_work`, the role check and the use counts; `kind=image` and `capability=image` in `core/service/catalogue.rs`; API
-- [ ] T074 [US6] Offer image collection models in `webui/app/screens/agents/MediaProviderSelect.tsx`, `MediaModelSelect.tsx` and `settings/Abilities.tsx`, with the field in `webui/app/lib/agentForm.ts`; "Add image model" in `settings-collection.tsx`; vitest
+- [X] T074 [US6] Offer image collection models in `webui/app/screens/agents/MediaProviderSelect.tsx`, `MediaModelSelect.tsx` and `settings/Abilities.tsx`, with the field in `webui/app/lib/agentForm.ts`; "Add image model" in `settings-collection.tsx`; vitest
 
 **Checkpoint**: collections work for pictures.
 
@@ -216,12 +216,12 @@
 
 ### Tests
 
-- [ ] T075 [P] [US7] In `crates/vizier-core/tests/agent_file_export.rs`: every place that names a collection is rewritten (agent, activities, `read_image`, `image_gen`, triage), the whole collection goes along, a trigger left out does not bring its own, a deleted collection brings nothing, and the file holds no real id
-- [ ] T076 [P] [US7] In `crates/vizier-core/tests/agent_file_import.rs`: made when missing; reused by name regardless of case and left unchanged; `model_missing`, `role_providers` and `role_models` make nothing; not made when nothing uses it any more; models that are not connected are kept; a failed import leaves none; a second agent finds the collection of the first; a broken or unknown reference is refused
+- [X] T075 [P] [US7] In `crates/vizier-core/tests/agent_file_export.rs`: every place that names a collection is rewritten (agent, activities, `read_image`, `image_gen`, triage), the whole collection goes along, a trigger left out does not bring its own, a deleted collection brings nothing, and the file holds no real id
+- [X] T076 [P] [US7] In `crates/vizier-core/tests/agent_file_import.rs`: made when missing; reused by name regardless of case and left unchanged; `model_missing`, `role_providers` and `role_models` make nothing; not made when nothing uses it any more; models that are not connected are kept; a failed import leaves none; a second agent finds the collection of the first; a broken or unknown reference is refused
 
 ### Design
 
-- [ ] T077 [US7] Draw the import page with a collection that will be made, one that is here, and one that cannot be made, and the export review that names collections, as a mockup in `mockups/`; get the maintainer's approval before T083
+- [X] T077 [US7] Draw the import page with a collection that will be made, one that is here, and one that cannot be made, and the export review that names collections, as a mockup in `mockups/`; get the maintainer's approval before T083
 
 ### Implementation
 
@@ -240,10 +240,10 @@
 
 - [X] T084 [P] Write the docs people read: `docs/src/configuration/providers.md` (collections, fallback, rules, what is sent to the reader), `sharing.md` or the roles page (limits), `tools-embedding.md` (image collections, and that a late picture may be billed), `docs/src/getting-started/moving-an-agent.md` (collections that go along), `docs/src/api-integration/rest-api.md`
 - [X] T085 [P] Update `docs/architecture/providers.md` (choosing, failures, pauses) and `docs/architecture/agents.md` (the role check, who it is for), add one line to "Rules that are easy to break" in `CLAUDE.md`, and add the entry points to `docs/feature-map.md`
-- [ ] T086 [P] Add checklist entries to #82 for the `role.models` column and any other compatibility code (GitHub issue, no file)
-- [ ] T087 Lint hygiene: zero clippy warnings in the root workspace (Linux or WSL) and in `app/`, `just web-check` clean, no spec or task ids in comments, only new lines formatted
-- [ ] T088 Run `cargo test --workspace`, the PostgreSQL storage tests with migration `0037`, `proto_in_sync`, `every_operation_served` and `scripts/048-agent-state-read-check.sh`
-- [ ] T089 Walk [quickstart.md](quickstart.md) on a running binary with dummyplug, sections 1 to 5 and 7 to 9, and note what was and was not run in `specs/104-model-collections/quickstart.md`. The look of the WebUI is checked by the maintainer
+- [X] T086 [P] Add checklist entries to #82 for the `role.models` column and any other compatibility code (GitHub issue, no file)
+- [X] T087 Lint hygiene: zero clippy warnings in the root workspace (Linux or WSL) and in `app/`, `just web-check` clean, no spec or task ids in comments, only new lines formatted
+- [X] T088 Run `cargo test --workspace`, the PostgreSQL storage tests with migration `0037`, `proto_in_sync`, `every_operation_served` and `scripts/048-agent-state-read-check.sh`
+- [X] T089 Walk [quickstart.md](quickstart.md) on a running binary with dummyplug, sections 1 to 5 and 7 to 9, and note what was and was not run in `specs/104-model-collections/quickstart.md`. The look of the WebUI is checked by the maintainer
 
 ---
 

@@ -211,6 +211,7 @@ impl VizierImageGen {
         Ok(DetailedImage { bytes, mime, drawn_by: None, because: None })
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn generate_collection(
         &self,
         agent_id: &str,
@@ -274,6 +275,14 @@ impl VizierImageGen {
         }
         let index_of = |real: &RealModel| candidates.iter().position(|c| c.spec == *real);
         let has_references = !references.is_empty();
+        let reference_count = references.len();
+        let accepts_references = |candidate: &Candidate| {
+            !has_references
+                || candidate
+                    .provider
+                    .reference_limit(&candidate.spec.model)
+                    .is_none_or(|limit| reference_count <= limit)
+        };
         let paused = deps.model_pauses.clone();
         let reader_config = config.clone();
         let has_reader_config = reader_config.is_some();
@@ -293,9 +302,7 @@ impl VizierImageGen {
             |real| {
                 let index = index_of(real).ok_or(Cause::NotConnected)?;
                 let candidate = &candidates[index];
-                if has_references
-                    && candidate.provider.reference_limit(&candidate.spec.model) == Some(0)
-                {
+                if !accepts_references(candidate) {
                     return Err(Cause::NoReferences);
                 }
                 Ok(())
@@ -337,10 +344,10 @@ impl VizierImageGen {
                 order.push(step.clone());
             }
         }
-        if let Some(first) = order.first().cloned() {
-            if first != model_def.steps[0] {
-                chosen_by_rule = true;
-            }
+        if let Some(first) = order.first().cloned()
+            && first != model_def.steps[0]
+        {
+            chosen_by_rule = true;
         }
         let mut failures: Vec<(RealModel, Cause)> = Vec::new();
         let mut to_pause: Vec<(ProviderId, String)> = Vec::new();
@@ -348,7 +355,13 @@ impl VizierImageGen {
         for (i, spec) in order.iter().enumerate() {
             let Some(index) = index_of(spec) else { continue };
             let candidate = &candidates[index];
-            let another_left = order[i + 1..].iter().any(|r| index_of(r).is_some());
+            if !accepts_references(candidate) {
+                failures.push((candidate.spec.clone(), Cause::NoReferences));
+                continue;
+            }
+            let another_left = order[i + 1..].iter().any(|r| {
+                index_of(r).is_some_and(|next| accepts_references(&candidates[next]))
+            });
             let effective_size = match size {
                 Some(value) if !is_wxh(value) && !candidate.provider.understands_size_tiers() => None,
                 other => other,

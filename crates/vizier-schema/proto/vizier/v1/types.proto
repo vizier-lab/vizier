@@ -1072,6 +1072,12 @@ message Hears {
   SpeechPlace.Enum runs = 3;
 }
 
+// An image collection model chosen for image generation.
+message ImageGenCollection {
+  string id = 1;
+  string model = 2;
+}
+
 message ImageGenProvider {
   enum Enum {
     IMAGE_GEN_PROVIDER_UNSPECIFIED = 0;
@@ -1091,6 +1097,7 @@ message ImageGenToolSettings {
   optional string model = 1;
   optional ImageGenProvider.Enum provider = 2;
   optional string size = 3;
+  ImageGenCollection collection = 4;
 }
 
 // A frame of the stream, as the JSON the WebSocket carries. Typed once the frame types are in the OpenAPI document.

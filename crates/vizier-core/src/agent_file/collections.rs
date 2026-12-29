@@ -168,13 +168,15 @@ pub async fn rewrite_for_export(deps: &VizierDependencies, vf: &mut Vizierfile) 
     let mut map: HashMap<ProviderId, (ProviderId, HashMap<String, String>)> = HashMap::new();
     let mut requirements = Vec::new();
     let mut names = Vec::new();
+    let mut next_model = 1usize;
     for (ci, collection) in found.iter().enumerate() {
         let reference = ProviderId::parse(&format!("collection.{}", ci + 1))
             .map_err(|e| anyhow!(e.to_string()))?;
         let mut models = Vec::new();
         let mut model_map = HashMap::new();
-        for (mi, model) in collection.models.iter().enumerate() {
-            let file_model = format!("m-{}", mi + 1);
+        for model in &collection.models {
+            let file_model = format!("m-{}", next_model);
+            next_model += 1;
             model_map.insert(model.id.clone(), file_model.clone());
             models.push(CollectionModel {
                 id: file_model,

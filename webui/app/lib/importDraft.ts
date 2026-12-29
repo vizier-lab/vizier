@@ -113,11 +113,17 @@ export function draftOf(plan: ImportPlan): AgentDraft {
 
 /** Which of the file's activities use a provider that isn't connected here. A note leaves once its model is changed, or its provider is among `connected`. */
 export function modelNotes(plan: ImportPlan, form: AgentForm, connected: string[] = []): string[] {
-    return plan.notes.flatMap((note) =>
+    const notes = plan.notes.flatMap((note) =>
         note.kind !== 'activity_not_connected' || form.activities[note.activity].provider !== note.provider || connected.includes(note.provider)
             ? []
             : [`${ACTIVITY_LABEL[note.activity]} uses ${note.model}, but ${note.provider} isn’t connected here. Until it is, that work fails.`]
     )
+    for (const c of plan.collections ?? []) {
+        if (c.state.state === 'will_create') notes.push(`The collection “${c.requirement.name}” will be made when the agent is created.`)
+        else if (c.state.state === 'here') notes.push(`The collection “${c.requirement.name}” is already here and will be used as it is.`)
+        else if (c.state.state === 'unavailable') notes.push(`The collection “${c.requirement.name}” cannot be used here: ${c.state.reason.replace('_', ' ')}. Choose another model.`)
+    }
+    return notes
 }
 
 /** Every part the file holds, which the page starts with all on. */
@@ -200,6 +206,16 @@ export function setUpOf(plan: ImportPlan, draft: AgentDraft, decisions: ImportDe
     const model = plan.model.state === 'provider_not_connected'
     const problems: Record<string, string> = {}
     if (model && !connected && draft.form.provider === plan.agent.provider) problems.provider = `${plan.agent.provider} isn’t connected here. Pick another, or connect it in Settings.`
+    for (const c of plan.collections ?? []) {
+        if (c.state.state !== 'unavailable') continue
+        const why =
+            c.state.reason === 'model_missing'
+                ? 'needs another model'
+                : c.state.reason === 'role_providers'
+                  ? 'your role cannot make it'
+                  : 'your role does not allow it'
+        problems[`collections.${c.requirement.name}`] = `The collection “${c.requirement.name}” ${why}.`
+    }
     for (const r of connections) {
         const [path] = stillMissing(r, decisions.entered[r.name])
         if (path && r.needed) problems[`requirements.${r.name}.${path}`] = `${r.name} needs ${path}.`
@@ -209,7 +225,8 @@ export function setUpOf(plan: ImportPlan, draft: AgentDraft, decisions: ImportDe
 }
 
 /** Nothing to ask: the step is skipped. */
-export const nothingToSetUp = (s: SetUp) => !s.model && s.connections.length === 0 && s.secrets.length === 0
+export const nothingToSetUp = (s: SetUp) =>
+    !s.model && s.connections.length === 0 && s.secrets.length === 0 && Object.keys(s.problems).length === 0
 
 /**
  * What Create sends: the page's settings over the file's, so settings the page doesn't show
@@ -237,6 +254,10 @@ export function choicesOf(plan: ImportPlan, draft: AgentDraft, decisions: Import
 
 /** The connection or secret a problem or a refusal is about, if it is about one. */
 export function requirementOf(plan: ImportPlan, field: string): string | undefined {
+    if (field.startsWith('collections.')) {
+        const name = field.slice('collections.'.length)
+        return (plan.collections ?? []).map((c) => c.requirement.name).find((n) => name === n || name.startsWith(`${n}.`))
+    }
     if (!field.startsWith('requirements.')) return undefined
     const name = field.slice('requirements.'.length)
     // The longest match: a connection may be named like another with a dot after it.
@@ -248,6 +269,7 @@ export function requirementOf(plan: ImportPlan, field: string): string | undefin
 
 /** The step a refusal is answered on. */
 export function stepOf(plan: ImportPlan, field: string): 'choose' | 'setup' | 'review' {
+    if (field.startsWith('collections.')) return 'setup'
     if (requirementOf(plan, field)) return 'setup'
     return field === 'parts' || field.startsWith('triggers.') || field.startsWith('schedules.') ? 'choose' : 'review'
 }

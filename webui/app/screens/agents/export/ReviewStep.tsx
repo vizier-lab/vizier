@@ -37,6 +37,9 @@ export function ReviewStep({ summary, choice, onStep }: { summary: ExportSummary
                 <EntryList aria-label="Always">
                     <EntryRow name="Agent" detail="Settings, prompt, skills and functions" />
                     {summary.secrets > 0 && <EntryRow name="Secrets" detail="Their names, never their values" fact={String(summary.secrets)} />}
+                    {(summary.collections ?? []).length > 0 && (
+                        <EntryRow name="Collections" detail={(summary.collections ?? []).join(', ')} fact={String((summary.collections ?? []).length)} />
+                    )}
                 </EntryList>
             </SettingsSection>
             <SettingsSection title="Memory and files">

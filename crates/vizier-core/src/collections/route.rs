@@ -220,7 +220,7 @@ where
                 }
                 let topics = topic_list.as_ref().expect("set when asked");
                 let position = topics.iter().position(|(index, _)| *index == i);
-                match reader_answer.clone().flatten() {
+                match reader_answer.flatten() {
                     Some(Reading::FollowUp) => {
                         let Some(last) = ctx.last else {
                             return RuleChoice::None;

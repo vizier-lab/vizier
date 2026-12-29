@@ -7,18 +7,25 @@ use vizier_core::{
     config::{VizierConfig, provider::ProviderId},
     llm::failure::Cause,
     runtime::{RuntimeOptions, VizierRuntime},
+    image_generation::{ReferenceImage, VizierImageGen},
     schema::{
         AgentCommand, AgentCommandResult, AgentConfig, AgentToolsConfig, CollectionKind,
         CollectionModel, CustomModel, CustomProtocol, CustomProvider, RealModel, RequestSender,
         RouteReason, Rule, RuleWhen, SessionHistoryContent, VizierChannelId, VizierRequest,
         VizierRequestContent, VizierResponseContent, VizierResponseStats, VizierSession,
-        VizierSessionDetail, agent::CompletionRetryConfig,
+        VizierSessionDetail,
+        agent::{CompletionRetryConfig, ImageGenCollection, ImageGenToolSettings, ToolConfig},
+        provider::{ProviderCredentials, ProviderEntry},
+        usage::UsageKind,
     },
     service::collections::{CollectionBody, self as collections_service},
     storage::{
         history::HistoryStorage,
-        provider::CustomProviderStorage,
+        provider::{CustomProviderStorage, ProviderStorage},
         session::SessionStorage,
+        session_file::SessionFileStorage,
+        usage::UsageStorage,
+        user::UserStorage,
     },
     transport::VizierTransport,
 };
@@ -296,7 +303,7 @@ async fn an_agent_answers_through_a_collection_and_sees_changes_and_deletion() {
     );
 
     // 1. The reply comes from the real model behind the collection.
-    assert_eq!(reply(&transport, &session, "hello").await.unwrap(), "old answer");
+    assert_eq!(reply(transport, &session, "hello").await.unwrap(), "old answer");
     assert!(first.requests_for("one") > 0);
 
     // 2. Changing the real model applies to the next message while a running reply finishes on
@@ -335,7 +342,7 @@ async fn an_agent_answers_through_a_collection_and_sees_changes_and_deletion() {
     .unwrap();
     assert_eq!(running.await.unwrap().unwrap(), "old answer");
     let second_before = second.requests_for("two");
-    assert_eq!(reply(&transport, &session, "after change").await.unwrap(), "new answer");
+    assert_eq!(reply(transport, &session, "after change").await.unwrap(), "new answer");
     assert!(second.requests_for("two") > second_before);
 
     // 3. Renaming the collection and the model changes nothing for the agent.
@@ -359,7 +366,7 @@ async fn an_agent_answers_through_a_collection_and_sees_changes_and_deletion() {
     .await
     .unwrap();
     let second_before = second.requests_for("two");
-    assert_eq!(reply(&transport, &session, "after rename").await.unwrap(), "new answer");
+    assert_eq!(reply(transport, &session, "after rename").await.unwrap(), "new answer");
     assert!(second.requests_for("two") > second_before);
 
     // 4. A deleted collection names that it no longer exists, and the agent still starts.
@@ -367,7 +374,7 @@ async fn an_agent_answers_through_a_collection_and_sees_changes_and_deletion() {
         .await
         .unwrap();
     restart(&runtime, "nancy").await;
-    let error = reply(&transport, &session, "after delete").await.unwrap_err();
+    let error = reply(transport, &session, "after delete").await.unwrap_err();
     assert!(error.contains("no longer exists"), "{error}");
 
     runtime.shutdown().await.unwrap();
@@ -926,5 +933,291 @@ async fn the_chosen_model_stays_the_same_through_a_multi_step_reply() {
     assert_eq!(reader.requests_for("r"), 1, "the reader is asked once per message");
     assert_eq!(code.requests_for("c"), 2, "both steps went to the chosen model");
     assert_eq!(usual.requests_for("u"), 0, "the usual model was never asked");
+    runtime.shutdown().await.unwrap();
+}
+
+async fn image_provider(runtime: &VizierRuntime, id: &str, base_url: String) {
+    runtime
+        .deps()
+        .storage
+        .upsert_provider(&ProviderEntry {
+            id: ProviderId::new(id).unwrap(),
+            credentials: ProviderCredentials {
+                api_key: Some("test-key".into()),
+                base_url: Some(base_url),
+                ..Default::default()
+            },
+        })
+        .await
+        .unwrap();
+}
+
+async fn image_collection(
+    runtime: &VizierRuntime,
+    name: &str,
+    steps: Vec<(&str, &str)>,
+    rules: Vec<Rule>,
+) -> (ProviderId, String) {
+    let created = collections_service::create(
+        runtime.deps(),
+        &admin(),
+        CollectionBody {
+            name: name.into(),
+            models: Some(vec![CollectionModel {
+                id: String::new(),
+                name: "Pictures".into(),
+                kind: CollectionKind::Image,
+                steps: steps
+                    .into_iter()
+                    .map(|(provider, model)| RealModel::new(ProviderId::new(provider).unwrap(), model))
+                    .collect(),
+                rules,
+                reader: None,
+            }]),
+        },
+    )
+    .await
+    .unwrap();
+    (created.id, created.models[0].id.clone())
+}
+
+fn image_settings(id: ProviderId, model: String) -> ImageGenToolSettings {
+    ImageGenToolSettings {
+        collection: Some(ImageGenCollection { id, model }),
+        ..Default::default()
+    }
+}
+
+const PNG: &[u8] = &[
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+    0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+    0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+    0x42, 0x60, 0x82,
+];
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_image_fallback_saves_one_file_and_bills_the_model_that_drew() {
+    let first = FakeProvider::start(vec![status_reply(503, r#"{"error":{"message":"overloaded"}}"#)]).await;
+    let second = FakeProvider::start(vec![Reply::Image(PNG.to_vec())]).await;
+    let chat = FakeProvider::start(vec![
+        Reply::Tool {
+            name: "execute_python".into(),
+            arguments: serde_json::json!({
+                "code": "image_generate(prompt=\"a fox\", filename=\"fox.png\")",
+                "intent": "draw a fox"
+            }),
+        },
+        Reply::Text("drawn".into()),
+    ])
+    .await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = VizierRuntime::start(RuntimeOptions {
+        config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    image_provider(&runtime, "openai", first.base_url()).await;
+    image_provider(&runtime, "openrouter", second.base_url()).await;
+    custom_provider(&runtime, "chat", chat.base_url(), "one").await;
+    let (collection_id, model_id) = image_collection(
+        &runtime,
+        "Pictures",
+        vec![("openai", "gpt-image-1"), ("openrouter", "img-two")],
+        vec![],
+    )
+    .await;
+    let mut config = fast_agent_config(ProviderId::new("chat").unwrap(), "one");
+    config.tools.image_gen = ToolConfig {
+        enabled: true,
+        settings: image_settings(collection_id, model_id),
+    };
+    create_agent(&runtime, "nancy", config).await;
+    let session = titled_session(&runtime, "nancy").await;
+    let since = vizier_core::time::now() - chrono::Duration::minutes(1);
+    assert_eq!(reply(runtime.transport(), &session, "draw a fox").await.unwrap(), "drawn");
+
+    let files = runtime.deps().storage.list_session_files(&session).await.unwrap();
+    assert_eq!(files.len(), 1, "only one image is saved");
+    assert_eq!(files[0].filename, "fox.png");
+    assert_eq!(first.request_count(), 1);
+    assert_eq!(second.request_count(), 1);
+
+    // Usage is recorded under the model that drew, once.
+    let mut image_rows = Vec::new();
+    for _ in 0..60 {
+        image_rows = runtime
+            .deps()
+            .storage
+            .usage_groups_since(&["nancy".into()], since)
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|g| g.kind == UsageKind::Image)
+            .collect();
+        if !image_rows.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(image_rows.len(), 1, "{image_rows:?}");
+    assert_eq!(image_rows[0].provider, "openrouter");
+    assert_eq!(image_rows[0].model, "img-two");
+    assert_eq!(image_rows[0].units.images, 1);
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_image_refusal_tries_nothing_more_and_size_is_dropped_only_when_unknown() {
+    let refused = FakeProvider::start(vec![status_reply(400, r#"{"error":{"message":"content policy"}}"#)]).await;
+    let spare = FakeProvider::start(vec![Reply::Image(PNG.to_vec()); 4]).await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = VizierRuntime::start(RuntimeOptions {
+        config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    image_provider(&runtime, "openai", refused.base_url()).await;
+    image_provider(&runtime, "openrouter", spare.base_url()).await;
+
+    // Refusal: nothing after the first model is called.
+    let (id, model) = image_collection(&runtime, "Refusal", vec![("openai", "gpt-image-1"), ("openrouter", "img-two")], vec![]).await;
+    let image_gen_handle = VizierImageGen::new(&image_settings(id, model), runtime.deps(), "drawer").await.unwrap();
+    let scope = vizier_core::agents::agent::model::usage::UsageScope::media(None);
+    let error = image_gen_handle.generate_detailed("forbidden", None, &[], &scope).await.err().expect("refused");
+    assert!(error.to_string().contains("content policy"), "{error}");
+    assert_eq!(spare.request_count(), 0);
+
+    // A size tier OpenRouter understands is sent as given.
+    let (id, model) = image_collection(&runtime, "OpenRouter size", vec![("openrouter", "img-two")], vec![]).await;
+    let image_gen_handle = VizierImageGen::new(&image_settings(id, model), runtime.deps(), "drawer").await.unwrap();
+    image_gen_handle.generate_detailed("a fox", Some("landscape"), &[], &scope).await.unwrap();
+    let body = spare.requests().last().unwrap().body.clone();
+    assert_eq!(body.get("size").and_then(|v| v.as_str()), Some("landscape"), "{body}");
+
+    // OpenAI doesn't understand a size tier, so the requested one is dropped.
+    let openai = FakeProvider::start(vec![Reply::Image(PNG.to_vec())]).await;
+    image_provider(&runtime, "openai", openai.base_url()).await;
+    let (id, model) = image_collection(&runtime, "OpenAI size", vec![("openai", "gpt-image-1")], vec![]).await;
+    let image_gen_handle = VizierImageGen::new(&image_settings(id, model), runtime.deps(), "drawer").await.unwrap();
+    image_gen_handle.generate_detailed("a fox", Some("landscape"), &[], &scope).await.unwrap();
+    let body = openai.requests().last().unwrap().body.clone();
+    assert_eq!(body.get("size").and_then(|v| v.as_str()), Some("256x256"), "{body}");
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn image_reference_rules_and_models_that_take_none_are_skipped() {
+    let rule_first = FakeProvider::always_text("never").await;
+    let rule_second = FakeProvider::start(vec![Reply::Image(PNG.to_vec())]).await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = VizierRuntime::start(RuntimeOptions {
+        config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    image_provider(&runtime, "openai", rule_first.base_url()).await;
+    image_provider(&runtime, "openrouter", rule_second.base_url()).await;
+    let refs = vec![ReferenceImage { mime: "image/png".into(), data: PNG.to_vec() }];
+    let scope = vizier_core::agents::agent::model::usage::UsageScope::media(None);
+
+    // A references rule picks the OpenRouter model.
+    let rules = vec![Rule {
+        when: RuleWhen::References,
+        topic: None,
+        r#use: RealModel::new(ProviderId::new("openrouter").unwrap(), "img-two"),
+    }];
+    let (id, model) = image_collection(
+        &runtime,
+        "Rule",
+        vec![("openai", "gpt-image-1"), ("openrouter", "img-two")],
+        rules,
+    )
+    .await;
+    let image_gen_handle = VizierImageGen::new(&image_settings(id, model), runtime.deps(), "drawer").await.unwrap();
+    let out = image_gen_handle.generate_detailed("restyle", None, &refs, &scope).await.unwrap();
+    assert_eq!(out.drawn_by.unwrap().provider.as_str(), "openrouter");
+    assert!(out.because.is_some());
+    assert_eq!(rule_first.request_count(), 0, "the rule chose first");
+
+    // A model that takes no reference images is skipped, never called without them.
+    let take_none = FakeProvider::start(vec![Reply::Image(PNG.to_vec())]).await;
+    image_provider(&runtime, "openai", take_none.base_url()).await;
+    let other = FakeProvider::start(vec![Reply::Image(PNG.to_vec())]).await;
+    image_provider(&runtime, "openrouter", other.base_url()).await;
+    let (id, model) = image_collection(&runtime, "Skip none", vec![("openai", "dall-e-3"), ("openrouter", "img-two")], vec![]).await;
+    let image_gen_handle = VizierImageGen::new(&image_settings(id, model), runtime.deps(), "drawer").await.unwrap();
+    image_gen_handle.generate_detailed("restyle", None, &refs, &scope).await.unwrap();
+    assert_eq!(take_none.request_count(), 0);
+    assert_eq!(other.request_count(), 1);
+
+    // When every model takes fewer references than given, the call is an error.
+    let none_first = FakeProvider::start(vec![Reply::Image(PNG.to_vec())]).await;
+    let none_second = FakeProvider::start(vec![Reply::Image(PNG.to_vec())]).await;
+    image_provider(&runtime, "openai", none_first.base_url()).await;
+    image_provider(&runtime, "openrouter", none_second.base_url()).await;
+    // xAI takes one reference, so two references make even that model unable; both are known.
+    let (id, model) = image_collection(&runtime, "None able", vec![("openai", "dall-e-3"), ("openai", "dall-e-2")], vec![]).await;
+    let image_gen_handle = VizierImageGen::new(&image_settings(id, model), runtime.deps(), "drawer").await.unwrap();
+    let error = image_gen_handle.generate_detailed("restyle", None, &refs, &scope).await.err().expect("no model able");
+    assert!(error.to_string().contains("no image model"), "{error}");
+    assert_eq!(none_first.request_count(), 0);
+    assert_eq!(none_second.request_count(), 0);
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_role_limit_stops_chat_and_lifting_it_restores_it_without_a_restart() {
+    let ok = FakeProvider::always_text("allowed answer").await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = VizierRuntime::start(RuntimeOptions {
+        config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    custom_provider(&runtime, "ok", ok.base_url(), "good").await;
+    let created = collection_with_steps(&runtime, vec![("ok", "good")]).await;
+    let storage = &runtime.deps().storage;
+    let role = storage.create_role("limited", vec![], false).await.unwrap();
+    storage.update_role_models(&role.role_id, Some(vec![])).await.unwrap();
+    let user = storage.create_user("limited-user", "unused", &role.role_id).await.unwrap();
+    let mut config = fast_agent_config(created.id.clone(), &created.models[0].id);
+    config.owner_id = Some(user.user_id.clone());
+    create_agent(&runtime, "limited", config).await;
+    let session = titled_session(&runtime, "limited").await;
+
+    // The collection is not allowed: chat refuses with model_not_allowed.
+    let refused = reply(runtime.transport(), &session, "hello").await.unwrap_err();
+    assert!(refused.contains("is not allowed for this role"), "{refused}");
+
+    // Lifting the limit lets chat run on the same agent without a restart.
+    storage
+        .update_role_models(&role.role_id, Some(vec![created.id.clone()]))
+        .await
+        .unwrap();
+    assert_eq!(reply(runtime.transport(), &session, "hello").await.unwrap(), "allowed answer");
+
+    // A reply in progress finishes after the limit is saved; the next message stops.
+    ok.set_delay(Duration::from_millis(250));
+    let before = ok.requests_for("good");
+    let running = tokio::spawn({
+        let runtime_transport = runtime.transport().clone();
+        let running_session = session.clone();
+        async move { reply(&runtime_transport, &running_session, "slow hello").await }
+    });
+    for _ in 0..100 {
+        if ok.requests_for("good") > before {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    storage.update_role_models(&role.role_id, Some(vec![])).await.unwrap();
+    assert_eq!(running.await.unwrap().unwrap(), "allowed answer");
+    let refused_again = reply(runtime.transport(), &session, "after the change").await.unwrap_err();
+    assert!(refused_again.contains("is not allowed for this role"), "{refused_again}");
     runtime.shutdown().await.unwrap();
 }

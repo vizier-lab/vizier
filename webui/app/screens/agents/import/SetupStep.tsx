@@ -75,6 +75,32 @@ export function SetupStep({ plan, setUp, kinds, draft, onDraft, decisions, onDec
                     </EntryList>
                 </SettingsSection>
             )}
+            {(plan.collections ?? []).length > 0 && (
+                <SettingsSection id="import-collections" title="Collections" description="Carried whole with the agent; nothing is added to an existing collection.">
+                    <EntryList aria-label="Collections">
+                        {(plan.collections ?? []).map((c) => {
+                            const reason =
+                                c.state.state === 'unavailable'
+                                    ? c.state.reason === 'model_missing'
+                                        ? 'Needs another model'
+                                        : c.state.reason === 'role_providers'
+                                          ? 'Your role cannot make it'
+                                          : 'Not allowed by your role'
+                                    : undefined
+                            const fact = c.state.state === 'here' ? 'Here' : c.state.state === 'will_create' ? 'Will be made' : reason ?? 'Unavailable'
+                            return (
+                                <EntryRow
+                                    key={c.requirement.ref}
+                                    name={c.requirement.name}
+                                    fact={fact}
+                                    tone={c.state.state === 'unavailable' ? 'failed' : undefined}
+                                    detail={c.requirement.models.map((m) => m.name).join(', ')}
+                                />
+                            )
+                        })}
+                    </EntryList>
+                </SettingsSection>
+            )}
             {setUp.secrets.length > 0 && (
                 <SettingsSection id="import-secrets" title="Secrets" description="Only their names are in the file.">
                     <EntryList aria-label="Secrets to set">

@@ -102,6 +102,21 @@ export const Default: Story = {
   },
 };
 
+export const StoppedOwner: Story = {
+  args: {
+    stopped: {
+      message: "This model is not allowed for this role.",
+      action: <button type="button" className="type-small text-fg underline underline-offset-2">Choose another model</button>,
+    },
+  },
+};
+
+export const StoppedShared: Story = {
+  args: {
+    stopped: { message: "This model is not allowed for this agent. Ask its owner to choose another." },
+  },
+};
+
 export const States: Story = {
   tags: ["!autodocs"],
   parameters: statePseudo,

@@ -47,11 +47,17 @@ export const createApiKey = (name: string, expires_in_days?: number) =>
     api.post<ApiKey & { key: string }>('/auth/api-keys', { name, expires_in_days })
 export const deleteApiKey = (id: string) => api.delete<string>(`/auth/api-keys/${encodeURIComponent(id)}`)
 
-export type Role = { role_id: string; name: string; permissions: string[]; is_system: boolean; created_at: string; people: number }
+export type Role = { role_id: string; name: string; permissions: string[]; is_system: boolean; created_at: string; people: number; models?: string[] | null }
+export type RoleModelCheckAgent = { id: string; name: string; work: string[]; model: string; state: 'will_stop' | 'stopped' }
+export type RoleModelCheck = { agents: RoleModelCheckAgent[] }
 export const availablePermissions = () => api.get<{ permissions: string[] }>('/auth/roles/available-permissions').then((r) => r?.permissions ?? [])
 export const getRole = (id: string) => api.get<Role>(`/auth/roles/${encodeURIComponent(id)}`)
-export const createRole = (name: string, permissions: string[]) => api.post<Role>('/auth/roles', { name, permissions })
-export const updateRole = (id: string, name: string, permissions: string[]) => api.put<void>(`/auth/roles/${encodeURIComponent(id)}`, { name, permissions })
+export const createRole = (name: string, permissions: string[], models?: string[] | null) =>
+    api.post<Role>('/auth/roles', models === undefined ? { name, permissions } : { name, permissions, models })
+export const updateRole = (id: string, name: string, permissions: string[], models?: string[] | null) =>
+    api.put<void>(`/auth/roles/${encodeURIComponent(id)}`, models === undefined ? { name, permissions } : { name, permissions, models })
+export const modelCheck = (id: string, models?: string[] | null) =>
+    api.post<RoleModelCheck>(`/auth/roles/${encodeURIComponent(id)}/model-check`, { models })
 export const deleteRole = (id: string) => api.delete<void>(`/auth/roles/${encodeURIComponent(id)}`)
 
 export const createUser = (username: string, password: string, role_id?: string) => api.post<UserSummary>('/auth/users', { username, password, role_id })

@@ -77,6 +77,24 @@ describe('importDraft', () => {
         expect(choices.triggers).toEqual({ 'new-booking': false })
     })
 
+    it('handles planned collections and notes the ones that cannot be used', () => {
+        const withCollections: ImportPlan = {
+            ...plan,
+            collections: [
+                { requirement: { ref: 'collection.1', name: 'Team', models: [] }, state: { state: 'will_create' }, unavailable: [] },
+                { requirement: { ref: 'collection.2', name: 'Gone', models: [] }, state: { state: 'unavailable', reason: 'role_models' }, unavailable: [] },
+            ],
+        }
+        const draft = draftOf(withCollections)
+        const setUp = setUpOf(withCollections, draft, startingDecisions(withCollections))
+        expect(setUp.problems['collections.Gone']).toContain('does not allow it')
+        expect(modelNotes(withCollections, draft.form).join('\n')).toContain('Team')
+        expect(modelNotes(withCollections, draft.form).join('\n')).toContain('Gone')
+        expect(stepOf(withCollections, 'collections.Gone')).toBe('setup')
+        expect(requirementOf(withCollections, 'collections.Gone')).toBe('Gone')
+        expect(nothingToSetUp(setUp)).toBe(false)
+    })
+
     it('says why a file wasn’t opened', () => {
         expect(
             unreadableReason(

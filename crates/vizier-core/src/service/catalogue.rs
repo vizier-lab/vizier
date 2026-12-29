@@ -1181,11 +1181,19 @@ pub async fn list_providers(
     crate::catalogue::maybe_refresh(deps);
     let q = q.map(str::to_lowercase).filter(|q| !q.is_empty());
     let mut summaries = provider_summaries(deps).await;
-    if kind == Some("chat") {
+    if kind.is_none() || kind == Some("chat") {
         summaries.extend(collection_summaries(deps, CollectionKind::Chat).await);
     }
     if kind == Some("image") {
         summaries.extend(collection_summaries(deps, CollectionKind::Image).await);
+    } else if kind.is_none() {
+        let shown: HashSet<ProviderId> = summaries.iter().map(|p| p.id.clone()).collect();
+        summaries.extend(
+            collection_summaries(deps, CollectionKind::Image)
+                .await
+                .into_iter()
+                .filter(|p| !shown.contains(&p.id)),
+        );
     }
     summaries
         .into_iter()

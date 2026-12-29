@@ -50,13 +50,7 @@ impl VizierAgent {
         // The one snapshot this answer uses, system prompt and tool list alike (G2).
         let snapshot = self.current_tools().await;
         let model = self.model_for(AgentActivity::Chat).await?;
-        if let Some(text) = req.to_prompt().ok().and_then(|prompt| {
-            if prompt.trim().is_empty() {
-                None
-            } else {
-                Some(prompt)
-            }
-        }) {
+        if let Some(text) = req.to_prompt().ok().filter(|prompt| !prompt.trim().is_empty()) {
             let (earlier, last, chat_tokens) = routing_history(&history, &text);
             let input = RouteInput {
                 message: Some(text),

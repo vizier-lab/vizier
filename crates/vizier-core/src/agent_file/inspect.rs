@@ -239,8 +239,6 @@ async fn plan_collections(
             PlannedCollectionState::Unavailable { reason: "role_providers".into() }
         } else if matches!(allowed, crate::model_access::Allowed::Only(_)) {
             PlannedCollectionState::Unavailable { reason: "role_models".into() }
-        } else if !unavailable.is_empty() {
-            PlannedCollectionState::Unavailable { reason: "model_missing".into() }
         } else {
             PlannedCollectionState::WillCreate
         };

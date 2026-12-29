@@ -116,6 +116,7 @@ AgentExportSummaryResponseData.definition_bytes 9
 AgentExportSummaryResponseData.integration_items 10
 AgentExportSummaryResponseData.schedule_items 11
 AgentExportSummaryResponseData.trigger_items 12
+AgentExportSummaryResponseData.collections 13
 AgentGlobalServer.connected 1
 AgentGlobalServer.description 2
 AgentGlobalServer.id 3
@@ -135,6 +136,7 @@ AgentImportInspectResponseData.parts 7
 AgentImportInspectResponseData.schedules 8
 AgentImportInspectResponseData.secrets 9
 AgentImportInspectResponseData.triggers 10
+AgentImportInspectResponseData.collections 11
 AgentImportRequest.choices 1
 AgentImportRequest.file 2
 AgentImportResponse.data 1
@@ -1373,6 +1375,8 @@ GuideStep.title 2
 Hears.language 1
 Hears.model 2
 Hears.runs 3
+ImageGenCollection.id 1
+ImageGenCollection.model 2
 ImageGenProvider.Enum.openai 1
 ImageGenProvider.Enum.openrouter 2
 ImageGenProvider.Enum.xai 3
@@ -1385,6 +1389,7 @@ ImageGenProvider.Enum.dummyplug 9
 ImageGenToolSettings.model 1
 ImageGenToolSettings.provider 2
 ImageGenToolSettings.size 3
+ImageGenToolSettings.collection 4
 InboxEvent.json 1
 IndexerConfig.kind 1
 IndexerKind.Enum.sqlite 1

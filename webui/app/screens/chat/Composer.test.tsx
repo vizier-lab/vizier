@@ -121,6 +121,17 @@ describe('the message box', () => {
         expect(button('End companion mode')!.className).toContain('text-(--composer-edge)')
     })
 
+    it('shows the stopped state when the chat model is not allowed, with the owner’s way out', async () => {
+        await draw({
+            stopped: {
+                message: 'The model “Everyday” is not allowed for this role.',
+                action: <button type="button">Choose another model</button>,
+            },
+        })
+        expect(host.textContent).toContain('The model “Everyday” is not allowed for this role.')
+        expect(button('Choose another model')).toBeTruthy()
+    })
+
     it('runs the light only while the agent works', async () => {
         const light = () => host.querySelector('[data-composer-box] rect.animate-comet-run')
         await draw()

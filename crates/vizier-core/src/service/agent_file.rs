@@ -221,14 +221,6 @@ pub async fn inspect(s: &Services, who: &Principal, path: &std::path::Path) -> R
     crate::access::require(who, perm::CREATE)?;
     let file = open(path)?;
     let plan = crate::agent_file::inspect::plan(s.deps(), who, &file).await.map_err(internal)?;
-    let config = plan.agent.clone().into_config();
-    super::model_limits::check_agent_changes(s.deps(), None, who, &config)
-        .await
-        .map_err(|e| ServiceError::Invalid {
-            status: 403,
-            message: e.message().to_string(),
-            code: Some("model_not_allowed".into()),
-        })?;
     Ok(plan)
 }
 

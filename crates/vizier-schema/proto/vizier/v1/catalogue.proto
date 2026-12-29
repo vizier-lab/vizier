@@ -86,7 +86,7 @@ message ListCatalogueModelsRequest {
   // capability's foundation models only and never a saved inference-profile entry, because an
   // ARN is a chat model.
   optional string capability = 3;
-  // Answer with what this agent's owner's role allows.
+  // Answer with what this agent's owner's role allows
   optional string for_agent = 4;
 }
 
@@ -120,7 +120,7 @@ message ListCatalogueProvidersRequest {
   // `chat`, `media`, `local` or `custom`.
   optional string kind = 2;
   optional bool connected = 3;
-  // Answer with what this agent's owner's role allows.
+  // Answer with what this agent's owner's role allows
   optional string for_agent = 4;
 }
 

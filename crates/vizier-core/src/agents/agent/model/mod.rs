@@ -61,9 +61,11 @@ struct Candidate {
 
 /// Built real models an agent keeps between pieces of work, by (provider, model, effort). A new
 /// agent instance starts empty, so a restart drops it.
+type BuiltModels = HashMap<(ProviderId, String, Option<Effort>), Candidate>;
+
 #[derive(Clone, Default)]
 pub struct ModelCache {
-    built: Arc<Mutex<HashMap<(ProviderId, String, Option<Effort>), Candidate>>>,
+    built: Arc<Mutex<BuiltModels>>,
 }
 
 #[derive(Clone)]
@@ -1040,6 +1042,7 @@ fn estimate_new_message(req: &CompletionRequest) -> u64 {
         .unwrap_or(0)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn build_real(
     deps: &VizierDependencies,
     agent_config: &AgentConfig,
