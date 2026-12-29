@@ -6688,7 +6688,7 @@ export interface components {
             since_seq?: number | null;
         };
         /** @enum {string} */
-        ImageGenProvider: "openai" | "openrouter" | "xai" | "huggingface" | "hyperbolic" | "bedrock" | "venice" | "together" | "dummyplug";
+        ImageGenProvider: "openai" | "openrouter" | "xai" | "huggingface" | "hyperbolic" | "bedrock" | "venice" | "together" | "byteplus_agent_plan" | "dummyplug";
         ImageGenToolSettings: {
             /** @default null */
             model: string | null;

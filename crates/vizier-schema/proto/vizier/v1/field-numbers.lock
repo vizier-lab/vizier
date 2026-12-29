@@ -1326,6 +1326,7 @@ ImageGenProvider.Enum.bedrock 6
 ImageGenProvider.Enum.venice 7
 ImageGenProvider.Enum.together 8
 ImageGenProvider.Enum.dummyplug 9
+ImageGenProvider.Enum.byteplus_agent_plan 10
 ImageGenToolSettings.model 1
 ImageGenToolSettings.provider 2
 ImageGenToolSettings.size 3

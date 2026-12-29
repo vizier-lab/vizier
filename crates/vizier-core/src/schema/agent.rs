@@ -874,6 +874,8 @@ pub enum ImageGenProvider {
     Venice,
     /// Together AI; spelled `together` like the embedding provider.
     Together,
+    /// Seedream through a BytePlus ModelArk Agent Plan subscription.
+    ByteplusAgentPlan,
     /// The offline test provider: local, free, deterministic.
     Dummyplug,
 }
@@ -891,6 +893,7 @@ impl ImageGenProvider {
             Self::Bedrock => ProviderId::AMAZON_BEDROCK,
             Self::Venice => ProviderId::VENICE,
             Self::Together => ProviderId::TOGETHERAI,
+            Self::ByteplusAgentPlan => ProviderId::BYTEPLUS_AGENT_PLAN,
         })
     }
 
@@ -905,6 +908,7 @@ impl ImageGenProvider {
             // The model Venice marks `eliza-default` in its public image list.
             Self::Venice => "venice-sd35",
             Self::Together => "black-forest-labs/FLUX.1-schnell",
+            Self::ByteplusAgentPlan => "dola-seedream-5.5",
             Self::Dummyplug => "dummyplug-image",
         }
     }
@@ -1041,6 +1045,10 @@ mod media_provider_tests {
         assert_eq!(
             serde_json::from_str::<ImageGenProvider>(r#""together""#).unwrap(),
             ImageGenProvider::Together
+        );
+        assert_eq!(
+            serde_json::from_str::<ImageGenProvider>(r#""byteplus_agent_plan""#).unwrap(),
+            ImageGenProvider::ByteplusAgentPlan
         );
     }
 

@@ -68,7 +68,7 @@ export type AgentForm = {
 
 export const TTS_PROVIDERS = ['openai', 'openrouter', 'elevenlabs', 'xai', 'hyperbolic', 'kokoro']
 export const STT_PROVIDERS = ['openai', 'openrouter', 'elevenlabs', 'groq', 'mistral', 'huggingface', 'gemini', 'whisper']
-export const IMAGE_GEN_PROVIDERS = ['openai', 'openrouter', 'xai', 'huggingface', 'hyperbolic', 'bedrock', 'venice', 'together']
+export const IMAGE_GEN_PROVIDERS = ['openai', 'openrouter', 'xai', 'huggingface', 'hyperbolic', 'bedrock', 'venice', 'together', 'byteplus_agent_plan']
 /** What each provider uses when the model is left empty (mirrors the server's defaults). */
 export const STT_DEFAULT_MODELS: Record<string, string> = {
     openai: 'whisper-1',
@@ -89,6 +89,15 @@ export const IMAGE_GEN_DEFAULT_MODELS: Record<string, string> = {
     bedrock: 'amazon.nova-canvas-v1:0',
     venice: 'venice-sd35',
     together: 'black-forest-labs/FLUX.1-schnell',
+    byteplus_agent_plan: 'dola-seedream-5.5',
+}
+/** Image models of the providers whose list is short and fixed; the default is one of them. */
+export const IMAGE_GEN_MODELS: Record<string, { id: string; name: string }[]> = {
+    byteplus_agent_plan: [
+        { id: 'dola-seedream-5.5', name: 'Seedream 5.5' },
+        { id: 'dola-seedream-5.0-pro', name: 'Seedream 5.0 Pro' },
+        { id: 'dola-seedream-5.0-flash', name: 'Seedream 5.0 Flash' },
+    ],
 }
 export const TTS_DEFAULT_MODELS: Record<string, string> = {
     openai: 'tts-1',

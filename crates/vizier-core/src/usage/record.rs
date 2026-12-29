@@ -40,13 +40,14 @@ pub struct Reported {
 impl Reported {
     /// What an OpenAI-shaped response's `usage` object says: `prompt_tokens` or
     /// `input_tokens` (embeddings, images, transcription), `output_tokens`, and a transcription's
-    /// `seconds` (`type: duration`). Missing fields stay unset.
+    /// `seconds` (`type: duration`), and BytePlus's `generated_images`. Missing fields stay unset.
     pub fn from_openai_usage(body: &serde_json::Value) -> Self {
         let usage = body.get("usage");
         let field = |name: &str| usage.and_then(|u| u.get(name)).and_then(serde_json::Value::as_u64);
         Self {
             input_tokens: field("prompt_tokens").or_else(|| field("input_tokens")),
             output_tokens: field("output_tokens"),
+            images: field("generated_images"),
             audio_ms: usage
                 .and_then(|u| u.get("seconds"))
                 .and_then(serde_json::Value::as_f64)
@@ -270,6 +271,9 @@ mod tests {
         let image = serde_json::json!({"usage": {"input_tokens": 50, "output_tokens": 4160}});
         let r = Reported::from_openai_usage(&image);
         assert_eq!((r.input_tokens, r.output_tokens), (Some(50), Some(4160)));
+        let seedream = serde_json::json!({"usage": {"generated_images": 1, "output_tokens": 16384, "total_tokens": 16384}});
+        let r = Reported::from_openai_usage(&seedream);
+        assert_eq!((r.images, r.output_tokens), (Some(1), Some(16384)));
         let whisper = serde_json::json!({"text": "hi", "usage": {"type": "duration", "seconds": 3.2}});
         assert_eq!(Reported::from_openai_usage(&whisper).audio_ms, Some(3200));
         assert_eq!(Reported::from_openai_usage(&serde_json::json!({})), Reported::default());

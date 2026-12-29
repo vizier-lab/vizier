@@ -136,6 +136,17 @@ pub fn builtins() -> &'static [BuiltinProvider] {
                 model_source: None,
                 billing: Billing::Metered,
             },
+            BuiltinProvider {
+                id: ProviderId::BYTEPLUS_AGENT_PLAN,
+                name: "BytePlus Agent Plan (subscription)",
+                kind: ProviderKind::Media,
+                dialect: None,
+                fields: &[ApiKey],
+                env: &["BYTEPLUS_AGENT_PLAN_API_KEY"],
+                default_base_url: Some(crate::llm::media::BYTEPLUS_AGENT_PLAN_BASE_URL),
+                model_source: None,
+                billing: Billing::Subscription,
+            },
             sso_bedrock(),
         ]
     });

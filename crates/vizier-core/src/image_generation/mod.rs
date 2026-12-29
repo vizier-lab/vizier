@@ -110,6 +110,10 @@ impl VizierImageGen {
                 endpoint,
                 api: ImageApi::Together,
             }),
+            ImageGenProvider::ByteplusAgentPlan => Arc::new(OpenAiImages {
+                endpoint,
+                api: ImageApi::Seedream,
+            }),
             ImageGenProvider::Dummyplug => unreachable!("dummyplug returned above"),
         };
 

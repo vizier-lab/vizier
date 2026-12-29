@@ -20,7 +20,7 @@ const trigger =
     'flex h-40 w-full items-center gap-8 rounded-md border border-border well shadow-well pr-10 pl-12 text-left type-body text-fg hover:border-border-hover focus-visible:border-live focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40'
 
 /**
- * A searchable OpenRouter media model picker: the documented default
+ * A searchable media model picker: the documented default
  * first, the capability's models with readable names and ids, and a typed-id row for anything
  * missing. Opening it is what fetches the list; a refresh only replaces the options and never
  * touches the chosen value.
@@ -91,21 +91,23 @@ export function MediaModelSelect({ capability, label = 'Model', model, fallbackD
                 }}
                 remainder={media.data && media.data.models.length === 0 ? 'No models listed. Type a model id above.' : undefined}
             />
-            <div className="flex items-center justify-between gap-8">
-                <span className="type-small text-faint">{sourceLine(media.data) ?? ''}</span>
-                {canRefresh && (
-                    <Button
-                        size="sm"
-                        variant="ghost"
-                        icon="refresh"
-                        loading={media.loading}
-                        disabled={refreshOff}
-                        onClick={() => void media.refresh()}
-                    >
-                        {refreshOff ? 'Refresh is off' : 'Refresh'}
-                    </Button>
-                )}
-            </div>
+            {!media.fixed && (
+                <div className="flex items-center justify-between gap-8">
+                    <span className="type-small text-faint">{sourceLine(media.data) ?? ''}</span>
+                    {canRefresh && (
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            icon="refresh"
+                            loading={media.loading}
+                            disabled={refreshOff}
+                            onClick={() => void media.refresh()}
+                        >
+                            {refreshOff ? 'Refresh is off' : 'Refresh'}
+                        </Button>
+                    )}
+                </div>
+            )}
             {media.error && <p className="type-small text-failed-text">{media.error}</p>}
             {media.data?.refresh.last_error && !media.error && (
                 <p className="type-small text-retrying">The last refresh failed: {media.data.refresh.last_error}. The last list is still usable.</p>
