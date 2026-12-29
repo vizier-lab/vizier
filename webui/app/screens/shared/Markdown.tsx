@@ -1,5 +1,5 @@
 import { CodeBlock, EntityKey, MentionChip, Prose } from '@vizier/design'
-import { createContext, useContext, useId, useMemo, type ComponentProps, type ReactNode } from 'react'
+import { createContext, memo, useContext, useId, useMemo, type ComponentProps, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeKatex from 'rehype-katex'
 import { Link, useHref, useLinkClickHandler } from 'react-router'
@@ -129,8 +129,11 @@ const components: ComponentProps<typeof ReactMarkdown>['components'] = {
  * Two things are drawn rather than printed: a fenced block (highlighted, wrapped, or a mermaid
  * diagram) and math (`$…$` and `$$…$$`, through KaTeX). A fence always wins: `$` inside one is
  * source, because the highlighter reads it as text and KaTeX never sees it.
+ *
+ * Memoized because parsing is the costly part of a chat: the list around it renders often, and the
+ * same words must not be parsed again. Keep every prop a primitive, or the memo does nothing.
  */
-export function Markdown({ children, size = 'reply', tone, slashWords, entities }: Props) {
+export const Markdown = memo(function Markdown({ children, size = 'reply', tone, slashWords, entities }: Props) {
     const text = useMemo(() => {
         const source = rewriteTexDelimiters(children)
         return entities ? rewriteEntityLinks(entities, source) : source
@@ -145,4 +148,4 @@ export function Markdown({ children, size = 'reply', tone, slashWords, entities 
             </ReactMarkdown>
         </Prose>
     )
-}
+})
