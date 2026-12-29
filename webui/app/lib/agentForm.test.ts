@@ -200,6 +200,7 @@ describe('media providers', () => {
         expect(IMAGE_GEN_DEFAULT_MODELS.bedrock).toBe('amazon.nova-canvas-v1:0')
         expect(IMAGE_GEN_DEFAULT_MODELS.venice).toBe('venice-sd35')
         expect(IMAGE_GEN_DEFAULT_MODELS.together).toBe('black-forest-labs/FLUX.1-schnell')
+        expect(IMAGE_GEN_DEFAULT_MODELS.byteplus_agent_plan).toBe('dola-seedream-5.5')
     })
 
     it('gives every text-to-speech provider a default model and voice', () => {

@@ -75,6 +75,7 @@ API: `GET|POST /api/v1/providers/custom`, `PUT|DELETE /api/v1/providers/custom/{
 | `elevenlabs` | `api_key` | `ELEVENLABS_API_KEY` | TTS/STT only |
 | `voyageai` | `api_key` | `VOYAGE_API_KEY` | Embeddings only |
 | `hyperbolic` | `api_key` | `HYPERBOLIC_API_KEY` | TTS and image generation |
+| `byteplus-agent-plan` | `api_key` | `BYTEPLUS_AGENT_PLAN_API_KEY` | Image generation only, through a BytePlus ModelArk Agent Plan subscription. Needs the plan's own key: a pay-as-you-go or Coding Plan key does not work |
 
 Every other provider comes from the catalogue.
 

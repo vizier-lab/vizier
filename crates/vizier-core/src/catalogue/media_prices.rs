@@ -265,6 +265,7 @@ mod tests {
             ImageGenProvider::Bedrock,
             ImageGenProvider::Venice,
             ImageGenProvider::Together,
+            ImageGenProvider::ByteplusAgentPlan,
             ImageGenProvider::Dummyplug,
         ];
         for p in images {

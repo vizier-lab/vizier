@@ -1033,6 +1033,7 @@ message ImageGenProvider {
     venice = 7;
     together = 8;
     dummyplug = 9;
+    byteplus_agent_plan = 10;
   }
 }
 

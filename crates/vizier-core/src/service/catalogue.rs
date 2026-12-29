@@ -191,7 +191,7 @@ impl ProviderSummary {
 const MEDIA_PROVIDERS: &[&str] = &[
     "openai", "google", "togetherai", "github-copilot", "groq", "mistral", "cohere",
     "openrouter", "huggingface", "xai", "elevenlabs", "voyageai", "hyperbolic", "ollama",
-    "amazon-bedrock", "amazon-bedrock-sso", "venice",
+    "amazon-bedrock", "amazon-bedrock-sso", "venice", "byteplus-agent-plan",
 ];
 
 pub fn logo_url(id: &str) -> Option<String> {

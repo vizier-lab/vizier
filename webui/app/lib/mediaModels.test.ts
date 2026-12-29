@@ -12,7 +12,9 @@ import {
     typedVoice,
     voiceSections,
     voicesOf,
+    fixedModels,
 } from './mediaModels'
+import { IMAGE_GEN_DEFAULT_MODELS, IMAGE_GEN_MODELS } from './agentForm'
 
 const model = (patch: Partial<MediaModelSummary> & { id: string }): MediaModelSummary => ({
     name: patch.id,
@@ -125,5 +127,15 @@ describe('the source line', () => {
         expect(sourceLine(undefined, now)).toBeUndefined()
         expect(ageOf('not a date', now)).toBeUndefined()
         expect(ageOf('2026-10-25T23:00:00Z', now)).toBe('1 h old')
+    })
+})
+
+describe('fixed image model lists', () => {
+    it('mark their provider\'s default and need no request', () => {
+        for (const [provider, models] of Object.entries(IMAGE_GEN_MODELS)) {
+            const state = fixedModels('image', models, IMAGE_GEN_DEFAULT_MODELS[provider])
+            expect(state.fixed).toBe(true)
+            expect(state.data?.models.filter((m) => m.default).map((m) => m.id), provider).toEqual([IMAGE_GEN_DEFAULT_MODELS[provider]])
+        }
     })
 })

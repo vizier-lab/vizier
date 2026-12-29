@@ -3,6 +3,7 @@ import type { Kind } from '../../../api/endpoints/integrations'
 import { setSelfManage, type AgentDraft } from '../../../lib/agentDraft'
 import { IMAGE_GEN_DEFAULT_MODELS, IMAGE_GEN_PROVIDERS } from '../../../lib/agentForm'
 import { ABILITY_LABEL, ABILITY_NOTE, DREAM_WITHOUT_LEARNING, chooseArtist, hasAbility, setAbility, type Ability } from '../../../lib/guidedAbilities'
+import { ImageModelField } from '../ImageModelField'
 import { MediaProviderSelect } from '../MediaProviderSelect'
 
 type Props = {
@@ -33,14 +34,16 @@ export function AbilitiesPage({ draft, onDraft, kinds, offered, errors }: Props)
                     return (
                         <AbilityRow key={a} label={ABILITY_LABEL[a]} checked={on} onChange={toggle} note="It uses tokens with the provider that draws.">
                             <MediaProviderSelect label="Who draws" values={IMAGE_GEN_PROVIDERS} value={f.imageGenProvider} onChange={(p) => onDraft(chooseArtist(draft, p))}>
-                                <TextField
-                                    label="Model"
-                                    mono
-                                    value={f.imageGenModel}
-                                    placeholder={IMAGE_GEN_DEFAULT_MODELS[f.imageGenProvider] ?? 'Name the model'}
-                                    helper={f.imageGenModel && f.imageGenModel === IMAGE_GEN_DEFAULT_MODELS[f.imageGenProvider] ? 'The usual one. Type another to change it.' : undefined}
-                                    onChange={(e) => onDraft({ ...draft, form: { ...f, imageGenModel: e.target.value } })}
-                                />
+                                <ImageModelField provider={f.imageGenProvider} model={f.imageGenModel} onChange={(imageGenModel) => onDraft({ ...draft, form: { ...f, imageGenModel } })}>
+                                    <TextField
+                                        label="Model"
+                                        mono
+                                        value={f.imageGenModel}
+                                        placeholder={IMAGE_GEN_DEFAULT_MODELS[f.imageGenProvider] ?? 'Name the model'}
+                                        helper={f.imageGenModel && f.imageGenModel === IMAGE_GEN_DEFAULT_MODELS[f.imageGenProvider] ? 'The usual one. Type another to change it.' : undefined}
+                                        onChange={(e) => onDraft({ ...draft, form: { ...f, imageGenModel: e.target.value } })}
+                                    />
+                                </ImageModelField>
                             </MediaProviderSelect>
                         </AbilityRow>
                     )
