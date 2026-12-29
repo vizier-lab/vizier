@@ -44,10 +44,10 @@ Both optional and left out when absent, so old replies read as before.
 - `route: { collection, model, chosen: RealModel, reason?: RouteReason }`
   - `chosen`: what the rules picked, before any fallback. The next follow-up keeps this.
   - `reason`: `{ kind: "rule", when, topic? }` or `{ kind: "fallback", from: RealModel, cause }`; absent when the usual model answered. After a rule and then a fallback, it is the fallback.
-  - `cause`: `rate_limited`, `unavailable`, `key_rejected`, `no_credit`, `missing`, `too_long`, `paused`, `not_connected`.
+  - `cause`: `rate_limited`, `unavailable`, `key_rejected`, `no_credit`, `missing`, `too_long`, `no_images`, `paused`, `not_connected`.
 - `also_used: [{ provider, model, input_tokens, cached_input_tokens, cache_creation_input_tokens, output_tokens }]`: every other real model that did work.
 
-A candidate skipped because it cannot read images or the chat does not fit it is not a reason of its own: `cause` is `too_long` for size, and for images the reason is `fallback` with cause `no_images`.
+A model passed over because it is not able has cause `no_images` or `too_long`.
 
 ## In memory
 
