@@ -1,5 +1,6 @@
 import { AgentFileCard, AgentPortrait, SigilProfilesProvider } from '@vizier/design'
 import type { ReactNode } from 'react'
+import type { AgentFacts } from '../../../lib/agentFacts'
 import type { AgentForm } from '../../../lib/agentForm'
 import { assetSrc } from '../../../lib/fileUrls'
 import { useImportDrop } from '../../../lib/importDrop'
@@ -10,6 +11,8 @@ type Props = {
     stage: HeldImport['stage']
     /** The agent as it would be created, once the file was read. */
     form?: AgentForm
+    /** What it can do, from the file's choices so far. */
+    facts?: AgentFacts
     /** Its face hasn't been shown yet: it comes through the card's dots. */
     arriving?: boolean
     onArrived?: () => void
@@ -17,7 +20,7 @@ type Props = {
 }
 
 /** The file's card beside a step: its back while it is read, then who is in it. A phone has no room for it. */
-export function BesideCard({ stage, form, arriving, onArrived, children }: Props) {
+export function BesideCard({ stage, form, facts, arriving, onArrived, children }: Props) {
     const phone = useMobile()
     // The card that was held is still on its way here.
     const landing = useImportDrop((s) => s.landing !== null)
@@ -40,6 +43,8 @@ export function BesideCard({ stage, form, arriving, onArrived, children }: Props
                                     imageSrc={assetSrc(form.avatarUrl)}
                                     description={form.description.trim() || undefined}
                                     model={`${form.provider}/${form.model}`}
+                                    capabilities={facts?.capabilities}
+                                    managesAgents={facts?.managesAgents}
                                 />
                             </SigilProfilesProvider>
                         )

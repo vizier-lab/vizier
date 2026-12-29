@@ -1,9 +1,11 @@
-import { AbilityList, AbilityRow, AbilitySubChoices, Icon, Select, SettingsFold, SettingsSection, TextField, Textarea, selfManageSummary } from '@vizier/design'
+import { AbilityList, AbilityRow, AbilitySubChoices, AgentPortrait, Eyebrow, Icon, Select, SettingsFold, SettingsSection, SigilProfilesProvider, TextField, Textarea, selfManageSummary } from '@vizier/design'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Kind } from '../../../api/endpoints/integrations'
+import { draftFacts } from '../../../lib/agentFacts'
 import { setSelfManage, selfManageOn, toggleSelfManage, type AgentDraft, type SelfManage } from '../../../lib/agentDraft'
 import { EMBEDDING_DEFAULT_MODELS, EMBEDDING_PROVIDERS, LOCAL_EMBEDDING_DEFAULT, LOCAL_EMBEDDING_MODELS, type AgentForm } from '../../../lib/agentForm'
+import { assetSrc } from '../../../lib/fileUrls'
 import { FaceField } from '../FaceField'
 import { MediaProviderSelect } from '../MediaProviderSelect'
 import { Abilities } from './Abilities'
@@ -75,6 +77,10 @@ type Props = {
     /** Create: the addon kinds and the person's permissions, for the Addons section. */
     kinds?: Kind[]
     permissions?: string[]
+    /** Edit: the saved agent's addon kinds, for its preview (the draft holds none on Config). */
+    agentAddons?: string[]
+    /** The agent's owner's username, for the preview. */
+    owner?: string
     /** A fold to open, from `foldOf`; a new value each time it should open again. */
     reveal?: { fold: string; at: number }
     /** Edit only. */
@@ -89,7 +95,7 @@ type Props = {
 }
 
 /** Every setting of an agent on one page: Config for one that exists, Custom for a new one. */
-export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = true, maySelfManage, selfManageReadOnly, kinds, permissions = [], reveal, sharing, exporting, importing, modelNote, remove }: Props) {
+export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = true, maySelfManage, selfManageReadOnly, kinds, permissions = [], agentAddons, owner, reveal, sharing, exporting, importing, modelNote, remove }: Props) {
     const f = draft.form
     const set = (patch: Partial<AgentForm>) => onDraft({ ...draft, form: { ...f, ...patch } })
     const selfManage = (next: SelfManage) => onDraft({ ...draft, selfManage: next })
@@ -99,59 +105,86 @@ export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = tr
     useEffect(() => {
         if (reveal) toggle(reveal.fold, true)
     }, [reveal])
+    const facts = draftFacts(draft, mode === 'edit' && agentAddons ? agentAddons : draft.addons.map((a) => a.kind))
+    const previewId = f.agentId || 'new-agent'
+    const previewModel = [f.provider, f.model].filter(Boolean).join('/') || undefined
 
     return (
         <div className="flex flex-col">
             <SettingsSection id={SECTIONS.who} title="Who it is">
-                <div className="flex items-start gap-20">
-                    <div className="pt-20">
-                        <FaceField
-                            size="xl"
-                            agentId={f.agentId || 'new-agent'}
-                            profile={f.profile}
-                            avatarUrl={f.avatarUrl}
-                            disabled={!canChangeFace}
-                            onChange={({ profile, avatarUrl }) => set({ profile, avatarUrl })}
+                <div className="@min-[760px]:flex @min-[760px]:items-start @min-[760px]:gap-24">
+                    <div className="flex min-w-0 flex-1 flex-col gap-14">
+                        <div className="flex items-start gap-20">
+                            <div className="pt-20">
+                                <FaceField
+                                    size="xl"
+                                    agentId={f.agentId || 'new-agent'}
+                                    profile={f.profile}
+                                    avatarUrl={f.avatarUrl}
+                                    disabled={!canChangeFace}
+                                    onChange={({ profile, avatarUrl }) => set({ profile, avatarUrl })}
+                                />
+                            </div>
+                            <div className="flex min-w-0 flex-1 flex-col gap-14">
+                                <div className="grid grid-cols-1 gap-14 sm:grid-cols-2">
+                                    <TextField
+                                        label="Name"
+                                        value={f.name}
+                                        invalid={!!errors.name}
+                                        helper={errors.name}
+                                        autoFocus={creating}
+                                        onChange={(e) => {
+                                            const name = e.target.value
+                                            // The ID follows the name until it is edited by hand.
+                                            onDraft({ ...draft, form: { ...f, name, agentId: creating && !draft.idEdited ? slug(name) : f.agentId } })
+                                        }}
+                                    />
+                                    <TextField
+                                        label="ID"
+                                        mono
+                                        locked={!creating}
+                                        readOnly={!creating}
+                                        value={f.agentId}
+                                        invalid={!!errors.agentId}
+                                        helper={errors.agentId ?? (creating ? 'Follows the name. Fixed once created.' : undefined)}
+                                        onChange={(e) => onDraft({ ...draft, idEdited: true, form: { ...f, agentId: e.target.value } })}
+                                    />
+                                </div>
+                                <TextField label="In one line" value={f.description} placeholder="Optional. A short description of the agent." onChange={(e) => set({ description: e.target.value })} />
+                            </div>
+                        </div>
+                        {!canChangeFace && <p className="type-small text-faint">Only the agent’s owner can change its face.</p>}
+                        <Textarea
+                            label="What should it help you with, and how?"
+                            rows={creating ? 4 : 6}
+                            value={f.systemPrompt}
+                            placeholder="This is its prompt. Optional."
+                            invalid={!!errors.systemPrompt}
+                            helper={errors.systemPrompt}
+                            onChange={(e) => set({ systemPrompt: e.target.value })}
                         />
                     </div>
-                    <div className="flex min-w-0 flex-1 flex-col gap-14">
-                        <div className="grid grid-cols-1 gap-14 sm:grid-cols-2">
-                            <TextField
-                                label="Name"
-                                value={f.name}
-                                invalid={!!errors.name}
-                                helper={errors.name}
-                                autoFocus={creating}
-                                onChange={(e) => {
-                                    const name = e.target.value
-                                    // The ID follows the name until it is edited by hand.
-                                    onDraft({ ...draft, form: { ...f, name, agentId: creating && !draft.idEdited ? slug(name) : f.agentId } })
-                                }}
-                            />
-                            <TextField
-                                label="ID"
-                                mono
-                                locked={!creating}
-                                readOnly={!creating}
-                                value={f.agentId}
-                                invalid={!!errors.agentId}
-                                helper={errors.agentId ?? (creating ? 'Follows the name. Fixed once created.' : undefined)}
-                                onChange={(e) => onDraft({ ...draft, idEdited: true, form: { ...f, agentId: e.target.value } })}
-                            />
-                        </div>
-                        <TextField label="In one line" value={f.description} placeholder="Optional. Shown where you pick an agent." onChange={(e) => set({ description: e.target.value })} />
-                    </div>
+                    {!importing && (
+                        <aside
+                            aria-label="Preview"
+                            className="mt-20 flex min-w-0 flex-col items-center @min-[760px]:mt-0 @min-[760px]:w-240 @min-[760px]:shrink-0 @min-[760px]:items-start"
+                        >
+                            <Eyebrow className="mb-8 self-start">Preview</Eyebrow>
+                            <SigilProfilesProvider profiles={{ [previewId]: f.profile }}>
+                                <AgentPortrait
+                                    agentId={previewId}
+                                    name={f.name.trim() || 'New agent'}
+                                    imageSrc={assetSrc(f.avatarUrl)}
+                                    description={f.description.trim() || undefined}
+                                    model={previewModel}
+                                    owner={owner}
+                                    capabilities={facts.capabilities}
+                                    managesAgents={facts.managesAgents}
+                                />
+                            </SigilProfilesProvider>
+                        </aside>
+                    )}
                 </div>
-                {!canChangeFace && <p className="type-small text-faint">Only the agent’s owner can change its face.</p>}
-                <Textarea
-                    label="What should it help you with, and how?"
-                    rows={creating ? 4 : 6}
-                    value={f.systemPrompt}
-                    placeholder="This is its prompt. Optional."
-                    invalid={!!errors.systemPrompt}
-                    helper={errors.systemPrompt}
-                    onChange={(e) => set({ systemPrompt: e.target.value })}
-                />
             </SettingsSection>
 
             <SettingsSection id={SECTIONS.model} title="Model">

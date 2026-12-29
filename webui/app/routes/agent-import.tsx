@@ -4,6 +4,7 @@ import { useBlocker, useNavigate, useSearchParams } from 'react-router'
 import type { ImportPlan } from '../api/endpoints/agentFile'
 import { integrationKinds, type Kind } from '../api/endpoints/integrations'
 import { maySelfManage, usePermissions } from '../lib/access'
+import { draftFacts } from '../lib/agentFacts'
 import type { AgentDraft } from '../lib/agentDraft'
 import { useCatalogueProviders } from '../lib/catalogue'
 import { importFromFile } from '../lib/createAgent'
@@ -235,12 +236,12 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
             {/* What the page says is what is being sent, so it can't be changed meanwhile. */}
             <div className="flex min-w-0 flex-col" inert={!!creating}>
                 {step === 'upload' && (
-                    <BesideCard stage="ready" form={draft.form}>
+                    <BesideCard stage="ready" form={draft.form} facts={draftFacts(draft)}>
                         <UploadStep held={held} onFile={onFile} />
                     </BesideCard>
                 )}
                 {step === 'choose' && (
-                    <BesideCard stage="ready" form={draft.form} arriving={!arrived} onArrived={() => setArrived(true)}>
+                    <BesideCard stage="ready" form={draft.form} facts={draftFacts(draft)} arriving={!arrived} onArrived={() => setArrived(true)}>
                         <ChooseStep agentName={name} plan={plan} kinds={kinds} decisions={decisions} onDecisions={edit(setDecisions)} onOpenAll={(all: ExportGroup) => setParams({ step: 'choose', all })} />
                     </BesideCard>
                 )}

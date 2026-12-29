@@ -1,10 +1,12 @@
-import { IconButton, Modal, SetupChoice } from '@vizier/design'
+import { AgentPortrait, Eyebrow, IconButton, Modal, SetupChoice, SigilProfilesProvider } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { integrationKinds, type Kind } from '../../api/endpoints/integrations'
 import { usePermissions } from '../../lib/access'
+import { draftFacts } from '../../lib/agentFacts'
 import { hasAnswers, newDraft, type AgentDraft } from '../../lib/agentDraft'
 import { createFromDraft, type Created } from '../../lib/createAgent'
+import { assetSrc } from '../../lib/fileUrls'
 import { guidedStart, offeredAbilities } from '../../lib/guidedAbilities'
 import { hasCapability, useCapabilities } from '../../stores/capabilities'
 import { toast } from '../../stores/toasts'
@@ -92,6 +94,9 @@ export function NewAgent() {
     const [asking, setAsking] = useState(false)
     // A refused creation reopens the dialog where it was: the draft is kept rather than reset.
     const kept = useRef(false)
+    const facts = draftFacts(draft, draft.addons.map((a) => a.kind))
+    const previewId = draft.form.agentId || 'new-agent'
+    const previewModel = [draft.form.provider, draft.form.model].filter(Boolean).join('/') || undefined
 
     useEffect(() => {
         if (!open) return
@@ -140,7 +145,7 @@ export function NewAgent() {
     return (
         <>
             <Modal open={open} onClose={leave} label="New agent">
-                <div className="flex max-h-[88vh] w-560 max-w-full flex-col overflow-hidden rounded-xl border border-border-strong surface-float shadow-dialog">
+                <div className={`flex max-h-[88vh] max-w-full flex-col overflow-hidden rounded-xl border border-border-strong surface-float shadow-dialog ${phase === 'guided' ? 'w-860' : 'w-560'}`}>
                     <header className="flex items-center justify-between gap-12 px-20 pt-16 pb-8">
                         <b className="type-ui-strong text-fg">New agent</b>
                         <IconButton variant="ghost" icon="close" aria-label="Close" onClick={leave} />
@@ -159,22 +164,47 @@ export function NewAgent() {
                                 />
                             </div>
                         ) : (
-                            <Guided
-                                key={start}
-                                draft={draft}
-                                onDraft={setDraft}
-                                kinds={kinds}
-                                offered={offered}
-                                start={start}
-                                refused={refused}
-                                onBack={() => setPhase('choose')}
-                                onCustom={() => toCustom(draft)}
-                                onCreate={() => {
-                                    setRefused(undefined)
-                                    close()
-                                    create(draft)
-                                }}
-                            />
+                            <div className="flex flex-col gap-20 md:flex-row md:items-start md:gap-24">
+                                <div className="min-w-0 flex-1">
+                                    <Guided
+                                        key={start}
+                                        draft={draft}
+                                        onDraft={setDraft}
+                                        kinds={kinds}
+                                        offered={offered}
+                                        start={start}
+                                        refused={refused}
+                                        onBack={() => setPhase('choose')}
+                                        onCustom={() => toCustom(draft)}
+                                        onCreate={() => {
+                                            setRefused(undefined)
+                                            close()
+                                            create(draft)
+                                        }}
+                                    />
+                                </div>
+                                <aside
+                                    aria-label="Preview"
+                                    className="order-first flex shrink-0 flex-col items-center self-center md:order-none md:w-240 md:self-start md:items-start"
+                                >
+                                    <Eyebrow className="mb-8 self-start">Preview</Eyebrow>
+                                    <div className="max-md:h-252 max-md:w-180">
+                                        <div className="origin-top-left max-md:scale-75">
+                                            <SigilProfilesProvider profiles={{ [previewId]: draft.form.profile }}>
+                                                <AgentPortrait
+                                                    agentId={previewId}
+                                                    name={draft.form.name.trim() || 'New agent'}
+                                                    imageSrc={assetSrc(draft.form.avatarUrl)}
+                                                    description={draft.form.description.trim() || undefined}
+                                                    model={previewModel}
+                                                    capabilities={facts.capabilities}
+                                                    managesAgents={facts.managesAgents}
+                                                />
+                                            </SigilProfilesProvider>
+                                        </div>
+                                    </div>
+                                </aside>
+                            </div>
                         )}
                     </div>
                 </div>

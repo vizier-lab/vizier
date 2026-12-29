@@ -1,13 +1,13 @@
 import { AgentPortrait } from '@vizier/design'
 import { assetSrc } from '../../lib/fileUrls'
 import { useAgents } from '../../stores/agents'
-import { useSession } from '../../stores/session'
+import { useAgentFacts } from './useAgentFacts'
 
 /** An agent's portrait from what the app already knows of it, kept current while it shows. */
 export function LivePortrait({ agentId }: { agentId: string }) {
     const agent = useAgents((s) => s.agents.find((a) => a.agent_id === agentId))
     const model = useAgents((s) => s.health[agentId]?.model)
-    const me = useSession((s) => s.user?.user_id)
+    const facts = useAgentFacts(agentId)
     if (!agent) return null
     return (
         <AgentPortrait
@@ -16,7 +16,9 @@ export function LivePortrait({ agentId }: { agentId: string }) {
             imageSrc={assetSrc(agent.avatar_url)}
             description={agent.description?.trim() || undefined}
             model={model ? `${model.provider}/${model.model}` : undefined}
-            sharedBy={me && agent.owner_id && agent.owner_id !== me ? agent.owner_username : undefined}
+            owner={agent.owner_username}
+            capabilities={facts?.capabilities}
+            managesAgents={facts?.managesAgents}
         />
     )
 }

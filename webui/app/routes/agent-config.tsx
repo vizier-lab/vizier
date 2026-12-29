@@ -4,7 +4,7 @@ import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-route
 import { ApiError } from '../api/client'
 import { deleteAgent, getAgent, getSharing, updateAgent, updateProfile, updateSharing, type AgentDetail, type ShareView } from '../api/endpoints/agents'
 import { listUsers, type UserSummary } from '../api/endpoints/auth'
-import { getGrants, setGrant } from '../api/endpoints/integrations'
+import { getGrants, listIntegrations, setGrant } from '../api/endpoints/integrations'
 import { canEditAgent, maySelfManage, usePermissions } from '../lib/access'
 import { NO_SELF_MANAGE, type AgentDraft, type SelfManage } from '../lib/agentDraft'
 import { configChanged, faceChanged, fromDetail, problems, toInput } from '../lib/agentForm'
@@ -13,6 +13,7 @@ import { AgentSettings, foldOf, sectionForTab, sectionOf } from '../screens/agen
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { DeleteSection } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
+import { forgetAgentFacts } from '../screens/shared/useAgentFacts'
 import { useAction } from '../stores/actions'
 import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
@@ -33,7 +34,9 @@ export default function AgentConfig() {
     const [detail, setDetail] = useState<AgentDetail>()
     const [saved, setSaved] = useState<AgentDraft>()
     const [draft, setDraft] = useState<AgentDraft>()
+    const [agentAddons, setAgentAddons] = useState<string[]>([])
     const [canManageGrants, setCanManageGrants] = useState(false)
+    const owner = useAgents((s) => s.agents.find((a) => a.agent_id === agentId)?.owner_username)
     const [error, setError] = useState<string>()
     const [saveError, setSaveError] = useState<string>()
     const [saving, setSaving] = useState(false)
@@ -44,13 +47,14 @@ export default function AgentConfig() {
     const load = useCallback(() => {
         setDetail(undefined)
         setDraft(undefined)
-        Promise.all([getAgent(agentId), getGrants(agentId).catch(() => undefined)]).then(
-            ([d, grants]) => {
+        Promise.all([getAgent(agentId), getGrants(agentId).catch(() => undefined), listIntegrations(agentId, 'addon').catch(() => undefined)]).then(
+            ([d, grants, addons]) => {
                 const selfManage: SelfManage = grants
                     ? { addon: !!grants.grants.addon?.on, channel: !!grants.grants.channel?.on, mcp: !!grants.grants.mcp?.on }
                     : { ...NO_SELF_MANAGE }
                 const loaded: AgentDraft = { form: fromDetail(d), idEdited: true, addons: [], selfManage, origin: 'custom' }
                 setDetail(d)
+                setAgentAddons((addons?.items ?? []).map((item) => item.kind))
                 setCanManageGrants(!!grants?.can_manage)
                 setSaved(loaded)
                 setDraft(loaded)
@@ -101,6 +105,7 @@ export default function AgentConfig() {
             for (const family of ['addon', 'channel', 'mcp'] as const) {
                 if (draft.selfManage[family] !== saved.selfManage[family]) await setGrant(agentId, family, draft.selfManage[family])
             }
+            forgetAgentFacts(agentId)
             toast.success('Saved', result?.warnings?.[0]?.message)
             await useAgents.getState().refresh()
             load()
@@ -115,7 +120,7 @@ export default function AgentConfig() {
     if (error) return <PageFrame title="Config"><EmptyState kind="error" title="Config" message={error} /></PageFrame>
     if (!form || !detail || !draft) {
         return (
-            <PageFrame title="Config" width="narrow">
+            <PageFrame title="Config" width="wide">
                 <Skeleton variant="sections" />
             </PageFrame>
         )
@@ -124,7 +129,7 @@ export default function AgentConfig() {
     const maySelf = maySelfManage(permissions) && canManageGrants
 
     return (
-        <PageFrame title="Config" meta={`${form.name} · @${form.agentId}`} width="narrow">
+        <PageFrame title="Config" meta={`${form.name} · @${form.agentId}`} width="wide">
             {saveError && (
                 <Notice tone="failed" title="The change was refused. The agent keeps running on its previous settings.">
                     {saveError}
@@ -139,6 +144,8 @@ export default function AgentConfig() {
                 canChangeFace={!detail.access || canEditAgent(detail)}
                 maySelfManage={maySelf}
                 selfManageReadOnly={!maySelf}
+                agentAddons={agentAddons}
+                owner={owner}
                 reveal={reveal}
                 sharing={<Sharing agentId={agentId} />}
                 exporting={<Export agentId={agentId} name={form.name} />}
