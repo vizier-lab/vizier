@@ -1,17 +1,19 @@
 import { Button, FileProgress, SettingsSection } from '@vizier/design'
 import { useRef } from 'react'
+import { useMobile } from '../../../lib/useMobile'
 import { bytes } from '../../../lib/format'
 import type { HeldImport } from '../../../lib/importDraft'
 
 /** The file on its way: sent, then checked, or why it can't be imported. */
 export function UploadStep({ held, onFile }: { held: HeldImport; onFile: (file: File) => void }) {
+    const phone = useMobile()
     const picker = useRef<HTMLInputElement>(null)
     const pick = (label: string) => <Button onClick={() => picker.current?.click()}>{label}</Button>
     return (
         <SettingsSection title="File" description="Nothing is saved until you create the agent.">
             {held.stage === 'none' ? (
                 <>
-                    <p className="type-ui-para text-muted">A .vz file or a Vizierfile, exported from Vizier.</p>
+                    <p className="type-ui-para text-muted">{phone ? 'A .vz file or a Vizierfile, exported from Vizier.' : 'Drop a .vz file or a Vizierfile here, or choose one.'}</p>
                     <div>{pick('Choose a file')}</div>
                 </>
             ) : (

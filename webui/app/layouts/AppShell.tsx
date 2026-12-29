@@ -16,6 +16,7 @@ import { NotificationsBell } from '../screens/shared/NotificationsBell'
 import { NotificationToasts } from '../screens/shared/NotificationToasts'
 import { Verifier } from '../screens/chat/client/Verifier'
 import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
+import { ImportDrop } from '../screens/agents/import/ImportDrop'
 import { NewAgent } from '../screens/agents/NewAgent'
 import { NameApp } from '../screens/apps/NameApp'
 import { SettingsSidebar } from '../screens/settings/SettingsSidebar'
@@ -258,6 +259,7 @@ function Shell() {
                 <NotificationToasts />
                 <Verifier />
                 <ToastRegion />
+                <ImportDrop railOnly={view === 'app'} />
                 <NewAgent />
                 <NameApp />
                 <Omnisearch agentId={routeAgent} />
@@ -293,6 +295,7 @@ function Shell() {
             <NotificationToasts />
             <Verifier />
             <ToastRegion />
+            <ImportDrop railOnly={view === 'app'} />
             <NewAgent />
             <NameApp />
             <Omnisearch agentId={routeAgent} />

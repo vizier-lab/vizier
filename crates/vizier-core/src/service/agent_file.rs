@@ -162,8 +162,15 @@ pub async fn export(
     let writer = ArchiveWriter::zip(file.reopen().map_err(internal)?);
     let manifest = crate::agent_file::export::write_archive(deps, agent_id, &definition, choice, writer)
         .await
-        .map_err(internal)?;
+        .map_err(not_written)?;
     Ok(Exported { file_name, content_type: "application/zip", file, parts: manifest.parts })
+}
+
+fn not_written(e: anyhow::Error) -> ServiceError {
+    match e.downcast_ref::<crate::agent_file::archive::TooLarge>() {
+        Some(too_large) => ServiceError::invalid(too_large.to_string()),
+        None => internal(e),
+    }
 }
 
 /// Writes the export as an unpacked folder, for the command line.
@@ -184,7 +191,7 @@ pub async fn export_unpacked(
     let writer = ArchiveWriter::folder(dir).map_err(|e| ServiceError::invalid(e.to_string()))?;
     crate::agent_file::export::write_archive(s.deps(), agent_id, &definition, choice, writer)
         .await
-        .map_err(internal)
+        .map_err(not_written)
 }
 
 fn file_unreadable(e: crate::agent_file::archive::FileError) -> ServiceError {
@@ -344,7 +351,7 @@ pub async fn import(
     crate::access::require(who, perm::CREATE)?;
     let mut file = open(path)?;
     let deps = s.deps();
-    let (agent_id, config) = super::agents::prepare_create(who, choices.agent.clone())?;
+    let (agent_id, mut config) = super::agents::prepare_create(who, choices.agent.clone())?;
     super::files::check_picture(s, who, config.avatar_url.as_deref(), None).await?;
     let taken = || ServiceError::Conflict {
         message: format!("An agent with the ID '{agent_id}' already exists"),
@@ -363,8 +370,18 @@ pub async fn import(
         return Err(super::agents::id_being_imported(&agent_id));
     };
 
-    let stage = Stage { deps, who, agent_id: &agent_id, config: &config };
     let mut staged = Staged::default();
+    if let Some(url) = config.avatar_url.clone() {
+        match staged.picture(deps, who, &url).await {
+            Ok(Some(stored)) => config.avatar_url = Some(stored),
+            Ok(None) => {}
+            Err(e) => {
+                crate::agent_file::import::purge(deps, &agent_id, &staged).await;
+                return Err(import_failed(format!("{e:#}")));
+            }
+        }
+    }
+    let stage = Stage { deps, who, agent_id: &agent_id, config: &config };
     if let Err(e) = stage.stage(&mut file, &decided, &mut staged).await {
         crate::agent_file::import::purge(deps, &agent_id, &staged).await;
         return Err(import_failed(format!("{e:#}")));

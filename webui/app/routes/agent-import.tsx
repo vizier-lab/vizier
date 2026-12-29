@@ -13,6 +13,7 @@ import { choicesOf, draftOf, modelNotes, nothingToSetUp, requirementOf, setUpOf,
 import { isConnected } from '../lib/mediaProviders'
 import { GroupList, PickAll } from '../screens/agents/export/GroupList'
 import { GROUPS } from '../screens/agents/export/groups'
+import { BesideCard } from '../screens/agents/import/ImportCard'
 import { ChooseStep } from '../screens/agents/import/ChooseStep'
 import { importItems, keep, keptOf } from '../screens/agents/import/groups'
 import { SetupStep } from '../screens/agents/import/SetupStep'
@@ -76,9 +77,9 @@ export default function AgentImport() {
     return (
         <PageFrame title="Import agent" width="column">
             <Steps label="Steps of the import" steps={STEPS.map((value) => ({ value, label: LABELS[value], disabled: value !== 'upload' }))} step="upload" onStep={() => {}} />
-            <div>
+            <BesideCard stage={held.stage}>
                 <UploadStep held={held} onFile={onFile} />
-            </div>
+            </BesideCard>
             <StepBar className={BAR} backLabel="Cancel" onBack={leave} />
         </PageFrame>
     )
@@ -100,6 +101,8 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
     const [refused, setRefused] = useState<{ reason: string; field?: string }>()
     const [creating, setCreating] = useState<{ /** Absent once it has all gone, and where that can't be known. */ sent?: number }>()
     const [reveal, setReveal] = useState<{ fold: string; at: number }>()
+    // The agent's face is shown arriving once, not at each return to the step.
+    const [arrived, setArrived] = useState(false)
     const leaving = useRef(false)
 
     useEffect(() => {
@@ -121,7 +124,10 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
     const shut = (s: Step) => (s === 'setup' ? skip : s === 'review' ? left > 0 : false)
     const asked = params.get('step') as Step | null
     const step: Step = asked && STEPS.includes(asked) ? (shut(asked) ? (asked === 'review' ? 'setup' : 'review') : asked) : 'choose'
-    const go = (next: Step) => setParams({ step: next })
+    const go = (next: Step) => {
+        setArrived(true)
+        setParams({ step: next })
+    }
 
     // What was refused is shown on its row until something is changed.
     const refusal = refused?.field ? { [FIELD[refused.field] ?? refused.field]: refused.reason } : {}
@@ -228,9 +234,15 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
             )}
             {/* What the page says is what is being sent, so it can't be changed meanwhile. */}
             <div className="flex min-w-0 flex-col" inert={!!creating}>
-                {step === 'upload' && <UploadStep held={held} onFile={onFile} />}
+                {step === 'upload' && (
+                    <BesideCard stage="ready" form={draft.form}>
+                        <UploadStep held={held} onFile={onFile} />
+                    </BesideCard>
+                )}
                 {step === 'choose' && (
-                    <ChooseStep agentName={name} plan={plan} kinds={kinds} decisions={decisions} onDecisions={edit(setDecisions)} onOpenAll={(all: ExportGroup) => setParams({ step: 'choose', all })} />
+                    <BesideCard stage="ready" form={draft.form} arriving={!arrived} onArrived={() => setArrived(true)}>
+                        <ChooseStep agentName={name} plan={plan} kinds={kinds} decisions={decisions} onDecisions={edit(setDecisions)} onOpenAll={(all: ExportGroup) => setParams({ step: 'choose', all })} />
+                    </BesideCard>
                 )}
                 {step === 'setup' && (
                     <SetupStep

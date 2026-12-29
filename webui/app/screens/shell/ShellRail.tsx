@@ -2,6 +2,7 @@ import { newTopicId } from '../../lib/newTopic'
 import { Rail, UserMenu, type RailAgent, type RailApp, type RailAgentPage, type RailCreateChoice, type RailEntry, type RailGesture, type RailItem, type RailSection } from '@vizier/design'
 import { useRef } from 'react'
 import { openImport } from '../agents/openImport'
+import { useImportDrop } from '../../lib/importDrop'
 import { useLocation, useNavigate } from 'react-router'
 import { transport } from '../../api/transport'
 import { agentState } from '../../api/endpoints/agents'
@@ -58,6 +59,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const openFolders = useRail((s) => s.open)
     const toggleFolder = useRail((s) => s.toggleFolder)
     const mayAgent = can('agents:create')
+    const receiving = useImportDrop((s) => s.held?.over === 'rail')
     const pending = pendingAgents(creating, setups, (id) => agents.some((a) => a.agent_id === id))
 
     // The rail's two sections: the agents the server has, then one busy tile for each agent still
@@ -187,6 +189,8 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 }}
             />
             <Rail
+                data-imports=""
+                receiving={receiving}
                 homeHref="/"
                 homeActive={pathname === '/'}
                 onArrange={onArrange}

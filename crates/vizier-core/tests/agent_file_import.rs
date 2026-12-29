@@ -225,6 +225,31 @@ async fn an_agent_moves_between_installs_whole() {
 }
 
 #[tokio::test]
+async fn an_uploaded_picture_comes_along_as_an_upload_of_the_importers() {
+    const PICTURE: &[u8] = b"\x89PNG\r\n\x1a\na volcano at dusk";
+    let (first, _a) = install().await;
+    let record = first.deps().file_manager.upload("avatar.png", PICTURE.to_vec()).await.unwrap();
+    first.deps().storage.create_agent("pele", &AgentConfig { avatar_url: Some(record.url.clone()), ..agent_config() }).await.unwrap();
+    // Nothing else picked: the readable file carries it too.
+    let owner = person(OWNER, &[]);
+    let file = agent_file::export(&first.services(), &owner, "pele", &ExportChoice::default()).await.unwrap();
+    assert!(file.file_name.ends_with(".Vizierfile"));
+
+    let (second, _b) = install().await;
+    let who = importer();
+    let plan = agent_file::inspect(&second.services(), &who, file.file.path()).await.unwrap();
+    assert!(plan.agent.avatar_url.as_deref().unwrap().starts_with("data:image/png;base64,"));
+    let choices = ImportChoices { secrets: BTreeMap::new(), ..choices(&plan) };
+    agent_file::import(&second.services(), &who, file.file.path(), choices).await.unwrap();
+
+    let url = second.deps().storage.get_agent("pele").await.unwrap().unwrap().avatar_url.unwrap();
+    assert_ne!(url, record.url);
+    let id = url.rsplit('/').next().unwrap();
+    assert_eq!(second.deps().file_manager.get(id).await.unwrap(), ("avatar.png".to_string(), PICTURE.to_vec()));
+    assert!(vizier_core::service::files::may_read(&second.services(), &who, id).await.unwrap());
+}
+
+#[tokio::test]
 async fn a_failed_import_leaves_nothing_behind() {
     let (from, _a) = install().await;
     pele(&from).await;
@@ -516,6 +541,100 @@ async fn conversations_come_along_as_the_importers_chats() {
         other => panic!("expected the question first, got {other:?}"),
     }
     assert!(matches!(&entries[1].content, SessionHistoryContent::Response(r) if matches!(&r.content, VizierResponseContent::Message { content, .. } if content == "Try Alfama.")));
+}
+
+#[tokio::test]
+async fn the_files_of_a_conversation_come_along_with_it() {
+    use vizier_core::schema::{
+        SessionHistoryContent, VizierAttachment, VizierAttachmentContent, VizierChannelId, VizierRequestContent, VizierSessionDetail,
+    };
+    use vizier_core::storage::{history::HistoryStorage, session::SessionStorage, session_file::SessionFileStorage};
+    let (from, _a) = install().await;
+    pele(&from).await;
+    let deps = from.deps();
+    let channel = VizierChannelId::HTTP("ana".into(), "vizier-webui".into());
+    let session = VizierSession("pele".into(), channel.clone(), Some("k3x9".into()));
+    deps.storage
+        .save_session_detail(VizierSessionDetail { agent_id: "pele".into(), channel, topic: Some("k3x9".into()), title: "Lisbon trip".into(), is_thinking: false })
+        .await
+        .unwrap();
+    let ticket = deps.file_manager.upload("ticket.pdf", b"PDF".to_vec()).await.unwrap();
+    // Packs well enough to look like a zip bomb if it were compressed.
+    let blank = vec![0u8; 3 << 20];
+    let map = deps.file_manager.upload("map.bmp", blank.clone()).await.unwrap();
+    let voice = deps.file_manager.upload("voice.ogg", b"OGG".to_vec()).await.unwrap();
+    let local = |name: &str, id: &str| VizierAttachment { filename: name.into(), content: VizierAttachmentContent::Local(format!("/api/v1/files/{id}")) };
+    let at = chrono::DateTime::parse_from_rfc3339("2026-12-01T10:00:00+00:00").unwrap().with_timezone(&chrono::Local);
+    let uids = deps
+        .storage
+        .import_session_history(
+            session.clone(),
+            vec![
+                (at, SessionHistoryContent::Request(VizierRequest {
+                    user: "Ana".into(),
+                    content: VizierRequestContent::Chat("Here is my ticket".into()),
+                    // The second one's bytes are gone, as after a cleanup.
+                    attachments: vec![local("ticket.pdf", &ticket.id), local("old.pdf", "0000-gone")],
+                    ..Default::default()
+                })),
+                (at + chrono::Duration::seconds(5), SessionHistoryContent::Request(VizierRequest {
+                    user: "Ana".into(),
+                    content: VizierRequestContent::AudioChat(local("voice.ogg", &voice.id), Some("Draw a map".into())),
+                    ..Default::default()
+                })),
+            ],
+        )
+        .await
+        .unwrap();
+    deps.storage.add_session_file(&session, "ticket.pdf", "application/pdf", 3, &ticket.id).await.unwrap();
+    deps.storage.label_session_file(&session, "ticket.pdf", Some("Ana"), Some(&uids[0])).await.unwrap();
+    deps.storage.add_session_file(&session, "map.bmp", "image/bmp", blank.len() as u64, &map.id).await.unwrap();
+
+    let owner = person(OWNER, &[vizier_core::access::perm::SHARE_CONVERSATIONS]);
+    let summary = agent_file::summary(&from.services(), &owner, "pele").await.unwrap();
+    assert_eq!(summary.parts[&Part::History].bytes, blank.len() as u64 + 3, "the page says how big they are");
+    let choice = ExportChoice { parts: vec![Part::History], ..Default::default() };
+    let file = agent_file::export(&from.services(), &owner, "pele", &choice).await.unwrap().file;
+
+    let who = importer();
+    let (to, dir) = install().await;
+    let s = to.services();
+    let plan = agent_file::inspect(&s, &who, file.path()).await.unwrap();
+    assert_eq!(plan.parts[&Part::History].count, 1, "files aren't conversations");
+    agent_file::import(&s, &who, file.path(), choices(&plan)).await.unwrap();
+
+    let storage = &to.deps().storage;
+    let chat = storage.get_session_list("pele".into(), None).await.unwrap().into_iter().find(|d| d.title == "Lisbon trip").unwrap();
+    let imported = VizierSession("pele".into(), chat.channel, chat.topic);
+    let entries = storage.list_session_history(imported.clone(), None, None, None).await.unwrap();
+    let request = |i: usize| match &entries[i].content {
+        SessionHistoryContent::Request(r) => r.clone(),
+        other => panic!("expected a request, got {other:?}"),
+    };
+    let sent = request(0).attachments;
+    assert_eq!(sent.len(), 1, "the one whose bytes are gone stays behind");
+    assert_eq!(to.deps().file_manager.resolve(&sent[0]).await.unwrap(), ("ticket.pdf".to_string(), b"PDF".to_vec()));
+    let spoken = request(1);
+    assert!(matches!(&spoken.content, VizierRequestContent::Chat(text) if text == "Draw a map"));
+    assert_eq!(to.deps().file_manager.resolve(&spoken.attachments[0]).await.unwrap().1, b"OGG");
+
+    let ticket = storage.get_session_file(&imported, "ticket.pdf").await.unwrap().unwrap();
+    assert_eq!(ticket.sender.as_deref(), Some("Ana"));
+    assert_eq!(ticket.history_uid.as_deref(), Some(entries[0].uid.as_str()), "tied to the message it came with");
+    assert!(matches!(&sent[0].content, VizierAttachmentContent::Local(url) if url.ends_with(&ticket.file_id)), "one upload for both");
+    let map = storage.get_session_file(&imported, "map.bmp").await.unwrap().unwrap();
+    assert_eq!((map.sender.as_deref(), map.history_uid.as_deref()), (Some("pele"), None));
+    assert_eq!(to.deps().file_manager.get(&map.file_id).await.unwrap().1, blank);
+    drop(dir);
+
+    // An import that fails takes the files away again.
+    let (to, dir) = install().await;
+    let mut deps = to.deps().clone();
+    deps.agents = std::sync::Arc::new(Breaks { inner: deps.agents.clone(), storage: deps.storage.clone(), at: BreakAt::Create });
+    let s = vizier_core::service::Services::new(deps);
+    agent_file::import(&s, &who, file.path(), choices(&plan)).await.unwrap_err();
+    let left: Vec<_> = walk(dir.path()).into_iter().filter(|p| p.is_file() && (p.ends_with("ticket.pdf") || p.ends_with("map.bmp") || p.ends_with("voice.ogg"))).collect();
+    assert!(left.is_empty(), "left behind: {left:?}");
 }
 
 #[tokio::test]
