@@ -1,0 +1,56 @@
+# Quickstart: checking Model Collections
+
+Offline unless a step says **live**. Protocol: `specs/008-dummyplug-provider/contracts/dummyplug-protocol.md`.
+
+## Setup
+
+1. `just run`, with the dummyplug server running (`npm start` in `dummyplug/`). Sign in as the owner.
+2. Settings › Providers: connect **dummyplug (testing)**. Add two custom OpenAI-compatible providers:
+   - **Down**: `http://127.0.0.1:9/v1` (nothing listens there), model `dead`.
+   - **Second**: `http://127.0.0.1:9998/v1` (the dummyplug server), models `second` and `third`, all reading images.
+
+A model that is down is retried for some seconds before the next one is tried, as today. That wait is expected once per pause.
+
+## 1. A collection as a provider
+
+1. Providers › New collection "Team models" › Add model "Plain" with dummyplug.
+2. Give the agent "Plain". Send `tools`. **Expect** the tool list and nothing beside the time.
+3. Rename the model to "Everyday" and the collection to "Our models". Send `tools`. **Expect** the same; the picker shows the new names.
+4. Change its model to Second › `second`. Send `hello`. **Expect** a reply whose details name `second`.
+5. Delete the collection. **Expect** a warning that names the agent. Cancel.
+
+## 2. Fallback
+
+1. Everyday: Down › `dead`, then Second › `second`. Send `hello`. **Expect** a reply, "answered by second", with the reason on hover.
+2. At once, send `hello` again. **Expect** a quicker reply; the log has no new attempt at `dead`.
+3. Choose Down › `dead` directly for the chat. **Expect** today's error: a pause does not touch a direct choice.
+4. Make every model Down. **Expect** one error that lists the model and its cause.
+5. Reload. **Expect** the replies of steps 1 and 2 still say who answered.
+
+## 3. A failure partway
+
+Covered by `crates/vizier-core/tests/collections_e2e.rs`: a server answers one tool call, then returns 503. **Expect** the tool ran once, the second model wrote the answer, and history names a writer for each step.
+
+## 4. Rules
+
+1. Everyday: usual dummyplug, rule "images are attached" → Second › `second`. Send an image. **Expect** "answered by second". Send `hello`. **Expect** dummyplug.
+2. Put a topic rule first, read by Down › `dead`. Send `hello`. **Expect** the usual model, no error, within 5 seconds.
+3. **Live**: a real reader, a rule about code to a second real model. Ask for a code review, then "ok, go on", then for dinner ideas. **Expect** the rule's model twice, then the usual one.
+4. **Live**: run the 50 messages in `fixtures/topics.json` (made with the tests). **Expect** at least 45 as intended.
+
+## 5. Role limits
+
+1. Make a user "Mia" with the Member role. As Mia, make an agent on dummyplug. Share it with a second member.
+2. As the owner, set Member to "Only these" › Our models. **Expect** Mia's agent listed as "Will stop" before saving. Save.
+3. As Mia, send `hello`. **Expect** the refusal with "Choose another model". The picker holds only Our models. Choose Everyday. **Expect** a reply.
+4. As Mia, send the agent to the API with dummyplug as its model (`PUT /api/v1/agents/{id}`). **Expect** `403`, `model_not_allowed`. Rename the agent. **Expect** success.
+5. Put learning on Our models and chat on dummyplug (as the owner, with the limit off), then turn the limit on. **Expect** chat stops and learning runs.
+6. Give a schedule to a stopped agent and let it fire. **Expect** a failed run with the reason. Turn the limit off. **Expect** the next run works.
+
+## 6. Moving between real models (**live**)
+
+With real keys, begin a turn that uses tools, and make the first provider fail after its first step (revoke the key while a long script runs). Check each pair: Anthropic → OpenAI, OpenAI → Gemini, Gemini → Anthropic. **Expect** the turn ends with an answer. Gemini is the one at risk (research R6).
+
+## 7. Nothing else changed
+
+An install upgraded from before, with no collection and no limit: every existing test passes, and `GET /auth/roles` shows `models: null` for each role.

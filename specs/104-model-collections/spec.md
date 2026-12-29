@@ -141,7 +141,7 @@ When a rule or a fallback decided the model, the reply says quietly which one an
 - **FR-001**: People who may manage providers MUST be able to create, rename, change and delete collections. Nobody else may.
 - **FR-002**: A collection model MUST have a name unique in its collection, one usual model, and any number of ordered fallbacks and ordered rules. A real model appears at most once among the usual model and fallbacks.
 - **FR-003**: Collection models MUST hold chat models of real providers only: never another collection, and never speech, image-making or embedding models.
-- **FR-004**: A collection MUST be offered wherever a chat model is chosen today: an agent's own model, its models for learning, scheduled tasks and triggers, and the model of a chat.
+- **FR-004**: A collection MUST be offered wherever a chat model is chosen today: an agent's own model, its models for learning, scheduled tasks and triggers, the models that look at images and sort a trigger's events, and the model of a chat.
 - **FR-005**: Renaming a collection or a collection model MUST NOT affect who uses it.
 - **FR-006**: A saved change MUST apply from the next message. Replies in progress finish as they started.
 - **FR-007**: Before a collection, or a model in it, that agents use is deleted, the administrator MUST be told how many agents need another model.
@@ -159,14 +159,14 @@ When a rule or a fallback decided the model, the reply says quietly which one an
 
 **Rules**
 
-- **FR-016**: Three conditions MUST be available: the message is about a topic written in plain words; images are attached to the message; the chat has passed 200,000 tokens. Each rule names one real model.
+- **FR-016**: Three conditions MUST be available: the message is about a topic written in plain words; images are attached to the message; the chat has passed 200,000 tokens or no longer fits the usual model. Each rule names one real model.
 - **FR-017**: Rules MUST be checked in order and the first that fits, and whose model is able, wins. If none does, the usual model is used.
 - **FR-018**: Topic rules MUST be judged by a reader model the administrator chooses, from the message and a few messages before it. The reader is asked at most once per message, and only when the outcome depends on it.
 - **FR-019**: When the reader judges a message to be a follow-up, the choice made for the message before it MUST be kept. A collection model without topic rules judges every message afresh.
 - **FR-020**: If the reader is unsure, fails, or takes longer than 5 seconds, the usual model MUST be used.
 - **FR-021**: The choice MUST be made once per message and kept until the reply ends, except for a failure (FR-012).
-- **FR-022**: For scheduled tasks and triggers the task's text counts as the message. Work without a message, such as reflections, dreams and shortening a chat, MUST use the usual model and its fallbacks only.
-- **FR-023**: A long-chat rule MUST be able to take effect: a chat is not shortened while it still fits the model of that rule.
+- **FR-022**: For scheduled tasks and triggers the task's text counts as the message. Work without a message, such as reflections, dreams, shortening a chat, looking at an image for a tool and sorting a trigger's events, MUST use the usual model and its fallbacks only.
+- **FR-023**: A long-chat rule MUST be able to take effect: between replies, a chat is not shortened while it still fits the model of that rule. A reply that outgrows the model writing it shortens the chat as today.
 - **FR-024**: A chosen thinking level MUST carry over to whichever model answers, as the nearest level it offers.
 - **FR-025**: The editor MUST say when a fallback or a rule's model will be skipped, and for what.
 
@@ -180,7 +180,7 @@ When a rule or a fallback decided the model, the reply says quietly which one an
 - **FR-031**: Every refusal MUST say which model is not allowed. People who may change the agent get a way to choose another; others are told to ask its owner. A chat platform gets a short message, and a scheduled or triggered run is recorded as failed with the reason.
 - **FR-032**: Before saving a limit, the administrator MUST see which agents will stop and which of their work. Afterwards the role page lists those that are stopped.
 - **FR-033**: Allowing a collection MUST allow everything in it, reader, fallbacks and rules included, and nothing else of the providers behind it.
-- **FR-034**: Limits cover chat models only. Speech, image-making and embedding models are chosen as today.
+- **FR-034**: Limits cover every setting that takes a chat model, including the one that looks at images and the one that sorts a trigger's events; both follow the owner's role and may use a collection. Speech, image-making and embedding models are chosen as today.
 
 **Seeing it**
 
