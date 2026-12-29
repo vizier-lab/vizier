@@ -12,6 +12,7 @@ pub mod history;
 pub mod import;
 pub mod inspect;
 pub mod manifest;
+pub mod picture;
 pub mod strip;
 pub mod vizierfile;
 

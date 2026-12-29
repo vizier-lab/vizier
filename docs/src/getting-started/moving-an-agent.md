@@ -9,7 +9,7 @@ You choose what goes in, and the kind of file follows:
 - A **`.vz`** file is an archive. You get one when it holds memories, journal, artifacts or chat history, or the settings of a connection. Use it to move an agent with everything it knows.
 - A **Vizierfile** is a short text file: name, model, prompt, skills, functions, the schedules and triggers you picked, and what the agent *needs*. It names each connection and says what kind it is, but nothing about how it is set up. It is easy to read, keep in git and share.
 
-Neither ever holds a key or a secret value. Whoever imports the agent is asked for their own. A connection that [names a secret](../configuration/secrets.md#using-a-secret-in-a-connection) keeps the name, so the importer gives that secret's value once; someone who may not manage secrets is asked for the connection's key instead.
+Both hold the agent's own picture, unless it is over 8 MB. Neither ever holds a key or a secret value. Whoever imports the agent is asked for their own. A connection that [names a secret](../configuration/secrets.md#using-a-secret-in-a-connection) keeps the name, so the importer gives that secret's value once; someone who may not manage secrets is asked for the connection's key instead.
 
 > Vizier can only leave out what it knows to be a key. A key typed into an ordinary setting, such as an MCP server's arguments or address, goes into a `.vz` with the other settings. Put keys in the environment variables or headers, or export without settings.
 
@@ -28,7 +28,7 @@ If something you picked has been deleted in the meantime, nothing is saved, and 
 
 ## Importing
 
-Choose **+** on the rail, then **Import agent**, and pick a `.vz` or Vizierfile. You can also drop the file on the rail, or on any page without a message box, such as Settings; a page with one, such as Home or a chat, attaches it to your message instead. In the desktop app you can also open the file directly. The page shows how much has been sent, and you can cancel. (The desktop app shows the file's size, but no percentage.) Then:
+Choose **+** on the rail, then **Import agent**, and pick a `.vz` or Vizierfile. You can also drop the file on the rail or on any page. To send an agent's file in a message instead, attach it with the **+** in the message box. In the desktop app you can also open the file directly. The page shows how much has been sent, and you can cancel. (The desktop app shows the file's size, but no percentage.) Then:
 
 1. **Choose** what to bring in. Everything starts on.
 2. **Set up** what is missing here: another model if the file's provider isn't connected, the keys and settings of each connection, and the secrets. If nothing is missing, this step is skipped.

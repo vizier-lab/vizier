@@ -13,6 +13,7 @@ use crate::schema::learning::LearningEntry;
 use crate::schema::{AgentConfig, Requester, Task, TaskSchedule, VizierChannelId, VizierSession};
 use crate::schema::revision::{RevisionOrigin, RevisionTrigger};
 use crate::skill::scopes::SkillScope;
+use crate::storage::upload::UploadStorage;
 use crate::storage::{
     custom_tool::{CustomToolActor, CustomToolStorage, NewVersion, SaveOutcome, VersionTrigger},
     learning::LearningStorage,
@@ -72,6 +73,17 @@ pub struct Stage<'a> {
     pub who: &'a Principal,
     pub agent_id: &'a str,
     pub config: &'a AgentConfig,
+}
+
+impl Staged {
+    /// Stores a picture the file holds inline as an upload, and returns its address.
+    pub async fn picture(&mut self, deps: &VizierDependencies, who: &Principal, url: &str) -> Result<Option<String>> {
+        let Some((name, bytes)) = super::picture::incoming(url) else { return Ok(None) };
+        let record = deps.file_manager.upload(&name, bytes).await.context("saving the agent's picture")?;
+        self.uploads.push(record.id.clone());
+        deps.storage.set_upload_owner(&record.id, &who.user_id).await?;
+        Ok(Some(record.url))
+    }
 }
 
 impl Stage<'_> {

@@ -225,6 +225,31 @@ async fn an_agent_moves_between_installs_whole() {
 }
 
 #[tokio::test]
+async fn an_uploaded_picture_comes_along_as_an_upload_of_the_importers() {
+    const PICTURE: &[u8] = b"\x89PNG\r\n\x1a\na volcano at dusk";
+    let (first, _a) = install().await;
+    let record = first.deps().file_manager.upload("avatar.png", PICTURE.to_vec()).await.unwrap();
+    first.deps().storage.create_agent("pele", &AgentConfig { avatar_url: Some(record.url.clone()), ..agent_config() }).await.unwrap();
+    // Nothing else picked: the readable file carries it too.
+    let owner = person(OWNER, &[]);
+    let file = agent_file::export(&first.services(), &owner, "pele", &ExportChoice::default()).await.unwrap();
+    assert!(file.file_name.ends_with(".Vizierfile"));
+
+    let (second, _b) = install().await;
+    let who = importer();
+    let plan = agent_file::inspect(&second.services(), &who, file.file.path()).await.unwrap();
+    assert!(plan.agent.avatar_url.as_deref().unwrap().starts_with("data:image/png;base64,"));
+    let choices = ImportChoices { secrets: BTreeMap::new(), ..choices(&plan) };
+    agent_file::import(&second.services(), &who, file.file.path(), choices).await.unwrap();
+
+    let url = second.deps().storage.get_agent("pele").await.unwrap().unwrap().avatar_url.unwrap();
+    assert_ne!(url, record.url);
+    let id = url.rsplit('/').next().unwrap();
+    assert_eq!(second.deps().file_manager.get(id).await.unwrap(), ("avatar.png".to_string(), PICTURE.to_vec()));
+    assert!(vizier_core::service::files::may_read(&second.services(), &who, id).await.unwrap());
+}
+
+#[tokio::test]
 async fn a_failed_import_leaves_nothing_behind() {
     let (from, _a) = install().await;
     pele(&from).await;

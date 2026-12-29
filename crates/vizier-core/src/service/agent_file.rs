@@ -351,7 +351,7 @@ pub async fn import(
     crate::access::require(who, perm::CREATE)?;
     let mut file = open(path)?;
     let deps = s.deps();
-    let (agent_id, config) = super::agents::prepare_create(who, choices.agent.clone())?;
+    let (agent_id, mut config) = super::agents::prepare_create(who, choices.agent.clone())?;
     super::files::check_picture(s, who, config.avatar_url.as_deref(), None).await?;
     let taken = || ServiceError::Conflict {
         message: format!("An agent with the ID '{agent_id}' already exists"),
@@ -370,8 +370,18 @@ pub async fn import(
         return Err(super::agents::id_being_imported(&agent_id));
     };
 
-    let stage = Stage { deps, who, agent_id: &agent_id, config: &config };
     let mut staged = Staged::default();
+    if let Some(url) = config.avatar_url.clone() {
+        match staged.picture(deps, who, &url).await {
+            Ok(Some(stored)) => config.avatar_url = Some(stored),
+            Ok(None) => {}
+            Err(e) => {
+                crate::agent_file::import::purge(deps, &agent_id, &staged).await;
+                return Err(import_failed(format!("{e:#}")));
+            }
+        }
+    }
+    let stage = Stage { deps, who, agent_id: &agent_id, config: &config };
     if let Err(e) = stage.stage(&mut file, &decided, &mut staged).await {
         crate::agent_file::import::purge(deps, &agent_id, &staged).await;
         return Err(import_failed(format!("{e:#}")));
