@@ -552,7 +552,8 @@ export function Rail({
         onPointerDown={onArrange && o.movable !== false && !o.pending ? (e) => press(e, key) : undefined}
         onKeyDown={onArrange && !o.pending ? (e) => stepKey(e, key) : undefined}
         className={cx(
-          "relative rounded-lg transition-[transform,box-shadow,opacity] duration-[var(--vz-duration-base)]",
+          // Never `transform`: motion writes it on every frame of a move, and a CSS transition on top makes the tile bounce.
+          "relative rounded-lg transition-[scale,box-shadow,opacity] duration-[var(--vz-duration-base)]",
           onArrange && !o.pending && o.movable !== false && "cursor-grab touch-none select-none active:cursor-grabbing",
           drag?.key === key && "opacity-30",
           cue === "group" && "scale-110 ring-2 ring-ink",
