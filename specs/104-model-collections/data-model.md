@@ -17,19 +17,29 @@ Table `model_collection`: `id TEXT PRIMARY KEY`, `data TEXT NOT NULL` (JSON), as
 |---|---|---|
 | `id` | string | `m-<8 hex>`, given by the server; a client sends it back to keep it |
 | `name` | string | trimmed, 1 to 64 characters, unique in the collection regardless of case |
+| `kind` | `chat` or `image` | set when it is made, never changes |
 | `steps` | list of RealModel | at least 1; the first is the usual model, the rest are fallbacks; no duplicates |
 | `rules` | list of Rule | ordered, at most 20 |
-| `reader` | RealModel or null | required when a rule is about a topic |
+| `reader` | RealModel or null | a chat model in both kinds; required when a rule is about a topic |
 
-**RealModel**: `{ provider, model }`. The provider must not be a collection. When first added it must be offered by a connected provider for chat; one already saved may stay after its provider is disconnected.
+**RealModel**: `{ provider, model }`. The provider must not be a collection. When first added it must be offered by a connected provider for chat; one already saved may stay after its provider is disconnected. In an image model, the provider must be one that draws and be connected, and the model id must not be empty (research R19).
 
 **Rule**: `{ when, topic?, use: RealModel }`
 
-| `when` | Fits when |
-|---|---|
-| `topic` | the reader picked this rule; `topic` is 1 to 200 characters |
-| `images` | the message has an image attached |
-| `long_chat` | the chat passed 200,000 tokens, or no longer fits the usual model |
+| `when` | Kind | Fits when |
+|---|---|---|
+| `topic` | both | the reader picked this rule; `topic` is 1 to 200 characters |
+| `references` | image | the request has reference images |
+| `images` | chat | the message has an image attached |
+| `long_chat` | chat | the chat passed 200,000 tokens, or no longer fits the usual model |
+
+A condition of the other kind is refused.
+
+## Image settings (`schema/agent.rs`, changed)
+
+`ImageGenToolSettings` gets `collection: { id, model } | null`. When set, it replaces `provider` and `model`; `model` is the id of a collection model of kind `image`.
+
+`ImageGenerateOutput` gets two optional fields, present only when a rule or a fallback decided: `drawn_by` (the real model) and `because`.
 
 ## Role (`storage/user.rs`, changed)
 
@@ -44,7 +54,7 @@ Both optional and left out when absent, so old replies read as before.
 - `route: { collection, model, chosen: RealModel, reason?: RouteReason }`
   - `chosen`: what the rules picked, before any fallback. The next follow-up keeps this.
   - `reason`: `{ kind: "rule", when, topic? }` or `{ kind: "fallback", from: RealModel, cause }`; absent when the usual model answered. After a rule and then a fallback, it is the fallback.
-  - `cause`: `rate_limited`, `unavailable`, `key_rejected`, `no_credit`, `missing`, `too_long`, `no_images`, `paused`, `not_connected`.
+  - `cause`: `rate_limited`, `unavailable`, `key_rejected`, `no_credit`, `missing`, `too_long`, `no_images`, `no_references`, `bad_size`, `paused`, `not_connected`.
 - `also_used: [{ provider, model, input_tokens, cached_input_tokens, cache_creation_input_tokens, output_tokens }]`: every other real model that did work.
 
 A model passed over because it is not able has cause `no_images` or `too_long`.
@@ -72,4 +82,4 @@ Duplicates are dropped, keeping the first. Not able ones are dropped. Paused one
 
 ## Stopped work (computed)
 
-`stopped_work: [{ work, provider, model, name, reason }]` on an agent. `work` is `chat`, `learning`, `scheduled`, `triggers`, `read_image` or `triage`; `reason` is `not_allowed` or `missing`.
+`stopped_work: [{ work, provider, model, name, reason }]` on an agent. `work` is `chat`, `learning`, `scheduled`, `triggers`, `read_image`, `triage` or `image_gen`; `reason` is `not_allowed` or `missing`.

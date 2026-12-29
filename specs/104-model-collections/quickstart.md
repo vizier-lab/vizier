@@ -51,6 +51,16 @@ Covered by `crates/vizier-core/tests/collections_e2e.rs`: a server answers one t
 
 With real keys, begin a turn that uses tools, and make the first provider fail after its first step (revoke the key while a long script runs). Check each pair: Anthropic → OpenAI, OpenAI → Gemini, Gemini → Anthropic. **Expect** the turn ends with an answer. Gemini is the one at risk (research R6).
 
-## 7. Nothing else changed
+## 7. Pictures
+
+1. Add an image model "Pictures" to the collection: Hyperbolic (saved with a wrong key), then dummyplug. **Expect** it in the agent's "Draw pictures" choice, and not in the chat picker.
+2. Choose it. Send `image_generate`, then the JSON request with a prompt. **Expect** one file saved, `drawn_by` dummyplug and the reason in the result, and one image under dummyplug in Usage.
+3. Add the rule "reference images are given" → dummyplug, and make Hyperbolic the only step. Send the request with `reference_images` naming that file. **Expect** dummyplug by the rule. Remove the rule and send again. **Expect** an error that nothing in it takes reference images, and no file.
+4. Limit the owner's role (a member's agent) to something else. **Expect** the tool refused with the reason, and chat still working.
+5. **Live**: a real reader and a rule about logos. Ask for a logo, then for a landscape. **Expect** the rule's model, then the usual one.
+
+Step 1 reaches the network to be refused. The same case runs offline in `collections_e2e.rs`.
+
+## 8. Nothing else changed
 
 An install upgraded from before, with no collection and no limit: every existing test passes, and `GET /auth/roles` shows `models: null` for each role.

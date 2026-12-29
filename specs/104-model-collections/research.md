@@ -154,3 +154,59 @@ A collection model's limits and abilities are its usual model's; it reads images
 ## R16. Agent files and Metavizier
 
 **Decision**: Export writes the choice as it is. On import, `model_state` finds no such collection and answers "not connected", so the person is asked for a model, as with any missing provider. Agent changes made through Metavizier go through `agent_patch::chat_model` and are covered by the service check.
+
+## R17. Image models: where the choice lives
+
+**Decision**: In `VizierImageGen` (`image_generation/mod.rs`), the one thing `image_generate` calls. For a real model it stays as it is, built when the agent starts. For a collection it opens the collection on each call, builds the candidates in order and calls them until one draws. Rules, pauses, order and the reader are the same code as chat (`route.rs`, `reader.rs`, `pauses.rs`), which therefore works on a list of real models with an "able" check per kind, and knows nothing of `VizierModel`.
+
+**Rationale**: Chat and image calls differ in request, answer and metering, so one type for both would be branches throughout. What they share is choosing, and that is shared.
+
+**Alternatives considered**: opening the collection when the agent starts, as real image models are (a saved change would need a restart, and a missing collection would stop the agent from starting).
+
+## R18. How an agent names an image collection model
+
+**Decision**: `ImageGenToolSettings` gets `collection: Option<{ id, model }>`. When set, it is used instead of `provider` and `model`; `size` still applies. `RealModel.provider` maps to an `ImageGenProvider` through one function, the reverse of `credentials()`.
+
+**Rationale**: `provider` is an enum in the REST schema and the gRPC proto. Letting it hold any id would change its type for every client; an added optional field does not.
+
+An older client that saves the whole settings object without the field removes the choice, as with any field it does not know.
+
+## R19. Which image models exist
+
+**Decision**: Only OpenRouter and Bedrock have a list to pick from; for the others the id is typed, as today. So a real image model is checked for a provider that draws and is connected, and a model id that is not empty. A wrong id shows up as "model missing" and falls back.
+
+## R20. Image failures and time
+
+**Decision**: The image clients turn `LlmError` into text today (`err("image generation", e)`). They return the typed failure of R4 instead, so one table decides for both. Differences:
+
+- A 400 that names moderation, safety or content policy is a refusal and does not move on.
+- A 400 that names the size moves on without a pause.
+- A reply with no image counts as unavailable, except when it says the request was blocked.
+
+There is no retry today and none is added. While another able model is left, one call may use at most half of the time the tool call has left, and never more than 5 minutes.
+
+**Risk**: a provider can charge for a picture that came too late. The limit is long, so this is rare.
+
+## R21. Is an image model able
+
+**Decision**: By how many reference images it takes, from the table already in the docs, moved into one function beside `ImageGenProvider`:
+
+| Provider | Takes |
+|---|---|
+| Hugging Face, Hyperbolic, Together | 0 |
+| xAI | 1 |
+| Bedrock | 5 |
+| OpenAI | 16, and 0 for `dall-e` models |
+| OpenRouter, Venice, dummyplug | not known here: counts as able |
+
+A size that is not `WxH` is only sent to OpenRouter and Venice, which understand tiers and ratios. Others get no size.
+
+## R22. Image rules
+
+**Decision**: `topic` and `references`. The reader gets the picture's prompt as the message, no earlier messages, and is not offered `F`. A follow-up such as "make it bluer" reaches the tool as a full prompt written by the agent, usually with the earlier picture as a reference, so `references` covers it.
+
+## R23. Role limits for images
+
+**Decision**: The same list and the same check (R11), by the owner's role, when `image_gen` is on: once when the setting is saved, and on each call. A refusal is the tool's error; the tool stays in the agent's list, so the agent can say why it cannot draw. `stopped_work` and the role check gain the work `image_gen`.
+
+Providers that only make media (Hyperbolic) appear on the role page when connected, since they are now something to allow.

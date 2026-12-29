@@ -19,6 +19,7 @@ Every operation has the matching gRPC handler, and the proto is regenerated in t
   "models": [{
     "id": "m-1b77e0c4",
     "name": "Everyday",
+    "kind": "chat",
     "steps": [
       { "provider": "anthropic", "model": "claude-sonnet-5-6" },
       { "provider": "openai", "model": "gpt-5.6" }
@@ -28,18 +29,32 @@ Every operation has the matching gRPC handler, and the proto is regenerated in t
       { "when": "images", "use": { "provider": "google", "model": "gemini-3.7-flash" } }
     ],
     "reader": { "provider": "anthropic", "model": "claude-haiku-5-5" }
+  }, {
+    "id": "m-90ad13f7",
+    "name": "Pictures",
+    "kind": "image",
+    "steps": [
+      { "provider": "openrouter", "model": "bytedance-seed/seedream-4.5" },
+      { "provider": "openai", "model": "gpt-image-1" }
+    ],
+    "rules": [
+      { "when": "references", "use": { "provider": "openai", "model": "gpt-image-1" } }
+    ],
+    "reader": null
   }]
 }
 ```
 
 - A value that breaks a rule in data-model.md: `400` naming the field and the model's name.
+- `kind` may be left out for `chat`. Changing the kind of a saved model: `400`.
 - Deleting a collection, or saving one without a model that agents use: `409` with `data.agents`, as deleting a provider does. Resend with `?confirm=true` to go on.
 - `POST /providers/custom` with an id starting `collection.`: `400`.
 
 ## Catalogue (changed)
 
-- `GET /catalogue/providers?kind=chat[&for_agent={id}]`: also lists collections that have models, with `origin: "collection"`, `connection.status: "connected"` and no `fields`.
+- `GET /catalogue/providers?kind=chat[&for_agent={id}]`: also lists collections that have chat models, with `origin: "collection"`, `connection.status: "connected"` and no `fields`.
 - `GET /catalogue/providers/{id}/models[?for_agent={id}]`: works for a collection's id. `id` is the collection model's id, `name` its name, and `routed: true` when it has rules.
+- `kind=image` is new: the providers that draw, and collections that have image models. `capability=image` on a collection's models lists those; without it, its chat models.
 - `for_agent` needs permission to see the agent and answers with what its owner's role allows. Without it the answer follows the caller's role, except that `settings:providers` sees everything.
 
 ## Roles (changed, `roles:manage`)
@@ -59,8 +74,9 @@ Every operation has the matching gRPC handler, and the proto is regenerated in t
 
 ## Agents and chat (changed)
 
-- Setting a model the owner's role does not allow, when creating, changing, importing or patching an agent, or in `read_image` or trigger triage settings: `403`, code `model_not_allowed`. An unchanged value is not checked.
+- Setting a model the owner's role does not allow, when creating, changing, importing or patching an agent, or in `read_image`, `image_gen` or trigger triage settings: `403`, code `model_not_allowed`. An unchanged value is not checked.
 - A chat override the person's role does not allow: `403`, code `model_not_allowed`; on the socket, the existing `client_error` with that code.
+- `image_gen_settings` gets `collection` (data-model.md).
 - Agent responses get `stopped_work` when there is any.
 - `ErrorKind` gets `model_not_allowed`. It is the error of a turn that could not start for this reason.
 - `VizierResponseStats` gets `route` and `also_used` (data-model.md).

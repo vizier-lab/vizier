@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Virtual models: several models behind one name, with fallback when one fails and routing by what the prompt is about, both in the first version. Virtual providers: a provider of your own, holding models picked from any provider, later used as the list of what a role may use."
+**Input**: User description: "Virtual models: several models behind one name, with fallback when one fails and routing by what the prompt is about, both in the first version. Virtual providers: a provider of your own, holding models picked from any provider, later used as the list of what a role may use." Later the same day: "Do the same for image models."
 
 **Builds on**: [015-provider-catalog](../015-provider-catalog/spec.md) (providers and models) and [068-catalogue-sources](../068-catalogue-sources/spec.md) (prices).
 
@@ -17,11 +17,12 @@
 - **Collection**: a named set of models an administrator puts together. Everywhere a provider can be chosen, a collection can be chosen too.
 - **Collection model**: one named entry in a collection. It has a **usual model**, and optionally **fallbacks** and **rules**.
 - **Real model**: a model of a connected provider, as today.
-- **Able**: a real model is able to take a message when it can read what is attached and the chat fits in its context.
+- **Chat model** and **image model**: a chat model answers in words, and may be able to look at images. An image model draws or edits pictures. Every collection model is one or the other, and holds only real models of that kind.
+- **Able**: a chat model is able to take a message when it can read what is attached and the chat fits in its context. An image model is able to take a request when it accepts as many reference images as the request has.
 
 ## User Scenarios & Testing *(mandatory)*
 
-All five stories belong to the first version. The order is the order to build them in.
+All six stories belong to the first version. The order is the order to build them in.
 
 ### User Story 1 - Put chosen models under one name (Priority: P1)
 
@@ -118,6 +119,24 @@ When a rule or a fallback decided the model, the reply says quietly which one an
 2. **Given** the usual model answered, **When** the person reads the reply, **Then** nothing extra is shown.
 3. **Given** a rule read by a small model, **When** an administrator opens usage, **Then** the reader's own use is counted too, under its real model.
 
+### User Story 6 - Make pictures through a collection (Priority: P3)
+
+An administrator adds an image model called "Pictures" to "Team models": a usual image model, a fallback, and a rule that sends logos and posters to one that draws text well. An agent set to draw with "Pictures" keeps drawing when a provider is down.
+
+**Why this priority**: It reuses everything before it, for the other kind of model people choose by hand today.
+
+**Independent Test**: Give an agent an image collection model whose usual model always fails. Ask for a picture and get one from the fallback, saved once, with its cost under the model that drew it.
+
+**Acceptance Scenarios**:
+
+1. **Given** a collection with chat and image models, **When** someone chooses an agent's chat model, **Then** only the chat models are listed; **When** they choose who draws, **Then** only the image models are.
+2. **Given** the usual image model is unavailable, over its limit, has a rejected key or has no credit left, **When** the agent draws, **Then** the fallbacks are tried in order and one picture is saved.
+3. **Given** a rule "the picture is about logos or posters with text", **When** the agent asks for a logo, **Then** the rule's model draws it.
+4. **Given** a rule "reference images are given", **When** the agent edits a picture, **Then** the rule's model does it.
+5. **Given** a fallback that takes no reference images, **When** the agent edits a picture, **Then** that fallback is skipped, and the references are never left out silently.
+6. **Given** an image model refuses the request because of its content, **When** it answers so, **Then** no other model is tried and the agent is told.
+7. **Given** a role that does not allow the image model an agent draws with, **When** the agent tries to draw, **Then** it is refused with the reason, and the agent's chat goes on.
+
 ### Edge Cases
 
 - **A provider in a collection is disconnected**: its models are marked as not connected in the collection and skipped. If none is left, the collection model fails with a reason that says so.
@@ -130,6 +149,9 @@ When a rule or a fallback decided the model, the reply says quietly which one an
 - **A message is added to a running reply**: it is answered by the model already chosen, or by the next able model if that one cannot take it.
 - **An agent changes owner, or its owner changes role**: the new role's limit applies from the next run.
 - **A role that allows nothing**: its people cannot choose a model, and the role page says so.
+- **A size the next image model does not understand**, such as "2K": that model draws at its own default size.
+- **No image model takes the reference images**: the agent is told so and nothing is drawn.
+- **A provider answers too late**: the picture it may still make is not used, though the provider may charge for it.
 - **An agent is brought in from another install and used a collection**: the collection is not brought along; the person chooses a model, from those allowed.
 
 ## Requirements *(mandatory)*
@@ -140,8 +162,8 @@ When a rule or a fallback decided the model, the reply says quietly which one an
 
 - **FR-001**: People who may manage providers MUST be able to create, rename, change and delete collections. Nobody else may.
 - **FR-002**: A collection model MUST have a name unique in its collection, one usual model, and any number of ordered fallbacks and ordered rules. A real model appears at most once among the usual model and fallbacks.
-- **FR-003**: Collection models MUST hold chat models of real providers only: never another collection, and never speech, image-making or embedding models.
-- **FR-004**: A collection MUST be offered wherever a chat model is chosen today: an agent's own model, its models for learning, scheduled tasks and triggers, the models that look at images and sort a trigger's events, and the model of a chat.
+- **FR-003**: A collection model MUST be either for chat or for images, chosen when it is made, and MUST hold only real models of that kind. It never holds another collection, or speech or embedding models. One collection may have both kinds.
+- **FR-004**: A collection MUST be offered wherever a chat model is chosen today: an agent's own model, its models for learning, scheduled tasks and triggers, the models that look at images and sort a trigger's events, and the model of a chat. Its image models MUST be offered where the model an agent draws with is chosen. Each place lists only its own kind.
 - **FR-005**: Renaming a collection or a collection model MUST NOT affect who uses it.
 - **FR-006**: A saved change MUST apply from the next message. Replies in progress finish as they started.
 - **FR-007**: Before a collection, or a model in it, that agents use is deleted, the administrator MUST be told how many agents need another model.
@@ -159,7 +181,7 @@ When a rule or a fallback decided the model, the reply says quietly which one an
 
 **Rules**
 
-- **FR-016**: Three conditions MUST be available: the message is about a topic written in plain words; images are attached to the message; the chat has passed 200,000 tokens or no longer fits the usual model. Each rule names one real model.
+- **FR-016**: For chat, three conditions MUST be available: the message is about a topic written in plain words; images are attached to the message; the chat has passed 200,000 tokens or no longer fits the usual model. Each rule names one real model.
 - **FR-017**: Rules MUST be checked in order and the first that fits, and whose model is able, wins. If none does, the usual model is used.
 - **FR-018**: Topic rules MUST be judged by a reader model the administrator chooses, from the message and a few messages before it. The reader is asked at most once per message, and only when the outcome depends on it.
 - **FR-019**: When the reader judges a message to be a follow-up, the choice made for the message before it MUST be kept. A collection model without topic rules judges every message afresh.
@@ -180,17 +202,25 @@ When a rule or a fallback decided the model, the reply says quietly which one an
 - **FR-031**: Every refusal MUST say which model is not allowed. People who may change the agent get a way to choose another; others are told to ask its owner. A chat platform gets a short message, and a scheduled or triggered run is recorded as failed with the reason.
 - **FR-032**: Before saving a limit, the administrator MUST see which agents will stop and which of their work. Afterwards the role page lists those that are stopped.
 - **FR-033**: Allowing a collection MUST allow everything in it, reader, fallbacks and rules included, and nothing else of the providers behind it.
-- **FR-034**: Limits cover every setting that takes a chat model, including the one that looks at images and the one that sorts a trigger's events; both follow the owner's role and may use a collection. Speech, image-making and embedding models are chosen as today.
+- **FR-034**: Limits cover every setting that takes a chat model, including the one that looks at images and the one that sorts a trigger's events; both follow the owner's role and may use a collection. They cover the model an agent draws with in the same way. Speech and embedding models are chosen as today.
 
 **Seeing it**
 
 - **FR-035**: A reply answered through a rule or a fallback MUST show the real model and the reason, also after a reload. One by the usual model shows nothing extra.
 - **FR-036**: Usage and cost MUST be recorded under the real model that did the work, for each attempt that used any, and for the reader.
 
+**Images**
+
+- **FR-037**: FR-008 to FR-015 MUST hold for image models, with these differences: a call is tried once per model, as today; the time limit is that of the tool call; and a request refused for its content never goes to another model.
+- **FR-038**: For images, two conditions MUST be available: the picture asked for is about a topic written in plain words; reference images are given. The topic is judged by the reader from the request alone, and nothing is carried over from an earlier picture. FR-017, FR-018 and FR-020 hold.
+- **FR-039**: A model that takes fewer reference images than given MUST be skipped where that is known. References MUST NOT be dropped to make a model able.
+- **FR-040**: One request MUST save at most one picture, however many models were tried.
+- **FR-041**: The result the agent gets MUST name the real model and the reason when a rule or a fallback decided it. The agent's step in the chat shows it with the rest of the result.
+
 ### Key Entities
 
 - **Collection**: a name and an ordered list of collection models. Its identity does not change when it is renamed.
-- **Collection model**: a name, a usual model, ordered fallbacks, ordered rules, and a reader when a rule needs one.
+- **Collection model**: a name, its kind (chat or image), a usual model, ordered fallbacks, ordered rules, and a reader when a rule needs one.
 - **Rule**: a condition, its topic when it has one, and the real model to use.
 - **Pause**: a real model that failed recently and when it may be tried again.
 - **Role limit**: every provider, or a list of collections and providers. Belongs to a role.
@@ -209,6 +239,7 @@ When a rule or a fallback decided the model, the reply says quietly which one an
 - **SC-007**: No agent stops because of a role change without having been shown to the administrator first, apart from agents changed after that list was shown.
 - **SC-008**: Agents and roles that use no collection and no limit behave exactly as before the update.
 - **SC-009**: The cost shown for a reply equals the cost of the real models that worked on it, the reader included.
+- **SC-010**: With the usual image model down and a working fallback, 100% of test requests give exactly one saved picture, with its cost under the model that drew it.
 
 ## Assumptions
 
@@ -224,6 +255,7 @@ Defaults chosen here, open to change in clarification:
 
 - The pause is 5 minutes, the reader's limit 5 seconds, and the long-chat mark 200,000 tokens. None is a setting.
 - When an install runs on several machines, each may keep its own pauses.
+- "Image models" was read as models that draw. Models that look at images are chat models and were already covered.
 - A stopped agent shows its state where it is used; no new kind of notification is added.
 
-Out of scope: fallback for embedding, speech or image-making models; collections inside collections; collections made by people who may not manage providers; spending limits; choosing by price or speed; checking the quality of an answer to try another model; exporting collections.
+Out of scope: collections for embedding or speech models; collections inside collections; collections made by people who may not manage providers; spending limits; choosing by price or speed; checking the quality of an answer to try another model; exporting collections.

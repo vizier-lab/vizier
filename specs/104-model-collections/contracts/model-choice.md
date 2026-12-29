@@ -65,3 +65,18 @@ After a call, `moved_since(mark)` tells the turn loop to strip its own history a
 - A person's direct choice of a paused model is sent to it.
 - The reader gets no request when a rule above the topics wins, or when there are no topics.
 - No path builds a `VizierModel` without the role check: `for_choice` takes who it is for.
+
+## Images
+
+`VizierImageGen::generate(prompt, size, references, scope)` keeps its shape for the tool. For a collection, on each call:
+
+1. Opens the collection. Gone, or not allowed for the owner: an error that says which, and nothing is called.
+2. Walks the rules as above, with `topic` and `references`. The reader sees the prompt as the message, and `F` is not offered.
+3. Calls the candidates in order. Not able ones are left out; paused ones are passed over. If references were given and no candidate takes them, it is an error.
+4. Returns the first picture, its real model and the reason. The tool saves the file after that, so there is only ever one.
+
+Pinned by tests:
+- A real image model chosen directly makes the same single request as before.
+- References are never dropped; a size is dropped only for a provider that does not understand it.
+- A content refusal reaches the agent and no second model is called.
+- Usage is recorded once, under the model that drew.
