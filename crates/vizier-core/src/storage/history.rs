@@ -86,12 +86,13 @@ pub trait HistoryStorage {
     }
 
     /// A conversation brought in with an imported agent, each entry at its own time, in one
-    /// transaction. Not fenced: the agent doesn't exist yet, so nothing owns it.
+    /// transaction. Not fenced: the agent doesn't exist yet, so nothing owns it. Answers each
+    /// entry's uid, in the order given.
     async fn import_session_history(
         &self,
         session: VizierSession,
         entries: Vec<(Timestamp, SessionHistoryContent)>,
-    ) -> Result<usize>;
+    ) -> Result<Vec<String>>;
 
     /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn save_session_history(
@@ -260,7 +261,7 @@ impl HistoryStorage for VizierStorage {
         &self,
         session: VizierSession,
         entries: Vec<(Timestamp, SessionHistoryContent)>,
-    ) -> Result<usize> {
+    ) -> Result<Vec<String>> {
         self.0.import_session_history(session, entries).await
     }
 

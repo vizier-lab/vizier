@@ -17,7 +17,7 @@ Neither ever holds a key or a secret value. Whoever imports the agent is asked f
 
 Open the menu on the agent's card and choose **Export**, just above Config. Only someone who may change the agent's settings sees it. The page has four steps:
 
-1. **Memory and files**: memories, journal, artifacts and chat history. Chat history is off by default. If other people wrote to the agent, the page says so: anyone with the file can read what they wrote. Your role may not allow sharing it.
+1. **Memory and files**: memories, journal, artifacts and chat history. Chat history is off by default, and takes the files in those chats with it: what people sent, what the agent sent, and what it saved while it worked. Tool calls and thinking stay behind. If other people wrote to the agent, the page says so: anyone with the file can read what they wrote. Your role may not allow sharing it.
 2. **Connections**: which channels, addons and MCP servers go along, and whether they take their settings with them.
 3. **Automation**: which schedules and triggers go along. Each keeps its on or off.
 4. **Review**: the file's name and roughly how big it is, with a way back to each step.
@@ -36,7 +36,7 @@ Choose **+** on the rail, then **Import agent**, and pick a `.vz` or Vizierfile.
 
 If your role can't give an agent something (shell access, functions, secrets, connections or public webhooks), it is left out, and the page says so.
 
-Nothing is created until you choose **Create agent**, and an import that fails leaves nothing behind. The agent appears on the rail only once it is ready. Imported conversations are yours: they show in the agent's chat list with their original titles and times.
+Nothing is created until you choose **Create agent**, and an import that fails leaves nothing behind. The agent appears on the rail only once it is ready. Imported conversations are yours: they show in the agent's chat list with their original titles, times and files.
 
 Files made by older versions still import. A Vizierfile made before connections lost their settings fills them in as it did.
 

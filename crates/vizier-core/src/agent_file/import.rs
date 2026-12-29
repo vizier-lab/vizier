@@ -50,6 +50,8 @@ impl std::fmt::Debug for Decided {
 /// What was staged, so it can be found again: to switch on, or to take away.
 #[derive(Debug, Default)]
 pub struct Staged {
+    /// Uploads of the conversations' files.
+    pub(super) uploads: Vec<String>,
     skills: Vec<String>,
     tasks: Vec<(Task, bool)>,
     triggers: Vec<(crate::schema::trigger::Trigger, bool)>,
@@ -85,7 +87,7 @@ impl Stage<'_> {
             }
         }
         if decided.parts.contains(&Part::History) {
-            super::history::import(self.deps, self.who, self.agent_id, file).await.context("importing chat history")?;
+            super::history::import(self.deps, self.who, self.agent_id, file, &mut staged.uploads).await.context("importing chat history")?;
         }
         self.skills(&decided.skills, staged).await.context("importing skills")?;
         self.functions(&decided.functions).await.context("importing functions")?;
@@ -336,6 +338,7 @@ pub async fn purge(deps: &VizierDependencies, agent_id: &str, staged: &Staged) {
     }
     deps.artifacts.delete_agent_files(agent_id).await;
     deps.ui_pages.delete_agent_blobs(agent_id).await;
+    deps.session_files.delete_unused_uploads(&staged.uploads).await;
     let scope = SkillScope::Agent(agent_id.to_string());
     for slug in &staged.skills {
         if let Err(e) = deps.skills.remove(&scope, slug).await {

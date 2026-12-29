@@ -56,6 +56,11 @@ impl SessionFileStorage for FileSystemStorage {
         Ok(record)
     }
 
+    // The file store is read only by the migration to SQL, which imports nothing.
+    async fn import_session_files(&self, _session: &VizierSession, _records: Vec<SessionFileRecord>) -> Result<()> {
+        Ok(())
+    }
+
     async fn list_session_files(&self, session: &VizierSession) -> Result<Vec<SessionFileRecord>> {
         let dir = self.session_file_dir(session);
         if !dir.exists() {

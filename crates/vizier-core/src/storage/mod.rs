@@ -598,6 +598,10 @@ impl SessionFileStorage for VizierStorage {
             .await
     }
 
+    async fn import_session_files(&self, session: &VizierSession, records: Vec<SessionFileRecord>) -> Result<()> {
+        self.0.import_session_files(session, records).await
+    }
+
     async fn list_session_files(&self, session: &VizierSession) -> Result<Vec<SessionFileRecord>> {
         self.0.list_session_files(session).await
     }

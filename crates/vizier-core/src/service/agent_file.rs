@@ -162,8 +162,15 @@ pub async fn export(
     let writer = ArchiveWriter::zip(file.reopen().map_err(internal)?);
     let manifest = crate::agent_file::export::write_archive(deps, agent_id, &definition, choice, writer)
         .await
-        .map_err(internal)?;
+        .map_err(not_written)?;
     Ok(Exported { file_name, content_type: "application/zip", file, parts: manifest.parts })
+}
+
+fn not_written(e: anyhow::Error) -> ServiceError {
+    match e.downcast_ref::<crate::agent_file::archive::TooLarge>() {
+        Some(too_large) => ServiceError::invalid(too_large.to_string()),
+        None => internal(e),
+    }
 }
 
 /// Writes the export as an unpacked folder, for the command line.
@@ -184,7 +191,7 @@ pub async fn export_unpacked(
     let writer = ArchiveWriter::folder(dir).map_err(|e| ServiceError::invalid(e.to_string()))?;
     crate::agent_file::export::write_archive(s.deps(), agent_id, &definition, choice, writer)
         .await
-        .map_err(internal)
+        .map_err(not_written)
 }
 
 fn file_unreadable(e: crate::agent_file::archive::FileError) -> ServiceError {

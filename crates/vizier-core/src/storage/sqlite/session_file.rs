@@ -169,6 +169,22 @@ impl SessionFileStorage for SqlStorage {
         Ok(record)
     }
 
+    async fn import_session_files(&self, session: &VizierSession, records: Vec<SessionFileRecord>) -> Result<()> {
+        let conn = self.conn.lock()?;
+        let tx = conn.unchecked_transaction()?;
+        for record in records {
+            tx.execute(
+                "INSERT INTO session_file (id, session_slug, agent_id, data) VALUES (?1, ?2, ?3, ?4) \
+                 ON CONFLICT (id) DO UPDATE SET session_slug = excluded.session_slug, \
+                 agent_id = excluded.agent_id, data = excluded.data",
+                params![record.id, record.session_slug, record.agent_id, serde_json::to_string(&record)?],
+            )?;
+            super::upload::link_upload(&tx, session, &record.file_id)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     async fn list_session_files(&self, session: &VizierSession) -> Result<Vec<SessionFileRecord>> {
         let session_slug = session.to_slug();
         let conn = self.conn.lock()?;

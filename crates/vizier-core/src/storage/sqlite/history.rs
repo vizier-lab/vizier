@@ -698,15 +698,15 @@ impl HistoryStorage for SqlStorage {
         &self,
         session: VizierSession,
         entries: Vec<(Timestamp, SessionHistoryContent)>,
-    ) -> Result<usize> {
+    ) -> Result<Vec<String>> {
         let conn = self.conn.lock()?;
         let tx = conn.unchecked_transaction()?;
-        let n = entries.len();
+        let mut uids = Vec::with_capacity(entries.len());
         for (at, content) in entries {
-            write_history_entry_at(&tx, &session, content, at)?;
+            uids.push(write_history_entry_at(&tx, &session, content, at)?);
         }
         tx.commit()?;
-        Ok(n)
+        Ok(uids)
     }
 
     async fn get_session_history_entry(
