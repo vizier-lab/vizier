@@ -81,7 +81,7 @@ export const Playground: Story = {
   },
 };
 
-/** A picture stands in for the pattern: Color is dimmed and there is no other pattern. */
+/** A picture stands in for the pattern: Color still marks its name, and there is no other pattern. */
 export const WithPicture: Story = {
   render: () => <Working picture={PICTURE} />,
 };

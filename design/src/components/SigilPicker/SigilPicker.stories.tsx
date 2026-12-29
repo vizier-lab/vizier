@@ -15,7 +15,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "An agent's face on Config: the face with a Reroll button and where its pattern comes from (`SigilPicker`), and the Style and Color groups under it (`ProfileControls`). Choices are a draft that the page saves with its own Save changes button. While a picture is chosen, Color and Reroll are dimmed; choosing a style brings the generated face back.",
+          "An agent's face on Config: the face with a Reroll button and where its pattern comes from (`SigilPicker`), and the Style and Color groups under it (`ProfileControls`). Choices are a draft that the page saves with its own Save changes button. While a picture is chosen, Reroll is dimmed; choosing a style brings the generated face back.",
       },
     },
   },

@@ -75,7 +75,7 @@ export function Sigil({ agentId, profile, size = "md", live = false, working = f
       aria-hidden={label ? undefined : true}
       className={cx(
         "inline-flex shrink-0 items-center justify-center overflow-hidden border",
-        bare ? "border-transparent" : shade ? undefined : "border-border-strong bg-ground",
+        bare ? "border-transparent" : shade && !image ? undefined : "border-border-strong bg-ground",
         // The key around it draws the edge.
         seat === "key" && "border-0",
         className,

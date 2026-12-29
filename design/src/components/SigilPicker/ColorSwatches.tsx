@@ -8,7 +8,7 @@ export type ColorSwatchesProps = {
   /** Defaults to plain. */
   value?: ProfileColor;
   onChange: (color: ProfileColor) => void;
-  /** Dimmed and inert, as while a picture stands in for the generated face. */
+  /** Dimmed and inert, for someone who may not change it. */
   disabled?: boolean;
   className?: string;
 };
