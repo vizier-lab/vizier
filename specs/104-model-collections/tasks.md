@@ -21,18 +21,18 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Create the matching submodule branches with `just checkout 104-model-collections` (Justfile); confirm the workspace stays on its branch
-- [ ] T002 [P] Make the test servers in `crates/vizier-core/tests/fixtures/fake_provider.rs`: a local OpenAI-shaped HTTP server that can answer with text, answer with a tool call, return a given status and body, never answer, or answer with a fixed token, and that records the requests it got (research R15)
+- [X] T001 Create the matching submodule branches with `just checkout 104-model-collections` (Justfile); confirm the workspace stays on its branch
+- [X] T002 [P] Make the test servers in `crates/vizier-core/tests/fixtures/fake_provider.rs`: a local OpenAI-shaped HTTP server that can answer with text, answer with a tool call, return a given status and body, never answer, or answer with a fixed token, and that records the requests it got (research R15)
 
 ---
 
 ## Phase 2: Foundational (needed by every story)
 
-- [ ] T003 Create `core/llm/failure.rs`: `Failure { cause, move_on, pause, message }` and one function from `&LlmError` to it, following the table in research R4. Text markers for credit, unknown model, context length and moderation sit in one list. Unit tests with one real error body per provider and cause
-- [ ] T004 Use it in `complete_with_retries` in `core/llm/model.rs`: add a typed variant that returns `Failure`, and keep `complete_until` returning the same text as before, so `ErrorKind::classify` and every existing test in the file pass unchanged
-- [ ] T005 [P] Create the types in `core/schema/collection.rs`: `Collection`, `CollectionModel` (with `kind`), `Rule`, `RealModel`, with the validation in data-model.md as pure functions and unit tests, and register it in `core/schema/mod.rs`
-- [ ] T006 Add `CollectionStorage` in `core/storage/collection.rs` (list, get, upsert, delete), its implementation in `core/storage/sqlite/collection.rs`, the pass-through in `core/storage/mod.rs`, the `model_collection` table in `core/storage/sqlite/mod.rs`, and `core/storage/sql/postgres/migrations/0037_model_collections.sql` registered in `core/storage/sql/postgres/migrate.rs`; round-trip test
-- [ ] T007 [P] Refuse the id prefix `collection.` for custom providers in `core/service/custom_providers.rs`, and add `ProviderId::is_collection()` in `core/config/provider.rs`; tests
+- [X] T003 Create `core/llm/failure.rs`: `Failure { cause, move_on, pause, message }` and one function from `&LlmError` to it, following the table in research R4. Text markers for credit, unknown model, context length and moderation sit in one list. Unit tests with one real error body per provider and cause
+- [X] T004 Use it in `complete_with_retries` in `core/llm/model.rs`: add a typed variant that returns `Failure`, and keep `complete_until` returning the same text as before, so `ErrorKind::classify` and every existing test in the file pass unchanged
+- [X] T005 [P] Create the types in `core/schema/collection.rs`: `Collection`, `CollectionModel` (with `kind`), `Rule`, `RealModel`, with the validation in data-model.md as pure functions and unit tests, and register it in `core/schema/mod.rs`
+- [X] T006 Add `CollectionStorage` in `core/storage/collection.rs` (list, get, upsert, delete), its implementation in `core/storage/sqlite/collection.rs`, the pass-through in `core/storage/mod.rs`, the `model_collection` table in `core/storage/sqlite/mod.rs`, and `core/storage/sql/postgres/migrations/0037_model_collections.sql` registered in `core/storage/sql/postgres/migrate.rs`; round-trip test
+- [X] T007 [P] Refuse the id prefix `collection.` for custom providers in `core/service/custom_providers.rs`, and add `ProviderId::is_collection()` in `core/config/provider.rs`; tests
 
 **Checkpoint**: behaviour is unchanged and all tests pass.
 
@@ -46,23 +46,23 @@
 
 ### Tests
 
-- [ ] T008 [P] [US1] In `crates/vizier-core/tests/collections_e2e.rs`: an agent on a collection model answers through its real model; changing that model applies to the next message while a running reply finishes on the old one; renames change nothing; a deleted collection gives "no longer exists" and the agent still starts
-- [ ] T009 [P] [US1] In `core/service/collections.rs` tests: only `settings:providers` may write; each broken rule is refused naming the field; ids sent back are kept; delete, and saving without a model in use, answer `409` naming the agents until confirmed
+- [X] T008 [P] [US1] In `crates/vizier-core/tests/collections_e2e.rs`: an agent on a collection model answers through its real model; changing that model applies to the next message while a running reply finishes on the old one; renames change nothing; a deleted collection gives "no longer exists" and the agent still starts
+- [X] T009 [P] [US1] In `core/service/collections.rs` tests: only `settings:providers` may write; each broken rule is refused naming the field; ids sent back are kept; delete, and saving without a model in use, answer `409` naming the agents until confirmed
 
 ### Engine
 
-- [ ] T010 [US1] In `core/agents/agent/model/mod.rs`, let `VizierModel` hold a list of candidates and the index in use; `info`, `model_ref`, `context_window` and `record` read the one in use. A real choice is a list of one. Existing tests stay unchanged
-- [ ] T011 [US1] In `VizierModel::for_choice`, open a collection from storage and build its usual model; `choice()` keeps the collection's pair. A missing collection or model gives a `VizierModel` that only answers with that error (research R12)
-- [ ] T012 [US1] In `core/agents/agent/mod.rs`, make `model_of` build a collection for each piece of work and never reuse `self.model` for one; cache built real models by (provider, model, effort) on the agent
-- [ ] T013 [US1] Replace direct uses of `self.model` for work with the chat model of the moment: `generate_handover_message` and `replay` in `core/agents/agent/mod.rs`, their callers in `core/agents/process.rs`, and `core/agents/agent/side_chat.rs`
-- [ ] T014 [P] [US1] In `core/agents/process.rs` (`save_dream_entry`), record the model that ran, not the configured pair
+- [X] T010 [US1] In `core/agents/agent/model/mod.rs`, let `VizierModel` hold a list of candidates and the index in use; `info`, `model_ref`, `context_window` and `record` read the one in use. A real choice is a list of one. Existing tests stay unchanged
+- [X] T011 [US1] In `VizierModel::for_choice`, open a collection from storage and build its usual model; `choice()` keeps the collection's pair. A missing collection or model gives a `VizierModel` that only answers with that error (research R12)
+- [X] T012 [US1] In `core/agents/agent/mod.rs`, make `model_of` build a collection for each piece of work and never reuse `self.model` for one; cache built real models by (provider, model, effort) on the agent
+- [X] T013 [US1] Replace direct uses of `self.model` for work with the chat model of the moment: `generate_handover_message` and `replay` in `core/agents/agent/mod.rs`, their callers in `core/agents/process.rs`, and `core/agents/agent/side_chat.rs`
+- [X] T014 [P] [US1] In `core/agents/process.rs` (`save_dream_entry`), record the model that ran, not the configured pair
 
 ### Service and API
 
-- [ ] T015 [US1] Create `core/service/collections.rs`: list, get, create, update, delete, with `agents`, `providers`, `used_by` and `unavailable` as in contracts/rest-api.md. Use counts cover chat, activities, `read_image` and trigger triage. Accept only `kind: chat`, one step and no rules until US2, US3 and US6 lift each limit
-- [ ] T016 [US1] In `core/service/usage.rs`, make `used_by_all`, `restart_users` and `check_in_use` count agents that reach a provider through a collection; do the same for `providers_in_use` in `core/catalogue/refresh.rs` and the entry check in `core/service/providers_sso.rs`; tests
-- [ ] T017 [US1] In `core/service/catalogue.rs`, list collections with `origin: collection` under `kind=chat`, list their models in `models_for`, and accept them in `validate_chat_model_override`; add `ProviderOrigin::Collection` in `core/catalogue/mod.rs`; tests that other kinds leave them out
-- [ ] T018 [US1] API for the five collection operations in `http/api/v1/collections.rs` (routes in `http/api/v1/mod.rs`) and the changed catalogue answers in `http/api/v1/catalogue.rs`
+- [X] T015 [US1] Create `core/service/collections.rs`: list, get, create, update, delete, with `agents`, `providers`, `used_by` and `unavailable` as in contracts/rest-api.md. Use counts cover chat, activities, `read_image` and trigger triage. Accept only `kind: chat`, one step and no rules until US2, US3 and US6 lift each limit
+- [X] T016 [US1] In `core/service/usage.rs`, make `used_by_all`, `restart_users` and `check_in_use` count agents that reach a provider through a collection; do the same for `providers_in_use` in `core/catalogue/refresh.rs` and the entry check in `core/service/providers_sso.rs`; tests
+- [X] T017 [US1] In `core/service/catalogue.rs`, list collections with `origin: collection` under `kind=chat`, list their models in `models_for`, and accept them in `validate_chat_model_override`; add `ProviderOrigin::Collection` in `core/catalogue/mod.rs`; tests that other kinds leave them out
+- [X] T018 [US1] API for the five collection operations in `http/api/v1/collections.rs` (routes in `http/api/v1/mod.rs`) and the changed catalogue answers in `http/api/v1/catalogue.rs`
 
 ### Interface
 
