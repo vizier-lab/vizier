@@ -28,7 +28,7 @@ If something you picked has been deleted in the meantime, nothing is saved, and 
 
 ## Importing
 
-Choose **+** on the rail, then **Import agent**, and pick a `.vz` or Vizierfile. In the desktop app you can also open the file directly. The page shows how much has been sent, and you can cancel. (The desktop app shows the file's size, but no percentage.) Then:
+Choose **+** on the rail, then **Import agent**, and pick a `.vz` or Vizierfile. You can also drop the file on the rail, or on any page without a message box, such as Settings; a page with one, such as Home or a chat, attaches it to your message instead. In the desktop app you can also open the file directly. The page shows how much has been sent, and you can cancel. (The desktop app shows the file's size, but no percentage.) Then:
 
 1. **Choose** what to bring in. Everything starts on.
 2. **Set up** what is missing here: another model if the file's provider isn't connected, the keys and settings of each connection, and the secrets. If nothing is missing, this step is skipped.

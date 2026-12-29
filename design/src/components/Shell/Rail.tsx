@@ -13,6 +13,7 @@ import { Presence } from "../../lib/Motion";
 import { usePortraits } from "../AgentPortrait/AgentPortraits";
 import { RailAgentMenu, type RailAgentPage } from "./RailAgentMenu";
 import { FolderFace, folderLabel, folderUnread } from "./RailFolder";
+import { DropField } from "../DropZone/DropField";
 import { hit, type DragTarget, type Drop } from "./railDrag";
 import { RailTileMenu } from "./RailTileMenu";
 import { RailCreateDialog } from "./RailCreateDialog";
@@ -118,6 +119,8 @@ export type RailProps = {
   addActive?: boolean;
   /** The same "+" as a button opening a dialog of these choices. Used in place of `addHref` when set. */
   createChoices?: RailCreateChoice[];
+  /** A file that makes an agent is held over the rail: dots light around it, and the "+" is where it goes. */
+  receiving?: boolean;
   /** The label of that "+". */
   createLabel?: string;
   settingsHref: string;
@@ -328,6 +331,7 @@ export function Rail({
   addHref,
   addActive,
   createChoices,
+  receiving = false,
   createLabel = "Create",
   settingsHref,
   settingsActive,
@@ -814,7 +818,8 @@ export function Rail({
   const tileMenuItem = tileMenu && !tileMenuFolder ? items.get(tileMenu) : undefined;
 
   return (
-    <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-32 pb-32", className)} {...rest}>
+    <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-32 pb-32", receiving && "relative isolate", className)} {...rest}>
+      {receiving && <DropField className="-z-10" />}
       {/* Home has no frame, so a whole tile under it reads as a gap: this one is shorter, and the
           rule under it sits as far from the icon as from the first tile. */}
       <RailLink label="Home" href={homeHref} active={homeActive} marker={marker} small className={iconSeat(homeActive)}>
@@ -847,7 +852,7 @@ export function Rail({
               className={cx(
                 TILE,
                 "border border-dashed hover:text-fg",
-                creating ? "border-border-hover bg-surface text-fg" : "border-border-strong text-muted hover:border-border-hover",
+                receiving ? "border-solid border-fg bg-ground text-fg" : creating ? "border-border-hover bg-surface text-fg" : "border-border-strong text-muted hover:border-border-hover",
               )}
             >
               <Icon name="plus" size={16} />
