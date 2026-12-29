@@ -4,7 +4,7 @@ import { Icon } from "../../icons/Icon";
 import type { IconName } from "../../icons/map";
 import { cx } from "../../lib/cx";
 import { motionSprings } from "../../tokens/tokens";
-import { DotLoader } from "../DotLoader/DotLoader";
+import { Braille } from "../Braille/Braille";
 import { Kbd } from "../Kbd/Kbd";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "destructive" | "ghost" | "dashed";
@@ -14,13 +14,13 @@ export type ButtonProps = {
   variant?: ButtonVariant;
   /** sm 28, md 34, lg 48 (sign-in and sign-up, usually with `block`). */
   size?: ButtonSize;
-  /** Leading icon; replaced by the dot loader while loading. */
+  /** Leading icon; replaced by the spinner while loading. */
   icon?: IconName;
   /** Trailing icon, e.g. `chevron-right` on "Continue to review". */
   trailingIcon?: IconName;
   /** Key hint after the label, e.g. "Ctrl S". */
   shortcut?: string;
-  /** Shows the dot loader and blocks clicks; pass the in-progress label ("Saving…") as children. */
+  /** Shows the spinner and blocks clicks; pass the in-progress label ("Saving…") as children. */
   loading?: boolean;
   /** Full width. */
   block?: boolean;
@@ -95,7 +95,7 @@ export function Button({
       )}
       {...(rest as HTMLMotionProps<"button">)}
     >
-      {loading ? <DotLoader /> : icon ? <Icon name={icon} size={s.icon} /> : null}
+      {loading ? <Braille className="w-14" /> : icon ? <Icon name={icon} size={s.icon} /> : null}
       {children}
       {shortcut && <Kbd look="inside">{shortcut}</Kbd>}
       {trailingIcon && <Icon name={trailingIcon} size={s.icon} />}

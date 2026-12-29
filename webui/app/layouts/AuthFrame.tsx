@@ -1,58 +1,83 @@
-import { LedBoard, Wordmark } from '@vizier/design'
-import type { ReactNode } from 'react'
-
-const CAPABILITIES = [
-    { title: 'Remembers', text: 'memory you can read and edit' },
-    { title: 'Dreams', text: 'reflects while you sleep' },
-    { title: 'Serves', text: 'Discord, Telegram, WhatsApp, Web' },
-]
+import { DotBoard, Wordmark, brands } from '@vizier/design'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 
 export type AuthStatus = { tone: 'live' | 'failed' | 'off'; text: ReactNode } | null
 
 const DOT = { live: 'bg-live', failed: 'bg-failed', off: 'bg-border-strong' } as const
 
-/**
- * The sign-in frame: the LED board with the brand lockup, and the form on the right with one
- * status line under it. The brand goes live with the server, the same fact the status line words.
- */
-export function AuthFrame({ live, status, children }: { live: boolean; status: AuthStatus; children: ReactNode }) {
-    const brand = live ? 'live' : 'idle'
+const REPO = 'https://github.com/vizier-lab/vizier'
+
+const Busy = createContext<(busy: boolean) => void>(() => {})
+
+/** Runs the board's rings while a form on it waits for an answer. Elsewhere, as in a dialog, nothing. */
+export function useAuthBusy(busy: boolean) {
+    const setBusy = useContext(Busy)
+    useEffect(() => {
+        if (!busy) return
+        setBusy(true)
+        return () => setBusy(false)
+    }, [busy, setBusy])
+}
+
+/** What a sign-in screen asks, with one line on it. */
+export function AuthHeading({ title, children }: { title: ReactNode; children?: ReactNode }) {
     return (
-        <div className="grid min-h-screen grid-cols-1 bg-ground text-fg lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <aside className="relative hidden bg-ground lg:block" aria-label="Vizier">
-                <LedBoard className="absolute inset-0" state={brand} />
-                <div className="absolute inset-x-0 bottom-0 flex flex-col gap-16 px-48 pb-48">
-                    <Wordmark size={56} state={brand} />
-                    <p className="type-heading text-fg">Your own inner circle.</p>
-                    <p className="max-w-sm type-ui-para text-muted">AI agents that remember who they are, and who you are. Hosted by you.</p>
-                    <dl className="flex gap-32">
-                        {CAPABILITIES.map((c) => (
-                            <div key={c.title} className="flex flex-col gap-2">
-                                <dt className="type-ui-medium text-fg">{c.title}</dt>
-                                <dd className="type-small text-faint">{c.text}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                </div>
-            </aside>
-            <main className="flex min-h-screen flex-col bg-surface px-32 py-32">
-                <div className="flex flex-1 items-center justify-center">
-                    <div className="w-full max-w-sm">
-                        <div className="mb-32 lg:hidden">
-                            <Wordmark size={36} state={brand} />
+        <div className="flex flex-col gap-6 text-center text-balance">
+            <h1 className="type-display text-fg">{title}</h1>
+            {children && <p className="type-ui-para text-muted">{children}</p>}
+        </div>
+    )
+}
+
+/**
+ * The sign-in frame: one inset filled by the dot board, with the form under the mark and one status
+ * line at its foot. The mark and the wordmark light up with the server, the same fact the status line words.
+ */
+export function AuthFrame({ live, status, arriving, children }: { live: boolean; status: AuthStatus; /** A first visit: the mark grows out of the board. */ arriving?: boolean; children: ReactNode }) {
+    const [busy, setBusy] = useState(false)
+    return (
+        <div className="flex h-dvh bg-shell p-12 text-fg max-lg:bg-panel max-lg:p-0">
+            <div className="relative flex min-w-0 flex-1 overflow-hidden rounded-2xl surface-sheet pt-safe pb-safe max-lg:rounded-none max-lg:shadow-none forced-colors:border">
+                <DotBoard
+                    live={live}
+                    busy={busy}
+                    arriving={arriving}
+                    header={<Wordmark size={28} state={live ? 'live' : 'idle'} />}
+                    footer={
+                        <div className="flex min-w-0 flex-1 items-center gap-16">
+                            <p className="flex min-w-0 flex-1 items-center gap-8 type-mono-xs text-faint" role="status">
+                                {status && (
+                                    <>
+                                        <span aria-hidden className={`size-6 shrink-0 rounded-pill ${DOT[status.tone]}`} />
+                                        <span className="truncate">{status.text}</span>
+                                    </>
+                                )}
+                            </p>
+                            <p className="type-small text-faint max-sm:hidden">Your own inner circle.</p>
                         </div>
-                        {children}
+                    }
+                >
+                    <Busy.Provider value={setBusy}>{children}</Busy.Provider>
+                </DotBoard>
+                {/* After the form, so the keyboard reaches the form first. */}
+                <div className="absolute top-0 right-0 pt-safe">
+                    <div className="flex h-56 items-center pr-16 max-lg:pr-12">
+                        <a
+                            href={REPO}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label="Vizier on GitHub"
+                            title="Vizier on GitHub"
+                            className="grid size-34 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-fg max-lg:size-44"
+                        >
+                            <svg viewBox="0 0 24 24" aria-hidden className="size-18 fill-current">
+                                <path d={brands.github.path} />
+                            </svg>
+                        </a>
                     </div>
                 </div>
-                <p className="flex items-center gap-8 type-mono-xs text-faint" role="status">
-                    {status && (
-                        <>
-                            <span aria-hidden className={`size-6 rounded-pill ${DOT[status.tone]}`} />
-                            {status.text}
-                        </>
-                    )}
-                </p>
-            </main>
+                <span aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl sheet-edge max-lg:hidden" />
+            </div>
         </div>
     )
 }

@@ -393,7 +393,7 @@ Corners are gently rounded and grow with the thing they belong to: 4px for tags,
 
 Lines are 1px hairlines. A dashed line means a place to add something or something not settled yet: an empty slot, a queued message. Icons are Lucide outlines with a 1.7 stroke, at 13 to 17px, called by Vizier's own names (`memory`, `dreams`, `send`).
 
-The recurring figure is the dot. The mark, the LED board on the sign-in screens, an agent's 8×8 sigil and the state dots are all drawn from it.
+The recurring figure is the dot. The mark, the board of dots on the sign-in screens, an agent's 8×8 sigil and the state dots are all drawn from it.
 
 ## Components
 
@@ -405,7 +405,7 @@ Components come from `@vizier/design`; the pages' shared parts are in `webui/app
 - **Secondary:** the default. A key with a strong border, weight 500.
 - **Ghost:** no edge until hovered, muted text. For icons, toolbars and rows, never for a word in a page header or a form footer, where it reads as a label.
 - **Danger:** ember text with an ember edge, where a delete is offered: never as plain red text. On a page about one thing it is the last section, named Delete, with a line on what goes with it (`DeleteSection`); in an open row, a form or a side panel it is only the small key (`DeleteButton`); in a "…" menu it stays a menu item. **Destructive:** ember fill, for the button that confirms it.
-- **States:** hover and press step through the greys in 120ms, and a key goes down 1px. Ghost and dashed buttons, which have no edge, shrink slightly (scale 0.97). Focus is a 2px ring at a 2px offset. Disabled is 40% opacity. Loading swaps the icon for three dots and the label for what is happening ("Saving…").
+- **States:** hover and press step through the greys in 120ms, and a key goes down 1px. Ghost and dashed buttons, which have no edge, shrink slightly (scale 0.97). Focus is a 2px ring at a 2px offset. Disabled is 40% opacity. Loading swaps the icon for the braille spinner (`Braille`), the same one the chat shows while an agent works, and the label for what is happening ("Saving…").
 
 ### Entry rows
 The signature of the system, used on every list. From left to right:
@@ -496,6 +496,15 @@ A window of its own over other programs (`Island`), so it is the composer's box 
 - **Off is a state, not a dead end.** While Companion is off the island opens and says so, with Turn on, and the way to its settings.
 - **Close is ×, once.** It goes back from an open list; otherwise it ends companion mode, or hides the island while the agent works.
 
+### Signing in
+Every screen before the app (sign in, the first account, the desktop app's first run and its servers, confirming a chat account) stands on one page: the inset, alone on the shell, filled by a board of dots (`AuthFrame`, `DotBoard`).
+- **The mark is part of the board**, drawn on the same grid, with a 360px column under it: a centred question, then the form. The field thins out behind anything written. There is no second panel and nothing to sell: whoever is here already has Vizier.
+- **The green dot is the server.** In the mark and in the wordmark it is lit and breathes only while the server answers, the same fact the line at the foot words. Otherwise it is a dot like the rest.
+- **Dots light around the pointer, and rings run out from the mark** while an answer is awaited. On a first visit, and only then, the mark grows out of the field and its green dot lights last.
+- **The mark keeps its place from step to step.** Only what is under it changes. When that would not fit, the mark gets smaller, never the form.
+- **Back is a key beside the main button**, which gets the rest of the width.
+- The GitHub mark at the top right is the one link out, in muted grey. It comes last for the keyboard.
+
 ### Home
 Home holds one thing to do at a time, centred: a headline (a greeting, or how many things wait), the waiting rows with what pressing each does, the message box, and a row of agent faces that chooses who the message goes to. One quiet line under them resumes the last conversation. It carries no lists of chats, charts or totals.
 
@@ -503,7 +512,7 @@ Home holds one thing to do at a time, centred: a headline (a greeting, or how ma
 A person can put a picture or one of the built-in scenes behind Home and their chats (`Backdrop`). There is none until they choose one, and words come first on every one of them.
 - **Only the page panel has it.** The rail, the sidebar and the shell stay plain, and so does every page that isn't Home or a chat.
 - **It takes the theme's brightness.** A picture keeps its colors but its light and dark are fitted to the theme; in dots it is drawn in the theme's greys. Scenes are drawn from theme tokens, so they are grey in Vizier. Aurora alone brings hues.
-- **Shade, not boxes.** Words get no card behind them. In a conversation the page's own color covers the reading column and eases away to the sides; a new chat has a lighter oval; Home has none, its dots only get finer behind the words. The page fades to its own color under the message box, and an oval of it lies behind the prompt ruler, whose marks are brighter there. These, the light and sheen on an agent's portrait, the picture light, and the top of a page are the only gradients in the interface.
+- **Shade, not boxes.** Words get no card behind them. In a conversation the page's own color covers the reading column and eases away to the sides; a new chat has a lighter oval; Home has none, its dots only get finer behind the words. The page fades to its own color under the message box, and an oval of it lies behind the prompt ruler, whose marks are brighter there. These, the light and sheen on an agent's portrait, the picture light, the top of a page and the light of the sign-in board's live dot are the only gradients in the interface.
 - **Small grey words go up a step** over a background, and every word keeps 4.5:1.
 - **Movement is the person's choice.** It is slow, has a switch, and stops when Vizier is out of sight or the device asks for less motion.
 
@@ -516,8 +525,8 @@ An empty page says what would be there and gives the button that starts it, cent
 - New chat messages come into focus: they fade in while a 6px blur clears, without moving. History appears at once.
 - A message sent from the box on the page travels from its words there to its place (slow, arriving), and gains its bubble on the way. Files that come with a message are set down just after its words, from 6px above.
 - An agent at work: the dots of its face light in a ripple from the middle (the rail, its turn in the chat, Home, the companion). A pattern or a picture stays still. While an agent is made its tile flickers as an 8×8 grid of dots (`DotGrid`); then its face shows through the dots, which grow until they join (`SigilArrival`), whatever kind of face it is.
-- Loading with room for it is the same grid, rippling, from 22px. Beside a word it is three dots (`DotLoader`).
-- Only running work loops, and a background the person chose. With reduced motion the change still happens, without the movement.
+- Loading with room for it is the same grid, rippling, from 22px. Beside words that say what is happening it is the braille spinner (`Braille`). Three dots (`DotLoader`) stand alone where a file, a recording or a list has not loaded.
+- Only running work loops, a live dot on the sign-in screens, and a background the person chose. With reduced motion the change still happens, without the movement.
 
 ## Do's and Don'ts
 

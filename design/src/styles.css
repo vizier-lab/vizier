@@ -350,6 +350,10 @@
 @utility sheet-edge {
   box-shadow: var(--vz-shadow-sheet-edge);
 }
+/* The light around a live dot of the brand: the mark's star and the wordmark's i. */
+@utility live-halo {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--vz-live) 60%, transparent), color-mix(in srgb, var(--vz-live) 18%, transparent) 45%, transparent 70%);
+}
 @utility crown-wash {
   opacity: var(--vz-crown-wash);
   background-image: linear-gradient(to right, color-mix(in srgb, currentColor 45%, transparent), currentColor);

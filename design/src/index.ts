@@ -97,6 +97,7 @@ export * from "./components/EffortControl";
 export * from "./components/Delivery";
 export * from "./components/DiffView";
 export * from "./components/DocumentDetail";
+export * from "./components/Braille";
 export * from "./components/DotLoader";
 export * from "./components/JournalEntryRow";
 export * from "./components/DropZone";

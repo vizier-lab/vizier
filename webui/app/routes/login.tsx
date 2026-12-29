@@ -2,6 +2,7 @@ import { Button, Notice, TextField, motionDurations, motionEases } from '@vizier
 import { useEffect, useState, type FormEvent } from 'react'
 import { motion } from 'motion/react'
 import { useNavigate } from 'react-router'
+import { AuthHeading, useAuthBusy } from '../layouts/AuthFrame'
 import { useReturnTo } from '../lib/returnTo'
 import { useSession } from '../stores/session'
 
@@ -13,6 +14,7 @@ export default function Login() {
     const [password, setPassword] = useState('')
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
+    useAuthBusy(busy)
     // Signing in needs the engine: without a connection the sign-in cannot succeed, so the screen
     // says so instead of failing with a message about a password.
     const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine)
@@ -52,10 +54,7 @@ export default function Login() {
                 transition: { duration: motionDurations.slow, ease: motionEases.arrive },
             }}
         >
-            <div className="flex flex-col gap-6">
-                <h1 className="type-display text-fg">Welcome back</h1>
-                <p className="type-ui-para text-muted">Sign in to your Vizier workspace.</p>
-            </div>
+            <AuthHeading title="Welcome back" />
             {error && <Notice tone="failed" title="Couldn't sign you in">{error}</Notice>}
             {offline && (
                 <Notice tone="retrying" title="No connection to Vizier">
@@ -65,9 +64,9 @@ export default function Login() {
             <TextField label="Username" size="lg" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus />
             <TextField label="Password" size="lg" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" placeholder="Enter your password" invalid={error !== null} />
             <Button type="submit" variant="primary" size="lg" block loading={busy}>
-                Sign in
+                {busy ? 'Signing in…' : 'Sign in'}
             </Button>
-            <p className="type-small text-faint">No account? Ask whoever runs this Vizier to invite you.</p>
+            <p className="text-center type-small text-faint">No account? Ask whoever runs this Vizier to invite you.</p>
         </motion.form>
     )
 }

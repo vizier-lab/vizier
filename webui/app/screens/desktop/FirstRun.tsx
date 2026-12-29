@@ -1,10 +1,10 @@
 import { Button, Notice, SetupChoice, TextField } from '@vizier/design'
 import { useEffect, useState, type FormEvent } from 'react'
 import { formatApiVersion, transport } from '../../api/transport'
-import { AuthFrame, type AuthStatus } from '../../layouts/AuthFrame'
+import { AuthFrame, AuthHeading, useAuthBusy, type AuthStatus } from '../../layouts/AuthFrame'
 import { errorText } from '../../lib/desktop'
 import { useAccounts } from '../../stores/accounts'
-import { ServerSteps, type ServerAnswer } from '../accounts/ServerSteps'
+import { BackAnd, ServerSteps, type ServerAnswer } from '../accounts/ServerSteps'
 
 /** The same minimum as the Settings › Password form. */
 const MIN_PASSWORD = 8
@@ -16,6 +16,7 @@ function Owner({ onBack }: { onBack: () => void }) {
     const [username, setUsername] = useState('')
     const [password, setPassword] = useState('')
     const [busy, setBusy] = useState(false)
+    useAuthBusy(busy)
     const [error, setError] = useState<string>()
     const valid = !!username.trim() && password.length >= MIN_PASSWORD
 
@@ -39,15 +40,7 @@ function Owner({ onBack }: { onBack: () => void }) {
 
     return (
         <form className="flex flex-col gap-16" onSubmit={submit}>
-            <div>
-                <Button variant="ghost" size="sm" icon="chevron-left" onClick={onBack}>
-                    Back
-                </Button>
-            </div>
-            <div className="flex flex-col gap-6">
-                <h1 className="type-display text-fg">Make yourself the owner</h1>
-                <p className="type-ui-para text-muted">The owner of the Vizier on this computer. The password also protects opening it from a browser.</p>
-            </div>
+            <AuthHeading title="Make yourself the owner">The owner of the Vizier on this computer. The password also protects opening it from a browser.</AuthHeading>
             {error && <Notice tone="failed" title="The owner wasn’t created">{error}</Notice>}
             <TextField label="Name" size="lg" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
             <TextField
@@ -61,9 +54,11 @@ function Owner({ onBack }: { onBack: () => void }) {
                 helper={password !== '' && password.length < MIN_PASSWORD ? `At least ${MIN_PASSWORD} characters.` : undefined}
                 onChange={(e) => setPassword(e.target.value)}
             />
-            <Button type="submit" variant="primary" size="lg" block loading={busy} disabled={!valid}>
-                Continue
-            </Button>
+            <BackAnd onBack={onBack}>
+                <Button type="submit" variant="primary" size="lg" block loading={busy} disabled={!valid}>
+                    {busy ? 'Creating…' : 'Continue'}
+                </Button>
+            </BackAnd>
         </form>
     )
 }
@@ -89,13 +84,10 @@ export function FirstRun() {
     }
 
     return (
-        <AuthFrame live={where === 'server' && !!server.answer} status={status}>
+        <AuthFrame arriving live={where === 'server' && !!server.answer} status={status}>
             {where === null && (
                 <div className="flex flex-col gap-16">
-                    <div className="flex flex-col gap-6">
-                        <h1 className="type-display text-fg">Welcome to Vizier</h1>
-                        <p className="type-ui-para text-muted">Where should your agents run?</p>
-                    </div>
+                    <AuthHeading title="Welcome to Vizier">Where should your agents run?</AuthHeading>
                     <SetupChoice<Where>
                         label="Where should your agents run?"
                         onChoose={setWhere}
@@ -114,7 +106,7 @@ export function FirstRun() {
                             },
                         ]}
                     />
-                    <p className="type-small text-faint">You can add the other later from your avatar on the rail.</p>
+                    <p className="text-center type-small text-faint">You can add the other later from your avatar on the rail.</p>
                 </div>
             )}
             {where === 'this_computer' && <Owner onBack={() => setWhere(null)} />}

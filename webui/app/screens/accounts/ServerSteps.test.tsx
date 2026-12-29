@@ -125,6 +125,15 @@ describe('adding a server', () => {
         expect(accounts.add.mock.calls[0][0]).toMatchObject({ baseUrl: 'https://home.lan', trustSha256: 'AB:CD' })
     })
 
+    it('goes back from sign-in to the address it asked', async () => {
+        accounts.probe.mockResolvedValue(ok())
+        await type('url', 'team.example.com')
+        await submit()
+        await press('Back')
+        expect(host.querySelector<HTMLInputElement>('input[autocomplete="url"]')?.value).toBe('team.example.com')
+        expect(answers.at(-1)).toBeNull()
+    })
+
     it('keeps the server’s own refusal', async () => {
         accounts.probe.mockResolvedValue(ok())
         accounts.add.mockRejectedValue({ code: 'invalid_credentials', message: 'Wrong username or password.' })

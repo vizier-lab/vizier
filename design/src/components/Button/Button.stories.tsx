@@ -21,7 +21,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Primary for the one main action on a surface; Secondary for the rest; Danger for a destructive action that still asks; Destructive for the confirming click itself; Ghost for low-weight actions (Cancel); Dashed for “show more” rows. While loading, the dot loader replaces the icon and the label says what is happening.",
+          "Primary for the one main action on a surface; Secondary for the rest; Danger for a destructive action that still asks; Destructive for the confirming click itself; Ghost for low-weight actions (Cancel); Dashed for “show more” rows. While loading, a braille spinner replaces the icon and the label says what is happening.",
       },
     },
   },
