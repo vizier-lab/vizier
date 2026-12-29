@@ -340,7 +340,7 @@ To approve, change `tags: ["needs-review"]` to `["approved"]` in the story file 
 | ✅ | X142 | `Components/Chat/PictureLight` | approved |
 | ✅ | X144 | `Components/Chat/PicturePreview` | approved |
 | ⬜ | X145 | `Layout/PageCrown` | needs-review |
-| ✅ | I1, I2 | `Icons/All` (159 icons) | — |
+| ✅ | I1, I2 | `Icons/All` (160 icons) | — |
 
 <!-- inventory:end -->
 
