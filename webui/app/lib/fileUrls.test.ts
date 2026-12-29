@@ -31,6 +31,15 @@ describe('the address of a smaller copy', () => {
 })
 
 describe('a server file as an element can load it', () => {
+    it('leaves a picture on the web, or held inline, as it is', () => {
+        for (const desktop of [false, true]) {
+            mode.desktop = desktop
+            expect(assetSrc('https://cdn.example/a.png')).toBe('https://cdn.example/a.png')
+            expect(assetSrc('data:image/png;base64,AAAA')).toBe('data:image/png;base64,AAAA')
+        }
+        mode.desktop = false
+    })
+
     it('uses the asset scheme in the app on a server too', () => {
         mode.desktop = true
         mode.remote = true
