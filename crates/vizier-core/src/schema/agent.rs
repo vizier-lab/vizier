@@ -655,6 +655,8 @@ pub enum EmbeddingProvider {
     Cohere,
     Copilot,
     Bedrock,
+    /// A BytePlus ModelArk Agent Plan subscription.
+    ByteplusAgentPlan,
     /// The offline test provider: local, free, deterministic.
     Dummyplug,
 }
@@ -674,7 +676,17 @@ impl EmbeddingProvider {
             Self::Cohere => ProviderId::COHERE,
             Self::Copilot => ProviderId::GITHUB_COPILOT,
             Self::Bedrock => ProviderId::AMAZON_BEDROCK,
+            Self::ByteplusAgentPlan => ProviderId::BYTEPLUS_AGENT_PLAN,
         })
+    }
+
+    /// The remote model an empty setting selects; `None` where one has to be named.
+    pub fn default_model(&self) -> Option<&'static str> {
+        match self {
+            Self::Bedrock => Some(crate::llm::media::bedrock::DEFAULT_EMBEDDING_MODEL),
+            Self::ByteplusAgentPlan => Some("skylark-embedding-vision"),
+            _ => None,
+        }
     }
 
     pub fn display_name(&self) -> &'static str {
@@ -690,6 +702,7 @@ impl EmbeddingProvider {
             Self::Cohere => "cohere",
             Self::Copilot => "copilot",
             Self::Bedrock => "bedrock",
+            Self::ByteplusAgentPlan => "byteplus_agent_plan",
             Self::Dummyplug => "dummyplug",
         }
     }

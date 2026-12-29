@@ -6,7 +6,7 @@ import { effortLabel, effortLevels, fitEffort, isEffort, replacedNote, type Effo
 import { tidy, type ChatChoice } from '../../lib/modelOverride'
 import { useSession } from '../../stores/session'
 
-const MEDIA_ONLY = new Set(['elevenlabs', 'voyageai', 'hyperbolic', 'byteplus-agent-plan'])
+const MEDIA_ONLY = new Set(['elevenlabs', 'voyageai', 'hyperbolic'])
 export type ModelChoice = { provider: string; model: string; name: string; providerInfo?: ProviderSummary; modelInfo?: ModelSummary }
 
 /** The agent's own model and thinking effort. */

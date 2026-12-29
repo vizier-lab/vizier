@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 14
+    "minor": 15
   },
   "openapi": {
     "components": {
@@ -13000,6 +13000,7 @@
             "cohere",
             "copilot",
             "bedrock",
+            "byteplus_agent_plan",
             "dummyplug"
           ],
           "type": "string"

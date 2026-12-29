@@ -1189,6 +1189,28 @@ mod resolve_tests {
         assert!(resolve_with(&ctx(&c, None), &ProviderId::ELEVENLABS, "x", &ModelOverrides::default()).is_err());
     }
 
+    /// The pay-as-you-go endpoint would bill outside the subscription.
+    #[test]
+    fn the_byteplus_agent_plan_resolves_to_its_own_endpoint() {
+        let c = Catalogue::standard(crate::catalogue::seed::load_seed());
+        let overrides = |effort| ModelOverrides { effort: Some(effort), ..Default::default() };
+        let id = ProviderId::BYTEPLUS_AGENT_PLAN;
+        let r = resolve_with(&ctx(&c, key("k")), &id, "seed-2.0-lite", &overrides(Effort::High)).unwrap();
+        assert_eq!(r.dialect, DialectKind::OpenAiChat);
+        assert_eq!(r.base_url, "https://ark.ap-southeast.bytepluses.com/api/plan/v3");
+        assert_eq!(r.context_window, Some(256_000));
+        let mut body = serde_json::json!({});
+        r.reasoning.apply(&mut body);
+        assert_eq!(body, serde_json::json!({"thinking": {"type": "enabled"}, "reasoning_effort": "high"}));
+
+        let r = resolve_with(&ctx(&c, key("k")), &id, "seed-2.0-lite", &overrides(Effort::Off)).unwrap();
+        let mut body = serde_json::json!({});
+        r.reasoning.apply(&mut body);
+        assert_eq!(body, serde_json::json!({"thinking": {"type": "disabled"}}));
+
+        assert!(resolve_with(&ctx(&c, None), &id, "seed-2.0-lite", &ModelOverrides::default()).is_err());
+    }
+
     #[test]
     fn dummyplug_url_environment_override_uses_the_normal_base_url_field() {
         // SAFETY: this unique test variable is removed immediately after resolution.

@@ -743,6 +743,7 @@ EmbeddingProvider.Enum.cohere 9
 EmbeddingProvider.Enum.copilot 10
 EmbeddingProvider.Enum.bedrock 11
 EmbeddingProvider.Enum.dummyplug 12
+EmbeddingProvider.Enum.byteplus_agent_plan 13
 EntryPricingView.cost 1
 EntryPricingView.flag 2
 EntryPricingView.model 3
