@@ -1,4 +1,4 @@
-import type { SessionFileRecord, Turn } from '../api/frames'
+import type { SessionFileRecord, TrailEvent, Turn } from '../api/frames'
 
 /** A trail's identity: its first step's id, which it keeps from the moment it starts. */
 export const trailKey = (events: { id: string }[]) => events[0]?.id
@@ -18,7 +18,7 @@ function handedOver(turn: Turn) {
 }
 
 /**
- * The files the agent saved while it worked, by the stretch of work that saved them.
+ * The files the agent saved while it worked, by the stretch of work that saved them, newest first.
  *
  * Nothing ties a saved file to the call that made it, so it goes by time: to the last trail that had
  * started when the file was last saved. A file a person sent arrived with their message
@@ -40,7 +40,7 @@ export function filesByTrail(turns: Turn[], files: SessionFileRecord[]): Map<str
     if (trails.length === 0) return out
     const made = files
         .filter((f) => !f.history_uid)
-        .sort((a, b) => Date.parse(a.added_at) - Date.parse(b.added_at))
+        .sort((a, b) => Date.parse(b.added_at) - Date.parse(a.added_at))
     for (const f of made) {
         const at = Date.parse(f.added_at)
         let home: (typeof trails)[number] | undefined
@@ -55,4 +55,27 @@ export function filesByTrail(turns: Turn[], files: SessionFileRecord[]): Map<str
         out.set(home.key, list)
     }
     return out
+}
+
+/** The script's own calls that draw, leaving out what a comment says. */
+const drawCalls = (code: string) => (code.replace(/^\s*#.*$/gm, '').match(/\bimage_generate\s*\(/g) ?? []).length
+
+/**
+ * How many pictures a live stretch of work is still drawing.
+ *
+ * What a script calls is not streamed, only the script and, when it ends, its report. So this reads
+ * the running script: one picture for each place it calls `image_generate`, less the pictures saved
+ * since it started. A call it never reaches counts until the script ends.
+ */
+export function drawingIn(events: TrailEvent[], saved: SessionFileRecord[] = []): number {
+    let left = 0
+    for (const e of events) {
+        if (e.kind !== 'python' || e.report || e.stopped || e.detachedId || !e.code) continue
+        const calls = drawCalls(e.code)
+        if (!calls) continue
+        const from = e.at ? Date.parse(e.at) : NaN
+        const drawn = saved.filter((f) => f.mime_type.startsWith('image/') && !(Date.parse(f.added_at) < from)).length
+        left += Math.max(0, calls - drawn)
+    }
+    return left
 }

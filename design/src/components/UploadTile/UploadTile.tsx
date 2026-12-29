@@ -37,6 +37,9 @@ export function UploadTile({ name, state = "ready", amount, progress = 0, reason
   return (
     <div
       data-state={state}
+      data-picture={picture ? "over" : undefined}
+      data-picture-name={name}
+      data-picture-meta={state === "sending" ? undefined : amount}
       className={cx(
         "relative flex h-44 shrink-0 items-center gap-8 overflow-hidden rounded-md pr-4 pl-6",
         failed ? "w-max max-w-280 min-w-196 max-lg:min-w-210" : "w-196 max-lg:w-210",
@@ -46,10 +49,10 @@ export function UploadTile({ name, state = "ready", amount, progress = 0, reason
       {...rest}
     >
       <span className={cx("flex size-32 shrink-0 items-center justify-center overflow-hidden rounded-sm", failed && !picture ? "text-failed" : "bg-pressed text-muted")}>
-        {picture ? <img src={picture} alt="" className="size-full object-cover" /> : <Icon name={failed ? "alert" : ICONS[kind]} size={16} />}
+        {picture ? <img src={picture} alt="" data-picture-src className="size-full object-cover" /> : <Icon name={failed ? "alert" : ICONS[kind]} size={16} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span title={name} className="block truncate type-small-medium text-fg">
+        <span title={picture ? undefined : name} className="block truncate type-small-medium text-fg">
           {name}
         </span>
         <span className={cx("flex items-center gap-4 truncate", failed ? "text-failed-text" : "text-faint")} title={failed ? reason : undefined}>

@@ -6,6 +6,7 @@ import { DotLoader } from "../DotLoader/DotLoader";
 import type { FileCardPreview } from "../FileCard/FileCard";
 import { fileExtension } from "../FileTypeTag/FileTypeTag";
 import { IconButton } from "../IconButton/IconButton";
+import { GlassEdge, PictureLight } from "../PictureLight/PictureLight";
 
 /**
  * A file the agent hands over in its reply (D72): lifted off the page, so it never reads as the small
@@ -32,16 +33,20 @@ export type DeliveryFooterProps = {
   /** Left out, no download button. */
   onDownload?: () => void;
   downloadLabel?: string;
+  /** On a picture's glass: the name over the rest, as on a portrait. */
+  glass?: boolean;
 };
 
 /** The line every delivery ends with: what it is, and the download. */
-export function DeliveryFooter({ name, meta, onReply, onDownload, downloadLabel }: DeliveryFooterProps) {
+export function DeliveryFooter({ name, meta, onReply, onDownload, downloadLabel, glass }: DeliveryFooterProps) {
   return (
-    <div className="flex min-w-0 items-center gap-8 border-t border-border py-8 pr-10 pl-14">
-      <span className="min-w-0 truncate type-ui-medium text-fg" title={name}>
-        {name}
+    <div className={cx("flex min-w-0", glass ? "items-end gap-12 pt-6 pr-10 pb-12 pl-16" : "items-center gap-8 border-t border-border py-8 pr-10 pl-14")}>
+      <span className={cx("flex min-w-0", glass ? "flex-col gap-2" : "items-center gap-8")}>
+        <span className={cx("min-w-0 truncate text-fg", glass ? "type-body-strong" : "type-ui-medium")} title={name}>
+          {name}
+        </span>
+        {meta && <span className={cx("shrink-0 type-mono-xs", glass ? "text-soft" : "text-faint")}>{meta}</span>}
       </span>
-      {meta && <span className="shrink-0 type-mono-xs text-faint">{meta}</span>}
       <span className="ml-auto flex shrink-0 gap-2">
         {onReply && <IconButton icon="reply" size="sm" variant="ghost" aria-label={`Reply about ${name}`} title="Reply about this file" onClick={onReply} />}
         {onDownload && <IconButton icon="download" size="sm" variant="ghost" aria-label={downloadLabel ?? `Download ${name}`} onClick={onDownload} />}
@@ -161,15 +166,24 @@ export function DeliveryPictures({ pictures, onOpen, meta, onReply, onDownload, 
   const shown = pictures.slice(0, 4);
   const extra = pictures.length - shown.length;
   const one = pictures.length === 1;
+  // The ones along the bottom edge, which touch the footer.
+  const bottom = shown.length === 3 ? [{ ...shown[0], share: 2 }, shown[2]] : shown.slice(-2);
+  const lights = bottom.flatMap((p) => (p.src && !p.loading ? [{ src: p.src, share: "share" in p ? (p.share as number) : 1 }] : []));
   return (
-    <Delivery className={className} {...rest}>
-      <div className={cx("grid gap-2 bg-border", GRID[shown.length])}>
+    <div className={cx("relative isolate flex w-full max-w-520 min-w-0 flex-col overflow-hidden rounded-xl surface-glass", className)} {...rest}>
+      <span className="absolute inset-x-0 bottom-0 -z-10 h-160">
+        <PictureLight bar="under" pictures={lights} />
+      </span>
+      <div className={cx("grid gap-2", lights.length > 0 && "picture-melt", GRID[shown.length])}>
         {shown.map((p, i) => (
           <button
             key={i}
             type="button"
             aria-label={extra > 0 && i === 3 ? `Open ${p.name} and ${extra} more` : `Open ${p.name}`}
             onClick={() => onOpen(i)}
+            data-picture={p.src && !p.loading && !(extra > 0 && i === 3) ? "beside" : undefined}
+            data-picture-name={p.name}
+            data-picture-meta={one ? meta : fileExtension(p.name)}
             className={cx("relative overflow-hidden bg-surface", shown.length === 3 && i === 0 && "col-span-2 row-span-2", one && "max-h-360")}
           >
             {p.loading || !p.src ? (
@@ -177,7 +191,7 @@ export function DeliveryPictures({ pictures, onOpen, meta, onReply, onDownload, 
                 {p.loading ? <DotLoader tone="muted" label={`Loading ${p.name}`} /> : <Icon name="image" size={20} tone="faint" />}
               </span>
             ) : (
-              <img src={p.src} alt={p.alt ?? ""} className={cx("size-full object-cover", one ? "max-h-360 object-top" : "object-center")} />
+              <img src={p.src} alt={p.alt ?? ""} data-picture-src className={cx("size-full object-cover", one ? "max-h-360 object-top" : "object-center")} />
             )}
             {extra > 0 && i === 3 && (
               <span className="absolute inset-0 flex items-center justify-center bg-ground/60 type-heading text-fg">+{extra}</span>
@@ -191,8 +205,10 @@ export function DeliveryPictures({ pictures, onOpen, meta, onReply, onDownload, 
         onReply={one ? onReply : undefined}
         onDownload={onDownload}
         downloadLabel={one ? undefined : "Download all"}
+        glass
       />
-    </Delivery>
+      <GlassEdge className="rounded-xl" />
+    </div>
   );
 }
 
@@ -251,7 +267,7 @@ function Thumb({ name, thumb, loading }: Pick<DeliveryRowProps, "name" | "thumb"
         <DotLoader tone="muted" label={`Loading ${name}`} />
       </span>
     );
-  if (thumb?.kind === "image") return <img src={thumb.src} alt="" className={cx(box, "object-cover")} />;
+  if (thumb?.kind === "image") return <img src={thumb.src} alt="" data-picture-src className={cx(box, "object-cover")} />;
   if (thumb?.kind === "video")
     return (
       <span className={box}>
@@ -286,7 +302,15 @@ export function DeliveryRow({ name, meta, thumb, loading, failed, onOpen, onRepl
   return (
     <li className="flex min-w-0 items-center gap-4 border-b border-border py-6 pr-10 pl-8 last:border-b-0">
       {onOpen && !failed ? (
-        <button type="button" aria-label={`Open ${name}`} onClick={onOpen} className="-my-2 flex min-w-0 flex-1 items-center gap-12 rounded-md py-2 hover:bg-surface">
+        <button
+          type="button"
+          aria-label={`Open ${name}`}
+          onClick={onOpen}
+          data-picture={thumb?.kind === "image" ? "over" : undefined}
+          data-picture-name={name}
+          data-picture-meta={meta ?? fileExtension(name)}
+          className="-my-2 flex min-w-0 flex-1 items-center gap-12 rounded-md py-2 hover:bg-surface"
+        >
           {body}
         </button>
       ) : (

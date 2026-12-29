@@ -274,8 +274,6 @@
   --vz-glass-edge: 95%;
   --vz-glass-light: 1.06;
   --vz-glass-glow: 0.5;
-  --vz-glass-name: 62%;
-  --vz-glass-name-end: black;
   /* The light its picture throws on a portrait, and the sheen that crosses it once. */
   --vz-portrait-blur: blur(26px) saturate(1.7);
   --vz-portrait-foil: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.34) 48%, rgb(255 255 255 / 0.1) 54%, transparent 62%);
@@ -283,6 +281,12 @@
   --vz-glass-filter: blur(9px) saturate(1.7) brightness(var(--vz-glass-light));
   --vz-shadow-glass: 0 0 0 1px rgb(0 0 0 / 0.12), var(--vz-shadow-popover);
   --vz-shadow-glass-edge: inset 0 1px 0 rgb(255 255 255 / var(--vz-glass-edge)), inset 0 0 0 1px rgb(255 255 255 / calc(var(--vz-glass-edge) * 0.45));
+  /* How bright a picture may shine on the words beside it, and the glass laid over a picture so words can be
+     read on it whatever the picture is. */
+  --vz-spill-dim: 1;
+  --vz-spill-filter: var(--vz-portrait-blur) brightness(var(--vz-spill-dim));
+  --vz-veil-light: 1;
+  --vz-veil-filter: blur(10px) saturate(1.6) brightness(var(--vz-veil-light));
 }
 
 @media (prefers-color-scheme: dark) {
@@ -300,8 +304,8 @@
     --vz-glass-edge: 38%;
     --vz-glass-light: 0.72;
     --vz-glass-glow: 0.4;
-    --vz-glass-name: 48%;
-    --vz-glass-name-end: white;
+    --vz-spill-dim: 0.62;
+    --vz-veil-light: 0.45;
   }
 }
 
@@ -319,6 +323,6 @@
   --vz-glass-edge: 38%;
   --vz-glass-light: 0.72;
   --vz-glass-glow: 0.4;
-  --vz-glass-name: 48%;
-  --vz-glass-name-end: white;
+  --vz-spill-dim: 0.62;
+  --vz-veil-light: 0.45;
 }

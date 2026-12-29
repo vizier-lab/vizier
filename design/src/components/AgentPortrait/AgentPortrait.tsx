@@ -2,7 +2,7 @@ import type { HTMLAttributes } from "react";
 import { Sigil } from "../../brand/Sigil/Sigil";
 import { cx } from "../../lib/cx";
 import { useSigilProfile } from "../../lib/SigilProfiles";
-import { useAgentNameColor } from "../AgentName/AgentName";
+import { AgentName, useAgentNameColor } from "../AgentName/AgentName";
 
 export type AgentPortraitProps = {
   agentId: string;
@@ -41,13 +41,14 @@ export function AgentPortrait({ agentId, name, imageSrc, description, model, sha
       <span aria-hidden className="absolute -inset-20 portrait-glow">
         {face}
       </span>
+      {/* The name is in the color of the light behind it, so the light is held back under the words. */}
+      <span aria-hidden className="absolute inset-0 portrait-shade" />
       <span aria-hidden className="absolute inset-0 portrait-dots" />
       <div className="absolute inset-x-0 top-0 h-240 portrait-melt">{face}</div>
       <div className="absolute inset-x-0 bottom-0 flex min-w-0 flex-col px-16 pb-14">
-        {/* Its own color, taken towards the text's: over its own light the plain shade can't be read. */}
-        <span className="truncate type-title text-fg" style={color ? { color: `color-mix(in oklab, ${color} var(--vz-glass-name), var(--vz-glass-name-end))` } : undefined}>
+        <AgentName agentId={agentId} className="truncate type-title text-fg">
           {name}
-        </span>
+        </AgentName>
         {description && <p className="line-clamp-2 type-small-para wrap-anywhere text-soft">{description}</p>}
         {(model || sharedBy) && (
           <div className="flex items-baseline justify-between gap-12 pt-4 text-soft">

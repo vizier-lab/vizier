@@ -145,6 +145,17 @@
     55% { opacity: 1; --face-dot: 0.36; }
     100% { opacity: 1; --face-dot: 0.8; }
   }
+  /* The ring of lit dots crossing a DotField, and a picture showing through those dots until they join. */
+  --animate-dot-ring: dot-ring 2.2s linear infinite;
+  @keyframes dot-ring {
+    from { --dot-ring: -30%; }
+    to { --dot-ring: 130%; }
+  }
+  --animate-picture-arrive: picture-arrive 0.9s var(--vz-ease-standard) both;
+  @keyframes picture-arrive {
+    from { --face-dot: 0.16; }
+    to { --face-dot: 0.8; }
+  }
   /* Skeleton shimmer and indeterminate progress. */
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
   @keyframes shimmer {
@@ -363,7 +374,7 @@
   background-color: color-mix(in srgb, var(--vz-panel) 95%, white);
 }
 
-/* Glass, for an agent's portrait only: what is behind it shows through, blurred. */
+/* Glass, for an agent's portrait and a picture's card only: what is behind it shows through, blurred. */
 @utility surface-glass {
   background-image: linear-gradient(var(--vz-glass-sheen) 0 0);
   background-color: color-mix(in srgb, var(--vz-panel) var(--vz-glass-tint), transparent);
@@ -377,6 +388,11 @@
   opacity: var(--vz-glass-glow);
   filter: var(--vz-portrait-blur);
   transform: translateY(24%) scale(1.15);
+}
+
+/* The panel's color rising from the card's foot, under the words. */
+@utility portrait-shade {
+  background-image: linear-gradient(to top, color-mix(in srgb, var(--vz-panel) 78%, transparent) 24%, transparent 62%);
 }
 
 /* The dots of the mark, fading in from the card's bottom right corner. */
@@ -457,6 +473,85 @@
   mask-size: var(--face-pitch) var(--face-pitch);
   /* Half a cell off: the middle of the face is between four dots. */
   mask-position: calc(50% + var(--face-pitch) / 2) calc(50% + var(--face-pitch) / 2);
+}
+
+/* Dots over an area of any size, in the text color, on the grid `face-dots` cuts a picture with when
+   `--face-pitch` is the same. `dot-field-lit` is the ring of them that is on. */
+@property --dot-ring {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+@utility dot-field {
+  --face-pitch: var(--vz-space-8);
+  background-image: radial-gradient(circle, currentColor calc(var(--face-pitch) * 0.13), transparent calc(var(--face-pitch) * 0.2));
+  background-size: var(--face-pitch) var(--face-pitch);
+  background-position: calc(50% + var(--face-pitch) / 2) calc(50% + var(--face-pitch) / 2);
+}
+@utility dot-field-lit {
+  mask-image: radial-gradient(circle farthest-corner, transparent calc(var(--dot-ring) - 28%), black var(--dot-ring), transparent calc(var(--dot-ring) + 14%));
+}
+@utility dot-field-glow {
+  background-image: radial-gradient(ellipse at center, color-mix(in srgb, currentColor 34%, transparent), transparent 72%);
+}
+
+/* The portrait's glass, on a card that shows a picture: the picture goes into the card at its foot
+   (`picture-melt`), its blurred colors light the rest, and the dots spread from a far corner. */
+@utility picture-melt {
+  mask-image: linear-gradient(to top, transparent, black var(--picture-melt, var(--vz-space-48)));
+}
+@utility picture-melt-top {
+  mask-image: linear-gradient(to bottom, transparent, black var(--vz-space-16));
+}
+@utility spill-light {
+  opacity: calc(var(--vz-glass-glow) * 1.5);
+  filter: var(--vz-spill-filter);
+}
+@utility spill-shade {
+  background-image: linear-gradient(to top, color-mix(in srgb, var(--vz-panel) 62%, transparent), transparent 78%);
+}
+@utility spill-shade-above {
+  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--vz-panel) 78%, transparent) 20%, transparent);
+}
+@utility corner-dots {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--vz-text) 26%, transparent) calc(var(--vz-space-2) * 0.4), transparent calc(var(--vz-space-2) * 0.55));
+  background-size: var(--vz-space-8) var(--vz-space-8);
+  background-position: 100% 100%;
+}
+@utility corner-dots-under {
+  mask-image: linear-gradient(315deg, black, transparent 60%);
+}
+@utility corner-dots-above {
+  mask-image: linear-gradient(to left, black, transparent 60%);
+}
+
+/* A picture shown whole: its lower edge is reflected in the bar under it, and its light fills what it leaves at its sides. */
+@utility picture-reflection {
+  mask-image: linear-gradient(to bottom, black, color-mix(in srgb, black 45%, transparent) 30%, transparent);
+}
+@utility picture-bar-shade {
+  background-image: linear-gradient(to top, color-mix(in srgb, var(--vz-panel) 24%, transparent), color-mix(in srgb, var(--vz-panel) 56%, transparent));
+}
+@utility picture-beside {
+  opacity: calc(var(--vz-glass-glow) * 1.5);
+  filter: blur(var(--vz-space-48)) saturate(1.5) brightness(var(--vz-spill-dim));
+}
+/* A small copy drawn large, until the picture is here. */
+@utility picture-soft {
+  filter: blur(var(--vz-space-8));
+}
+
+/* Glass over a picture, dark or light enough for words whatever is under it. */
+@utility surface-veil {
+  background-color: color-mix(in srgb, var(--vz-panel) 66%, transparent);
+  -webkit-backdrop-filter: var(--vz-veil-filter);
+  backdrop-filter: var(--vz-veil-filter);
+}
+@utility veil-dots {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--vz-text) 30%, transparent) calc(var(--vz-space-2) * 0.4), transparent calc(var(--vz-space-2) * 0.55));
+  background-size: var(--vz-space-8) var(--vz-space-8);
+  background-position: center;
+  mask-image: radial-gradient(ellipse at center, transparent 45%, black 105%);
 }
 
 /* A box that floats over the page: a page's buttons and the composer. White on a light page and a

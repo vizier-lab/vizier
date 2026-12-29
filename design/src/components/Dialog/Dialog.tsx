@@ -144,9 +144,9 @@ export function Dialog({ open, onCancel, ...panel }: DialogProps) {
  *
  * `fill` gives the content nearly the whole window, with a margin to press outside on, and all of
  * it on a phone; `fill="window"` gives it the whole window everywhere, so nothing is outside it.
- * Otherwise the panel is the size of its content.
+ * Otherwise the panel is the size of its content; with `sheet` it is as wide as a phone and at its foot.
  */
-export function Modal({ open, onClose, label, fill, children }: { open: boolean; onClose: () => void; label: string; fill?: boolean | "window"; children: ReactNode }) {
+export function Modal({ open, onClose, label, fill, sheet, children }: { open: boolean; onClose: () => void; label: string; fill?: boolean | "window"; sheet?: boolean; children: ReactNode }) {
   const { ref, onExitComplete } = useNativeDialog(open);
   const backdrop = useBackdropDismiss(onClose);
   return (
@@ -165,7 +165,7 @@ export function Modal({ open, onClose, label, fill, children }: { open: boolean;
           <motion.div
             key="panel"
             {...dialogMotion}
-            className={cx("absolute inset-0 flex", fill === "window" ? undefined : fill ? "sm:p-24" : "overflow-y-auto p-20")}
+            className={cx("absolute inset-0 flex", fill === "window" ? undefined : fill ? "sm:p-24" : cx("overflow-y-auto p-20", sheet && "max-[619px]:p-0"))}
             {...backdrop}
           >
             {fill === "window" ? (
@@ -173,7 +173,7 @@ export function Modal({ open, onClose, label, fill, children }: { open: boolean;
             ) : fill ? (
               <div className="size-full overflow-hidden border-border-strong bg-panel pt-safe pb-safe shadow-dialog sm:rounded-xl sm:border sm:pt-0 sm:pb-0">{children}</div>
             ) : (
-              <div className="m-auto max-h-[92vh] max-w-[94vw] overflow-visible">{children}</div>
+              <div className={cx("m-auto max-h-[92vh] max-w-[94vw] overflow-visible", sheet && "max-[619px]:mb-0 max-[619px]:w-full max-[619px]:max-w-none")}>{children}</div>
             )}
           </motion.div>
         )}

@@ -54,7 +54,7 @@ import { PendingAudio, ReplyMedia } from './ReplyMedia'
 import { Reactions } from './Reactions'
 import { Arrivals, Trail } from './Trail'
 import { FileStrip, type StripFile } from '../shared/FileStrip'
-import { filesByTrail, trailKey } from '../../lib/sessionFiles'
+import { drawingIn, filesByTrail, trailKey } from '../../lib/sessionFiles'
 import { DetachedSource } from './detachedSource'
 import { QuoteSelection } from './QuoteSelection'
 import { SentReferences } from './SentReferences'
@@ -449,6 +449,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             const open = live && i === turn.blocks.length - 1
             const below = under?.get(i)
             const made = saved.get(trailKey(block.events) ?? '')
+            const drawing = open ? drawingIn(block.events, made) : 0
             return (
                 // Kept when it stops being the open one, so a trail opened while it ran stays open.
                 <div key={block.events[0]?.id ?? i} data-work={below ? undefined : true} className="flex flex-col gap-8">
@@ -463,7 +464,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                     agentId={agent.id}
                     waiting={i === lastTrail && isWaiting(turn.clientCalls.filter((c) => c.category === 'browser'))}
                 />
-                {made && <FileStrip files={made.map(savedFile)} />}
+                {(made || drawing > 0) && <FileStrip files={(made ?? []).map(savedFile)} drawing={drawing} agentId={agent.id} />}
                 {below}
                 </div>
             )

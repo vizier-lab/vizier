@@ -1,9 +1,11 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { IconButton } from "../IconButton/IconButton";
+import { DotField } from "../DotField/DotField";
 import { DotLoader } from "../DotLoader/DotLoader";
 import { fileExtension } from "../FileTypeTag/FileTypeTag";
+import { PictureLight } from "../PictureLight/PictureLight";
 
 /** What a card can draw of its file. */
 export type FileCardPreview =
@@ -35,12 +37,28 @@ export type FileCardProps = {
   menu?: ReactNode;
   /** What to say when it failed: "couldn't load" by default. */
   failedLabel?: string;
+  /** The agent that drew this picture just now: it shows through the dots its `DrawingCard` had. */
+  drawnBy?: string;
   onOpen?: () => void;
   /** Strip: a button in the corner that starts a message about this file. */
   onReply?: () => void;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick">;
 
-function Preview({ name, preview, loading, look }: Pick<FileCardProps, "name" | "preview" | "loading" | "look">) {
+function Preview({ name, preview, loading, look, drawnBy }: Pick<FileCardProps, "name" | "preview" | "loading" | "look" | "drawnBy">) {
+  if (drawnBy && (loading || preview?.kind === "image"))
+    return (
+      <span className="relative block size-full">
+        <DotField agentId={drawnBy} label={loading ? `Loading ${name}` : undefined} />
+        {preview?.kind === "image" && (
+          <img
+            src={preview.src}
+            alt={preview.alt ?? ""}
+            data-picture-src
+            className="absolute inset-0 size-full animate-picture-arrive object-cover object-top face-dots [--face-pitch:var(--vz-space-8)] motion-reduce:animate-none"
+          />
+        )}
+      </span>
+    );
   if (loading)
     return (
       <span className="flex size-full items-center justify-center">
@@ -56,7 +74,7 @@ function Preview({ name, preview, loading, look }: Pick<FileCardProps, "name" | 
     );
   if (preview.kind === "image")
     // Cropped from the top, as in the gallery: a tall picture keeps its subject in frame.
-    return <img src={preview.src} alt={preview.alt ?? ""} className="size-full object-cover object-top" />;
+    return <img src={preview.src} alt={preview.alt ?? ""} data-picture-src className="size-full object-cover object-top" />;
   if (preview.kind === "table")
     return (
       <span className="block size-full overflow-hidden px-8 py-6 text-left fade-bottom">
@@ -75,17 +93,25 @@ function Preview({ name, preview, loading, look }: Pick<FileCardProps, "name" | 
 }
 
 /** A file on a message, under the trail or in a gallery (D68): what it looks like, its name, type and size. */
-export function FileCard({ name, size, preview, loading, action, failed, untyped, look = "strip", meta, menu, failedLabel = "couldn't load", onOpen, onReply, className, ...rest }: FileCardProps) {
+export function FileCard({ name, size, preview, loading, action, failed, untyped, look = "strip", meta, menu, failedLabel = "couldn't load", drawnBy, onOpen, onReply, className, ...rest }: FileCardProps) {
   const named = !preview && !loading && !failed;
   const gallery = look === "gallery";
+  const picture = !failed && preview?.kind === "image" ? preview.src : undefined;
+  const lit = !!picture;
+  const about = [!untyped && fileExtension(name), meta ?? size].filter(Boolean).join(" · ");
   const card = (
     <button
       type="button"
       onClick={onOpen}
       aria-label={`${action === "open" ? "Open" : "Download"} ${name}`}
-      title={name}
+      // The preview on hover says the name.
+      title={picture ? undefined : name}
+      data-picture={picture ? (gallery ? "beside" : "over") : undefined}
+      data-picture-name={picture ? name : undefined}
+      data-picture-meta={picture ? about : undefined}
       className={cx(
         "flex flex-col overflow-hidden rounded-lg border text-left transition-colors",
+        lit && "relative isolate",
         gallery ? "w-full min-w-0 flex-1" : "w-132 shrink-0 snap-start",
         // The card is what you press, so it is a key; one that failed has nothing to open.
         failed && !gallery ? "border-failed-line bg-failed-bg" : "key border-border-strong shadow-key hover:border-border-hover active:translate-y-1 active:shadow-none",
@@ -93,7 +119,12 @@ export function FileCard({ name, size, preview, loading, action, failed, untyped
       )}
       {...rest}
     >
-      <span className={cx("block w-full border-b border-border bg-surface", gallery ? "relative aspect-4/3 grow" : "h-74")}>
+      {lit && (
+        <span className={cx("absolute inset-x-0 bottom-0 -z-10", gallery ? "h-120" : "h-80")}>
+          <PictureLight bar="under" pictures={[{ src: picture }]} />
+        </span>
+      )}
+      <span className={cx("block w-full", lit ? cx("picture-melt", !gallery && "[--picture-melt:var(--vz-space-24)]") : "border-b border-border bg-surface", gallery ? "relative aspect-4/3 grow" : "h-74")}>
         {failed ? (
           <span className="flex size-full items-center justify-center">
             <Icon name="alert" size={gallery ? 20 : 16} tone="failed" />
@@ -103,13 +134,13 @@ export function FileCard({ name, size, preview, loading, action, failed, untyped
             <Preview name={name} preview={preview} loading={loading} look={look} />
           </span>
         ) : (
-          <Preview name={name} preview={preview} loading={loading} />
+          <Preview name={name} preview={preview} loading={loading} drawnBy={drawnBy} />
         )}
       </span>
       <span className={cx("flex min-w-0 flex-col", gallery ? "w-full gap-2 px-12 py-10" : "px-8 py-6", menu != null && "pr-32")}>
         {!named && <span className={cx("truncate text-fg", gallery ? "type-small-medium" : "type-small")}>{name}</span>}
-        <span className={cx("flex items-center gap-4", gallery ? "type-small" : "type-mono-xs", failed ? "text-failed-text" : "text-faint")}>
-          <span className="min-w-0 truncate">{failed ? failedLabel : [!untyped && fileExtension(name), meta ?? size].filter(Boolean).join(" · ")}</span>
+        <span className={cx("flex items-center gap-4", gallery ? "type-small" : "type-mono-xs", failed ? "text-failed-text" : lit ? "text-soft" : "text-faint")}>
+          <span className="min-w-0 truncate">{failed ? failedLabel : about}</span>
           {action === "download" && !failed && <Icon name="download" size={11} className="ml-auto shrink-0" />}
         </span>
       </span>
@@ -134,6 +165,21 @@ export function FileCard({ name, size, preview, loading, action, failed, untyped
           {menu}
         </span>
       )}
+    </div>
+  );
+}
+
+/** Where a picture an agent is drawing will be, the size of its card in a strip. */
+export function DrawingCard({ agentId, className, ...rest }: { agentId: string } & HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cx("flex w-132 shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-border-strong key shadow-key", className)} {...rest}>
+      <span className="block h-74 w-full">
+        <DotField agentId={agentId} />
+      </span>
+      <span role="status" className="flex min-w-0 flex-col px-8 py-6">
+        <span className="truncate type-small text-fg">Drawing a picture</span>
+        <span className="type-mono-xs text-faint">in progress</span>
+      </span>
     </div>
   );
 }

@@ -1,6 +1,5 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { cx } from "../../lib/cx";
+import { createContext, useContext, type ReactNode } from "react";
+import { useHoverCard } from "../../lib/useHoverCard";
 
 /** The card's size: 5:7, a trading card's. */
 export const PORTRAIT_SIZE = { width: 240, height: 336 };
@@ -8,8 +7,6 @@ export const PORTRAIT_SIZE = { width: 240, height: 336 };
 export const PORTRAIT_REST = 400;
 /** The same on something that is the agent, such as its tile on the rail, which has no other label. */
 export const PORTRAIT_REST_TILE = 200;
-/** How long a card outlives the pointer, so the next face shows its own at once. */
-const LINGER = 120;
 const GAP = 10;
 const MARGIN = 8;
 
@@ -39,8 +36,6 @@ function place(face: HTMLElement) {
   };
 }
 
-type Shown = { id: string; face: HTMLElement; left: number; top: number; swapped: boolean };
-
 export type AgentPortraitsProps = {
   /** An agent's `AgentPortrait`; nothing for an id that is not one the person can see. */
   cardFor: (agentId: string) => ReactNode;
@@ -55,109 +50,17 @@ export type AgentPortraitsProps = {
  * press, so it never takes the pointer; a press, a scroll or Escape puts it away. Touch gets none.
  */
 export function AgentPortraits({ cardFor, children }: AgentPortraitsProps) {
-  const tip = useId();
-  const [shown, setShown] = useState<Shown | null>(null);
-  const cards = useRef(cardFor);
-  cards.current = cardFor;
-
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let current: HTMLElement | null = null;
-    // The face the pointer is on, waited for or already put away: it asks again only once left.
-    let over: HTMLElement | null = null;
-
-    const hide = () => {
-      clearTimeout(timer);
-      if (!current) return;
-      current.removeAttribute("aria-describedby");
-      current = null;
-      setShown(null);
-    };
-    const show = (face: HTMLElement) => {
-      const id = face.dataset.agent!;
-      // A menu open elsewhere has the person's attention, and may be where the card would go.
-      const menu = document.querySelector("[role=menu]");
-      if (!face.isConnected || (menu && !menu.contains(face)) || !cards.current(id)) return hide();
-      const swapped = !!current;
-      current?.removeAttribute("aria-describedby");
-      current = face;
-      face.setAttribute("aria-describedby", tip);
-      setShown({ id, face, swapped, ...place(face) });
-    };
-    const reach = (face: HTMLElement) => {
-      clearTimeout(timer);
-      if (face === current) return;
-      if (current) show(face);
-      else timer = setTimeout(() => show(face), face.matches("a, button") ? PORTRAIT_REST_TILE : PORTRAIT_REST);
-    };
-    const leave = () => {
-      clearTimeout(timer);
-      if (current) timer = setTimeout(hide, LINGER);
-    };
-
-    const pointer = (e: PointerEvent) => {
-      // Touch has no hover, and a held button is a drag or a selection.
-      if (e.pointerType === "touch" || e.buttons) return;
-      const face = agentAt(e.target);
-      if (face === over) return;
-      over = face;
-      if (face) reach(face);
-      else leave();
-    };
-    const gone = (e: PointerEvent) => {
-      if (e.relatedTarget) return;
-      over = null;
-      leave();
-    };
-    const focus = (e: FocusEvent) => {
-      if (e.target instanceof HTMLElement && e.target.matches("[data-agent]:focus-visible")) {
-        const face = agentAt(e.target);
-        if (face) reach(face);
-      }
-    };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && hide();
-    // Only a scroll that moves this face: a reply streaming elsewhere scrolls the chat all the time.
-    const scroll = (e: Event) => current && e.target instanceof Node && e.target.contains(current) && hide();
-
-    document.addEventListener("pointerover", pointer);
-    document.addEventListener("pointerout", gone);
-    document.addEventListener("pointerdown", hide, true);
-    document.addEventListener("focusin", focus);
-    document.addEventListener("focusout", hide);
-    window.addEventListener("keydown", key);
-    window.addEventListener("scroll", scroll, true);
-    window.addEventListener("blur", hide);
-    return () => {
-      hide();
-      document.removeEventListener("pointerover", pointer);
-      document.removeEventListener("pointerout", gone);
-      document.removeEventListener("pointerdown", hide, true);
-      document.removeEventListener("focusin", focus);
-      document.removeEventListener("focusout", hide);
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("scroll", scroll, true);
-      window.removeEventListener("blur", hide);
-    };
-  }, [tip]);
-
+  const card = useHoverCard({
+    find: agentAt,
+    focusable: "[data-agent]",
+    rest: (face) => (face.matches("a, button") ? PORTRAIT_REST_TILE : PORTRAIT_REST),
+    place: (face) => (cardFor(face.dataset.agent!) ? place(face) : null),
+    card: (face) => cardFor(face.dataset.agent!),
+  });
   return (
     <Showing.Provider value>
       {children}
-      {shown &&
-        createPortal(
-          // The card itself fades, not what holds it: glass inside something fading has nothing to blur.
-          <div
-            role="tooltip"
-            id={tip}
-            data-no-portrait
-            style={{ position: "fixed", left: shown.left, top: shown.top, zIndex: 70 }}
-            className={cx("pointer-events-none", !shown.swapped && "*:animate-fade-in motion-reduce:*:animate-none")}
-          >
-            {cardFor(shown.id)}
-          </div>,
-          // A modal's own layer would hide it in the body.
-          shown.face.closest("dialog") ?? document.body,
-        )}
+      {card}
     </Showing.Provider>
   );
 }

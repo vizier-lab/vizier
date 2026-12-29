@@ -231,6 +231,9 @@ To approve, change `tags: ["needs-review"]` to `["approved"]` in the story file 
 | ✅ | X45 | `Components/Chat/AudioPlayer` | approved |
 | ✅ | X46 | `Components/Chat/VideoPlayer` | approved |
 | ✅ | X47 | `Components/Chat/InteractivePage` | approved |
+| ✅ | X142 | `Components/Chat/PictureLight` | approved |
+| ✅ | X143 | `Components/Chat/DotField` | approved |
+| ✅ | X144 | `Components/Chat/PicturePreview` | approved |
 | ✅ | X48 | `Components/Chat/RunDetail` | approved |
 | ✅ | X49 | `Components/Rich text/Prose` | approved |
 | ✅ | X50 | `Components/Rich text/EditorToolbar` | approved |

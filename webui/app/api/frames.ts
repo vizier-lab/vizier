@@ -427,6 +427,8 @@ export type TrailEvent =
       detachedId?: string
       /** The saved call's id, which its media usage records name. */
       callId?: string
+      /** When the call was saved, just before it ran. */
+      at?: string
     }
   // A detached script that finished while the turn ran: its delivery, one event per
   // script, at the round it reached the agent. `body` is the delivered text, shown when the

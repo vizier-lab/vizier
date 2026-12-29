@@ -1,4 +1,4 @@
-import { AgentPortraits, Button, MobileTopBar, ShellFrame, SigilProfilesProvider } from '@vizier/design'
+import { AgentPortraits, Button, MobileTopBar, PicturePreviews, ShellFrame, SigilProfilesProvider } from '@vizier/design'
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { Outlet, useLocation, useMatches, useNavigate, useParams } from 'react-router'
 import { motion } from 'motion/react'
@@ -54,7 +54,9 @@ export default function AppShell() {
     return (
         <SigilProfilesProvider profiles={profiles}>
             <AgentPortraits cardFor={cardFor}>
-                <Shell />
+                <PicturePreviews>
+                    <Shell />
+                </PicturePreviews>
             </AgentPortraits>
         </SigilProfilesProvider>
     )

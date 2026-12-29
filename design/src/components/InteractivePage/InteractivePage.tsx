@@ -1,6 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { IconButton } from "../IconButton/IconButton";
+import { GlassEdge, PictureLight } from "../PictureLight/PictureLight";
 
 export type InteractivePageProps = {
   title: ReactNode;
@@ -16,19 +17,24 @@ export type InteractivePageProps = {
   children: ReactNode;
 } & Omit<HTMLAttributes<HTMLElement>, "title">;
 
-/** The frame around agent-made HTML in a reply (X47): title, "sandboxed page", full screen. */
+/**
+ * The frame around agent-made HTML in a reply (X47): title, "sandboxed page", full screen. The page
+ * can't be read from out here, so unlike a picture's its bar takes no color from it.
+ */
 export function InteractivePage({ title, label = "sandboxed page", onFullscreen, actions, fill = false, children, className, ...rest }: InteractivePageProps) {
   return (
-    <section className={cx("overflow-hidden rounded-lg border border-border-strong", fill && "flex h-full flex-col", className)} {...rest}>
-      <header className="flex shrink-0 items-center gap-8 border-b border-border bg-surface py-6 pr-6 pl-12">
+    <section className={cx("relative isolate overflow-hidden rounded-xl surface-glass", fill && "flex h-full flex-col", className)} {...rest}>
+      <header className="relative isolate flex h-44 shrink-0 items-center gap-8 overflow-hidden pr-8 pl-14">
+        <PictureLight bar="above" />
         <h3 className="min-w-0 flex-1 truncate type-ui-medium text-fg">{title}</h3>
-        {label !== null && <span className="type-mono-xs text-faint">{label}</span>}
+        {label !== null && <span className="type-mono-xs text-soft">{label}</span>}
         {actions}
         {onFullscreen && (
           <IconButton variant="ghost" size="sm" icon="maximize" aria-label={fill ? "Exit full screen" : "Open full screen"} onClick={onFullscreen} />
         )}
       </header>
       <div className={cx("bg-ground", fill && "flex min-h-0 flex-1 flex-col")}>{children}</div>
+      <GlassEdge className="rounded-xl" />
     </section>
   );
 }

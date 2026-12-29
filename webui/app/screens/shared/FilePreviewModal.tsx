@@ -2,7 +2,8 @@ import { Button, DotGrid, FilePreview, FilePreviewNote, FilterTabs, Modal, Table
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { transport } from '../../api/transport'
 import { downloadFile } from '../../lib/download'
-import { loadPicture } from '../../lib/pictures'
+import { loadPicture, SCREEN_EDGE, useThumbs } from '../../lib/pictures'
+import { fileSize } from '../../lib/upload'
 import { Markdown } from './Markdown'
 import { usePromoteAction } from './filePromotion'
 import { useReplyAbout } from './references'
@@ -26,6 +27,7 @@ export type PreviewFile = {
 }
 
 const url = (file: PreviewFile) => file.url
+const pictureOf = (file: PreviewFile) => ({ key: file.key, name: file.name, size: file.size, path: url(file) })
 
 /** Minimal CSV parser: quotes, escaped quotes and CRLF. */
 export function parseCsv(text: string): string[][] {
@@ -85,6 +87,7 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
     const promote = usePromoteAction(file)
     const reply = useReplyAbout()({ name: file.name, path: file.url, gone: file.gone })
     const [loaded, setLoaded] = useState<Loaded | null>(null)
+    const thumbs = useThumbs()
     const [blobUrl, setBlobUrl] = useState<string | null>(null)
     const [failed, setFailed] = useState(false)
     const [view, setView] = useState<'table' | 'raw'>('table')
@@ -100,6 +103,7 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
         let revoke: string | null = null
         let alive = true
         if (file.gone) return setFailed(true)
+        if (type === 'image') thumbs.want(pictureOf(file))
         if (type === 'image' || type === 'pdf') {
             const read =
                 type === 'image'
@@ -128,7 +132,7 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             // The arrows move inside a field, a player or an open menu before they change the file.
-            if ((e.target as Element).closest?.('input, textarea, audio, video, [role="menu"], [role="slider"]')) return
+            if ((e.target as Element).closest?.('input, textarea, audio, video, [role="menu"], [role="slider"], [data-zoomed]')) return
             if (e.key === 'ArrowLeft' && index > 0) onIndex(index - 1)
             if (e.key === 'ArrowRight' && index < files.length - 1) onIndex(index + 1)
         }
@@ -157,12 +161,13 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
     const fitted = file.gone || !['pdf', 'csv', 'markdown', 'text'].includes(type)
 
     return (
-        <Modal open fill={!fitted} label={`Preview of ${file.name}`} onClose={onClose}>
+        <Modal open fill={!fitted} sheet={fitted} label={`Preview of ${file.name}`} onClose={onClose}>
         <FilePreview
             look={fitted ? 'fitted' : 'dialog'}
             stage={reads ? 'document' : 'fit'}
             name={file.name}
-            meta={[file.meta, note].filter(Boolean).join(' · ')}
+            meta={[file.meta ?? (file.size > 0 ? fileSize(file.size) : null), note].filter(Boolean).join(' · ')}
+            picture={type === 'image' && !gone ? { src: blobUrl ?? undefined, placeholder: thumbs.srcs[file.key], copyEdge: SCREEN_EDGE } : undefined}
             viewBar={
                 type === 'csv' && reads ? (
                     <FilterTabs
@@ -177,7 +182,12 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
             detailsOpen={detailsOpen}
             onDetailsOpenChange={setDetailsOpen}
             total={total}
-            files={files.map((f, i) => ({ name: f.name, current: i === index, onSelect: () => onIndex(i) }))}
+            files={files.map((f, i) => ({
+                name: f.name,
+                current: i === index,
+                onSelect: () => onIndex(i),
+                ...(kind(f) === 'image' && !f.gone && { src: thumbs.srcs[f.key], onNear: () => thumbs.want(pictureOf(f)) }),
+            }))}
             onPrevious={index > 0 ? () => onIndex(index - 1) : undefined}
             onNext={index < files.length - 1 ? () => onIndex(index + 1) : undefined}
             action={gone ? undefined : promote}
@@ -198,14 +208,8 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
             ) : type === 'audio' ? (
                 <div className="w-[min(448px,var(--fit-w))]"><Audio key={file.key} src={transport.assetUrl(url(file))} path={url(file)} /></div>
             ) : type === 'video' ? (
-                <video key={file.key} src={transport.assetUrl(url(file))} controls preload="metadata" aria-label={file.name} className="rounded-sm" />
-            ) : type === 'image' ? (
-                blobUrl ? (
-                    <img src={blobUrl} alt={file.name} className="object-contain" />
-                ) : (
-                    <DotGrid label="Loading" />
-                )
-            ) : type === 'pdf' ? (
+                <video key={file.key} src={transport.assetUrl(url(file))} controls preload="metadata" aria-label={file.name} />
+            ) : type === 'image' ? null : type === 'pdf' ? (
                 blobUrl ? (
                     <iframe src={blobUrl} title={file.name} className="size-full rounded-sm border border-border bg-surface" />
                 ) : (

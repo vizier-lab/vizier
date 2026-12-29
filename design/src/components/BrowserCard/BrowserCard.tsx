@@ -3,8 +3,9 @@ import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { Button } from "../Button/Button";
 import { Modal } from "../Dialog/Dialog";
-import { DotLoader } from "../DotLoader/DotLoader";
+import { DotField } from "../DotField/DotField";
 import { IconButton } from "../IconButton/IconButton";
+import { GlassEdge, PictureLight } from "../PictureLight/PictureLight";
 import { keyInput, modifiers, mouseButton, pagePoint, viewSize, type PageInput } from "./pageInput";
 
 /** `idle`: open, with nothing happening in it. */
@@ -49,9 +50,9 @@ export type BrowserCardProps = {
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
 const STATES: Record<BrowserCardState, { word: string; text: string; dot: string }> = {
-  working: { word: "live", text: "text-live-text", dot: "bg-live animate-dot-wave motion-reduce:animate-none" },
-  idle: { word: "open", text: "text-faint", dot: "bg-dot-off" },
-  waiting: { word: "paused", text: "text-faint", dot: "bg-dot-off" },
+  working: { word: "live", text: "text-fg", dot: "bg-live animate-dot-wave motion-reduce:animate-none" },
+  idle: { word: "open", text: "text-soft", dot: "bg-faint" },
+  waiting: { word: "paused", text: "text-soft", dot: "bg-faint" },
   driving: { word: "you", text: "text-fg", dot: "bg-ink" },
 };
 
@@ -167,10 +168,36 @@ function DrivenPage({
   );
 }
 
-/** The person's controls while they drive: history, the address, the size of the view, hand back. */
+/** The page's sound, on or off. */
+function SoundButton({ muted, onToggle }: { muted?: boolean; onToggle?: () => void }) {
+  if (muted == null || !onToggle) return null;
+  return <IconButton variant="ghost" size="sm" icon={muted ? "volume-x" : "volume-2"} aria-label={muted ? "Turn sound on" : "Mute"} onClick={onToggle} />;
+}
+
+function Address({ host, path, className }: { host: string; path?: string; className?: string }) {
+  return (
+    <span className={cx("min-w-0 flex-1 truncate type-mono-sm", className)} title={`${host}${path ?? ""}`}>
+      <span className="text-fg">{host}</span>
+      {path && <span className="text-soft">{path}</span>}
+    </span>
+  );
+}
+
+function TabCount({ tabs }: { tabs?: number }) {
+  return tabs != null && tabs > 1 ? <span className="shrink-0 rounded-pill border border-border-strong px-8 type-mono-xs text-soft">{tabs} tabs</span> : null;
+}
+
+/** The bar over the page. */
+const BAR = "relative isolate flex h-44 items-center overflow-hidden text-soft";
+
+/** The bar while the person drives: history, the address, the size of the view, hand back. */
 function DriveBar({
   host,
   path,
+  src,
+  tabs,
+  muted,
+  onToggleSound,
   expanded,
   onExpand,
   onNavigate,
@@ -178,13 +205,19 @@ function DriveBar({
 }: {
   host: string;
   path?: string;
+  /** The page's picture. */
+  src: string;
+  tabs?: number;
+  muted?: boolean;
+  onToggleSound?: () => void;
   expanded: boolean;
   onExpand?: () => void;
   onNavigate?: BrowserCardProps["onNavigate"];
   onHandBack?: () => void;
 }) {
   return (
-    <div className="flex h-36 items-center gap-2 border-t border-border pr-6 pl-4 text-muted">
+    <div className={cx(BAR, "gap-2 pr-8 pl-6")}>
+      <PictureLight bar="above" pictures={[{ src }]} />
       {onNavigate && (
         <>
           <IconButton variant="ghost" size="sm" icon="chevron-left" aria-label="Back" onClick={() => onNavigate("back")} />
@@ -192,10 +225,9 @@ function DriveBar({
           <IconButton variant="ghost" size="sm" icon="refresh" aria-label="Reload" onClick={() => onNavigate("reload")} />
         </>
       )}
-      <span className="ml-6 min-w-0 flex-1 truncate type-mono-sm" title={`${host}${path ?? ""}`}>
-        <span className="text-fg">{host}</span>
-        {path && <span className="text-faint">{path}</span>}
-      </span>
+      <Address host={host} path={path} className="ml-6" />
+      <TabCount tabs={tabs} />
+      <SoundButton muted={muted} onToggle={onToggleSound} />
       {onExpand && (
         <IconButton
           variant="ghost"
@@ -264,47 +296,44 @@ export function BrowserCard({
     <div
       role="group"
       aria-label={`The agent's browser on ${host}`}
-      className={cx("overflow-hidden rounded-lg border bg-surface", waiting ? "border-border-hover" : "border-border", className)}
+      className={cx("relative isolate overflow-hidden rounded-xl surface-glass", className)}
       {...rest}
     >
-      <div className="flex h-36 items-center gap-8 pr-6 pl-10 text-muted">
-        <Icon name="globe" size={14} />
-        <span className="min-w-0 flex-1 truncate type-mono-sm" title={`${host}${path ?? ""}`}>
-          <span className="text-fg">{host}</span>
-          {path && <span className="text-faint">{path}</span>}
+      {!driving && !elsewhere && (
+        <span className="absolute inset-x-0 top-0 -z-10 h-76">
+          <PictureLight bar="above" pictures={frame && [{ src: frame.src }]} />
         </span>
-        {tabs != null && tabs > 1 && (
-          <span className="shrink-0 rounded-pill border border-border px-8 type-mono-xs text-faint">{tabs} tabs</span>
-        )}
-        <span className={cx("inline-flex shrink-0 items-center gap-6 type-mono-xs", mark.text)}>
-          <span aria-hidden className={cx("size-6 rounded-pill", mark.dot)} />
-          {mark.word}
-        </span>
-        {muted != null && onToggleSound && (
-          <IconButton
-            variant="ghost"
-            size="sm"
-            icon={muted ? "volume-x" : "volume-2"}
-            aria-label={muted ? "Turn sound on" : "Mute"}
-            onClick={onToggleSound}
-          />
-        )}
-        {onTakeOver && !waiting && state !== "driving" && (
-          <IconButton variant="ghost" size="sm" icon="hand" aria-label="Take over the browser" onClick={onTakeOver} />
-        )}
-        {onClose && state !== "driving" && (
-          <IconButton variant="ghost" size="sm" icon="close" aria-label="Close the browser" onClick={onClose} />
-        )}
-      </div>
-      {driving && (
+      )}
+      {driving ? (
         <DriveBar
           host={host}
           path={path}
+          src={frame!.src}
+          tabs={tabs}
+          muted={muted}
+          onToggleSound={onToggleSound}
           expanded={false}
           onExpand={() => setExpanded(true)}
           onNavigate={onNavigate}
           onHandBack={onHandBack}
         />
+      ) : (
+        <div className={cx(BAR, "gap-8 pr-8 pl-14")}>
+          <Icon name="globe" size={14} />
+          <Address host={host} path={path} />
+          <TabCount tabs={tabs} />
+          <span className={cx("inline-flex shrink-0 items-center gap-6 type-mono-xs", mark.text)}>
+            <span aria-hidden className={cx("size-6 rounded-pill", mark.dot)} />
+            {mark.word}
+          </span>
+          <SoundButton muted={muted} onToggle={onToggleSound} />
+          {onTakeOver && !waiting && state !== "driving" && (
+            <IconButton variant="ghost" size="sm" icon="hand" aria-label="Take over the browser" onClick={onTakeOver} />
+          )}
+          {onClose && state !== "driving" && (
+            <IconButton variant="ghost" size="sm" icon="close" aria-label="Close the browser" onClick={onClose} />
+          )}
+        </div>
       )}
       {elsewhere ? (
         <div className="flex flex-col items-start gap-10 border-t border-border px-12 py-12">
@@ -317,21 +346,19 @@ export function BrowserCard({
       ) : (
       <div
         ref={inline}
-        className="relative overflow-hidden border-t border-border bg-panel"
+        className="relative overflow-hidden"
         style={{ aspectRatio: frame ? `${frame.width} / ${frame.height}` : "16 / 10" }}
       >
         {driving && !expanded ? (
           <DrivenPage frame={frame!} host={host} onPageInput={onPageInput!} autoFocus />
         ) : frame ? (
-          <img src={frame.src} alt={`The page at ${host}`} className="size-full object-contain object-top" />
+          <img src={frame.src} alt={`The page at ${host}`} className="size-full object-contain object-top picture-melt-top" />
         ) : (
-          <span className="flex size-full items-center justify-center">
-            <DotLoader tone="muted" label="Loading the page" />
-          </span>
+          <DotField label="Loading the page" />
         )}
         {state === "working" && frame && target && <Marker frame={frame} target={target} />}
         {state === "working" && caption && (
-          <span className="absolute bottom-10 left-10 flex max-w-[calc(100%-20px)] items-center gap-6 rounded-pill border border-border-strong surface-float py-4 pr-10 pl-8 type-small text-fg shadow-dialog">
+          <span className="absolute bottom-10 left-10 flex max-w-[calc(100%-20px)] items-center gap-6 rounded-pill border border-border-strong surface-veil py-4 pr-10 pl-8 type-small text-fg shadow-chip">
             <span aria-hidden className="size-6 shrink-0 rounded-pill bg-live" />
             <span className="truncate">{caption}</span>
           </span>
@@ -353,10 +380,11 @@ export function BrowserCard({
           </button>
         )}
         {waiting && (
-          <div className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-panel/80 p-16 backdrop-blur-[2px]">
-            <div className="m-auto flex max-w-340 flex-col items-center gap-10 text-center">
+          <div className="absolute inset-0 flex items-center justify-center overflow-y-auto surface-veil p-16">
+            <span aria-hidden className="pointer-events-none absolute inset-0 veil-dots" />
+            <div className="relative m-auto flex max-w-340 flex-col items-center gap-10 text-center">
               <span className="type-ui-strong text-fg">{ask?.title ?? "The agent needs you"}</span>
-              {ask?.detail && <span className="type-small-para text-muted">{ask.detail}</span>}
+              {ask?.detail && <span className="type-small-para text-soft">{ask.detail}</span>}
               <span className="flex flex-wrap justify-center gap-8">
                 {onTakeOver && (
                   <Button variant="primary" size="sm" icon="hand" onClick={onTakeOver}>
@@ -396,16 +424,20 @@ export function BrowserCard({
         )}
       </div>
       )}
+      <GlassEdge className="rounded-xl" />
       {driving && (
         // Escape closes the larger view and the person keeps driving here.
         <Modal open={expanded} onClose={() => setExpanded(false)} label={`The agent's browser on ${host}`}>
           <div
-            className="flex flex-col overflow-hidden rounded-lg border border-border-strong bg-surface shadow-dialog"
-            style={{ width: `min(94vw, ${frame!.width}px, calc((92vh - 37px) * ${frame!.width / frame!.height}))` }}
+            className="flex flex-col overflow-hidden rounded-xl border border-border-strong surface-lifted shadow-dialog"
+            style={{ width: `min(94vw, ${frame!.width}px, calc((92vh - 45px) * ${frame!.width / frame!.height}))` }}
           >
             <DriveBar
               host={host}
               path={path}
+              src={frame!.src}
+              muted={muted}
+              onToggleSound={onToggleSound}
               expanded
               onExpand={() => setExpanded(false)}
               onNavigate={onNavigate}
