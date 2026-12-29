@@ -14,8 +14,13 @@ impl Notifications for NotificationsRpcs {
         &self,
         request: Request<proto::CountNotificationsRequest>,
     ) -> Result<Response<proto::CountNotificationsResponse>, Status> {
-        let (user, _) = self.0.caller(request, "count_notifications").await?;
-        serve(async { vizier_core::service::notifications::count(&self.0.svc, &user).await }).await
+        let (user, message) = self.0.caller(request, "count_notifications").await?;
+        serve(vizier_core::service::notifications::count(
+            &self.0.svc,
+            &user,
+            message.category.as_deref(),
+        ))
+        .await
     }
 
     async fn list_notifications(
@@ -29,6 +34,7 @@ impl Notifications for NotificationsRpcs {
                 &self.0.svc,
                 &user,
                 query.filter.as_deref(),
+                message.category.as_deref(),
                 query.before.as_deref(),
                 query.limit,
             )
@@ -54,9 +60,13 @@ impl Notifications for NotificationsRpcs {
         &self,
         request: Request<proto::ReadAllNotificationsRequest>,
     ) -> Result<Response<proto::ReadAllNotificationsResponse>, Status> {
-        let (user, _) = self.0.caller(request, "read_all_notifications").await?;
-        serve(async { vizier_core::service::notifications::read_all(&self.0.svc, &user).await })
-            .await
+        let (user, message) = self.0.caller(request, "read_all_notifications").await?;
+        serve(vizier_core::service::notifications::read_all(
+            &self.0.svc,
+            &user,
+            message.category.as_deref(),
+        ))
+        .await
     }
 
     async fn read_chat_notifications(
@@ -68,6 +78,7 @@ impl Notifications for NotificationsRpcs {
             &self.0.svc,
             &user,
             message.href.as_deref(),
+            message.category.as_deref(),
         ))
         .await
     }
@@ -82,6 +93,7 @@ impl Notifications for NotificationsRpcs {
             &user,
             message.id,
             message.read,
+            message.category.as_deref(),
         ))
         .await
     }

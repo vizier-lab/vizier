@@ -366,6 +366,7 @@ Cost.cache_read 1
 Cost.cache_write 2
 Cost.input 3
 Cost.output 4
+CountNotificationsRequest.category 1
 CountNotificationsResponse.data 1
 CountNotificationsResponseData.all 1
 CountNotificationsResponseData.read 2
@@ -1762,6 +1763,7 @@ ListMemoryHistoryResponse.data 1
 ListNotificationsRequest.filter 1
 ListNotificationsRequest.before 2
 ListNotificationsRequest.limit 3
+ListNotificationsRequest.category 4
 ListNotificationsResponse.data 1
 ListNotificationsResponseData.counts 1
 ListNotificationsResponseData.items 2
@@ -2268,11 +2270,13 @@ Rank.Enum.failed 4
 ReactionEntry.emoji 1
 ReactionEntry.user_id 2
 ReactionEntry.user_name 3
+ReadAllNotificationsRequest.category 1
 ReadAllNotificationsResponse.data 1
 ReadAllNotificationsResponseData.all 1
 ReadAllNotificationsResponseData.read 2
 ReadAllNotificationsResponseData.unread 3
 ReadChatNotificationsRequest.href 1
+ReadChatNotificationsRequest.category 2
 ReadChatNotificationsResponse.data 1
 ReadChatNotificationsResponseData.all 1
 ReadChatNotificationsResponseData.read 2
@@ -2538,6 +2542,7 @@ SetInstallKindResponseData.turned_off_at 8
 SetInstallKindResponseData.turned_off_by 9
 SetNotificationReadRequest.id 1
 SetNotificationReadRequest.read 2
+SetNotificationReadRequest.category 3
 SetNotificationReadResponse.data 1
 SetNotificationReadResponseData.all 1
 SetNotificationReadResponseData.read 2
@@ -2601,6 +2606,7 @@ SpeechPlace.Enum.server 2
 SpeechPlace.Enum.device 3
 StartDreamRequest.agent_id 1
 StartDreamResponse.data 1
+StreamInboxRequest.category 1
 SttProvider.Enum.openai 1
 SttProvider.Enum.openrouter 2
 SttProvider.Enum.elevenlabs 3

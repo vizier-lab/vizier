@@ -562,7 +562,7 @@ mod tests {
             .await;
         assert_eq!(
             n.storage
-                .notification_counts("u", &["gone".into()])
+                .notification_counts("u", &["gone".into()], &[])
                 .await
                 .unwrap()
                 .all,
@@ -581,7 +581,7 @@ mod tests {
             .await;
         let items = n
             .storage
-            .list_notifications("u", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("u", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(items.len(), 1);
@@ -620,7 +620,7 @@ mod tests {
         agent(&conn, "a");
         // No transport installed: the table is still the source of truth.
         n.task_run_ended("a", "brief", "Brief", 1, TaskRunState::Answered, crate::time::now()).await;
-        assert_eq!(n.storage.notification_counts("u", &["a".into()]).await.unwrap().all, 1);
+        assert_eq!(n.storage.notification_counts("u", &["a".into()], &[]).await.unwrap().all, 1);
     }
 
     fn finished(origin: VizierSession) -> crate::schema::DetachedScript {
@@ -651,7 +651,7 @@ mod tests {
         for channel in [VizierChannelId::DiscordChanel(1), VizierChannelId::TelegramChannel(2)] {
             n.detached_finished(&finished(VizierSession("a".into(), channel, None))).await;
         }
-        assert_eq!(n.storage.notification_counts("u", &["a".into()]).await.unwrap().all, 0);
+        assert_eq!(n.storage.notification_counts("u", &["a".into()], &[]).await.unwrap().all, 0);
     }
 
     #[tokio::test]
@@ -668,7 +668,7 @@ mod tests {
         n.detached_finished(&finished(origin.clone())).await;
         let items = n
             .storage
-            .list_notifications("u", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("u", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(items.len(), 1);
@@ -713,7 +713,7 @@ mod tests {
         n.chat_replied(&session, "h-app", crate::time::now()).await;
         let mine = n
             .storage
-            .list_notifications("u-ana", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("u-ana", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(mine[0].href, "/apps/ap_7Habits/sched-review");
@@ -736,7 +736,7 @@ mod tests {
 
         let mine = n
             .storage
-            .list_notifications("u-ana", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("u-ana", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(mine.len(), 1);
@@ -745,7 +745,7 @@ mod tests {
         assert_eq!(mine[0].href, "/a/chat/topic-1");
         assert_eq!(
             n.storage
-                .list_notifications("u-bob", &["a".into()], NotificationFilter::All, None, 10)
+                .list_notifications("u-bob", &["a".into()], NotificationFilter::All, &[], None, 10)
                 .await
                 .unwrap()
                 .len(),
@@ -758,7 +758,7 @@ mod tests {
         n.chat_replied(&discord, "h-2", crate::time::now()).await;
         assert_eq!(
             n.storage
-                .list_notifications("u-ana", &["a".into()], NotificationFilter::All, None, 10)
+                .list_notifications("u-ana", &["a".into()], NotificationFilter::All, &[], None, 10)
                 .await
                 .unwrap()
                 .len(),
@@ -793,7 +793,7 @@ mod tests {
         n.chat_replied(&session, &uid, crate::time::now()).await;
         let rows = n
             .storage
-            .list_notifications("u-ana", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("u-ana", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(rows.len(), 1);
@@ -809,7 +809,7 @@ mod tests {
         n.task_run_ended("a", "brief", "Weekly brief", 3, TaskRunState::Answered, crate::time::now()).await;
         let rows = n
             .storage
-            .list_notifications("u", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("u", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(rows[0].title.as_deref(), Some("Weekly brief"));
@@ -837,7 +837,7 @@ mod tests {
             .unwrap();
         let rows = n
             .storage
-            .list_notifications("u", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("u", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(rows.len(), 1);

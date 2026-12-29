@@ -17,12 +17,12 @@ const EMPTY_STATES = {
     all: {
         icon: 'bell' as const,
         title: 'Nothing yet',
-        message: 'Task runs, dreams, background work and connection changes will show up here.',
+        message: 'Replies in your chats, and anything that fails, will show up here.',
     },
     unread: {
         icon: 'circle-check' as const,
         title: 'You’re all caught up.',
-        message: 'New notifications will appear here.',
+        message: 'New replies and failures will appear here.',
     },
 }
 

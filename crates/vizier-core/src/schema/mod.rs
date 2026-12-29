@@ -72,7 +72,7 @@ pub use integration::{
 };
 pub use notification::{
     ChatUnread, InsertedNotification, NotificationCategory, NotificationCounts, NotificationDraft,
-    NotificationFilter, NotificationItem, NotificationPage, NotificationTone,
+    NotificationFilter, NotificationItem, NotificationKind, NotificationPage, NotificationTone,
 };
 pub use provider::{
     CustomModel, CustomProtocol, CustomProvider, LimitsEdited, ProfileEntry, ProviderCredentials,

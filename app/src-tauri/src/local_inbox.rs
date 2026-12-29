@@ -19,6 +19,10 @@ use crate::{
 /// How long after a local notification focusing the window counts as answering it.
 const ANSWER_WINDOW: Duration = Duration::from_secs(60);
 
+/// What the window's own inbox shows (`SHOWN` in `webui/app/api/endpoints/notifications.ts`), so
+/// switching accounts does not change what is announced.
+const SHOWN: &str = "chat_reply,failed";
+
 pub type Announce = Arc<dyn Fn(String, String) + Send + Sync>;
 
 #[derive(Default)]
@@ -63,7 +67,7 @@ impl LocalInbox {
                 announce(title, body);
             }
         });
-        match engine.open_inbox(sink).await {
+        match engine.open_inbox(Some(SHOWN), sink).await {
             Ok(stream) => {
                 // Another sync may have opened one meanwhile; keep only one.
                 let mut held = lock(&self.stream);

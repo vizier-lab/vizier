@@ -233,9 +233,10 @@ impl Inboxes {
     pub async fn open(
         &self,
         backend: &dyn Backend,
+        category: Option<&str>,
         sink: impl Fn(Value) + Send + Sync + 'static,
     ) -> Result<u64, TopicRefused> {
-        let stream = backend.open_inbox(Box::new(sink)).await?;
+        let stream = backend.open_inbox(category, Box::new(sink)).await?;
         let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
         lock(&self.open).insert(id, stream);
         Ok(id)

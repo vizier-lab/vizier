@@ -30,7 +30,10 @@ export interface TopicHandle {
 }
 
 /** The inbox stream (`GET /inbox/stream`, `inbox_open`): pushed frames, nothing sent back. */
-export type InboxOptions = TopicOptions
+export type InboxOptions = TopicOptions & {
+    /** Only these notifications: category names and `failed`, comma-separated. */
+    category: string
+}
 
 export interface InboxHandle {
     readonly isOpen: boolean

@@ -11,4 +11,8 @@ service Inbox {
 }
 
 message StreamInboxRequest {
+  // Only these notifications, comma-separated: category names, and `failed` for anything that
+  // failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+  // cover the same ones.
+  optional string category = 1;
 }

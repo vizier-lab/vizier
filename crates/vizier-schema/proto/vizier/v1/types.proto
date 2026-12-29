@@ -1422,8 +1422,7 @@ message NoLinkReason {
   }
 }
 
-// What kind of event a notification records. Exposed for semantics and tests; never offered as
-// a filter.
+// What kind of event a notification records. A client may ask for some categories only.
 message NotificationCategory {
   enum Enum {
     NOTIFICATION_CATEGORY_UNSPECIFIED = 0;

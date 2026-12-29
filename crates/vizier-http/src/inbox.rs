@@ -9,9 +9,11 @@
 use tokio::sync::broadcast::{self, error::{RecvError, TryRecvError}};
 use vizier_core::{
     auth::{AuthMethod, Principal},
+    schema::NotificationKind,
     service::{
         ServiceError, Services,
         inbox::{self, Delivery, InboxFrame},
+        notifications,
     },
     transport::InboxEvent,
 };
@@ -25,6 +27,8 @@ pub struct InboxConnection {
     services: Services,
     user_id: String,
     method: AuthMethod,
+    /// The kinds this client asked for; empty for all of them.
+    kinds: Vec<NotificationKind>,
     events: broadcast::Receiver<InboxEvent>,
     out: flume::Sender<serde_json::Value>,
 }
@@ -41,24 +45,28 @@ fn json(frame: &InboxFrame) -> Option<serde_json::Value> {
 
 impl InboxConnection {
     /// Subscribes **first**, then reads the snapshot and sends it as `hello`, so an event that
-    /// happens in between is delivered rather than lost.
+    /// happens in between is delivered rather than lost. `category` names the notification
+    /// kinds to send, comma-separated; without it, all of them.
     pub async fn open(
         state: &HTTPState,
         principal: &Principal,
+        category: Option<&str>,
         out: flume::Sender<serde_json::Value>,
     ) -> Result<Self, ServiceError> {
-        Self::open_on(&state.deps, principal, out).await
+        Self::open_on(&state.deps, principal, category, out).await
     }
 
     /// [`InboxConnection::open`] on the engine's dependencies, for a gateway without the HTTP state.
     pub async fn open_on(
         deps: &vizier_core::dependencies::VizierDependencies,
         principal: &Principal,
+        category: Option<&str>,
         out: flume::Sender<serde_json::Value>,
     ) -> Result<Self, ServiceError> {
+        let kinds = notifications::kinds(category)?;
         let services = Services::new(deps.clone());
         let events = deps.transport.subscribe_inbox_events();
-        let hello = inbox::hello(&services, principal).await?;
+        let hello = inbox::hello(&services, principal, &kinds).await?;
         if let Some(value) = json(&hello) {
             // The receiver is already gone: there is nobody to serve.
             out.send(value)
@@ -68,6 +76,7 @@ impl InboxConnection {
             services,
             user_id: principal.user_id.clone(),
             method: principal.method.clone(),
+            kinds,
             events,
             out,
         })
@@ -101,7 +110,7 @@ impl InboxConnection {
             }
 
             if !batch.is_empty() {
-                match inbox::deliver(&self.services, &self.user_id, self.method.clone(), &batch).await {
+                match inbox::deliver(&self.services, &self.user_id, self.method.clone(), &self.kinds, &batch).await {
                     Delivery::Close => return,
                     Delivery::Frames(frames) => {
                         for frame in &frames {
@@ -116,7 +125,7 @@ impl InboxConnection {
 
             // Events were lost, so the client's picture may be wrong: start it over.
             if lagged {
-                match inbox::hello_for(&self.services, &self.user_id, self.method.clone()).await {
+                match inbox::hello_for(&self.services, &self.user_id, self.method.clone(), &self.kinds).await {
                     Ok(hello) => {
                         if let Some(value) = json(&hello)
                             && self.out.send_async(value).await.is_err()

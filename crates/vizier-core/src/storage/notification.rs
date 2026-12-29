@@ -8,7 +8,7 @@ use anyhow::Result;
 
 use crate::{
     schema::{
-        ChatUnread, InsertedNotification, NotificationCounts, NotificationDraft, NotificationFilter,
+        ChatUnread, InsertedNotification, NotificationKind, NotificationCounts, NotificationDraft, NotificationFilter,
         NotificationItem,
     },
     storage::VizierStorage,
@@ -27,12 +27,14 @@ pub trait NotificationStorage {
         drafts: &[NotificationDraft],
     ) -> Result<Vec<InsertedNotification>>;
 
-    /// Newest first, filtered by state and the visible agent whitelist.
+    /// Newest first, filtered by state, category and the visible agent whitelist. Here and below,
+    /// no `kinds` means every row.
     async fn list_notifications(
         &self,
         user_id: &str,
         agents: &[String],
         filter: NotificationFilter,
+        kinds: &[NotificationKind],
         before: Option<(Timestamp, i64)>,
         limit: usize,
     ) -> Result<Vec<NotificationItem>>;
@@ -42,12 +44,18 @@ pub trait NotificationStorage {
         &self,
         user_id: &str,
         agents: &[String],
+        kinds: &[NotificationKind],
     ) -> Result<NotificationCounts>;
 
     /// The highest id this person may see over the visible agents and the retention window,
     /// or `0` when there is none. Ids only grow, so a client that holds this id has seen
     /// everything up to it.
-    async fn latest_notification_id(&self, user_id: &str, agents: &[String]) -> Result<i64>;
+    async fn latest_notification_id(
+        &self,
+        user_id: &str,
+        agents: &[String],
+        kinds: &[NotificationKind],
+    ) -> Result<i64>;
 
     /// Read/unread for one visible notification; false when missing, invisible or expired.
     async fn set_notification_read(
@@ -65,6 +73,7 @@ pub trait NotificationStorage {
         user_id: &str,
         at: Timestamp,
         agents: &[String],
+        kinds: &[NotificationKind],
     ) -> Result<u64>;
 
     async fn purge_notifications_before(&self, at: Timestamp) -> Result<usize>;
@@ -93,11 +102,12 @@ impl NotificationStorage for VizierStorage {
         user_id: &str,
         agents: &[String],
         filter: NotificationFilter,
+        kinds: &[NotificationKind],
         before: Option<(Timestamp, i64)>,
         limit: usize,
     ) -> Result<Vec<NotificationItem>> {
         self.0
-            .list_notifications(user_id, agents, filter, before, limit)
+            .list_notifications(user_id, agents, filter, kinds, before, limit)
             .await
     }
 
@@ -105,12 +115,18 @@ impl NotificationStorage for VizierStorage {
         &self,
         user_id: &str,
         agents: &[String],
+        kinds: &[NotificationKind],
     ) -> Result<NotificationCounts> {
-        self.0.notification_counts(user_id, agents).await
+        self.0.notification_counts(user_id, agents, kinds).await
     }
 
-    async fn latest_notification_id(&self, user_id: &str, agents: &[String]) -> Result<i64> {
-        self.0.latest_notification_id(user_id, agents).await
+    async fn latest_notification_id(
+        &self,
+        user_id: &str,
+        agents: &[String],
+        kinds: &[NotificationKind],
+    ) -> Result<i64> {
+        self.0.latest_notification_id(user_id, agents, kinds).await
     }
 
     async fn set_notification_read(
@@ -131,8 +147,9 @@ impl NotificationStorage for VizierStorage {
         user_id: &str,
         at: Timestamp,
         agents: &[String],
+        kinds: &[NotificationKind],
     ) -> Result<u64> {
-        self.0.mark_all_notifications_read(user_id, at, agents).await
+        self.0.mark_all_notifications_read(user_id, at, agents, kinds).await
     }
 
     async fn purge_notifications_before(&self, at: Timestamp) -> Result<usize> {

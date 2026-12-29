@@ -69,7 +69,11 @@ impl Fixture {
     }
 
     async fn connect(&self, token: &str) -> Socket {
-        let url = format!("ws://127.0.0.1:{}/api/v1/inbox/stream?token={token}", self.port);
+        self.connect_to(token, "").await
+    }
+
+    async fn connect_to(&self, token: &str, query: &str) -> Socket {
+        let url = format!("ws://127.0.0.1:{}/api/v1/inbox/stream?token={token}{query}", self.port);
         for _ in 0..50 {
             if let Ok((socket, _)) = tokio_tungstenite::connect_async(&url).await {
                 return socket;
@@ -169,7 +173,7 @@ async fn read_state_reaches_every_socket_of_that_person_and_nobody_else() {
 
     let services = fx.services();
     let principal = services.principal_for(&olive_id, AuthMethod::Jwt).await.unwrap();
-    notifications::set_read(&services, &principal, id.as_i64().unwrap(), Some(true)).await.unwrap();
+    notifications::set_read(&services, &principal, id.as_i64().unwrap(), Some(true), None).await.unwrap();
 
     for socket in [&mut first, &mut second] {
         let read = frame(socket).await;
@@ -209,6 +213,60 @@ async fn someone_who_cannot_view_the_agent_is_told_nothing_about_it() {
     let pushed = frame(&mut socket).await;
     assert_eq!(pushed["type"], "notification");
     assert_eq!(pushed["item"]["agent_id"], "beta");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stream_of_chat_replies_carries_and_counts_nothing_else() {
+    use vizier_core::schema::{NotificationCategory, NotificationDraft, NotificationTone};
+    let fx = start(300).await;
+    let (olive_id, olive) = fx.person("olive", true).await;
+    fx.runtime.deps().storage.create_agent("alpha", &agent(None)).await.unwrap();
+
+    let mut chats = fx.connect_to(&olive, "&category=chat_reply,failed").await;
+    let mut all = fx.connect(&olive).await;
+    assert_eq!(frame(&mut chats).await["type"], "hello");
+    assert_eq!(frame(&mut all).await["type"], "hello");
+
+    fx.run_ended("alpha", 1).await;
+    assert_eq!(frame(&mut all).await["type"], "notification");
+    assert_eq!(
+        frame(&mut chats).await,
+        json!({ "type": "activity", "agent_id": "alpha", "category": "task_run" }),
+        "it is told that something happened, and nothing of the row"
+    );
+
+    fx.runtime
+        .deps()
+        .notifications
+        .record(NotificationDraft {
+            event_key: "chat:1".into(),
+            agent_id: "alpha".into(),
+            audience_user_id: Some(olive_id.clone()),
+            category: NotificationCategory::ChatReply,
+            tone: NotificationTone::Default,
+            summary: "Replied in your conversation.".into(),
+            href: "/alpha/chat/one".into(),
+            created_at: vizier_core::time::now(),
+            source_session: None,
+            source_title: None,
+            excerpt: None,
+            workspace_id: None,
+            author: None,
+        })
+        .await;
+    let pushed = frame(&mut chats).await;
+    assert_eq!(pushed["type"], "notification");
+    assert_eq!(pushed["item"]["category"], "chat_reply");
+    assert_eq!(pushed["counts"]["all"], 1, "the task run is not counted");
+    assert_eq!(frame(&mut all).await["counts"]["all"], 2);
+
+    // Marking the chats read must not tell the other client that everything is read.
+    let services = fx.services();
+    let principal = services.principal_for(&olive_id, AuthMethod::Jwt).await.unwrap();
+    let counts = notifications::read_all(&services, &principal, Some("chat_reply")).await.unwrap();
+    assert_eq!((counts.all, counts.unread), (1, 0));
+    assert_eq!(frame(&mut all).await["type"], "resync");
+    assert_eq!(notifications::count(&services, &principal, None).await.unwrap().unread, 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

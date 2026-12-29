@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 12
+    "minor": 13
   },
   "openapi": {
     "components": {
@@ -13810,6 +13810,28 @@
               "required": [
                 "item",
                 "counts",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "agent_id": {
+                  "type": "string"
+                },
+                "category": {
+                  "$ref": "#/components/schemas/NotificationCategory"
+                },
+                "type": {
+                  "enum": [
+                    "activity"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "agent_id",
+                "category",
                 "type"
               ],
               "type": "object"
@@ -30446,8 +30468,27 @@
       "/inbox/stream": {
         "get": {
           "operationId": "stream_inbox",
+          "parameters": [
+            {
+              "in": "query",
+              "name": "category",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
           "responses": {
             "101": {},
+            "400": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            },
             "401": {
               "content": {
                 "application/json": {
@@ -30867,6 +30908,14 @@
                   "null"
                 ]
               }
+            },
+            {
+              "in": "query",
+              "name": "category",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
             }
           ],
           "responses": {
@@ -30910,6 +30959,16 @@
       "/notifications/chats/read": {
         "post": {
           "operationId": "read_chat_notifications",
+          "parameters": [
+            {
+              "in": "query",
+              "name": "category",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
           "requestBody": {
             "content": {
               "application/json": {
@@ -30945,12 +31004,31 @@
       "/notifications/count": {
         "get": {
           "operationId": "count_notifications",
+          "parameters": [
+            {
+              "in": "query",
+              "name": "category",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
           "responses": {
             "200": {
               "content": {
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/APIResponse_NotificationCounts"
+                  }
+                }
+              }
+            },
+            "400": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
                   }
                 }
               }
@@ -30961,12 +31039,31 @@
       "/notifications/read-all": {
         "post": {
           "operationId": "read_all_notifications",
+          "parameters": [
+            {
+              "in": "query",
+              "name": "category",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
           "responses": {
             "200": {
               "content": {
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/APIResponse_NotificationCounts"
+                  }
+                }
+              }
+            },
+            "400": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
                   }
                 }
               }
@@ -30985,6 +31082,14 @@
               "schema": {
                 "format": "int64",
                 "type": "integer"
+              }
+            },
+            {
+              "in": "query",
+              "name": "category",
+              "required": false,
+              "schema": {
+                "type": "string"
               }
             }
           ],
