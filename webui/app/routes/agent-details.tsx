@@ -37,7 +37,7 @@ export default function AgentDetails() {
                         label={agent?.name ?? agentId}
                     />
                     <div className="flex min-w-0 flex-col gap-4">
-                        <h1 className="truncate type-title text-fg">{agent?.name ?? agentId}</h1>
+                        <h1 data-agent={agentId} className="truncate type-title text-fg">{agent?.name ?? agentId}</h1>
                         <Status
                             state={state}
                             font="mono-xs"

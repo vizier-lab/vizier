@@ -7,14 +7,14 @@ import { useSigilProfile } from "../../lib/SigilProfiles";
 import { dotColor, mixHex, resolveProfile, themeEnds, toneRamp, type AgentProfile, type ProfileStyle } from "../../lib/agentFace";
 import { sigilCells, sigilSignalCell } from "./sigilCells";
 
-export type SigilSize = "mini" | "xs" | "sm" | "md" | "tile" | "rail" | "lg" | "xl";
+export type SigilSize = "mini" | "xs" | "sm" | "md" | "tile" | "rail" | "lg" | "xl" | "portrait";
 
 export type SigilProps = {
   /** The agent id the pattern is drawn from, unless the profile gives a seed. */
   agentId: string;
   /** How the face looks. Defaults to the profile the surrounding `SigilProfilesProvider` has for this agent, then to the plain sigil. */
   profile?: AgentProfile;
-  /** mini 15 (inside a folder tile on the rail), xs 14 (a line naming an agent), sm 22 (chat), md 34 (switcher, cards), tile 44 (a style choice), rail 42 (the app rail), lg 64 (new agent preview), xl 86 (config identity). */
+  /** mini 15 (inside a folder tile on the rail), xs 14 (a line naming an agent), sm 22 (chat), md 34 (switcher, cards), tile 44 (a style choice), rail 42 (the app rail), lg 64 (new agent preview), xl 86 (config identity), portrait 240 (fills the top of an `AgentPortrait`, which rounds it). */
   size?: SigilSize;
   /** Turns the signal dot emerald while the agent is live. Only a sigil has one. */
   live?: boolean;
@@ -41,6 +41,7 @@ export const SIGIL_SIZES: Record<SigilSize, { box: number; grid: number; radius:
   rail: { box: 42, grid: 31, radius: 9 },
   lg: { box: 64, grid: 47, radius: 14 },
   xl: { box: 86, grid: 63, radius: 19 },
+  portrait: { box: 240, grid: 152, radius: 0 },
 };
 
 /** The styles boring-avatars draws; the sigil is drawn here. */
@@ -70,6 +71,7 @@ export function Sigil({ agentId, profile, size = "md", live = false, working = f
 
   return (
     <span
+      data-agent={agentId}
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}

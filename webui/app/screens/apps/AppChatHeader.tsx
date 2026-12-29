@@ -76,7 +76,7 @@ export function AppChatHeader({
                                 <Sigil size="sm" agentId={driver.agent_id} image={image} />
                                 <span className="flex min-w-0 flex-col gap-2">
                                     <span className="flex items-center gap-6">
-                                        <span className="truncate type-ui-medium text-fg">{driver.name}</span>
+                                        <span data-agent={driver.agent_id} className="truncate type-ui-medium text-fg">{driver.name}</span>
                                         <Icon name="chevron-down" size={14} tone="muted" />
                                     </span>
                                     <span className="truncate type-mono-xs text-faint">drives this app</span>
@@ -106,7 +106,7 @@ export function AppChatHeader({
                                 className="flex max-w-full cursor-pointer items-center gap-6 rounded-sm text-left"
                             >
                                 <Sigil size="xs" agentId={driver.agent_id} image={image} />
-                                <span className="truncate type-mono-xs text-faint">{driver.name}</span>
+                                <span data-agent={driver.agent_id} className="truncate type-mono-xs text-faint">{driver.name}</span>
                                 <Icon name="chevron-down" size={12} tone="muted" />
                             </button>
                         </div>

@@ -18,6 +18,7 @@ Path prefixes used below:
 |---|---|---|---|---|
 | Agent lifecycle & runtime | `core/agents/`, `core/agents_client.rs`, `core/runtime.rs`, `core/service/agents.rs`, `core/service/agent_patch.rs` | `http/api/v1/agents/mod.rs`, `http/api/v1/agent_changes.rs` | `ui/agent-new.tsx`, `ui/agent-config.tsx`, `ui/agent-details.tsx`, `ui/settings-agent-changes.tsx` | `cli/agent.rs`, `arch/agents.md`, `arch/runtime.md` |
 | Core identity (`core/soul`) & revisions | `core/storage/sqlite/core_revision.rs`, `core/schema/revision.rs` | `http/api/v1/agents/core.rs` | `ui/agent-details.tsx` | `arch/agents.md` |
+| Agent portrait (hover card on any agent's face or name) | — | — | `design/src/components/AgentPortrait/`, `webui/app/screens/shared/LivePortrait.tsx`, `webui/app/layouts/AppShell.tsx` | — |
 | Agent export / import (`.vz`, Vizierfile) | `core/agent_file/`, `core/service/agent_file.rs` | `http/api/v1/agents/agent_file.rs` | `ui/agent-export.tsx`, `ui/agent-import.tsx`, `webui/app/screens/agents/{export,import}/`, `webui/app/lib/{exportChoice,importDraft}.ts` | `cli/agent_file.rs` |
 | Subagents & detached scripts | `core/agents/subagents.rs`, `core/agents/subagents/files.rs`, `core/agents/detached/`, `core/agents/handoff.rs` | `http/api/v1/agents/subagents.rs`, `http/api/v1/agents/detached.rs` | `ui/chat.tsx` | `arch/tools.md` |
 | Consultations (agent-to-agent) | `core/consultations/` | — | — | `arch/consultations.md` |

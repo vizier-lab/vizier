@@ -23,7 +23,7 @@ export function StyleTiles({ agentId, profile, picture = false, onStyle, onPictu
   const tile =
     "flex w-62 flex-col items-center gap-4 rounded-lg border key py-6 type-small text-muted shadow-key enabled:hover:bg-surface aria-checked:translate-y-1 aria-checked:border-ink aria-checked:well aria-checked:text-fg aria-checked:shadow-well disabled:opacity-40";
   return (
-    <div role="radiogroup" aria-label="Style" className={cx("flex flex-wrap gap-6", className)}>
+    <div role="radiogroup" aria-label="Style" data-no-portrait className={cx("flex flex-wrap gap-6", className)}>
       {PROFILE_STYLES.map((style) => {
         const checked = chosen === style;
         return (

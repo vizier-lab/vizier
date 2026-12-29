@@ -186,6 +186,12 @@
   @keyframes slide-down-in {
     from { opacity: 0; transform: translateY(calc(-1 * var(--vz-space-6))); }
   }
+  /* The sheen that crosses an agent's portrait once. */
+  --animate-foil: foil 0.9s var(--vz-ease-standard) 0.15s both;
+  @keyframes foil {
+    from { background-position: 130% 0; }
+    to { background-position: -30% 0; }
+  }
   /* A live light breathes, so a running thing never looks switched off. */
   --animate-live-glow: live-glow 2.4s ease-in-out infinite;
   /* A comet running once round a border, drawn with pathLength 100, so a lap is 100. Linear, so it
@@ -355,6 +361,42 @@
    a border and `shadow-popover`/`shadow-dialog`. */
 @utility surface-float {
   background-color: color-mix(in srgb, var(--vz-panel) 95%, white);
+}
+
+/* Glass, for an agent's portrait only: what is behind it shows through, blurred. */
+@utility surface-glass {
+  background-image: linear-gradient(var(--vz-glass-sheen) 0 0);
+  background-color: color-mix(in srgb, var(--vz-panel) var(--vz-glass-tint), transparent);
+  -webkit-backdrop-filter: var(--vz-glass-filter);
+  backdrop-filter: var(--vz-glass-filter);
+  box-shadow: var(--vz-shadow-glass);
+}
+
+/* What lights a portrait's glass: its own face, blurred, low on the card. */
+@utility portrait-glow {
+  opacity: var(--vz-glass-glow);
+  filter: var(--vz-portrait-blur);
+  transform: translateY(24%) scale(1.15);
+}
+
+/* The dots of the mark, fading in from the card's bottom right corner. */
+@utility portrait-dots {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--vz-text) 26%, transparent) calc(var(--vz-space-2) * 0.4), transparent calc(var(--vz-space-2) * 0.55));
+  background-size: var(--vz-space-8) var(--vz-space-8);
+  mask-image: linear-gradient(315deg, black, transparent 46%);
+}
+
+/* The face going into the glass at its foot. */
+@utility portrait-melt {
+  mask-image: linear-gradient(black 62%, transparent 98%);
+}
+
+@utility portrait-edge {
+  box-shadow: var(--vz-shadow-glass-edge);
+}
+
+@utility portrait-foil {
+  background: var(--vz-portrait-foil) no-repeat 130% 0 / 300% 100%;
 }
 
 /* The face of something that can be pressed, and the ground of something that takes a value. Both

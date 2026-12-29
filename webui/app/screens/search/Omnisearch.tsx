@@ -233,7 +233,7 @@ function Panel({ agentId, picking, mobile, close }: { agentId?: string; picking:
         ) : scoped && agentId ? (
             <span className="flex h-24 shrink-0 items-center gap-6 rounded-sm bg-raised pr-8 pl-4 type-small-medium text-fg">
                 <Sigil agentId={agentId} size="xs" image={assetSrc(current?.avatar_url)} />
-                {currentName}
+                <span data-agent={agentId}>{currentName}</span>
             </span>
         ) : null
 

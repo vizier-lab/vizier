@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { AgentPortraits } from "../AgentPortrait/AgentPortraits";
+import { AgentPortrait } from "../AgentPortrait/AgentPortrait";
 import { useRef, useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { UserMenu } from "../UserMenu/UserMenu";
@@ -6,7 +8,7 @@ import { SettingsNav } from "../SettingsNav/SettingsNav";
 import { AgentMenu } from "./AgentMenu";
 import { ContextSidebar } from "./ContextSidebar";
 import { RailFolderRow } from "./RailFolderRow";
-import { Rail, folderKey, railKey, type RailApp, type RailEntry, type RailGesture, type RailItem, type RailSection } from "./Rail";
+import { Rail, folderKey, railKey, type RailApp, type RailEntry, type RailGesture, type RailAgent, type RailItem, type RailSection } from "./Rail";
 import { SessionList, type SessionGroup } from "./SessionList";
 import { ShellFrame } from "./ShellFrame";
 import { PageBar } from "../PageBar/PageBar";
@@ -245,7 +247,7 @@ export const AppsOnTheRail: Story = {
 };
 
 const PICTURE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%236aa7d8'/%3E%3Crect y='5' width='8' height='3' fill='%233d7a5a'/%3E%3C/svg%3E";
-const FACES: RailItem[] = [
+const FACES: RailAgent[] = [
   { agentId: "archivist", name: "Archivist", state: "live", href: "#archivist" },
   { agentId: "scout", name: "Scout", state: "live", href: "#scout" },
   { agentId: "quill", name: "Quill", state: "stopped", href: "#quill", imageSrc: PICTURE },
@@ -261,6 +263,27 @@ export const OpenFaces: Story = {
           <Rail key={open} homeHref="#home" agents={asTiles(FACES)} apps={[]} activeAgentId={open} settingsHref="#settings" user={null} />
         ))}
       </div>
+    </SigilProfilesProvider>
+  ),
+};
+
+/** Rest on a face for the agent's portrait; the next face swaps it at once. */
+export const Portraits: Story = {
+  args: { rail: null, children: null },
+  render: () => (
+    <SigilProfilesProvider profiles={{ scout: { color: "blue" } }}>
+      <AgentPortraits cardFor={(id) => { const f = FACES.find((x) => x.agentId === id); return f && <AgentPortrait agentId={id} name={f.name} imageSrc={f.imageSrc} description="Looks things up and writes down what it finds." model="anthropic/claude-sonnet-5-6" />; }}>
+      <div className="flex h-560">
+        <Rail
+          homeHref="#home"
+          agents={asTiles(FACES)}
+          apps={[]}
+          activeAgentId="archivist"
+          settingsHref="#settings"
+          user={null}
+        />
+      </div>
+      </AgentPortraits>
     </SigilProfilesProvider>
   ),
 };

@@ -58,7 +58,7 @@ function InlineCode({ text }: { text: string }) {
     const mentions = useContext(MentionHandles)
     const handle = text.startsWith('@') ? text.slice(1) : null
     if (mentions && handle && mentions.handles.has(handle)) {
-        return <MentionChip handle={handle} tone={handle === mentions.me ? 'you' : 'resolved'} />
+        return <MentionChip data-agent={handle} handle={handle} tone={handle === mentions.me ? 'you' : 'resolved'} />
     }
     return <code>{text}</code>
 }

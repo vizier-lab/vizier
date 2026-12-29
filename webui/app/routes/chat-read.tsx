@@ -42,6 +42,7 @@ export default function ChatRead() {
     const topic = params.get('topic') ?? 'DEFAULT'
     const agent = useAgents((s) => s.agents.find((a) => a.agent_id === agentId))
     const agentName = agent?.name ?? agentId
+    const who = <span data-agent={agentId}>{agentName}</span>
     const { platform, title: fallbackTitle } = labelOf(channel)
     const [found, setFound] = useState<ConversationItem>()
 
@@ -138,8 +139,8 @@ export default function ChatRead() {
                         <div className="px-16 py-8 sm:px-24">
                             <Notice tone="info">
                                 {consultation
-                                    ? `Another agent consulted ${agentName} here. You can read it; only that agent writes in it.`
-                                    : `This conversation happens on ${platform}. You can read it here; to reply, talk to ${agentName} there.`}{' '}
+                                    ? <>Another agent consulted {who} here. You can read it; only that agent writes in it.</>
+                                    : <>This conversation happens on {platform}. You can read it here; to reply, talk to {who} there.</>}{' '}
                                 <TextLink href={`/${agentId}/connections/channels/${platform.toLowerCase()}?tab=conversations`}>
                                     {consultation ? 'All consultations' : `All ${platform} conversations`}
                                 </TextLink>

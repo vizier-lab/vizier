@@ -10,6 +10,7 @@ import { cx } from "../../lib/cx";
 import { motionDurations, motionEases } from "../../tokens/tokens";
 import type { AgentState } from "../Status/Status";
 import { Presence } from "../../lib/Motion";
+import { usePortraits } from "../AgentPortrait/AgentPortraits";
 import { RailAgentMenu, type RailAgentPage } from "./RailAgentMenu";
 import { FolderFace, folderLabel, folderUnread } from "./RailFolder";
 import { hit, type DragTarget, type Drop } from "./railDrag";
@@ -217,7 +218,9 @@ function UnreadBadge({ count }: { count: number }) {
   );
 }
 
-function RailLink({ label, href, active, marker, small, children, className, onClick, onContextMenu, menuOpen }: {
+function RailLink({ label, href, active, marker, small, children, className, onClick, onContextMenu, menuOpen, agentId }: {
+  /** The agent it opens: its portrait, where the app shows one, takes the place of the label. */
+  agentId?: string;
   /** A square the size of the foot's buttons instead of a whole tile. */
   small?: boolean;
   onClick?: (e: MouseEvent) => void;
@@ -231,10 +234,12 @@ function RailLink({ label, href, active, marker, small, children, className, onC
   children: ReactNode;
   className?: string;
 }) {
+  const portrait = usePortraits() && !!agentId;
   return (
-    <RailTip label={label} muted={menuOpen}>
+    <RailTip label={label} muted={menuOpen || portrait}>
       <a
         href={href}
+        data-agent={agentId}
         aria-label={label}
         aria-current={active ? "page" : undefined}
         aria-haspopup={onContextMenu ? "menu" : undefined}
@@ -649,6 +654,7 @@ export function Rail({
         className={seat(a.agentId === activeAgentId)}
         onClick={(e) => dragged.current && e.preventDefault()}
         menuOpen={agentMenu ? menuFor === a.agentId : undefined}
+        agentId={a.agentId}
         onContextMenu={
           agentMenu
             ? (e) => {

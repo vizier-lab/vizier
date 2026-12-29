@@ -47,6 +47,7 @@ export * from "./components/ActivityTrail";
 export * from "./components/AgentCard";
 export * from "./components/AgentHeader";
 export * from "./components/AgentName";
+export * from "./components/AgentPortrait";
 export * from "./components/AgentPreviewCard";
 export * from "./components/AgentReply";
 export * from "./components/AgentRow";

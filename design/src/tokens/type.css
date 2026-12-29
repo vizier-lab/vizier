@@ -267,6 +267,22 @@
   --vz-well-depth: 4.5%;
   /* A well on the frame, which is already darker than a panel in a dark theme. */
   --vz-well-depth-shell: 4.5%;
+  /* Glass: how much of the panel's color is in it, its white, its bright edge, and what it does to the
+     light behind it, so words stay readable over any page. */
+  --vz-glass-tint: 58%;
+  --vz-glass-white: 20%;
+  --vz-glass-edge: 95%;
+  --vz-glass-light: 1.06;
+  --vz-glass-glow: 0.5;
+  --vz-glass-name: 62%;
+  --vz-glass-name-end: black;
+  /* The light its picture throws on a portrait, and the sheen that crosses it once. */
+  --vz-portrait-blur: blur(26px) saturate(1.7);
+  --vz-portrait-foil: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.34) 48%, rgb(255 255 255 / 0.1) 54%, transparent 62%);
+  --vz-glass-sheen: rgb(255 255 255 / var(--vz-glass-white));
+  --vz-glass-filter: blur(9px) saturate(1.7) brightness(var(--vz-glass-light));
+  --vz-shadow-glass: 0 0 0 1px rgb(0 0 0 / 0.12), var(--vz-shadow-popover);
+  --vz-shadow-glass-edge: inset 0 1px 0 rgb(255 255 255 / var(--vz-glass-edge)), inset 0 0 0 1px rgb(255 255 255 / calc(var(--vz-glass-edge) * 0.45));
 }
 
 @media (prefers-color-scheme: dark) {
@@ -279,6 +295,13 @@
     --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.7);
     --vz-well-depth: 45%;
     --vz-well-depth-shell: 18%;
+    --vz-glass-tint: 40%;
+    --vz-glass-white: 7%;
+    --vz-glass-edge: 38%;
+    --vz-glass-light: 0.72;
+    --vz-glass-glow: 0.4;
+    --vz-glass-name: 48%;
+    --vz-glass-name-end: white;
   }
 }
 
@@ -291,4 +314,11 @@
   --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.7);
   --vz-well-depth: 45%;
   --vz-well-depth-shell: 18%;
+  --vz-glass-tint: 40%;
+  --vz-glass-white: 7%;
+  --vz-glass-edge: 38%;
+  --vz-glass-light: 0.72;
+  --vz-glass-glow: 0.4;
+  --vz-glass-name: 48%;
+  --vz-glass-name-end: white;
 }

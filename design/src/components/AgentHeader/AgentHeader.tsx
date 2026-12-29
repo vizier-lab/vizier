@@ -22,8 +22,10 @@ export type AgentHeaderProps = {
 export function AgentHeader({ agentId, name, time, note, live, working, image, className, ...rest }: AgentHeaderProps) {
   return (
     <div className={cx("flex items-center gap-8", className)} {...rest}>
-      <Sigil agentId={agentId} size="sm" live={live} working={working} image={image} />
-      <AgentName agentId={agentId} className="type-body-strong text-fg">{name}</AgentName>
+      <span data-agent={agentId} className="inline-flex min-w-0 items-center gap-8">
+        <Sigil agentId={agentId} size="sm" live={live} working={working} image={image} />
+        <AgentName agentId={agentId} className="type-body-strong text-fg">{name}</AgentName>
+      </span>
       {time && <span className="type-mono-xs text-faint">{time}</span>}
       {note && <span className="min-w-0 truncate type-small text-faint">· {note}</span>}
     </div>
