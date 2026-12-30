@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.20.5] - 2026-12-30
+
+### 🚀 Features
+
+- *(design)* Enrich the agent portrait with capabilities, id, owner and the metavizier crown
+- *(webui)* Show the enriched agent portrait in guided, config, details and hover
+- *(providers)* Add model collections with fallback and routing (#300)
 ## [0.20.4] - 2026-12-29
 
 ### 🚀 Features
@@ -37,6 +44,7 @@ All notable changes to this project will be documented in this file.
 ### ⚙️ Miscellaneous Tasks
 
 - *(release)* Build macOS in its own run
+- Bump version to 0.20.4
 ## [0.20.3] - 2026-12-28
 
 ### 🚀 Features
