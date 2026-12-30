@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { AgentFacts } from '../../../lib/agentFacts'
 import type { AgentForm } from '../../../lib/agentForm'
 import { assetSrc } from '../../../lib/fileUrls'
+import { useModelNames } from '../../../lib/modelNames'
 import { useImportDrop } from '../../../lib/importDrop'
 import type { HeldImport } from '../../../lib/importDraft'
 import { useMobile } from '../../../lib/useMobile'
@@ -24,6 +25,7 @@ export function BesideCard({ stage, form, facts, arriving, onArrived, children }
     const phone = useMobile()
     // The card that was held is still on its way here.
     const landing = useImportDrop((s) => s.landing !== null)
+    const names = useModelNames(form?.provider, form?.model)
     if (phone || stage === 'none') return children
     const id = form?.agentId ?? ''
     const read = stage === 'ready' && !!form && !landing
@@ -42,7 +44,7 @@ export function BesideCard({ stage, form, facts, arriving, onArrived, children }
                                     name={form.name}
                                     imageSrc={assetSrc(form.avatarUrl)}
                                     description={form.description.trim() || undefined}
-                                    model={`${form.provider}/${form.model}`}
+                                    model={names.label}
                                     capabilities={facts?.capabilities}
                                     managesAgents={facts?.managesAgents}
                                 />

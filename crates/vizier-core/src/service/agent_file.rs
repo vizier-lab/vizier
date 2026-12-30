@@ -86,11 +86,19 @@ pub async fn summary(s: &Services, who: &Principal, agent_id: &str) -> Result<Ex
             .collect();
     integration_items.sort_by(|a, b| a.family.map(|f| f as u8).cmp(&b.family.map(|f| f as u8)).then_with(|| by_name(a, b)));
     let everything = ExportChoice { settings: Some(true), schedules: Pick::All, triggers: Pick::All, ..Default::default() };
-    let definition_bytes = crate::agent_file::export::vizierfile(deps, agent_id, &config, &everything)
+    let everything_file = crate::agent_file::export::vizierfile(deps, agent_id, &config, &everything)
         .await
-        .and_then(|file| file.to_yaml())
+        .map_err(internal)?;
+    let definition_bytes = everything_file
+        .to_yaml()
         .map_err(internal)?
         .len() as u64;
+    let collections: Vec<String> = everything_file
+        .requires
+        .collections
+        .iter()
+        .map(|c| c.name.clone())
+        .collect();
     let secrets = crate::storage::secret::SecretStorage::list_agent_secrets(deps.storage.as_ref(), agent_id)
         .await
         .map_err(internal)?
@@ -105,6 +113,7 @@ pub async fn summary(s: &Services, who: &Principal, agent_id: &str) -> Result<Ex
         triggers: trigger_items.len() as u64,
         integrations: integration_items.len() as u64,
         secrets,
+        collections,
         history_allowed: allowed,
         history_reason: (!allowed).then(|| "role_share_conversations".to_string()),
         other_authors,
@@ -218,7 +227,8 @@ fn open(path: &std::path::Path) -> Result<crate::agent_file::archive::AgentFile,
 pub async fn inspect(s: &Services, who: &Principal, path: &std::path::Path) -> Result<ImportPlan, ServiceError> {
     crate::access::require(who, perm::CREATE)?;
     let file = open(path)?;
-    crate::agent_file::inspect::plan(s.deps(), who, &file).await.map_err(internal)
+    let plan = crate::agent_file::inspect::plan(s.deps(), who, &file).await.map_err(internal)?;
+    Ok(plan)
 }
 
 /// Checks every choice against the file, the role and this install, and settles what comes.
@@ -350,8 +360,40 @@ pub async fn import(
     use crate::storage::agent::AgentStorage;
     crate::access::require(who, perm::CREATE)?;
     let mut file = open(path)?;
+    let mut created: Vec<crate::config::provider::ProviderId> = Vec::new();
+    let result = import_resolved(s, who, &mut file, choices, &mut created).await;
+    if result.is_err() {
+        for id in &created {
+            if let Err(e) = crate::storage::collection::CollectionStorage::delete_collection(
+                &*s.deps().storage,
+                id,
+            )
+            .await
+            {
+                tracing::warn!(collection = %id, "could not remove a collection after a failed import: {e}");
+            }
+        }
+    }
+    result
+}
+
+async fn import_resolved(
+    s: &Services,
+    who: &Principal,
+    file: &mut crate::agent_file::archive::AgentFile,
+    choices: ImportChoices,
+    created: &mut Vec<crate::config::provider::ProviderId>,
+) -> Result<super::agents::AgentSaved, ServiceError> {
     let deps = s.deps();
-    let (agent_id, mut config) = super::agents::prepare_create(who, choices.agent.clone())?;
+    use crate::storage::agent::AgentStorage;
+    let resolved = resolve_collections_for_import(deps, who, &file.vizierfile, &choices, created).await?;
+    crate::agent_file::collections::rewrite_to_real(&mut file.vizierfile, &resolved)
+        .map_err(|e| refused("invalid", "collections".into(), e.to_string()))?;
+    let mut agent_body = choices.agent.clone();
+    crate::agent_file::collections::rewrite_agent_request(&mut agent_body, &resolved)
+        .map_err(|e| refused("invalid", "collections".into(), e.to_string()))?;
+    let (agent_id, mut config) = super::agents::prepare_create(who, agent_body)?;
+    super::model_limits::check_agent_changes(deps, None, who, &config).await?;
     super::files::check_picture(s, who, config.avatar_url.as_deref(), None).await?;
     let taken = || ServiceError::Conflict {
         message: format!("An agent with the ID '{agent_id}' already exists"),
@@ -365,12 +407,13 @@ pub async fn import(
         return Err(refused("requirement_unmet", "agent.provider".into(), format!("{} isn't connected here", config.provider)));
     }
     let limits = Limits::of(deps, who, &config).await.map_err(internal)?;
-    let decided = decide(deps, who, &config, &file, &choices, &limits)?;
+    let decided = decide(deps, who, &config, file, &choices, &limits)?;
     let Some(_reservation) = Reservation::take(deps, &agent_id) else {
         return Err(super::agents::id_being_imported(&agent_id));
     };
 
     let mut staged = Staged::default();
+    staged.collections = created.clone();
     if let Some(url) = config.avatar_url.clone() {
         match staged.picture(deps, who, &url).await {
             Ok(Some(stored)) => config.avatar_url = Some(stored),
@@ -382,7 +425,7 @@ pub async fn import(
         }
     }
     let stage = Stage { deps, who, agent_id: &agent_id, config: &config };
-    if let Err(e) = stage.stage(&mut file, &decided, &mut staged).await {
+    if let Err(e) = stage.stage(&mut *file, &decided, &mut staged).await {
         crate::agent_file::import::purge(deps, &agent_id, &staged).await;
         return Err(import_failed(format!("{e:#}")));
     }
@@ -397,9 +440,123 @@ pub async fn import(
         if let Err(removed) = deps.agents.delete(&agent_id, true).await {
             tracing::warn!(agent_id, "could not remove an agent whose import failed: {removed}");
         }
+        crate::agent_file::import::purge(deps, &agent_id, &staged).await;
         return Err(import_failed(format!("switching on its schedules and triggers: {e:#}")));
     }
     Ok(super::agents::saved_with_warnings(s, &config, summary).await)
+}
+
+async fn resolve_collections_for_import(
+    deps: &crate::dependencies::VizierDependencies,
+    who: &Principal,
+    vf: &crate::agent_file::vizierfile::Vizierfile,
+    choices: &ImportChoices,
+    created: &mut Vec<crate::config::provider::ProviderId>,
+) -> Result<
+    std::collections::HashMap<
+        crate::config::provider::ProviderId,
+        crate::agent_file::collections::ResolvedCollection,
+    >,
+    ServiceError,
+> {
+    use crate::storage::collection::CollectionStorage;
+    let existing = deps.storage.list_collections().await.unwrap_or_default();
+    let allowed = crate::model_access::for_person(&deps.storage, &who.user_id)
+        .await
+        .unwrap_or_else(|_| crate::model_access::Allowed::Only(Vec::new()));
+    let can_create = who.permissions.iter().any(|p| p == "settings:providers")
+        || who.role.permissions.iter().any(|p| p == "settings:providers");
+    let selected_triggers: Vec<crate::agent_file::vizierfile::TriggerDefinition> = vf
+        .triggers
+        .clone()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|t| choices.triggers.contains_key(&t.slug))
+        .collect();
+    let mut resolved = std::collections::HashMap::new();
+    for req in &vf.requires.collections {
+        if !crate::agent_file::collections::agent_uses_collection(
+            &choices.agent,
+            &selected_triggers,
+            &req.r#ref,
+        ) {
+            continue;
+        }
+        let existing_match = existing
+            .iter()
+            .find(|c| c.name.eq_ignore_ascii_case(&req.name));
+        if let Some(collection) = existing_match {
+            let mut map = std::collections::HashMap::new();
+            for file_model in &req.models {
+                let found = collection.models.iter().find(|m| {
+                    m.name.eq_ignore_ascii_case(&file_model.name) && m.kind == file_model.kind
+                });
+                match found {
+                    Some(m) => {
+                        map.insert(file_model.id.clone(), m.id.clone());
+                    }
+                    None => {
+                        return Err(refused(
+                            "requirement_unmet",
+                            format!("collections.{}", req.name),
+                            format!(
+                                "collection '{}' already exists here without the model '{}'",
+                                collection.name, file_model.name
+                            ),
+                        ));
+                    }
+                }
+            }
+            if !allowed.permits(&collection.id) {
+                return Err(refused(
+                    "requirement_unmet",
+                    format!("collections.{}", req.name),
+                    "role_models".to_string(),
+                ));
+            }
+            resolved.insert(
+                req.r#ref.clone(),
+                crate::agent_file::collections::ResolvedCollection {
+                    id: collection.id.clone(),
+                    models: map,
+                },
+            );
+            continue;
+        }
+        if !can_create {
+            return Err(refused(
+                "requirement_unmet",
+                format!("collections.{}", req.name),
+                "role_providers".to_string(),
+            ));
+        }
+        if matches!(allowed, crate::model_access::Allowed::Only(_)) {
+            return Err(refused(
+                "requirement_unmet",
+                format!("collections.{}", req.name),
+                "role_models".to_string(),
+            ));
+        }
+        let (models, map) = crate::agent_file::collections::created_models(req);
+        let collection = super::collections::create_from_import(deps, who, &req.name, models)
+            .await
+            .map_err(|e| {
+                refused(
+                    "requirement_unmet",
+                    format!("collections.{}", req.name),
+                    e.message().to_string(),
+                )
+            })?;
+        created.push(collection.id.clone());
+        resolved.insert(
+            req.r#ref.clone(),
+            crate::agent_file::collections::ResolvedCollection {
+                id: collection.id,
+                models: map,
+            },
+        );
+    }
+    Ok(resolved)
 }
 
 /// Who a command-line request acts as: `as_user` by username, or the install's first

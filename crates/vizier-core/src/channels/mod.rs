@@ -20,6 +20,19 @@ pub mod telegram;
 pub mod whatsapp;
 pub mod woken;
 
+/// A short text for a chat platform when the agent's model is not allowed for the person.
+pub const MODEL_NOT_ALLOWED_TEXT: &str =
+    "This agent's model isn't allowed for your role. Ask its owner to change it.";
+
+/// An error as a chat platform shows it; a model refusal gets the short text above.
+pub fn error_notice(kind: &crate::schema::ErrorKind, message: &str) -> String {
+    if matches!(kind, crate::schema::ErrorKind::ModelNotAllowed) {
+        MODEL_NOT_ALLOWED_TEXT.to_string()
+    } else {
+        format!("**{}**: {}", kind.label(), message)
+    }
+}
+
 /// A reader error that retrying won't fix, such as a revoked token: the reader is marked
 /// failed rather than restarted, until its connection's token is replaced.
 #[derive(Debug)]

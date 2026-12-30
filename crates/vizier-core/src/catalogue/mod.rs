@@ -99,6 +99,7 @@ pub enum ProviderOrigin {
     Catalogue,
     Builtin,
     Custom,
+    Collection,
 }
 
 /// One selectable provider, as the pickers list it.

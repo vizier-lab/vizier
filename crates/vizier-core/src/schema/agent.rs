@@ -894,6 +894,49 @@ pub enum ImageGenProvider {
 }
 
 impl ImageGenProvider {
+    /// The diagram's reverse: a real image provider id to its enum, or `None` when it does not draw.
+    pub fn for_provider(id: &ProviderId) -> Option<Self> {
+        if *id == ProviderId::DUMMYPLUG {
+            return Some(Self::Dummyplug);
+        }
+        [
+            Self::Openai,
+            Self::Openrouter,
+            Self::Xai,
+            Self::Huggingface,
+            Self::Hyperbolic,
+            Self::Bedrock,
+            Self::Venice,
+            Self::Together,
+            Self::ByteplusAgentPlan,
+        ]
+        .into_iter()
+        .find(|provider| provider.credentials().as_ref() == Some(id))
+    }
+
+    /// How many reference images the provider takes, when known (`None` counts as able).
+    pub fn reference_limit(&self, model: &str) -> Option<usize> {
+        match self {
+            Self::Huggingface | Self::Hyperbolic | Self::Together => Some(0),
+            Self::Xai => Some(1),
+            Self::Bedrock => Some(5),
+            Self::Openai => {
+                if model.to_ascii_lowercase().starts_with("dall-e") {
+                    Some(0)
+                } else {
+                    Some(16)
+                }
+            }
+            // Not known here: counts as able.
+            Self::Openrouter | Self::Venice | Self::ByteplusAgentPlan | Self::Dummyplug => None,
+        }
+    }
+
+    /// A size that is not `WxH` is understood only by OpenRouter, Venice and BytePlus.
+    pub fn understands_size_tiers(&self) -> bool {
+        matches!(self, Self::Openrouter | Self::Venice | Self::ByteplusAgentPlan)
+    }
+
     /// Whose saved credentials this feature uses (data-model §8).
     pub fn credentials(&self) -> Option<ProviderId> {
         Some(match self {
@@ -927,6 +970,15 @@ impl ImageGenProvider {
     }
 }
 
+/// An image collection model chosen for image generation.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct ImageGenCollection {
+    #[cfg_attr(feature = "utoipa", schema(value_type = String))]
+    pub id: ProviderId,
+    pub model: String,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone, Default, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(default)]
@@ -936,6 +988,9 @@ pub struct ImageGenToolSettings {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<String>,
+    /// When set, used instead of `provider` and `model`; `model` names an image collection model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collection: Option<ImageGenCollection>,
 }
 
 #[cfg(test)]

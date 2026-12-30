@@ -254,6 +254,11 @@ pub async fn create(
     if RESERVED.contains(&id.as_str()) {
         return Err(ServiceError::invalid(format!("\"{id}\" is reserved")));
     }
+    if id.is_collection() {
+        return Err(ServiceError::invalid(
+            "an id starting with \"collection.\" is reserved for collections",
+        ));
+    }
     let clash = if deps.catalogue.provider(&id).is_some() {
         Some("a catalogue provider")
     } else if crate::catalogue::builtin::builtin(&id).is_some() {
@@ -431,5 +436,47 @@ mod tests {
         assert_eq!(built.api_key.as_deref(), Some("k"));
         assert_eq!(built.base_url, "http://h/v1");
         assert_eq!(built.headers.keys().collect::<Vec<_>>(), ["b", "c"]);
+    }
+
+    /// A custom provider cannot take the `collection.` prefix collections use.
+    #[tokio::test]
+    async fn a_collection_id_prefix_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = crate::config::VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        };
+        let deps = crate::dependencies::VizierDependencies::new(config)
+            .await
+            .unwrap();
+        let permissions = vec![PERMISSION.to_string()];
+        let user = Principal {
+            user_id: "root".into(),
+            username: "root".into(),
+            role: crate::auth::Role {
+                role_id: "r".into(),
+                name: "admin".into(),
+                permissions: permissions.clone(),
+                is_system: true,
+                created_at: crate::time::now(),
+                models: None,
+            },
+            permissions,
+            method: crate::auth::AuthMethod::Jwt,
+        };
+        for id in ["collection.12345678", "collection.team"] {
+            let body = CustomProviderBody {
+                id: Some(id.into()),
+                name: "Team".into(),
+                protocol: CustomProtocol::OpenaiCompatible,
+                base_url: "http://127.0.0.1:9/v1".into(),
+                api_key: None,
+                headers: Default::default(),
+                models: None,
+            };
+            let err = create(&deps, &user, body).await.unwrap_err();
+            assert_eq!(err.status(), 400, "{id}");
+            assert!(err.message().contains("collection."), "{id}: {err}");
+        }
     }
 }

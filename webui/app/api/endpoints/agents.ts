@@ -3,6 +3,8 @@ import type { AgentProfile, AgentState } from '@vizier/design'
 import { api } from '../client'
 import type { AgentAccess } from '../../lib/access'
 
+export type StoppedWork = { work: string; provider: string; model: string; name: string; reason: 'not_allowed' | 'missing' }
+
 export type Agent = {
     agent_id: string
     name: string
@@ -15,6 +17,7 @@ export type Agent = {
     shared_to?: string[]
     /** What the current person may do on this agent; absent on a server older than spec 074. */
     access?: AgentAccess | null
+    stopped_work?: StoppedWork[]
 }
 
 export type AgentRunState = 'starting' | 'running' | 'failed' | 'stopped'
@@ -132,6 +135,7 @@ export type AgentDetail = {
     image_gen_settings?: Record<string, unknown> | null
     embedding?: { provider: string; model: string } | null
     indexer?: { kind: string } | null
+    stopped_work?: StoppedWork[]
 }
 
 /** `POST`/`PUT /agents`. */

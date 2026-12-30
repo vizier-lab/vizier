@@ -27,11 +27,11 @@ export function loadProviders(): Promise<ProviderSummary[]> {
 }
 
 /** One provider's models: the listed ones, or with `all` the deprecated and no-tool-call ones too. */
-export function loadModels(id: string, all = false): Promise<ModelSummary[]> {
-    const key = `${id}${all ? ':all' : ''}`
+export function loadModels(id: string, all = false, capability?: 'chat' | 'image', forAgent?: string): Promise<ModelSummary[]> {
+    const key = `${id}${all ? ':all' : ''}${capability ? `:${capability}` : ''}${forAgent ? `:${forAgent}` : ''}`
     let hit = models.get(key)
     if (!hit) {
-        hit = (all ? allModels(id) : providerModels(id)).then((m) => m ?? []).catch((e) => (models.delete(key), Promise.reject(e)))
+        hit = (all ? allModels(id) : providerModels(id, capability, forAgent)).then((m) => m ?? []).catch((e) => (models.delete(key), Promise.reject(e)))
         models.set(key, hit)
     }
     return hit
@@ -44,26 +44,31 @@ export function invalidateCatalogue() {
 }
 
 /** The provider list, once it has loaded; `reload` drops the cache and asks again. */
-export function useCatalogueProviders() {
+export function useCatalogueProviders(forAgent?: string) {
     const [list, setList] = useState<ProviderSummary[] | undefined>(loaded)
     const [failed, setFailed] = useState(false)
     useEffect(() => {
         let live = true
         const sync = () => live && loaded && setList(loaded)
-        listeners.add(sync)
-        loadProviders().then(
-            (p) => live && setList(p),
+        if (!forAgent) listeners.add(sync)
+        const read = () => (forAgent ? allProviders(forAgent) : loadProviders())
+        read().then(
+            (p) => live && setList(p ?? []),
             () => live && setFailed(true)
         )
         return () => {
             live = false
-            listeners.delete(sync)
+            if (!forAgent) listeners.delete(sync)
         }
-    }, [])
+    }, [forAgent])
     return {
         providers: list,
         failed,
         reload: async () => {
+            if (forAgent) {
+                setList(await allProviders(forAgent))
+                return
+            }
             invalidateCatalogue()
             setList(await loadProviders())
         },

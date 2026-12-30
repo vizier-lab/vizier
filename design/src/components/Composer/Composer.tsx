@@ -101,6 +101,8 @@ export type ComposerProps = {
   onStop?: () => void;
   /** Can't send: the reason replaces the placeholder ("Archivist can't answer until it restarts"). */
   disabledReason?: string;
+  /** Work stopped by a role limit or a missing collection: the owner may choose another model, someone shared with only sees the message. */
+  stopped?: { message: string; action?: ReactNode };
   /** What the message is about: `ReferenceChip`s. They say nothing alone, so Send waits for words or a file. */
   references?: ReactNode;
   /** Backspace in an empty box: takes the last reference out. */
@@ -186,6 +188,7 @@ export function Composer({
   uploading,
   onStop,
   disabledReason,
+  stopped,
   references,
   onDropReference,
   attachments,
@@ -221,7 +224,7 @@ export function Composer({
   const id = useId();
   const accent = useAccent(agentId);
   const [active, setActive] = useState(0);
-  const disabled = !!disabledReason;
+  const disabled = !!disabledReason || !!stopped;
   const slash = /^\/(\S*)$/.exec(value);
   const matches = slash ? skills.filter((s) => s.name.toLowerCase().includes(slash[1].toLowerCase())) : [];
   // Escape or a press elsewhere puts the menu away until the text changes.
@@ -401,6 +404,12 @@ export function Composer({
             </Presence>
           )}
           {call && <div className={cx(!bare && "px-14 pt-12")}>{call}</div>}
+          {stopped && (
+            <div className={cx("flex flex-wrap items-center gap-x-12 gap-y-8 type-small text-retrying", !bare && "px-14 pt-12")}>
+              <span className="min-w-200 flex-1">{stopped.message}</span>
+              {stopped.action}
+            </div>
+          )}
           {references && <div className={cx("flex flex-wrap gap-6", !bare && "px-10 pt-10")}>{references}</div>}
           {attachments && <div className={cx("min-w-0", !bare && "px-10 pt-10")}>{attachments}</div>}
           {/* The text on a line of its own, the tools under it. A recording takes the text's place in the tools' line. */}

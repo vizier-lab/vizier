@@ -11,14 +11,35 @@ use crate::auth::Principal;
 use crate::dependencies::VizierDependencies;
 use crate::schema::AgentConfig;
 use crate::storage::agent::AgentStorage;
+use crate::storage::collection::CollectionStorage;
 
 use super::archive::AgentFile;
-use super::vizierfile::{IntegrationRequirement, Vizierfile};
+use super::vizierfile::{CollectionRequirement, IntegrationRequirement, Vizierfile};
 use crate::schema::AgentActivity;
-use super::{ImportPlan, LeftOut, PlanNote, PlannedIntegration, PlannedSecret, RequirementState};
+use super::{ImportPlan, LeftOut, PlanNote, PlannedCollection, PlannedCollectionState, PlannedIntegration, PlannedSecret, RequirementState};
 
 pub async fn plan(deps: &VizierDependencies, who: &Principal, file: &AgentFile) -> Result<ImportPlan> {
-    let vf = &file.vizierfile;
+    let original = &file.vizierfile;
+    let (planned_collections, resolved) = plan_collections(deps, who, original).await?;
+    let mut mapped = original.clone();
+    super::collections::rewrite_to_real(&mut mapped, &resolved)?;
+    let vf = &mapped;
+    let mut collection_states: std::collections::HashMap<
+        crate::config::provider::ProviderId,
+        RequirementState,
+    > = Default::default();
+    for (req, planned) in original.requires.collections.iter().zip(&planned_collections) {
+        let state = match &planned.state {
+            PlannedCollectionState::Here { id } => {
+                let inner = collection_model_state(deps, req).await;
+                collection_states.insert(id.clone(), inner.clone());
+                inner
+            }
+            PlannedCollectionState::WillCreate => collection_model_state(deps, req).await,
+            PlannedCollectionState::Unavailable { .. } => RequirementState::ProviderNotConnected,
+        };
+        collection_states.insert(req.r#ref.clone(), state);
+    }
     let mut agent = vf.agent.clone();
     agent.agent_id = free_id(deps, &agent.agent_id).await?;
     let limits = Limits::of(deps, who, &owned_config(who, vf)).await?;
@@ -69,7 +90,7 @@ pub async fn plan(deps: &VizierDependencies, who: &Principal, file: &AgentFile) 
     for activity in AgentActivity::ALL {
         let own = config.activities.get(activity).and_then(|setting| setting.model());
         if let Some((provider, model)) = own
-            && model_state(deps, provider).await != RequirementState::Met
+            && state_of(deps, provider, &collection_states).await != RequirementState::Met
         {
             notes.push(PlanNote::ActivityNotConnected {
                 activity: activity.as_str().into(),
@@ -78,10 +99,12 @@ pub async fn plan(deps: &VizierDependencies, who: &Principal, file: &AgentFile) 
             });
         }
     }
+    let top_state = state_of(deps, &vf.requires.model.provider, &collection_states).await;
     Ok(ImportPlan {
         file: file.facts.clone(),
-        model: model_state(deps, &agent.provider).await,
+        model: top_state,
         agent,
+        collections: planned_collections,
         parts: file.parts(),
         integrations,
         secrets,
@@ -90,6 +113,142 @@ pub async fn plan(deps: &VizierDependencies, who: &Principal, file: &AgentFile) 
         left_out,
         notes,
     })
+}
+
+async fn state_of(
+    deps: &VizierDependencies,
+    provider: &crate::config::provider::ProviderId,
+    states: &std::collections::HashMap<crate::config::provider::ProviderId, RequirementState>,
+) -> RequirementState {
+    match states.get(provider) {
+        Some(state) => state.clone(),
+        None => model_state(deps, provider).await,
+    }
+}
+
+fn collection_real_models(req: &CollectionRequirement) -> Vec<crate::schema::RealModel> {
+    let mut out = Vec::new();
+    for model in &req.models {
+        for real in model
+            .steps
+            .iter()
+            .chain(model.rules.iter().map(|r| &r.r#use))
+            .chain(model.reader.iter())
+        {
+            if !out.contains(real) {
+                out.push(real.clone());
+            }
+        }
+    }
+    out
+}
+
+pub async fn collection_model_state(
+    deps: &VizierDependencies,
+    req: &CollectionRequirement,
+) -> RequirementState {
+    for real in collection_real_models(req) {
+        if real_model_connected(deps, &real.provider).await {
+            return RequirementState::Met;
+        }
+    }
+    RequirementState::ProviderNotConnected
+}
+
+async fn real_model_connected(
+    deps: &VizierDependencies,
+    provider: &crate::config::provider::ProviderId,
+) -> bool {
+    use crate::catalogue::{ProviderOrigin, data::ProviderKind};
+    crate::service::catalogue::provider_summaries(deps).await.into_iter().any(|p| {
+        p.id == *provider
+            && (p.connection.source.is_some() || p.kind == ProviderKind::Local || p.origin == ProviderOrigin::Custom)
+    })
+}
+
+async fn plan_collections(
+    deps: &VizierDependencies,
+    who: &Principal,
+    vf: &Vizierfile,
+) -> Result<(
+    Vec<PlannedCollection>,
+    std::collections::HashMap<
+        crate::config::provider::ProviderId,
+        super::collections::ResolvedCollection,
+    >,
+)> {
+    let existing = deps.storage.list_collections().await.unwrap_or_default();
+    let allowed = crate::model_access::for_person(&deps.storage, &who.user_id)
+        .await
+        .unwrap_or_else(|_| crate::model_access::Allowed::Only(Vec::new()));
+    let can_create = who.permissions.iter().any(|p| p == "settings:providers")
+        || who.role.permissions.iter().any(|p| p == "settings:providers");
+    let mut planned = Vec::new();
+    let mut resolved = std::collections::HashMap::new();
+    for req in &vf.requires.collections {
+        let mut used_ids = std::collections::HashSet::new();
+        let mut copy = vf.clone();
+        super::collections::walk_choices(&mut copy, &mut |provider, model| {
+            if *provider == req.r#ref {
+                used_ids.insert(model.clone());
+            }
+        });
+        let unavailable = {
+            let mut list = Vec::new();
+            for real in collection_real_models(req) {
+                if !real_model_connected(deps, &real.provider).await {
+                    list.push(real);
+                }
+            }
+            list
+        };
+        let existing_match = existing
+            .iter()
+            .find(|c| c.name.eq_ignore_ascii_case(&req.name));
+        let state = if let Some(collection) = existing_match {
+            let found: std::collections::HashMap<String, String> = req
+                .models
+                .iter()
+                .filter_map(|file_model| {
+                    collection
+                        .models
+                        .iter()
+                        .find(|m| {
+                            m.name.eq_ignore_ascii_case(&file_model.name)
+                                && m.kind == file_model.kind
+                        })
+                        .map(|m| (file_model.id.clone(), m.id.clone()))
+                })
+                .collect();
+            let all_used = used_ids.iter().all(|id| found.contains_key(id));
+            if !all_used {
+                PlannedCollectionState::Unavailable { reason: "model_missing".into() }
+            } else if !allowed.permits(&collection.id) {
+                PlannedCollectionState::Unavailable { reason: "role_models".into() }
+            } else {
+                resolved.insert(
+                    req.r#ref.clone(),
+                    super::collections::ResolvedCollection {
+                        id: collection.id.clone(),
+                        models: found,
+                    },
+                );
+                PlannedCollectionState::Here { id: collection.id.clone() }
+            }
+        } else if !can_create {
+            PlannedCollectionState::Unavailable { reason: "role_providers".into() }
+        } else if matches!(allowed, crate::model_access::Allowed::Only(_)) {
+            PlannedCollectionState::Unavailable { reason: "role_models".into() }
+        } else {
+            PlannedCollectionState::WillCreate
+        };
+        planned.push(PlannedCollection {
+            requirement: req.clone(),
+            state,
+            unavailable,
+        });
+    }
+    Ok((planned, resolved))
 }
 
 /// The file's agent as it would be stored for `who`: the config the role checks are asked on.
@@ -120,12 +279,27 @@ pub async fn free_id(deps: &VizierDependencies, wanted: &str) -> Result<String> 
 /// Whether the model's provider is connected here: saved credentials, a key in the environment,
 /// a local provider, or a custom one.
 pub async fn model_state(deps: &VizierDependencies, provider: &crate::config::provider::ProviderId) -> RequirementState {
-    use crate::catalogue::{ProviderOrigin, data::ProviderKind};
-    let connected = crate::service::catalogue::provider_summaries(deps).await.into_iter().any(|p| {
-        p.id == *provider
-            && (p.connection.source.is_some() || p.kind == ProviderKind::Local || p.origin == ProviderOrigin::Custom)
-    });
-    if connected { RequirementState::Met } else { RequirementState::ProviderNotConnected }
+    if provider.is_collection() {
+        if let Ok(Some(collection)) = deps.storage.get_collection(provider).await {
+            let mut checked = Vec::new();
+            for model in &collection.models {
+                for real in model.steps.iter().chain(model.rules.iter().map(|r| &r.r#use)).chain(model.reader.iter()) {
+                    if !checked.contains(&real.provider) {
+                        checked.push(real.provider.clone());
+                        if real_model_connected(deps, &real.provider).await {
+                            return RequirementState::Met;
+                        }
+                    }
+                }
+            }
+        }
+        return RequirementState::ProviderNotConnected;
+    }
+    if real_model_connected(deps, provider).await {
+        RequirementState::Met
+    } else {
+        RequirementState::ProviderNotConnected
+    }
 }
 
 /// What an integration in the file still needs before it can be created.

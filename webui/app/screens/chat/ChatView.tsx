@@ -1,6 +1,6 @@
 import { isNewTopic, newTopicId, topicUsed } from '../../lib/newTopic'
 import { DeleteConversation, type DeleteTarget } from './DeleteConversation'
-import { HostLine, IconButton, PageCrown, focusMessageField } from '@vizier/design'
+import { Button, HostLine, IconButton, PageCrown, focusMessageField } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { agentState, getAgent } from '../../api/endpoints/agents'
@@ -25,7 +25,7 @@ import { Composer } from './Composer'
 import { SideChatPanel, useSideAsk } from './SideChatPanel'
 import { ErrorNotice, unsentMessage } from './ErrorNotice'
 import { MessageList } from './MessageList'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useJump } from './useJump'
 import { useRecordRecent } from '../search/useRecordRecent'
 import { useRunningWork } from './useRunningWork'
@@ -37,6 +37,7 @@ import { ReferringContext } from '../shared/references'
 import { OpenWork } from './openWork'
 import { useCallNote } from './SpeechParts'
 import { useAgentVoice } from './useAgentVoice'
+import { useModelNames } from '../../lib/modelNames'
 import { useLiveVoice } from './useLiveVoice'
 import { LiveCallRow } from './LiveCallRow'
 import { ModelOverridePicker } from './ModelOverridePicker'
@@ -114,6 +115,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const channel = channelProp ?? CHANNEL
     const agents = useAgents((s) => s.agents)
     const health = useAgents((s) => s.health[agentId])
+    const modelNames = useModelNames(health?.model?.provider, health?.model?.model)
     const setup = useAgents((s) => s.setups[agentId])
     const samples = useAgents((s) => s.samples[agentId])
     const agent = agents.find((a) => a.agent_id === agentId)
@@ -125,6 +127,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const [topics, setTopics] = useState<Topic[]>([])
     const userId = useSession((s) => s.user?.user_id)
     const canOverrideModel = useAgentAllows(agentId, 'override_model')
+    const canEditConfig = useAgentAllows(agentId, 'edit_config')
+    const stoppedChat = agent?.stopped_work?.find((w) => w.work === 'chat')
     const preferenceKey = useMemo(() => userId && topicId ? {
         userId,
         agentId,
@@ -276,7 +280,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     )
     const sideAsk = useSideAsk(sideChat.open ? sideChat : null, agentId, channel, topicId ?? '')
 
-    const modelName = health?.model?.model
+    const modelName = modelNames.model
     // An app's chat lives beside its app, never in the island.
     const companion = useCompanionToggle(agentId, channelProp ? undefined : topicId)
     const remote = useRemoteToggle(agentId, channelProp ? undefined : topicId)
@@ -377,6 +381,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     )
 
     const address = useLocation()
+    const navigate = useNavigate()
     const left = new URLSearchParams(address.search).get('channel')
     useRecordRecent(
         topicId && state.entries.length && title !== UNTITLED
@@ -644,6 +649,27 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         agentVoice={voice}
                         busy={state.phase !== 'idle'}
                         placeholder={chrome?.placeholder}
+                        stopped={
+                            stoppedChat
+                                ? {
+                                      message:
+                                          stoppedChat.reason === 'missing'
+                                              ? // A model of a deleted collection has only its id left, which says nothing.
+                                                stoppedChat.provider.startsWith('collection.') && stoppedChat.name === stoppedChat.model
+                                                  ? 'The model this agent used was deleted.'
+                                                  : `The model “${stoppedChat.name}” is missing.`
+                                              : canEditConfig
+                                                ? `The model “${stoppedChat.name}” is not allowed for this role.`
+                                                : `The model “${stoppedChat.name}” is not allowed for this agent. Ask its owner to choose another.`,
+                                      action:
+                                          canEditConfig ? (
+                                              <Button size="sm" onClick={() => void navigate(`/${agentId}/config`)}>
+                                                  Choose another model
+                                              </Button>
+                                          ) : undefined,
+                                  }
+                                : undefined
+                        }
                         disabledReason={
                             chrome?.disabledReason
                                 ? chrome.disabledReason

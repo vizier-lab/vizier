@@ -55,6 +55,15 @@ export function ErrorNotice({ kind, message, agentName, agentId, onRetry, config
                 </>
             )
             break
+        case 'model_not_allowed':
+            title = 'This model is not allowed for you'
+            actions = (
+                <>
+                    <TextLink href={configHref}>Choose another model</TextLink>
+                    <TextLink href={providersHref} arrow="forward">Open Providers</TextLink>
+                </>
+            )
+            break
         case 'not_sent':
             title = 'Message not sent'
             break

@@ -1,5 +1,6 @@
 import { AgentPortrait } from '@vizier/design'
 import { assetSrc } from '../../lib/fileUrls'
+import { useModelNames } from '../../lib/modelNames'
 import { useAgents } from '../../stores/agents'
 import { useAgentFacts } from './useAgentFacts'
 
@@ -8,6 +9,7 @@ export function LivePortrait({ agentId }: { agentId: string }) {
     const agent = useAgents((s) => s.agents.find((a) => a.agent_id === agentId))
     const model = useAgents((s) => s.health[agentId]?.model)
     const facts = useAgentFacts(agentId)
+    const names = useModelNames(model?.provider, model?.model)
     if (!agent) return null
     return (
         <AgentPortrait
@@ -15,7 +17,7 @@ export function LivePortrait({ agentId }: { agentId: string }) {
             name={agent.name}
             imageSrc={assetSrc(agent.avatar_url)}
             description={agent.description?.trim() || undefined}
-            model={model ? `${model.provider}/${model.model}` : undefined}
+            model={names.label}
             owner={agent.owner_username}
             capabilities={facts?.capabilities}
             managesAgents={facts?.managesAgents}

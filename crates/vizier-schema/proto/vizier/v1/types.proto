@@ -211,6 +211,16 @@ message AgentWarning {
   string message = 2;
 }
 
+// Another real model that worked on a reply, with its token counts.
+message AlsoUsed {
+  optional uint64 cache_creation_input_tokens = 1;
+  optional uint64 cached_input_tokens = 2;
+  uint64 input_tokens = 3;
+  string model = 4;
+  uint64 output_tokens = 5;
+  string provider = 6;
+}
+
 // The API version a server reports and an app checks before signing in.
 //
 // `major` is the `N` of `/api/vN` and changes only with an overhaul of the API, the WebUI and
@@ -355,6 +365,27 @@ message CallRow {
   optional string variant = 15;
 }
 
+// Why a model was passed over or failed.
+message Cause {
+  enum Enum {
+    CAUSE_UNSPECIFIED = 0;
+    rate_limited = 1;
+    unavailable = 2;
+    key_rejected = 3;
+    no_credit = 4;
+    missing = 5;
+    too_long = 6;
+    refused = 7;
+    request_error = 8;
+    out_of_time = 9;
+    no_images = 10;
+    no_references = 11;
+    bad_size = 12;
+    paused = 13;
+    not_connected = 14;
+  }
+}
+
 // What a dream did to one document.
 message ChangeKind {
   enum Enum {
@@ -459,6 +490,26 @@ message CleanupTrigger {
     webui = 2;
     cli = 3;
   }
+}
+
+// Whether a collection model answers in words or draws pictures.
+message CollectionKind {
+  enum Enum {
+    COLLECTION_KIND_UNSPECIFIED = 0;
+    chat = 1;
+    image = 2;
+  }
+}
+
+// One named entry in a collection: a usual model, ordered fallbacks and ordered rules.
+message CollectionModel {
+  // Given by the server once and kept when a client sends it back.
+  optional string id = 1;
+  optional CollectionKind.Enum kind = 2;
+  string name = 3;
+  RealModel reader = 4;
+  repeated Rule rules = 5;
+  repeated RealModel steps = 6;
 }
 
 message ConnectedAccount {
@@ -1022,6 +1073,12 @@ message Hears {
   SpeechPlace.Enum runs = 3;
 }
 
+// An image collection model chosen for image generation.
+message ImageGenCollection {
+  string id = 1;
+  string model = 2;
+}
+
 message ImageGenProvider {
   enum Enum {
     IMAGE_GEN_PROVIDER_UNSPECIFIED = 0;
@@ -1042,6 +1099,7 @@ message ImageGenToolSettings {
   optional string model = 1;
   optional ImageGenProvider.Enum provider = 2;
   optional string size = 3;
+  ImageGenCollection collection = 4;
 }
 
 // A frame of the stream, as the JSON the WebSocket carries. Typed once the frame types are in the OpenAPI document.
@@ -1631,6 +1689,7 @@ message ProviderOrigin {
     catalogue = 1;
     builtin = 2;
     custom = 3;
+    collection = 4;
   }
 }
 
@@ -1671,6 +1730,12 @@ message ReadImageToolSettings {
   optional string provider = 2;
 }
 
+// A model of a connected provider, as a choice names it.
+message RealModel {
+  string model = 1;
+  string provider = 2;
+}
+
 message RefreshStatus {
   bool enabled = 1;
   optional string failed_at = 2;
@@ -1707,10 +1772,53 @@ message ResolveLink {
   string name = 2;
 }
 
+// A role that allows the collection.
+message RoleRef {
+  string name = 1;
+  string role_id = 2;
+}
+
 // One role the identity may assume in an account.
 message RoleView {
   string account_id = 1;
   string role_name = 2;
+}
+
+// How a reply through a collection chose its real model.
+message RouteInfo {
+  RealModel chosen = 1;
+  string collection = 2;
+  // The collection model's id.
+  string model = 3;
+  RouteReason reason = 4;
+}
+
+// Why a rule or a fallback led to a model, as `route.reason` sends it.
+message RouteReason {
+  // Which variant this is: `rule`, `fallback`.
+  string kind = 1;
+  optional string topic = 2;
+  optional RuleWhen.Enum when = 3;
+  optional Cause.Enum cause = 4;
+  RealModel from = 5;
+}
+
+// One rule: a condition, its topic when it has one, and the real model to use.
+message Rule {
+  optional string topic = 1;
+  RealModel use = 2;
+  RuleWhen.Enum when = 3;
+}
+
+// When a rule applies.
+message RuleWhen {
+  enum Enum {
+    RULE_WHEN_UNSPECIFIED = 0;
+    topic = 1;
+    images = 2;
+    long_chat = 3;
+    references = 4;
+  }
 }
 
 message ScheduleDefinition {
@@ -1958,6 +2066,18 @@ message SpeechPlace {
     server = 2;
     device = 3;
   }
+}
+
+// One piece of an agent's work that cannot run because of a role limit or a missing collection.
+message StoppedWork {
+  string model = 1;
+  // The collection model's name, or the model id for a real model.
+  string name = 2;
+  string provider = 3;
+  // `not_allowed` or `missing`.
+  string reason = 4;
+  // `chat`, `learning`, `scheduled`, `triggers`, `read_image`, `triage` or `image_gen`.
+  string work = 5;
 }
 
 message SttProvider {
@@ -2331,6 +2451,20 @@ message UsedBy {
   uint64 tts = 5;
 }
 
+// An agent that uses a collection, with the collection models and kinds of work that do.
+message UsedByAgent {
+  string id = 1;
+  repeated UsedModel models = 2;
+  string name = 3;
+  repeated string work = 4;
+}
+
+// One collection model as an agent uses it.
+message UsedModel {
+  string id = 1;
+  string name = 2;
+}
+
 // An agent that uses something. Whoever sets up integrations for everyone sees all of them by
 // name, also those they cannot open.
 message UsingAgent {
@@ -2364,6 +2498,9 @@ message VizierResponseStats {
   uint64 total_input_tokens = 13;
   uint64 total_output_tokens = 14;
   uint64 total_tokens = 15;
+  // Every other real model that did work for the reply, with its tokens.
+  repeated AlsoUsed also_used = 16;
+  RouteInfo route = 17;
 }
 
 message WaitingKind {

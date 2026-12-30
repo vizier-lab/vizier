@@ -31,6 +31,7 @@ use crate::{
         agent_change::AgentChangeStorage,
         install_integration::InstallIntegrationStorage,
         provider::{CustomProviderStorage, ProviderStorage},
+        collection::CollectionStorage,
         question::{QuestionStorage, SensitiveAskStorage},
         reaction::ReactionStorage,
         scratch::ScratchStorage,
@@ -58,6 +59,7 @@ pub mod catalogue;
 pub mod cleanup;
 pub mod chunk;
 pub mod client_call;
+pub mod collection;
 pub mod diff;
 pub mod document;
 pub mod dream;
@@ -154,6 +156,7 @@ where
         + AgentStorage
         + ProviderStorage
         + CustomProviderStorage
+        + CollectionStorage
         + CatalogueCacheStorage
         + MediaCatalogueStorage
         + CatalogueSourceStorage
@@ -314,6 +317,14 @@ impl UserStorage for VizierStorage {
 
     async fn update_role(&self, role_id: &str, name: &str, permissions: Vec<String>) -> Result<()> {
         self.0.update_role(role_id, name, permissions).await
+    }
+
+    async fn update_role_models(
+        &self,
+        role_id: &str,
+        models: Option<Vec<ProviderId>>,
+    ) -> Result<()> {
+        self.0.update_role_models(role_id, models).await
     }
 
     async fn delete_role(&self, role_id: &str) -> Result<()> {
@@ -548,6 +559,28 @@ impl CustomProviderStorage for VizierStorage {
 
     async fn delete_custom_provider(&self, id: &ProviderId) -> Result<()> {
         self.0.delete_custom_provider(id).await
+    }
+}
+
+#[async_trait::async_trait]
+impl CollectionStorage for VizierStorage {
+    async fn list_collections(&self) -> Result<Vec<crate::schema::Collection>> {
+        self.0.list_collections().await
+    }
+
+    async fn get_collection(
+        &self,
+        id: &ProviderId,
+    ) -> Result<Option<crate::schema::Collection>> {
+        self.0.get_collection(id).await
+    }
+
+    async fn upsert_collection(&self, collection: &crate::schema::Collection) -> Result<()> {
+        self.0.upsert_collection(collection).await
+    }
+
+    async fn delete_collection(&self, id: &ProviderId) -> Result<()> {
+        self.0.delete_collection(id).await
     }
 }
 

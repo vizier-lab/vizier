@@ -330,6 +330,9 @@ pub struct AgentSummary {
     pub owner_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared_to: Vec<String>,
+    /// Work that cannot run because of a role limit or a missing collection.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stopped_work: Vec<super::collection::StoppedWork>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

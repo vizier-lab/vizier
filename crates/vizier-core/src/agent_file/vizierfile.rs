@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_yaml::Value;
 
 use crate::config::provider::ProviderId;
-use crate::schema::{IntegrationFamily, trigger::{OverlapPolicy, TriageConfig}};
+use crate::schema::{CollectionModel, IntegrationFamily, trigger::{OverlapPolicy, TriageConfig}};
 use crate::service::agents::CreateAgentRequest;
 use crate::storage::custom_tool::CustomToolDefinition;
 
@@ -53,6 +53,19 @@ pub struct Requirements {
     pub integrations: Vec<IntegrationRequirement>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub secrets: Vec<SecretRequirement>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub collections: Vec<CollectionRequirement>,
+}
+
+/// One collection carried with the file, under a reference only the file means.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct CollectionRequirement {
+    #[serde(rename = "ref")]
+    #[cfg_attr(feature = "utoipa", schema(value_type = String))]
+    pub r#ref: ProviderId,
+    pub name: String,
+    pub models: Vec<CollectionModel>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -229,6 +242,7 @@ impl Vizierfile {
                 return Err(anyhow!("two secrets are named '{name}'"));
             }
         }
+        crate::agent_file::collections::validate_file(self)?;
         Ok(())
     }
 }
@@ -325,6 +339,7 @@ pub(crate) fn sample() -> Vizierfile {
                 needed: true,
                 used_by: vec![],
             }],
+            collections: vec![],
         },
         schedules: Some(vec![ScheduleDefinition {
             slug: "weekly-digest".into(),

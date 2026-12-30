@@ -181,7 +181,7 @@ mod tests {
             who: Principal {
                 user_id: user_id.into(),
                 username: user_id.into(),
-                role: Role { role_id: "r".into(), name: "r".into(), is_system: false, permissions: vec![], created_at: crate::time::now() },
+                role: Role { role_id: "r".into(), name: "r".into(), is_system: false, permissions: vec![], created_at: crate::time::now(), models: None },
                 permissions: vec![],
                 method: AuthMethod::OnBehalf { agent_id: "steward".into() },
             },

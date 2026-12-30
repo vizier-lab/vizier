@@ -51,6 +51,8 @@ export * from "./components/AgentFileCard";
 export * from "./components/AgentPortrait";
 export * from "./components/AgentPreviewCard";
 export * from "./components/AgentReply";
+export * from "./components/CollectionMark";
+export * from "./components/CollectionModelEditor";
 export * from "./components/AgentRow";
 export * from "./components/AgentDetailsList";
 export * from "./components/AgentSwitcher";

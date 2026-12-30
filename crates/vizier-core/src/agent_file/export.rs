@@ -263,7 +263,7 @@ pub async fn vizierfile(
     }
     let mut agent = definition(agent_id, config);
     agent.avatar_url = super::picture::outgoing(deps, agent_id, config.avatar_url.as_deref()).await;
-    Ok(Vizierfile {
+    let mut file = Vizierfile {
         format: FORMAT,
         vizier_version: VIZIER_VERSION.to_string(),
         agent,
@@ -273,10 +273,13 @@ pub async fn vizierfile(
             model: ModelRequirement { provider: config.provider.clone(), model: config.model.clone() },
             integrations,
             secrets,
+            collections: vec![],
         },
         schedules,
         triggers,
-    })
+    };
+    super::collections::rewrite_for_export(deps, &mut file).await?;
+    Ok(file)
 }
 
 pub fn spec_of(schedule: &TaskSchedule) -> ScheduleSpec {

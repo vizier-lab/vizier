@@ -1373,7 +1373,7 @@ async fn run_checkpoint(
         }
     };
 
-    let messages = agent.replay(&history);
+    let messages = agent.replay(&history).await;
     let reactions = crate::agents::agent::system_prompt::reactions::reaction_digest(&history, 0);
     let ctx = ToolContext {
         handoff: Default::default(),
@@ -2160,7 +2160,14 @@ async fn save_dream_entry(
 
     let now = crate::time::now();
     let duration_ms = (now - start_time).num_milliseconds().max(0) as u64;
-    let ran_on = agent_config.choice_for(AgentActivity::Learning);
+    let configured = agent_config.choice_for(AgentActivity::Learning);
+    let ran_on = match &response.content {
+        VizierResponseContent::Message { stats: Some(stats), .. } => (
+            stats.provider.clone().unwrap_or(configured.provider),
+            stats.model.clone().unwrap_or(configured.model),
+        ),
+        _ => (configured.provider, configured.model),
+    };
 
     let entry = DreamJournalEntry {
         id: uuid::Uuid::new_v4().to_string(),
@@ -2172,8 +2179,8 @@ async fn save_dream_entry(
         session_context: None,
         content,
         duration_ms: Some(duration_ms),
-        provider_used: Some(ran_on.provider.to_string()),
-        model_used: Some(ran_on.model),
+        provider_used: Some(ran_on.0.to_string()),
+        model_used: Some(ran_on.1),
         failed: false,
     };
 

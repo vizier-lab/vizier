@@ -18,6 +18,7 @@ pub mod agents;
 pub mod auth;
 pub mod catalogue;
 pub mod agent_changes;
+pub mod collections;
 pub mod connections;
 pub mod rail;
 pub mod search;
@@ -198,6 +199,17 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
                 .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
         .route(
+            "/auth/roles/{role_id}/model-check",
+            post(auth::role_model_check)
+                .layer(middleware::from_fn_with_state(
+                    PermissionState {
+                        permission: "roles:manage".to_string(),
+                    },
+                    require_permission,
+                ))
+                .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
+        )
+        .route(
             "/auth/roles/{role_id}",
             delete(auth::delete_role)
                 .layer(middleware::from_fn_with_state(
@@ -345,6 +357,17 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
         .nest(
             "/providers",
             providers::providers()
+                .layer(middleware::from_fn_with_state(
+                    PermissionState {
+                        permission: "settings:providers".to_string(),
+                    },
+                    require_permission,
+                ))
+                .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
+        )
+        .nest(
+            "/collections",
+            collections::collections()
                 .layer(middleware::from_fn_with_state(
                     PermissionState {
                         permission: "settings:providers".to_string(),

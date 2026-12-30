@@ -377,6 +377,9 @@ pub async fn create(
     };
     check(kind.as_ref(), &trigger)?;
     require_triage_model(&trigger)?;
+    if let Some((provider, model)) = trigger.triage.as_ref().and_then(|t| t.model()) {
+        super::model_limits::check_trigger_model(deps, &config, provider, model).await?;
+    }
     if existing.iter().any(|t| t.slug == trigger.slug) {
         return Err(ServiceError::Conflict {
             message: format!("a trigger named '{}' already exists on this agent", trigger.slug),
@@ -453,6 +456,9 @@ pub async fn update(
     check(kind.as_ref(), &trigger)?;
     if triage_changed {
         require_triage_model(&trigger)?;
+        if let Some((provider, model)) = trigger.triage.as_ref().and_then(|t| t.model()) {
+            super::model_limits::check_trigger_model(deps, &config, provider, model).await?;
+        }
     }
     if trigger.slug != slug && deps.storage.get_trigger(agent_id, &trigger.slug).await.map_err(internal)?.is_some() {
         return Err(ServiceError::Conflict {
@@ -538,6 +544,13 @@ pub async fn approve(
         };
         triage.provider = Some(provider);
         triage.model = Some(model);
+        super::model_limits::check_trigger_model(
+            deps,
+            &config,
+            triage.provider.as_deref().unwrap_or(""),
+            triage.model.as_deref().unwrap_or(""),
+        )
+        .await?;
     }
     if trigger.triage.as_ref().is_some_and(|t| t.model().is_none()) {
         return Err(ServiceError::invalid("choose a model for this trigger's triage to approve it"));

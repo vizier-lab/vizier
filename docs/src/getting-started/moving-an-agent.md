@@ -69,3 +69,7 @@ vizier agent import Pele.Vizierfile \
 ## With the desktop app
 
 The app needs a server whose API is at least as new as its own. This version adds to the API, so once you update the app, a server it signs in to has to be updated too. Until then the app says so and doesn't connect.
+
+## Collections travel with the agent
+
+An exported agent file carries each collection its choices use under a file-local reference (`collection.1`, `m-1`) and lists the whole collection in `requires.collections`. On import, a collection of the same name with the needed models is reused unchanged; otherwise one is made when the importer may. Missing models, missing permissions or a role limit leave the collection out with a reason.

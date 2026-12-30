@@ -10,6 +10,7 @@ use crate::{
     access::{AgentAction, Caller, allows, can_view_agent, platform_of_slug},
     artifacts::access as artifacts_access,
     auth::Principal,
+    config::provider::ProviderId,
     file_manager::UPLOAD_URL,
     schema::{
         Artifact, Requester, SessionHistory, SessionHistoryContent, TopicId, VizierAttachment,
@@ -284,6 +285,24 @@ pub async fn may_open(s: &Services, who: &Principal, session: &VizierSession) ->
 pub async fn authorize_model_override(s: &Services, who: &Principal, agent_id: &str) -> Result<(), ServiceError> {
     let config = authorize_view(s, who, agent_id).await?;
     crate::access::may(who, &config, AgentAction::OverrideModel)
+}
+
+/// Whether `who`'s role allows choosing `provider/model` for a turn.
+pub async fn check_model_override_choice(
+    s: &Services,
+    who: &Principal,
+    provider: &str,
+    model: &str,
+) -> Result<(), ServiceError> {
+    let provider = ProviderId::parse(provider)
+        .map_err(|e| ServiceError::invalid(e.to_string()))?;
+    let allowed = crate::model_access::for_person(&s.deps().storage, &who.user_id)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!("could not read the role model limit; refusing: {e}");
+            crate::model_access::Allowed::Only(Vec::new())
+        });
+    super::model_limits::check(&allowed, &provider, model)
 }
 
 /// An inclusive lower bound on a history read: the entry to read back to, by its time and,

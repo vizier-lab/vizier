@@ -80,6 +80,7 @@ export default [
                 route('settings/shares', 'routes/settings-shares.tsx'),
                 route('settings/providers', 'routes/settings-providers.tsx'),
                 route('settings/providers/add', 'routes/settings-providers-add.tsx'),
+                route('settings/collections/:collectionId', 'routes/settings-collection.tsx'),
                 route('settings/channels', 'routes/settings-channels.tsx'),
                 route('settings/addons', 'routes/settings-addons.tsx'),
                 route('settings/mcp', 'routes/settings-mcp.tsx'),

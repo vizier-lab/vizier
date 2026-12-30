@@ -96,6 +96,7 @@ Path prefixes used below:
 
 | Feature | Core | HTTP | WebUI | CLI / Desktop / Arch |
 |---|---|---|---|---|
+| Model collections & role model limits | `core/service/collections.rs`, `core/schema/collection.rs` | `http/api/v1/` | `ui/settings-collection.tsx`, `ui/settings-role.tsx`, `ui/screens/providers/RealModelPicker.tsx`, `ui/lib/collections.ts`, `design/` `CollectionModelEditor`, `CollectionMark` | `arch/providers.md` |
 | SQLite / PostgreSQL & migrations | `core/storage/sql/`, `core/storage/sqlite/`, `core/storage/migrations/`, `core/recovery.rs` | — | — | `cli/storage.rs`, `arch/storage.md`, `arch/runtime.md` |
 | Config & CLI server bootstrap | `core/config/`, `core/setup.rs`, `core/dependencies.rs` | `http/lib.rs`, `http/state.rs`, `http/embedded.rs` | — | `cli/run.rs`, `cli/server.rs`, `cli/onboard.rs`, `cli/shutdown.rs`, `cli/config_resolve.rs`, `arch/config.md` |
 | Desktop app (Tauri) & browser | | `http/api/v1/` | `ui/app.tsx`, `ui/settings-desktop.tsx` | `app/desktop.rs`, `app/engine.rs`, `app/ipc.rs`, `app/web_access.rs`, `app/browser/`, `arch/desktop.md` |
@@ -105,3 +106,5 @@ Path prefixes used below:
 | Remote mode (the app's tools on the person's other devices) | `core/agents/client/{host,connection,relay}.rs` | `http/topic.rs` | `ui/stores/remote.ts`, `ui/stores/ending.ts` (asks before it ends), `ui/screens/chat/useRemoteToggle.tsx`, `ui/lib/clientTools.ts` (`device`), `ui/lib/clientTools/running.ts`, `design/` `RemotePanel`, `HostLine` | `app/remote.rs`, `app/awake.rs`, `app/browser/cancel.rs`, `arch/desktop.md`, `arch/tools.md` |
 | Desktop client mode (accounts, servers, API version) | `core/transport/frames.rs` (socket frames) | `http/api_version.rs`, `crates/vizier-http/api.lock.json`, `http/api/v1/utils.rs` (capabilities) | `ui/screens/accounts/`, `ui/screens/desktop/FirstRun.tsx`, `ui/stores/accounts.ts`, `ui/layouts/AuthFrame.tsx` | `app/accounts.rs`, `app/sessions.rs`, `app/local_inbox.rs`, `app/backend/`, `arch/desktop.md` |
 | Fleet cluster & bus | `core/transport/`, `core/server_role.rs` | — | — | `crates/vizier-fleet/`, `crates/vizier-schema/`, `crates/vizier-bus-nats/`, `crates/vizier-bus-vizier/`, `cli/fleet.rs`, `cli/roles.rs`, `cli/bus.rs`, `arch/runtime.md` |
+
+- Model collections and role model limits — `docs/src/configuration/providers.md`, `docs/src/configuration/sharing.md`, `docs/architecture/providers.md`.

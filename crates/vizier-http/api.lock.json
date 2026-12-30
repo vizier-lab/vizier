@@ -372,6 +372,12 @@
                 "speech": {
                   "$ref": "#/components/schemas/AgentSpeechPlaces"
                 },
+                "stopped_work": {
+                  "items": {
+                    "$ref": "#/components/schemas/StoppedWork"
+                  },
+                  "type": "array"
+                },
                 "stt": {
                   "type": "boolean"
                 },
@@ -715,6 +721,12 @@
                 "shared_to": {
                   "items": {
                     "type": "string"
+                  },
+                  "type": "array"
+                },
+                "stopped_work": {
+                  "items": {
+                    "$ref": "#/components/schemas/StoppedWork"
                   },
                   "type": "array"
                 }
@@ -1531,6 +1543,78 @@
               "required": [
                 "removed",
                 "bytes"
+              ],
+              "type": "object"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_CollectionDetailResponse": {
+          "properties": {
+            "data": {
+              "properties": {
+                "agents": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/ProviderId"
+                },
+                "models": {
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionModel"
+                  },
+                  "type": "array"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "providers": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "roles": {
+                  "items": {
+                    "$ref": "#/components/schemas/RoleRef"
+                  },
+                  "type": "array"
+                },
+                "unavailable": {
+                  "items": {
+                    "$ref": "#/components/schemas/RealModel"
+                  },
+                  "type": "array"
+                },
+                "used_by": {
+                  "items": {
+                    "$ref": "#/components/schemas/UsedByAgent"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "models",
+                "agents",
+                "providers",
+                "used_by",
+                "roles",
+                "unavailable"
               ],
               "type": "object"
             },
@@ -2561,6 +2645,12 @@
           "properties": {
             "data": {
               "properties": {
+                "collections": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "definition_bytes": {
                   "format": "int64",
                   "minimum": 0,
@@ -2761,6 +2851,12 @@
                 "agent": {
                   "$ref": "#/components/schemas/CreateAgentRequest"
                 },
+                "collections": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlannedCollection"
+                  },
+                  "type": "array"
+                },
                 "file": {
                   "$ref": "#/components/schemas/FileFacts"
                 },
@@ -2824,6 +2920,7 @@
                 "agent",
                 "parts",
                 "model",
+                "collections",
                 "integrations",
                 "secrets",
                 "schedules",
@@ -3765,6 +3862,9 @@
                     "string",
                     "null"
                   ]
+                },
+                "routed": {
+                  "type": "boolean"
                 },
                 "status": {
                   "$ref": "#/components/schemas/ModelStatus"
@@ -5821,6 +5921,12 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  "stopped_work": {
+                    "items": {
+                      "$ref": "#/components/schemas/StoppedWork"
+                    },
+                    "type": "array"
                   }
                 },
                 "required": [
@@ -5992,6 +6098,60 @@
                   "agent_id",
                   "href",
                   "unread"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_Vec_CollectionResponse": {
+          "properties": {
+            "data": {
+              "items": {
+                "properties": {
+                  "agents": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "id": {
+                    "$ref": "#/components/schemas/ProviderId"
+                  },
+                  "models": {
+                    "items": {
+                      "$ref": "#/components/schemas/CollectionModel"
+                    },
+                    "type": "array"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "providers": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "models",
+                  "agents",
+                  "providers"
                 ],
                 "type": "object"
               },
@@ -6814,6 +6974,9 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "routed": {
+                    "type": "boolean"
                   },
                   "status": {
                     "$ref": "#/components/schemas/ModelStatus"
@@ -8677,6 +8840,12 @@
             "speech": {
               "$ref": "#/components/schemas/AgentSpeechPlaces"
             },
+            "stopped_work": {
+              "items": {
+                "$ref": "#/components/schemas/StoppedWork"
+              },
+              "type": "array"
+            },
             "stt": {
               "type": "boolean"
             },
@@ -9106,6 +9275,12 @@
                 "type": "string"
               },
               "type": "array"
+            },
+            "stopped_work": {
+              "items": {
+                "$ref": "#/components/schemas/StoppedWork"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -9126,6 +9301,43 @@
           "required": [
             "code",
             "message"
+          ],
+          "type": "object"
+        },
+        "AlsoUsed": {
+          "properties": {
+            "cache_creation_input_tokens": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cached_input_tokens": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "input_tokens": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "model": {
+              "type": "string"
+            },
+            "output_tokens": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "provider": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "provider",
+            "model",
+            "input_tokens",
+            "output_tokens"
           ],
           "type": "object"
         },
@@ -10001,6 +10213,25 @@
           ],
           "type": "object"
         },
+        "Cause": {
+          "enum": [
+            "rate_limited",
+            "unavailable",
+            "key_rejected",
+            "no_credit",
+            "missing",
+            "too_long",
+            "refused",
+            "request_error",
+            "out_of_time",
+            "no_images",
+            "no_references",
+            "bad_size",
+            "paused",
+            "not_connected"
+          ],
+          "type": "string"
+        },
         "ChangeKind": {
           "enum": [
             "wrote",
@@ -10731,6 +10962,180 @@
               "type": "object"
             }
           ]
+        },
+        "CollectionBody": {
+          "properties": {
+            "models": {
+              "items": {
+                "$ref": "#/components/schemas/CollectionModel"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "CollectionDetailResponse": {
+          "properties": {
+            "agents": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "id": {
+              "$ref": "#/components/schemas/ProviderId"
+            },
+            "models": {
+              "items": {
+                "$ref": "#/components/schemas/CollectionModel"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "providers": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "roles": {
+              "items": {
+                "$ref": "#/components/schemas/RoleRef"
+              },
+              "type": "array"
+            },
+            "unavailable": {
+              "items": {
+                "$ref": "#/components/schemas/RealModel"
+              },
+              "type": "array"
+            },
+            "used_by": {
+              "items": {
+                "$ref": "#/components/schemas/UsedByAgent"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "models",
+            "agents",
+            "providers",
+            "used_by",
+            "roles",
+            "unavailable"
+          ],
+          "type": "object"
+        },
+        "CollectionKind": {
+          "enum": [
+            "chat",
+            "image"
+          ],
+          "type": "string"
+        },
+        "CollectionModel": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "$ref": "#/components/schemas/CollectionKind"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reader": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RealModel"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "rules": {
+              "items": {
+                "$ref": "#/components/schemas/Rule"
+              },
+              "type": "array"
+            },
+            "steps": {
+              "items": {
+                "$ref": "#/components/schemas/RealModel"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "name",
+            "steps"
+          ],
+          "type": "object"
+        },
+        "CollectionRequirement": {
+          "properties": {
+            "models": {
+              "items": {
+                "$ref": "#/components/schemas/CollectionModel"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ref",
+            "name",
+            "models"
+          ],
+          "type": "object"
+        },
+        "CollectionResponse": {
+          "properties": {
+            "agents": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "id": {
+              "$ref": "#/components/schemas/ProviderId"
+            },
+            "models": {
+              "items": {
+                "$ref": "#/components/schemas/CollectionModel"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "providers": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "models",
+            "agents",
+            "providers"
+          ],
+          "type": "object"
         },
         "ConnectCodeRequest": {
           "properties": {
@@ -13082,7 +13487,8 @@
             "prompt_timeout",
             "rate_limited",
             "provider_unavailable",
-            "agent_unavailable"
+            "agent_unavailable",
+            "model_not_allowed"
           ],
           "type": "string"
         },
@@ -13236,6 +13642,12 @@
         },
         "ExportSummary": {
           "properties": {
+            "collections": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "definition_bytes": {
               "format": "int64",
               "minimum": 0,
@@ -13615,6 +14027,21 @@
           },
           "type": "object"
         },
+        "ImageGenCollection": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "model"
+          ],
+          "type": "object"
+        },
         "ImageGenProvider": {
           "enum": [
             "openai",
@@ -13632,6 +14059,17 @@
         },
         "ImageGenToolSettings": {
           "properties": {
+            "collection": {
+              "default": null,
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ImageGenCollection"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "model": {
               "default": null,
               "type": [
@@ -13675,6 +14113,12 @@
           "properties": {
             "agent": {
               "$ref": "#/components/schemas/CreateAgentRequest"
+            },
+            "collections": {
+              "items": {
+                "$ref": "#/components/schemas/PlannedCollection"
+              },
+              "type": "array"
             },
             "file": {
               "$ref": "#/components/schemas/FileFacts"
@@ -13739,6 +14183,7 @@
             "agent",
             "parts",
             "model",
+            "collections",
             "integrations",
             "secrets",
             "schedules",
@@ -16046,6 +16491,9 @@
                 "null"
               ]
             },
+            "routed": {
+              "type": "boolean"
+            },
             "status": {
               "$ref": "#/components/schemas/ModelStatus"
             }
@@ -16550,6 +16998,81 @@
             }
           ]
         },
+        "PlannedCollection": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/CollectionRequirement"
+            },
+            {
+              "$ref": "#/components/schemas/PlannedCollectionState"
+            },
+            {
+              "properties": {
+                "unavailable": {
+                  "items": {
+                    "$ref": "#/components/schemas/RealModel"
+                  },
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        "PlannedCollectionState": {
+          "oneOf": [
+            {
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/ProviderId"
+                },
+                "state": {
+                  "enum": [
+                    "here"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "state": {
+                  "enum": [
+                    "will_create"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "reason": {
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "unavailable"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason",
+                "state"
+              ],
+              "type": "object"
+            }
+          ]
+        },
         "PlannedIntegration": {
           "allOf": [
             {
@@ -16929,7 +17452,8 @@
           "enum": [
             "catalogue",
             "builtin",
-            "custom"
+            "custom",
+            "collection"
           ],
           "type": "string"
         },
@@ -17497,6 +18021,21 @@
           },
           "type": "object"
         },
+        "RealModel": {
+          "properties": {
+            "model": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "provider",
+            "model"
+          ],
+          "type": "object"
+        },
         "RecallOrigin": {
           "enum": [
             "auto",
@@ -18054,6 +18593,21 @@
           ],
           "type": "object"
         },
+        "RoleRef": {
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "role_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "role_id",
+            "name"
+          ],
+          "type": "object"
+        },
         "RoleResponse": {
           "properties": {
             "created_at": {
@@ -18062,6 +18616,15 @@
             },
             "is_system": {
               "type": "boolean"
+            },
+            "models": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
             },
             "name": {
               "type": "string"
@@ -18157,6 +18720,115 @@
             "restored_from"
           ],
           "type": "object"
+        },
+        "RouteInfo": {
+          "properties": {
+            "chosen": {
+              "$ref": "#/components/schemas/RealModel"
+            },
+            "collection": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "reason": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RouteReason"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "collection",
+            "model",
+            "chosen"
+          ],
+          "type": "object"
+        },
+        "RouteReason": {
+          "oneOf": [
+            {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "rule"
+                  ],
+                  "type": "string"
+                },
+                "topic": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "when": {
+                  "$ref": "#/components/schemas/RuleWhen"
+                }
+              },
+              "required": [
+                "when",
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "cause": {
+                  "$ref": "#/components/schemas/Cause"
+                },
+                "from": {
+                  "$ref": "#/components/schemas/RealModel"
+                },
+                "kind": {
+                  "enum": [
+                    "fallback"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "cause",
+                "kind"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "Rule": {
+          "properties": {
+            "topic": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "use": {
+              "$ref": "#/components/schemas/RealModel"
+            },
+            "when": {
+              "$ref": "#/components/schemas/RuleWhen"
+            }
+          },
+          "required": [
+            "when",
+            "use"
+          ],
+          "type": "object"
+        },
+        "RuleWhen": {
+          "enum": [
+            "topic",
+            "images",
+            "long_chat",
+            "references"
+          ],
+          "type": "string"
         },
         "RunDetail": {
           "properties": {
@@ -20181,6 +20853,33 @@
           ],
           "type": "string"
         },
+        "StoppedWork": {
+          "properties": {
+            "model": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "work": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "work",
+            "provider",
+            "model",
+            "name",
+            "reason"
+          ],
+          "type": "object"
+        },
         "String": {
           "type": "string"
         },
@@ -22046,6 +22745,50 @@
           ],
           "type": "object"
         },
+        "UsedByAgent": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "models": {
+              "items": {
+                "$ref": "#/components/schemas/UsedModel"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "work": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "models",
+            "work"
+          ],
+          "type": "object"
+        },
+        "UsedModel": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "type": "object"
+        },
         "UsingAgent": {
           "properties": {
             "agent_id": {
@@ -22698,6 +23441,12 @@
         },
         "VizierResponseStats": {
           "properties": {
+            "also_used": {
+              "items": {
+                "$ref": "#/components/schemas/AlsoUsed"
+              },
+              "type": "array"
+            },
             "cache_creation_input_tokens": {
               "format": "int64",
               "minimum": 0,
@@ -22751,6 +23500,16 @@
               "type": [
                 "string",
                 "null"
+              ]
+            },
+            "route": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RouteInfo"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "total_cache_creation_input_tokens": {
@@ -29782,6 +30541,14 @@
                   "null"
                 ]
               }
+            },
+            {
+              "in": "query",
+              "name": "for_agent",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
             }
           ],
           "responses": {
@@ -29826,6 +30593,14 @@
                   "string",
                   "null"
                 ]
+              }
+            },
+            {
+              "in": "query",
+              "name": "for_agent",
+              "required": false,
+              "schema": {
+                "type": "string"
               }
             }
           ],
@@ -30048,6 +30823,209 @@
             "403": {},
             "409": {},
             "503": {}
+          }
+        }
+      },
+      "/collections": {
+        "get": {
+          "operationId": "list_collections",
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_Vec_CollectionResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "post": {
+          "operationId": "create_collection",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionBody"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "201": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_CollectionDetailResponse"
+                  }
+                }
+              }
+            },
+            "400": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/collections/{id}": {
+        "delete": {
+          "operationId": "delete_collection",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "path",
+              "name": "confirm",
+              "required": true,
+              "schema": {
+                "type": "boolean"
+              }
+            }
+          ],
+          "responses": {
+            "204": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_Value"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "get": {
+          "operationId": "get_collection",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_CollectionDetailResponse"
+                  }
+                }
+              }
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "put": {
+          "operationId": "update_collection",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "path",
+              "name": "confirm",
+              "required": true,
+              "schema": {
+                "type": "boolean"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionBody"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_CollectionDetailResponse"
+                  }
+                }
+              }
+            },
+            "400": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_Value"
+                  }
+                }
+              }
+            }
           }
         }
       },

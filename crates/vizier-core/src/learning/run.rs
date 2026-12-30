@@ -284,6 +284,12 @@ async fn run(agent: &VizierAgent, storage: &VizierStorage, progress: LearningPro
         return;
     }
     tracing::warn!(agent_id = %session.0, channel = ?session.1, "a reflection did not finish: {error}");
+    if matches!(ErrorKind::classify(&error.to_string()), ErrorKind::ModelNotAllowed) {
+        if let Err(e) = storage.learning_release(&session, crate::time::now()).await {
+            tracing::warn!(agent_id = %session.0, "could not release a reflection refused by a role: {e}");
+        }
+        return;
+    }
     let failure = match ErrorKind::classify(&error.to_string()) {
         ErrorKind::RateLimited => Failure::RateLimited,
         _ => Failure::Error,

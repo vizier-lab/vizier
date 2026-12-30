@@ -6,6 +6,7 @@ import { draftFacts } from '../../../lib/agentFacts'
 import { setSelfManage, selfManageOn, toggleSelfManage, type AgentDraft, type SelfManage } from '../../../lib/agentDraft'
 import { EMBEDDING_DEFAULT_MODELS, EMBEDDING_PROVIDERS, LOCAL_EMBEDDING_DEFAULT, LOCAL_EMBEDDING_MODELS, type AgentForm } from '../../../lib/agentForm'
 import { assetSrc } from '../../../lib/fileUrls'
+import { useModelNames } from '../../../lib/modelNames'
 import { FaceField } from '../FaceField'
 import { MediaProviderSelect } from '../MediaProviderSelect'
 import { Abilities } from './Abilities'
@@ -107,7 +108,8 @@ export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = tr
     }, [reveal])
     const facts = draftFacts(draft, mode === 'edit' && agentAddons ? agentAddons : draft.addons.map((a) => a.kind))
     const previewId = f.agentId || 'new-agent'
-    const previewModel = [f.provider, f.model].filter(Boolean).join('/') || undefined
+    const previewNames = useModelNames(f.provider, f.model)
+    const previewModel = previewNames.label
 
     return (
         <div className="flex flex-col">

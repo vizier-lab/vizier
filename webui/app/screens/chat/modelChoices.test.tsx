@@ -2,6 +2,7 @@
 import { Picker, type EffortControl, type PickerSection } from '@vizier/design'
 import { act, type ComponentProps, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const catalogue = vi.hoisted(() => ({ providers: vi.fn(), models: vi.fn() }))
@@ -120,6 +121,29 @@ describe('the list of models for a conversation', () => {
         await show({ effort: 'low' })
         await act(async () => foot().onReset?.())
         expect(onChange).toHaveBeenLastCalledWith(null)
+    })
+
+    it('shows collections in the provider rail, with the real model or Chosen per message', async () => {
+        const collection = { ...provider('collection.abcd1234', 'Everyday team'), origin: 'collection', dialect: null }
+        catalogue.providers.mockResolvedValue([provider('acme', 'Acme'), collection])
+        catalogue.models.mockImplementation(async (id: string) =>
+            id === collection.id
+                ? [
+                      { ...model('m-1', 'Plain'), runs_on: 'Claude Haiku' },
+                      { ...model('m-2', 'Routed'), routed: true },
+                  ]
+                : [model('fast', 'Fast')]
+        )
+        await show(null)
+        expect(models.providers.map((p) => p.id)).toContain('collection.abcd1234')
+        await act(async () => models.setTab('collection.abcd1234'))
+        expect(items().map((c) => c.name)).toEqual(['Plain', 'Routed'])
+        const view = modelList(models, onChange)
+        const render = view.renderItem as (choice: ModelChoice, meta: { query: string }) => ReactElement
+        const plain = renderToString(render(items()[0], { query: '' }))
+        const routed = renderToString(render(items()[1], { query: '' }))
+        expect(plain).toContain('Claude Haiku')
+        expect(routed).toContain('Chosen per message')
     })
 
     it('shows the level the model in use will run at', async () => {

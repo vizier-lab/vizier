@@ -1973,6 +1973,7 @@ async fn build_read_image_vision(
         deps,
         agent_config,
         crate::schema::RunChoice { provider: provider.clone(), model: model.clone(), effort: None },
+        crate::agents::agent::model::ForWhom::Owner,
     )
     .await
     {

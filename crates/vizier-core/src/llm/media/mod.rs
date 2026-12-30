@@ -108,13 +108,13 @@ pub async fn endpoint(
         });
     }
     let base_url = media_base_url(id).to_string();
+    let env = crate::llm::resolve::provider_env(&deps.catalogue, id);
+    let saved_base = crate::provider_keys::resolve_credentials(&deps.storage, id, &env)
+        .await
+        .and_then(|(c, _)| c.base_url)
+        .filter(|u| !u.is_empty());
     if *id == ProviderId::OLLAMA {
-        let env = crate::llm::resolve::provider_env(&deps.catalogue, id);
-        let base = crate::provider_keys::resolve_credentials(&deps.storage, id, &env)
-            .await
-            .and_then(|(c, _)| c.base_url)
-            .filter(|u| !u.is_empty())
-            .unwrap_or(base_url);
+        let base = saved_base.unwrap_or(base_url);
         return Ok(Endpoint {
             http: deps.http.clone(),
             base_url: base,
@@ -122,6 +122,7 @@ pub async fn endpoint(
             model,
         });
     }
+    let base_url = saved_base.unwrap_or(base_url);
     let key = api_key(deps, id).await?;
     let credential: std::sync::Arc<dyn CredentialSource> = if *id == ProviderId::GITHUB_COPILOT {
         CopilotExchange::new(deps.http.clone(), key, base_url.clone())

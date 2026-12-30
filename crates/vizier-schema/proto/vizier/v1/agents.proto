@@ -101,6 +101,8 @@ message AgentExportSummaryResponseData {
   repeated ExportItem schedule_items = 11;
   // By title.
   repeated ExportItem trigger_items = 12;
+  // The names of the collections that go along with the agent.
+  repeated string collections = 13;
 }
 
 message AgentImportInspectRequest {
@@ -129,6 +131,8 @@ message AgentImportInspectResponseData {
   repeated ScheduleDefinition schedules = 8;
   repeated google.protobuf.Value secrets = 9;
   repeated TriggerDefinition triggers = 10;
+  // Collections the file carries, before anything is made.
+  repeated google.protobuf.Value collections = 11;
 }
 
 message AgentImportRequest {
@@ -154,6 +158,8 @@ message AgentImportResponseData {
   AgentProfile profile = 7;
   repeated string shared_to = 8;
   repeated AgentWarning warnings = 9;
+  // Work that cannot run because of a role limit or a missing collection.
+  repeated StoppedWork stopped_work = 10;
 }
 
 message CheckAgentsHealthRequest {
@@ -202,6 +208,8 @@ message CreateAgentResponseData {
   AgentProfile profile = 7;
   repeated string shared_to = 8;
   repeated AgentWarning warnings = 9;
+  // Work that cannot run because of a role limit or a missing collection.
+  repeated StoppedWork stopped_work = 10;
 }
 
 message CreateAgentRpcRequest {
@@ -331,6 +339,8 @@ message GetAgentResponseData {
   Activities activities = 38;
   optional Effort.Enum effort = 39;
   AgentSpeechPlaces speech = 40;
+  // Work that cannot run because of a role limit or a missing collection.
+  repeated StoppedWork stopped_work = 41;
 }
 
 message GetAgentSharingRequest {
@@ -486,6 +496,8 @@ message ListAgentsResponseData {
   repeated string shared_to = 8;
   AgentAccess access = 9;
   optional string last_active = 10;
+  // Work that cannot run because of a role limit or a missing collection.
+  repeated StoppedWork stopped_work = 11;
 }
 
 message PinAgentConversationRequest {
@@ -592,6 +604,8 @@ message UpdateAgentResponseData {
   AgentProfile profile = 7;
   repeated string shared_to = 8;
   repeated AgentWarning warnings = 9;
+  // Work that cannot run because of a role limit or a missing collection.
+  repeated StoppedWork stopped_work = 10;
 }
 
 message UpdateAgentSharingRequest {

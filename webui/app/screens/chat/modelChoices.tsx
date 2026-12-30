@@ -14,6 +14,10 @@ export type AgentModel = { provider: string; model: string; effort?: Effort | nu
 
 export const modelLabel = (choice: Pick<ModelChoice, 'provider' | 'model'>) => `${choice.provider}/${choice.model}`
 
+/** What a picker and its trigger show: the provider's and model's names, never their ids. */
+export const modelDisplay = (choice: Pick<ModelChoice, 'provider' | 'model' | 'name' | 'providerInfo'>) =>
+    `${choice.providerInfo?.name ?? choice.provider}/${choice.name || choice.model}`
+
 /** The models a conversation can be switched to, and what its saved choice means now. */
 export function useModelChoices(value: ChatChoice | null, own: AgentModel) {
     const [query, setQuery] = useState('')
@@ -31,7 +35,7 @@ export function useModelChoices(value: ChatChoice | null, own: AgentModel) {
         setLoading(true)
         void loadProviders().then(async (all) => {
             const eligible = all.filter((provider) =>
-                provider.dialect != null && provider.kind !== 'media' && !MEDIA_ONLY.has(provider.id) &&
+                (provider.dialect != null || provider.origin === 'collection') && provider.kind !== 'media' && !MEDIA_ONLY.has(provider.id) &&
                 // A local server needs no key, so it counts as set up only once saved or already in use.
                 (provider.connection.status === 'connected' ||
                     (provider.kind === 'local' && (provider.id === ownProvider || provider.id === chosenProvider))) &&
@@ -161,14 +165,16 @@ export function modelList(models: ModelChoices, onChange: (choice: ChatChoice | 
         },
         renderItem: (choice, { query }) => {
             const providerName = choice.providerInfo?.name ?? choice.provider
+            const collection = choice.providerInfo?.origin === 'collection'
+            const collectionFact = collection ? (choice.modelInfo?.routed ? 'Chosen per message' : (choice.modelInfo?.runs_on ?? '')) : ''
             return (
-                <span title={modelLabel(choice)} className="flex min-w-0 flex-1 items-center gap-10">
+                <span title={modelDisplay(choice)} className="flex min-w-0 flex-1 items-center gap-10">
                     <span className="min-w-0 truncate type-ui text-fg">
                         <HighlightMatch text={choice.name} query={query} />
                     </span>
                     {shared.has(`${choice.provider}/${choice.name}`) && <span className="min-w-0 truncate type-mono-xs text-faint">{choice.model}</span>}
                     <span className="ml-auto shrink-0 type-small text-faint">
-                        {[query.trim() && providerName, isOwn(choice) && 'Agent default'].filter(Boolean).join(' · ')}
+                        {[collectionFact, query.trim() && providerName, isOwn(choice) && 'Agent default'].filter(Boolean).join(' · ')}
                     </span>
                     {current && modelLabel(choice) === modelLabel(current) && <Icon name="check" size={14} className="shrink-0" />}
                 </span>

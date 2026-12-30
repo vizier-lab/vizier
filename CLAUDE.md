@@ -104,5 +104,7 @@ Every UI change is designed and reviewed before UI code is written.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information for the current feature, read
-`specs/102-companion-fewer-rounds/plan.md`.
+`specs/104-model-collections/plan.md`.
 <!-- SPECKIT END -->
+
+- **Model collections**: every model choice in an agent file is rewritten by `agent_file/collections.rs`; add new choice sites there, and check role limits through `model_access.rs`. [providers.md](docs/architecture/providers.md)

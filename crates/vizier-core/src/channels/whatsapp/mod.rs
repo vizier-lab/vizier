@@ -685,7 +685,7 @@ impl Handler {
                                 "✅ lobotomy performed".to_string()
                             }
                             VizierResponseContent::Error { kind, message } => {
-                                format!("**{}**: {message}", kind.label())
+                                crate::channels::error_notice(&kind, &message)
                             }
                             _ => continue,
                         };

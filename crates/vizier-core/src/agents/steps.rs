@@ -184,6 +184,11 @@ impl StepRecorder {
         Self { session, by, recorded }
     }
 
+    /// Point later steps at the model now writing, after a move to another candidate.
+    pub fn set_writer(&mut self, by: ModelRef) {
+        self.by = by;
+    }
+
     /// Saves what the model thought before its closing reply. The reply itself is saved apart,
     /// with the turn's numbers.
     pub async fn record_closing_thought(

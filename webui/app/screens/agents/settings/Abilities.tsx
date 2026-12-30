@@ -1,4 +1,6 @@
 import { AbilityRow, Select, TextField } from '@vizier/design'
+import { useEffect, useMemo, useState } from 'react'
+import { listCollections, type Collection } from '../../../api/endpoints/collections'
 import {
     IMAGE_GEN_DEFAULT_MODELS,
     IMAGE_GEN_PROVIDERS,
@@ -52,6 +54,7 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
     const name = useProviderName()
     const ttsMedia = useMediaModels('speech')
     const sttMedia = useMediaModels('transcription')
+    const imageMedia = useMediaModels('image')
     const localSpeech = useCapability('provider/media')
     const built = (values: string[]) => (localSpeech ? values : values.filter((v) => !LOCAL_SPEECH.includes(v)))
     // A local engine the build lacks reads as none chosen, so the person picks one it has.
@@ -65,6 +68,21 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
 
     const voice = form.stt || form.tts
     const voiceSummary = [form.stt && stt && name(stt), form.tts && tts && name(tts)].filter(Boolean).join(', ')
+    const [collections, setCollections] = useState<Collection[]>([])
+    useEffect(() => {
+        let live = true
+        listCollections().then((all) => live && setCollections(all ?? []), () => live && setCollections([]))
+        return () => { live = false }
+    }, [])
+    const imageCollections = useMemo(
+        () => collections.filter((c) => (c.models ?? []).some((m) => m.kind === 'image')),
+        [collections]
+    )
+    const collectionName = (id: string) => imageCollections.find((c) => c.id === id)?.name ?? id
+    const imageGenValues = useMemo(
+        () => [...IMAGE_GEN_PROVIDERS, ...imageCollections.map((c) => c.id)],
+        [imageCollections]
+    )
 
     return (
         <>
@@ -134,15 +152,36 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
                 label="Draw pictures"
                 checked={form.imageGen}
                 onChange={(imageGen) => set({ imageGen })}
-                summary={form.imageGenProvider ? name(form.imageGenProvider) : 'Choose who draws'}
+                summary={form.imageGenCollection ? collectionName(form.imageGenCollection) : form.imageGenProvider ? name(form.imageGenProvider) : 'Choose who draws'}
                 expanded={!!open.draw}
                 onExpandedChange={(o) => onOpen('draw', o)}
             >
                 <div className="flex flex-col gap-14">
-                    <MediaProviderSelect label="Drawn by" grid={pair} values={IMAGE_GEN_PROVIDERS} value={form.imageGenProvider} onChange={(imageGenProvider) => set({ imageGenProvider, imageGenModel: '' })}>
-                        <ImageModelField provider={form.imageGenProvider} model={form.imageGenModel} onChange={(imageGenModel) => set({ imageGenModel })}>
-                            <ModelName value={form.imageGenModel} usual={IMAGE_GEN_DEFAULT_MODELS[form.imageGenProvider]} onChange={(imageGenModel) => set({ imageGenModel })} />
-                        </ImageModelField>
+                    <MediaProviderSelect
+                        label="Drawn by"
+                        grid={pair}
+                        values={imageGenValues}
+                        value={form.imageGenCollection || form.imageGenProvider}
+                        onChange={(picked) =>
+                            picked.startsWith('collection.')
+                                ? set({ imageGenCollection: picked, imageGenProvider: '', imageGenModel: '' })
+                                : set({ imageGenCollection: '', imageGenProvider: picked, imageGenModel: '' })
+                        }
+                    >
+                        {form.imageGenCollection ? (
+                            <MediaModelSelect
+                                capability="image"
+                                collection={form.imageGenCollection}
+                                model={form.imageGenModel}
+                                fallbackDefault=""
+                                media={imageMedia}
+                                onChange={(imageGenModel) => set({ imageGenModel })}
+                            />
+                        ) : (
+                            <ImageModelField provider={form.imageGenProvider} model={form.imageGenModel} onChange={(imageGenModel) => set({ imageGenModel })}>
+                                <ModelName value={form.imageGenModel} usual={IMAGE_GEN_DEFAULT_MODELS[form.imageGenProvider]} onChange={(imageGenModel) => set({ imageGenModel })} />
+                            </ImageModelField>
+                        )}
                         <TextField label="Size" mono value={form.imageGenSize} placeholder="Provider default" onChange={(e) => set({ imageGenSize: e.target.value })} />
                     </MediaProviderSelect>
                     {errors.imageGen && <p className="type-small text-failed-text">{errors.imageGen}</p>}

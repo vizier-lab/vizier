@@ -503,6 +503,7 @@ mod tests {
             permissions: permissions.clone(),
             is_system: false,
             created_at: crate::time::now(),
+            models: None,
         };
         Principal {
             user_id: name.into(),

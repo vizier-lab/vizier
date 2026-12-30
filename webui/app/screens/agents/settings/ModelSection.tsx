@@ -57,7 +57,7 @@ export function ModelSection({ form, errors, set, open, onOpen }: Props) {
 
     return (
         <>
-            <ModelSelect compact provider={form.provider} model={form.model} onChange={pickModel} />
+            <ModelSelect compact provider={form.provider} model={form.model} forAgent={form.agentId || undefined} onChange={pickModel} />
             {(errors.provider || errors.model) && <p className="type-small text-failed-text">{errors.provider ?? errors.model}</p>}
             <div className="grid grid-cols-1 gap-14 sm:grid-cols-2">
                 <EffortSelect value={form.effort} model={form.model ? info : null} unset="Model default" helper="Higher thinks longer and uses more tokens." onChange={(effort) => set({ effort })} />
@@ -115,6 +115,7 @@ export function ModelSection({ form, errors, set, open, onOpen }: Props) {
                         modelLabel="Its model"
                         provider={form.visionProvider}
                         model={form.visionModel}
+                        forAgent={form.agentId || undefined}
                         onChange={(c) => set({ visionProvider: c.provider, visionModel: c.model })}
                     />
                 )}

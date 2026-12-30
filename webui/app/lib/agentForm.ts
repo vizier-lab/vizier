@@ -62,6 +62,8 @@ export type AgentForm = {
     imageGen: boolean
     imageGenProvider: string
     imageGenModel: string
+    /** An image collection id; when set it replaces the provider and model above. */
+    imageGenCollection: string
     /** Such as `1024x1024`; empty means the provider's default. */
     imageGenSize: string
 }
@@ -240,6 +242,7 @@ export const emptyForm = (): AgentForm => ({
     imageGen: false,
     imageGenProvider: 'openai',
     imageGenModel: '',
+    imageGenCollection: '',
     imageGenSize: '',
 })
 
@@ -394,7 +397,9 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
                 : (base?.read_image_settings ?? null),
             image_gen: f.imageGen,
             image_gen_settings: f.imageGen
-                ? { ...keep(base?.image_gen_settings, f.imageGenProvider), model: f.imageGenModel.trim() || null, size: f.imageGenSize.trim() || null }
+                ? f.imageGenCollection
+                    ? { collection: { id: f.imageGenCollection, model: f.imageGenModel.trim() }, size: f.imageGenSize.trim() || null }
+                    : { ...keep(base?.image_gen_settings, f.imageGenProvider), model: f.imageGenModel.trim() || null, size: f.imageGenSize.trim() || null }
                 : (base?.image_gen_settings ?? null),
         },
     }
@@ -467,7 +472,8 @@ export function fromDetail(d: AgentDetail): AgentForm {
         visionModel: d.read_image_settings?.model ?? '',
         imageGen: d.image_gen,
         imageGenProvider: str(d.image_gen_settings?.provider, 'openai'),
-        imageGenModel: str(d.image_gen_settings?.model),
+        imageGenModel: str((d.image_gen_settings?.collection as { model?: string } | undefined)?.model ?? d.image_gen_settings?.model),
+        imageGenCollection: str((d.image_gen_settings?.collection as { id?: string } | undefined)?.id),
         imageGenSize: str(d.image_gen_settings?.size),
     }
 }

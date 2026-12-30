@@ -84,7 +84,7 @@ function Activity({ name, form, error, onChange, open, onOpen }: ActivityProps) 
                     onChange={(effort) => onChange({ effort })}
                 />
             </div>
-            {own && <ModelSelect compact provider={setting.provider} model={setting.model} onChange={(c) => onChange({ provider: c.provider, model: c.model })} />}
+            {own && <ModelSelect compact provider={setting.provider} model={setting.model} forAgent={form.agentId || undefined} onChange={(c) => onChange({ provider: c.provider, model: c.model })} />}
             {error && <p className="type-small text-failed-text">{error}</p>}
             <p className="max-w-[60ch] type-small text-faint">{ABOUT[name]}</p>
         </SettingsFold>

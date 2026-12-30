@@ -8,9 +8,17 @@ use vizier_core::{
     auth::{AuthMethod, Principal},
     config::{VizierConfig, provider::ProviderId},
     runtime::{RuntimeOptions, VizierRuntime},
-    schema::{AgentConfig, AgentToolsConfig, Integration, IntegrationFamily, Preset, Requester, Share, Task, TaskSchedule, trigger::Trigger},
+    schema::{
+        AgentConfig, AgentToolsConfig, Collection, CollectionKind, CollectionModel, Integration,
+        IntegrationFamily, Preset, ReadImageToolSettings, RealModel, Requester, Share, Task, TaskSchedule,
+        agent::ImageGenCollection,
+        trigger::{Trigger, TriageConfig},
+    },
     service::{ServiceError, agent_file},
-    storage::{agent::AgentStorage, integration::IntegrationStorage, memory::MemoryStorage, task::TaskStorage, trigger::TriggerStorage, user::Role},
+    storage::{
+        agent::AgentStorage, collection::CollectionStorage, integration::IntegrationStorage,
+        memory::MemoryStorage, task::TaskStorage, trigger::TriggerStorage, user::Role,
+    },
 };
 
 const OWNER: &str = "owner-7f3k";
@@ -63,6 +71,7 @@ fn person(user_id: &str, permissions: &[&str]) -> Principal {
             permissions: permissions.clone(),
             is_system: false,
             created_at: vizier_core::time::now(),
+            models: None,
         },
         permissions,
         method: AuthMethod::Jwt,
@@ -236,4 +245,178 @@ async fn the_summary_lists_what_can_be_picked() {
     // Someone the agent is shared with sees none of it.
     let refused = agent_file::summary(&s, &person("sharee-q2", &[]), AGENT).await;
     assert!(matches!(refused, Err(ServiceError::Forbidden(_))));
+}
+
+fn collection_agent_config(collection: &str, model: &str) -> AgentConfig {
+    let mut config = agent_config();
+    config.provider = ProviderId::new(collection).unwrap();
+    config.model = model.into();
+    config.activities.learning.provider = Some(ProviderId::new(collection).unwrap());
+    config.activities.learning.model = Some(model.into());
+    config.tools.read_image = vizier_core::schema::agent::ToolConfig {
+        enabled: true,
+        settings: ReadImageToolSettings {
+            provider: Some(ProviderId::new(collection).unwrap()),
+            model: Some(model.into()),
+        },
+    };
+    config.tools.image_gen = vizier_core::schema::agent::ToolConfig {
+        enabled: true,
+        settings: vizier_core::schema::ImageGenToolSettings {
+            provider: vizier_core::schema::ImageGenProvider::Openai,
+            model: None,
+            size: None,
+            collection: Some(ImageGenCollection {
+                id: ProviderId::new(collection).unwrap(),
+                model: model.into(),
+            }),
+        },
+    };
+    config
+}
+
+fn test_collection(id: &str, name: &str, model: &str) -> Collection {
+    let now = vizier_core::time::now();
+    Collection {
+        id: ProviderId::new(id).unwrap(),
+        name: name.into(),
+        models: vec![CollectionModel {
+            id: model.into(),
+            name: "Everyday".into(),
+            kind: CollectionKind::Chat,
+            steps: vec![RealModel::new(ProviderId::DUMMYPLUG, "dummyplug")],
+            rules: vec![],
+            reader: None,
+        }],
+        created_at: now,
+        updated_at: now,
+    }
+}
+
+#[tokio::test]
+async fn collections_used_anywhere_are_carried_whole_and_rewritten_to_file_refs() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = VizierRuntime::start(RuntimeOptions {
+        config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    let storage = &runtime.deps().storage;
+    let collection_id = "collection.abcdef12";
+    let model_id = "m-12345678";
+    storage.upsert_collection(&test_collection(collection_id, "Team", model_id)).await.unwrap();
+    let unused_id = "collection.99999999";
+    storage.upsert_collection(&test_collection(unused_id, "Unused", "m-87654321")).await.unwrap();
+    storage
+        .create_agent(AGENT, &collection_agent_config(collection_id, model_id))
+        .await
+        .unwrap();
+    let mut trigger = Trigger {
+        id: "trg-collection".into(),
+        agent_id: AGENT.into(),
+        slug: "hook".into(),
+        kind: "webhook".into(),
+        title: "Hook".into(),
+        instruction: "File it".into(),
+        settings: json!({}),
+        requester: Requester::User(OWNER.into()),
+        delivers_to: None,
+        is_active: true,
+        awaiting_approval: false,
+        needs_attention: None,
+        secret_held: true,
+        overlap: Default::default(),
+        hourly_limit: None,
+        cooldown_secs: 0,
+        triage: Some(TriageConfig {
+            criteria: "important".into(),
+            provider: Some(unused_id.into()),
+            model: Some("m-87654321".into()),
+            calls_per_hour: 10,
+        }),
+        summary_hours: None,
+        last_summary_at: None,
+        created_at: vizier_core::time::now(),
+        last_fired_at: None,
+    };
+    storage.create_trigger(&trigger).await.unwrap();
+
+    let choice = ExportChoice { settings: Some(true), triggers: Pick::only(["hook"]), ..Default::default() };
+    let exported = agent_file::export(&runtime.services(), &person(OWNER, &[]), AGENT, &choice)
+        .await
+        .unwrap();
+    let summary = agent_file::summary(&runtime.services(), &person(OWNER, &[]), AGENT).await.unwrap();
+    assert_eq!(summary.collections, ["Team", "Unused"], "the review names every collection that goes along");
+    let file = AgentFile::open(exported.file.path()).unwrap().vizierfile;
+    assert_eq!(file.agent.provider.as_str(), "collection.1");
+    assert_eq!(file.agent.model, "m-1");
+    assert_eq!(file.agent.activities.as_ref().unwrap().learning.as_ref().unwrap().provider.as_ref().unwrap().as_ref().unwrap().as_str(), "collection.1");
+    let tools = file.agent.tools.as_ref().unwrap();
+    assert_eq!(tools.read_image_settings.as_ref().unwrap().provider.as_ref().unwrap().as_str(), "collection.1");
+    assert_eq!(tools.image_gen_settings.as_ref().unwrap().collection.as_ref().unwrap().model, "m-1");
+    assert_eq!(file.triggers.as_ref().unwrap()[0].triage.as_ref().unwrap().provider.as_deref(), Some("collection.2"));
+    assert_eq!(file.triggers.as_ref().unwrap()[0].triage.as_ref().unwrap().model.as_deref(), Some("m-2"));
+    assert_eq!(file.requires.collections.len(), 2);
+    let team = file.requires.collections.iter().find(|c| c.name == "Team").unwrap();
+    assert_eq!(team.models[0].id, "m-1");
+    let unused = file.requires.collections.iter().find(|c| c.name == "Unused").unwrap();
+    assert_eq!(unused.models[0].id, "m-2");
+    assert!(file.requires.collections.iter().any(|c| c.name == "Unused"));
+    let raw = serde_json::to_string(&file).unwrap();
+    assert!(!raw.contains(collection_id), "no install collection id in the file");
+    assert!(!raw.contains(model_id), "no install model id in the file");
+    trigger.triage = None;
+}
+
+#[tokio::test]
+async fn a_trigger_left_out_does_not_bring_its_collection() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = VizierRuntime::start(RuntimeOptions {
+        config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    let storage = &runtime.deps().storage;
+    storage
+        .create_agent(AGENT, &agent_config())
+        .await
+        .unwrap();
+    storage.upsert_collection(&test_collection("collection.abcdef12", "OnlyTrigger", "m-12345678")).await.unwrap();
+    storage
+        .create_trigger(&Trigger {
+            id: "trg-own".into(),
+            agent_id: AGENT.into(),
+            slug: "own".into(),
+            kind: "webhook".into(),
+            title: "Own".into(),
+            instruction: "File it".into(),
+            settings: json!({}),
+            requester: Requester::User(OWNER.into()),
+            delivers_to: None,
+            is_active: true,
+            awaiting_approval: false,
+            needs_attention: None,
+            secret_held: true,
+            overlap: Default::default(),
+            hourly_limit: None,
+            cooldown_secs: 0,
+            triage: Some(TriageConfig {
+                criteria: "important".into(),
+                provider: Some("collection.abcdef12".into()),
+                model: Some("m-12345678".into()),
+                calls_per_hour: 10,
+            }),
+            summary_hours: None,
+            last_summary_at: None,
+            created_at: vizier_core::time::now(),
+            last_fired_at: None,
+        })
+        .await
+        .unwrap();
+    let choice = ExportChoice { settings: Some(true), triggers: Pick::None, ..Default::default() };
+    let exported = agent_file::export(&runtime.services(), &person(OWNER, &[]), AGENT, &choice).await.unwrap();
+    let file = AgentFile::open(exported.file.path()).unwrap().vizierfile;
+    assert!(file.requires.collections.is_empty());
 }

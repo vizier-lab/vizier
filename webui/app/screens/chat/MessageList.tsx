@@ -20,7 +20,7 @@ import {
 import { startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Presence } from '@vizier/design'
-import type { ChatMessage, SessionFileRecord, Turn } from '../../api/frames'
+import type { ChatMessage, SessionFileRecord, Turn, VizierResponseStats } from '../../api/frames'
 import { canSendNow, isLive, type TopicState } from '../../lib/frames'
 import {
     isBackgroundReport,
@@ -33,6 +33,8 @@ import {
     requestAttachments,
     requestSpoken,
     requestText,
+    alsoUsedCost,
+    routeFact,
     statsLine,
     time,
 } from '../../lib/messages'
@@ -61,6 +63,7 @@ import { SentReferences } from './SentReferences'
 import { ReferringContext } from '../shared/references'
 import { collectEntityLinks, EntityBroken, rewriteEntityLinks } from '../../lib/entityLinks'
 import { useLinkTargets } from '../../stores/linkTargets'
+import { statsNameKey, useStatsNames } from '../../lib/modelNames'
 import { currentPrompt, markTime, promptIndex, waitingUid, withWaiting, type PromptMark, type HistoryPoint } from '../../lib/prompts'
 
 /** A file the agent saved while it worked, as a card. */
@@ -183,6 +186,16 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     // The apps' names, for the mark on a message an app's page sent.
     const apps = useApps((s) => s.apps)
     const turns = useMemo(() => orderTurnsBySent(groupHistory(entries)), [entries])
+    const statsForNames = useMemo(() => {
+        const list: VizierResponseStats[] = []
+        for (const entry of entries) {
+            const content = entry.content.Response?.content
+            const stats = content ? replyStats(content) : undefined
+            if (stats) list.push(stats)
+        }
+        return list
+    }, [entries])
+    const statsNames = useStatsNames(statsForNames)
     // What the agent saved while it worked, under the stretch of work that saved it.
     const saved = useMemo(() => filesByTrail(turns, state.files), [turns, state.files])
     const prices = usePrices()
@@ -420,12 +433,17 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             (said.spoken === true || 'audio_chat' in said.content)
         const stats = content ? replyStats(content) : undefined
         if (stats?.provider && stats.model) prices.load(stats.provider, stats.model)
+        for (const extra of stats?.also_used ?? []) prices.load(extra.provider, extra.model)
         const price = stats?.provider && stats.model ? prices.prices[`${stats.provider}/${stats.model}`] : undefined
+        const alsoCost = stats ? alsoUsedCost(stats, prices.prices) : 0
+        const names = stats ? statsNames[statsNameKey(stats)] : undefined
+        const fact = routeFact(stats, names?.actual)
         return (
             <div key={`reply-${turn.key}`} data-history-uid={outcome?.uid} className="flex flex-col gap-8">
                 {(text != null || attachments.length > 0) && (
                     <AgentReply
-                        stats={stats ? statsLine(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined) : undefined}
+                        stats={stats ? statsLine(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined, alsoCost, names) : undefined}
+                        route={fact}
                         onReply={refer && text ? () => replyTo(text, outcome?.uid) : undefined}
                         onCopy={text != null ? () => void navigator.clipboard?.writeText(text) : undefined}
                         reactions={

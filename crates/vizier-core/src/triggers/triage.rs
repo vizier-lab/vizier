@@ -181,6 +181,7 @@ async fn triage_model(
         deps,
         &agent,
         RunChoice { provider, model: model.to_string(), effort: None },
+        crate::agents::agent::model::ForWhom::Owner,
     )
         .await
         .map_err(|e| anyhow::anyhow!("the triage model is not available: {e}"))

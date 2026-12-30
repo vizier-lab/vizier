@@ -248,3 +248,9 @@ Capabilities are used too: images are sent straight to a model that can see them
 ## Related per-agent providers
 
 Embedding, TTS, STT, and image generation each have their own provider choice configured **per agent**; they reuse the credentials of the matching provider here (e.g. Gemini embeddings use `google`'s key). See [Voice, Images & Embeddings](./tools-embedding.md).
+
+## Model collections
+
+A **collection** is a named set of real models that agents and people choose like a provider. Its id is `collection.<8 hex>` and each model has a usual model, ordered fallbacks, optional rules, and a reader for topic rules. Collections live under Settings → Providers; only people with `settings:providers` make or change them. A collection can also be attached to an image generation setting.
+
+Choosing a collection tries candidates in order: the model of the first fitting rule, the usual model, then fallbacks. A failed model is passed over when the failure is transient, a rejected key, no credit, a missing model, a timeout, or too long; moderation refusals and other bad requests stop. Passed-over models are paused for five minutes; a restart clears pauses. A rule may pick by `images`, `long_chat`, `topic`, or (for image models) `references`. Topic rules ask a reader model once per message with the message (cut to 4,000 characters) and up to four earlier messages (1,000 each), fenced as data; the answer is one token: a topic number, `F` for a follow-up, or `0`. Follow-ups keep the earlier chosen model when it is still able.

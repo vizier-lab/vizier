@@ -610,6 +610,7 @@ fn person(permissions: &[&str]) -> crate::auth::Principal {
             permissions: vec![],
             is_system: false,
             created_at: crate::time::now(),
+            models: None,
         },
         permissions: permissions.iter().map(|p| p.to_string()).collect(),
         method: crate::auth::AuthMethod::Jwt,

@@ -361,10 +361,6 @@ fn skill_command_text(
     }
 }
 
-fn error_kind_label(kind: &crate::schema::ErrorKind) -> &'static str {
-    kind.label()
-}
-
 /// First line of every message the bot posts in a side chat (Discord small text). A reply to
 /// any of them is recognised by it once no live aside owns the message.
 const SIDE_CHAT_MARKER: &str =
@@ -1146,7 +1142,7 @@ If I am halucinating, feel free to `/lobotomy` me
                         "✅ lobotomy performed".to_string()
                     }
                     VizierResponseContent::Error { kind, message } => {
-                        format!("**{}**: {}", error_kind_label(&kind), message)
+                        crate::channels::error_notice(&kind, &message)
                     }
                     _ => continue,
                 };
@@ -1725,7 +1721,7 @@ impl TurnRenderer {
                     let _ = crate::utils::discord::send_message(
                         http.clone(),
                         discord_channel_id,
-                        format!("**{}**: {}", error_kind_label(&kind), message),
+                        crate::channels::error_notice(&kind, &message),
                     )
                     .await;
 

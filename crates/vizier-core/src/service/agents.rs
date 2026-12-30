@@ -114,6 +114,9 @@ pub struct AgentDetail {
     /// What the signed-in person may do on this agent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub access: Option<crate::access::AgentAccess>,
+    /// Work that cannot run because of a role limit or a missing collection.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stopped_work: Vec<crate::schema::StoppedWork>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -648,6 +651,7 @@ pub async fn list(
             None
         };
         let access = crate::access::access_of(crate::access::Caller::from(who), &config);
+        let stopped_work = crate::model_access::stopped_work(&deps.storage, &id, &config).await;
         res.push(AgentListItem {
             last_active: last_active.get(&id).copied(),
             mine: config.owner_id.as_deref() == Some(who.user_id.as_str()),
@@ -662,6 +666,7 @@ pub async fn list(
                 owner_username,
                 owner_id: config.owner_id.clone(),
                 shared_to: config.shared_to.iter().map(|s| s.user_id.clone()).collect(),
+                stopped_work,
             },
             access,
         });
@@ -729,10 +734,12 @@ pub async fn detail(
     let speech = speech::places(&config, local_speech);
     let live_voice_missing = live_voice_missing(&config);
     let access = crate::access::access_of(crate::access::Caller::from(who), &config);
+    let stopped_work = crate::model_access::stopped_work(&s.deps().storage, agent_id, &config).await;
 
     let reflection_enabled = config.reflects();
     Ok(AgentDetail {
         access,
+        stopped_work,
         agent_id: agent_id.to_string(),
         name: config.name,
         description: config.description,
@@ -799,6 +806,7 @@ pub async fn detail(
             != crate::schema::agent::ImageGenProvider::default()
             || config.tools.image_gen.settings.model.is_some()
             || config.tools.image_gen.settings.size.is_some()
+            || config.tools.image_gen.settings.collection.is_some()
         {
             Some(config.tools.image_gen.settings.clone())
         } else {
@@ -879,6 +887,7 @@ pub async fn create(
     body: CreateAgentRequest,
 ) -> Result<AgentSaved, ServiceError> {
     let (agent_id, config) = prepare_create(who, body)?;
+    super::model_limits::check_agent_changes(s.deps(), None, who, &config).await?;
     super::files::check_picture(s, who, config.avatar_url.as_deref(), None).await?;
     if super::agent_file::importing(s.deps(), &agent_id) {
         return Err(id_being_imported(&agent_id));
@@ -971,6 +980,7 @@ pub async fn update(
         config.avatar_url = existing.avatar_url.clone();
     }
     super::files::check_picture(s, who, config.avatar_url.as_deref(), existing.avatar_url.as_deref()).await?;
+    super::model_limits::check_agent_changes(s.deps(), Some(&existing), who, &config).await?;
     save(s, agent_id, &existing, config).await
 }
 
@@ -1473,6 +1483,15 @@ pub async fn chat(
     if let Some(choice) = &body.model_override {
         let choice = ModelOverride { provider: choice.provider.clone(), model: choice.model.clone() };
         crate::service::catalogue::validate_chat_model_override(deps, &choice).await?;
+        let provider = crate::config::provider::ProviderId::parse(&choice.provider)
+            .map_err(|e| ServiceError::invalid(e.to_string()))?;
+        let allowed = crate::model_access::for_person(&deps.storage, &who.user_id)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!("could not read the role model limit; refusing: {e}");
+                crate::model_access::Allowed::Only(Vec::new())
+            });
+        super::model_limits::check(&allowed, &provider, &choice.model)?;
     }
     let config = match deps.storage.get_agent(agent_id).await {
         Ok(Some(config)) => config,
@@ -1788,6 +1807,7 @@ mod reflection_setting_tests {
             permissions: vec![crate::access::perm::CREATE.into()],
             is_system: false,
             created_at: crate::time::now(),
+            models: None,
         };
         let who = Principal {
             user_id: "ana".into(),

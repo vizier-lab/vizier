@@ -355,6 +355,7 @@ pub async fn patch(
     // Only what this patch touched: an agent whose provider has since been disconnected can
     // still be renamed.
     let touched = |names: &[&str]| changed.iter().any(|name| names.contains(&name.as_str()));
+    super::model_limits::check_agent_changes(s.deps(), Some(&existing), who, &config).await?;
     if touched(&["provider", "model"]) {
         chat_model(s.deps(), &config.provider, &config.model).await?;
     }

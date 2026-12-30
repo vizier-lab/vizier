@@ -7,6 +7,7 @@ import { draftFacts } from '../../lib/agentFacts'
 import { hasAnswers, newDraft, type AgentDraft } from '../../lib/agentDraft'
 import { createFromDraft, type Created } from '../../lib/createAgent'
 import { assetSrc } from '../../lib/fileUrls'
+import { useModelNames } from '../../lib/modelNames'
 import { guidedStart, offeredAbilities } from '../../lib/guidedAbilities'
 import { hasCapability, useCapabilities } from '../../stores/capabilities'
 import { toast } from '../../stores/toasts'
@@ -96,7 +97,8 @@ export function NewAgent() {
     const kept = useRef(false)
     const facts = draftFacts(draft, draft.addons.map((a) => a.kind))
     const previewId = draft.form.agentId || 'new-agent'
-    const previewModel = [draft.form.provider, draft.form.model].filter(Boolean).join('/') || undefined
+    const previewNames = useModelNames(draft.form.provider, draft.form.model)
+    const previewModel = previewNames.label
 
     useEffect(() => {
         if (!open) return

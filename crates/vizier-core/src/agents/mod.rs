@@ -826,6 +826,8 @@ impl AgentHost {
             owner_username,
             owner_id: config.owner_id.clone(),
             shared_to: config.shared_to.iter().map(|s| s.user_id.clone()).collect(),
+            stopped_work: crate::model_access::stopped_work(&self.deps.storage, agent_id, config)
+                .await,
         }
     }
 
@@ -960,6 +962,8 @@ impl AgentHost {
         if self.building.contains(&agent_id) {
             return Self::busy(&agent_id);
         }
+        // A restart covers new credentials and clears every model pause on this node.
+        self.deps.model_pauses.clear();
         let config = match self.deps.storage.get_agent(&agent_id).await {
             Ok(Some(config)) => config,
             Ok(None) => return AgentCommandResult::Error(format!("agent '{agent_id}' not found")),
@@ -1091,6 +1095,7 @@ impl AgentHost {
             owner_username: None,
             owner_id: None,
             shared_to: Vec::new(),
+            stopped_work: Vec::new(),
         })
     }
 }

@@ -921,6 +921,21 @@ async fn check_agents_use(
         return Ok(());
     }
     let arn = arn.trim();
+    use crate::storage::collection::CollectionStorage;
+    let collections: Vec<crate::schema::Collection> = deps
+        .storage
+        .list_collections()
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|collection| {
+            collection.models.iter().any(|model| {
+                model.steps.iter().any(|real| {
+                    real.provider == ProviderId::AMAZON_BEDROCK_SSO && real.model.trim() == arn
+                })
+            })
+        })
+        .collect();
     let agents: Vec<AffectedAgent> = deps
         .storage
         .list_agents()
@@ -929,7 +944,11 @@ async fn check_agents_use(
         .into_iter()
         .filter(|(_, config)| {
             config.models_in_use().iter().any(|(provider, model, _)| {
-                *provider == ProviderId::AMAZON_BEDROCK_SSO && model.trim() == arn
+                (*provider == ProviderId::AMAZON_BEDROCK_SSO && model.trim() == arn)
+                    || collections.iter().any(|collection| {
+                        collection.id == *provider
+                            && collection.models.iter().any(|m| m.id == *model)
+                    })
             })
         })
         .map(|(id, config)| AffectedAgent {
@@ -1446,6 +1465,7 @@ mod tests {
                 permissions: vec![],
                 is_system: true,
                 created_at: crate::time::now(),
+                models: None,
             },
             permissions: vec![],
             method: crate::auth::AuthMethod::Jwt,

@@ -684,6 +684,7 @@ fn default_summary(agent_id: &str) -> AgentSummary {
         owner_username: None,
         owner_id: None,
         shared_to: Vec::new(),
+        stopped_work: Vec::new(),
     }
 }
 
