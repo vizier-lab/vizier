@@ -171,6 +171,9 @@ export default function SettingsProviders() {
                             ) : (
                                 <p className="type-ui text-muted">No collections yet.</p>
                             )}
+                            <Button variant="ghost" icon="plus" className="self-start" onClick={() => navigate('/settings/collections/new')}>
+                                New collection
+                            </Button>
                         </Section>
                         <Section title="Catalogue" description="The providers and models Vizier knows.">
                             <div className="flex flex-wrap items-center gap-12">

@@ -4,14 +4,22 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-const endpoint = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn(), remove: vi.fn() }))
+const endpoint = vi.hoisted(() => ({ get: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() }))
 vi.mock('../api/endpoints/collections', () => ({
+    createCollection: endpoint.create,
     getCollection: endpoint.get,
     updateCollection: endpoint.update,
     deleteCollection: endpoint.remove,
 }))
 vi.mock('../api/transport', () => ({ isDesktop: false, transport: { authMode: 'http' } }))
 vi.mock('../stores/toasts', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('../screens/agents/ModelSelect', () => ({
+    ModelSelect: ({ provider, model, onChange }: { provider: string; model: string; onChange: (c: { provider: string; model: string }) => void }) => (
+        <button type="button" onClick={() => onChange({ provider: 'openai', model: 'gpt' })}>
+            {provider || 'Choose provider'} {model}
+        </button>
+    ),
+}))
 
 import SettingsCollection from './settings-collection'
 
