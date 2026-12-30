@@ -1,4 +1,4 @@
-import { Button, Dialog, EntryList, EntryRow, MenuDivider, MenuItem, MoreMenu, ProviderLogo, Skeleton } from '@vizier/design'
+import { Button, CollectionMark, Dialog, EntryList, EntryRow, MenuDivider, MenuItem, MoreMenu, ProviderLogo, Skeleton } from '@vizier/design'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
@@ -20,11 +20,12 @@ import { relativeTime } from '../lib/format'
 import type { SsoStateView } from '../lib/providers'
 import { credentialText, customCredentialText, inUseMessage, ssoStateOf, usageText } from '../lib/providers'
 import { invalidateCatalogue, logoOf } from '../lib/catalogue'
+import { collectionSummary, collectionUse } from '../lib/collections'
 import { ConnectForm } from '../screens/providers/ConnectForm'
 import { CustomProviderForm } from '../screens/providers/CustomProviderForm'
 import { ModelsDrawer } from '../screens/providers/ModelsDrawer'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { FindBar, NothingMatched, PageEmpty, Section, Sections, hit, needsSearch, useListView } from '../screens/shared/Entries'
+import { FindBar, NothingMatched, PageEmpty, Section, Sections, hit, needsSearch, useGo, useListView } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 
@@ -36,6 +37,7 @@ type Pending = { row: Row; agents: AffectedAgent[] }
 
 export default function SettingsProviders() {
     const navigate = useNavigate()
+    const go = useGo()
     const view = useListView()
     const [connected, setConnected] = useState<ConnectedProvider[]>()
     const [custom, setCustom] = useState<CustomProvider[]>([])
@@ -161,17 +163,24 @@ export default function SettingsProviders() {
                         <Section title="Connected" description="Keys are stored in Vizier; environment variables still work.">
                             {found.length > 0 ? <EntryList aria-label="Connected providers">{found.map(entry)}</EntryList> : <NothingMatched />}
                         </Section>
-                        <Section title="Collections" description="Named sets of models that agents and people can choose.">
+                        <Section title="Collections" description="Your own sets of models, picked from any connected provider.">
                             {collections.length > 0 ? (
                                 <EntryList aria-label="Model collections">
                                     {collections.map((collection) => (
-                                        <EntryRow key={collection.id} name={collection.name} fact={`${collection.models.length} ${collection.models.length === 1 ? 'model' : 'models'}`} href={`/settings/collections/${encodeURIComponent(collection.id)}`} />
+                                        <EntryRow
+                                            key={collection.id}
+                                            lead={<CollectionMark name={collection.name} />}
+                                            name={collection.name}
+                                            detail={collectionSummary(collection)}
+                                            fact={collectionUse(collection.agents)}
+                                            {...go(`/settings/collections/${encodeURIComponent(collection.id)}`)}
+                                        />
                                     ))}
                                 </EntryList>
                             ) : (
-                                <p className="type-ui text-muted">No collections yet.</p>
+                                <p className="type-ui text-muted">None yet. A collection gives agents one name to use, like “Everyday”, and you decide which models stand behind it.</p>
                             )}
-                            <Button variant="ghost" icon="plus" className="self-start" onClick={() => navigate('/settings/collections/new')}>
+                            <Button icon="plus" className={collections.length > 0 ? 'mt-6 self-start' : 'self-start'} onClick={() => navigate('/settings/collections/new')}>
                                 New collection
                             </Button>
                         </Section>

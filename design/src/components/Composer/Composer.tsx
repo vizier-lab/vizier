@@ -405,8 +405,8 @@ export function Composer({
           )}
           {call && <div className={cx(!bare && "px-14 pt-12")}>{call}</div>}
           {stopped && (
-            <div className={cx("flex items-center gap-8 type-small text-retrying", !bare && "px-12 pt-10")}>
-              <span className="min-w-0 flex-1">{stopped.message}</span>
+            <div className={cx("flex flex-wrap items-center gap-x-12 gap-y-8 type-small text-retrying", !bare && "px-14 pt-12")}>
+              <span className="min-w-200 flex-1">{stopped.message}</span>
               {stopped.action}
             </div>
           )}
@@ -429,7 +429,7 @@ export function Composer({
                 setSuggestActive(0);
               }}
               onKeyDown={onKeyDown}
-              placeholder={disabledReason ?? stopped?.message ?? (recording ? "" : said)}
+              placeholder={disabledReason ?? (recording ? "" : said)}
               label={`Message ${agentName}`}
               listId={menuOpen || suggestOpen ? listId : undefined}
               activeId={

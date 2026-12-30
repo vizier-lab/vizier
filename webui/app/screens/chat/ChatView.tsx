@@ -1,6 +1,6 @@
 import { isNewTopic, newTopicId, topicUsed } from '../../lib/newTopic'
 import { DeleteConversation, type DeleteTarget } from './DeleteConversation'
-import { HostLine, IconButton, focusMessageField } from '@vizier/design'
+import { Button, HostLine, IconButton, focusMessageField } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { agentState, getAgent } from '../../api/endpoints/agents'
@@ -25,7 +25,7 @@ import { Composer } from './Composer'
 import { SideChatPanel, useSideAsk } from './SideChatPanel'
 import { ErrorNotice, unsentMessage } from './ErrorNotice'
 import { MessageList } from './MessageList'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useJump } from './useJump'
 import { useRecordRecent } from '../search/useRecordRecent'
 import { useRunningWork } from './useRunningWork'
@@ -378,6 +378,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     )
 
     const address = useLocation()
+    const navigate = useNavigate()
     const left = new URLSearchParams(address.search).get('channel')
     useRecordRecent(
         topicId && state.entries.length && title !== UNTITLED
@@ -647,15 +648,18 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 ? {
                                       message:
                                           stoppedChat.reason === 'missing'
-                                              ? `The model “${stoppedChat.name}” is missing.`
+                                              ? // A model of a deleted collection has only its id left, which says nothing.
+                                                stoppedChat.provider.startsWith('collection.') && stoppedChat.name === stoppedChat.model
+                                                  ? 'The model this agent used was deleted.'
+                                                  : `The model “${stoppedChat.name}” is missing.`
                                               : canEditConfig
                                                 ? `The model “${stoppedChat.name}” is not allowed for this role.`
                                                 : `The model “${stoppedChat.name}” is not allowed for this agent. Ask its owner to choose another.`,
                                       action:
-                                          stoppedChat.reason === 'not_allowed' && canEditConfig ? (
-                                              <a href={`/${agentId}/config`} className="shrink-0 underline underline-offset-2">
+                                          canEditConfig ? (
+                                              <Button size="sm" onClick={() => void navigate(`/${agentId}/config`)}>
                                                   Choose another model
-                                              </a>
+                                              </Button>
                                           ) : undefined,
                                   }
                                 : undefined

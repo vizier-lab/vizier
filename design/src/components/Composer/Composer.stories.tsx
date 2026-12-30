@@ -4,6 +4,7 @@ import flame from "../../stories/flame-after.svg";
 import { UploadRow, UploadTile } from "../UploadTile";
 import { ContextButton, ContextFact, ContextMeter } from "../ContextRing/ContextRing";
 import { EffortControl } from "../EffortControl/EffortControl";
+import { Button } from "../Button/Button";
 import { Picker } from "../Picker/Picker";
 import { ProviderLogo } from "../ProviderLogo/ProviderLogo";
 import { WorkPanel } from "../WorkPanel/WorkPanel";
@@ -106,7 +107,7 @@ export const StoppedOwner: Story = {
   args: {
     stopped: {
       message: "This model is not allowed for this role.",
-      action: <button type="button" className="type-small text-fg underline underline-offset-2">Choose another model</button>,
+      action: <Button size="sm">Choose another model</Button>,
     },
   },
 };

@@ -92,6 +92,7 @@ Path prefixes used below:
 
 | Feature | Core | HTTP | WebUI | CLI / Desktop / Arch |
 |---|---|---|---|---|
+| Model collections & role model limits | `core/service/collections.rs`, `core/schema/collection.rs` | `http/api/v1/` | `ui/settings-collection.tsx`, `ui/settings-role.tsx`, `ui/screens/providers/RealModelPicker.tsx`, `ui/lib/collections.ts`, `design/` `CollectionModelEditor`, `CollectionMark` | `arch/providers.md` |
 | SQLite / PostgreSQL & migrations | `core/storage/sql/`, `core/storage/sqlite/`, `core/storage/migrations/`, `core/recovery.rs` | — | — | `cli/storage.rs`, `arch/storage.md`, `arch/runtime.md` |
 | Config & CLI server bootstrap | `core/config/`, `core/setup.rs`, `core/dependencies.rs` | `http/lib.rs`, `http/state.rs`, `http/embedded.rs` | — | `cli/run.rs`, `cli/server.rs`, `cli/onboard.rs`, `cli/shutdown.rs`, `cli/config_resolve.rs`, `arch/config.md` |
 | Desktop app (Tauri) & browser | | `http/api/v1/` | `ui/app.tsx`, `ui/settings-desktop.tsx` | `app/desktop.rs`, `app/engine.rs`, `app/ipc.rs`, `app/web_access.rs`, `app/browser/`, `arch/desktop.md` |

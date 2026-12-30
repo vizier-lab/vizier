@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { Outlet, useLocation, useMatches, useNavigate, useParams } from 'react-router'
 import { motion } from 'motion/react'
 import { motionDurations, motionEases } from '@vizier/design'
+import { settingsPageOf } from '../lib/settingsPage'
 import { useMobile } from '../lib/useMobile'
 import { useNav } from '../stores/nav'
 import { useAgents } from '../stores/agents'
@@ -184,7 +185,7 @@ function Shell() {
     }
 
     const admin = can('settings:providers') || can('users:manage') || can('roles:manage')
-    const settingsPage = pathname.split('/')[2] ?? 'profile'
+    const settingsPage = settingsPageOf(pathname)
     const sidebar =
         view === 'agent' && routeAgent ? (
             <AgentSidebar agentId={routeAgent} />

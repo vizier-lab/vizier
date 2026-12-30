@@ -61,6 +61,9 @@ export const providerModels = (id: string, capability?: 'chat' | 'image', forAge
 export const allProviders = (forAgent?: string) =>
     api.get<ProviderSummary[]>(`/catalogue/providers${forAgent ? `?for_agent=${encodeURIComponent(forAgent)}` : ''}`)
 
+/** The providers that can draw pictures, and the collections with image models. */
+export const imageProviders = () => api.get<ProviderSummary[]>('/catalogue/providers?kind=image')
+
 /** One of OpenRouter's media model capabilities. */
 export type MediaCapability = 'speech' | 'transcription' | 'image'
 

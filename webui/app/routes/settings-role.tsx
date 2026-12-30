@@ -1,16 +1,39 @@
-import { Button, Dialog, EntryList, EntryRow, Skeleton, Switch } from '@vizier/design'
-import { useEffect, useMemo, useState } from 'react'
+import { Button, CollectionMark, Dialog, EntryList, EntryRow, FilterTabs, ProviderLogo, Skeleton, Switch } from '@vizier/design'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { availablePermissions, createRole, deleteRole, getRole, modelCheck, updateRole, type Role, type RoleModelCheckAgent } from '../api/endpoints/auth'
-import { allProviders } from '../api/endpoints/catalogue'
-import { listCollections } from '../api/endpoints/collections'
+import { allProviders, type ProviderSummary } from '../api/endpoints/catalogue'
+import { listCollections, type Collection } from '../api/endpoints/collections'
+import { logoOf } from '../lib/catalogue'
+import { collectionSummary } from '../lib/collections'
+import { isConnected } from '../lib/mediaProviders'
 import { groupsFor } from '../lib/permissions'
 import { RoleNameForm } from '../screens/settings/RoleNameForm'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { DeleteSection, FormBar, PageEmpty, Section, Sections, useGo } from '../screens/shared/Entries'
+import { DeleteSection, FormBar, Group, PageEmpty, Section, Sections, useGo } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
+
+/** The kinds of work the server names, as a row says them. */
+const WORK: Record<string, string> = {
+    chat: 'Chat',
+    learning: 'Learning',
+    scheduled: 'Scheduled tasks',
+    triggers: 'Triggers',
+    read_image: 'Reading images',
+    triage: 'Sorting events',
+    image_gen: 'Drawing',
+}
+
+function ModelGroup({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div className="mt-8 flex min-w-0 flex-col gap-14">
+            <h3 className="type-label text-faint">{label}</h3>
+            {children}
+        </div>
+    )
+}
 
 /** One role on its own page: who holds it and what it grants. */
 export default function SettingsRole() {
@@ -23,7 +46,8 @@ export default function SettingsRole() {
     const [granted, setGranted] = useState<Set<string>>(new Set())
     const [everyModel, setEveryModel] = useState(true)
     const [allowed, setAllowed] = useState<Set<string>>(new Set())
-    const [modelOptions, setModelOptions] = useState<{ id: string; name: string }[]>([])
+    const [providers, setProviders] = useState<ProviderSummary[]>([])
+    const [collections, setCollections] = useState<Collection[]>([])
     const [stopping, setStopping] = useState<RoleModelCheckAgent[]>([])
     const [busy, setBusy] = useState(false)
     const [naming, setNaming] = useState(false)
@@ -33,12 +57,8 @@ export default function SettingsRole() {
         availablePermissions().then(setAvailable, () => setAvailable([]))
     }, [])
     useEffect(() => {
-        Promise.all([allProviders().catch(() => []), listCollections().catch(() => [])]).then(([providers, collections]) =>
-            setModelOptions([
-                ...(providers ?? []).filter((p) => p.origin !== 'collection').map((p) => ({ id: p.id, name: p.name })),
-                ...(collections ?? []).map((c) => ({ id: c.id, name: c.name })),
-            ])
-        )
+        allProviders().then((all) => setProviders((all ?? []).filter((p) => p.origin !== 'collection')), () => {})
+        listCollections().then((all) => setCollections(all ?? []), () => {})
     }, [])
     useEffect(() => {
         setRole(null)
@@ -58,15 +78,6 @@ export default function SettingsRole() {
     }, [roleId])
 
     const groups = useMemo(() => groupsFor(available), [available])
-    const back = { href: '/settings/roles', label: 'Roles' }
-    if (missing) {
-        return (
-            <PageFrame title="Role" width="column" back={back}>
-                <PageEmpty kind="error" title="This role isn’t there" message="It may have been deleted. Every role is listed on Roles." />
-            </PageFrame>
-        )
-    }
-
     useEffect(() => {
         if (!role || role.is_system || everyModel) {
             setStopping([])
@@ -76,6 +87,15 @@ export default function SettingsRole() {
         modelCheck(role.role_id, [...allowed]).then((r) => live && setStopping(r.agents), () => live && setStopping([]))
         return () => { live = false }
     }, [role, everyModel, allowed])
+
+    const back = { href: '/settings/roles', label: 'Roles' }
+    if (missing) {
+        return (
+            <PageFrame title="Role" width="column" back={back}>
+                <PageEmpty kind="error" title="This role isn’t there" message="It may have been deleted. Every role is listed on Roles." />
+            </PageFrame>
+        )
+    }
 
     const builtIn = !!role?.is_system
     const wasEvery = role?.models == null
@@ -88,6 +108,19 @@ export default function SettingsRole() {
             else next.delete(id)
             return next
         })
+    // The catalogue has dozens nobody connected; one the saved limit already names stays, so it can be taken off.
+    const offered = providers.filter((p) => isConnected(p) || p.origin === 'custom' || role?.models?.includes(p.id))
+    const limitRow = (id: string, name: string, lead: ReactNode, detail: string) => (
+        <EntryRow
+            key={id}
+            lead={lead}
+            name={name}
+            detail={detail}
+            off={!allowed.has(id)}
+            action={<Switch aria-label={name} checked={allowed.has(id)} onCheckedChange={(on) => toggleModel(id, on)} />}
+        />
+    )
+    const willStop = new Set(stopping.filter((a) => a.state === 'will_stop').map((a) => a.id)).size
     const toggle = (permission: string, on: boolean) =>
         setGranted((g) => {
             const next = new Set(g)
@@ -130,6 +163,61 @@ export default function SettingsRole() {
                                 </EntryList>
                             )}
                         </Section>
+                        <Section title="Models" description="What these people can choose for their agents and chats, drawing included.">
+                            {builtIn ? (
+                                <p className="type-ui text-fg">Every provider and collection, including ones added later.</p>
+                            ) : (
+                                <>
+                                    <FilterTabs
+                                        aria-label="Which models"
+                                        className="self-start"
+                                        options={[
+                                            { value: 'every', label: 'Every provider' },
+                                            { value: 'only', label: 'Only these' },
+                                        ]}
+                                        value={everyModel ? 'every' : 'only'}
+                                        onChange={(v) => setEveryModel(v === 'every')}
+                                    />
+                                    {everyModel ? (
+                                        <p className="type-small text-faint">Including providers and collections added later.</p>
+                                    ) : (
+                                        <>
+                                            {collections.length > 0 && (
+                                                <ModelGroup label="Collections">
+                                                    <Group label="Collections" items={collections} render={(c) => limitRow(c.id, c.name, <CollectionMark name={c.name} />, collectionSummary(c))} />
+                                                </ModelGroup>
+                                            )}
+                                            {offered.length > 0 && (
+                                                <ModelGroup label="Providers">
+                                                    <Group label="Providers" items={offered} render={(p) => limitRow(p.id, p.name, <ProviderLogo provider={p.id} name={p.name} size="sm" {...logoOf(p)} />, isConnected(p) || p.origin === 'custom' ? 'All its models' : 'Not connected')} />
+                                                </ModelGroup>
+                                            )}
+                                            <p className={allowed.size > 0 ? 'type-small text-faint' : 'type-small text-retrying'}>
+                                                {allowed.size > 0 ? 'A collection gives its own models only, not the rest of the provider they come from.' : 'With nothing on, these people can’t choose a model for a new agent.'}
+                                            </p>
+                                            {stopping.length > 0 && (
+                                                <ModelGroup label="Agents on other models">
+                                                    <Group
+                                                        label="Agents on other models"
+                                                        items={stopping}
+                                                        render={(a) => (
+                                                            <EntryRow
+                                                                key={`${a.id}/${a.model}`}
+                                                                name={a.name}
+                                                                detail={`${a.model} · ${a.work.map((w) => WORK[w] ?? w).join(', ')}`}
+                                                                fact={a.state === 'stopped' ? 'Stopped' : 'Will stop'}
+                                                                tone="waiting"
+                                                            />
+                                                        )}
+                                                    />
+                                                    <p className="type-small text-faint">They stop until their model is changed or allowed again. A reply being written is finished first.</p>
+                                                </ModelGroup>
+                                            )}
+                                        </>
+                                    )}
+                                </>
+                            )}
+                        </Section>
                         {builtIn ? (
                             <Section title="Permissions" description="Built in, so it can’t be edited.">
                                 <p className="type-ui text-fg">All of them, on every agent.</p>
@@ -151,42 +239,11 @@ export default function SettingsRole() {
                                 </Section>
                             ))
                         )}
-                        <Section title="Models" description="Which providers and collections the people who hold this role may use.">
-                            {builtIn ? (
-                                <p className="type-ui text-fg">Every provider and collection, including ones added later.</p>
-                            ) : (
-                                <>
-                                    <EntryList aria-label="Model limit mode">
-                                        <EntryRow
-                                            name="Every provider"
-                                            detail="Includes collections and providers added later."
-                                            action={<Switch aria-label="Every provider" checked={everyModel} onCheckedChange={setEveryModel} />}
-                                        />
-                                    </EntryList>
-                                    {!everyModel && (
-                                        <>
-                                            <EntryList aria-label="Allowed models">
-                                                {modelOptions.map((m) => (
-                                                    <EntryRow key={m.id} name={m.name} action={<Switch aria-label={m.name} checked={allowed.has(m.id)} onCheckedChange={(on) => toggleModel(m.id, on)} />} />
-                                                ))}
-                                            </EntryList>
-                                            {stopping.length > 0 && (
-                                                <EntryList aria-label="Agents that will stop">
-                                                    {stopping.map((a) => (
-                                                        <EntryRow key={`${a.id}-${a.model}`} name={a.name} fact={`${a.state === 'stopped' ? 'Stopped' : 'Will stop'}: ${a.work.join(', ')}`} detail={a.model} />
-                                                    ))}
-                                                </EntryList>
-                                            )}
-                                        </>
-                                    )}
-                                </>
-                            )}
-                        </Section>
                         {!builtIn && <DeleteSection what={role.people > 0 ? 'Move the people who hold it to another role first.' : 'No one holds it.'} onClick={() => setDeleting(true)}>Delete {role.name}</DeleteSection>}
                     </Sections>
                     {dirty && (
                         <FormBar
-                            message="Applies to everyone who holds it, on their next request."
+                            message={willStop > 0 ? `${willStop === 1 ? '1 agent' : `${willStop} agents`} will stop. The rest applies on the next request.` : 'Applies to everyone who holds it, on their next request.'}
                             discardLabel="Discard"
                             saving={busy}
                             onSave={() => void save()}

@@ -129,7 +129,7 @@ describe('the message box', () => {
             },
         })
         expect(host.textContent).toContain('The model “Everyday” is not allowed for this role.')
-        expect(button('Choose another model')).toBeTruthy()
+        expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'Choose another model')).toBe(true)
     })
 
     it('runs the light only while the agent works', async () => {

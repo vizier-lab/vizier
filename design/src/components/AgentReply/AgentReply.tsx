@@ -45,7 +45,7 @@ export function AgentReply({ children, state = "default", error, reactions, stat
           {route && (
             <span
               tabIndex={0}
-              className="min-w-0 truncate type-mono-xs text-faint focus:outline-none focus-visible:underline"
+              className="min-w-0 truncate rounded-xs type-small text-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-live"
               title={route.because}
               aria-label={`Answered by ${route.model}. ${route.because}.`}
             >

@@ -1,151 +1,211 @@
-import { Button, CollectionMark, CollectionModelEditor, Dialog, EntryList, EntryRow, Skeleton, type EditorChoice, type EditorModel } from '@vizier/design'
+import { CollectionModelEditor, EntryList, EntryRow, ProviderLogo, Skeleton, TextField } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { createCollection, getCollection, updateCollection, deleteCollection, type CollectionModel, type CollectionDetail } from '../api/endpoints/collections'
-import { Section, Sections } from '../screens/shared/Entries'
+import { ApiError } from '../api/client'
+import { createCollection, deleteCollection, getCollection, updateCollection, type CollectionDetail, type CollectionModel, type RealModel } from '../api/endpoints/collections'
+import type { AffectedAgent } from '../api/endpoints/providers'
+import { PERMISSIONS, useCan } from '../lib/access'
+import { invalidateCatalogue, logoOf } from '../lib/catalogue'
+import { collectionModels, collectionProblem, ruleNote, stepsNote, type Known } from '../lib/collections'
+import { RealModelPicker, useRealModels } from '../screens/providers/RealModelPicker'
+import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
+import { DeleteSection, FormBar, PageEmpty, Section, Sections, useGo } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
-import { ModelSelect } from '../screens/agents/ModelSelect'
 import { toast } from '../stores/toasts'
 
 const NEW_ID = 'new'
+const back = { href: '/settings/providers', label: 'Providers' }
+const blank: CollectionModel = { id: '', name: '', kind: 'chat', steps: [], rules: [], reader: null }
+const same = (a: RealModel, b: RealModel) => a.provider === b.provider && a.model === b.model
+const agentsWord = (n: number) => (n === 1 ? '1 agent' : `${n} agents`)
 
-function freshCollection(): CollectionDetail {
-    return {
-        id: NEW_ID,
-        name: 'New collection',
-        models: [],
-        agents: 0,
-        providers: 0,
-        used_by: [],
-        roles: [],
-        unavailable: [],
-        created_at: '',
-        updated_at: '',
-    }
-}
-
-/** One collection: its models, rules, roles and deletion. */
+/** One collection: its models with their rules and fallbacks, who can use it, and deletion. */
 export default function SettingsCollection() {
     const { collectionId = '' } = useParams()
+    // Keyed, so a collection that was just made opens as itself and not over the form that made it.
+    return <CollectionPage key={collectionId} id={collectionId} />
+}
+
+function CollectionPage({ id }: { id: string }) {
     const navigate = useNavigate()
-    const isNew = collectionId === NEW_ID
-    const [collection, setCollection] = useState<CollectionDetail | null>(isNew ? freshCollection() : null)
-    const [name, setName] = useState(isNew ? 'New collection' : '')
-    const [models, setModels] = useState<CollectionModel[]>([])
+    const go = useGo()
+    const canSeeRoles = useCan(PERMISSIONS.roles)
+    const isNew = id === NEW_ID
+    const [collection, setCollection] = useState<CollectionDetail | null>(null)
+    const [failed, setFailed] = useState<'missing' | 'error'>()
+    const [name, setName] = useState('')
+    const [models, setModels] = useState<CollectionModel[]>(isNew ? [blank] : [])
     const [saving, setSaving] = useState(false)
     const [deleting, setDeleting] = useState(false)
+    /** Agents that use a model this save takes away. */
+    const [losing, setLosing] = useState<AffectedAgent[]>()
+    const chat = useRealModels('chat')
+    const image = useRealModels('image')
 
+    const show = (c: CollectionDetail) => {
+        setCollection(c)
+        setName(c.name)
+        setModels(c.models)
+    }
     useEffect(() => {
         if (isNew) return
-        getCollection(collectionId).then(
-            (c) => { setCollection(c); setName(c.name); setModels(c.models) },
-            () => toast.error('Couldn’t load the collection')
+        let live = true
+        getCollection(id).then(
+            (c) => live && show(c),
+            (e) => live && setFailed(e instanceof ApiError && e.status === 404 ? 'missing' : 'error')
         )
-    }, [collectionId, isNew])
+        return () => {
+            live = false
+        }
+    }, [id, isNew])
 
-    if (!collection) return <PageFrame title="Collection" width="column" back={{ href: '/settings/providers', label: 'Providers' }}><Skeleton variant="sections" /></PageFrame>
-    const busy = collection.used_by.length > 0
-    const originalName = isNew ? 'New collection' : collection.name
-    const originalModels = isNew ? [] : collection.models
-    const dirty = name !== originalName || JSON.stringify(models) !== JSON.stringify(originalModels)
+    if (failed)
+        return (
+            <PageFrame title="Collection" width="column" back={back}>
+                <PageEmpty
+                    kind="error"
+                    title={failed === 'missing' ? 'This collection isn’t there' : 'Couldn’t load the collection'}
+                    message={failed === 'missing' ? 'It may have been deleted. Every collection is listed on Providers.' : 'Reload the page to try again.'}
+                />
+            </PageFrame>
+        )
+    if (!isNew && !collection)
+        return (
+            <PageFrame title="Collection" width="column" back={back}>
+                <Skeleton variant="sections" />
+            </PageFrame>
+        )
 
-    const save = async () => {
+    const agents = collection?.used_by ?? []
+    const dirty = isNew || name !== collection?.name || JSON.stringify(models) !== JSON.stringify(collection?.models)
+    const problem = collectionProblem(name, models)
+
+    const listsOf = (real: RealModel) => [...chat.choices, ...image.choices].find((c) => same(c, real))
+    const providerOf = (real: RealModel) => [...chat.providers, ...image.providers].find((p) => p.id === real.provider)
+    const knownIn =
+        (kind: CollectionModel['kind']): Known =>
+        (real) => {
+            const hit = listsOf(real)
+            // The server checks against the chat models, so a picture model is judged by its provider.
+            const missing = kind === 'image' ? !image.loading && !image.failed && !image.providers.some((p) => p.id === real.provider) : !hit && !!collection?.unavailable.some((u) => same(u, real))
+            return { name: hit?.name ?? real.model, info: hit?.info, connected: !missing }
+        }
+
+    const save = async (confirm = false) => {
         setSaving(true)
         try {
-            const body = { name, models }
-            if (isNew) {
-                const created = await createCollection(body)
-                setCollection(created); setName(created.name); setModels(created.models)
-                toast.success('Collection created')
-                navigate(`/settings/collections/${encodeURIComponent(created.id)}`, { replace: true })
-            } else {
-                const saved = await updateCollection(collection.id, body)
-                setCollection(saved); setName(saved.name); setModels(saved.models)
-                toast.success('Collection saved')
+            const body = { name: name.trim(), models: collectionModels(models) }
+            const saved = collection ? await updateCollection(collection.id, body, confirm) : await createCollection(body)
+            // Collections are listed among the providers wherever a model is chosen.
+            invalidateCatalogue()
+            setLosing(undefined)
+            toast.success(collection ? 'Collection saved' : 'Collection created')
+            if (collection) show(saved)
+            else navigate(`/settings/collections/${encodeURIComponent(saved.id)}`, { replace: true })
+        } catch (e) {
+            const affected = e instanceof ApiError && e.status === 409 ? (e.data as { agents?: AffectedAgent[] } | undefined)?.agents : undefined
+            if (affected?.length) setLosing(affected)
+            else {
+                setLosing(undefined)
+                toast.error(collection ? 'Couldn’t save the collection' : 'Couldn’t create the collection', e instanceof Error ? e.message : undefined)
             }
-        } catch (e) { toast.error(isNew ? 'Couldn’t create the collection' : 'Couldn’t save the collection', e instanceof Error ? e.message : undefined) }
-        finally { setSaving(false) }
+        } finally {
+            setSaving(false)
+        }
     }
 
-    const renderPicker = (value: EditorChoice, onChange: (next: EditorChoice) => void, kind: 'chat' | 'image') =>
-        kind === 'chat' ? (
-            <ModelSelect compact provider={value.provider} model={value.model} onChange={(c) => onChange({ provider: c.provider, model: c.model })} />
-        ) : (
-            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
-                <input
-                    aria-label="Image provider"
-                    className="h-40 rounded-md border border-border well px-12 type-body"
-                    placeholder="Provider, e.g. hyperbolic"
-                    value={value.provider}
-                    onChange={(e) => onChange({ ...value, provider: e.target.value })}
-                />
-                <input
-                    aria-label="Image model"
-                    className="h-40 rounded-md border border-border well px-12 type-body"
-                    placeholder="Model id"
-                    value={value.model}
-                    onChange={(e) => onChange({ ...value, model: e.target.value })}
-                />
-            </div>
-        )
+    const remove = async () => {
+        setDeleting(false)
+        if (!collection) return
+        try {
+            // The dialog has just named the agents, so this is the confirmation.
+            await deleteCollection(collection.id, agents.length > 0)
+            invalidateCatalogue()
+            toast.success(`${collection.name} deleted`)
+            navigate(back.href)
+        } catch (e) {
+            toast.error('Couldn’t delete the collection', e instanceof Error ? e.message : undefined)
+        }
+    }
 
     return (
-        <PageFrame title={collection.name || 'New collection'} width="column" back={{ href: '/settings/providers', label: 'Providers' }}>
+        <PageFrame title={collection?.name ?? 'New collection'} width="column" back={back}>
             <Sections>
                 <Section title="Name">
-                    <input aria-label="Collection name" className="h-40 w-full rounded-md border border-border well px-12 type-body" value={name} onChange={(e) => setName(e.target.value)} />
+                    <TextField aria-label="Collection name" value={name} maxLength={64} placeholder="Team models" autoFocus={isNew} onChange={(e) => setName(e.target.value)} />
                 </Section>
-                <Section title="Models" description="The usual model, its fallbacks, rules and reader.">
+                <Section title="Models" description="People and agents see these names. Each one is a model, with rules and fallbacks if you like.">
                     <CollectionModelEditor
-                        models={models as unknown as EditorModel[]}
-                        onChange={(next) => setModels(next as unknown as CollectionModel[])}
-                        onRemoveModel={(index) => setModels(models.filter((_, i) => i !== index))}
-                        renderModelPicker={renderPicker}
-                        warnings={collection.unavailable.map((r) => `${r.provider}/${r.model} is skipped: not connected here.`)}
+                        models={models}
+                        // The editor only offers the conditions the API has.
+                        onChange={(next) => setModels(next as CollectionModel[])}
+                        defaultOpen={isNew ? 0 : undefined}
+                        renderPicker={(slot) => <RealModelPicker slot={slot} models={slot.kind === 'image' ? image : chat} />}
+                        describe={(real) => {
+                            const from = providerOf(real)
+                            return { name: listsOf(real)?.name ?? real.model, logo: <ProviderLogo provider={real.provider} name={from?.name ?? real.provider} size="sm" {...logoOf(from)} /> }
+                        }}
+                        noteOf={(model) => stepsNote(model as CollectionModel, knownIn(model.kind))}
+                        ruleNoteOf={(model, at) => ruleNote(model as CollectionModel, at, knownIn(model.kind))}
                     />
-                    <div className="flex flex-wrap gap-8">
-                        <Button
-                            variant="ghost"
-                            icon="plus"
-                            onClick={() => setModels([...models, { id: '', name: 'Chat model', kind: 'chat', steps: [{ provider: '', model: '' }], rules: [], reader: null }])}
-                        >
-                            Add chat model
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            icon="plus"
-                            onClick={() => setModels([...models, { id: '', name: 'Image model', kind: 'image', steps: [{ provider: '', model: '' }], rules: [], reader: null }])}
-                        >
-                            Add image model
-                        </Button>
+                </Section>
+                <Section title="How it chooses" description="The same for every model here.">
+                    <div className="flex max-w-[65ch] flex-col gap-10 type-ui-para text-muted">
+                        <p>The model is chosen once for each message and stays until the reply is finished. With a rule about the message, a follow-up like “ok, go on” keeps the model of the message before it.</p>
+                        <p>If that model is down, over its limit, or its key stops working, the usual model and its fallbacks are tried in order. The one that failed is left alone for 5 minutes.</p>
+                        <p>A model that can’t take what was sent is skipped. If a rule chose it, the next rule is checked.</p>
                     </div>
                 </Section>
-                <Section title="How it chooses" description="Rules run in order; the first fitting rule picks the model.">
-                    <p className="type-ui text-muted">Each message is sent to the first fitting rule, then the usual model, then fallbacks. Failed models are skipped and paused.</p>
-                </Section>
-                {!isNew && (
-                    <Section title="Roles that allow this collection">
-                        {collection.roles.length === 0 ? <p className="type-ui text-muted">No role lists this collection.</p> : (
-                            <EntryList aria-label="Roles">
-                                {collection.roles.map((role) => <EntryRow key={role.role_id} name={role.name} fact="Allows" />)}
-                            </EntryList>
-                        )}
-                    </Section>
+                {collection && (
+                    <>
+                        <Section title="Who can use it" description="The roles that allow it.">
+                            {collection.roles.length === 0 ? (
+                                <p className="type-ui text-muted">No role allows it yet.</p>
+                            ) : (
+                                <EntryList aria-label="Roles">
+                                    {collection.roles.map((role) => (
+                                        <EntryRow key={role.role_id} name={role.name} {...(canSeeRoles && go(`/settings/roles/${encodeURIComponent(role.role_id)}`))} />
+                                    ))}
+                                </EntryList>
+                            )}
+                        </Section>
+                        <DeleteSection what={agents.length > 0 ? `${agentsWord(agents.length)} would need another model.` : 'No agent uses it.'} onClick={() => setDeleting(true)}>
+                            Delete {collection.name}
+                        </DeleteSection>
+                    </>
                 )}
-                {(dirty || isNew) && <div className="flex gap-8"><Button disabled={saving} onClick={() => void save()}>{isNew ? 'Create collection' : 'Save'}</Button><Button variant="ghost" onClick={() => { setName(originalName); setModels(originalModels) }}>Discard</Button></div>}
             </Sections>
-            {!isNew && <Button variant="ghost" onClick={() => setDeleting(true)}>Delete collection</Button>}
-            <Dialog open={deleting} title={`Delete ${collection.name}?`} confirmLabel="Delete" onConfirm={async () => {
-                setDeleting(false)
-                try {
-                    if (busy) return toast.error('Used by agents', collection.used_by.map((a) => a.name).join(', '))
-                    await deleteCollection(collection.id)
-                    navigate('/settings/providers')
-                } catch (e) { toast.error('Couldn’t delete the collection', e instanceof Error ? e.message : undefined) }
-            }} onCancel={() => setDeleting(false)}>
-                {busy ? `Used by ${collection.used_by.map((a) => a.name).join(', ')}. Saving without the model or deleting needs confirmation.` : 'No agent uses this collection.'}
-            </Dialog>
-            <CollectionMark name={collection.name} className="hidden" />
+
+            {dirty && (
+                <FormBar
+                    message={problem ?? (agents.length > 0 ? `Applies to the ${agentsWord(agents.length)} using it, from the next message.` : 'No agent uses it yet.')}
+                    disabled={!!problem}
+                    saving={saving}
+                    saveLabel={isNew ? 'Create collection' : 'Save'}
+                    discardLabel={isNew ? 'Cancel' : 'Discard'}
+                    onSave={() => void save()}
+                    onDiscard={() => (collection ? show(collection) : navigate(back.href))}
+                />
+            )}
+
+            <ConfirmDialog
+                open={deleting}
+                title={`Delete ${collection?.name ?? 'collection'}?`}
+                message={agents.length > 0 ? 'These agents use it, and that work stops until you choose another model for them:' : 'No agent uses it.'}
+                removes={agents.map((a) => a.name)}
+                confirmLabel="Delete collection"
+                onConfirm={() => void remove()}
+                onCancel={() => setDeleting(false)}
+            />
+            <ConfirmDialog
+                open={!!losing}
+                title="Save without a model in use?"
+                message="These agents use a model you removed, and that work stops until you choose another for them:"
+                removes={losing?.map((a) => a.name)}
+                confirmLabel="Save without it"
+                onConfirm={() => void save(true)}
+                onCancel={() => setLosing(undefined)}
+            />
         </PageFrame>
     )
 }

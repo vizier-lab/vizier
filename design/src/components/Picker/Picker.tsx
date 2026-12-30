@@ -517,7 +517,8 @@ function Rail({ label, items, value, onChange, listId, height, across, touch }: 
       aria-label={label}
       className={cx(
         "flex shrink-0 p-6 [scrollbar-width:none]",
-        across ? "gap-4 overflow-x-auto border-b border-border" : "flex-col gap-2 overflow-y-auto border-r border-border",
+        // The tooltip wraps each tab, and it is the wrapper that would shrink under the names.
+        across ? "gap-4 overflow-x-auto border-b border-border [&>*]:shrink-0" : "flex-col gap-2 overflow-y-auto border-r border-border",
       )}
       style={across ? undefined : { height }}
       // A mouse wheel turns one way only, and the line has no scrollbar.

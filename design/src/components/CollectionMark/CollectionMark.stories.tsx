@@ -10,5 +10,5 @@ export default meta;
 type Story = StoryObj<typeof CollectionMark>;
 
 export const Default: Story = { args: { name: "Team models" } };
-export const Small: Story = { args: { name: "Everyday", size: "sm" } };
-export const Large: Story = { args: { name: "Pictures", size: "lg" } };
+export const Medium: Story = { args: { name: "Pictures", size: "md" } };
+export const Unnamed: Story = { args: { name: "" } };

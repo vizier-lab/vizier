@@ -2,19 +2,23 @@ import { cx } from "../../lib/cx";
 
 export type CollectionMarkProps = {
   name: string;
-  size?: "sm" | "md" | "lg";
+  /** sm 18 (rows and selects, the size of a provider's logo there), md 34 (tiles). */
+  size?: "sm" | "md";
   className?: string;
 };
 
-/** The letter tile a collection carries: its first letter, in a quiet rounded square. */
-export function CollectionMark({ name, size = "md", className }: CollectionMarkProps) {
-  const side = size === "sm" ? "h-24 w-24 type-small" : size === "lg" ? "h-40 w-40 type-ui" : "h-30 w-30 type-small";
+/** A collection's letter tile: its first letter, where a provider has its logo. */
+export function CollectionMark({ name, size = "sm", className }: CollectionMarkProps) {
   return (
     <span
       aria-hidden
-      className={cx("inline-flex shrink-0 items-center justify-center rounded-8 bg-sunk type-mono-xs font-semibold text-faint", side, className)}
+      className={cx(
+        "inline-flex shrink-0 items-center justify-center bg-unlit text-fg select-none",
+        size === "sm" ? "size-18 rounded-xs type-small-strong" : "size-34 rounded-md type-ui-strong",
+        className,
+      )}
     >
-      {(name.trim()[0] ?? "?").toUpperCase()}
+      {(Array.from(name.trim())[0] ?? "?").toUpperCase()}
     </span>
   );
 }

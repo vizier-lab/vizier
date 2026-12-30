@@ -70,7 +70,7 @@ export function DialogPanel({
         {/* Every dialog can be closed from its corner, whatever its body holds. */}
         <IconButton variant="ghost" size="sm" icon="close" aria-label="Close" onClick={onCancel} />
       </div>
-      {message && <p className="type-ui-para text-muted">{message}</p>}
+      {message && <div className="type-ui-para text-muted">{message}</div>}
       {children}
       {confirmWord && (
         <TextField

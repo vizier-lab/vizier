@@ -23,14 +23,14 @@ export type Collection = {
     id: string
     name: string
     models: CollectionModel[]
-    created_at: string
-    updated_at: string
+    /** How many agents use it. */
+    agents: number
+    /** How many providers it draws on. */
+    providers: number
 }
 
 export type CollectionDetail = Collection & {
-    agents: number
-    providers: number
-    used_by: { id: string; name: string; work: string[]; model: string }[]
+    used_by: { id: string; name: string; work: string[]; models: { id: string; name: string }[] }[]
     roles: { role_id: string; name: string }[]
     unavailable: RealModel[]
 }
