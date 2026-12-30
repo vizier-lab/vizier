@@ -829,9 +829,8 @@ pub(super) async fn saved_with_warnings(s: &Services, config: &AgentConfig, summ
 
 fn check_embedding(body: &CreateAgentRequest) -> Result<(), ServiceError> {
     if let Some(emb) = &body.embedding {
-        // Bedrock's empty model selects the documented Titan V2 default; every other
-        // remote provider needs an explicit model.
-        if emb.model.trim().is_empty() && emb.provider != EmbeddingProvider::Bedrock {
+        // An empty model selects the provider's documented default, where it has one.
+        if emb.model.trim().is_empty() && emb.provider.default_model().is_none() {
             return Err(ServiceError::invalid("embedding.model is required"));
         }
     }

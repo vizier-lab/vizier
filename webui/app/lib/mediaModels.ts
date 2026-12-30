@@ -1,4 +1,5 @@
-import type { MediaModels, MediaModelSummary } from '../api/endpoints/catalogue'
+import type { MediaCapability, MediaModels, MediaModelSummary } from '../api/endpoints/catalogue'
+import type { MediaModelsState } from '../screens/agents/useMediaModels'
 
 /** A model row, or the row a typed id becomes when it is not in the list. */
 export type ModelRow = MediaModelSummary & { typed?: boolean }
@@ -7,6 +8,23 @@ export type ModelRow = MediaModelSummary & { typed?: boolean }
 export type VoiceRow = { id: string; typed?: boolean }
 
 export type Section<T> = { label?: string; items: T[] }
+
+/** A list known here rather than fetched, in the shape the model picker reads. */
+export function fixedModels(capability: MediaCapability, models: { id: string; name: string }[], defaultId: string): MediaModelsState {
+    return {
+        data: {
+            capability,
+            source: 'bundled',
+            fetched_at: '',
+            refresh: { enabled: false, ttl: '', in_progress: false },
+            models: models.map((m) => ({ ...m, default: m.id === defaultId, listed: true, voices: [], aspect_ratios: [], resolutions: [] })),
+        },
+        loading: false,
+        fixed: true,
+        ensure: () => {},
+        refresh: async () => {},
+    }
+}
 
 const needle = (query: string) => query.trim().toLowerCase()
 

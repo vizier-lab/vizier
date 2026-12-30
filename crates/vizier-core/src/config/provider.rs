@@ -46,6 +46,9 @@ impl ProviderId {
     pub const ELEVENLABS: ProviderId = ProviderId::new_static("elevenlabs");
     pub const VOYAGEAI: ProviderId = ProviderId::new_static("voyageai");
     pub const HYPERBOLIC: ProviderId = ProviderId::new_static("hyperbolic");
+    /// BytePlus ModelArk's Agent Plan subscription: its own key and endpoint, apart from the
+    /// pay-as-you-go `byteplus`.
+    pub const BYTEPLUS_AGENT_PLAN: ProviderId = ProviderId::new_static("byteplus-agent-plan");
     pub const CUSTOM: ProviderId = ProviderId::new_static("custom");
 
     /// For ids known to be valid at compile time.

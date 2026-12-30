@@ -18,7 +18,11 @@ Path prefixes used below:
 |---|---|---|---|---|
 | Agent lifecycle & runtime | `core/agents/`, `core/agents_client.rs`, `core/runtime.rs`, `core/service/agents.rs`, `core/service/agent_patch.rs` | `http/api/v1/agents/mod.rs`, `http/api/v1/agent_changes.rs` | `ui/agent-new.tsx`, `ui/agent-config.tsx`, `ui/agent-details.tsx`, `ui/settings-agent-changes.tsx` | `cli/agent.rs`, `arch/agents.md`, `arch/runtime.md` |
 | Core identity (`core/soul`) & revisions | `core/storage/sqlite/core_revision.rs`, `core/schema/revision.rs` | `http/api/v1/agents/core.rs` | `ui/agent-details.tsx` | `arch/agents.md` |
-| Agent export / import (`.vz`, Vizierfile) | `core/agent_file/`, `core/service/agent_file.rs` | `http/api/v1/agents/agent_file.rs` | `ui/agent-export.tsx`, `ui/agent-import.tsx`, `webui/app/screens/agents/{export,import}/`, `webui/app/lib/{exportChoice,importDraft}.ts` | `cli/agent_file.rs` |
+| Agent portrait (hover card on any agent's face or name) | — | — | `design/src/components/AgentPortrait/`, `webui/app/screens/shared/LivePortrait.tsx`, `webui/app/layouts/AppShell.tsx` | — |
+| Top of a page (dots, agent color in chat, content fading under the title) | — | — | `design/src/components/PageCrown/`, `design/src/components/PageBar/`, `webui/app/screens/shared/TopOverlay.tsx` | — |
+| Full file preview (picture at its own size, strip of files; documents) | — | — | `design/src/components/FilePreview/` (`FittedPreview`), `webui/app/screens/shared/FilePreviewModal.tsx`, `webui/app/lib/pictures.ts` (`useThumbs`) | `DESIGN.md` |
+| Picture cards (light from the picture, one being drawn, preview on hover) | — | — | `design/src/components/{PictureLight,DotField,PicturePreview,FileCard}/`, `webui/app/screens/shared/FileStrip.tsx`, `webui/app/lib/sessionFiles.ts` (`drawingIn`), `webui/app/layouts/AppShell.tsx` | — |
+| Agent export / import (`.vz`, Vizierfile) | `core/agent_file/`, `core/service/agent_file.rs` | `http/api/v1/agents/agent_file.rs` | `ui/agent-export.tsx`, `ui/agent-import.tsx`, `webui/app/screens/agents/{export,import}/`, `webui/app/lib/{exportChoice,importDraft,importDrop}.ts`, `design/src/components/AgentFileCard/` | `cli/agent_file.rs` |
 | Subagents & detached scripts | `core/agents/subagents.rs`, `core/agents/subagents/files.rs`, `core/agents/detached/`, `core/agents/handoff.rs` | `http/api/v1/agents/subagents.rs`, `http/api/v1/agents/detached.rs` | `ui/chat.tsx` | `arch/tools.md` |
 | Consultations (agent-to-agent) | `core/consultations/` | — | — | `arch/consultations.md` |
 | Questions & sensitive input | `core/questions/` | `http/topic.rs` | `ui/chat.tsx` | `arch/tools.md` |
@@ -83,7 +87,7 @@ Path prefixes used below:
 
 | Feature | Core | HTTP | WebUI | CLI / Arch |
 |---|---|---|---|---|
-| Auth, users, roles & permissions | `core/auth/`, `core/access.rs`, `core/storage/user.rs` | `http/auth/`, `http/api/v1/auth.rs` | `ui/login.tsx`, `ui/onboarding.tsx`, `ui/settings-users.tsx`, `ui/settings-roles.tsx`, `ui/settings-role.tsx`, `ui/settings-api-keys.tsx`, `ui/settings-profile.tsx` | `arch/desktop.md` |
+| Auth, users, roles & permissions | `core/auth/`, `core/access.rs`, `core/storage/user.rs` | `http/auth/`, `http/api/v1/auth.rs` | `ui/login.tsx`, `ui/onboarding.tsx`, `ui/layouts/AuthFrame.tsx` (every sign-in screen), `design/` `DotBoard`, `ui/settings-users.tsx`, `ui/settings-roles.tsx`, `ui/settings-role.tsx`, `ui/settings-api-keys.tsx`, `ui/settings-profile.tsx` | `arch/desktop.md` |
 | Encryption at rest | `core/encryption/` | — | — | `arch/storage.md` |
 | Usage, spend & overview | `core/usage/`, `core/service/overview.rs`, `core/storage/sqlite/usage.rs` | `http/api/v1/overview/` | `ui/usage.tsx` | `arch/observability.md` |
 | Telemetry & tracing | `core/telemetry.rs`, `core/time.rs` | `http/health.rs` | — | `cli/telemetry_init.rs`, `arch/observability.md`, `arch/time.md` |

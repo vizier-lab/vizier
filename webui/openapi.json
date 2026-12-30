@@ -25077,6 +25077,7 @@
           "cohere",
           "copilot",
           "bedrock",
+          "byteplus_agent_plan",
           "dummyplug"
         ]
       },
@@ -25760,6 +25761,7 @@
           "bedrock",
           "venice",
           "together",
+          "byteplus_agent_plan",
           "dummyplug"
         ]
       },

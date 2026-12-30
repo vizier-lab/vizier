@@ -57,7 +57,7 @@ export function NotificationItem({
     >
       <Sigil agentId={agentId} size="md" label={agentName} />
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col gap-3 text-left">
-        <span className={cx("min-w-0 truncate", read ? "type-ui-medium text-muted" : "type-ui-strong text-fg")}>{title ?? agentName}</span>
+        <span data-agent={title ? undefined : agentId} className={cx("min-w-0 truncate", read ? "type-ui-medium text-muted" : "type-ui-strong text-fg")}>{title ?? agentName}</span>
         <span className={cx("type-small", textTone)}>
           {text}
           {!read && <span className="sr-only"> Unread</span>}

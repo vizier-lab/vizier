@@ -83,8 +83,8 @@ impl VizierEmbedder {
 
         let provider = &settings.provider;
         let mut model = settings.model.clone();
-        if *provider == EmbeddingProvider::Bedrock && model.trim().is_empty() {
-            model = crate::llm::media::bedrock::DEFAULT_EMBEDDING_MODEL.to_string();
+        if let Some(default) = provider.default_model().filter(|_| model.trim().is_empty()) {
+            model = default.to_string();
         }
         let meter = MediaMeter::new(
             agent_id,

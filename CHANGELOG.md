@@ -2,6 +2,41 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.20.4] - 2026-12-29
+
+### 🚀 Features
+
+- *(webui)* Give replies the tactile look and the theme's colours
+- *(webui)* Make the prompt ruler a wheel with a preview of each turn (#295)
+- *(webui)* Move downloads out of notifications and quiet the chat's side notes
+- *(notifications)* Filter by category and show only chat replies and failures in the WebUI (#296)
+- *(design)* Shade the prompt ruler over a background
+- *(providers)* Draw images with a BytePlus Agent Plan subscription (#298)
+- *(providers)* Chat and embeddings with a BytePlus Agent Plan subscription (#299)
+- *(webui)* Show an agent's portrait on hover, wherever its face or name is
+- *(webui)* Light picture cards and the file preview from the picture
+- *(webui)* Let the page melt under its title, with the agent's color in chat
+- *(webui)* Show a person's attachments like the agent's
+- *(webui)* Stand every sign-in screen on the board of dots
+- *(design)* Drop the sheen that crossed an agent's portrait
+- *(agents)* Drop an agent's file to import it, and export chats with their files (#301)
+
+### 🐛 Bug Fixes
+
+- *(webui)* Remove the new version pop-up
+- *(webui)* Wrap long words and draw the formatting replies use
+- *(http)* Keep proxies from adding scripts to agent pages
+- *(design)* Keep the crop preview's picture in development
+- *(webui)* Keep the chosen color of an agent with a picture
+- *(design)* Stop rail tiles bouncing when a folder opens
+
+### ⚡ Performance
+
+- *(webui)* Open a conversation without dropping frames
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Build macOS in its own run
 ## [0.20.3] - 2026-12-28
 
 ### 🚀 Features
@@ -11,6 +46,10 @@ All notable changes to this project will be documented in this file.
 ### 🐛 Bug Fixes
 
 - *(http)* [**breaking**] Check who may read an uploaded file (#294)
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.20.3
 ## [0.20.2] - 2026-12-27
 
 ### 🚀 Features

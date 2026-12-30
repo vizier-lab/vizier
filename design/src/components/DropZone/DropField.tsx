@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { cx } from "../../lib/cx";
 
 /** Between two dots, how far the light reaches, and a dot's radius unlit and what light adds. In px. */
 const PITCH = 12;
@@ -7,7 +8,7 @@ const DOT = 1.4;
 const GROW = 2;
 
 /** A field of dots, lit around where the files are held. Drawn only when they move: nothing loops. */
-export function DropField() {
+export function DropField({ className }: { className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const el = canvas.current;
@@ -55,5 +56,5 @@ export function DropField() {
       resized?.disconnect();
     };
   }, []);
-  return <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 size-full text-fg" />;
+  return <canvas ref={canvas} aria-hidden className={cx("pointer-events-none absolute inset-0 size-full text-fg", className)} />;
 }

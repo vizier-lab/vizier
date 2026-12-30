@@ -1,4 +1,4 @@
-import { Button, MobileTopBar, ShellFrame, SigilProfilesProvider } from '@vizier/design'
+import { AgentPortraits, Button, MobileTopBar, PicturePreviews, ShellFrame, SigilProfilesProvider } from '@vizier/design'
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { Outlet, useLocation, useMatches, useNavigate, useParams } from 'react-router'
 import { motion } from 'motion/react'
@@ -17,6 +17,7 @@ import { NotificationsBell } from '../screens/shared/NotificationsBell'
 import { NotificationToasts } from '../screens/shared/NotificationToasts'
 import { Verifier } from '../screens/chat/client/Verifier'
 import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
+import { ImportDrop } from '../screens/agents/import/ImportDrop'
 import { NewAgent } from '../screens/agents/NewAgent'
 import { NameApp } from '../screens/apps/NameApp'
 import { SettingsSidebar } from '../screens/settings/SettingsSidebar'
@@ -38,6 +39,7 @@ import { useRecordRecent } from '../screens/search/useRecordRecent'
 import { getInstanceZone } from '../api/endpoints/timezone'
 import { SideInsetContext, useSideInset } from '../lib/sideInset'
 import { setInstanceZone } from '../lib/timezone'
+import { LivePortrait } from '../screens/shared/LivePortrait'
 import { faceProfiles } from '../lib/faces'
 import { BackdropHost } from '../screens/shared/PageBackdrop'
 import { ToastRegion } from './ToastRegion'
@@ -50,9 +52,14 @@ import { useAppActions } from './useAppActions'
 export default function AppShell() {
     const agents = useAgents((s) => s.agents)
     const profiles = useMemo(() => faceProfiles(agents), [agents])
+    const cardFor = (id: string) => agents.some((a) => a.agent_id === id) && <LivePortrait agentId={id} />
     return (
         <SigilProfilesProvider profiles={profiles}>
-            <Shell />
+            <AgentPortraits cardFor={cardFor}>
+                <PicturePreviews>
+                    <Shell />
+                </PicturePreviews>
+            </AgentPortraits>
         </SigilProfilesProvider>
     )
 }
@@ -253,6 +260,7 @@ function Shell() {
                 <NotificationToasts />
                 <Verifier />
                 <ToastRegion />
+                <ImportDrop railOnly={view === 'app'} />
                 <NewAgent />
                 <NameApp />
                 <Omnisearch agentId={routeAgent} />
@@ -288,6 +296,7 @@ function Shell() {
             <NotificationToasts />
             <Verifier />
             <ToastRegion />
+            <ImportDrop railOnly={view === 'app'} />
             <NewAgent />
             <NameApp />
             <Omnisearch agentId={routeAgent} />

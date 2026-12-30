@@ -19,6 +19,7 @@ import { dreamSummary, readDreamSchedule, writeDreamSchedule, type DreamWhen } f
 import { ABILITY_LABEL, ABILITY_NOTE, DREAM_WITHOUT_LEARNING } from '../../../lib/guidedAbilities'
 import { LOCAL_NAMES } from '../../../lib/mediaProviders'
 import { useCapabilities, useCapability } from '../../../stores/capabilities'
+import { ImageModelField } from '../ImageModelField'
 import { MediaModelSelect } from '../MediaModelSelect'
 import { MediaProviderSelect } from '../MediaProviderSelect'
 import { MediaVoiceSelect } from '../MediaVoiceSelect'
@@ -176,10 +177,10 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
                                 media={imageMedia}
                                 onChange={(imageGenModel) => set({ imageGenModel })}
                             />
-                        ) : form.imageGenProvider === 'openrouter' ? (
-                            <MediaModelSelect capability="image" model={form.imageGenModel} fallbackDefault={IMAGE_GEN_DEFAULT_MODELS.openrouter} media={imageMedia} onChange={(imageGenModel) => set({ imageGenModel })} />
                         ) : (
-                            <ModelName value={form.imageGenModel} usual={IMAGE_GEN_DEFAULT_MODELS[form.imageGenProvider]} onChange={(imageGenModel) => set({ imageGenModel })} />
+                            <ImageModelField provider={form.imageGenProvider} model={form.imageGenModel} onChange={(imageGenModel) => set({ imageGenModel })}>
+                                <ModelName value={form.imageGenModel} usual={IMAGE_GEN_DEFAULT_MODELS[form.imageGenProvider]} onChange={(imageGenModel) => set({ imageGenModel })} />
+                            </ImageModelField>
                         )}
                         <TextField label="Size" mono value={form.imageGenSize} placeholder="Provider default" onChange={(e) => set({ imageGenSize: e.target.value })} />
                     </MediaProviderSelect>

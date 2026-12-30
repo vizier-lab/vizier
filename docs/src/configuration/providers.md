@@ -75,6 +75,7 @@ API: `GET|POST /api/v1/providers/custom`, `PUT|DELETE /api/v1/providers/custom/{
 | `elevenlabs` | `api_key` | `ELEVENLABS_API_KEY` | TTS/STT only |
 | `voyageai` | `api_key` | `VOYAGE_API_KEY` | Embeddings only |
 | `hyperbolic` | `api_key` | `HYPERBOLIC_API_KEY` | TTS and image generation |
+| `byteplus-agent-plan` | `api_key` | `BYTEPLUS_AGENT_PLAN_API_KEY` | BytePlus ModelArk Agent Plan subscription: chat, embeddings and image generation. Needs the plan's own key (ModelArk › Subscription › Agent Plan); a pay-as-you-go or Coding Plan key does not work. BytePlus says using the plan outside AI tools may be treated as abuse and get the account suspended, so check its terms before sharing one key with many people or automating heavily |
 
 Every other provider comes from the catalogue.
 

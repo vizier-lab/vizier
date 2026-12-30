@@ -1,4 +1,4 @@
-import { AttachmentStrip, FileCard, type FileCardPreview } from '@vizier/design'
+import { AttachmentStrip, DrawingCard, FileCard, type FileCardPreview } from '@vizier/design'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { transport } from '../../api/transport'
 import { downloadFile } from '../../lib/download'
@@ -93,7 +93,7 @@ export function useFileCard(f: StripFile): { ref: RefObject<HTMLDivElement | nul
     return { ref, ...usePreview(f, kindOf(f), near) }
 }
 
-function Card({ file, onOpen, onDownload, onReply, opens }: { file: StripFile; onOpen: () => void; onDownload: () => void; onReply?: () => void; opens: boolean }) {
+function Card({ file, onOpen, onDownload, onReply, opens, drawnBy }: { file: StripFile; drawnBy?: string; onOpen: () => void; onDownload: () => void; onReply?: () => void; opens: boolean }) {
     const kind = kindOf(file)
     const { preview, loading } = usePreview(file, kind)
     return (
@@ -106,25 +106,37 @@ function Card({ file, onOpen, onDownload, onReply, opens }: { file: StripFile; o
             action={opens ? 'open' : 'download'}
             onOpen={opens ? onOpen : onDownload}
             onReply={onReply}
+            drawnBy={drawnBy}
         />
     )
 }
 
 /**
  * Files as one row of cards: what a person sent, or what the agent saved while it worked.
- * A press opens the preview, which offers the download for a file it can't draw.
+ * A press opens the preview, which offers the download for a file it can't draw. `drawing` pictures the
+ * agent has not finished hold their places at the start, where the newest go; each then shows through its own dots.
  */
-export function FileStrip({ files }: { files: StripFile[] }) {
-    const [open, setOpen] = useState<number | null>(null)
+export function FileStrip({ files, drawing = 0, agentId }: { files: StripFile[]; drawing?: number; agentId?: string }) {
+    // By key: a file that arrives while one is open moves the others along.
+    const [open, setOpen] = useState<string | null>(null)
     const replyAbout = useReplyAbout()
     // Cards already here when the row was first drawn are simply drawn; later ones come into focus.
     const first = useRef<Set<string> | null>(null)
     if (first.current === null) first.current = new Set(files.map((f) => f.key))
+    // Pictures that arrived while one was being drawn took its place, by key.
+    const places = useRef({ waiting: 0, known: new Set(first.current), taken: new Set<string>() })
+    for (const f of files) {
+        if (places.current.known.has(f.key)) continue
+        places.current.known.add(f.key)
+        if (places.current.waiting > 0 && kindOf(f) === 'image') places.current.taken.add(f.key)
+    }
+    places.current.waiting = drawing
 
-    if (files.length === 0) return null
+    if (files.length === 0 && drawing === 0) return null
     const previews: PreviewFile[] = files
         .filter((f) => !f.failed && f.path)
         .map((f) => ({ key: f.key, name: f.name, mimeType: mimeOf(f), size: f.size ?? 0, url: f.path! }))
+    const shown = previews.findIndex((p) => p.key === open)
 
     const download = (f: StripFile) => {
         if (f.path) return void downloadFile(f.path, f.name)
@@ -133,19 +145,21 @@ export function FileStrip({ files }: { files: StripFile[] }) {
 
     return (
         <>
-            <AttachmentStrip label={files.length === 1 ? '1 file' : `${files.length} files`}>
+            <AttachmentStrip label={files.length === 0 ? 'Pictures being drawn' : files.length === 1 ? '1 file' : `${files.length} files`}>
+                {agentId && Array.from({ length: drawing }, (_, i) => <DrawingCard key={`drawing-${i}`} agentId={agentId} />)}
                 {files.map((f) => {
                     const at = previews.findIndex((p) => p.key === f.key)
-                    const card = <Card file={f} opens={at >= 0} onOpen={() => setOpen(at)} onDownload={() => download(f)} onReply={replyAbout({ name: f.name, path: f.path, gone: f.failed })} />
+                    const took = places.current.taken.has(f.key)
+                    const card = <Card file={f} opens={at >= 0} onOpen={() => setOpen(f.key)} onDownload={() => download(f)} onReply={replyAbout({ name: f.name, path: f.path, gone: f.failed })} drawnBy={took ? agentId : undefined} />
                     return (
-                        <Focus key={f.key} instant={first.current!.has(f.key)} className="shrink-0">
+                        <Focus key={f.key} instant={took || first.current!.has(f.key)} className="shrink-0">
                             {card}
                         </Focus>
                     )
                 })}
             </AttachmentStrip>
-            {open !== null && previews[open] && (
-                <FilePreviewModal files={previews} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />
+            {shown >= 0 && (
+                <FilePreviewModal files={previews} index={shown} onIndex={(i) => setOpen(previews[i].key)} onClose={() => setOpen(null)} />
             )}
         </>
     )

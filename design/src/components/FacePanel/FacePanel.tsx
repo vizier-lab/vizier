@@ -71,6 +71,7 @@ export function FacePanel({ agentId, profile, imageSrc, onProfile, onPicture, pr
         ref={anchor}
         type="button"
         aria-haspopup="dialog"
+        data-no-portrait
         aria-expanded={open}
         aria-label={label}
         title={label}

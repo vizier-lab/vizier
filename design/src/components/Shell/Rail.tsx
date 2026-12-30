@@ -10,8 +10,10 @@ import { cx } from "../../lib/cx";
 import { motionDurations, motionEases } from "../../tokens/tokens";
 import type { AgentState } from "../Status/Status";
 import { Presence } from "../../lib/Motion";
+import { usePortraits } from "../AgentPortrait/AgentPortraits";
 import { RailAgentMenu, type RailAgentPage } from "./RailAgentMenu";
 import { FolderFace, folderLabel, folderUnread } from "./RailFolder";
+import { DropField } from "../DropZone/DropField";
 import { hit, type DragTarget, type Drop } from "./railDrag";
 import { RailTileMenu } from "./RailTileMenu";
 import { RailCreateDialog } from "./RailCreateDialog";
@@ -117,6 +119,8 @@ export type RailProps = {
   addActive?: boolean;
   /** The same "+" as a button opening a dialog of these choices. Used in place of `addHref` when set. */
   createChoices?: RailCreateChoice[];
+  /** A file that makes an agent is held over the rail: dots light around it, and the "+" is where it goes. */
+  receiving?: boolean;
   /** The label of that "+". */
   createLabel?: string;
   settingsHref: string;
@@ -217,7 +221,9 @@ function UnreadBadge({ count }: { count: number }) {
   );
 }
 
-function RailLink({ label, href, active, marker, small, children, className, onClick, onContextMenu, menuOpen }: {
+function RailLink({ label, href, active, marker, small, children, className, onClick, onContextMenu, menuOpen, agentId }: {
+  /** The agent it opens: its portrait, where the app shows one, takes the place of the label. */
+  agentId?: string;
   /** A square the size of the foot's buttons instead of a whole tile. */
   small?: boolean;
   onClick?: (e: MouseEvent) => void;
@@ -231,10 +237,12 @@ function RailLink({ label, href, active, marker, small, children, className, onC
   children: ReactNode;
   className?: string;
 }) {
+  const portrait = usePortraits() && !!agentId;
   return (
-    <RailTip label={label} muted={menuOpen}>
+    <RailTip label={label} muted={menuOpen || portrait}>
       <a
         href={href}
+        data-agent={agentId}
         aria-label={label}
         aria-current={active ? "page" : undefined}
         aria-haspopup={onContextMenu ? "menu" : undefined}
@@ -323,6 +331,7 @@ export function Rail({
   addHref,
   addActive,
   createChoices,
+  receiving = false,
   createLabel = "Create",
   settingsHref,
   settingsActive,
@@ -547,7 +556,8 @@ export function Rail({
         onPointerDown={onArrange && o.movable !== false && !o.pending ? (e) => press(e, key) : undefined}
         onKeyDown={onArrange && !o.pending ? (e) => stepKey(e, key) : undefined}
         className={cx(
-          "relative rounded-lg transition-[transform,box-shadow,opacity] duration-[var(--vz-duration-base)]",
+          // Never `transform`: motion writes it on every frame of a move, and a CSS transition on top makes the tile bounce.
+          "relative rounded-lg transition-[scale,box-shadow,opacity] duration-[var(--vz-duration-base)]",
           onArrange && !o.pending && o.movable !== false && "cursor-grab touch-none select-none active:cursor-grabbing",
           drag?.key === key && "opacity-30",
           cue === "group" && "scale-110 ring-2 ring-ink",
@@ -649,6 +659,7 @@ export function Rail({
         className={seat(a.agentId === activeAgentId)}
         onClick={(e) => dragged.current && e.preventDefault()}
         menuOpen={agentMenu ? menuFor === a.agentId : undefined}
+        agentId={a.agentId}
         onContextMenu={
           agentMenu
             ? (e) => {
@@ -807,7 +818,8 @@ export function Rail({
   const tileMenuItem = tileMenu && !tileMenuFolder ? items.get(tileMenu) : undefined;
 
   return (
-    <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-32 pb-32", className)} {...rest}>
+    <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-32 pb-32", receiving && "relative isolate", className)} {...rest}>
+      {receiving && <DropField className="-z-10" />}
       {/* Home has no frame, so a whole tile under it reads as a gap: this one is shorter, and the
           rule under it sits as far from the icon as from the first tile. */}
       <RailLink label="Home" href={homeHref} active={homeActive} marker={marker} small className={iconSeat(homeActive)}>
@@ -840,7 +852,7 @@ export function Rail({
               className={cx(
                 TILE,
                 "border border-dashed hover:text-fg",
-                creating ? "border-border-hover bg-surface text-fg" : "border-border-strong text-muted hover:border-border-hover",
+                receiving ? "border-solid border-fg bg-ground text-fg" : creating ? "border-border-hover bg-surface text-fg" : "border-border-strong text-muted hover:border-border-hover",
               )}
             >
               <Icon name="plus" size={16} />

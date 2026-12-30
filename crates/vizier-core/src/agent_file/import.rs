@@ -13,6 +13,7 @@ use crate::schema::learning::LearningEntry;
 use crate::schema::{AgentConfig, Requester, Task, TaskSchedule, VizierChannelId, VizierSession};
 use crate::schema::revision::{RevisionOrigin, RevisionTrigger};
 use crate::skill::scopes::SkillScope;
+use crate::storage::upload::UploadStorage;
 use crate::storage::{
     custom_tool::{CustomToolActor, CustomToolStorage, NewVersion, SaveOutcome, VersionTrigger},
     learning::LearningStorage,
@@ -50,6 +51,8 @@ impl std::fmt::Debug for Decided {
 /// What was staged, so it can be found again: to switch on, or to take away.
 #[derive(Debug, Default)]
 pub struct Staged {
+    /// Uploads of the conversations' files.
+    pub(super) uploads: Vec<String>,
     skills: Vec<String>,
     tasks: Vec<(Task, bool)>,
     triggers: Vec<(crate::schema::trigger::Trigger, bool)>,
@@ -74,6 +77,17 @@ pub struct Stage<'a> {
     pub config: &'a AgentConfig,
 }
 
+impl Staged {
+    /// Stores a picture the file holds inline as an upload, and returns its address.
+    pub async fn picture(&mut self, deps: &VizierDependencies, who: &Principal, url: &str) -> Result<Option<String>> {
+        let Some((name, bytes)) = super::picture::incoming(url) else { return Ok(None) };
+        let record = deps.file_manager.upload(&name, bytes).await.context("saving the agent's picture")?;
+        self.uploads.push(record.id.clone());
+        deps.storage.set_upload_owner(&record.id, &who.user_id).await?;
+        Ok(Some(record.url))
+    }
+}
+
 impl Stage<'_> {
     fn requester(&self) -> Requester {
         Requester::User(self.who.user_id.clone())
@@ -87,7 +101,7 @@ impl Stage<'_> {
             }
         }
         if decided.parts.contains(&Part::History) {
-            super::history::import(self.deps, self.who, self.agent_id, file).await.context("importing chat history")?;
+            super::history::import(self.deps, self.who, self.agent_id, file, &mut staged.uploads).await.context("importing chat history")?;
         }
         self.skills(&decided.skills, staged).await.context("importing skills")?;
         self.functions(&decided.functions).await.context("importing functions")?;
@@ -338,6 +352,7 @@ pub async fn purge(deps: &VizierDependencies, agent_id: &str, staged: &Staged) {
     }
     deps.artifacts.delete_agent_files(agent_id).await;
     deps.ui_pages.delete_agent_blobs(agent_id).await;
+    deps.session_files.delete_unused_uploads(&staged.uploads).await;
     let scope = SkillScope::Agent(agent_id.to_string());
     for slug in &staged.skills {
         if let Err(e) = deps.skills.remove(&scope, slug).await {

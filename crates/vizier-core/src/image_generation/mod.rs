@@ -115,6 +115,10 @@ fn build_image_model(
             endpoint,
             api: ImageApi::Together,
         }),
+        ImageGenProvider::ByteplusAgentPlan => Arc::new(OpenAiImages {
+            endpoint,
+            api: ImageApi::Seedream,
+        }),
         ImageGenProvider::Dummyplug => Arc::new(media::dummyplug::DummyplugImages),
     })
 }

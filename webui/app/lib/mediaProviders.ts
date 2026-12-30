@@ -24,6 +24,7 @@ export const CATALOGUE_ID: Record<string, string> = {
     cohere: 'cohere',
     copilot: 'github-copilot',
     ollama: 'ollama',
+    byteplus_agent_plan: 'byteplus-agent-plan',
 }
 
 /** What a setting value that runs on this machine is called in the list. */

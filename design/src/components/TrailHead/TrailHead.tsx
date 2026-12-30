@@ -1,7 +1,8 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { useAgentNameColor } from "../AgentName/AgentName";
+import { Braille } from "../Braille/Braille";
 
 export type TrailHeadProps = {
   /** Live while the work runs; done once it finished; failed when it ended in an error. */
@@ -28,29 +29,13 @@ export type TrailHeadProps = {
   plain?: boolean;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "title">;
 
-const FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
-
 /**
- * A braille spinner: one frame every 80ms. Still under reduced motion. Given an agent it takes that
- * agent's color, as its name does; a plain agent, or none, keeps the live color.
+ * The braille spinner of work that runs. Given an agent it takes that agent's color, as its name
+ * does; a plain agent, or none, keeps the live color.
  */
 export function Spinner({ agentId }: { agentId?: string }) {
-  const [frame, setFrame] = useState(0);
   const color = useAgentNameColor(agentId ?? "");
-  useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const id = window.setInterval(() => setFrame((f) => (f + 1) % FRAMES.length), 80);
-    return () => window.clearInterval(id);
-  }, []);
-  return (
-    <span
-      aria-hidden
-      className={cx("w-10 shrink-0 text-center type-mono-sm leading-none", !color && "text-live-text")}
-      style={color ? { color } : undefined}
-    >
-      {FRAMES[frame]}
-    </span>
-  );
+  return <Braille className={cx("w-10 type-mono-sm", !color && "text-live-text")} style={color ? { color } : undefined} />;
 }
 
 /** The glyph of the tool in use now, among `tools`: it pulses, in the same color as the spinner. */

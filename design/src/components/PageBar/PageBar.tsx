@@ -14,9 +14,9 @@ export type PageBarProps = {
 
 /**
  * The top of a page: its title in the corner, and its buttons in a floating box in the other.
- * Inside something marked `data-scrolled`, which draws `surface-under-bar` behind it, the box gives
- * way to that solid header. It takes 56px; a page that scrolls under it starts its content that far down. On a phone the top
- * bar is the header, so this is a plain row under it.
+ * It takes 56px, and nothing is drawn behind it: a page that scrolls under it starts its content that
+ * far down and goes out below the title (`melt-under`). On a phone the top bar is the header, so this is
+ * a plain row under it.
  */
 export function PageBar({ children, actions, wrap, className }: PageBarProps) {
   return (
@@ -36,10 +36,8 @@ export function PageBar({ children, actions, wrap, className }: PageBarProps) {
             "flex min-w-0 items-center gap-8",
             wrap ? "max-w-full flex-wrap" : "shrink-0",
             "lg:shrink-0 lg:flex-nowrap lg:rounded-xl lg:border lg:border-transparent lg:p-4",
-            "transition-[background-color,box-shadow] duration-150 motion-reduce:transition-none",
             // One button alone, such as the bell, needs no box around it.
             "lg:has-[>:nth-child(2)]:surface-lifted lg:has-[>:nth-child(2)]:shadow-lift",
-            "lg:in-data-scrolled:has-[>:nth-child(2)]:bg-transparent lg:in-data-scrolled:has-[>:nth-child(2)]:shadow-none",
           )}
         >
           {actions}

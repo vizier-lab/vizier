@@ -20,6 +20,7 @@ describe('Guided', () => {
         const html = renderToString(<Guided draft={newDraft('guided')} onDraft={() => {}} kinds={kinds} offered={[]} onBack={() => {}} onCustom={() => {}} onCreate={() => {}} />)
         expect(html).toContain('Who is it?')
         expect(html).toContain('1 of 3')
+        expect(html).toContain('In one line')
         for (const label of ['Back', 'Switch to Custom', 'Continue']) expect(html).toContain(label)
     })
 

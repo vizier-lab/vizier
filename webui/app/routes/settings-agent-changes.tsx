@@ -62,7 +62,7 @@ export default function SettingsAgentChanges() {
             <EntryRow
                 key={c.id}
                 lead={<Sigil size="sm" agentId={c.agent_id} image={assetSrc(agent?.avatar_url)} className={c.agent_exists ? undefined : 'opacity-45'} />}
-                name={c.agent_name}
+                name={<span data-agent={c.agent_id}>{c.agent_name}</span>}
                 detail={changeText(c, me)}
                 fact={
                     <time dateTime={c.at} title={absoluteTime(c.at)}>

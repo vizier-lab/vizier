@@ -15,12 +15,14 @@ export type DropZoneProps = {
   accept?: string;
   multiple?: boolean;
   children?: ReactNode;
+  /** Overlay and cover: the dots alone, where a card beside the pointer says what letting go does. */
+  wordless?: boolean;
   /** What can be dropped ("Files, images and audio"), under the words. */
   hint?: ReactNode;
 } & Omit<HTMLAttributes<HTMLDivElement>, "onDrop">;
 
 /** Where files are dropped (X19). */
-export function DropZone({ onFiles, look = "inline", active, accept, multiple = true, children, hint, className, ...rest }: DropZoneProps) {
+export function DropZone({ onFiles, look = "inline", active, accept, multiple = true, wordless, children, hint, className, ...rest }: DropZoneProps) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const handlers = {
@@ -49,15 +51,18 @@ export function DropZone({ onFiles, look = "inline", active, accept, multiple = 
         {...rest}
       >
         <DropField />
-        <div className="pointer-events-none relative rounded-md bg-ground px-16 py-8 text-center">
-          <p className="type-body-medium text-fg">{children ?? "Drop to attach"}</p>
-          {hint && <p className="type-small text-faint">{hint}</p>}
-        </div>
+        {!wordless && (
+          <div className="pointer-events-none relative rounded-md bg-ground px-16 py-8 text-center">
+            <p className="type-body-medium text-fg">{children ?? "Drop to attach"}</p>
+            {hint && <p className="type-small text-faint">{hint}</p>}
+          </div>
+        )}
       </div>
     );
   }
   return (
     <div
+      data-takes-files
       className={cx(
         "flex items-center justify-center rounded-md border border-dashed px-10 py-14 text-center",
         over ? "border-live bg-surface" : "border-border-strong",

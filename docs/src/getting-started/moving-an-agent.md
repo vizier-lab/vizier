@@ -9,7 +9,7 @@ You choose what goes in, and the kind of file follows:
 - A **`.vz`** file is an archive. You get one when it holds memories, journal, artifacts or chat history, or the settings of a connection. Use it to move an agent with everything it knows.
 - A **Vizierfile** is a short text file: name, model, prompt, skills, functions, the schedules and triggers you picked, and what the agent *needs*. It names each connection and says what kind it is, but nothing about how it is set up. It is easy to read, keep in git and share.
 
-Neither ever holds a key or a secret value. Whoever imports the agent is asked for their own. A connection that [names a secret](../configuration/secrets.md#using-a-secret-in-a-connection) keeps the name, so the importer gives that secret's value once; someone who may not manage secrets is asked for the connection's key instead.
+Both hold the agent's own picture, unless it is over 8 MB. Neither ever holds a key or a secret value. Whoever imports the agent is asked for their own. A connection that [names a secret](../configuration/secrets.md#using-a-secret-in-a-connection) keeps the name, so the importer gives that secret's value once; someone who may not manage secrets is asked for the connection's key instead.
 
 > Vizier can only leave out what it knows to be a key. A key typed into an ordinary setting, such as an MCP server's arguments or address, goes into a `.vz` with the other settings. Put keys in the environment variables or headers, or export without settings.
 
@@ -17,7 +17,7 @@ Neither ever holds a key or a secret value. Whoever imports the agent is asked f
 
 Open the menu on the agent's card and choose **Export**, just above Config. Only someone who may change the agent's settings sees it. The page has four steps:
 
-1. **Memory and files**: memories, journal, artifacts and chat history. Chat history is off by default. If other people wrote to the agent, the page says so: anyone with the file can read what they wrote. Your role may not allow sharing it.
+1. **Memory and files**: memories, journal, artifacts and chat history. Chat history is off by default, and takes the files in those chats with it: what people sent, what the agent sent, and what it saved while it worked. Tool calls and thinking stay behind. If other people wrote to the agent, the page says so: anyone with the file can read what they wrote. Your role may not allow sharing it.
 2. **Connections**: which channels, addons and MCP servers go along, and whether they take their settings with them.
 3. **Automation**: which schedules and triggers go along. Each keeps its on or off.
 4. **Review**: the file's name and roughly how big it is, with a way back to each step.
@@ -28,7 +28,7 @@ If something you picked has been deleted in the meantime, nothing is saved, and 
 
 ## Importing
 
-Choose **+** on the rail, then **Import agent**, and pick a `.vz` or Vizierfile. In the desktop app you can also open the file directly. The page shows how much has been sent, and you can cancel. (The desktop app shows the file's size, but no percentage.) Then:
+Choose **+** on the rail, then **Import agent**, and pick a `.vz` or Vizierfile. You can also drop the file on the rail or on any page. To send an agent's file in a message instead, attach it with the **+** in the message box. In the desktop app you can also open the file directly. The page shows how much has been sent, and you can cancel. (The desktop app shows the file's size, but no percentage.) Then:
 
 1. **Choose** what to bring in. Everything starts on.
 2. **Set up** what is missing here: another model if the file's provider isn't connected, the keys and settings of each connection, and the secrets. If nothing is missing, this step is skipped.
@@ -36,7 +36,7 @@ Choose **+** on the rail, then **Import agent**, and pick a `.vz` or Vizierfile.
 
 If your role can't give an agent something (shell access, functions, secrets, connections or public webhooks), it is left out, and the page says so.
 
-Nothing is created until you choose **Create agent**, and an import that fails leaves nothing behind. The agent appears on the rail only once it is ready. Imported conversations are yours: they show in the agent's chat list with their original titles and times.
+Nothing is created until you choose **Create agent**, and an import that fails leaves nothing behind. The agent appears on the rail only once it is ready. Imported conversations are yours: they show in the agent's chat list with their original titles, times and files.
 
 Files made by older versions still import. A Vizierfile made before connections lost their settings fills them in as it did.
 

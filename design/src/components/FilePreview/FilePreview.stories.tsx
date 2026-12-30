@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { useState, type ComponentProps } from "react";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { Button } from "../Button/Button";
 import { Modal } from "../Dialog/Dialog";
 import { FilterTabs } from "../FilterTabs/FilterTabs";
@@ -178,23 +178,106 @@ export const Inline: Story = {
   decorators: [(Story) => <div className="w-400">{Story()}</div>],
 };
 
-/** A picture gets a box its own size, up to the window. */
-export const FittedPicture: Story = {
-  args: { name: "flame-after.svg", meta: "38 KB", look: "fitted", children: null, onClose: fn() },
-  render: (args) => (
-    <Modal open label="Preview of flame-after.svg" onClose={args.onClose}>
-      <FilePreview {...args} onDownload={() => {}} details={details}>
-        <img src={CHART} alt="Flame graph after the change" />
+/** Made here, so a story has a real picture of a known size without a file. */
+const scene = (width: number, height: number, sky: [string, string], land: string) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs><rect width="800" height="500" fill="url(#a)"/><circle cx="545" cy="265" r="52" fill="cornsilk"/><path d="M0 320 130 235 250 300 390 205 520 310 660 240 800 315V500H0z" fill="${land}"/></svg>`,
+  )}`;
+const SCENES = [
+  { name: "cover.png", src: scene(1600, 1000, ["midnightblue", "sandybrown"], "mediumvioletred") },
+  { name: "phone-screen.png", src: scene(780, 1560, ["darkslategray", "mediumaquamarine"], "darkgreen") },
+  { name: "small-logo.png", src: scene(220, 220, ["gold", "orange"], "black") },
+  { name: "white-page.png", src: scene(1600, 1000, ["white", "white"], "whitesmoke") },
+];
+
+function Album({ start = 0, open = false, ...args }: Partial<ComponentProps<typeof FilePreview>> & { start?: number; open?: boolean }) {
+  const [i, setI] = useState(start);
+  const all = [...SCENES, { name: "meeting.m4a", src: undefined }];
+  const file = all[i];
+  return (
+    <Modal open sheet label={`Preview of ${file.name}`} onClose={() => {}}>
+      <FilePreview
+        look="fitted"
+        name={file.name}
+        meta="1.2 MB"
+        picture={file.src ? { src: file.src, placeholder: file.src } : undefined}
+        files={all.map((f, n) => ({ ...f, current: n === i, onSelect: () => setI(n) }))}
+        onPrevious={i > 0 ? () => setI(i - 1) : undefined}
+        onNext={i < all.length - 1 ? () => setI(i + 1) : undefined}
+        action={<Button>Promote</Button>}
+        details={details}
+        defaultDetailsOpen={open}
+        onReply={() => {}}
+        onDownload={() => {}}
+        onOpenInTab={() => {}}
+        onClose={() => {}}
+        {...args}
+      >
+        <FilePreviewNote title="No preview for this type" message="Download it to open it in another app." />
       </FilePreview>
     </Modal>
-  ),
+  );
+}
+
+/** A picture to its edges, up to the window, over a bar it lights; the other files are in the strip. */
+export const FittedPicture: Story = { render: () => <Album /> };
+
+/** Pressed, it shows at its own size, and is dragged or scrolled. */
+export const FittedZoomed: Story = {
+  render: () => <Album />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const zoom = await page.findByRole("button", { name: "Actual size" });
+    await waitFor(() => expect(zoom).toHaveTextContent(/^\d+%$/));
+    await userEvent.click(zoom);
+    const stage = await page.findByRole("region", { name: "cover.png at its actual size" });
+    await expect(stage.scrollWidth).toBe(1600);
+    await expect(zoom).toHaveTextContent("100%");
+    await userEvent.click(zoom);
+    await expect(page.queryByRole("region", { name: /actual size/ })).toBeNull();
+    await userEvent.click(zoom);
+  },
 };
+
+/** Narrower than its bar: its own light fills the sides. */
+export const FittedTall: Story = { render: () => <Album start={1} /> };
+
+/** Never drawn larger than it is, so there is no zoom. */
+export const FittedSmall: Story = {
+  render: () => <Album start={2} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const picture = page.getByRole("img", { name: "small-logo.png" });
+    await waitFor(() => expect(picture.getBoundingClientRect().width).toBeCloseTo(220, 0));
+    await expect(page.queryByRole("button", { name: "Actual size" })).toBeNull();
+  },
+};
+
+/** The name stays readable under a white picture. */
+export const FittedWhite: Story = { render: () => <Album start={3} /> };
+
+/** Details are in the menu, and open beside the picture. */
+export const FittedDetails: Story = {
+  render: () => <Album />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(page.getByRole("button", { name: "More" }));
+    await userEvent.click(await page.findByRole("menuitem", { name: "Details" }));
+    await expect(await page.findByRole("complementary", { name: "Details" })).toBeVisible();
+  },
+};
+
+/** Only the small copy is here: it holds the picture's place. */
+export const FittedLoading: Story = { render: () => <Album picture={{ placeholder: SCENES[0].src }} /> };
+
+/** Not even that yet. */
+export const FittedWaiting: Story = { render: () => <Album picture={{}} /> };
 
 /** A file with nothing to show is a small box. */
 export const FittedNote: Story = {
   args: { name: "archive.bin", meta: "2 MB", look: "fitted", children: null, onClose: fn() },
   render: (args) => (
-    <Modal open label="Preview of archive.bin" onClose={args.onClose}>
+    <Modal open sheet label="Preview of archive.bin" onClose={args.onClose}>
       <FilePreview {...args} onDownload={() => {}}>
         <FilePreviewNote title="No preview for this type" message="Download it to open it in another app." />
       </FilePreview>

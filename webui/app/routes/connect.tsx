@@ -1,9 +1,11 @@
 // `/connect#CODE`, the link the bots send. It stands outside the app shell: a
 // signed-out person signs in and comes back here, and nothing is connected until they confirm.
-import { Button, ConnectConfirm, Wordmark, connectConfirmTitle } from '@vizier/design'
+import { Button, ConnectConfirm, connectConfirmTitle } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { transport } from '../api/transport'
+import { AuthFrame, AuthHeading } from '../layouts/AuthFrame'
+import { useServerLine } from '../layouts/AuthLayout'
 import { builtChatPlatforms, clearStashedCode, codeFromHash, joinNames, platformName, stashCode, stashedCode } from '../lib/connect'
 import { useConnect } from '../screens/settings/useConnect'
 import { useCapabilities } from '../stores/capabilities'
@@ -47,6 +49,7 @@ export default function Connect() {
         navigate(PROFILE, { replace: true })
     }
 
+    const server = useServerLine()
     const flow = useConnect(user ? code : null, (result) => {
         toast.success(`${platformName(result.link.platform)} account connected`)
         leave()
@@ -55,14 +58,11 @@ export default function Connect() {
     if (!signedIn) return <Navigate to={`/login?returnTo=${encodeURIComponent('/connect')}`} replace />
 
     return (
-        <main className="flex min-h-screen items-center justify-center bg-ground px-16 py-32 text-fg">
-            <div className="flex w-full max-w-480 flex-col gap-16 rounded-xl border border-border bg-surface p-24">
-                <div className="flex justify-center">
-                    <Wordmark size={28} />
-                </div>
+        <AuthFrame {...server}>
+            <div className="flex flex-col gap-16">
                 {code ? (
                     <>
-                        <h1 className="text-center type-heading">{connectConfirmTitle(flow)}</h1>
+                        <AuthHeading title={connectConfirmTitle(flow)} />
                         <ConnectConfirm
                             {...flow}
                             onCancel={leave}
@@ -72,17 +72,16 @@ export default function Connect() {
                     </>
                 ) : (
                     <>
-                        <h1 className="text-center type-heading">No code to confirm</h1>
-                        <p className="type-ui-para text-muted">
+                        <AuthHeading title="No code to confirm">
                             Send /connect to an agent on {built.length > 0 ? joinNames(built, 'or') : 'a chat platform'}, then open its link or type the code on
                             your Profile.
-                        </p>
-                        <div>
+                        </AuthHeading>
+                        <div className="flex justify-center">
                             <Button onClick={leave}>Go to Profile</Button>
                         </div>
                     </>
                 )}
             </div>
-        </main>
+        </AuthFrame>
     )
 }

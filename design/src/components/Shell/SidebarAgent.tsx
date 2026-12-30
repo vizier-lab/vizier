@@ -42,7 +42,7 @@ export function SidebarAgent({ agentId, imageSrc, name, state, detail, level, le
       <Sigil size="md" agentId={agentId} image={imageSrc} live={state === "live" || state === "running"} />
       <span className="flex min-w-0 flex-1 flex-col gap-2">
         <span className="flex min-w-0 items-center gap-6">
-          <span className="truncate type-body-strong text-fg">{name}</span>
+          <span data-agent={agentId} className="truncate type-body-strong text-fg">{name}</span>
           {level && (
             <Badge title={levelDescription} className="shrink-0">
               {level}

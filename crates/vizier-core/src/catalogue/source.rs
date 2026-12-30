@@ -26,6 +26,7 @@ impl SourceId {
     pub const MODELS_DEV: Self = Self("models_dev");
     pub const OPENROUTER: Self = Self("openrouter");
     pub const VENICE: Self = Self("venice");
+    pub const BYTEPLUS_AGENT_PLAN: Self = Self("byteplus_agent_plan");
     pub const CURATED: Self = Self("curated");
     pub const LOCAL: Self = Self("local");
     pub const SUBSCRIPTION: Self = Self("subscription");

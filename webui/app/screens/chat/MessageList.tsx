@@ -17,7 +17,7 @@ import {
     UserMessage,
     WorkDivider,
 } from '@vizier/design'
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Presence } from '@vizier/design'
 import type { ChatMessage, SessionFileRecord, Turn } from '../../api/frames'
@@ -56,7 +56,7 @@ import { PendingAudio, ReplyMedia } from './ReplyMedia'
 import { Reactions } from './Reactions'
 import { Arrivals, Trail } from './Trail'
 import { FileStrip, type StripFile } from '../shared/FileStrip'
-import { filesByTrail, trailKey } from '../../lib/sessionFiles'
+import { drawingIn, filesByTrail, trailKey } from '../../lib/sessionFiles'
 import { DetachedSource } from './detachedSource'
 import { QuoteSelection } from './QuoteSelection'
 import { SentReferences } from './SentReferences'
@@ -98,6 +98,8 @@ type Props = {
     onScrollbarWidth?: (px: number) => void
     /** Told whether the list is away from its top, so the header over it can stand out. */
     onScrolled?: (scrolled: boolean) => void
+    /** The height of the header it goes out behind once scrolled. Without one, nothing does. */
+    meltAt?: number
     loadingOlder: boolean
     onLoadOlder: () => void
     onReact: (uid: string, emoji: string, action: 'added' | 'removed') => void
@@ -137,6 +139,9 @@ function isCommand(command: string): command is 'checkpoint' | 'lobotomy' {
 
 const SKELETON_AFTER = 150
 
+/** How many of the newest items a conversation opens with; the rest are drawn right after. */
+const FIRST_DRAWN = 10
+
 /** One shared empty set: a context value that is a fresh object re-renders on every call. */
 const NO_BROKEN: ReadonlySet<string> = new Set()
 
@@ -173,7 +178,7 @@ function inParts(turn: Turn) {
 const sentByPage = (content: object) =>
     'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
 
-export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
+export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, meltAt, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     const refer = useContext(ReferringContext)?.refer
@@ -241,9 +246,51 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         if (el.firstElementChild) ro.observe(el.firstElementChild)
         return () => ro.disconnect()
     }, [scrollEl, onScrollbarWidth])
-    useEffect(() => onScrolled?.((scrollEl?.scrollTop ?? 0) > 0), [scrollEl, onScrolled])
+    const [melting, setMelting] = useState(false)
+    useEffect(() => {
+        const scrolled = (scrollEl?.scrollTop ?? 0) > 0
+        setMelting(scrolled)
+        onScrolled?.(scrolled)
+    }, [scrollEl, onScrolled])
     const [pinned, setPinned] = useState(true)
     const [unseen, setUnseen] = useState(0)
+    // Where a quote was said, marked for a moment. One further back than what is loaded has no
+    // time to load back to, so the older pages are walked, as for a search result.
+    const [shownFrom, setShownFrom] = useState<string | null>(null)
+    function showEntry(uid: string) {
+        setShownFrom(uid)
+    }
+    const target = useMemo(() => wanted ?? (shownFrom ? { uid: shownFrom } : undefined), [wanted, shownFrom])
+
+    // A conversation opens with its newest items, so the click answers at once; the older ones
+    // follow in a transition, which gives way to input. A jump may need any of them, so it waits
+    // for none.
+    const conversation = `${agent.id}/${topicId ?? ''}`
+    const [drawnFor, setDrawnFor] = useState<string | null>(null)
+    const whole = drawnFor === conversation || !!target
+    // The conversation last on screen in full.
+    const wholeOnScreen = useRef<string | null>(null)
+    // How far from the end the person scrolled, and in which conversation.
+    const fromEnd = useRef<{ conversation: string; px: number } | null>(null)
+    // A conversation opens at its end, wherever the one before it was left.
+    useLayoutEffect(() => setPinned(true), [conversation])
+    const any = entries.length > 0
+    useLayoutEffect(() => {
+        if (!any) return
+        if (!whole) {
+            startTransition(() => setDrawnFor(conversation))
+            return
+        }
+        // Drawn in full for a jump: it stays so once the jump is made.
+        setDrawnFor(conversation)
+        if (wholeOnScreen.current === conversation) return
+        wholeOnScreen.current = conversation
+        // The older items came in above: what was being read stays where it was.
+        const el = scroller.current
+        if (!el) return
+        if (pinned) el.scrollTop = el.scrollHeight
+        else if (fromEnd.current?.conversation === conversation) el.scrollTop = el.scrollHeight - fromEnd.current.px
+    }, [any, whole, conversation]) // eslint-disable-line react-hooks/exhaustive-deps
     const lastCount = useRef(entries.length)
     // The turns drawn while they ran: when one finishes, it settles in place instead of arriving.
     const seenLive = useRef(new Set<string>())
@@ -319,6 +366,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 attachments={
                     attachments.length ? (
                         <ReplyMedia
+                            mine
                             attachments={attachments}
                             spoken={spoken}
                             openTranscript
@@ -405,7 +453,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                             )}
                             {waitingForAudio && text && <PendingAudio transcript={text} speaking={liveSpeaking} />}
                             {/* A written reply's prose is the reply, not what an audio beside it says. */}
-                            <ReplyMedia attachments={attachments} spoken={spoken} openTranscript={!!spoken} delivered />
+                            <ReplyMedia attachments={attachments} spoken={spoken} openTranscript={!!spoken} />
                         </div>
                     </AgentReply>
                 )}
@@ -455,6 +503,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             const open = live && i === turn.blocks.length - 1
             const below = under?.get(i)
             const made = saved.get(trailKey(block.events) ?? '')
+            const drawing = open ? drawingIn(block.events, made) : 0
             return (
                 // Kept when it stops being the open one, so a trail opened while it ran stays open.
                 <div key={block.events[0]?.id ?? i} data-work={below ? undefined : true} className="flex flex-col gap-8">
@@ -469,7 +518,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                     agentId={agent.id}
                     waiting={i === lastTrail && isWaiting(turn.clientCalls.filter((c) => c.category === 'browser'))}
                 />
-                {made && <FileStrip files={made.map(savedFile)} />}
+                {(made || drawing > 0) && <FileStrip files={(made ?? []).map(savedFile)} drawing={drawing} agentId={agent.id} />}
                 {below}
                 </div>
             )
@@ -507,7 +556,8 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     // What just arrived comes into focus. History that loads as a batch (the page opening, an older
     // page) was already there, so it is simply drawn.
     const fresh = entries.filter((e) => !shown.current.has(e.uid)).length
-    const batch = fresh > 3
+    // So was what is drawn late because the conversation opened with its newest items.
+    const batch = fresh > 3 || (whole && wholeOnScreen.current !== conversation)
     // Before the first thing drawn of a later day. A chat that only holds today says nothing.
     let day = ''
     let moment = ''
@@ -687,13 +737,14 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 attachments={
                     q.recording ? (
                         <ReplyMedia
+                            mine
                             attachments={[q.recording]}
                             spoken={{ attachment: q.recording, transcript: q.text || null }}
                             openTranscript
                             transcribing={!q.text}
                         />
                     ) : q.attachments?.length ? (
-                        <ReplyMedia attachments={q.attachments} />
+                        <ReplyMedia mine attachments={q.attachments} />
                     ) : undefined
                 }
             >
@@ -748,7 +799,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     useEffect(() => {
         measureSoon()
         return () => cancelAnimationFrame(frame.current)
-    }, [measureSoon, entries])
+    }, [measureSoon, entries, whole])
 
     const pendingJump = useRef<string | null>(null)
     const scrollToPrompt = useCallback((uid: string) => {
@@ -776,15 +827,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     // A jump that had to load older history lands once the prompt is on the page.
     useEffect(() => {
         if (pendingJump.current && scrollToPrompt(pendingJump.current)) pendingJump.current = null
-    }, [entries, scrollToPrompt])
-
-    // Where a quote was said, marked for a moment. One further back than what is loaded has no
-    // time to load back to, so the older pages are walked, as for a search result.
-    const [shownFrom, setShownFrom] = useState<string | null>(null)
-    function showEntry(uid: string) {
-        setShownFrom(uid)
-    }
-    const target = useMemo(() => wanted ?? (shownFrom ? { uid: shownFrom } : undefined), [wanted, shownFrom])
+    }, [entries, whole, scrollToPrompt])
 
     // Opening at one entry, from a search result or a quote: load back to it, put it on the reading line and
     // mark it for a moment.
@@ -854,14 +897,17 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         [index]
     )
 
+    const cut = !whole && items.length > FIRST_DRAWN
+
     return (
         <EntityBroken.Provider value={broken}>
         <DetachedSource.Provider value={source}>
         <div className="relative flex min-h-0 flex-1 flex-col">
             <div
                 ref={attachScroller}
-                className={`flex min-h-0 flex-1 flex-col overflow-y-auto [--list-pad:24px] ${compact ? 'md:[--list-pad:16px]' : showRuler ? 'md:[--list-pad:56px]' : ''}`}
-                style={{ paddingTop: topInset + 24, scrollPaddingTop: topInset, paddingLeft: 'var(--list-pad)', paddingRight: `calc(var(--list-pad) + ${insetRight}px)` }}
+                className={`flex min-h-0 flex-1 flex-col overflow-y-auto [--list-pad:24px] ${meltAt ? 'melt-under' : ''} ${compact ? 'md:[--list-pad:16px]' : showRuler ? 'md:[--list-pad:56px]' : ''}`}
+                data-melting={melting || undefined}
+                style={{ '--melt-at': `${meltAt ?? 0}px`, paddingTop: topInset + 24, scrollPaddingTop: topInset + (meltAt ? 20 : 0), paddingLeft: 'var(--list-pad)', paddingRight: `calc(var(--list-pad) + ${insetRight}px)` } as CSSProperties}
                 // The person scrolling themself lets go of a prompt jumped to.
                 onWheel={release}
                 onTouchStart={release}
@@ -869,6 +915,8 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 onKeyDown={release}
                 onScroll={(e) => {
                     const el = e.currentTarget
+                    fromEnd.current = { conversation, px: el.scrollHeight - el.scrollTop }
+                    setMelting(el.scrollTop > 0)
                     onScrolled?.(el.scrollTop > 0)
                     setPinned(el.scrollHeight - el.scrollTop - el.clientHeight < 48)
                     measureSoon()
@@ -876,13 +924,16 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             >
                 {/* max-w-3xl: the messages sit well inside the composer. */}
                 <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-20">
-                    {hasOlder && <LoadMore look="auto" label="Load older" loading={loadingOlder} onLoad={onLoadOlder} />}
+                    {/* Not over a cut list: in view there, it would load a page nobody scrolled to. */}
+                    {hasOlder && !cut && <LoadMore look="auto" label="Load older" loading={loadingOlder} onLoad={onLoadOlder} />}
                     {items.length === 0 && !running && loading ? (
                         <HistorySkeleton />
                     ) : items.length === 0 && !running ? (
                         <div className="my-auto flex w-full flex-col items-center gap-20">
                             <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} />
                         </div>
+                    ) : cut ? (
+                        items.slice(-FIRST_DRAWN)
                     ) : (
                         items
                     )}

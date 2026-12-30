@@ -1,6 +1,7 @@
 import { Button, CertificateDetails, Notice, ServerIdentity, TextField } from '@vizier/design'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { formatApiVersion, transport, type Certificate, type Probe } from '../../api/transport'
+import { AuthHeading, useAuthBusy } from '../../layouts/AuthFrame'
 import { errorText } from '../../lib/desktop'
 import { endRemote } from '../../stores/ending'
 
@@ -33,21 +34,23 @@ export type ServerStepsProps = {
 }
 
 function Header({ title, compact, children }: { title: string; compact?: boolean; children?: ReactNode }) {
-    const Heading = compact ? 'h3' : 'h1'
+    if (!compact) return <AuthHeading title={title}>{children}</AuthHeading>
     return (
         <div className="flex flex-col gap-6">
-            <Heading className={compact ? 'type-heading text-fg' : 'type-display text-fg'}>{title}</Heading>
+            <h3 className="type-heading text-fg">{title}</h3>
             {children && <p className="type-ui-para text-muted">{children}</p>}
         </div>
     )
 }
 
-function BackLink({ onClick }: { onClick: () => void }) {
+/** The way back beside a step's main button, which gets the rest of the width. */
+export function BackAnd({ onBack, children }: { onBack: () => void; children: ReactNode }) {
     return (
-        <div>
-            <Button variant="ghost" size="sm" icon="chevron-left" onClick={onClick}>
+        <div className="grid grid-cols-[auto_1fr] gap-8">
+            <Button size="lg" onClick={onBack}>
                 Back
             </Button>
+            {children}
         </div>
     )
 }
@@ -62,6 +65,7 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
     const [password, setPassword] = useState('')
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
+    useAuthBusy(busy)
     const host = hostOf(address)
 
     const answered = (answer: ServerAnswer | null, refused: Refusal | null) => onAnswer?.(answer, refused, host)
@@ -130,7 +134,6 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
                 refusal?.code === 'unreachable' || refusal?.code === 'not_vizier' ? refusal.message : undefined
             return (
                 <form onSubmit={check} className="flex flex-col gap-16">
-                    <BackLink onClick={onBack} />
                     <Header compact={compact} title="Which server?">The address you open Vizier at in a browser.</Header>
                     {refusal && !underField && (
                         <Notice tone="failed" title={refusal.code === 'incompatible_server' ? 'This server can’t be used with this app' : 'That server can’t be used'}>
@@ -158,9 +161,11 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
                             You stay on <b className="type-ui-medium text-fg">{stayOn}</b> until you’re signed in.
                         </p>
                     )}
-                    <Button type="submit" variant="primary" size="lg" block loading={busy} disabled={!address.trim()}>
-                        Continue
-                    </Button>
+                    <BackAnd onBack={onBack}>
+                        <Button type="submit" variant="primary" size="lg" block loading={busy} disabled={!address.trim()}>
+                            {busy ? 'Checking…' : 'Continue'}
+                        </Button>
+                    </BackAnd>
                 </form>
             )
         }
@@ -173,14 +178,11 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
                     <Notice tone="retrying" icon="alert" title="Your password would cross the network unencrypted">
                         So would everything you and your agents say. Fine on a network you trust, like your home; not on public Wi-Fi.
                     </Notice>
-                    <div className="grid grid-cols-2 gap-8">
-                        <Button size="lg" onClick={toAddress}>
-                            Back
-                        </Button>
-                        <Button variant="primary" size="lg" onClick={() => setStep({ at: 'sign_in', answer: step.answer, trust: step.trust })}>
+                    <BackAnd onBack={toAddress}>
+                        <Button variant="primary" size="lg" block onClick={() => setStep({ at: 'sign_in', answer: step.answer, trust: step.trust })}>
                             Continue without HTTPS
                         </Button>
-                    </div>
+                    </BackAnd>
                 </div>
             )
         case 'certificate': {
@@ -204,14 +206,12 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
                         sha256={step.certificate.sha256}
                         previousSha256={step.previous}
                     />
-                    <p className="type-small text-faint">Vizier remembers it and refuses a different certificate later. You can forget it in Settings › Desktop.</p>
-                    <div className="grid grid-cols-2 gap-8">
-                        <Button size="lg" onClick={toAddress}>
-                            Back
-                        </Button>
+                    <p className="text-center type-small text-faint">Vizier remembers it and refuses a different certificate later. You can forget it in Settings › Desktop.</p>
+                    <BackAnd onBack={toAddress}>
                         <Button
                             variant="primary"
                             size="lg"
+                            block
                             onClick={() => {
                                 // The fingerprint goes with the sign-in, which checks the server again
                                 // through it; it is saved with the account only once sign-in succeeds.
@@ -230,23 +230,17 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
                         >
                             Trust and continue
                         </Button>
-                    </div>
+                    </BackAnd>
                 </div>
             )
         }
         case 'sign_in':
             return (
                 <form onSubmit={signIn} className="flex flex-col gap-16">
-                    <BackLink onClick={toAddress} />
                     <Header compact={compact} title="Sign in">With the account you use on this server.</Header>
                     <ServerIdentity
                         host={hostOf(step.answer.base_url) || host}
                         detail={step.answer.version ? runsLine(step.answer) : undefined}
-                        action={
-                            <Button size="sm" onClick={toAddress}>
-                                Change
-                            </Button>
-                        }
                     />
                     {/* The server's own words: it knows why it refused. */}
                     {error && <Notice tone="failed" title="Couldn’t sign you in">{error}</Notice>}
@@ -261,10 +255,12 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
                         placeholder="Enter your password"
                         invalid={error !== null}
                     />
-                    <Button type="submit" variant="primary" size="lg" block loading={busy} disabled={!username.trim() || !password}>
-                        Sign in
-                    </Button>
-                    <p className="type-small text-faint">No account? Ask whoever runs this Vizier to invite you.</p>
+                    <BackAnd onBack={toAddress}>
+                        <Button type="submit" variant="primary" size="lg" block loading={busy} disabled={!username.trim() || !password}>
+                            {busy ? 'Signing in…' : 'Sign in'}
+                        </Button>
+                    </BackAnd>
+                    <p className="text-center type-small text-faint">No account? Ask whoever runs this Vizier to invite you.</p>
                 </form>
             )
     }

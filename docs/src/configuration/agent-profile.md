@@ -9,13 +9,13 @@ Open the agent's **Config** page. The **Identity** card holds the face and its c
 - **Style**: Sigil (the default), Bauhaus, Ring or Pixel. Faces are always rounded squares.
 - **Color**: Plain, or one of eight: red, orange, yellow, green, cyan, blue, purple and magenta. A plain sigil is black on white in a light theme and white on black in a dark one. A sigil takes the color as its background and draws its dots in the theme's lightest color, or its darkest when the lightest would be hard to see on that color.
 - **Reroll**: draws a new pattern. **Use agent ID** next to it goes back to the pattern the agent ID gives.
-- **Picture**: the last tile in Style uploads a picture of your own and shows it instead. While a picture is chosen, Color and Reroll are dimmed. Choosing any style brings the generated face back.
+- **Picture**: the last tile in Style uploads a picture of your own and shows it instead. Color still applies while a picture is chosen: it marks the agent's name and its work in a conversation, and leaves the picture as it is. Choosing any style brings the generated face back.
 
 Changes to the face are part of the page's draft: they show on the Config page straight away and are saved with **Save changes**, like the other fields. If the face is all you changed, saving it **doesn't restart** the agent, so an agent in the middle of a reply carries on. Changing other settings in the same save restarts the agent, as it always did. Only the agent's owner (and anyone whose role manages every agent) can change a face; people it is shared with see it as it is.
 
 ## The name takes the color too
 
-In a conversation the agent's own name is shown in its color: above each reply, in the trail line, in a consultation, in the Starting and error notices, in the empty-chat greeting, and in the agent's header on a phone and at the top of the sidebar. It is the same shade as the face, so a name and its face always match. Plain agents and agents with a picture keep the normal text color, and names inside a message are not colored.
+In a conversation the agent's own name is shown in its color: above each reply, in the trail line, in a consultation, in the Starting and error notices, in the empty-chat greeting, and in the agent's header on a phone and at the top of the sidebar. It is the same shade as the face, so a name and a generated face always match. An agent with a picture has its color too. Plain agents keep the normal text color, and names inside a message are not colored.
 
 ## Colors follow your theme
 

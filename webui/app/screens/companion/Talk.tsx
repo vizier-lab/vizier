@@ -519,7 +519,7 @@ function Said({ turn, agentId, agentName, live, doing }: { turn: Turn; agentId: 
                 agentId={agentId}
             />
             {!!answer && !spoken && <Markdown>{rewriteEntityLinks(agentId, answer)}</Markdown>}
-            {attachments.length > 0 && <ReplyMedia attachments={attachments} spoken={spoken} openTranscript={!!spoken} delivered />}
+            {attachments.length > 0 && <ReplyMedia attachments={attachments} spoken={spoken} openTranscript={!!spoken} />}
         </>
     )
 }

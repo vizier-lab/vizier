@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { cx } from "../../lib/cx";
 import { Button } from "../Button/Button";
 import { IconButton } from "../IconButton/IconButton";
 import { PageHeader } from "../PageHeader/PageHeader";
@@ -62,17 +61,14 @@ function Scrolling() {
   const [scrolled, setScrolled] = useState(false);
   return (
     <div className="relative h-320 bg-panel">
-      <div className="absolute inset-x-0 top-0 z-20" data-scrolled={scrolled || undefined}>
-        <div
-          aria-hidden
-          className={cx("absolute inset-0 surface-under-bar transition-opacity duration-150 motion-reduce:transition-none", !scrolled && "opacity-0")}
-        />
+      <div className="absolute inset-x-0 top-0 z-20">
         <PageBar actions={actions}>
           <PageHeader size="bar" title="Runs" meta="webui · topic 21 of 21" />
         </PageBar>
       </div>
       <div
-        className="h-full overflow-y-auto px-32"
+        className="h-full overflow-y-auto px-32 melt-under"
+        data-melting={scrolled || undefined}
         tabIndex={0}
         aria-label="Runs"
         onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
@@ -89,5 +85,5 @@ function Scrolling() {
   );
 }
 
-/** Nothing marks the header at the top of the page; scrolled, it turns solid and casts a soft shadow. */
+/** Nothing marks the header: what scrolls under it goes out just below the title. */
 export const ContentUnderIt: Story = { render: () => <Scrolling /> };

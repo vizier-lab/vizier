@@ -171,8 +171,15 @@ pub async fn export(
     let writer = ArchiveWriter::zip(file.reopen().map_err(internal)?);
     let manifest = crate::agent_file::export::write_archive(deps, agent_id, &definition, choice, writer)
         .await
-        .map_err(internal)?;
+        .map_err(not_written)?;
     Ok(Exported { file_name, content_type: "application/zip", file, parts: manifest.parts })
+}
+
+fn not_written(e: anyhow::Error) -> ServiceError {
+    match e.downcast_ref::<crate::agent_file::archive::TooLarge>() {
+        Some(too_large) => ServiceError::invalid(too_large.to_string()),
+        None => internal(e),
+    }
 }
 
 /// Writes the export as an unpacked folder, for the command line.
@@ -193,7 +200,7 @@ pub async fn export_unpacked(
     let writer = ArchiveWriter::folder(dir).map_err(|e| ServiceError::invalid(e.to_string()))?;
     crate::agent_file::export::write_archive(s.deps(), agent_id, &definition, choice, writer)
         .await
-        .map_err(internal)
+        .map_err(not_written)
 }
 
 fn file_unreadable(e: crate::agent_file::archive::FileError) -> ServiceError {
@@ -385,7 +392,7 @@ async fn import_resolved(
     let mut agent_body = choices.agent.clone();
     crate::agent_file::collections::rewrite_agent_request(&mut agent_body, &resolved)
         .map_err(|e| refused("invalid", "collections".into(), e.to_string()))?;
-    let (agent_id, config) = super::agents::prepare_create(who, agent_body)?;
+    let (agent_id, mut config) = super::agents::prepare_create(who, agent_body)?;
     super::model_limits::check_agent_changes(deps, None, who, &config).await?;
     super::files::check_picture(s, who, config.avatar_url.as_deref(), None).await?;
     let taken = || ServiceError::Conflict {
@@ -405,10 +412,20 @@ async fn import_resolved(
         return Err(super::agents::id_being_imported(&agent_id));
     };
 
-    let stage = Stage { deps, who, agent_id: &agent_id, config: &config };
-    let mut staged = crate::agent_file::import::Staged::default();
+    let mut staged = Staged::default();
     staged.collections = created.clone();
-    if let Err(e) = stage.stage(file, &decided, &mut staged).await {
+    if let Some(url) = config.avatar_url.clone() {
+        match staged.picture(deps, who, &url).await {
+            Ok(Some(stored)) => config.avatar_url = Some(stored),
+            Ok(None) => {}
+            Err(e) => {
+                crate::agent_file::import::purge(deps, &agent_id, &staged).await;
+                return Err(import_failed(format!("{e:#}")));
+            }
+        }
+    }
+    let stage = Stage { deps, who, agent_id: &agent_id, config: &config };
+    if let Err(e) = stage.stage(&mut *file, &decided, &mut staged).await {
         crate::agent_file::import::purge(deps, &agent_id, &staged).await;
         return Err(import_failed(format!("{e:#}")));
     }

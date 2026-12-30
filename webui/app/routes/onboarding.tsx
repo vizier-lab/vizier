@@ -1,6 +1,7 @@
 import { Button, Notice, TextField } from '@vizier/design'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
+import { AuthHeading, useAuthBusy } from '../layouts/AuthFrame'
 import { setToken } from '../api/client'
 import { serverStatus, setupFirstUser } from '../api/endpoints/auth'
 import { useSession } from '../stores/session'
@@ -17,6 +18,7 @@ export default function Onboarding() {
     const [confirm, setConfirm] = useState('')
     const [touched, setTouched] = useState(false)
     const [busy, setBusy] = useState(false)
+    useAuthBusy(busy)
     const [error, setError] = useState<string>()
     const [open, setOpen] = useState<boolean | null>(null)
 
@@ -53,10 +55,7 @@ export default function Onboarding() {
 
     return (
         <form onSubmit={submit} className="flex flex-col gap-16">
-            <div className="flex flex-col gap-6">
-                <h1 className="type-display text-fg">Welcome to Vizier</h1>
-                <p className="type-ui-para text-muted">Create your admin account. You’ll be the superadmin of this Vizier.</p>
-            </div>
+            <AuthHeading title="Welcome to Vizier">Create your admin account. You’ll be the superadmin of this Vizier.</AuthHeading>
             {error && <Notice tone="failed" title="Couldn’t create the account">{error}</Notice>}
             <TextField label="Username" size="lg" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus />
             <TextField
@@ -70,7 +69,7 @@ export default function Onboarding() {
                 autoComplete="new-password"
             />
             <TextField
-                label="Confirm Password"
+                label="Confirm password"
                 size="lg"
                 type="password"
                 value={confirm}
@@ -80,7 +79,7 @@ export default function Onboarding() {
                 autoComplete="new-password"
             />
             <Button type="submit" variant="primary" size="lg" block loading={busy} disabled={touched && !ready}>
-                Create account
+                {busy ? 'Creating account…' : 'Create account'}
             </Button>
         </form>
     )

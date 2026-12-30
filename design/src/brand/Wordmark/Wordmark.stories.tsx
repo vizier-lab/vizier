@@ -11,7 +11,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Lowercase *vizier* in Schibsted Grotesk Bold with round i-dots. When live, the second i-dot turns emerald. In a lockup with the mark, only one of the two carries the live signal: the wordmark's i-dot.",
+          "Lowercase *vizier* in Schibsted Grotesk Bold with round i-dots. When live, the second i-dot lights emerald and breathes. In a lockup with the mark, only the wordmark's i-dot carries the live signal; on the `DotBoard`, where the mark is the page, both do.",
       },
     },
   },

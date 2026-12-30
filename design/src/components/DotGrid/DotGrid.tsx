@@ -17,7 +17,7 @@ const noise = (i: number, n: number) => {
 };
 
 export type DotGridProps = {
-  /** Its side in px. Under 22 the dots run together: use `DotLoader` beside a word. */
+  /** Its side in px. Under 22 the dots run together: use `Braille` beside a word. */
   size?: number;
   /** `ripple` for loading; `flicker` for a face that is not there yet. */
   motion?: "ripple" | "flicker";

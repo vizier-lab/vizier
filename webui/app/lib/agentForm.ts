@@ -70,7 +70,7 @@ export type AgentForm = {
 
 export const TTS_PROVIDERS = ['openai', 'openrouter', 'elevenlabs', 'xai', 'hyperbolic', 'kokoro']
 export const STT_PROVIDERS = ['openai', 'openrouter', 'elevenlabs', 'groq', 'mistral', 'huggingface', 'gemini', 'whisper']
-export const IMAGE_GEN_PROVIDERS = ['openai', 'openrouter', 'xai', 'huggingface', 'hyperbolic', 'bedrock', 'venice', 'together']
+export const IMAGE_GEN_PROVIDERS = ['openai', 'openrouter', 'xai', 'huggingface', 'hyperbolic', 'bedrock', 'venice', 'together', 'byteplus_agent_plan']
 /** What each provider uses when the model is left empty (mirrors the server's defaults). */
 export const STT_DEFAULT_MODELS: Record<string, string> = {
     openai: 'whisper-1',
@@ -91,6 +91,15 @@ export const IMAGE_GEN_DEFAULT_MODELS: Record<string, string> = {
     bedrock: 'amazon.nova-canvas-v1:0',
     venice: 'venice-sd35',
     together: 'black-forest-labs/FLUX.1-schnell',
+    byteplus_agent_plan: 'dola-seedream-5.5',
+}
+/** Image models of the providers whose list is short and fixed; the default is one of them. */
+export const IMAGE_GEN_MODELS: Record<string, { id: string; name: string }[]> = {
+    byteplus_agent_plan: [
+        { id: 'dola-seedream-5.5', name: 'Seedream 5.5' },
+        { id: 'dola-seedream-5.0-pro', name: 'Seedream 5.0 Pro' },
+        { id: 'dola-seedream-5.0-flash', name: 'Seedream 5.0 Flash' },
+    ],
 }
 export const TTS_DEFAULT_MODELS: Record<string, string> = {
     openai: 'tts-1',
@@ -131,10 +140,11 @@ export const KOKORO_VOICES = [
     'jf_alpha', 'jf_gongitsune', 'jf_nezumi', 'jf_tebukuro', 'jm_kumo', 'pf_dora', 'pm_alex', 'pm_santa',
     'zf_xiaobei', 'zf_xiaoni', 'zf_xiaoxiao', 'zf_xiaoyi', 'zm_yunjian', 'zm_yunxi', 'zm_yunxia', 'zm_yunyang',
 ].map((v) => ({ value: v, label: v }))
-export const EMBEDDING_PROVIDERS = ['local', 'openrouter', 'ollama', 'openai', 'gemini', 'voyageai', 'mistral', 'together', 'cohere', 'copilot', 'bedrock']
+export const EMBEDDING_PROVIDERS = ['local', 'openrouter', 'ollama', 'openai', 'gemini', 'voyageai', 'mistral', 'together', 'cohere', 'copilot', 'bedrock', 'byteplus_agent_plan']
 /** Providers with a documented default when the model is left empty (mirrors the server). */
 export const EMBEDDING_DEFAULT_MODELS: Record<string, string> = {
     bedrock: 'amazon.titan-embed-text-v2:0',
+    byteplus_agent_plan: 'skylark-embedding-vision',
 }
 /** What a local index uses when no model is named (the server's own default). */
 export const LOCAL_EMBEDDING_DEFAULT = 'all_mini_lml6_v2'
@@ -307,9 +317,9 @@ export function problems(f: AgentForm, step: 'config' | 'models' | 'prompt' | 'a
         if (f.tts && f.ttsSpeed.trim() !== '' && (num(f.ttsSpeed) ?? -1) <= 0) out.ttsSpeed = 'A positive number, or empty.'
         if (f.dreamEnabled && !f.dreamSchedule.trim()) out.dreamSchedule = 'A cron expression is needed when dreams are on.'
         if (f.readImage && f.visionOwn && (!f.visionProvider || !f.visionModel)) out.vision = 'Choose a vision model.'
-        // The memory index's model sits in Models too, and only Bedrock and the built-in local index
-        // have a documented default.
-        if (f.embeddingProvider !== 'local' && f.embeddingProvider !== 'bedrock' && !f.embeddingModel.trim()) out.embeddingModel = 'Name the embedding model.'
+        // The memory index's model sits in Models too, and may be empty only where there is a
+        // documented default.
+        if (f.embeddingProvider !== 'local' && !EMBEDDING_DEFAULT_MODELS[f.embeddingProvider] && !f.embeddingModel.trim()) out.embeddingModel = 'Name the embedding model.'
     }
     return out
 }
@@ -356,10 +366,10 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
                   avatar_url: f.avatarUrl || null,
               }),
         silent_read_initiative_chance: (num(f.silentReadPercent) ?? 0) / 100,
-        // The server wants a model with a provider; none means its own default (and Bedrock's
-        // empty model is meaningful: it selects Titan Text Embeddings V2).
+        // The server wants a model with a provider; none means its own default, and so does an
+        // empty model at a provider with a documented one.
         embedding:
-            f.embeddingModel.trim() || f.embeddingProvider === 'bedrock'
+            f.embeddingModel.trim() || EMBEDDING_DEFAULT_MODELS[f.embeddingProvider]
                 ? { provider: f.embeddingProvider, model: f.embeddingModel.trim() }
                 : null,
         indexer: base?.indexer ?? undefined,

@@ -100,6 +100,7 @@ function historyEvent(entry: ChatMessage): TrailEvent | null {
       code: asString(args.code),
       report: null,
       callId: call.call_id,
+      at: entry.timestamp,
     }
   }
 

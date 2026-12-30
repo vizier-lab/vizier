@@ -21,7 +21,7 @@ export function FolderFace({ tiles }: { tiles: readonly RailItem[] }) {
   const more = tiles.length > 4;
   const shown = more ? tiles.slice(0, 3) : tiles;
   return (
-    <span aria-hidden className="grid size-full grid-cols-[15px_15px] auto-rows-[15px] content-center justify-center gap-3">
+    <span aria-hidden data-no-portrait className="grid size-full grid-cols-[15px_15px] auto-rows-[15px] content-center justify-center gap-3">
       {shown.map((t) =>
         t.kind === "app" ? (
           <span

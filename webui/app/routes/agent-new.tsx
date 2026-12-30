@@ -7,6 +7,7 @@ import { AgentSettings, foldOf, sectionOf } from '../screens/agents/settings/Age
 import { useAddonKinds, useCreate, withNewAgent } from '../screens/agents/NewAgent'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageFrame } from '../screens/shared/PageFrame'
+import { useSession } from '../stores/session'
 
 /** Custom needs only a name and a model; the prompt and everything else may stay empty. */
 export function customProblems(draft: AgentDraft, kinds: Parameters<typeof draftProblems>[2]): Record<string, string> {
@@ -20,6 +21,7 @@ export default function AgentNew() {
     const navigate = useNavigate()
     const location = useLocation()
     const permissions = usePermissions()
+    const owner = useSession((s) => s.user?.username)
     const kinds = useAddonKinds()
     // A draft from Guided arrives in the router state, with every answer so far.
     const handed = (location.state as { draft?: AgentDraft } | null)?.draft
@@ -82,7 +84,7 @@ export default function AgentNew() {
     return (
         <PageFrame
             title="New agent"
-            width="narrow"
+            width="wide"
             actions={
                 <Button onClick={() => navigate(`${withNewAgent('/')}&step=who`)}>
                     Use Guided instead
@@ -102,6 +104,7 @@ export default function AgentNew() {
                 maySelfManage={maySelfManage(permissions)}
                 kinds={kinds}
                 permissions={permissions}
+                owner={owner}
                 reveal={reveal}
             />
             <ActionBar

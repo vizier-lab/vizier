@@ -304,6 +304,10 @@ impl Catalogue {
             let Some(m) = p.models.get(model) else {
                 continue;
             };
+            // A subscription's row has no price to lend.
+            if self.billing(&p.id) == Billing::Subscription {
+                continue;
+            }
             let dialect = data::dialect_for(p, Some(m)).map(|(d, _)| d);
             if prefer.is_some() && dialect == prefer {
                 return Some(m.clone());

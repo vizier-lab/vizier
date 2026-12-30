@@ -19,6 +19,9 @@ use vizier_core::{
     server_role::{ServerRole, ServerRoleSet},
 };
 
+#[path = "fixtures/fake_provider.rs"]
+mod fake_provider;
+
 /// A gate that counts how often it is asked, and answers as told.
 struct CountingGate {
     asks: Arc<AtomicUsize>,
@@ -170,9 +173,7 @@ mod image_model_limits_tests {
         agents::agent::model::usage::UsageScope,
     };
 
-    #[path = "../fixtures/fake_provider.rs"]
-    mod fake_provider;
-    use fake_provider::{FakeProvider, Reply};
+    use crate::fake_provider::{FakeProvider, Reply};
 
     fn config() -> AgentConfig {
         AgentConfig {

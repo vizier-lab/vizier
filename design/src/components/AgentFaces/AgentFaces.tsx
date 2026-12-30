@@ -60,7 +60,7 @@ export function AgentFaces({ label, faces, selected, onSelect, loading, children
             </span>
             <span className="flex max-w-full items-center gap-4">
               {f.state && <span aria-hidden className={cx("size-6 shrink-0 rounded-pill", f.state === "failed" ? "bg-failed" : "bg-live")} />}
-              <span className="truncate">{f.name}</span>
+              <span data-agent={f.agentId} className="truncate">{f.name}</span>
               {f.state && <span className="sr-only">{f.state === "failed" ? ", failed" : ", working"}</span>}
             </span>
           </button>

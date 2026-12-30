@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { FileCard } from "./FileCard";
+import { useEffect, useState } from "react";
+import { SigilProfilesProvider } from "../../lib/SigilProfiles";
+import { DrawingCard, FileCard } from "./FileCard";
 
 // A placeholder chart, bundled so the catalogue works offline.
 import CHART from "../../stories/flame-after.svg?url";
@@ -49,3 +51,24 @@ export const Failed: Story = { args: { name: "report.pdf", preview: undefined, f
 
 /** In a gallery: as wide as its column, with a taller preview. See FileGallery. */
 export const Gallery: Story = { args: { look: "gallery", meta: "2 hours ago" }, decorators: [(Story) => <div className="w-200">{Story()}</div>] };
+
+/** An agent is drawing: the card holds the picture's place, in the agent's color. */
+export const Drawing: Story = {
+  render: () => (
+    <SigilProfilesProvider profiles={{ herald: { color: "magenta" } }}>
+      <DrawingCard agentId="herald" />
+    </SigilProfilesProvider>
+  ),
+};
+
+/** Then the picture takes that place, through the dots. */
+export const Drawn: Story = {
+  render: function Render(args) {
+    const [done, setDone] = useState(false);
+    useEffect(() => {
+      const timer = setTimeout(() => setDone(true), 2500);
+      return () => clearTimeout(timer);
+    }, []);
+    return <SigilProfilesProvider profiles={{ herald: { color: "magenta" } }}>{done ? <FileCard {...args} drawnBy="herald" /> : <DrawingCard agentId="herald" />}</SigilProfilesProvider>;
+  },
+};

@@ -901,6 +901,7 @@ message EmbeddingProvider {
     copilot = 10;
     bedrock = 11;
     dummyplug = 12;
+    byteplus_agent_plan = 13;
   }
 }
 
@@ -1090,6 +1091,7 @@ message ImageGenProvider {
     venice = 7;
     together = 8;
     dummyplug = 9;
+    byteplus_agent_plan = 10;
   }
 }
 

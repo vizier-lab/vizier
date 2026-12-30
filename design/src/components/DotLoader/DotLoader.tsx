@@ -9,7 +9,7 @@ export type DotLoaderProps = {
   label?: string;
 } & HTMLAttributes<HTMLSpanElement>;
 
-/** Three equal dots fading in turn: inline progress. */
+/** Three equal dots fading in turn, where something has not loaded. Beside words that say what is happening, use `Braille`. */
 export function DotLoader({ tone, label, className, ...rest }: DotLoaderProps) {
   return (
     <span

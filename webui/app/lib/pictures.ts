@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { transport } from '../api/transport'
 import { withSize, type PreviewSize } from './fileUrls'
 
@@ -32,6 +32,9 @@ export async function loadPicture(file: PictureFile, size: PreviewSize, { limit 
     return original.blob()
 }
 
+/** The longest edge of a `screen` copy. */
+export const SCREEN_EDGE = 2560
+
 type Shown = { src?: string; loading: boolean }
 
 /** Pictures drawn in a message: each one loads by itself. A file with no `path` is somebody else's, and drawn from its own address. */
@@ -64,4 +67,36 @@ export function usePictures(files: { key: string; name: string; size?: number; p
         () => files.map((f) => (f.failed ? { loading: false } : !f.path ? { src: f.src ?? undefined, loading: false } : (shown[f.key] ?? { loading: true }))),
         [keys, shown], // eslint-disable-line react-hooks/exhaustive-deps
     )
+}
+
+/** Small copies of pictures, each read once, when it is asked for, and kept until the end. */
+export function useThumbs(): { srcs: Record<string, string>; want: (file: PictureFile & { key: string }) => void } {
+    const [srcs, setSrcs] = useState<Record<string, string>>({})
+    const asked = useRef(new Set<string>())
+    const stop = useRef(new AbortController())
+    useEffect(() => {
+        // Made again: a strict first render is undone and run twice.
+        if (stop.current.signal.aborted) stop.current = new AbortController()
+        const made = asked.current
+        const mine = stop.current
+        return () => {
+            mine.abort()
+            made.clear()
+            setSrcs((all) => (Object.values(all).forEach((src) => URL.revokeObjectURL(src)), {}))
+        }
+    }, [])
+    const want = useRef((file: PictureFile & { key: string }) => {
+        if (asked.current.has(file.key)) return
+        asked.current.add(file.key)
+        const { signal } = stop.current
+        loadPicture(file, 'card', { limit: ORIGINAL_LIMIT, signal })
+            .then((blob) => {
+                if (!blob || signal.aborted) return
+                const src = URL.createObjectURL(blob)
+                setSrcs((all) => ({ ...all, [file.key]: src }))
+            })
+            // Its place then shows its type.
+            .catch(() => undefined)
+    })
+    return { srcs, want: want.current }
 }

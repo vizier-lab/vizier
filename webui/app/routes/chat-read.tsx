@@ -1,4 +1,4 @@
-import { Notice, TextLink } from '@vizier/design'
+import { Notice, PageCrown, TextLink } from '@vizier/design'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { topicHistory } from '../api/endpoints/chat'
@@ -42,6 +42,7 @@ export default function ChatRead() {
     const topic = params.get('topic') ?? 'DEFAULT'
     const agent = useAgents((s) => s.agents.find((a) => a.agent_id === agentId))
     const agentName = agent?.name ?? agentId
+    const who = <span data-agent={agentId}>{agentName}</span>
     const { platform, title: fallbackTitle } = labelOf(channel)
     const [found, setFound] = useState<ConversationItem>()
 
@@ -121,6 +122,7 @@ export default function ChatRead() {
     }, [agentId, channel, topic, state.entries, loadingOlder])
 
     const [topBox, topHeight] = useHeight(140)
+    const [barBox, barHeight] = useHeight(56)
     const [scrolled, setScrolled] = useState(false)
     const mobile = useMobile()
     const query = new URLSearchParams(consultation ? { channel, topic } : { channel })
@@ -128,48 +130,53 @@ export default function ChatRead() {
 
     return (
         <PageBackdrop page="chat" narrow={mobile}>
-            <TopOverlay
-                ref={topBox}
-                scrolled={scrolled}
-                ownShadow={mobile}
-                below={
-                    <>
-                        <ConnectionBanner />
-                        <div className="px-16 py-8 sm:px-24">
-                            <Notice tone="info">
-                                {consultation
-                                    ? `Another agent consulted ${agentName} here. You can read it; only that agent writes in it.`
-                                    : `This conversation happens on ${platform}. You can read it here; to reply, talk to ${agentName} there.`}{' '}
-                                <TextLink href={`/${agentId}/connections/channels/${platform.toLowerCase()}?tab=conversations`}>
-                                    {consultation ? 'All consultations' : `All ${platform} conversations`}
-                                </TextLink>
-                            </Notice>
-                        </div>
-                    </>
-                }
-            >
-                <ConversationHeader agentId={agentId} title={title} meta={meta} current={{ channel }} />
-            </TopOverlay>
-            {error ? (
-                <div className="p-24" style={{ paddingTop: topHeight + 24 }}>
-                    <Notice tone="failed" title="Couldn’t load this conversation">{error}</Notice>
-                </div>
-            ) : (
-                <MessageList
-                    topInset={topHeight}
-                    onScrolled={setScrolled}
-                    state={state}
-                    loading={loading}
-                    agent={{ id: agentId, name: agentName, image: assetSrc(agent?.avatar_url) }}
-                    hasOlder={!exhausted}
-                    loadingOlder={loadingOlder}
-                    onLoadOlder={() => void loadOlder()}
-                    jump={state.entries.length ? jump : undefined}
-                    onJumped={onJumped}
-                    onReact={() => {}}
-                    byPlatformName
-                />
-            )}
+            <div className="relative isolate flex min-h-0 flex-1 flex-col">
+                {!mobile && <PageCrown agentId={agentId} />}
+                <TopOverlay
+                    ref={topBox}
+                    scrolled={scrolled}
+                    barRef={barBox}
+                    solid={mobile}
+                    below={
+                        <>
+                            <ConnectionBanner />
+                            <div className="px-16 py-8 sm:px-24">
+                                <Notice tone="info">
+                                    {consultation
+                                        ? <>Another agent consulted {who} here. You can read it; only that agent writes in it.</>
+                                        : <>This conversation happens on {platform}. You can read it here; to reply, talk to {who} there.</>}{' '}
+                                    <TextLink href={`/${agentId}/connections/channels/${platform.toLowerCase()}?tab=conversations`}>
+                                        {consultation ? 'All consultations' : `All ${platform} conversations`}
+                                    </TextLink>
+                                </Notice>
+                            </div>
+                        </>
+                    }
+                >
+                    <ConversationHeader agentId={agentId} title={title} meta={meta} current={{ channel }} />
+                </TopOverlay>
+                {error ? (
+                    <div className="p-24" style={{ paddingTop: topHeight + 24 }}>
+                        <Notice tone="failed" title="Couldn’t load this conversation">{error}</Notice>
+                    </div>
+                ) : (
+                    <MessageList
+                        topInset={topHeight}
+                        onScrolled={setScrolled}
+                        meltAt={mobile ? undefined : barHeight}
+                        state={state}
+                        loading={loading}
+                        agent={{ id: agentId, name: agentName, image: assetSrc(agent?.avatar_url) }}
+                        hasOlder={!exhausted}
+                        loadingOlder={loadingOlder}
+                        onLoadOlder={() => void loadOlder()}
+                        jump={state.entries.length ? jump : undefined}
+                        onJumped={onJumped}
+                        onReact={() => {}}
+                        byPlatformName
+                    />
+                )}
+            </div>
         </PageBackdrop>
     )
 }
