@@ -263,21 +263,29 @@ impl TestResult {
     }
 }
 
-/// One cheap call: the model listing, or a 1-token completion on the Anthropic dialect, which
-/// is where a key is checked most reliably.
+/// One cheap call: the model listing, or a 1-token completion on providers without a reliable
+/// listing endpoint (Anthropic, BytePlus Agent Plan).
 pub async fn check(deps: &VizierDependencies, mut resolved: ResolvedModel) -> TestResult {
     let no_retry = CompletionRetryConfig {
         max_attempts: 1,
         ..Default::default()
     };
-    if resolved.dialect == DialectKind::Anthropic {
+    if resolved.dialect == DialectKind::Anthropic
+        || resolved.provider == ProviderId::BYTEPLUS_AGENT_PLAN
+    {
         if resolved.model.is_empty() {
             resolved.model = deps
                 .catalogue
                 .models(&resolved.provider, false)
                 .last()
                 .map(|m| m.id.clone())
-                .unwrap_or_else(|| "claude-haiku-4-5".into());
+                .unwrap_or_else(|| {
+                    if resolved.provider == ProviderId::BYTEPLUS_AGENT_PLAN {
+                        "ark-code-latest".into()
+                    } else {
+                        "claude-haiku-4-5".into()
+                    }
+                });
         }
         let model = crate::llm::build(resolved, deps.http.clone(), no_retry);
         let req = match Message::user_text("ping") {

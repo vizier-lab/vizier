@@ -109,7 +109,7 @@ pub struct VizierAgent {
     pub(crate) checkpointed: Arc<tokio::sync::Notify>,
     stt: Option<Arc<VizierStt>>,
     tts: Option<Arc<VizierTts>>,
-image_gen: Option<Arc<VizierImageGen>>,
+    image_gen: Option<Arc<VizierImageGen>>,
 }
 
 /// Why a run can't start: which of the agent's models, and whose setting names it.
@@ -1420,8 +1420,13 @@ impl VizierAgent {
         ),
         (anyhow::Error, Vec<Message>),
     > {
+        let principal = self.hired_principal(&ctx.session).await;
+        let whom = match principal.as_deref() {
+            Some(user_id) => ForWhom::Person(user_id),
+            None => ForWhom::Owner,
+        };
         let model = match self
-            .model_of(&self.session_choice(&ctx.session).await, ForWhom::Owner)
+            .model_of(&self.session_choice(&ctx.session).await, whom)
             .await
         {
             Ok(model) => model,

@@ -220,8 +220,23 @@ where
                 }
                 let topics = topic_list.as_ref().expect("set when asked");
                 let position = topics.iter().position(|(index, _)| *index == i);
-                match reader_answer.flatten() {
-                    Some(Reading::FollowUp) => {
+                match reader_answer {
+                    Some(None) => {
+                        if let Some(last) = ctx.last
+                            && in_collection(&last.chosen)
+                            && able(&last.chosen).is_ok()
+                        {
+                            return RuleChoice::FollowUp {
+                                real: last.chosen.clone(),
+                                reason: match &last.reason {
+                                    Some(RouteReason::Rule { .. }) => last.reason.clone(),
+                                    _ => None,
+                                },
+                            };
+                        }
+                        continue;
+                    }
+                    Some(Some(Reading::FollowUp)) => {
                         let Some(last) = ctx.last else {
                             return RuleChoice::None;
                         };
@@ -236,7 +251,7 @@ where
                             },
                         };
                     }
-                    Some(Reading::Topic(number)) if position == Some(number - 1) => {
+                    Some(Some(Reading::Topic(number))) if position == Some(number - 1) => {
                         match usability(&rule.r#use) {
                             Usability::PassOver => continue,
                             Usability::Usual => return RuleChoice::None,

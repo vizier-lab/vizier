@@ -124,6 +124,8 @@ impl Failure {
                     Self::new(Cause::NoCredit, true, true, message)
                 } else if names_moderation(&text) {
                     Self::permanent(Cause::Refused, message)
+                } else if super::model::is_empty_response(&text) {
+                    Self::new(Cause::Unavailable, true, false, message)
                 } else if super::model::classify_text(&text) == super::model::Failure::Unavailable {
                     Self::new(Cause::Unavailable, true, true, message)
                 } else if super::model::classify_text(&text) == super::model::Failure::RateLimited {

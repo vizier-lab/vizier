@@ -338,24 +338,33 @@ impl VizierImageGen {
             },
         )
         .await;
-        let (mut order, mut chosen_by_rule) = match choice {
-            RuleChoice::Rule { real, .. } => (vec![real], true),
-            RuleChoice::FollowUp { real, .. } => (vec![real], false),
-            RuleChoice::None => (Vec::new(), false),
+        let (first, mut chosen_by_rule) = match choice {
+            RuleChoice::Rule { real, .. } => (Some(real), true),
+            RuleChoice::FollowUp { real, .. } => (Some(real), false),
+            RuleChoice::None => (None, false),
         };
-        for step in &model_def.steps {
-            if !order.contains(step) {
-                order.push(step.clone());
-            }
-        }
-        if let Some(first) = order.first().cloned()
-            && first != model_def.steps[0]
+        let arrangement = route::arrange(
+            first.as_ref(),
+            &model_def.steps,
+            |real| {
+                let index = index_of(real).ok_or(Cause::NotConnected)?;
+                if !accepts_references(&candidates[index]) {
+                    return Err(Cause::NoReferences);
+                }
+                Ok(())
+            },
+            |real| deps.model_pauses.is_paused(&real.provider, &real.model),
+        );
+        let order = arrangement.candidates;
+        if let Some(first_order) = order.first()
+            && first_order != &model_def.steps[0]
+            && arrangement.skipped.is_empty()
         {
             chosen_by_rule = true;
         }
-        let mut failures: Vec<(RealModel, Cause)> = Vec::new();
+        let mut failures: Vec<(RealModel, Cause)> = arrangement.skipped.clone();
         let mut to_pause: Vec<(ProviderId, String)> = Vec::new();
-        let mut moved_from: Option<(RealModel, Cause)> = None;
+        let mut moved_from: Option<(RealModel, Cause)> = arrangement.skipped.first().cloned();
         for (i, spec) in order.iter().enumerate() {
             let Some(index) = index_of(spec) else { continue };
             let candidate = &candidates[index];
@@ -472,6 +481,17 @@ struct ImageFailure {
     pause: bool,
 }
 
+fn has_status(text: &str, code: u16) -> bool {
+    let needle = code.to_string();
+    text.match_indices(&needle).any(|(start, _)| {
+        let before = text[..start].chars().next_back();
+        let after = text[start + needle.len()..].chars().next();
+        let boundary_before = before.is_none_or(|c| !c.is_ascii_alphanumeric());
+        let boundary_after = after.is_none_or(|c| !c.is_ascii_alphanumeric());
+        boundary_before && boundary_after
+    })
+}
+
 fn image_cause(err: &VizierError) -> ImageFailure {
     let text = err.to_string().to_ascii_lowercase();
     let moderation = [
@@ -482,25 +502,25 @@ fn image_cause(err: &VizierError) -> ImageFailure {
         return ImageFailure { cause: Cause::Refused, move_on: false, pause: false };
     }
     let size = text.contains("size");
-    if size && (text.contains("400") || text.contains("invalid")) {
+    if size && (has_status(&text, 400) || text.contains("invalid")) {
         return ImageFailure { cause: Cause::BadSize, move_on: true, pause: false };
     }
-    if text.contains("402") || text.contains("insufficient credit") || text.contains("billing") || text.contains("quota") {
+    if has_status(&text, 402) || text.contains("insufficient credit") || text.contains("billing") || text.contains("quota") {
         return ImageFailure { cause: Cause::NoCredit, move_on: true, pause: true };
     }
-    if text.contains("401") || text.contains("403") || text.contains("incorrect api key") || text.contains("unauthorized") {
+    if has_status(&text, 401) || has_status(&text, 403) || text.contains("incorrect api key") || text.contains("unauthorized") {
         return ImageFailure { cause: Cause::KeyRejected, move_on: true, pause: true };
     }
-    if text.contains("404") || text.contains("model not found") || text.contains("no such model") {
+    if has_status(&text, 404) || text.contains("model not found") || text.contains("no such model") {
         return ImageFailure { cause: Cause::Missing, move_on: true, pause: true };
     }
-    if text.contains("429") || text.contains("rate limit") {
+    if has_status(&text, 429) || text.contains("rate limit") {
         return ImageFailure { cause: Cause::RateLimited, move_on: true, pause: true };
     }
     if text.contains("context length") || text.contains("too many tokens") || text.contains("too long") {
         return ImageFailure { cause: Cause::TooLong, move_on: true, pause: false };
     }
-    if text.contains("400") || text.contains("422") || text.contains("bad request") {
+    if has_status(&text, 400) || has_status(&text, 422) || text.contains("bad request") {
         return ImageFailure { cause: Cause::RequestError, move_on: false, pause: false };
     }
     if text.contains("no image") || text.contains("missing image data") {

@@ -59,9 +59,9 @@ struct Candidate {
     info: ModelInfo,
 }
 
-/// Built real models an agent keeps between pieces of work, by (provider, model, effort). A new
-/// agent instance starts empty, so a restart drops it.
-type BuiltModels = HashMap<(ProviderId, String, Option<Effort>), Candidate>;
+/// Built real models an agent keeps between pieces of work, by (provider, model, effort, sized).
+/// A new agent instance starts empty, so a restart drops it.
+type BuiltModels = HashMap<(ProviderId, String, Option<Effort>, bool), Candidate>;
 
 #[derive(Clone, Default)]
 pub struct ModelCache {
@@ -530,7 +530,8 @@ impl VizierModel {
 
         let mut failures: Vec<(RealModel, Cause)> = self.build_skipped.clone();
         let mut to_pause: Vec<(ProviderId, String)> = Vec::new();
-        let mut last_failed: Option<(RealModel, Cause)> = None;
+        let mut last_failed: Option<(RealModel, Cause)> = arrangement.skipped.first().cloned();
+        failures.extend(arrangement.skipped);
         let mut last_failure: Option<Failure> = None;
 
         for (pos, (order_pos, candidate_index)) in ordered.iter().copied().enumerate() {
@@ -1053,7 +1054,7 @@ async fn build_real(
     cache: Option<&ModelCache>,
     retry: &crate::schema::agent::CompletionRetryConfig,
 ) -> Result<Candidate> {
-    let key = (provider.clone(), model.to_string(), effort);
+    let key = (provider.clone(), model.to_string(), effort, sized);
     if let Some(cache) = cache
         && let Some(hit) = cache.built.lock().get(&key).cloned()
     {

@@ -308,12 +308,27 @@ fn classify_status(status: u16) -> Failure {
     }
 }
 
+/// Text that marks an empty 2xx completion body (no text, reasoning, or tool call).
+/// Retried and moved on as transient without pausing the model.
+pub(crate) const EMPTY_RESPONSE_MARKERS: &[&str] = &[
+    "no message or tool call (empty)",
+    "response contained no content",
+    "no content provided",
+];
+
+pub(crate) fn is_empty_response(text: &str) -> bool {
+    let text = text.to_lowercase();
+    EMPTY_RESPONSE_MARKERS.iter().any(|m| text.contains(m))
+}
+
 /// Only for errors reported inside a 2xx body, where there is no status to read.
 pub(crate) fn classify_text(text: &str) -> Failure {
     let text = text.to_lowercase();
     if RATE_LIMIT_MARKERS.iter().any(|m| text.contains(m)) {
         Failure::RateLimited
-    } else if UNAVAILABLE_MARKERS.iter().any(|m| text.contains(m)) {
+    } else if UNAVAILABLE_MARKERS.iter().any(|m| text.contains(m))
+        || EMPTY_RESPONSE_MARKERS.iter().any(|m| text.contains(m))
+    {
         Failure::Unavailable
     } else {
         Failure::Permanent

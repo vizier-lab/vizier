@@ -107,7 +107,12 @@ impl Dialect for OpenAiChat {
         })
     }
 
-    fn list_models_path(&self, _m: &ResolvedModel) -> Option<String> {
+    fn list_models_path(&self, m: &ResolvedModel) -> Option<String> {
+        // BytePlus ModelArk's Agent Plan has no `/models` endpoint and answers GET /models with a
+        // misleading 401 even for valid keys; its models are curated in the catalogue.
+        if m.provider == crate::config::provider::ProviderId::BYTEPLUS_AGENT_PLAN {
+            return None;
+        }
         Some("/models".into())
     }
 
@@ -514,5 +519,13 @@ mod tests {
             .unwrap_err();
         assert_eq!(err, LlmError::Decode("overloaded".into()));
         assert!(OpenAiChat.decode(json!({"choices": []})).is_err());
+    }
+
+    #[test]
+    fn byteplus_agent_plan_has_no_models_listing_path() {
+        let mut m = ResolvedModel::test("deepseek-v4.1-flash-1214");
+        assert_eq!(OpenAiChat.list_models_path(&m).as_deref(), Some("/models"));
+        m.provider = crate::config::provider::ProviderId::BYTEPLUS_AGENT_PLAN;
+        assert_eq!(OpenAiChat.list_models_path(&m), None);
     }
 }
