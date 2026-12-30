@@ -436,12 +436,13 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         for (const extra of stats?.also_used ?? []) prices.load(extra.provider, extra.model)
         const price = stats?.provider && stats.model ? prices.prices[`${stats.provider}/${stats.model}`] : undefined
         const alsoCost = stats ? alsoUsedCost(stats, prices.prices) : 0
-        const fact = routeFact(stats)
+        const names = stats ? statsNames[statsNameKey(stats)] : undefined
+        const fact = routeFact(stats, names?.actual)
         return (
             <div key={`reply-${turn.key}`} data-history-uid={outcome?.uid} className="flex flex-col gap-8">
                 {(text != null || attachments.length > 0) && (
                     <AgentReply
-                        stats={stats ? statsLine(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined, alsoCost, statsNames[statsNameKey(stats)]) : undefined}
+                        stats={stats ? statsLine(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined, alsoCost, names) : undefined}
                         route={fact}
                         onReply={refer && text ? () => replyTo(text, outcome?.uid) : undefined}
                         onCopy={text != null ? () => void navigator.clipboard?.writeText(text) : undefined}

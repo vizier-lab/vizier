@@ -150,12 +150,12 @@ export function reasonWords(reason: RouteReason): string {
     return `the model before it failed (${CAUSES[reason.cause] ?? reason.cause})`
 }
 
-/** The quiet "answered by" fact, or null for a direct reply or the usual model. */
-export function routeFact(stats: VizierResponseStats | undefined): { model: string; because: string } | null {
+/** The quiet "answered by" fact, or null for a direct reply, the usual model, or a collection. */
+export function routeFact(stats: VizierResponseStats | undefined, modelName?: string): { model: string; because: string } | null {
     const route = stats?.route
-    if (!route?.reason) return null
+    if (!route?.reason || route.collection) return null
     const answered = route.reason.kind === 'fallback' && stats?.model ? stats.model : route.chosen.model
-    return { model: answered, because: reasonWords(route.reason) }
+    return { model: modelName ?? answered, because: reasonWords(route.reason) }
 }
 
 /** Price of the other real models that worked on the reply. */
