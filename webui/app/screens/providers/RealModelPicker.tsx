@@ -17,6 +17,8 @@ const keyOf = (c: RealModel) => `${c.provider}/${c.model}`
 async function imageModels(p: ProviderSummary): Promise<{ id: string; name: string }[]> {
     if (p.id === 'openrouter') return (await mediaModels('image'))?.models ?? []
     if (p.id.startsWith('amazon-bedrock')) return loadModels(p.id, false, 'image')
+    const listed = await loadModels(p.id, false, 'image').catch(() => [])
+    if (listed.length > 0) return listed
     const setting = Object.keys(CATALOGUE_ID).find((value) => CATALOGUE_ID[value] === p.id) ?? p.id
     const usual = p.id === 'dummyplug' ? 'dummyplug' : IMAGE_GEN_DEFAULT_MODELS[setting]
     return usual ? [{ id: usual, name: usual }] : []

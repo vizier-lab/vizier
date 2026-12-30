@@ -478,6 +478,11 @@ impl VizierAgent {
         self.model.info()
     }
 
+    /// The model setting this agent was built with (a collection's own id/model for a collection).
+    pub fn model_choice(&self) -> &crate::schema::agent::RunChoice {
+        self.model.choice()
+    }
+
     /// Settings that work but likely aren't what was meant, for agent health.
     pub fn health_warnings(&self) -> Vec<String> {
         let mut warnings = vec![];

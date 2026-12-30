@@ -37,6 +37,7 @@ import { ReferringContext } from '../shared/references'
 import { OpenWork } from './openWork'
 import { useCallNote } from './SpeechParts'
 import { useAgentVoice } from './useAgentVoice'
+import { useModelNames } from '../../lib/modelNames'
 import { useLiveVoice } from './useLiveVoice'
 import { LiveCallRow } from './LiveCallRow'
 import { ModelOverridePicker } from './ModelOverridePicker'
@@ -114,6 +115,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const channel = channelProp ?? CHANNEL
     const agents = useAgents((s) => s.agents)
     const health = useAgents((s) => s.health[agentId])
+    const modelNames = useModelNames(health?.model?.provider, health?.model?.model)
     const setup = useAgents((s) => s.setups[agentId])
     const samples = useAgents((s) => s.samples[agentId])
     const agent = agents.find((a) => a.agent_id === agentId)
@@ -278,7 +280,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     )
     const sideAsk = useSideAsk(sideChat.open ? sideChat : null, agentId, channel, topicId ?? '')
 
-    const modelName = health?.model?.model
+    const modelName = modelNames.model
     // An app's chat lives beside its app, never in the island.
     const companion = useCompanionToggle(agentId, channelProp ? undefined : topicId)
     const remote = useRemoteToggle(agentId, channelProp ? undefined : topicId)

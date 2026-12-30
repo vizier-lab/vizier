@@ -14,6 +14,10 @@ export type AgentModel = { provider: string; model: string; effort?: Effort | nu
 
 export const modelLabel = (choice: Pick<ModelChoice, 'provider' | 'model'>) => `${choice.provider}/${choice.model}`
 
+/** What a picker and its trigger show: the provider's and model's names, never their ids. */
+export const modelDisplay = (choice: Pick<ModelChoice, 'provider' | 'model' | 'name' | 'providerInfo'>) =>
+    `${choice.providerInfo?.name ?? choice.provider}/${choice.name || choice.model}`
+
 /** The models a conversation can be switched to, and what its saved choice means now. */
 export function useModelChoices(value: ChatChoice | null, own: AgentModel) {
     const [query, setQuery] = useState('')
@@ -164,7 +168,7 @@ export function modelList(models: ModelChoices, onChange: (choice: ChatChoice | 
             const collection = choice.providerInfo?.origin === 'collection'
             const collectionFact = collection ? (choice.modelInfo?.routed ? 'Chosen per message' : (choice.modelInfo?.runs_on ?? '')) : ''
             return (
-                <span title={modelLabel(choice)} className="flex min-w-0 flex-1 items-center gap-10">
+                <span title={modelDisplay(choice)} className="flex min-w-0 flex-1 items-center gap-10">
                     <span className="min-w-0 truncate type-ui text-fg">
                         <HighlightMatch text={choice.name} query={query} />
                     </span>

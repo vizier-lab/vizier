@@ -442,6 +442,44 @@ fn bare(provider: &str, id: &str, context: Option<u64>, origin: &str) -> ModelSu
     }
 }
 
+/// A provider's owned media models (Venice's image list, OpenRouter's media rows): priced-only
+/// catalogue facts, never chat choices.
+fn media_priced_models(
+    deps: &VizierDependencies,
+    id: &ProviderId,
+    kind: crate::schema::usage::UsageKind,
+) -> Vec<ModelSummary> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut out = Vec::new();
+    for source in deps.catalogue.sources() {
+        let data = source.data();
+        let Some(provider) = data.providers.get(id) else {
+            continue;
+        };
+        for (model, facts) in &provider.priced {
+            if facts.kind != Some(kind) || !seen.insert(model.clone()) {
+                continue;
+            }
+            let mut row = bare(id.as_str(), model, facts.limit.context, "catalogue");
+            if let Some(name) = &facts.name {
+                let is_edit = model.split('-').any(|part| part.eq_ignore_ascii_case("edit"));
+                row.name = if is_edit && !name.to_ascii_lowercase().contains("edit") {
+                    format!("{name} · Edit")
+                } else {
+                    name.clone()
+                };
+            }
+            if crate::schema::agent::ImageGenProvider::for_provider(id)
+                .is_some_and(|p| p.default_model() == model)
+            {
+                row.default = true;
+            }
+            out.push(row);
+        }
+    }
+    out
+}
+
 /// A custom provider's own rows, with what the catalogue fills in marked per field.
 pub fn custom_models(deps: &VizierDependencies, custom: &CustomProvider) -> Vec<ModelSummary> {
     let prefer = match custom.protocol {
@@ -775,6 +813,10 @@ pub async fn models_for(
         // exactly what `llm::media::bedrock` accepts, so an ARN cannot be picked for it and none is
         // ever substituted.
         models = family_models(id, capability);
+    } else if capability == ModelCapability::Image {
+        // Image lists come from the providers' own media rows (Venice's image list,
+        // OpenRouter's image rows), never the merged chat models.
+        models = media_priced_models(deps, id, crate::schema::usage::UsageKind::Image);
     } else if *id == ProviderId::AMAZON_BEDROCK_SSO {
         // Entries come first: they are the reason the person is here (contracts §5). They are the
         // connection's own rows, so no AWS call and no second list is involved.
@@ -787,10 +829,11 @@ pub async fn models_for(
     }
     // The default stays the first catalogue model, so adding entries changes no existing picker's
     // default; when the list holds nothing but entries, the first of those is the default.
-    if let Some(index) = models
-        .iter()
-        .position(|m| m.origin.as_deref() != Some(INFERENCE_PROFILE_ORIGIN))
-        .or_else(|| (!models.is_empty()).then_some(0))
+    if !models.iter().any(|m| m.default)
+        && let Some(index) = models
+            .iter()
+            .position(|m| m.origin.as_deref() != Some(INFERENCE_PROFILE_ORIGIN))
+            .or_else(|| (!models.is_empty()).then_some(0))
     {
         models[index].default = true;
     }
@@ -1777,6 +1820,33 @@ mod tests {
         let defaults: Vec<&str> =
             models.iter().filter(|m| m.default).map(|m| m.id.as_str()).collect();
         assert_eq!(defaults, vec![models[2].id.as_str()], "the first catalogue model is the default");
+    }
+
+    #[tokio::test]
+    async fn venice_image_models_are_listed_for_image_capability() {
+        use crate::config::VizierConfig;
+
+        let dir = tempfile::tempdir().unwrap();
+        let deps = VizierDependencies::new(VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        let models = models_for(&deps, &ProviderId::VENICE, false, ModelCapability::Image)
+            .await
+            .expect("Venice lists images");
+        let ids: Vec<&str> = models.iter().map(|m| m.id.as_str()).collect();
+        assert!(ids.contains(&"venice-sd35"), "{ids:?}");
+        assert!(ids.contains(&"seedream-v5-5-edit"), "{ids:?}");
+        assert!(ids.contains(&"qwen-edit-uncensored"), "{ids:?}");
+        assert!(models.len() > 50, "Venice publishes image and edit models");
+        assert_eq!(models.iter().filter(|m| m.default).count(), 1);
+        assert!(models.iter().find(|m| m.id == "venice-sd35").is_some_and(|m| m.name == "Venice SD35"));
+        assert!(models.iter().find(|m| m.id == "seedream-v5-5-edit").is_some_and(|m| m.name == "Seedream V5.5 · Edit"));
+        assert!(models.iter().find(|m| m.id == "seedream-v5-5").is_some_and(|m| m.name == "Seedream V5.5"));
+        let chat = models_for(&deps, &ProviderId::VENICE, false, ModelCapability::Chat).await.unwrap();
+        assert!(!chat.iter().any(|m| m.id == "venice-sd35"), "an image model is never a chat choice");
     }
 
     #[tokio::test]

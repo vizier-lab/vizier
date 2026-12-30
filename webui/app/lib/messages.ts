@@ -182,10 +182,13 @@ export function statsLine(
     stats: VizierResponseStats & { provider?: string; model?: string },
     price?: Price | null,
     totalMs?: number,
-    extraCost = 0
+    extraCost = 0,
+    names?: { provider?: string; model?: string }
 ): string {
     const parts: string[] = []
-    if (stats.model) parts.push(stats.provider ? `${stats.provider}/${stats.model}` : stats.model)
+    const provider = names?.provider ?? stats.provider
+    const model = names?.model ?? stats.model
+    if (model) parts.push(provider ? `${provider}/${model}` : model)
     parts.push(`${abbreviate(stats.total_input_tokens)} in`, `${abbreviate(stats.total_output_tokens)} out`)
     if (price || extraCost) parts.push(formatCost((price ? estimateCost(stats, price) : 0) + extraCost))
     if (totalMs !== undefined) parts.push(duration(totalMs))
