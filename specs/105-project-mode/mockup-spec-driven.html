@@ -1,0 +1,1952 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vizier: project mode, spec-driven exploration</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root, [data-theme="light"] {
+    --vz-ground: #ffffff;
+    --vz-shell: #f1f1f3;
+    --vz-panel: #ffffff;
+    --vz-surface: #f4f4f5;
+    --vz-raised: #e9e9ec;
+    --vz-pressed: #dcdce0;
+    --vz-border: #e4e4e7;
+    --vz-border-strong: #d4d4d8;
+    --vz-border-hover: #a1a1aa;
+    --vz-focus: #3f3f46;
+    --vz-text: #111114;
+    --vz-text-soft: #3f3f46;
+    --vz-text-muted: #5b5b66;
+    --vz-text-faint: #6e6e78;
+    --vz-ink: #111114;
+    --vz-ink-hover: #2e2e33;
+    --vz-ink-pressed: #45454d;
+    --vz-select: #e9e9ec;
+    --vz-live: #059669;
+    --vz-live-text: #046c4e;
+    --vz-retrying: #a86a12;
+    --vz-retrying-bg: #fbf4e6;
+    --vz-retrying-line: #ebd9b0;
+    --vz-failed: #c8371d;
+    --vz-failed-text: #b4321c;
+    --vz-failed-bg: #fdf1ee;
+    --vz-failed-line: #f5c9c0;
+    --vz-selection: #6b6b76;
+    --vz-selection-text: #ffffff;
+    --vz-scrim: rgba(255, 255, 255, 0.6);
+
+    --vz-shadow-lift: 0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.16);
+    --vz-shadow-popover: 0 12px 32px -8px rgb(0 0 0 / 0.22);
+    --vz-shadow-dialog: 0 20px 48px -12px rgb(0 0 0 / 0.28);
+    --vz-shadow-key: 0 1px 0 var(--vz-border-strong);
+    --vz-shadow-key-ink: 0 1px 0 #000000;
+    --vz-shadow-key-shell: 0 1px 0 rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.06);
+    --vz-well-bg: #ededf0;
+    --vz-well-shell-bg: #e4e4e8;
+    --vz-diff-add-bg: rgba(5, 150, 105, 0.09);
+    --vz-diff-del-bg: rgba(200, 55, 29, 0.08);
+  }
+
+  [data-theme="dark"] {
+    --vz-ground: #0b0b0c;
+    --vz-shell: #070708;
+    --vz-panel: #0b0b0c;
+    --vz-surface: #151518;
+    --vz-raised: #1c1c20;
+    --vz-pressed: #26262b;
+    --vz-border: #242428;
+    --vz-border-strong: #303036;
+    --vz-border-hover: #45454d;
+    --vz-focus: #d6d6dc;
+    --vz-text: #ededef;
+    --vz-text-soft: #d6d6dc;
+    --vz-text-muted: #a0a0aa;
+    --vz-text-faint: #8b8b96;
+    --vz-ink: #f2f2f5;
+    --vz-ink-hover: #d6d6dc;
+    --vz-ink-pressed: #bdbdc5;
+    --vz-select: #1c1c20;
+    --vz-live: #10b981;
+    --vz-live-text: #10b981;
+    --vz-retrying: #e2b04a;
+    --vz-retrying-bg: #2a2213;
+    --vz-retrying-line: #4a3d22;
+    --vz-failed: #e5654b;
+    --vz-failed-text: #f0a394;
+    --vz-failed-bg: #2a1714;
+    --vz-failed-line: #4a2a26;
+    --vz-selection: #6b6b76;
+    --vz-selection-text: #ffffff;
+    --vz-scrim: rgba(11, 11, 12, 0.65);
+
+    --vz-shadow-lift: 0 10px 28px -4px rgb(0 0 0 / 0.7);
+    --vz-shadow-popover: 0 12px 32px -8px rgb(0 0 0 / 0.65);
+    --vz-shadow-dialog: 0 20px 48px -12px rgb(0 0 0 / 0.75);
+    --vz-shadow-key: 0 1px 0 rgba(255, 255, 255, 0.08);
+    --vz-shadow-key-ink: 0 1px 0 rgba(255, 255, 255, 0.25);
+    --vz-shadow-key-shell: 0 1px 0 rgba(255, 255, 255, 0.07);
+    --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.45);
+    --vz-well-bg: #111114;
+    --vz-well-shell-bg: #121216;
+    --vz-diff-add-bg: rgba(16, 185, 129, 0.12);
+    --vz-diff-del-bg: rgba(229, 101, 75, 0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  ::selection { background: var(--vz-selection); color: var(--vz-selection-text); }
+
+  body {
+    font-family: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    background: var(--vz-shell);
+    color: var(--vz-text);
+    height: 100vh;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--vz-border-strong); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--vz-border-hover); }
+
+  /* App Shell */
+  .app {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    background: var(--vz-shell);
+    padding: 12px 12px 12px 0;
+  }
+
+  /* Left Rail (66px) */
+  .rail {
+    width: 66px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 0;
+    gap: 10px;
+    user-select: none;
+  }
+  .rail-item {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--vz-border);
+    background: var(--vz-panel);
+    color: var(--vz-text);
+    box-shadow: var(--vz-shadow-key-shell);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+  }
+  .rail-item:hover { border-color: var(--vz-border-hover); }
+  .rail-item:active { transform: translateY(1px); box-shadow: none; }
+  .rail-item.flat {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--vz-text-muted);
+  }
+  .rail-item.flat:hover { background: var(--vz-raised); color: var(--vz-text); }
+  .rail-item.active {
+    background: var(--vz-well-shell-bg);
+    box-shadow: var(--vz-shadow-well);
+    border-color: var(--vz-border);
+    color: var(--vz-text);
+  }
+  .rail-item.active::before {
+    content: "";
+    position: absolute;
+    left: -13px;
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--vz-ink);
+  }
+  .rail-item.dashed {
+    background: transparent;
+    border: 1px dashed var(--vz-border-strong);
+    box-shadow: none;
+    color: var(--vz-text-faint);
+  }
+  .rail-item.dashed:hover { color: var(--vz-text); border-color: var(--vz-border-hover); }
+  .rail-dot {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--vz-live);
+    border: 2px solid var(--vz-shell);
+  }
+  .rail-spacer { flex: 1; }
+  .rail-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .rail-foot .rail-item { width: 34px; height: 34px; border-radius: 8px; }
+  .avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--vz-ink);
+    color: var(--vz-ground);
+    font-size: 12px;
+    font-weight: 600;
+    display: grid;
+    place-items: center;
+    margin-top: 4px;
+    cursor: pointer;
+  }
+
+  /* 5x5 Dot Sigil */
+  .sigil {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    width: 20px;
+    height: 20px;
+  }
+  .sigil span { border-radius: 1.5px; background: var(--vz-text); opacity: 0.14; }
+  .sigil span.on { opacity: 0.92; }
+  .sigil.sm { width: 16px; height: 16px; gap: 1.5px; }
+  .sigil.lg { width: 32px; height: 32px; gap: 3px; }
+
+  /* Sidebar (256px) */
+  .sidebar {
+    width: 256px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 12px 20px 2px;
+    overflow-y: auto;
+    user-select: none;
+  }
+  .agent-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 120ms ease;
+    margin-bottom: 12px;
+  }
+  .agent-head:hover { background: var(--vz-surface); }
+  .agent-head-face {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .agent-head-name { font-size: 14px; font-weight: 600; line-height: 1.2; }
+  .agent-head-state { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--vz-text-faint); }
+  .dot-live { width: 7px; height: 7px; border-radius: 999px; background: var(--vz-live); display: inline-block; flex-shrink: 0; }
+  .dot-wait { width: 7px; height: 7px; border-radius: 999px; background: var(--vz-retrying); display: inline-block; flex-shrink: 0; }
+
+  .nav-group-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--vz-text-faint);
+    padding: 12px 10px 4px;
+  }
+  .nav-group-btn {
+    border: 0;
+    background: transparent;
+    color: var(--vz-text-faint);
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .nav-group-btn:hover { background: var(--vz-raised); color: var(--vz-text); }
+
+  .nav-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 31px;
+    padding: 0 10px;
+    border-radius: 8px;
+    color: var(--vz-text-muted);
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .nav-row:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .nav-row.active { background: var(--vz-select); color: var(--vz-text); font-weight: 500; }
+  .nav-row .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .nav-row .fact { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--vz-text-faint); }
+
+  /* Projects in Sidebar */
+  .project-block { margin-bottom: 6px; }
+  .project-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 31px;
+    padding: 0 6px 0 8px;
+    border-radius: 8px;
+    color: var(--vz-text);
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .project-row:hover { background: var(--vz-surface); }
+  .project-row .proj-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  .project-row:hover .proj-actions { opacity: 1; }
+  .project-row .path-hint {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--vz-text-faint);
+    margin-left: auto;
+  }
+  .project-row:hover .path-hint { display: none; }
+
+  .project-children {
+    padding-left: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .wt-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 31px;
+    padding: 0 8px;
+    border-radius: 8px;
+    color: var(--vz-text-muted);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .wt-row:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .wt-row.active { background: var(--vz-select); color: var(--vz-text); font-weight: 500; }
+  .wt-row .wt-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .wt-badge {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--vz-raised);
+    color: var(--vz-text-faint);
+  }
+  .wt-row.active .wt-badge { background: var(--vz-panel); color: var(--vz-text-muted); }
+
+  .sidebar-spacer { flex: 1; min-height: 16px; }
+  .sidebar-foot { padding-top: 8px; }
+
+  /* Workspace Insets + Resize Handle */
+  .insets {
+    flex: 1;
+    display: flex;
+    min-width: 0;
+  }
+
+  .page-inset {
+    flex: 1;
+    min-width: 420px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .resize-handle {
+    width: 16px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    cursor: col-resize;
+    user-select: none;
+  }
+  .resize-handle::after {
+    content: "";
+    width: 3px;
+    height: 36px;
+    border-radius: 999px;
+    background: var(--vz-border-strong);
+    opacity: 0;
+    transition: opacity 150ms ease;
+  }
+  .resize-handle:hover::after, .resize-handle.dragging::after { opacity: 1; }
+  .resize-handle.closed { display: none; }
+
+  /* Page Header (56px, no line/plate) */
+  .page-header {
+    height: 56px;
+    padding: 0 20px 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+  .page-title-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .page-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--vz-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .page-sub {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    color: var(--vz-text-faint);
+    white-space: nowrap;
+  }
+
+  /* Lifted floating button box */
+  .lifted-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    background: var(--vz-panel);
+    border-radius: 12px;
+    box-shadow: var(--vz-shadow-lift);
+    border: 1px solid var(--vz-border);
+    flex-shrink: 0;
+  }
+
+  /* Segmented Control */
+  .seg {
+    display: inline-flex;
+    align-items: center;
+    background: var(--vz-well-bg);
+    box-shadow: var(--vz-shadow-well);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--vz-text-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+    white-space: nowrap;
+  }
+  .seg button.active {
+    background: var(--vz-panel);
+    color: var(--vz-text);
+    box-shadow: var(--vz-shadow-key);
+  }
+  .seg button:hover:not(.active) { color: var(--vz-text); }
+
+  /* Buttons (Keys) */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 120ms ease, transform 120ms ease, border-color 120ms ease;
+    white-space: nowrap;
+  }
+  .btn-secondary {
+    background: var(--vz-panel);
+    color: var(--vz-text);
+    border: 1px solid var(--vz-border-strong);
+    box-shadow: var(--vz-shadow-key);
+  }
+  .btn-secondary:hover { background: var(--vz-surface); border-color: var(--vz-border-hover); }
+  .btn-secondary:active { transform: translateY(1px); box-shadow: none; }
+  .btn-secondary.held {
+    background: var(--vz-well-bg);
+    box-shadow: var(--vz-shadow-well);
+    border-color: var(--vz-border);
+  }
+  .btn-primary {
+    background: var(--vz-ink);
+    color: var(--vz-ground);
+    border: 1px solid transparent;
+    font-weight: 600;
+    box-shadow: var(--vz-shadow-key-ink);
+  }
+  .btn-primary:hover { background: var(--vz-ink-hover); }
+  .btn-primary:active { transform: translateY(1px); box-shadow: none; }
+  .btn-ghost { background: transparent; color: var(--vz-text-muted); border: 1px solid transparent; }
+  .btn-ghost:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .btn-ghost:active { transform: scale(0.97); }
+  .btn-icon { width: 28px; padding: 0; justify-content: center; }
+
+  /* Chat Scroll Area */
+  .chat-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 24px 24px;
+  }
+  .chat-col {
+    max-width: 768px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* Empty Project Chat */
+  .empty-chat {
+    margin: 12vh auto 0;
+    max-width: 440px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .empty-chat h2 { font-size: 20px; font-weight: 600; color: var(--vz-text); }
+  .empty-chat p { font-size: 13.5px; color: var(--vz-text-muted); }
+
+  /* User Message */
+  .msg-user { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .msg-user-bubble {
+    max-width: 480px;
+    background: var(--vz-surface);
+    border: 1px solid var(--vz-border);
+    border-radius: 10px 10px 2px 10px;
+    padding: 10px 14px;
+    font-size: 15px;
+    line-height: 24px;
+    color: var(--vz-text);
+  }
+  .mention-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border-strong);
+    box-shadow: var(--vz-shadow-key);
+    color: var(--vz-text);
+    cursor: pointer;
+  }
+  .mention-chip:hover { background: var(--vz-raised); }
+  .msg-meta { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--vz-text-faint); }
+
+  /* Agent Turn */
+  .msg-agent { display: flex; flex-direction: column; gap: 8px; }
+  .msg-agent-head { display: flex; align-items: center; gap: 8px; }
+  .msg-agent-name { font-size: 14px; font-weight: 600; color: var(--vz-text); }
+  .msg-agent-mode {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--vz-raised);
+    color: var(--vz-text-muted);
+  }
+
+  /* Collapsible Activity Trail */
+  .activity { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; }
+  .activity-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--vz-text-muted);
+    cursor: pointer;
+    width: fit-content;
+    padding: 2px 0;
+    user-select: none;
+  }
+  .activity-summary:hover { color: var(--vz-text); }
+  .activity-summary svg { transition: transform 140ms ease; }
+  .activity.collapsed .activity-summary svg { transform: rotate(-90deg); }
+  .activity.collapsed .activity-steps { display: none; }
+  .activity-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding-left: 14px;
+    border-left: 1px dotted var(--vz-border-strong);
+    margin-left: 5px;
+    margin-top: 2px;
+  }
+  .activity-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--vz-text-muted);
+    padding: 3px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .activity-step:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .activity-step .verb { color: var(--vz-text-faint); width: 40px; flex-shrink: 0; font-family: "JetBrains Mono", monospace; font-size: 11px; }
+  .activity-step .target { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--vz-text-soft); }
+  .activity-step .stat { margin-left: auto; font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--vz-text-faint); }
+  .stat-add { color: var(--vz-live-text); }
+  .stat-del { color: var(--vz-failed-text); }
+
+  /* Prose */
+  .prose { font-size: 15px; line-height: 24px; color: var(--vz-text); }
+  .prose p + p { margin-top: 10px; }
+  .prose code {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12.5px;
+    background: var(--vz-surface);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* EntityKey */
+  .entity-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border-strong);
+    box-shadow: var(--vz-shadow-key);
+    color: var(--vz-text);
+    cursor: pointer;
+    transition: background 120ms ease, transform 120ms ease;
+  }
+  .entity-key:hover { background: var(--vz-surface); border-color: var(--vz-border-hover); }
+  .entity-key:active { transform: translateY(1px); box-shadow: none; }
+
+  /* Plan Card */
+  .plan-card {
+    border: 1px solid var(--vz-border-strong);
+    border-radius: 12px;
+    background: var(--vz-panel);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .plan-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .plan-card-title { font-size: 15px; font-weight: 600; color: var(--vz-text); }
+  .plan-steps {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dotted var(--vz-border-strong);
+  }
+  .plan-steps li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; color: var(--vz-text-soft); }
+  .plan-num { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--vz-text-faint); padding-top: 2px; flex-shrink: 0; }
+  .plan-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px dotted var(--vz-border-strong);
+  }
+  .plan-card-note { font-size: 12.5px; color: var(--vz-text-faint); }
+
+  /* Composer */
+  .composer-wrap { padding: 0 24px 16px; flex-shrink: 0; }
+  .host-line {
+    max-width: 792px;
+    margin: 0 auto 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--vz-text-muted);
+    padding-left: 4px;
+  }
+  .composer {
+    max-width: 792px;
+    margin: 0 auto;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border-strong);
+    border-radius: 14px;
+    box-shadow: var(--vz-shadow-lift);
+    padding: 12px 12px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+  }
+  .composer:focus-within { border-color: var(--vz-live); }
+  .composer-input {
+    width: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--vz-text);
+    font: inherit;
+    font-size: 14.5px;
+    line-height: 1.5;
+    resize: none;
+    min-height: 24px;
+    max-height: 120px;
+  }
+  .composer-input::placeholder { color: var(--vz-text-faint); }
+  .composer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .composer-left, .composer-right { display: flex; align-items: center; gap: 6px; }
+  .context-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    color: var(--vz-text-muted);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .context-chip:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .ring {
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    background: conic-gradient(var(--vz-live) 0% 34%, var(--vz-border-strong) 34% 100%);
+    -webkit-mask: radial-gradient(farthest-side, transparent 62%, #000 64%);
+    mask: radial-gradient(farthest-side, transparent 62%, #000 64%);
+  }
+  .send-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 0;
+    background: var(--vz-ink);
+    color: var(--vz-ground);
+    box-shadow: var(--vz-shadow-key-ink);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .send-btn:hover { background: var(--vz-ink-hover); }
+  .send-btn:active { transform: translateY(1px); box-shadow: none; }
+
+  /* @file Mention Popover */
+  .mention-popover {
+    position: absolute;
+    left: 12px;
+    bottom: calc(100% + 8px);
+    width: 340px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border-strong);
+    border-radius: 10px;
+    box-shadow: var(--vz-shadow-popover);
+    padding: 6px;
+    display: none;
+    z-index: 30;
+  }
+  .mention-popover.open { display: block; }
+  .mention-popover-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--vz-text-faint);
+    padding: 4px 8px 6px;
+  }
+  .mention-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 8px;
+    border-radius: 6px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    color: var(--vz-text);
+    cursor: pointer;
+  }
+  .mention-item:hover, .mention-item.selected { background: var(--vz-pressed); }
+  .mention-item span.dir { color: var(--vz-text-faint); font-size: 11px; }
+
+  /* Right Side Inset */
+  .side-inset {
+    width: 420px;
+    min-width: 320px;
+    max-width: 640px;
+    flex-shrink: 0;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .side-inset.closed { display: none; }
+  .side-head {
+    height: 52px;
+    padding: 0 14px 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .side-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Entry rows */
+  .entry-list { display: flex; flex-direction: column; }
+  .entry-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 8px;
+    margin: 0 -8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+  .entry-row:hover { background: var(--vz-surface); }
+  .entry-row.selected { background: var(--vz-raised); }
+  .entry-name {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    color: var(--vz-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+  }
+  .entry-status {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    background: var(--vz-raised);
+    color: var(--vz-text-muted);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .entry-fact { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--vz-text-faint); white-space: nowrap; }
+
+  /* Diff / File Viewer */
+  .code-box {
+    border: 1px solid var(--vz-border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--vz-ground);
+  }
+  .code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: var(--vz-surface);
+    border-bottom: 1px solid var(--vz-border);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    color: var(--vz-text-soft);
+    gap: 8px;
+  }
+  .diff-lines {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    line-height: 19px;
+    overflow-x: auto;
+    padding: 6px 0;
+  }
+  .diff-line { display: flex; padding: 0 10px; white-space: pre; }
+  .diff-line.hunk { color: var(--vz-text-faint); padding-top: 4px; padding-bottom: 4px; }
+  .diff-line.add { background: var(--vz-diff-add-bg); color: var(--vz-text); }
+  .diff-line.del { background: var(--vz-diff-del-bg); color: var(--vz-text-muted); }
+  .diff-ln { width: 28px; color: var(--vz-text-faint); user-select: none; flex-shrink: 0; text-align: right; padding-right: 10px; }
+  .diff-sign { width: 12px; flex-shrink: 0; user-select: none; }
+  .diff-line.add .diff-sign { color: var(--vz-live-text); }
+  .diff-line.del .diff-sign { color: var(--vz-failed-text); }
+
+  /* Terminal Log */
+  .term-out {
+    padding: 12px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    line-height: 18px;
+    color: var(--vz-text-soft);
+    white-space: pre-wrap;
+  }
+
+  /* Branch Popover */
+  .popover {
+    position: absolute;
+    top: 52px;
+    right: 20px;
+    width: 280px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border-strong);
+    border-radius: 10px;
+    box-shadow: var(--vz-shadow-popover);
+    padding: 6px;
+    display: none;
+    z-index: 40;
+  }
+  .popover.open { display: block; }
+  .popover-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 6px; }
+  .popover-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 6px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    color: var(--vz-text);
+    cursor: pointer;
+  }
+  .popover-row:hover:not(.disabled) { background: var(--vz-surface); }
+  .popover-row.disabled { color: var(--vz-text-faint); cursor: not-allowed; }
+  .popover-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--vz-text); flex-shrink: 0; }
+  .popover-dot.empty { background: transparent; }
+  .popover-rule { border-top: 1px dotted var(--vz-border-strong); margin: 4px 0; }
+
+  /* Dialog (New Worktree) */
+  .dialog-scrim {
+    position: fixed;
+    inset: 0;
+    background: var(--vz-scrim);
+    display: none;
+    place-items: center;
+    z-index: 100;
+  }
+  .dialog-scrim.open { display: grid; }
+  .dialog {
+    width: 400px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border-strong);
+    border-radius: 12px;
+    box-shadow: var(--vz-shadow-dialog);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; }
+  .dialog-title { font-size: 15px; font-weight: 600; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 13px; font-weight: 500; color: var(--vz-text-soft); }
+  .field input, .field select {
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--vz-border);
+    background: var(--vz-well-bg);
+    box-shadow: var(--vz-shadow-well);
+    color: var(--vz-text);
+    font: inherit;
+    font-size: 13.5px;
+    outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--vz-live); }
+  .field .help { font-size: 12px; color: var(--vz-text-faint); }
+  .dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+
+  .hidden { display: none !important; }
+  svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+  /* Spec-driven additions */
+  button, textarea { font: inherit; }
+  :focus-visible { outline: 2px solid var(--vz-focus); outline-offset: 2px; }
+  .composer-input:focus-visible { outline: none; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .page-title { min-width: 0; }
+  #currentBranchLabel { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+  .wt-row { width: 100%; border: 0; background: transparent; text-align: left; }
+  .wt-row .fact { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--vz-text-faint); }
+  .st { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; border: 1.5px solid var(--vz-border-hover); }
+  .st.proven { background: var(--vz-text-faint); border-color: var(--vz-text-faint); }
+  .st.building { background: var(--vz-live); border-color: var(--vz-live); }
+  .st.waiting { background: var(--vz-retrying); border-color: var(--vz-retrying); }
+  .st.broken { background: var(--vz-failed); border-color: var(--vz-failed); }
+  .w-waiting { color: var(--vz-retrying) !important; }
+  .w-broken { color: var(--vz-failed-text) !important; }
+  .spec-title { font-size: 15px; font-weight: 600; text-wrap: balance; }
+  .spec-why { font-size: 13px; line-height: 20px; color: var(--vz-text-muted); margin-top: 4px; }
+  .spec-path { font-size: 11px; color: var(--vz-text-faint); margin-top: 6px; }
+  .spec-sec { border-top: 1px dotted var(--vz-border-strong); padding-top: 14px; }
+  .spec-sec h3 { font-size: 13px; font-weight: 600; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .spec-sec h3 span { font-weight: 400; font-size: 12.5px; color: var(--vz-text-faint); }
+  .req { margin: 0 -8px; border-radius: 8px; }
+  .req.flash { background: var(--vz-raised); }
+  .req-top { width: 100%; border: 0; background: transparent; color: var(--vz-text); text-align: left; display: grid; grid-template-columns: 8px 22px 1fr auto; gap: 8px; align-items: baseline; padding: 8px; border-radius: 8px; cursor: pointer; font-size: 13px; line-height: 19px; }
+  .req-top:hover { background: var(--vz-surface); }
+  .req-top .mono, .req-top .word { font-size: 11.5px; color: var(--vz-text-faint); }
+  .req-body { padding: 2px 8px 10px 46px; font-size: 12.5px; line-height: 18px; color: var(--vz-text-muted); display: none; }
+  .req.open .req-body { display: grid; gap: 8px; }
+  .evk { display: block; font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--vz-text-faint); margin-bottom: 1px; }
+  .phasebar { display: flex; gap: 6px; align-items: center; }
+  .phasebar .seg button:disabled { cursor: default; opacity: .45; }
+  .task { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; padding: 8px; border-radius: 8px; font-size: 13px; line-height: 19px; align-items: start; color: var(--vz-text-soft); }
+  .task:hover { background: var(--vz-surface); }
+  .task .box { width: 18px; height: 18px; border: 1px solid var(--vz-border-strong); border-radius: 5px; display: grid; place-items: center; color: var(--vz-ground); background: var(--vz-panel); margin-top: 1px; flex-shrink: 0; }
+  .task.done .box { background: var(--vz-live); border-color: var(--vz-live); }
+  .task.blocked .box { background: var(--vz-retrying); border-color: var(--vz-retrying); }
+  .task .tword { font-size: 11px; color: var(--vz-text-faint); white-space: nowrap; padding-top: 2px; }
+  .task.blocked .tword { color: var(--vz-retrying); }
+  .planlist { list-style: none; display: grid; gap: 8px; font-size: 13px; line-height: 19px; color: var(--vz-text-soft); }
+  .planlist small { display: block; font-size: 12.5px; color: var(--vz-text-faint); }
+  .doc-col { max-width: 768px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; padding-top: 4px; }
+  .doc-title { font-size: 20px; font-weight: 600; color: var(--vz-text); line-height: 1.3; }
+  .doc-why { font-size: 15px; line-height: 24px; color: var(--vz-text-muted); margin-top: 6px; }
+  .doc-hint { font-size: 12.5px; color: var(--vz-text-faint); display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .float-comment { position: fixed; z-index: 80; display: none; padding: 4px; background: var(--vz-panel); border: 1px solid var(--vz-border-strong); border-radius: 10px; box-shadow: var(--vz-shadow-lift); }
+  .float-comment.open { display: inline-flex; }
+  .quote-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; background: var(--vz-surface); border: 1px solid var(--vz-border); font-size: 12.5px; color: var(--vz-text-soft); max-width: 100%; }
+  .quote-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .quote-chip button { border: 0; background: transparent; color: var(--vz-text-faint); cursor: pointer; display: grid; place-items: center; padding: 2px; border-radius: 4px; }
+  .quote-chip button:hover { background: var(--vz-raised); color: var(--vz-text); }
+  .inline-comments { display: grid; gap: 8px; margin-top: 6px; }
+  .comment-item { border: 1px solid var(--vz-border); border-radius: 10px; padding: 10px 12px; background: var(--vz-surface); display: grid; gap: 6px; }
+  .comment-quote { font-size: 12px; color: var(--vz-text-faint); border-left: 2px dotted var(--vz-border-strong); padding-left: 8px; font-style: italic; }
+  .comment-text { font-size: 13.5px; color: var(--vz-text); line-height: 20px; }
+  .comment-meta { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--vz-text-faint); }
+  .hl-mark { background: var(--vz-retrying-bg); border-bottom: 1px solid var(--vz-retrying-line); border-radius: 3px; padding: 0 2px; }
+  .review-tabs { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 20px 10px 24px; flex-shrink: 0; border-bottom: 1px dotted var(--vz-border-strong); }
+  .review-tabs-list { display: flex; align-items: center; gap: 4px; overflow-x: auto; min-width: 0; }
+  .editor-surface { font-family: "JetBrains Mono", monospace; font-size: 12.5px; line-height: 21px; padding: 8px 0 20px; }
+  .editor-surface .diff-line { padding: 0 24px; }
+  .editor-surface .diff-ln { width: 38px; padding-right: 14px; }
+  .gutter { width: 3px; flex-shrink: 0; margin-right: 8px; border-radius: 1px; }
+  .gutter.add { background: var(--vz-live); }
+  .gutter.mod { background: var(--vz-retrying); }
+  .browser-bar { display: flex; align-items: center; gap: 8px; padding: 10px 24px; border-bottom: 1px dotted var(--vz-border-strong); }
+  .activity-strip { max-width: 792px; margin: 0 auto 6px; padding: 0 6px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--vz-text-muted); }
+  .activity-strip .mono-step { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--vz-text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .activity-strip button { border: 0; background: transparent; color: var(--vz-text-faint); font-size: 12px; cursor: pointer; padding: 2px 6px; border-radius: 5px; }
+  .activity-strip button:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .url-pill { flex: 1; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--vz-well-bg); box-shadow: var(--vz-shadow-well); font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--vz-text-soft); min-width: 0; }
+  .url-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .review-tab { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 10px; border-radius: 7px; border: 1px solid transparent; background: transparent; color: var(--vz-text-muted); font-family: "JetBrains Mono", monospace; font-size: 11.5px; cursor: pointer; white-space: nowrap; }
+  .review-tab:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .review-tab.active { background: var(--vz-panel); color: var(--vz-text); border-color: var(--vz-border-strong); box-shadow: var(--vz-shadow-key); }
+  .review-tab .x { width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; color: var(--vz-text-faint); }
+  .review-tab .x:hover { background: var(--vz-raised); color: var(--vz-text); }
+  .doc-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .draft-pill { font-family: "JetBrains Mono", monospace; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: var(--vz-retrying-bg); color: var(--vz-retrying); border: 1px solid var(--vz-retrying-line); }
+  .sent-pill { font-family: "JetBrains Mono", monospace; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: var(--vz-raised); color: var(--vz-text-faint); }
+  .plain { list-style: none; display: grid; gap: 6px; font-size: 13px; line-height: 19px; color: var(--vz-text-soft); }
+  .plain small { display: block; font-size: 12.5px; color: var(--vz-text-faint); }
+  .rk { font-family: "JetBrains Mono", monospace; font-size: 11.5px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--vz-border-strong); box-shadow: var(--vz-shadow-key); background: var(--vz-panel); color: var(--vz-text); cursor: pointer; }
+  .rk:hover { background: var(--vz-raised); }
+  .rk:active { transform: translateY(1px); box-shadow: none; }
+  .card { border: 1px solid var(--vz-border-strong); border-radius: 12px; padding: 16px; display: grid; gap: 12px; }
+  .card h4 { font-size: 15px; font-weight: 600; }
+  .card p, .card .was, .card .now { font-size: 13.5px; line-height: 20px; color: var(--vz-text-soft); }
+  .was, .now { display: grid; grid-template-columns: 44px 1fr; gap: 8px; }
+  .was b, .now b { font-weight: 400; color: var(--vz-text-faint); font-size: 12.5px; }
+  .was span { text-decoration: line-through; color: var(--vz-text-muted); }
+  .card-foot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+  .card-foot .note { margin-right: auto; font-size: 12.5px; color: var(--vz-text-faint); }
+  .choice { width: 100%; text-align: left; border: 1px solid var(--vz-border-strong); box-shadow: var(--vz-shadow-key); background: var(--vz-panel); color: var(--vz-text); border-radius: 8px; padding: 9px 12px; font-size: 13px; cursor: pointer; }
+  .choice:hover { background: var(--vz-surface); }
+  .choice small { display: block; font-size: 12.5px; color: var(--vz-text-faint); }
+  .record { font-size: 13px; color: var(--vz-text-muted); }
+  .scope { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--vz-text-muted); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+  .scope:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .meta-pill { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; border: 1px solid var(--vz-border); border-radius: 5px; background: transparent; color: var(--vz-text-faint); font-family: "JetBrains Mono", monospace; font-size: 10.5px; cursor: pointer; white-space: nowrap; transition: border-color .12s, color .12s, background .12s; }
+  .meta-pill:hover { border-color: var(--vz-border-strong); background: var(--vz-surface); color: var(--vz-text); }
+  .project-meta { display: flex; align-items: center; gap: 5px; padding: 2px 10px 8px 28px; flex-wrap: wrap; }
+  .skill-tag { font-family: "JetBrains Mono", monospace; font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--vz-raised); color: var(--vz-text-faint); margin-left: auto; }
+  .skill-tag.proj { background: var(--vz-live-bg); color: var(--vz-live-text); }
+  .activity-strip { max-width: 792px; margin: 0 auto 8px; padding: 5px 10px; border-radius: 8px; background: var(--vz-surface); border: 1px solid var(--vz-border); display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--vz-text-muted); }
+  .activity-strip .mono-step { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--vz-text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .activity-strip button { border: 0; background: transparent; color: var(--vz-text-muted); font-size: 11.5px; font-weight: 500; cursor: pointer; padding: 2px 7px; border-radius: 5px; white-space: nowrap; }
+  .activity-strip button:hover { background: var(--vz-raised); color: var(--vz-text); }
+  .grp { font-size: 13px; font-weight: 500; display: flex; gap: 8px; align-items: baseline; padding: 8px 0 2px; }
+  .grp-act { display: flex; gap: 8px; padding: 4px 0 8px; }
+  .quiet { font-size: 13px; line-height: 20px; color: var(--vz-text-muted); }
+  .prose .rk { line-height: 18px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- 66px Rail -->
+  <nav class="rail" aria-label="Primary">
+    <button class="rail-item flat" title="Home">
+      <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+    </button>
+
+    <button class="rail-item active" title="Linus">
+      <div class="sigil">
+        <span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span>
+        <span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span>
+        <span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span>
+        <span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span>
+        <span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span>
+      </div>
+      <span class="rail-dot" title="Running"></span>
+    </button>
+
+    <button class="rail-item" title="Ada">
+      <div class="sigil">
+        <span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span>
+        <span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span>
+        <span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span>
+        <span class="on"></span><span></span><span></span><span></span><span class="on"></span>
+        <span></span><span class="on"></span><span></span><span class="on"></span><span></span>
+      </div>
+    </button>
+
+    <button class="rail-item dashed" title="New agent">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+
+    <div class="rail-spacer"></div>
+
+    <div class="rail-foot">
+      <button class="rail-item flat" title="Search (⌘K)">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+      <button class="rail-item flat" id="railThemeBtn" title="Toggle light / dark theme">
+        <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+      <button class="rail-item flat" title="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <div class="avatar" title="Ganesha">G</div>
+    </div>
+  </nav>
+
+  <!-- 256px Agent Sidebar -->
+  <aside class="sidebar">
+    <div class="agent-head">
+      <div class="agent-head-face">
+        <div class="sigil sm">
+          <span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span>
+          <span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span>
+          <span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span>
+          <span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span>
+          <span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span>
+        </div>
+      </div>
+      <div>
+        <div class="agent-head-name">Linus</div>
+        <div class="agent-head-state"><span class="dot-live"></span> ready</div>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="truncate">Artifacts</span>
+    </div>
+    <div class="nav-row">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span class="truncate">Schedule</span>
+    </div>
+
+    <!-- Projects Section -->
+    <div class="nav-group-label">
+      <span>Projects</span>
+      <button class="nav-group-btn" id="openProjectBtn" title="Open a project folder">
+        <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+
+    <div class="project-block">
+      <div class="project-row">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span>vizier</span><span class="path-hint">master</span>
+      </div>
+      <div class="project-meta">
+        <button class="meta-pill" data-diff=".vizier/settings.json" title="Active permission preset (.vizier/settings.json)">balanced</button>
+        <button class="meta-pill" data-diff="AGENTS.md" title="Active project instructions">AGENTS.md</button>
+      </div>
+      <div class="project-children" id="threads"></div>
+    </div>
+
+    <!-- Regular Sessions -->
+    <div class="nav-group-label">
+      <span>Sessions</span>
+      <button class="nav-group-btn" title="New chat">
+        <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div class="nav-row"><span class="truncate">Release notes for 0.14</span></div>
+    <div class="nav-row"><span class="truncate">Compare Postgres poolers</span></div>
+    <div class="nav-row"><span class="truncate">Weekly dream review</span></div>
+
+    <div class="sidebar-spacer"></div>
+
+    <div class="sidebar-foot">
+      <div class="nav-row">
+        <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span class="truncate">Connections</span>
+      </div>
+      <div class="nav-row">
+        <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        <span class="truncate">Usage</span>
+        <span class="fact">$1.42</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Page Inset + Resize Handle + Right Side Inset -->
+  <div class="insets">
+    <main class="page-inset">
+      <header class="page-header">
+        <div class="page-title-group">
+          <h1 class="page-title" id="headerTitle">Survive dropped clients</h1>
+          <div class="seg" id="mainViewTabs">
+            <button data-view="chat">Chat</button>
+            <button data-view="review" class="active">Review</button>
+            <button data-view="browser">Browser</button>
+          </div>
+        </div>
+
+        <div class="lifted-box">
+          <button class="btn btn-secondary" id="branchBtn" title="Switch branch">
+            <svg viewBox="0 0 24 24"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+            <span class="mono" id="currentBranchLabel">fix-stream-backpressure</span>
+          </button>
+          <button class="btn btn-secondary held" id="changesBtn" title="Toggle workspace panel">
+            <span class="mono" id="changesBadge" style="font-size:11.5px;">
+              <span class="stat-add">+42</span> <span class="stat-del">-11</span> · 3
+            </span>
+          </button>
+          <button class="btn btn-ghost btn-icon" id="toggleInsetBtn" title="Toggle side panel">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+          </button>
+        </div>
+
+        <!-- Branch Popover -->
+        <div class="popover" id="branchPopover" role="menu">
+          <div class="popover-head">
+            <span class="mono" style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:var(--vz-text-faint);">Branches</span>
+            <button class="btn btn-ghost btn-icon" id="closeBranchBtn" style="width:22px;height:22px;">
+              <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="popover-row" data-branch="fix-stream-backpressure">
+            <span class="popover-dot"></span>
+            <span>fix-stream-backpressure</span>
+          </div>
+          <div class="popover-row" data-branch="master">
+            <span class="popover-dot empty"></span>
+            <span>master</span>
+          </div>
+          <div class="popover-row disabled" title="Checked out in another worktree">
+            <span class="popover-dot empty"></span>
+            <span>feat-project-proto</span>
+            <span class="wt-badge" style="margin-left:auto;">wt</span>
+          </div>
+          
+        </div>
+      </header>
+
+      <div class="review-tabs hidden" id="reviewTabs"></div>
+      <div class="chat-scroll" id="chatScroll">
+        <div class="chat-col" id="chatCol"></div>
+      </div>
+
+      <!-- Lifted Message Box -->
+      <div class="composer-wrap">
+        <div class="host-line hidden" id="hostLine">
+          <span class="dot-live"></span>
+          <span>Commands run on host <strong style="font-weight:500;color:var(--vz-text);">ganesh-mbp</strong></span>
+        </div>
+
+        <div class="activity-strip hidden" id="activityStrip"></div>
+        <div class="composer">
+          <!-- @file Mention Popover -->
+          <div class="mention-popover" id="mentionPopover">
+            <div class="mention-popover-label">Files in project</div>
+            <div class="mention-item selected" data-insert="@crates/vizier-core/src/agents/stream.rs ">
+              <span>stream.rs</span><span class="dir">crates/vizier-core/src/agents/</span>
+            </div>
+            <div class="mention-item" data-insert="@crates/vizier-http/src/ws.rs ">
+              <span>ws.rs</span><span class="dir">crates/vizier-http/src/</span>
+            </div>
+            <div class="mention-item" data-insert="@crates/vizier-core/src/agents/stream_tests.rs ">
+              <span>stream_tests.rs</span><span class="dir">crates/vizier-core/src/agents/</span>
+            </div>
+          </div>
+
+          <div class="quote-chip hidden" id="quoteChip">
+            <svg viewBox="0 0 24 24" style="width:13px;height:13px;color:var(--vz-text-faint);"><path d="M9 17H4l3-7V5h6v5l-3 7Zm11 0h-5l3-7V5h6v5l-3 7Z"/></svg>
+            <span id="quoteChipText"></span>
+            <button id="clearQuoteBtn" title="Remove quote"><svg viewBox="0 0 24 24" style="width:12px;height:12px;"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+          </div>
+          <textarea class="composer-input" id="composerInput" rows="1" placeholder="Say what should be true, or ask… @ for files, / for skills"></textarea>
+
+          <div class="composer-row">
+            <div class="composer-left">
+              <button class="btn btn-ghost btn-icon" title="Attach file">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+
+              <button class="scope" id="scope" title="Open the spec"></button>
+
+              <button class="btn btn-ghost" id="skillBtn" title="Invoke command or skill (/)" style="font-family:JetBrains Mono,monospace;font-size:12px;">/</button><div class="popover" id="skillPopover" style="bottom:48px;left:0;min-width:270px;"><div class="popover-head"><span>Commands &amp; Skills</span></div><div class="popover-row skill-item" data-insert="/specify "><span class="mono">/specify</span><span class="skill-tag">sdd</span></div><div class="popover-row skill-item" data-insert="/plan "><span class="mono">/plan</span><span class="skill-tag">sdd</span></div><div class="popover-row skill-item" data-insert="/tasks "><span class="mono">/tasks</span><span class="skill-tag">sdd</span></div><div class="popover-rule"></div><div class="popover-row skill-item" data-insert="/review-diff "><span class="mono">/review-diff</span><span class="skill-tag proj">project</span></div><div class="popover-row skill-item" data-insert="/commit "><span class="mono">/commit</span><span class="skill-tag">global</span></div></div><button class="btn btn-ghost btn-icon" id="mentionBtn" title="Reference a project file">
+                <span class="mono" style="font-size:12px;">@file</span>
+              </button>
+            </div>
+
+            <div class="composer-right">
+              <div class="context-chip" title="34% context used · claude-sonnet-4">
+                <span class="ring"></span>
+                <span class="mono" style="font-size:11.5px;">sonnet-4 · High</span>
+              </div>
+              <button class="send-btn" id="sendBtn" title="Send (Enter)">
+                <svg viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 16px Gap with Drag Resize Handle -->
+    <div class="resize-handle" id="resizeHandle" title="Drag to resize side panel"></div>
+
+    <!-- Right Side Inset -->
+    <aside class="side-inset" id="sideInset">
+      <div class="side-head">
+        <div class="seg" id="insetTabs">
+          <button data-tab="spec">Spec</button>
+          <button data-tab="files">Files</button>
+          <button data-tab="terminal">Terminal</button>
+        </div>
+        <button class="btn btn-ghost btn-icon" id="closeInsetBtn" title="Close panel (Esc)">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="side-body" id="tab-spec"></div>
+      <div class="side-body hidden" id="tab-files">
+        <div class="entry-list">
+          <div class="entry-row"><svg viewBox="0 0 24 24" style="color:var(--vz-text-faint);"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="entry-name">crates/vizier-core/src/agents/</span></div>
+          <div class="entry-row" data-diff="stream.rs" style="padding-left:22px;"><span class="entry-status">M</span><span class="entry-name">stream.rs</span><span class="entry-fact"><span class="stat-add">+18</span> <span class="stat-del">-6</span></span></div>
+          <div class="entry-row" data-diff="stream_tests.rs" style="padding-left:22px;"><span class="entry-status">A</span><span class="entry-name">stream_tests.rs</span><span class="entry-fact"><span class="stat-add">+15</span></span></div>
+          <div class="entry-row"><svg viewBox="0 0 24 24" style="color:var(--vz-text-faint);"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="entry-name">crates/vizier-http/src/</span></div>
+          <div class="entry-row" data-diff="ws.rs" style="padding-left:22px;"><span class="entry-status">M</span><span class="entry-name">ws.rs</span><span class="entry-fact"><span class="stat-add">+6</span> <span class="stat-del">-2</span></span></div>
+          <div class="entry-row" data-diff="config.rs"><span class="entry-status">M</span><span class="entry-name">config.rs</span><span class="entry-fact"><span class="stat-add">+3</span> <span class="stat-del">-3</span></span></div>
+          <div class="entry-row"><svg viewBox="0 0 24 24" style="color:var(--vz-text-faint);"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="entry-name">.vizier/</span></div>
+          <div class="entry-row" data-diff=".vizier/settings.json" style="padding-left:22px;"><span class="entry-name">settings.json</span><span class="entry-fact">balanced</span></div>
+          <div class="entry-row" data-diff="AGENTS.md"><span class="entry-name">AGENTS.md</span><span class="entry-fact">active</span></div>
+          <div class="entry-row" data-diff="Readme.md"><span class="entry-name">Readme.md</span><span class="entry-fact">4.2 KB</span></div>
+        </div>
+      </div>
+
+      <!-- TAB: Terminal -->
+      <div class="side-body hidden" id="tab-terminal">
+        <div class="code-box">
+          <div class="code-head">
+            <span class="dot-live"></span>
+            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">$ cargo test -p vizier-core stream</span>
+            <span style="color:var(--vz-live-text);">0</span>
+            <span style="color:var(--vz-text-faint);">1.4s</span>
+          </div>
+          <div class="term-out">running 6 tests
+test agents::stream_tests::emits_events_in_order ... ok
+test agents::stream_tests::evicts_stalled_subscriber ... ok
+test agents::stream_tests::fanout_multiple_clients ... ok
+test agents::stream_tests::drops_closed_receiver ... ok
+test agents::stream_tests::preserves_turn_order ... ok
+test agents::stream_tests::resync_after_lagged ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const SIGIL = document.querySelector(".agent-head-face").innerHTML;
+  const rk = (id) => `<button class="rk" data-req="${id}">${id}</button>`;
+  const WORD = { draft: "Draft", agreed: "Agreed", building: "Building", proven: "Proven", waiting: "Needs you", broken: "Not true now" };
+
+  const user = (html, time) => `<div class="msg-user"><div class="msg-user-bubble">${html}</div><div class="msg-meta">${time}</div></div>`;
+  const agent = (html, time) => `<div class="msg-agent"><div class="msg-agent-head">${SIGIL}<span class="msg-agent-name">Linus</span><span class="msg-meta">${time}</span></div>${html}</div>`;
+  const prose = (html) => `<div class="prose"><p>${html}</p></div>`;
+  const trail = (sum, steps) => `<div class="activity collapsed"><div class="activity-summary"><svg viewBox="0 0 24 24" style="width:13px;height:13px"><path d="m6 9 6 6 6-6"/></svg><span>${sum}</span></div><div class="activity-steps">${steps.map(([v, t, s]) => `<div class="activity-step"><span class="verb">${v}</span><span class="target">${t}</span><span class="stat">${s}</span></div>`).join("")}</div></div>`;
+
+  const T = {
+    shape: {
+      name: "Resume uploads", branch: "resume-uploads", stat: "",
+      spec: {
+        gate: true,
+        title: "An interrupted upload carries on where it stopped",
+        why: "Large files start over after a short disconnect, so people on weak connections never finish one.",
+        path: "specs/106-resume-uploads.md",
+        reqs: [
+          { id: "R1", s: "draft", t: "After a disconnect, an upload continues from the last part the server kept.", proof: "Cut the connection at 60%, reconnect, count the bytes sent again.", src: "Not run yet. Nothing is checked until the spec is agreed." },
+          { id: "R2", s: "draft", t: "The file that arrives is identical to the one sent.", proof: "Compare checksums after three interruptions.", src: "Not run yet. Nothing is checked until the spec is agreed." },
+          { id: "R3", s: "waiting", t: "An unfinished upload is kept for a time still to be decided.", proof: "Once you pick a time, this becomes checkable.", src: "Missing a value only you can set. No default in Linus's memory or AGENTS.md, so Linus stopped here." }
+        ],
+        not: ["Resuming on a different device", "Uploads from Discord and Telegram"],
+        dec: [["Parts are kept in the blob store, not in the database", "From Linus's memory: how vizier stores user bytes"]]
+      },
+      changes: [],
+      chat: () => user("Uploads restart from zero when my wifi drops. Make them resume.", "11:20")
+        + agent(trail("Read 4 files, recalled 1 memory", [["read", "crates/vizier-http/src/uploads.rs", "lines 1–180"], ["recall", "how vizier stores user bytes", "memory"]])
+        + prose(`I drafted a spec: ${rk("R1")} and ${rk("R2")} follow from what you said. One thing I can't decide for you.`)
+        + (T.shape.answer
+          ? `<div class="record">How long to keep an unfinished upload: ${T.shape.answer}</div>`
+          : `<div class="card"><h4>How long should an unfinished upload be kept?</h4><button class="choice" data-act="answer" data-v="24 hours">24 hours<small>Covers a closed laptop overnight</small></button><button class="choice" data-act="answer" data-v="7 days">7 days<small>Kinder to people, uses more storage</small></button></div>`)
+        + (T.shape.agreed ? "" : `<div class="card"><h4>Agree on three requirements</h4><p>Linus can only read until you agree. After that it works in its own worktree, on these requirements and nothing else.</p><div class="card-foot"><span class="note">${T.shape.answer ? "Nothing left to decide" : "1 question left"}</span><button class="btn btn-secondary" data-tab-open="spec">Read the spec</button><button class="btn btn-primary" data-act="agree" ${T.shape.answer ? "" : "disabled"}>Agree and build</button></div></div>`), "11:22")
+        + (T.shape.agreed ? agent(prose(`Agreed. Starting with ${rk("R1")}, test first.`), "Just now") : "")
+    },
+    build: {
+      name: "Survive dropped clients", branch: "survive-dropped-clients", stat: "+42 −11",
+      spec: {
+        title: "A dropped client never stalls an agent's turn",
+        why: "When a browser disconnects mid-turn, its full channel blocks the tool loop for everyone else.",
+        path: "specs/105-dropped-clients.md",
+        reqs: [
+          { id: "R1", s: "proven", t: "A turn finishes even when a client stops reading.", proof: "evicts_stalled_subscriber", src: "Passed 11:44, exit 0, in worktree survive-dropped-clients @ a3f9c1e. If stream.rs changes again, this expires until rerun.", files: ["stream.rs", "stream_tests.rs"] },
+          { id: "R2", s: "proven", t: "Other clients receive every event, in order.", proof: "fanout_multiple_clients", src: "Passed 11:44, exit 0, same run as R1.", files: ["stream.rs"] },
+          { id: "R3", s: "waiting", t: "A client that reconnects misses nothing.", proof: "Drop a client, reconnect, compare every event.", src: "Blocked 11:46. Events are not stored, so there is nothing to replay. Linus left the choice in the chat; R4 is unaffected.", files: ["ws.rs"] },
+          { id: "R4", s: "agreed", t: "Each dropped client is recorded once in the log.", proof: "One line per drop, with ten clients dropped.", src: "Agreed 11:43. Planned check, not run yet." }
+        ],
+        not: ["Changing the size of the event buffer", "Discord and Telegram readers"],
+        dec: [["Drop the slow client instead of waiting for it", "You, in this chat, 11:43"], ["No new dependency for channels", "From Linus's memory: your preferences for vizier"]],
+        plan: {
+          approach: [
+            ["Evict instead of waiting", "Keep the bounded mpsc channel; try_send, and drop subscribers whose buffer is full."],
+            ["Tell, don't replay", "Emit one Lagged frame per eviction; the WebUI resyncs by reloading the turn."],
+            ["Prove the stall is gone", "A stalled receiver plus a healthy one, in stream_tests.rs."]
+          ],
+          risks: [
+            ["Slow networks evict more often", "Accepted: a dropped client can reconnect and resync."],
+            ["Lagged could spam", "Emit at most once per eviction, never per event."]
+          ]
+        },
+        tasks: [
+          { id: "T1", req: "R1", s: "done", t: "Replace blocking send with try_send and evict lagged subscribers" },
+          { id: "T2", req: "R2", s: "done", t: "Fan every event out to the remaining subscribers, in order" },
+          { id: "T3", req: "R3", s: "blocked", t: "Replay missed events when a client reconnects" },
+          { id: "T4", req: "R4", s: "active", t: "Log each dropped client exactly once" }
+        ]
+      },
+      changes: [
+        { r: "R1", files: [["M", "stream.rs", "+18 −6"], ["A", "stream_tests.rs", "+15"]] },
+        { r: "R3", files: [["M", "ws.rs", "+6 −2"]] },
+        { r: null, files: [["M", "config.rs", "+3 −3"]], note: "Renamed a constant while passing by. No requirement asks for it." }
+      ],
+      chat: () => user(`When a client disconnects mid-turn the tool loop stalls. See <span class="mention-chip">@stream.rs</span>`, "11:40")
+        + agent(`<div class="record">Spec agreed at 11:43, 4 requirements</div>`
+        + trail("Edited 4 files, ran 1 command", [["edit", "stream.rs", "R1"], ["write", "stream_tests.rs", "R1"], ["edit", "ws.rs", "R3"], ["shell", "cargo test -p vizier-core stream", "6 passed"]])
+        + prose(`${rk("R1")} and ${rk("R2")} are proven. ${rk("R3")} is not possible as we wrote it: the server forgets events once they are sent, so there is nothing to replay.`)
+        + (T.build.amended ? `<div class="record">${T.build.amended}</div>`
+          : `<div class="card"><h4>Change R3?</h4><div class="was"><b>Agreed</b><span>A client that reconnects misses nothing.</span></div><div class="now"><b>New</b><span>A client that reconnects is told it missed events, and reloads the conversation.</span></div><p>Keeping it as agreed means storing events, about two more files and a new table.</p><div class="card-foot"><span class="note">R4 continues meanwhile</span><button class="btn btn-secondary" data-act="keep">Keep as agreed</button><button class="btn btn-primary" data-act="amend">Change R3</button></div></div>`), "11:46")
+    },
+    drift: {
+      name: "Retry failed webhooks", branch: "master", stat: "",
+      spec: {
+        title: "A failed webhook is retried, then reported",
+        why: "Webhooks that failed once were lost without anyone knowing.",
+        path: "specs/098-webhook-retries.md",
+        reqs: [
+          { id: "R1", s: "proven", t: "A failed webhook is tried again up to five times.", proof: "retries_five_times", src: "Passed today 09:00 on master @ 91bd204.", files: ["webhooks.rs"] },
+          { id: "R2", s: "broken", t: "The wait doubles after each try.", proof: "backoff_doubles", src: "Failed today 09:00 on master @ 8f2c1ab. Last passed 28 Dec @ 77aa10c.", files: ["webhooks.rs"] },
+          { id: "R3", s: "proven", t: "After the last try, the owner is notified.", proof: "notifies_owner", src: "Passed today 09:00 on master @ 91bd204." }
+        ],
+        not: ["Retrying webhooks by hand"],
+        dec: [["Five tries, not unlimited", "You, 12 Dec"]],
+        plan: {
+          approach: [["Retry with backoff", "Double the wait after each failure, up to five tries, then notify the owner."]],
+          risks: [["Retry storms", "Capped at five tries per webhook."]]
+        },
+        tasks: [
+          { id: "T1", req: "R1", s: "done", t: "Retry failed webhooks up to five times" },
+          { id: "T2", req: "R2", s: "broken", t: "Double the wait after each try" },
+          { id: "T3", req: "R3", s: "done", t: "Notify the owner after the last try" }
+        ]
+      },
+      changes: [],
+      chat: () => `<div class="record" style="text-align:center">Finished 14 Dec. Linus checks this spec again when master changes.</div>`
+        + agent(trail("Checked 3 requirements against master", [["shell", "cargo test -p vizier-core webhooks", "1 failed"], ["git", "log webhooks.rs", "2 commits"]])
+        + prose(`${rk("R2")} stopped being true. Commit <code>8f2c1ab</code> replaced the doubling wait with a fixed 30 seconds. I can't tell whether that was on purpose.`)
+        + (T.drift.done ? `<div class="record">${T.drift.done}</div>`
+          : `<div class="card"><h4>Which one is right?</h4><button class="choice" data-act="fixcode">The spec<small>Bring back the doubling wait in the code</small></button><button class="choice" data-act="fixspec">The code<small>Change R2 to a fixed 30 seconds, and note why</small></button></div>`), "09:00")
+    },
+    quick: {
+      name: "Fix typo in the readme", branch: "master", stat: "+1 −1", spec: null,
+      changes: [{ r: "quick", files: [["M", "Readme.md", "+1 −1"]] }],
+      chat: () => user("“recieve” in the readme, fix it", "10:02")
+        + agent(trail("Edited 1 file", [["edit", "Readme.md", "+1 −1"]]) + prose("Fixed. This was small enough to do without a spec."), "10:02")
+    },
+    propose: {
+      name: "Split billing webhooks", branch: "master", stat: "", spec: null, changes: [],
+      chat: () => user("Split the billing webhooks into their own module.", "08:50")
+        + agent(trail("Sized the change: 6 files, payment path", [["grep", "\"billing_webhook\"", "23 matches"], ["read", "crates/vizier-core/src/billing/mod.rs", "lines 1–220"]])
+        + prose(`This reaches into the payment path, so a mistake is expensive to undo. Want a spec first? It would pin down retry behaviour and what must not change. You can also tell me anytime: “write a spec for this.”`)
+        + (T.propose.decided ? `<div class="record">${T.propose.decided}</div>` : `<div class="card"><h4>Spec first?</h4><p>Optional. Skip it and I work directly, without asking again unless the scope grows.</p><div class="card-foot"><span class="note">6 files · payment path</span><button class="btn btn-secondary" data-act="justdoit">Just do it</button><button class="btn btn-primary" data-act="writespec">Write a spec</button></div></div>`)
+        + (T.propose.spec && !T.propose.agreed ? `<div class="card"><h4>Agree on two requirements</h4><p>Nothing in the spec pane is checked until you agree. Then I work in my own worktree, on these requirements and nothing else.</p><div class="card-foot"><span class="note">Draft only</span><button class="btn btn-secondary" data-tab-open="spec">Read the spec</button><button class="btn btn-primary" data-act="agree">Agree and build</button></div></div>` : ""), "08:51")
+    }
+  };
+
+  const DIFF = {
+    "stream.rs": [["del", "for tx in self.subscribers.lock().iter() {"], ["del", "    let _ = tx.send(event.clone()).await;"], ["add", "self.subscribers.lock().retain(|tx| {"], ["add", "    tx.try_send(event.clone()).is_ok()"], ["add", "});"]],
+    "stream_tests.rs": [["add", "async fn evicts_stalled_subscriber() {"], ["add", "    let sink = StreamSink::new(2);"], ["add", "    let _stalled = sink.subscribe();"]],
+    "ws.rs": [["del", "socket.send(ev.into_msg()).await?;"], ["add", "if socket.send(ev.into_msg()).await.is_err() {"], ["add", "    break;"], ["add", "}"]],
+    "config.rs": [["del", "const BUF: usize = 64;"], ["add", "const EVENT_BUFFER: usize = 64;"]],
+    "Readme.md": [["del", "Agents recieve messages from any channel."], ["add", "Agents receive messages from any channel."]]
+  };
+
+  let cur = "build", view = "review", tab = "spec", open = null, pendingQuote = null, unread = 0, liveActivity = { state: "wait", text: "Needs you · R3 reconnect behavior" };
+  let docMode = "structured", fileMode = "file";
+  let openTabs = [
+    { id: "spec", label: "spec.md" },
+    { id: "plan", label: "plan.md" },
+    { id: "file:stream.rs", label: "stream.rs" }
+  ];
+  let activeReview = "spec";
+  const COMMENTS = {
+    build: [
+      { id: "c1", target: "spec", status: "draft", quote: "A client that reconnects misses nothing.", author: "You", time: "11:45", text: "Reloading the conversation on reconnect is totally fine — let's not add a new event table just for this." }
+    ]
+  };
+  const FULL_FILE = {
+    "stream.rs": [
+      "use tokio::sync::mpsc::{self, error::TrySendError};",
+      "use std::sync::Mutex;",
+      "",
+      "pub struct StreamSink {",
+      "    subscribers: Mutex<Vec<mpsc::Sender<StreamEvent>>>,",
+      "}",
+      "",
+      "impl StreamSink {",
+      "    pub fn emit(&self, event: StreamEvent) {",
+      "        let mut subs = self.subscribers.lock();",
+      "        subs.retain(|tx| match tx.try_send(event.clone()) {",
+      "            Ok(()) => true,",
+      "            Err(TrySendError::Full(_)) => {",
+      "                tracing::warn!(\"evicting lagged ws subscriber\");",
+      "                false",
+      "            }",
+      "            Err(TrySendError::Closed(_)) => false,",
+      "        });",
+      "    }",
+      "}"
+    ],
+    ".vizier/settings.json": [
+      "{",
+      "  \"presets\": {",
+      "    \"backend-santai\": {",
+      "      \"extends\": \"balanced\",",
+      "      \"allow\": [\"edit:project\", \"test:*\", \"shell:cargo *\"],",
+      "      \"ask\": [\"git:commit\"]",
+      "    }",
+      "  },",
+      "  \"permissions\": {",
+      "    \"preset\": \"balanced\"",
+      "  },",
+      "  \"commands\": {",
+      "    \"test\": \"cargo test --workspace\",",
+      "    \"dev\": \"just dev\"",
+      "  }",
+      "}"
+    ],
+    "AGENTS.md": [
+      "# Project Instructions (auto-loaded)",
+      "",
+      "- Run `cargo test -p vizier-core` before marking a requirement Proven.",
+      "- Never run `cargo fmt` on the whole workspace; format only touched files.",
+      "- Keep `.vizier/settings.json` changes behind explicit user approval."
+    ]
+  };
+  const TWORD = { done: "Done", blocked: "Needs you", active: "Building", pending: "Pending", broken: "Not true now" };
+  const CHECK = `<svg viewBox="0 0 24 24" style="width:11px;height:11px;stroke-width:2.4"><path d="M20 6 9 17l-5-5"/></svg>`;
+  const CROSS = `<svg viewBox="0 0 24 24" style="width:11px;height:11px;stroke-width:2.4"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
+  function openInReview(id, label) {
+    if (!openTabs.some(x => x.id === id)) openTabs.push({ id, label });
+    activeReview = id;
+    view = "review";
+    render();
+  }
+  function commentsHtml() { return ""; }
+  function fileMainHtml(fname) {
+    const lines = DIFF[fname] || [["add", "// File preview"]];
+    const full = FULL_FILE[fname] || lines.filter(([k]) => k !== "del").map(([, c]) => c);
+    return `<div class="editor-surface">${fileMode === "diff"
+      ? lines.map(([k, c], i) => `<div class="diff-line ${k}"><span class="diff-ln">${i + 118}</span><span class="diff-sign">${k === "add" ? "+" : "−"}</span><span>${esc(c)}</span></div>`).join("")
+      : full.map((c, i) => {
+          const g = fname === "stream.rs" && i >= 9 && i <= 17 ? "add" : fname === "stream.rs" && i === 8 ? "mod" : "";
+          return `<div class="diff-line ctx"><span class="diff-ln">${i + 1}</span><span class="gutter ${g}"></span><span>${esc(c)}</span></div>`;
+        }).join("")
+    }</div><div class="doc-col" style="padding:0 24px;">${commentsHtml(cur, "file:" + fname)}</div>`;
+  }
+  function rawSpecMd(sp) {
+    return [
+      `# ${sp.title}`,
+      ``,
+      sp.why,
+      ``,
+      `## What must be true`,
+      ...sp.reqs.map(r => `- **${r.id}** [${WORD[r.s]}]: ${r.t}`),
+      ``,
+      `## Not part of this`,
+      ...sp.not.map(n => `- ${n}`),
+      ``,
+      `## Decided`,
+      ...sp.dec.map(([a, b]) => `- ${a} _(${b})_`)
+    ];
+  }
+  function specMainHtml(sp) {
+    if (!sp) return `<div class="doc-col"><p class="quiet">This change has no spec. If it grows, Linus can write one from the conversation and what has changed so far.</p><div><button class="btn btn-secondary" data-act="promote">Write a spec</button></div></div>`;
+    if (docMode === "markdown") {
+      const md = rawSpecMd(sp);
+      return `<div class="editor-surface">${md.map((c, i) => `<div class="diff-line ctx"><span class="diff-ln">${i + 1}</span><span class="diff-sign"></span><span>${esc(c)}</span></div>`).join("")}</div><div class="doc-col" style="padding:0 24px;">${commentsHtml(cur, "spec")}</div>`;
+    }
+    return `<div class="doc-col">
+      <div><div class="doc-title">${sp.title}</div><p class="doc-why">${sp.why}</p></div>
+      <section class="spec-sec"><h3>What must be true <span>${shaping(cur) ? "Not agreed yet" : count(sp) + " proven"}</span></h3>${sp.reqs.map(r => `<div class="req ${open === r.id ? "open" : ""}" id="req-${r.id}"><button class="req-top" data-toggle="${r.id}" aria-expanded="${open === r.id}"><span class="st ${r.s}"></span><span class="mono">${r.id}</span><span>${r.t}</span><span class="word w-${r.s}">${WORD[r.s]}</span></button><div class="req-body"><span><span class="evk">How we will know</span>${r.proof}</span><span><span class="evk">Why ${WORD[r.s]}</span>${r.src || ""}</span>${r.files ? `<span>${r.files.map(f => `<button class="rk" data-diff="${f}">${f}</button>`).join(" ")}</span>` : ""}</div></div>`).join("")}</section>
+      <section class="spec-sec"><h3>Not part of this</h3><ul class="plain">${sp.not.map(n => `<li>${n}</li>`).join("")}</ul></section>
+      <section class="spec-sec"><h3>Decided</h3><ul class="plain">${sp.dec.map(([a, b]) => `<li>${a}<small>${b}</small></li>`).join("")}</ul></section>
+      ${commentsHtml(cur, "spec")}
+    </div>`;
+  }
+  function planMainHtml(sp) {
+    if (!sp) return `<div class="doc-col"><p class="quiet">No spec or plan for this change.</p></div>`;
+    if (shaping(cur)) return `<div class="doc-col"><div class="doc-title">${sp.title}</div><section class="spec-sec"><p class="quiet">A plan appears after you agree on the spec. Until then Linus can only read.</p></section></div>`;
+    if (!sp.plan) return `<div class="doc-col"><div class="doc-title">${sp.title}</div><section class="spec-sec"><p class="quiet">No plan was written for this spec. The requirements still govern the work.</p></section></div>`;
+    const list = (arr) => arr.map(([a, b]) => `<li>${a}<small>${b}</small></li>`).join("");
+    return `<div class="doc-col">
+      <div><div class="doc-title">${sp.title}</div><div class="doc-hint"><span class="mono">${sp.path.replace(".md", "/plan.md")}</span><span>·</span><span>Highlight any text to comment</span></div></div>
+      <section class="spec-sec"><h3>Approach</h3><ul class="planlist">${list(sp.plan.approach)}</ul></section>
+      <section class="spec-sec"><h3>Risks accepted</h3><ul class="planlist">${list(sp.plan.risks)}</ul></section>
+      ${commentsHtml(cur, "plan")}
+    </div>`;
+  }
+  function browserMainHtml() {
+    return `<div>
+      <div class="browser-bar">
+        <button class="btn btn-ghost btn-icon" title="Back"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button class="btn btn-ghost btn-icon" title="Reload"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg></button>
+        <div class="url-pill"><span style="color:var(--vz-live-text);">●</span><span>localhost:3000/board</span></div>
+        <span class="btn btn-secondary held" style="cursor:default;"><span class="dot-live"></span>Linus is driving</span>
+      </div>
+      <div style="margin:20px 24px 24px;border:1px solid var(--vz-border);border-radius:12px;overflow:hidden;background:#ffffff;color:#111114;position:relative;font-family:'Schibsted Grotesk',sans-serif;">
+        <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #e4e4e7;">
+          <span style="width:9px;height:9px;border-radius:99px;background:#059669;display:inline-block;"></span>
+          <b style="font-size:14px;">Board</b>
+          <span style="margin-left:auto;font-size:12.5px;color:#5b5b66;">Worktree <span class="mono">survive-dropped-clients</span> · dev server</span>
+        </div>
+        <div style="padding:18px 20px 22px;">
+          <div style="font-size:19px;font-weight:600;">Sprint board</div>
+          <div style="font-size:13px;color:#5b5b66;margin-top:3px;">Three columns, drag cards between them.</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:16px;">
+            ${[["To do", ["Fix reconnect"], "#f4f4f5"], ["Doing", ["Stream fan-out"], "#e6ebfb"], ["Done", ["Event buffer"], "#e8f5ef"]].map(([h, items, bg]) => `<div style="background:${bg};border-radius:10px;padding:10px;"><div style="font-size:12px;font-weight:600;color:#3f3f46;">${h}</div>${items.map(i => `<div style="background:#fff;border:1px solid #e4e4e7;border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:8px;">${i}</div>`).join("")}</div>`).join("")}
+          </div>
+          <div style="position:relative;display:inline-block;margin-top:16px;">
+            <span style="background:#111114;color:#fff;font-size:13px;font-weight:600;padding:8px 14px;border-radius:8px;display:inline-block;">New card</span>
+            <span style="position:absolute;inset:-5px;border:2px solid #059669;border-radius:11px;pointer-events:none;"></span>
+            <span style="position:absolute;top:-22px;left:-5px;background:#059669;color:#fff;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap;">Linus is here</span>
+          </div>
+        </div>
+      </div>
+      <p class="quiet" style="padding:0 24px 20px;">The agent's browser. Highlight any text or just ask below — your message goes to the chat, and you stay on this page.</p>
+    </div>`;
+  }
+  function btwReply(ctx, v) {
+    const wantsWork = /\b(fix|change|edit|wire|build|make it|add|implement|remove)\b/i.test(v);
+    if (wantsWork) return `On it — I'll do that here in this thread, against the spec, and show the changes in Review when they're ready.`;
+    if (ctx.id === "browser") return `On ${ctx.label}: that part of the page is static — it isn't wired to anything in this build yet. Ask me anything about it here.`;
+    if (ctx.id === "spec") return `That requirement is still open (see its status in the spec). Nothing depends on your question, so the work continues either way.`;
+    return `That came from the change in ${ctx.label}. The short answer: it replaced a blocking wait with a non-blocking drop, so one stalled client no longer stalls everyone.`;
+  }
+  function sideSpecHtml(sp) {
+    if (!sp) return `<p class="quiet">No spec for this change.</p><div><button class="btn btn-secondary" data-act="promote">Write a spec</button></div>`;
+    const box = (s) => s === "done" ? CHECK : s === "blocked" ? `<span style="font-size:11px;font-weight:600;line-height:1">!</span>` : s === "broken" ? CROSS : s === "active" ? `<span class="dot-live"></span>` : "";
+    return `<div class="entry-list">
+        <div class="entry-row ${view === "review" && activeReview === "spec" ? "selected" : ""}" data-open-review="spec" data-label="spec.md"><span class="entry-status">S</span><span class="entry-name">spec.md</span><span class="entry-fact">${shaping(cur) ? "draft" : count(sp)}</span></div>
+        ${sp.plan && !shaping(cur) ? `<div class="entry-row ${view === "review" && activeReview === "plan" ? "selected" : ""}" data-open-review="plan" data-label="plan.md"><span class="entry-status">P</span><span class="entry-name">plan.md</span><span class="entry-fact">plan</span></div>` : ""}
+      </div>
+      ${sp.tasks && !shaping(cur) ? `<section class="spec-sec"><h3>Tasks <span>${sp.tasks.filter(t => t.s === "done").length}/${sp.tasks.length} done</span></h3>${sp.tasks.map(t => `<div class="task ${t.s}"><span class="box">${box(t.s)}</span><span>${t.t} ${rk(t.req)}</span><span class="tword">${TWORD[t.s]}</span></div>`).join("")}</section>` : ""}`;
+  }
+  const count = (sp) => `${sp.reqs.filter(r => r.s === "proven").length}/${sp.reqs.length}`;
+  const worst = (sp) => ["broken", "waiting", "building", "agreed", "draft"].find(k => sp.reqs.some(r => r.s === k)) || "proven";
+  const shaping = (id) => { const s = T[id] && T[id].spec; return !!s && !!s.gate && !T[id].agreed; };
+
+  function render() {
+    const t = T[cur], sp = t.spec;
+    $("threads").innerHTML = Object.entries(T).map(([id, x]) => {
+      const k = x.spec ? worst(x.spec) : null;
+      const fact = !x.spec ? "" : shaping(id) ? "draft" : count(x.spec);
+      return `<button class="wt-row ${id === cur ? "active" : ""}" data-thread="${id}">${k ? `<span class="st ${k}" title="${WORD[k]}"></span>` : `<span style="width:7px"></span>`}<span class="wt-title">${x.name}</span><span class="fact">${fact}</span></button>`;
+    }).join("");
+    $("headerTitle").textContent = t.name;
+    document.querySelectorAll("#mainViewTabs button").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+    $("currentBranchLabel").textContent = shaping(cur) ? "master" : t.branch;
+    $("changesBadge").textContent = t.stat || "No changes";
+
+    const rt = $("reviewTabs");
+    rt.classList.toggle("hidden", view !== "review");
+    const isEditor = view === "browser" || (view === "review" && (activeReview && (activeReview.startsWith("file:") || (activeReview === "spec" && docMode === "markdown"))));
+    $("chatScroll").style.padding = isEditor ? "0 0 24px" : "";
+    $("chatCol").style.maxWidth = isEditor ? "none" : "";
+    if (view === "review") {
+      const modeToggle = activeReview === "spec"
+        ? `<div class="seg"><button data-docmode="structured" class="${docMode === "structured" ? "active" : ""}">Structured</button><button data-docmode="markdown" class="${docMode === "markdown" ? "active" : ""}">Markdown</button></div>`
+        : activeReview && activeReview.startsWith("file:")
+        ? `<div class="seg"><button data-filemode="file" class="${fileMode === "file" ? "active" : ""}">File</button><button data-filemode="diff" class="${fileMode === "diff" ? "active" : ""}">Diff</button></div>`
+        : "";
+      rt.innerHTML = `<div class="review-tabs-list">${openTabs.map(x => `<div class="review-tab ${x.id === activeReview ? "active" : ""}" data-select-review="${x.id}"><span>${x.label}</span><span class="x" data-close-review="${x.id}" title="Close tab">×</span></div>`).join("")}</div>${modeToggle}`;
+    }
+
+    if (view === "chat") {
+      $("chatCol").innerHTML = t.chat() + (t.extra || []).join("");
+    } else if (view === "browser") {
+      $("chatCol").innerHTML = browserMainHtml();
+    } else if (!openTabs.length) {
+      $("chatCol").innerHTML = `<div class="doc-col"><p class="quiet">No files open. Pick spec.md, plan.md, or any changed file from the side panel to review it here.</p></div>`;
+    } else if (activeReview === "spec") {
+      $("chatCol").innerHTML = specMainHtml(sp);
+    } else if (activeReview === "plan") {
+      $("chatCol").innerHTML = planMainHtml(sp);
+    } else if (activeReview.startsWith("file:")) {
+      $("chatCol").innerHTML = fileMainHtml(activeReview.slice(5));
+    }
+
+    const activeLabel = (openTabs.find(x => x.id === activeReview) || {}).label || "file";
+    $("composerInput").placeholder = view === "chat"
+      ? "Say what should be true, or ask… @ for files"
+      : view === "browser"
+      ? "Message Linus…"
+      : `Message Linus about ${activeLabel}…`;
+    $("scope").innerHTML = !sp ? "No spec" : shaping(cur) ? `<span class="st"></span>Read only until agreed`
+      : `<span class="st ${worst(sp)}"></span>${count(sp)} proven`;
+    $("quoteChip").classList.toggle("hidden", !pendingQuote);
+    if (pendingQuote) $("quoteChipText").textContent = `${pendingQuote.label} · “${pendingQuote.text}”`;
+
+    $("tab-spec").innerHTML = sideSpecHtml(sp);
+
+    document.querySelectorAll("#insetTabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+    ["spec", "files", "terminal"].forEach(k => $("tab-" + k).classList.toggle("hidden", k !== tab));
+    const chatTab = document.querySelector('#mainViewTabs [data-view="chat"]');
+    if (chatTab) chatTab.textContent = unread ? `Chat · ${unread}` : "Chat";
+    const strip = $("activityStrip");
+    if (strip) {
+      const showStrip = view !== "chat" && liveActivity;
+      strip.classList.toggle("hidden", !showStrip);
+      if (showStrip) {
+        const dot = liveActivity.state === "running" ? `<span class="dot-live"></span>` : liveActivity.state === "wait" ? `<span class="dot-wait"></span>` : `<span class="dot-live" style="opacity:.45;"></span>`;
+        strip.innerHTML = `${dot}<span class="mono-step">${esc(liveActivity.text)}</span><button data-dismiss-activity>Dismiss</button><button data-view="chat">View in Chat →</button>`;
+      }
+    }
+  }
+
+  function setInset(on) {
+    $("sideInset").classList.toggle("closed", !on);
+    $("resizeHandle").classList.toggle("closed", !on);
+    $("changesBtn").classList.toggle("held", on);
+  }
+  const show = (k) => { tab = k; setInset(true); render(); };
+  const req = (id) => T[cur].spec.reqs.find(r => r.id === id);
+
+  const ACT = {
+    answer(el) { T.shape.answer = el.dataset.v; Object.assign(req("R3"), { s: "draft", t: `An unfinished upload is kept for ${el.dataset.v}, then removed.`, proof: "Move the clock past the limit and look for leftover parts.", src: "You answered just now, so R3 was rewritten from your choice." }); T.shape.spec.dec.push([`Keep unfinished uploads for ${el.dataset.v}`, "You, in this chat, just now"]); },
+    agree() { const t = T[cur]; t.agreed = true; if (t.spec) { t.spec.gate = false; t.spec.reqs.forEach((r, i) => { if (r.s === "draft") { r.s = i ? "agreed" : "building"; r.src = "Agreed just now. Planned check, not run yet."; } }); } },
+    amend() { Object.assign(req("R3"), { s: "building", t: "A client that reconnects is told it missed events, and reloads the conversation.", proof: "Drop a client, reconnect, expect one notice and a full reload.", src: "You accepted the new wording just now. Building until the check passes." }); T.build.spec.dec.push(["Tell a client it missed events instead of replaying them", "You, in this chat, just now"]); T.build.amended = "R3 changed. The earlier wording stays in the spec's history."; },
+    keep() { Object.assign(req("R3"), { s: "building", proof: "Drop a client, reconnect, compare every event.", src: "You kept the agreed wording just now. Building until the check passes." }); T.build.amended = "R3 stays as agreed. Linus will store events so they can be replayed."; },
+    fixcode() { Object.assign(req("R2"), { s: "building", proof: "backoff_doubles", src: "You said the spec is right. Fixing in a new worktree; this reruns when that lands." }); T.drift.done = "The spec is right. Linus is fixing the code in a new worktree."; },
+    fixspec() { Object.assign(req("R2"), { s: "proven", t: "The wait between tries is 30 seconds.", proof: "backoff_doubles, as rewritten", src: "You confirmed the code is right just now. R2 rewritten; check passes on master @ 8f2c1ab." }); T.drift.spec.dec.push(["A fixed wait of 30 seconds", "You, just now, after 8f2c1ab"]); T.drift.done = "The code is right. R2 now says 30 seconds."; },
+    undo() { T.build.changes = T.build.changes.filter(g => g.r !== null); T.build.stat = "+39 −8"; file = null; },
+    addreq() { T.build.changes.find(g => g.r === null).r = "R5"; T.build.spec.reqs.push({ id: "R5", s: "agreed", t: "The buffer constant says what it holds.", proof: "It builds with the new name.", src: "Added to the spec just now. Planned check, not run yet.", files: ["config.rs"] }); },
+    promote() { if (cur === "propose") { ACT.writespec(); return; } T.quick.spec = { title: "The readme has no spelling mistakes", why: "Written from this conversation.", path: "specs/107-readme-spelling.md", reqs: [{ id: "R1", s: "agreed", t: "Every word in the readme is spelled correctly.", proof: "Run a spell check.", src: "Written from this conversation just now. Check not run yet.", files: ["Readme.md"] }], not: ["The docs folder"], dec: [] }; T.quick.changes[0].r = "R1"; },
+    writespec() { T.propose.spec = { gate: true, title: "Billing webhooks live in their own module", why: "They have grown into mod.rs and are hard to change safely.", path: "specs/108-billing-webhooks.md", reqs: [{ id: "R1", s: "draft", t: "Billing webhooks run from their own module, with today's behaviour.", proof: "Existing webhook tests pass, unchanged.", src: "Not run yet. Nothing is checked until the spec is agreed." }, { id: "R2", s: "draft", t: "No other billing behaviour changes.", proof: "Diff only moves code; payment tests pass.", src: "Not run yet. Nothing is checked until the spec is agreed." }], not: ["Changing retry counts or timing"], dec: [] }; T.propose.decided = "Spec drafted. Read it in the spec pane, then agree or change it."; },
+    justdoit() { T.propose.decided = "No spec, your call. Linus continues without one and will not ask again unless the scope grows."; },
+    sendcomments() { (COMMENTS[cur] || []).forEach(c => { if (c.status === "draft") c.status = "sent"; }); }
+  };
+
+  document.addEventListener("click", (e) => {
+    const at = (s) => e.target.closest(s);
+    let el;
+    if (!at("#branchPopover") && !at("#branchBtn")) $("branchPopover").classList.remove("open");
+    if (!at("#mentionPopover") && !at("#mentionBtn")) $("mentionPopover").classList.remove("open");
+    if (!at("#skillPopover") && !at("#skillBtn")) $("skillPopover").classList.remove("open");
+    if ((el = at("[data-act]"))) { ACT[el.dataset.act](el); render(); }
+    else if ((el = at("[data-close-review]"))) {
+      const id = el.dataset.closeReview;
+      openTabs = openTabs.filter(x => x.id !== id);
+      if (activeReview === id) activeReview = openTabs[0] ? openTabs[0].id : null;
+      if (!openTabs.length) view = "chat";
+      render();
+    }
+    else if ((el = at("[data-select-review]"))) { activeReview = el.dataset.selectReview; view = "review"; render(); }
+    else if ((el = at("[data-open-review]"))) { if (el.dataset.openReview === "browser") { view = "browser"; render(); } else openInReview(el.dataset.openReview, el.dataset.label); }
+    else if ((el = at("[data-docmode]"))) { docMode = el.dataset.docmode; render(); }
+    else if ((el = at("[data-filemode]"))) { fileMode = el.dataset.filemode; render(); }
+    else if ((el = at("[data-view]"))) { view = el.dataset.view; if (view === "chat") unread = 0; $("floatComment").classList.remove("open"); render(); }
+    else if ((el = at("[data-resolve]"))) { COMMENTS[cur] = (COMMENTS[cur] || []).filter(c => c.id !== el.dataset.resolve); render(); }
+    else if (at("#clearQuoteBtn")) { pendingQuote = null; render(); }
+    else if (at("[data-dismiss-activity]")) { liveActivity = null; render(); }
+    else if (at("#floatCommentBtn")) {
+      const sel = window.getSelection().toString().trim();
+      const label = view === "browser" ? "Browser · localhost:3000/board" : (openTabs.find(x => x.id === activeReview) || {}).label || "file";
+      const id = view === "browser" ? "browser" : activeReview;
+      if (sel) { pendingQuote = { id, label, text: sel.slice(0, 140) }; render(); $("composerInput").focus(); }
+      $("floatComment").classList.remove("open");
+      window.getSelection().removeAllRanges();
+    }
+    else if ((el = at("[data-req]"))) { open = el.dataset.req; openInReview("spec", "spec.md"); const r = $("req-" + open); if (r) { r.classList.add("flash"); r.scrollIntoView({ block: "nearest" }); setTimeout(() => r.classList.remove("flash"), 900); } }
+    else if ((el = at("[data-toggle]"))) { open = open === el.dataset.toggle ? null : el.dataset.toggle; render(); }
+    else if ((el = at("[data-diff]"))) { openInReview("file:" + el.dataset.diff, el.dataset.diff); }
+    else if ((el = at("[data-tab-open]"))) { if (el.dataset.tabOpen === "spec") openInReview("spec", "spec.md"); else show(el.dataset.tabOpen); }
+    else if ((el = at("#insetTabs [data-tab]"))) show(el.dataset.tab);
+    else if ((el = at("[data-thread]"))) { cur = el.dataset.thread; open = pendingQuote = null; unread = 0; openTabs = T[cur].spec ? [{ id: "spec", label: "spec.md" }] : []; activeReview = openTabs[0] ? "spec" : null; view = T[cur].spec ? "review" : "chat"; tab = "spec"; render(); setInset(cur !== "quick" && !(cur === "propose" && !T.propose.spec)); }
+    else if (at("#scope")) { openInReview("spec", "spec.md"); }
+    else if (at("#changesBtn")) show("files");
+    else if (at("#toggleInsetBtn")) setInset($("sideInset").classList.contains("closed"));
+    else if (at("#closeInsetBtn")) setInset(false);
+    else if (at("#branchBtn")) $("branchPopover").classList.toggle("open");
+    else if (at("#closeBranchBtn")) $("branchPopover").classList.remove("open");
+    else if (at("#mentionBtn")) $("mentionPopover").classList.toggle("open");
+    else if (at("#skillBtn")) $("skillPopover").classList.toggle("open");
+    else if ((el = at(".mention-item"))) { $("composerInput").value += el.dataset.insert; $("mentionPopover").classList.remove("open"); $("composerInput").focus(); }
+    else if ((el = at(".skill-item"))) { $("composerInput").value = el.dataset.insert + $("composerInput").value.replace(/^\/\S*\s*/, ""); $("skillPopover").classList.remove("open"); $("composerInput").focus(); }
+    else if (at("#railThemeBtn")) document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    else if (at("#sendBtn")) send();
+    else if ((el = at(".activity-summary"))) el.parentElement.classList.toggle("collapsed");
+  });
+
+  function deliver(v) {
+    const q = pendingQuote;
+    pendingQuote = null;
+    const activeLabel = (openTabs.find(x => x.id === activeReview) || {}).label || "file";
+    const ctx = q ? { id: q.id, label: q.label, text: q.text }
+      : view === "browser" ? { id: "browser", label: "Browser · localhost:3000/board" }
+      : { id: activeReview, label: activeLabel };
+    const refLine = q ? `<div class="comment-quote" style="margin-bottom:6px;cursor:pointer;" data-open-review="${q.id}" data-label="${esc(q.label)}">↳ ${esc(q.label)}: “${esc(q.text)}”</div>` : "";
+    T[cur].extra = T[cur].extra || [];
+    T[cur].extra.push(user(refLine + esc(v), "Just now"));
+    if (view !== "chat") {
+      liveActivity = { state: "running", text: `Linus · reading ${ctx.label}…` };
+      render();
+      setTimeout(() => { liveActivity = { state: "running", text: "Linus · running cargo test -p vizier-core…" }; render(); }, 900);
+      setTimeout(() => {
+        T[cur].extra.push(agent(prose(esc(btwReply(ctx, v))), "Just now"));
+        unread++;
+        liveActivity = { state: "done", text: "Linus replied · 6 tests passed" };
+        render();
+      }, 1800);
+      return;
+    }
+    T[cur].extra.push(agent(prose(esc(btwReply(ctx, v))), "Just now"));
+    render();
+    $("chatScroll").scrollTop = 1e6;
+  }
+  function send() {
+    const v = $("composerInput").value.trim();
+    if (!v) return;
+    $("composerInput").value = "";
+    deliver(v);
+  }
+  $("chatCol").addEventListener("mouseup", () => {
+    if (view === "chat") return;
+    const sel = window.getSelection();
+    const txt = sel.toString().trim();
+    const box = $("floatComment");
+    if (!txt || txt.length < 3) { box.classList.remove("open"); return; }
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    box.style.left = Math.max(16, Math.min(window.innerWidth - 130, rect.left + rect.width / 2 - 48)) + "px";
+    box.style.top = Math.max(12, rect.top - 42) + "px";
+    box.classList.add("open");
+  });
+  $("composerInput").addEventListener("input", () => {
+    const v = $("composerInput").value;
+    if (v === "/") $("skillPopover").classList.add("open");
+    else if (!v.startsWith("/")) $("skillPopover").classList.remove("open");
+    if (v.endsWith("@")) $("mentionPopover").classList.add("open");
+  });
+  $("composerInput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const pops = [$("branchPopover"), $("mentionPopover"), $("skillPopover")].filter(p => p && p.classList.contains("open"));
+    pops.length ? pops.forEach(p => p.classList.remove("open")) : setInset(false);
+  });
+  let drag = false;
+  $("resizeHandle").addEventListener("mousedown", () => drag = true);
+  addEventListener("mousemove", (e) => { if (drag) $("sideInset").style.width = Math.min(640, Math.max(380, innerWidth - e.clientX - 12)) + "px"; });
+  addEventListener("mouseup", () => drag = false);
+
+  // #shape, #build, #drift, #quick, #propose; add -changes, -dark, -r1, -r3
+  const h = location.hash.slice(1).split("-");
+  if (T[h[0]]) cur = h[0];
+  if (h[1] === "r1") open = "R1";
+  if (h[1] === "r3") open = "R3";
+  if (h.includes("plan")) phase = "plan";
+  if (h.includes("tasks")) phase = "tasks";
+  if (h.includes("dark")) document.documentElement.dataset.theme = "dark";
+  if (h.includes("browser")) view = "browser";
+  if (h.includes("changes")) { tab = "changes"; file = "config.rs"; }
+  render();
+  setInset(cur !== "quick" && !(cur === "propose" && !T.propose.spec));
+</script>
+<div class="float-comment" id="floatComment">
+  <button class="btn btn-primary" id="floatCommentBtn" style="height:26px;font-size:12px;">
+    <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M9 17H4l3-7V5h6v5l-3 7Zm11 0h-5l3-7V5h6v5l-3 7Z"/></svg>
+    Quote
+  </button>
+</div>
+</body>
+</html>

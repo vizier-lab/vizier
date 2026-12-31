@@ -1,0 +1,1771 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vizier — Project Mode (Chat-First Mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root, [data-theme="light"] {
+    --vz-ground: #ffffff;
+    --vz-shell: #f1f1f3;
+    --vz-panel: #ffffff;
+    --vz-surface: #f4f4f5;
+    --vz-raised: #e9e9ec;
+    --vz-pressed: #dcdce0;
+    --vz-border: #e4e4e7;
+    --vz-border-strong: #d4d4d8;
+    --vz-border-hover: #a1a1aa;
+    --vz-focus: #3f3f46;
+    --vz-text: #111114;
+    --vz-text-soft: #3f3f46;
+    --vz-text-muted: #555560;
+    --vz-text-faint: #595964;
+    --vz-ink: #111114;
+    --vz-ink-hover: #2e2e33;
+    --vz-ink-pressed: #45454d;
+    --vz-select: #e9e9ec;
+    --vz-live: #059669;
+    --vz-live-text: #046c4e;
+    --vz-retrying: #a86a12;
+    --vz-retrying-bg: #fbf4e6;
+    --vz-retrying-line: #ebd9b0;
+    --vz-failed: #c8371d;
+    --vz-failed-text: #b4321c;
+    --vz-failed-bg: #fdf1ee;
+    --vz-failed-line: #f5c9c0;
+    --vz-selection: #6b6b76;
+    --vz-selection-text: #ffffff;
+    --vz-scrim: rgba(255, 255, 255, 0.6);
+
+    --vz-shadow-lift: 0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.16);
+    --vz-shadow-popover: 0 12px 32px -8px rgb(0 0 0 / 0.22);
+    --vz-shadow-dialog: 0 20px 48px -12px rgb(0 0 0 / 0.28);
+    --vz-shadow-key: 0 1px 0 var(--vz-border-strong);
+    --vz-shadow-key-ink: 0 1px 0 #000000;
+    --vz-shadow-key-shell: 0 1px 0 rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.06);
+    --vz-well-bg: #ededf0;
+    --vz-well-shell-bg: #e4e4e8;
+    --vz-diff-add-bg: rgba(5, 150, 105, 0.09);
+    --vz-diff-del-bg: rgba(200, 55, 29, 0.08);
+  }
+
+  [data-theme="dark"] {
+    --vz-ground: #0b0b0c;
+    --vz-shell: #070708;
+    --vz-panel: #0b0b0c;
+    --vz-surface: #151518;
+    --vz-raised: #1c1c20;
+    --vz-pressed: #26262b;
+    --vz-border: #242428;
+    --vz-border-strong: #303036;
+    --vz-border-hover: #45454d;
+    --vz-focus: #d6d6dc;
+    --vz-text: #ededef;
+    --vz-text-soft: #d6d6dc;
+    --vz-text-muted: #a4a4ae;
+    --vz-text-faint: #9494a0;
+    --vz-ink: #f2f2f5;
+    --vz-ink-hover: #d6d6dc;
+    --vz-ink-pressed: #bdbdc5;
+    --vz-select: #1c1c20;
+    --vz-live: #10b981;
+    --vz-live-text: #10b981;
+    --vz-retrying: #e2b04a;
+    --vz-retrying-bg: #2a2213;
+    --vz-retrying-line: #4a3d22;
+    --vz-failed: #e5654b;
+    --vz-failed-text: #f0a394;
+    --vz-failed-bg: #2a1714;
+    --vz-failed-line: #4a2a26;
+    --vz-selection: #6b6b76;
+    --vz-selection-text: #ffffff;
+    --vz-scrim: rgba(11, 11, 12, 0.65);
+
+    --vz-shadow-lift: 0 10px 28px -4px rgb(0 0 0 / 0.7);
+    --vz-shadow-popover: 0 12px 32px -8px rgb(0 0 0 / 0.65);
+    --vz-shadow-dialog: 0 20px 48px -12px rgb(0 0 0 / 0.75);
+    --vz-shadow-key: 0 1px 0 rgba(255, 255, 255, 0.08);
+    --vz-shadow-key-ink: 0 1px 0 rgba(255, 255, 255, 0.25);
+    --vz-shadow-key-shell: 0 1px 0 rgba(255, 255, 255, 0.07);
+    --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.45);
+    --vz-well-bg: #111114;
+    --vz-well-shell-bg: #121216;
+    --vz-diff-add-bg: rgba(16, 185, 129, 0.12);
+    --vz-diff-del-bg: rgba(229, 101, 75, 0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  ::selection { background: var(--vz-selection); color: var(--vz-selection-text); }
+
+  body {
+    font-family: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    background: var(--vz-shell);
+    color: var(--vz-text);
+    height: 100vh;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--vz-border-strong); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--vz-border-hover); }
+
+  /* App Shell */
+  .app {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    background: var(--vz-shell);
+    padding: 12px 12px 12px 0;
+  }
+
+  /* Left Rail (66px) */
+  .rail {
+    width: 66px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 0;
+    gap: 10px;
+    user-select: none;
+  }
+  .rail-item {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--vz-border);
+    background: var(--vz-panel);
+    color: var(--vz-text);
+    box-shadow: var(--vz-shadow-key-shell);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+  }
+  .rail-item:hover { border-color: var(--vz-border-hover); }
+  .rail-item:active { transform: translateY(1px); box-shadow: none; }
+  .rail-item.flat {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--vz-text-muted);
+  }
+  .rail-item.flat:hover { background: var(--vz-raised); color: var(--vz-text); }
+  .rail-item.active {
+    background: var(--vz-well-shell-bg);
+    box-shadow: var(--vz-shadow-well);
+    border-color: var(--vz-border);
+    color: var(--vz-text);
+  }
+  .rail-item.active::before {
+    content: "";
+    position: absolute;
+    left: -13px;
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--vz-ink);
+  }
+  .rail-item.dashed {
+    background: transparent;
+    border: 1px dashed var(--vz-border-strong);
+    box-shadow: none;
+    color: var(--vz-text-faint);
+  }
+  .rail-item.dashed:hover { color: var(--vz-text); border-color: var(--vz-border-hover); }
+  .rail-dot {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--vz-live);
+    border: 2px solid var(--vz-shell);
+  }
+  .rail-spacer { flex: 1; }
+  .rail-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .rail-foot .rail-item { width: 34px; height: 34px; border-radius: 8px; }
+  .avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--vz-ink);
+    color: var(--vz-ground);
+    font-size: 12px;
+    font-weight: 600;
+    display: grid;
+    place-items: center;
+    margin-top: 4px;
+    cursor: pointer;
+  }
+
+  /* 5x5 Dot Sigil */
+  .sigil {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    width: 20px;
+    height: 20px;
+  }
+  .sigil span { border-radius: 1.5px; background: var(--vz-text); opacity: 0.14; }
+  .sigil span.on { opacity: 0.92; }
+  .sigil.sm { width: 16px; height: 16px; gap: 1.5px; }
+  .sigil.lg { width: 32px; height: 32px; gap: 3px; }
+
+  /* Sidebar (256px) */
+  .sidebar {
+    width: 256px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 12px 20px 2px;
+    overflow-y: auto;
+    user-select: none;
+  }
+  .agent-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 120ms ease;
+    margin-bottom: 12px;
+  }
+  .agent-head:hover { background: var(--vz-surface); }
+  .agent-head-face {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .agent-head-name { font-size: 14px; font-weight: 600; line-height: 1.2; }
+  .agent-head-state { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--vz-text-faint); }
+  .dot-live { width: 7px; height: 7px; border-radius: 999px; background: var(--vz-live); display: inline-block; flex-shrink: 0; }
+  .dot-wait { width: 7px; height: 7px; border-radius: 999px; background: var(--vz-retrying); display: inline-block; flex-shrink: 0; }
+
+  .nav-group-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--vz-text-faint);
+    padding: 12px 10px 4px;
+  }
+  .nav-group-btn {
+    border: 0;
+    background: transparent;
+    color: var(--vz-text-faint);
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .nav-group-btn:hover { background: var(--vz-raised); color: var(--vz-text); }
+
+  .nav-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 31px;
+    padding: 0 10px;
+    border-radius: 8px;
+    color: var(--vz-text-muted);
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .nav-row:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .nav-row.active { background: var(--vz-select); color: var(--vz-text); font-weight: 500; }
+  .nav-row .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .nav-row .fact { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--vz-text-faint); }
+
+  /* Projects in Sidebar */
+  .project-block { margin-bottom: 6px; }
+  .project-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 31px;
+    padding: 0 6px 0 8px;
+    border-radius: 8px;
+    color: var(--vz-text);
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .project-row:hover { background: var(--vz-surface); }
+  .project-row .proj-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  .project-row:hover .proj-actions { opacity: 1; }
+  .project-row .path-hint {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--vz-text-faint);
+    margin-left: auto;
+  }
+  .project-row:hover .path-hint { display: none; }
+
+  .project-children {
+    padding-left: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .wt-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 31px;
+    padding: 0 8px;
+    border-radius: 8px;
+    color: var(--vz-text-muted);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .wt-row:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .wt-row.active { background: var(--vz-select); color: var(--vz-text); font-weight: 500; }
+  .wt-row .wt-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .wt-badge {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--vz-raised);
+    color: var(--vz-text-faint);
+  }
+  .wt-row.active .wt-badge { background: var(--vz-panel); color: var(--vz-text-muted); }
+
+  .sidebar-spacer { flex: 1; min-height: 16px; }
+  .sidebar-foot { padding-top: 8px; }
+
+  /* Workspace Insets + Resize Handle */
+  .insets {
+    flex: 1;
+    display: flex;
+    min-width: 0;
+  }
+
+  .page-inset {
+    flex: 1;
+    min-width: 420px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .resize-handle {
+    width: 16px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    cursor: col-resize;
+    user-select: none;
+  }
+  .resize-handle::after {
+    content: "";
+    width: 3px;
+    height: 36px;
+    border-radius: 999px;
+    background: var(--vz-border-strong);
+    opacity: 0;
+    transition: opacity 150ms ease;
+  }
+  .resize-handle:hover::after, .resize-handle.dragging::after { opacity: 1; }
+  .resize-handle.closed { display: none; }
+
+  /* Page Header (56px, no line/plate) */
+  .page-header {
+    height: 56px;
+    padding: 0 20px 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+  .page-title-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .page-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--vz-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .page-sub {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    color: var(--vz-text-faint);
+    white-space: nowrap;
+  }
+
+  /* Lifted floating button box */
+  .lifted-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    background: var(--vz-panel);
+    border-radius: 12px;
+    box-shadow: var(--vz-shadow-lift);
+    border: 1px solid var(--vz-border);
+    flex-shrink: 0;
+  }
+
+  /* Segmented Control */
+  .seg {
+    display: inline-flex;
+    align-items: center;
+    background: var(--vz-well-bg);
+    box-shadow: var(--vz-shadow-well);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--vz-text-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+    white-space: nowrap;
+  }
+  .seg button.active {
+    background: var(--vz-panel);
+    color: var(--vz-text);
+    box-shadow: var(--vz-shadow-key);
+  }
+  .seg button:hover:not(.active) { color: var(--vz-text); }
+
+  /* Buttons (Keys) */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 120ms ease, transform 120ms ease, border-color 120ms ease;
+    white-space: nowrap;
+  }
+  .btn-secondary {
+    background: var(--vz-panel);
+    color: var(--vz-text);
+    border: 1px solid var(--vz-border-strong);
+    box-shadow: var(--vz-shadow-key);
+  }
+  .btn-secondary:hover { background: var(--vz-surface); border-color: var(--vz-border-hover); }
+  .btn-secondary:active { transform: translateY(1px); box-shadow: none; }
+  .btn-secondary.held {
+    background: var(--vz-well-bg);
+    box-shadow: var(--vz-shadow-well);
+    border-color: var(--vz-border);
+  }
+  .btn-primary {
+    background: var(--vz-ink);
+    color: var(--vz-ground);
+    border: 1px solid transparent;
+    font-weight: 600;
+    box-shadow: var(--vz-shadow-key-ink);
+  }
+  .btn-primary:hover { background: var(--vz-ink-hover); }
+  .btn-primary:active { transform: translateY(1px); box-shadow: none; }
+  .btn-ghost { background: transparent; color: var(--vz-text-muted); border: 1px solid transparent; }
+  .btn-ghost:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .btn-ghost:active { transform: scale(0.97); }
+  .btn-icon { width: 28px; padding: 0; justify-content: center; }
+
+  /* Chat Scroll Area */
+  .chat-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 24px 24px;
+  }
+  .chat-col {
+    max-width: 768px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* Empty Project Chat */
+  .empty-chat {
+    margin: 12vh auto 0;
+    max-width: 440px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .empty-chat h2 { font-size: 20px; font-weight: 600; color: var(--vz-text); }
+  .empty-chat p { font-size: 13.5px; color: var(--vz-text-muted); }
+
+  /* User Message */
+  .msg-user { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .msg-user-bubble {
+    max-width: 480px;
+    background: var(--vz-surface);
+    border: 1px solid var(--vz-border);
+    border-radius: 10px 10px 2px 10px;
+    padding: 10px 14px;
+    font-size: 15px;
+    line-height: 24px;
+    color: var(--vz-text);
+  }
+  .mention-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border-strong);
+    box-shadow: var(--vz-shadow-key);
+    color: var(--vz-text);
+    cursor: pointer;
+  }
+  .mention-chip:hover { background: var(--vz-raised); }
+  .msg-meta { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--vz-text-faint); }
+
+  /* Agent Turn */
+  .msg-agent { display: flex; flex-direction: column; gap: 8px; }
+  .msg-agent-head { display: flex; align-items: center; gap: 8px; }
+  .msg-agent-name { font-size: 14px; font-weight: 600; color: var(--vz-text); }
+  .msg-agent-mode {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--vz-raised);
+    color: var(--vz-text-muted);
+  }
+
+  /* Collapsible Activity Trail */
+  .activity { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; }
+  .activity-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--vz-text-muted);
+    cursor: pointer;
+    width: fit-content;
+    padding: 2px 0;
+    user-select: none;
+  }
+  .activity-summary:hover { color: var(--vz-text); }
+  .activity-summary svg { transition: transform 140ms ease; }
+  .activity.collapsed .activity-summary svg { transform: rotate(-90deg); }
+  .activity.collapsed .activity-steps { display: none; }
+  .activity-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding-left: 14px;
+    border-left: 1px dotted var(--vz-border-strong);
+    margin-left: 5px;
+    margin-top: 2px;
+  }
+  .activity-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--vz-text-muted);
+    padding: 3px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .activity-step:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .activity-step .verb { color: var(--vz-text-faint); width: 40px; flex-shrink: 0; font-family: "JetBrains Mono", monospace; font-size: 11px; }
+  .activity-step .target { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--vz-text-soft); }
+  .activity-step .stat { margin-left: auto; font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--vz-text-faint); }
+  .stat-add { color: var(--vz-live-text); }
+  .stat-del { color: var(--vz-failed-text); }
+
+  /* Prose */
+  .prose { font-size: 15px; line-height: 24px; color: var(--vz-text); }
+  .prose p + p { margin-top: 10px; }
+  .prose code {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12.5px;
+    background: var(--vz-surface);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* EntityKey */
+  .entity-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border-strong);
+    box-shadow: var(--vz-shadow-key);
+    color: var(--vz-text);
+    cursor: pointer;
+    transition: background 120ms ease, transform 120ms ease;
+  }
+  .entity-key:hover { background: var(--vz-surface); border-color: var(--vz-border-hover); }
+  .entity-key:active { transform: translateY(1px); box-shadow: none; }
+
+  /* Plan Card */
+  .plan-card {
+    border: 1px solid var(--vz-border-strong);
+    border-radius: 12px;
+    background: var(--vz-panel);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .plan-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .plan-card-title { font-size: 15px; font-weight: 600; color: var(--vz-text); }
+  .plan-steps {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dotted var(--vz-border-strong);
+  }
+  .plan-steps li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; color: var(--vz-text-soft); }
+  .plan-num { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--vz-text-faint); padding-top: 2px; flex-shrink: 0; }
+  .plan-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px dotted var(--vz-border-strong);
+  }
+  .plan-card-note { font-size: 12.5px; color: var(--vz-text-faint); }
+
+  /* Composer */
+  .composer-wrap { padding: 0 24px 16px; flex-shrink: 0; }
+  .host-line {
+    max-width: 792px;
+    margin: 0 auto 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--vz-text-muted);
+    padding-left: 4px;
+  }
+  .composer {
+    max-width: 792px;
+    margin: 0 auto;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border-strong);
+    border-radius: 14px;
+    box-shadow: var(--vz-shadow-lift);
+    padding: 12px 12px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+  }
+  .composer:focus-within { border-color: var(--vz-live); }
+  .composer-input {
+    width: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--vz-text);
+    font: inherit;
+    font-size: 14.5px;
+    line-height: 1.5;
+    resize: none;
+    min-height: 24px;
+    max-height: 120px;
+  }
+  .composer-input::placeholder { color: var(--vz-text-faint); }
+  .composer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .composer-left, .composer-right { display: flex; align-items: center; gap: 6px; }
+  .context-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    color: var(--vz-text-muted);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .context-chip:hover { background: var(--vz-surface); color: var(--vz-text); }
+  .ring {
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    background: conic-gradient(var(--vz-live) 0% 34%, var(--vz-border-strong) 34% 100%);
+    -webkit-mask: radial-gradient(farthest-side, transparent 62%, #000 64%);
+    mask: radial-gradient(farthest-side, transparent 62%, #000 64%);
+  }
+  .send-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 0;
+    background: var(--vz-ink);
+    color: var(--vz-ground);
+    box-shadow: var(--vz-shadow-key-ink);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .send-btn:hover { background: var(--vz-ink-hover); }
+  .send-btn:active { transform: translateY(1px); box-shadow: none; }
+
+  /* @file Mention Popover */
+  .mention-popover {
+    position: absolute;
+    left: 12px;
+    bottom: calc(100% + 8px);
+    width: 340px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border-strong);
+    border-radius: 10px;
+    box-shadow: var(--vz-shadow-popover);
+    padding: 6px;
+    display: none;
+    z-index: 30;
+  }
+  .mention-popover.open { display: block; }
+  .mention-popover-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--vz-text-faint);
+    padding: 4px 8px 6px;
+  }
+  .mention-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 8px;
+    border-radius: 6px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    color: var(--vz-text);
+    cursor: pointer;
+  }
+  .mention-item:hover, .mention-item.selected { background: var(--vz-pressed); }
+  .mention-item span.dir { color: var(--vz-text-faint); font-size: 11px; }
+
+  /* Right Side Inset */
+  .side-inset {
+    width: 420px;
+    min-width: 320px;
+    max-width: 640px;
+    flex-shrink: 0;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .side-inset.closed { display: none; }
+  .side-head {
+    height: 52px;
+    padding: 0 14px 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .side-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Entry rows */
+  .entry-list { display: flex; flex-direction: column; }
+  .entry-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 8px;
+    margin: 0 -8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+  .entry-row:hover { background: var(--vz-surface); }
+  .entry-row.selected { background: var(--vz-raised); }
+  .entry-name {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    color: var(--vz-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+  }
+  .entry-status {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    background: var(--vz-raised);
+    color: var(--vz-text-muted);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .entry-fact { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--vz-text-faint); white-space: nowrap; }
+
+  /* Diff / File Viewer */
+  .code-box {
+    border: 1px solid var(--vz-border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--vz-ground);
+  }
+  .code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: var(--vz-surface);
+    border-bottom: 1px solid var(--vz-border);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    color: var(--vz-text-soft);
+    gap: 8px;
+  }
+  .diff-lines {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    line-height: 19px;
+    overflow-x: auto;
+    padding: 6px 0;
+  }
+  .diff-line { display: flex; padding: 0 10px; white-space: pre; }
+  .diff-line.hunk { color: var(--vz-text-faint); padding-top: 4px; padding-bottom: 4px; }
+  .diff-line.add { background: var(--vz-diff-add-bg); color: var(--vz-text); }
+  .diff-line.del { background: var(--vz-diff-del-bg); color: var(--vz-text-muted); }
+  .diff-ln { width: 28px; color: var(--vz-text-faint); user-select: none; flex-shrink: 0; text-align: right; padding-right: 10px; }
+  .diff-sign { width: 12px; flex-shrink: 0; user-select: none; }
+  .diff-line.add .diff-sign { color: var(--vz-live-text); }
+  .diff-line.del .diff-sign { color: var(--vz-failed-text); }
+
+  /* Terminal Log */
+  .term-out {
+    padding: 12px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    line-height: 18px;
+    color: var(--vz-text-soft);
+    white-space: pre-wrap;
+  }
+
+  /* Branch Popover */
+  .popover {
+    position: absolute;
+    top: 52px;
+    right: 20px;
+    width: 280px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border-strong);
+    border-radius: 10px;
+    box-shadow: var(--vz-shadow-popover);
+    padding: 6px;
+    display: none;
+    z-index: 40;
+  }
+  .popover.open { display: block; }
+  .popover-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 6px; }
+  .popover-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 6px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    color: var(--vz-text);
+    cursor: pointer;
+  }
+  .popover-row:hover:not(.disabled) { background: var(--vz-surface); }
+  .popover-row.disabled { color: var(--vz-text-faint); cursor: not-allowed; }
+  .popover-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--vz-text); flex-shrink: 0; }
+  .popover-dot.empty { background: transparent; }
+  .popover-rule { border-top: 1px dotted var(--vz-border-strong); margin: 4px 0; }
+
+  /* Dialog (New Worktree) */
+  .dialog-scrim {
+    position: fixed;
+    inset: 0;
+    background: var(--vz-scrim);
+    display: none;
+    place-items: center;
+    z-index: 100;
+  }
+  .dialog-scrim.open { display: grid; }
+  .dialog {
+    width: 400px;
+    background: var(--vz-panel);
+    border: 1px solid var(--vz-border-strong);
+    border-radius: 12px;
+    box-shadow: var(--vz-shadow-dialog);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; }
+  .dialog-title { font-size: 15px; font-weight: 600; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 13px; font-weight: 500; color: var(--vz-text-soft); }
+  .field input, .field select {
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--vz-border);
+    background: var(--vz-well-bg);
+    box-shadow: var(--vz-shadow-well);
+    color: var(--vz-text);
+    font: inherit;
+    font-size: 13.5px;
+    outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--vz-live); }
+  .field .help { font-size: 12px; color: var(--vz-text-faint); }
+  .dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+
+  .hidden { display: none !important; }
+  svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- 66px Rail -->
+  <nav class="rail" aria-label="Primary">
+    <button class="rail-item flat" title="Home">
+      <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+    </button>
+
+    <button class="rail-item active" title="Linus">
+      <div class="sigil">
+        <span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span>
+        <span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span>
+        <span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span>
+        <span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span>
+        <span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span>
+      </div>
+      <span class="rail-dot" title="Running"></span>
+    </button>
+
+    <button class="rail-item" title="Ada">
+      <div class="sigil">
+        <span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span>
+        <span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span>
+        <span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span>
+        <span class="on"></span><span></span><span></span><span></span><span class="on"></span>
+        <span></span><span class="on"></span><span></span><span class="on"></span><span></span>
+      </div>
+    </button>
+
+    <button class="rail-item dashed" title="New agent">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+
+    <div class="rail-spacer"></div>
+
+    <div class="rail-foot">
+      <button class="rail-item flat" title="Search (⌘K)">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+      <button class="rail-item flat" id="railThemeBtn" title="Toggle light / dark theme">
+        <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+      <button class="rail-item flat" title="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <div class="avatar" title="Ganesha">G</div>
+    </div>
+  </nav>
+
+  <!-- 256px Agent Sidebar -->
+  <aside class="sidebar">
+    <div class="agent-head">
+      <div class="agent-head-face">
+        <div class="sigil sm">
+          <span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span>
+          <span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span>
+          <span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span>
+          <span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span>
+          <span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span>
+        </div>
+      </div>
+      <div>
+        <div class="agent-head-name">Linus</div>
+        <div class="agent-head-state"><span class="dot-live"></span> ready</div>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="truncate">Artifacts</span>
+    </div>
+    <div class="nav-row">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span class="truncate">Schedule</span>
+    </div>
+
+    <!-- Projects Section -->
+    <div class="nav-group-label">
+      <span>Projects</span>
+      <button class="nav-group-btn" id="openProjectBtn" title="Open a project folder">
+        <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+
+    <div class="project-block">
+      <div class="project-row">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span>vizier</span>
+        <span class="path-hint">master</span>
+        <span class="proj-actions">
+          <button class="nav-group-btn" id="newChatVizierBtn" title="New project chat">
+            <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button class="nav-group-btn" id="newWorktreeBtn" title="New isolated worktree">
+            <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+          </button>
+        </span>
+      </div>
+      <div class="project-children" id="vizierThreads">
+        <div class="wt-row active" data-thread="backpressure">
+          <span class="dot-live" title="Active worktree"></span>
+          <span class="wt-title">fix-stream-backpressure</span>
+          <span class="wt-badge">wt</span>
+        </div>
+        <div class="wt-row" data-thread="audit-sql">
+          <svg viewBox="0 0 24 24" style="width:13px;height:13px;color:var(--vz-text-faint);"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="wt-title">Audit SQLite fence tests</span>
+        </div>
+        <div class="wt-row" data-thread="remote-proto">
+          <span class="dot-wait" title="Waiting for review"></span>
+          <span class="wt-title">feat-project-proto</span>
+          <span class="wt-badge">wt</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="project-block">
+      <div class="project-row">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span>dummyplug</span>
+        <span class="path-hint">main</span>
+      </div>
+      <div class="project-children">
+        <div class="wt-row" data-thread="empty-new">
+          <svg viewBox="0 0 24 24" style="width:13px;height:13px;color:var(--vz-text-faint);"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="wt-title">New chat</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Regular Sessions -->
+    <div class="nav-group-label">
+      <span>Sessions</span>
+      <button class="nav-group-btn" title="New chat">
+        <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div class="nav-row"><span class="truncate">Release notes for 0.14</span></div>
+    <div class="nav-row"><span class="truncate">Compare Postgres poolers</span></div>
+    <div class="nav-row"><span class="truncate">Weekly dream review</span></div>
+
+    <div class="sidebar-spacer"></div>
+
+    <div class="sidebar-foot">
+      <div class="nav-row">
+        <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span class="truncate">Connections</span>
+      </div>
+      <div class="nav-row">
+        <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        <span class="truncate">Usage</span>
+        <span class="fact">$1.42</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Page Inset + Resize Handle + Right Side Inset -->
+  <div class="insets">
+    <main class="page-inset">
+      <header class="page-header">
+        <div class="page-title-group">
+          <h1 class="page-title" id="headerTitle">fix-stream-backpressure</h1>
+          <span class="page-sub" id="headerSub">vizier · worktree</span>
+        </div>
+
+        <div class="lifted-box">
+          <button class="btn btn-secondary" id="branchBtn" title="Switch branch">
+            <svg viewBox="0 0 24 24"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+            <span class="mono" id="currentBranchLabel">fix-stream-backpressure</span>
+          </button>
+          <button class="btn btn-secondary held" id="changesBtn" title="Toggle workspace panel">
+            <span class="mono" id="changesBadge" style="font-size:11.5px;">
+              <span class="stat-add">+42</span> <span class="stat-del">-11</span> · 3
+            </span>
+          </button>
+          <button class="btn btn-ghost btn-icon" id="toggleInsetBtn" title="Toggle side panel">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+          </button>
+        </div>
+
+        <!-- Branch Popover -->
+        <div class="popover" id="branchPopover" role="menu">
+          <div class="popover-head">
+            <span class="mono" style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:var(--vz-text-faint);">Branches</span>
+            <button class="btn btn-ghost btn-icon" id="closeBranchBtn" style="width:22px;height:22px;">
+              <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="popover-row" data-branch="fix-stream-backpressure">
+            <span class="popover-dot"></span>
+            <span>fix-stream-backpressure</span>
+          </div>
+          <div class="popover-row" data-branch="master">
+            <span class="popover-dot empty"></span>
+            <span>master</span>
+          </div>
+          <div class="popover-row disabled" title="Checked out in another worktree">
+            <span class="popover-dot empty"></span>
+            <span>feat-project-proto</span>
+            <span class="wt-badge" style="margin-left:auto;">wt</span>
+          </div>
+          <div class="popover-rule"></div>
+          <div class="popover-row" id="popoverNewWorktree" style="color:var(--vz-text-muted);">
+            <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M12 5v14M5 12h14"/></svg>
+            <span style="font-family:inherit;">New worktree from here…</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="chat-scroll" id="chatScroll">
+        <div class="chat-col" id="chatCol"></div>
+      </div>
+
+      <!-- Lifted Message Box -->
+      <div class="composer-wrap">
+        <div class="host-line hidden" id="hostLine">
+          <span class="dot-live"></span>
+          <span>Commands run on host <strong style="font-weight:500;color:var(--vz-text);">ganesh-mbp</strong></span>
+        </div>
+
+        <div class="composer">
+          <!-- @file Mention Popover -->
+          <div class="mention-popover" id="mentionPopover">
+            <div class="mention-popover-label">Files in project</div>
+            <div class="mention-item selected" data-insert="@crates/vizier-core/src/agents/stream.rs ">
+              <span>stream.rs</span><span class="dir">crates/vizier-core/src/agents/</span>
+            </div>
+            <div class="mention-item" data-insert="@crates/vizier-http/src/ws.rs ">
+              <span>ws.rs</span><span class="dir">crates/vizier-http/src/</span>
+            </div>
+            <div class="mention-item" data-insert="@crates/vizier-core/src/agents/stream_tests.rs ">
+              <span>stream_tests.rs</span><span class="dir">crates/vizier-core/src/agents/</span>
+            </div>
+          </div>
+
+          <textarea class="composer-input" id="composerInput" rows="1" placeholder="Ask Linus to inspect, plan, or edit… Type @ for files"></textarea>
+
+          <div class="composer-row">
+            <div class="composer-left">
+              <button class="btn btn-ghost btn-icon" title="Attach file">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+
+              <div class="seg" id="modePill" title="Switch between read-only Plan mode and Build mode">
+                <button data-mode="plan">Plan</button>
+                <button class="active" data-mode="build">Build</button>
+              </div>
+
+              <button class="btn btn-ghost" id="mentionBtn" title="Reference a project file">
+                <span class="mono" style="font-size:12px;">@file</span>
+              </button>
+            </div>
+
+            <div class="composer-right">
+              <div class="context-chip" title="34% context used · claude-sonnet-4">
+                <span class="ring"></span>
+                <span class="mono" style="font-size:11.5px;">sonnet-4 · High</span>
+              </div>
+              <button class="send-btn" id="sendBtn" title="Send (Enter)">
+                <svg viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 16px Gap with Drag Resize Handle -->
+    <div class="resize-handle" id="resizeHandle" title="Drag to resize side panel"></div>
+
+    <!-- Right Side Inset -->
+    <aside class="side-inset" id="sideInset">
+      <div class="side-head">
+        <div class="seg" id="insetTabs">
+          <button class="active" data-tab="changes">Changes <span class="mono" style="font-size:11px;opacity:0.7;">3</span></button>
+          <button data-tab="files">Files</button>
+          <button data-tab="terminal">Terminal</button>
+        </div>
+        <button class="btn btn-ghost btn-icon" id="closeInsetBtn" title="Close panel (Esc)">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- TAB: Changes -->
+      <div class="side-body" id="tab-changes">
+        <div class="entry-list" id="changesList">
+          <div class="entry-row selected" data-file="stream.rs">
+            <span class="entry-status">M</span>
+            <span class="entry-name">crates/vizier-core/src/agents/stream.rs</span>
+            <span class="entry-fact"><span class="stat-add">+18</span> <span class="stat-del">-6</span></span>
+          </div>
+          <div class="entry-row" data-file="ws.rs">
+            <span class="entry-status">M</span>
+            <span class="entry-name">crates/vizier-http/src/ws.rs</span>
+            <span class="entry-fact"><span class="stat-add">+9</span> <span class="stat-del">-5</span></span>
+          </div>
+          <div class="entry-row" data-file="stream_tests.rs">
+            <span class="entry-status">A</span>
+            <span class="entry-name">crates/vizier-core/src/agents/stream_tests.rs</span>
+            <span class="entry-fact"><span class="stat-add">+15</span></span>
+          </div>
+        </div>
+
+        <div class="code-box">
+          <div class="code-head">
+            <span id="diffFileName">crates/vizier-core/src/agents/stream.rs</span>
+            <span class="mono" style="font-size:11px;color:var(--vz-text-faint);">vs HEAD</span>
+          </div>
+          <div class="diff-lines" id="diffLines"></div>
+        </div>
+      </div>
+
+      <!-- TAB: Files -->
+      <div class="side-body hidden" id="tab-files">
+        <div class="entry-list" id="filesList">
+          <div class="entry-row"><svg viewBox="0 0 24 24" style="color:var(--vz-text-faint);"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="entry-name">crates/vizier-core/src/agents/</span><span class="entry-fact">14 files</span></div>
+          <div class="entry-row selected" data-preview-file="stream.rs" style="padding-left:22px;"><span class="entry-name">stream.rs</span><span class="entry-fact">M</span></div>
+          <div class="entry-row" data-preview-file="stream_tests.rs" style="padding-left:22px;"><span class="entry-name">stream_tests.rs</span><span class="entry-fact">A</span></div>
+          <div class="entry-row"><svg viewBox="0 0 24 24" style="color:var(--vz-text-faint);"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="entry-name">crates/vizier-http/src/</span><span class="entry-fact">9 files</span></div>
+          <div class="entry-row" data-preview-file="ws.rs" style="padding-left:22px;"><span class="entry-name">ws.rs</span><span class="entry-fact">M</span></div>
+        </div>
+
+        <div class="code-box">
+          <div class="code-head">
+            <span id="previewFileName">crates/vizier-core/src/agents/stream.rs</span>
+            <button class="btn btn-secondary" id="insertMentionFromPreview" style="height:24px;font-size:11.5px;padding:0 8px;">Insert @file</button>
+          </div>
+          <div class="diff-lines" id="filePreviewLines"></div>
+        </div>
+      </div>
+
+      <!-- TAB: Terminal -->
+      <div class="side-body hidden" id="tab-terminal">
+        <div class="code-box">
+          <div class="code-head">
+            <span class="dot-live"></span>
+            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">$ cargo test -p vizier-core stream</span>
+            <span style="color:var(--vz-live-text);">0</span>
+            <span style="color:var(--vz-text-faint);">1.4s</span>
+          </div>
+          <div class="term-out">running 6 tests
+test agents::stream_tests::emits_events_in_order ... ok
+test agents::stream_tests::evicts_stalled_subscriber ... ok
+test agents::stream_tests::fanout_multiple_clients ... ok
+test agents::stream_tests::drops_closed_receiver ... ok
+test agents::stream_tests::preserves_turn_order ... ok
+test agents::stream_tests::resync_after_lagged ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- New Worktree Dialog -->
+<div class="dialog-scrim" id="worktreeDialog">
+  <div class="dialog" role="dialog" aria-labelledby="wtDialogTitle">
+    <div class="dialog-head">
+      <h2 class="dialog-title" id="wtDialogTitle">New worktree</h2>
+      <button class="btn btn-ghost btn-icon" id="closeWtDialog">
+        <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="field">
+      <label for="wtNameInput">Worktree &amp; branch name</label>
+      <input id="wtNameInput" class="mono" placeholder="fix-token-refresh" />
+      <span class="help">Created under <span class="mono">.vizier/linus/&lt;name&gt;</span> with its own chat.</span>
+    </div>
+    <div class="field">
+      <label for="wtBaseSelect">Start from branch</label>
+      <select id="wtBaseSelect" class="mono">
+        <option value="master">master</option>
+        <option value="fix-stream-backpressure">fix-stream-backpressure</option>
+      </select>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn btn-secondary" id="cancelWtBtn">Cancel</button>
+      <button class="btn btn-primary" id="createWtBtn">Create worktree</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SIGIL_SM = `<div class="sigil sm"><span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span></div>`;
+
+  const DIFFS = {
+    "stream.rs": {
+      path: "crates/vizier-core/src/agents/stream.rs",
+      lines: [
+        { t: "hunk", ln: "", s: "", c: "@@ -118,10 +118,16 @@ impl StreamSink {" },
+        { t: "ctx", ln: "118", s: " ", c: "    pub fn emit(&self, event: StreamEvent) {" },
+        { t: "del", ln: "119", s: "-", c: "        for tx in self.subscribers.lock().iter() {" },
+        { t: "del", ln: "120", s: "-", c: "            let _ = tx.send(event.clone()).await;" },
+        { t: "del", ln: "121", s: "-", c: "        }" },
+        { t: "add", ln: "119", s: "+", c: "        let mut subs = self.subscribers.lock();" },
+        { t: "add", ln: "120", s: "+", c: "        subs.retain(|tx| match tx.try_send(event.clone()) {" },
+        { t: "add", ln: "121", s: "+", c: "            Ok(()) => true," },
+        { t: "add", ln: "122", s: "+", c: "            Err(TrySendError::Full(_)) => {" },
+        { t: "add", ln: "123", s: "+", c: "                tracing::warn!(\"evicting lagged ws subscriber\");" },
+        { t: "add", ln: "124", s: "+", c: "                false" },
+        { t: "add", ln: "125", s: "+", c: "            }" },
+        { t: "add", ln: "126", s: "+", c: "            Err(TrySendError::Closed(_)) => false," },
+        { t: "add", ln: "127", s: "+", c: "        });" },
+        { t: "ctx", ln: "128", s: " ", c: "    }" }
+      ]
+    },
+    "ws.rs": {
+      path: "crates/vizier-http/src/ws.rs",
+      lines: [
+        { t: "hunk", ln: "", s: "", c: "@@ -234,8 +234,11 @@ async fn pump_events(" },
+        { t: "ctx", ln: "234", s: " ", c: "    while let Some(ev) = rx.recv().await {" },
+        { t: "del", ln: "235", s: "-", c: "        socket.send(ev.into_msg()).await?;" },
+        { t: "add", ln: "235", s: "+", c: "        if socket.send(ev.into_msg()).await.is_err() {" },
+        { t: "add", ln: "236", s: "+", c: "            break;" },
+        { t: "add", ln: "237", s: "+", c: "        }" },
+        { t: "ctx", ln: "238", s: " ", c: "    }" },
+        { t: "add", ln: "239", s: "+", c: "    let _ = socket.send(StreamEvent::Lagged.into_msg()).await;" }
+      ]
+    },
+    "stream_tests.rs": {
+      path: "crates/vizier-core/src/agents/stream_tests.rs",
+      lines: [
+        { t: "hunk", ln: "", s: "", c: "@@ -0,0 +1,15 @@" },
+        { t: "add", ln: "1", s: "+", c: "#[tokio::test]" },
+        { t: "add", ln: "2", s: "+", c: "async fn evicts_stalled_subscriber() {" },
+        { t: "add", ln: "3", s: "+", c: "    let sink = StreamSink::new(2);" },
+        { t: "add", ln: "4", s: "+", c: "    let _stalled = sink.subscribe();" },
+        { t: "add", ln: "5", s: "+", c: "    let mut healthy = sink.subscribe();" },
+        { t: "add", ln: "6", s: "+", c: "    for i in 0..8 { sink.emit(StreamEvent::Delta(i)); }" },
+        { t: "add", ln: "7", s: "+", c: "    assert_eq!(sink.subscriber_count(), 1);" },
+        { t: "add", ln: "8", s: "+", c: "    assert!(healthy.try_recv().is_ok());" },
+        { t: "add", ln: "9", s: "+", c: "}" }
+      ]
+    }
+  };
+
+  const THREADS = {
+    backpressure: {
+      title: "fix-stream-backpressure",
+      sub: "vizier · worktree",
+      branch: "fix-stream-backpressure",
+      mode: "build",
+      insetOpen: true,
+      remote: false,
+      changes: `<span class="stat-add">+42</span> <span class="stat-del">-11</span> · 3`,
+      html: `
+        <div class="msg-user">
+          <div class="msg-user-bubble">
+            Check <span class="mention-chip" data-open-file="stream.rs">@crates/vizier-core/src/agents/stream.rs</span> — when a WebSocket client disconnects mid-turn, the channel fills up and stalls the tool loop. Propose a fix first before editing.
+          </div>
+          <div class="msg-meta">11:42</div>
+        </div>
+        <div class="msg-agent">
+          <div class="msg-agent-head">${SIGIL_SM}<span class="msg-agent-name">Linus</span><span class="msg-agent-mode">Plan</span><span class="msg-meta">11:42</span></div>
+          <div class="activity collapsed">
+            <div class="activity-summary"><svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="m6 9 6 6 6-6"/></svg><span>Read 2 files, searched 1 pattern</span></div>
+            <div class="activity-steps">
+              <div class="activity-step" data-open-file="stream.rs"><span class="verb">read</span><span class="target">crates/vizier-core/src/agents/stream.rs</span><span class="stat">lines 84–162</span></div>
+              <div class="activity-step" data-open-file="ws.rs"><span class="verb">grep</span><span class="target">"mpsc::channel"</span><span class="stat">4 matches</span></div>
+              <div class="activity-step" data-open-file="ws.rs"><span class="verb">read</span><span class="target">crates/vizier-http/src/ws.rs</span><span class="stat">lines 210–265</span></div>
+            </div>
+          </div>
+          <div class="prose"><p>Found it. In <code>StreamSink::emit</code>, the bounded channel uses <code>.send().await</code>, so a slow or dropped WebSocket subscriber blocks the agent turn loop instead of dropping the subscriber.</p></div>
+          <div class="plan-card">
+            <div class="plan-card-head"><div class="plan-card-title">Switch stream fan-out to non-blocking try_send</div><span class="mono" style="font-size:11px;color:var(--vz-text-faint);">3 files</span></div>
+            <ol class="plan-steps">
+              <li><span class="plan-num">01</span><span>Replace <code>tx.send(event).await</code> with <code>try_send</code> in <span class="entity-key" data-open-file="stream.rs">stream.rs</span>, evicting lagged subscribers.</span></li>
+              <li><span class="plan-num">02</span><span>Emit <code>StreamEvent::Lagged</code> in <span class="entity-key" data-open-file="ws.rs">ws.rs</span> so the WebUI resyncs on reconnect.</span></li>
+              <li><span class="plan-num">03</span><span>Add a unit test in <span class="entity-key" data-open-file="stream_tests.rs">stream_tests.rs</span> covering a full buffer with a stalled receiver.</span></li>
+            </ol>
+            <div class="plan-card-foot"><span class="plan-card-note">Built in fix-stream-backpressure.</span><button class="btn btn-secondary" disabled>Built</button></div>
+          </div>
+        </div>
+        <div class="msg-agent">
+          <div class="msg-agent-head">${SIGIL_SM}<span class="msg-agent-name">Linus</span><span class="msg-agent-mode">Build</span><span class="msg-meta">11:44</span></div>
+          <div class="activity">
+            <div class="activity-summary"><svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="m6 9 6 6 6-6"/></svg><span>Edited 3 files, ran 1 command</span></div>
+            <div class="activity-steps">
+              <div class="activity-step" data-open-file="stream.rs"><span class="verb">edit</span><span class="target">crates/vizier-core/src/agents/stream.rs</span><span class="stat"><span class="stat-add">+18</span> <span class="stat-del">-6</span></span></div>
+              <div class="activity-step" data-open-file="ws.rs"><span class="verb">edit</span><span class="target">crates/vizier-http/src/ws.rs</span><span class="stat"><span class="stat-add">+9</span> <span class="stat-del">-5</span></span></div>
+              <div class="activity-step" data-open-file="stream_tests.rs"><span class="verb">write</span><span class="target">crates/vizier-core/src/agents/stream_tests.rs</span><span class="stat"><span class="stat-add">+15</span></span></div>
+              <div class="activity-step" data-open-tab="terminal"><span class="verb">shell</span><span class="target">cargo test -p vizier-core stream</span><span class="stat"><span class="stat-add">0</span> · 1.4s</span></div>
+            </div>
+          </div>
+          <div class="prose"><p>Applied the changes in worktree <code>fix-stream-backpressure</code> and ran the stream test suite — all 6 tests pass. Click <span class="entity-key" data-open-file="stream.rs">stream.rs</span> or <span class="entity-key" data-open-file="ws.rs">ws.rs</span> to inspect the diff.</p></div>
+        </div>`
+    },
+    "audit-sql": {
+      title: "Audit SQLite fence tests",
+      sub: "vizier · ~/projects/vizier",
+      branch: "master",
+      mode: "plan",
+      insetOpen: false,
+      remote: false,
+      changes: `Clean`,
+      html: `
+        <div class="msg-user">
+          <div class="msg-user-bubble">Check if any fenced storage write in <code>vizier-core</code> is missing a row in <code>fence_tests.rs</code>. Stay in Plan mode.</div>
+          <div class="msg-meta">10:15</div>
+        </div>
+        <div class="msg-agent">
+          <div class="msg-agent-head">${SIGIL_SM}<span class="msg-agent-name">Linus</span><span class="msg-agent-mode">Plan</span><span class="msg-meta">10:16</span></div>
+          <div class="activity">
+            <div class="activity-summary"><svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="m6 9 6 6 6-6"/></svg><span>Searched 2 patterns, read 1 file</span></div>
+            <div class="activity-steps">
+              <div class="activity-step"><span class="verb">grep</span><span class="target">"check_fence"</span><span class="stat">19 matches</span></div>
+              <div class="activity-step"><span class="verb">read</span><span class="target">crates/vizier-core/src/storage/sqlite/fence_tests.rs</span><span class="stat">lines 1–140</span></div>
+            </div>
+          </div>
+          <div class="prose"><p>One fenced write — <code>complete_detached_script</code> — calls <code>check_fence</code> inside its transaction but has no corresponding stale-owner test row yet.</p></div>
+          <div class="plan-card">
+            <div class="plan-card-head"><div class="plan-card-title">Add stale-fence test for complete_detached_script</div><span class="mono" style="font-size:11px;color:var(--vz-text-faint);">1 file</span></div>
+            <ol class="plan-steps">
+              <li><span class="plan-num">01</span><span>Add <code>detached_script_completion_rejects_stale_owner</code> to <code>fence_tests.rs</code>.</span></li>
+              <li><span class="plan-num">02</span><span>Run <code>cargo test -p vizier-core fence_tests</code> to verify.</span></li>
+            </ol>
+            <div class="plan-card-foot"><span class="plan-card-note">Plan mode — no files changed yet.</span><button class="btn btn-primary" data-build-plan>Build this plan</button></div>
+          </div>
+        </div>`
+    },
+    "remote-proto": {
+      title: "feat-project-proto",
+      sub: "vizier · worktree · remote",
+      branch: "feat-project-proto",
+      mode: "build",
+      insetOpen: false,
+      remote: true,
+      changes: `<span class="stat-add">+19</span> <span class="stat-del">-2</span> · 2`,
+      html: `
+        <div class="msg-user">
+          <div class="msg-user-bubble">Regenerate the gRPC proto files and verify <code>proto_in_sync</code> passes.</div>
+          <div class="msg-meta">09:30</div>
+        </div>
+        <div class="msg-agent">
+          <div class="msg-agent-head">${SIGIL_SM}<span class="msg-agent-name">Linus</span><span class="msg-agent-mode">Build</span><span class="msg-meta">09:31</span></div>
+          <div class="activity">
+            <div class="activity-summary"><svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="m6 9 6 6 6-6"/></svg><span>Ran 1 command</span></div>
+            <div class="activity-steps">
+              <div class="activity-step" data-open-tab="terminal"><span class="verb">shell</span><span class="target">UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync</span><span class="stat"><span class="stat-add">0</span> · 3.8s</span></div>
+            </div>
+          </div>
+          <div class="prose"><p>Updated <code>projects.proto</code> and <code>field-numbers.lock</code> on <strong>ganesh-mbp</strong>. Ready for your review.</p></div>
+        </div>`
+    },
+    "empty-new": {
+      title: "dummyplug",
+      sub: "~/projects/dummyplug",
+      branch: "main",
+      mode: "plan",
+      insetOpen: false,
+      remote: false,
+      changes: `Clean`,
+      html: `
+        <div class="empty-chat">
+          <div class="sigil lg"><span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span></div>
+          <h2>Working in dummyplug</h2>
+          <p>Linus starts in Plan mode here — it can read, search, and inspect git state without touching files until you switch to Build.</p>
+        </div>`
+    }
+  };
+
+  function renderDiff(key) {
+    const d = DIFFS[key];
+    if (!d) return;
+    document.getElementById("diffFileName").textContent = d.path;
+    document.getElementById("diffLines").innerHTML = d.lines.map(l =>
+      `<div class="diff-line ${l.t}"><span class="diff-ln">${l.ln}</span><span class="diff-sign">${l.s}</span><span>${l.c.replace(/</g, "&lt;")}</span></div>`
+    ).join("");
+    document.querySelectorAll("#changesList .entry-row").forEach(r => r.classList.toggle("selected", r.dataset.file === key));
+  }
+
+  let currentPreviewPath = "crates/vizier-core/src/agents/stream.rs";
+  function renderFilePreview(key) {
+    const d = DIFFS[key];
+    if (!d) return;
+    currentPreviewPath = d.path;
+    document.getElementById("previewFileName").textContent = d.path;
+    document.getElementById("filePreviewLines").innerHTML = d.lines
+      .filter(l => l.t !== "del" && l.t !== "hunk")
+      .map(l => `<div class="diff-line ctx"><span class="diff-ln">${l.ln}</span><span class="diff-sign"></span><span>${l.c.replace(/</g, "&lt;")}</span></div>`)
+      .join("");
+    document.querySelectorAll("#filesList .entry-row[data-preview-file]").forEach(r => r.classList.toggle("selected", r.dataset.previewFile === key));
+  }
+
+  const sideInset = document.getElementById("sideInset");
+  const resizeHandle = document.getElementById("resizeHandle");
+  const changesBtn = document.getElementById("changesBtn");
+
+  function setInsetOpen(open) {
+    sideInset.classList.toggle("closed", !open);
+    resizeHandle.classList.toggle("closed", !open);
+    changesBtn.classList.toggle("held", open);
+  }
+  function openInsetTab(tab) {
+    setInsetOpen(true);
+    document.querySelectorAll("#insetTabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+    ["changes", "files", "terminal"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab));
+  }
+
+  function setChatMode(mode) {
+    document.querySelectorAll("#modePill button").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+  }
+
+  function loadThread(id) {
+    const t = THREADS[id];
+    if (!t) return;
+    document.getElementById("headerTitle").textContent = t.title;
+    document.getElementById("headerSub").textContent = t.sub;
+    document.getElementById("currentBranchLabel").textContent = t.branch;
+    document.getElementById("changesBadge").innerHTML = t.changes;
+    document.getElementById("hostLine").classList.toggle("hidden", !t.remote);
+    document.getElementById("chatCol").innerHTML = t.html;
+    setChatMode(t.mode);
+    setInsetOpen(t.insetOpen);
+    document.querySelectorAll(".wt-row").forEach(r => r.classList.toggle("active", r.dataset.thread === id));
+    bindChatInteractions();
+  }
+
+  function bindChatInteractions() {
+    document.querySelectorAll(".activity-summary").forEach(el => {
+      el.addEventListener("click", () => el.parentElement.classList.toggle("collapsed"));
+    });
+    document.querySelectorAll("[data-open-file]").forEach(el => {
+      el.addEventListener("click", () => { openInsetTab("changes"); renderDiff(el.dataset.openFile); });
+    });
+    document.querySelectorAll("[data-open-tab]").forEach(el => {
+      el.addEventListener("click", () => openInsetTab(el.dataset.openTab));
+    });
+    document.querySelectorAll("[data-build-plan]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        setChatMode("build");
+        btn.textContent = "Building…";
+        btn.disabled = true;
+      });
+    });
+  }
+
+  // Initial render
+  renderDiff("stream.rs");
+  renderFilePreview("stream.rs");
+  loadThread("backpressure");
+
+  // Sidebar thread clicks
+  document.querySelectorAll(".wt-row[data-thread]").forEach(r => {
+    r.addEventListener("click", () => loadThread(r.dataset.thread));
+  });
+
+  // Theme toggle
+  document.getElementById("railThemeBtn").addEventListener("click", () => {
+    const cur = document.documentElement.getAttribute("data-theme");
+    document.documentElement.setAttribute("data-theme", cur === "light" ? "dark" : "light");
+  });
+
+  // Right inset controls
+  document.querySelectorAll("#insetTabs button").forEach(b => b.addEventListener("click", () => openInsetTab(b.dataset.tab)));
+  changesBtn.addEventListener("click", () => setInsetOpen(sideInset.classList.contains("closed")));
+  document.getElementById("toggleInsetBtn").addEventListener("click", () => setInsetOpen(sideInset.classList.contains("closed")));
+  document.getElementById("closeInsetBtn").addEventListener("click", () => setInsetOpen(false));
+  document.querySelectorAll("#changesList .entry-row").forEach(r => r.addEventListener("click", () => renderDiff(r.dataset.file)));
+  document.querySelectorAll("#filesList .entry-row[data-preview-file]").forEach(r => r.addEventListener("click", () => renderFilePreview(r.dataset.previewFile)));
+
+  // Drag-resize right inset
+  let dragging = false;
+  resizeHandle.addEventListener("mousedown", () => { dragging = true; resizeHandle.classList.add("dragging"); });
+  window.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const w = Math.min(640, Math.max(320, window.innerWidth - e.clientX - 12));
+    sideInset.style.width = w + "px";
+  });
+  window.addEventListener("mouseup", () => { dragging = false; resizeHandle.classList.remove("dragging"); });
+
+  // Mode pill
+  document.querySelectorAll("#modePill button").forEach(b => b.addEventListener("click", () => setChatMode(b.dataset.mode)));
+
+  // Composer send & @file mentions
+  const composerInput = document.getElementById("composerInput");
+  const mentionPopover = document.getElementById("mentionPopover");
+  document.getElementById("mentionBtn").addEventListener("click", (e) => { e.stopPropagation(); mentionPopover.classList.toggle("open"); });
+  composerInput.addEventListener("input", () => { if (composerInput.value.endsWith("@")) mentionPopover.classList.add("open"); });
+  mentionPopover.querySelectorAll(".mention-item").forEach(item => {
+    item.addEventListener("click", () => { composerInput.value += item.dataset.insert; mentionPopover.classList.remove("open"); composerInput.focus(); });
+  });
+  document.getElementById("insertMentionFromPreview").addEventListener("click", () => {
+    composerInput.value += `@${currentPreviewPath} `;
+    composerInput.focus();
+  });
+
+  function sendMessage() {
+    const text = composerInput.value.trim();
+    if (!text) return;
+    const col = document.getElementById("chatCol");
+    const empty = col.querySelector(".empty-chat");
+    if (empty) empty.remove();
+    const formatted = text.replace(/@([\w./-]+)/g, `<span class="mention-chip">@$1</span>`);
+    col.insertAdjacentHTML("beforeend", `<div class="msg-user"><div class="msg-user-bubble">${formatted}</div><div class="msg-meta">Just now</div></div>`);
+    composerInput.value = "";
+    document.getElementById("chatScroll").scrollTop = 999999;
+  }
+  document.getElementById("sendBtn").addEventListener("click", sendMessage);
+  composerInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+
+  // Branch popover
+  const branchPopover = document.getElementById("branchPopover");
+  const branchBtn = document.getElementById("branchBtn");
+  branchBtn.addEventListener("click", (e) => { e.stopPropagation(); branchPopover.classList.toggle("open"); });
+  document.getElementById("closeBranchBtn").addEventListener("click", () => branchPopover.classList.remove("open"));
+  branchPopover.querySelectorAll(".popover-row[data-branch]").forEach(r => {
+    r.addEventListener("click", () => {
+      document.getElementById("currentBranchLabel").textContent = r.dataset.branch;
+      branchPopover.querySelectorAll(".popover-dot").forEach(d => d.classList.add("empty"));
+      r.querySelector(".popover-dot").classList.remove("empty");
+      branchPopover.classList.remove("open");
+    });
+  });
+
+  // New Worktree Dialog
+  const wtDialog = document.getElementById("worktreeDialog");
+  const openWtDialog = () => { branchPopover.classList.remove("open"); wtDialog.classList.add("open"); document.getElementById("wtNameInput").focus(); };
+  const closeWtDialog = () => wtDialog.classList.remove("open");
+  document.getElementById("newWorktreeBtn").addEventListener("click", openWtDialog);
+  document.getElementById("popoverNewWorktree").addEventListener("click", openWtDialog);
+  document.getElementById("closeWtDialog").addEventListener("click", closeWtDialog);
+  document.getElementById("cancelWtBtn").addEventListener("click", closeWtDialog);
+  wtDialog.addEventListener("click", (e) => { if (e.target === wtDialog) closeWtDialog(); });
+  document.getElementById("createWtBtn").addEventListener("click", () => {
+    const name = document.getElementById("wtNameInput").value.trim() || "new-worktree";
+    const id = "wt-" + Date.now();
+    THREADS[id] = {
+      title: name, sub: "vizier · worktree", branch: name, mode: "plan", insetOpen: false, remote: false, changes: "Clean",
+      html: `<div class="empty-chat"><div class="sigil lg"><span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span><span></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span><span></span><span class="on"></span></div><h2>Worktree ${name}</h2><p>Isolated branch ready under <span class="mono">.vizier/linus/${name}</span>. Starts in Plan mode.</p></div>`
+    };
+    const row = document.createElement("div");
+    row.className = "wt-row";
+    row.dataset.thread = id;
+    row.innerHTML = `<span class="dot-live"></span><span class="wt-title">${name}</span><span class="wt-badge">wt</span>`;
+    row.addEventListener("click", () => loadThread(id));
+    document.getElementById("vizierThreads").prepend(row);
+    document.getElementById("wtNameInput").value = "";
+    closeWtDialog();
+    loadThread(id);
+  });
+
+  // Global dismissal
+  document.addEventListener("click", (e) => {
+    if (!branchPopover.contains(e.target) && e.target !== branchBtn) branchPopover.classList.remove("open");
+    if (!mentionPopover.contains(e.target)) mentionPopover.classList.remove("open");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      branchPopover.classList.remove("open");
+      mentionPopover.classList.remove("open");
+      closeWtDialog();
+    }
+  });
+</script>
+</body>
+</html>
