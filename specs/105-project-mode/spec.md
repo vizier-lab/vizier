@@ -282,5 +282,5 @@ Changes made outside the workspace — editing files in another IDE, or running 
 - Custom permission presets are defined in the settings file only in v1 — there is no preset editor UI; the workspace only displays the active preset name.
 - Turn checkpoints and one-click undo of agent edits are out of scope for v1; users can instruct the agent to undo changes instead.
 - Project skill and instruction discovery follows the conventions already present for skills and instruction files in a project directory.
-- The validated interactive design mockup at `specs/105-project-mode/mockup-spec-driven.html` serves as the visual and interaction reference for layout, tab structure, and progressive disclosure.
+- The validated interactive design mockup at `specs/105-project-mode/mockup.html` serves as the single source-of-truth visual and interaction reference for layout, tab structure, dialogs, banners, and progressive disclosure.
 - Mobile / narrow-viewport layouts are out of scope for v1; Project Mode targets desktop and standard web browser viewports.

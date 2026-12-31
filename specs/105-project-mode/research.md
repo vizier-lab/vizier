@@ -10,19 +10,20 @@
 
 **Alternatives**: writing it all anew (repeats solved problems); reverting the commit (brings back what was heavy, and conflicts with a month of changes).
 
-## R2. Engine or client tools
+## R2. Engine or client tools (Desktop App-only + Remote Mode)
 
-**Decision**: the engine.
+**Decision**: client-side in the desktop app (`app/src-tauri/src/projects/`), exposed to agents as **client tools** marked `device: { label, remote: true }`.
 
-**Rationale**: apps, the browser and Companion are client tools, and that would let a server's agent work on this computer's folder. But only the engine sees all of an agent's tools. With client tools, `shell_exec` or a filesystem MCP server would go around the policy without the policy knowing. Client tools are also absent in subagents and detached scripts, and end with the window.
+**Rationale**: follows the exact same seam as **Apps** (`docs/architecture/apps.md`), the **Desktop Browser**, and **Companion Mode**:
+- Works identically whether the active account is *This computer* or a *server account* (the folder is always on the user's machine).
+- Automatically **compatible with Remote Mode**: while the desktop app hosts a project conversation, the user's other devices (phone, laptop browser) can chat with the agent and borrow this computer's `project_*` tools, bounded by `VizierRequest.borrower` and instant `revoke`.
+- Keeps `vizier-core`, `vizier-http`, `vizier-grpc`, and `vizier-fleet` completely free of local-filesystem coupling.
 
-**Cost**: an agent on a server account cannot work on a folder on this computer.
+**Trade-off**: project tools are available only when the desktop app is connected (directly or hosting via Remote Mode), and unattended runs (subagents, detached scripts, scheduled tasks) do not have client tools—matching Remote Mode's existing safety boundary.
 
 ## R3. Who may open a folder
 
-**Decision**: only the desktop app's own person (`AuthMethod::Desktop`), as in 040. Others with web access to that app use projects by the existing per-agent rules, and only the owner manages them. `check_projects` stays.
-
-**Rationale**: opening a folder on a shared server gives a signed-in person the server's files. That needs its own permission design and is not in the spec.
+**Decision**: the desktop app's own user (local IPC `/projects/…` answered by `app/src-tauri/src/shell.rs`, never reaching a remote server). Other devices reach an open project only by borrowing its tools over Remote Mode when the desktop user explicitly hosts the conversation.
 
 ## R4. Where a call is decided
 

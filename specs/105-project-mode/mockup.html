@@ -1109,12 +1109,42 @@
   .meta-pill { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; border: 1px solid var(--vz-border); border-radius: 5px; background: transparent; color: var(--vz-text-faint); font-family: "JetBrains Mono", monospace; font-size: 10.5px; cursor: pointer; white-space: nowrap; transition: border-color .12s, color .12s, background .12s; }
   .meta-pill:hover { border-color: var(--vz-border-strong); background: var(--vz-surface); color: var(--vz-text); }
   .project-meta { display: flex; align-items: center; gap: 5px; padding: 2px 10px 8px 28px; flex-wrap: wrap; }
+  .project-row.collapsible { cursor: pointer; }
+  .project-row .chev { width: 12px; height: 12px; color: var(--vz-text-faint); transition: transform .12s; flex-shrink: 0; }
+  .project-block.collapsed .project-row .chev { transform: rotate(-90deg); }
+  .project-block.collapsed .project-meta, .project-block.collapsed .project-children { display: none; }
+  .branch-grp { display: grid; gap: 1px; margin-top: 6px; }
+  .branch-grp:first-child { margin-top: 0; }
+  .branch-grp-head { display: flex; align-items: center; gap: 6px; padding: 3px 8px 2px 10px; font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--vz-text-faint); }
+  .branch-grp-head .bname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .branch-grp-head .btag { font-size: 9.5px; padding: 0 4px; border-radius: 3px; background: var(--vz-raised); color: var(--vz-text-faint); }
+  .branch-grp-head .badd { margin-left: auto; border: 0; background: transparent; color: var(--vz-text-faint); width: 18px; height: 18px; border-radius: 4px; display: grid; place-items: center; cursor: pointer; font-size: 13px; line-height: 1; }
+  .branch-grp-head .badd:hover { background: var(--vz-raised); color: var(--vz-text); }
   .skill-tag { font-family: "JetBrains Mono", monospace; font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--vz-raised); color: var(--vz-text-faint); margin-left: auto; }
   .skill-tag.proj { background: var(--vz-live-bg); color: var(--vz-live-text); }
   .activity-strip { max-width: 792px; margin: 0 auto 8px; padding: 5px 10px; border-radius: 8px; background: var(--vz-surface); border: 1px solid var(--vz-border); display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--vz-text-muted); }
   .activity-strip .mono-step { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--vz-text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
   .activity-strip button { border: 0; background: transparent; color: var(--vz-text-muted); font-size: 11.5px; font-weight: 500; cursor: pointer; padding: 2px 7px; border-radius: 5px; white-space: nowrap; }
   .activity-strip button:hover { background: var(--vz-raised); color: var(--vz-text); }
+  .trust-banner { display: flex; align-items: center; gap: 10px; padding: 8px 20px; background: var(--vz-retrying-bg); border-bottom: 1px solid var(--vz-retrying-line); font-size: 12.5px; color: var(--vz-text); flex-shrink: 0; flex-wrap: wrap; }
+  .trust-banner .tb-msg { flex: 1; min-width: 220px; line-height: 18px; }
+  .trust-banner .tb-msg small { display: block; font-size: 11.5px; color: var(--vz-text-muted); }
+  .approval-card { border: 1px solid var(--vz-retrying-line); background: var(--vz-surface); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; }
+  .approval-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .approval-head h4 { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+  .approval-cmd { font-family: "JetBrains Mono", monospace; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: var(--vz-ground); border: 1px solid var(--vz-border); color: var(--vz-text); overflow-x: auto; }
+  .approval-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .approval-foot .note { margin-right: auto; font-size: 12px; color: var(--vz-text-faint); }
+  .modal-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, 0.42); display: none; place-items: center; padding: 16px; }
+  .modal-backdrop.open { display: grid; }
+  .modal-card { width: 100%; max-width: 440px; background: var(--vz-panel); border: 1px solid var(--vz-border-strong); border-radius: 14px; box-shadow: var(--vz-shadow-lift); padding: 18px 20px; display: grid; gap: 14px; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .modal-head h3 { font-size: 15px; font-weight: 600; }
+  .field { display: grid; gap: 5px; font-size: 12.5px; color: var(--vz-text-muted); }
+  .field input { height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--vz-border-strong); background: var(--vz-ground); color: var(--vz-text); font: inherit; font-size: 13px; }
+  .field-row { display: flex; gap: 8px; }
+  .field-row input { flex: 1; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
   .grp { font-size: 13px; font-weight: 500; display: flex; gap: 8px; align-items: baseline; padding: 8px 0 2px; }
   .grp-act { display: flex; gap: 8px; padding: 4px 0 8px; }
   .quiet { font-size: 13px; line-height: 20px; color: var(--vz-text-muted); }
@@ -1206,9 +1236,9 @@
         <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </div>
-
-    <div class="project-block">
-      <div class="project-row">
+    <div class="project-block" id="proj-vizier">
+      <div class="project-row collapsible" data-toggle-proj="proj-vizier">
+        <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
         <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
         <span>vizier</span><span class="path-hint">master</span>
       </div>
@@ -1217,6 +1247,16 @@
         <button class="meta-pill" data-diff="AGENTS.md" title="Active project instructions">AGENTS.md</button>
       </div>
       <div class="project-children" id="threads"></div>
+    </div>
+    <div class="project-block collapsed" id="proj-dummyplug">
+      <div class="project-row collapsible" data-toggle-proj="proj-dummyplug">
+        <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span>dummyplug</span><span class="path-hint">main</span>
+      </div>
+      <div class="project-children">
+        <div class="branch-grp"><div class="branch-grp-head"><span class="bname">⎇ main</span><button class="badd" data-new-convo="main" title="New conversation on main">+</button></div><button class="wt-row"><span style="width:7px"></span><span class="wt-title">Protocol v2 echo tests</span></button></div>
+      </div>
     </div>
 
     <!-- Regular Sessions -->
@@ -1294,10 +1334,19 @@
             <span>feat-project-proto</span>
             <span class="wt-badge" style="margin-left:auto;">wt</span>
           </div>
-          
+          <div class="popover-rule"></div><div class="popover-row" id="openNewBranchBtn"><svg viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M12 5v14M5 12h14"/></svg><span>New branch or worktree…</span></div>
         </div>
       </header>
 
+      <div class="trust-banner" id="trustBanner">
+        <span class="st waiting"></span>
+        <div class="tb-msg">
+          <b>.vizier/settings.json changed</b> — adds <code>shell:cargo *</code> to allowed commands.
+          <small>Effective permissions stay clamped to your accepted snapshot until you accept. Allowed shell programs can still write outside the folder.</small>
+        </div>
+        <button class="btn btn-secondary" data-diff=".vizier/settings.json" style="height:28px;font-size:12px;">Review file</button>
+        <button class="btn btn-primary" id="acceptTrustBtn" style="height:28px;font-size:12px;">Accept</button>
+      </div>
       <div class="review-tabs hidden" id="reviewTabs"></div>
       <div class="chat-scroll" id="chatScroll">
         <div class="chat-col" id="chatCol"></div>
@@ -1496,7 +1545,9 @@ test result: ok. 6 passed; 0 failed; 0 ignored</div>
         + trail("Edited 4 files, ran 1 command", [["edit", "stream.rs", "R1"], ["write", "stream_tests.rs", "R1"], ["edit", "ws.rs", "R3"], ["shell", "cargo test -p vizier-core stream", "6 passed"]])
         + prose(`${rk("R1")} and ${rk("R2")} are proven. ${rk("R3")} is not possible as we wrote it: the server forgets events once they are sent, so there is nothing to replay.`)
         + (T.build.amended ? `<div class="record">${T.build.amended}</div>`
-          : `<div class="card"><h4>Change R3?</h4><div class="was"><b>Agreed</b><span>A client that reconnects misses nothing.</span></div><div class="now"><b>New</b><span>A client that reconnects is told it missed events, and reloads the conversation.</span></div><p>Keeping it as agreed means storing events, about two more files and a new table.</p><div class="card-foot"><span class="note">R4 continues meanwhile</span><button class="btn btn-secondary" data-act="keep">Keep as agreed</button><button class="btn btn-primary" data-act="amend">Change R3</button></div></div>`), "11:46")
+          : `<div class="card"><h4>Change R3?</h4><div class="was"><b>Agreed</b><span>A client that reconnects misses nothing.</span></div><div class="now"><b>New</b><span>A client that reconnects is told it missed events, and reloads the conversation.</span></div><p>Keeping it as agreed means storing events, about two more files and a new table.</p><div class="card-foot"><span class="note">R4 continues meanwhile</span><button class="btn btn-secondary" data-act="keep">Keep as agreed</button><button class="btn btn-primary" data-act="amend">Change R3</button></div></div>`)
+        + (T.build.approval ? `<div class="record">${T.build.approval}</div>`
+          : `<div class="approval-card"><div class="approval-head"><h4><span class="st waiting"></span>Permission needed · commit</h4><span class="mono" style="font-size:11px;color:var(--vz-text-faint);">preset: balanced</span></div><div class="approval-cmd">git commit -m "fix(stream): evict lagged ws subscribers"</div><div class="approval-foot"><span class="note">Rule: <code>commit</code> asks under balanced</span><button class="btn btn-ghost" data-approve="deny">Don't allow</button><button class="btn btn-secondary" data-approve="always">Always allow commit</button><button class="btn btn-primary" data-approve="once">Allow once</button></div></div>`), "11:46")
     },
     drift: {
       name: "Retry failed webhooks", branch: "master", stat: "",
@@ -1729,10 +1780,20 @@ test result: ok. 6 passed; 0 failed; 0 ignored</div>
 
   function render() {
     const t = T[cur], sp = t.spec;
-    $("threads").innerHTML = Object.entries(T).map(([id, x]) => {
-      const k = x.spec ? worst(x.spec) : null;
-      const fact = !x.spec ? "" : shaping(id) ? "draft" : count(x.spec);
-      return `<button class="wt-row ${id === cur ? "active" : ""}" data-thread="${id}">${k ? `<span class="st ${k}" title="${WORD[k]}"></span>` : `<span style="width:7px"></span>`}<span class="wt-title">${x.name}</span><span class="fact">${fact}</span></button>`;
+    const groups = new Map();
+    for (const [id, x] of Object.entries(T)) {
+      const b = x.branch || "master";
+      if (!groups.has(b)) groups.set(b, []);
+      groups.get(b).push([id, x]);
+    }
+    $("threads").innerHTML = [...groups.entries()].map(([branch, items]) => {
+      const isWt = branch !== "master";
+      const rows = items.map(([id, x]) => {
+        const k = x.spec ? worst(x.spec) : null;
+        const fact = !x.spec ? "" : shaping(id) ? "draft" : count(x.spec);
+        return `<button class="wt-row ${id === cur ? "active" : ""}" data-thread="${id}">${k ? `<span class="st ${k}" title="${WORD[k]}"></span>` : `<span style="width:7px"></span>`}<span class="wt-title">${x.name}</span><span class="fact">${fact}</span></button>`;
+      }).join("");
+      return `<div class="branch-grp"><div class="branch-grp-head"><span class="bname">⎇ ${esc(branch)}</span>${isWt ? `<span class="btag">wt</span>` : ""}<button class="badd" data-new-convo="${esc(branch)}" title="New conversation on ${esc(branch)}">+</button></div>${rows}</div>`;
     }).join("");
     $("headerTitle").textContent = t.name;
     document.querySelectorAll("#mainViewTabs button").forEach(b => b.classList.toggle("active", b.dataset.view === view));
@@ -1840,6 +1901,24 @@ test result: ok. 6 passed; 0 failed; 0 ignored</div>
     else if ((el = at("[data-resolve]"))) { COMMENTS[cur] = (COMMENTS[cur] || []).filter(c => c.id !== el.dataset.resolve); render(); }
     else if (at("#clearQuoteBtn")) { pendingQuote = null; render(); }
     else if (at("[data-dismiss-activity]")) { liveActivity = null; render(); }
+    else if ((el = at("[data-approve]"))) {
+      const a = el.dataset.approve;
+      T.build.approval = a === "once" ? "Allowed once: git commit (ran, exit 0)" : a === "always" ? "Always allowed: commit (saved to .vizier/settings.local.json)" : "Denied: git commit";
+      render();
+    }
+    else if (at("#acceptTrustBtn")) { $("trustBanner").classList.add("hidden"); }
+    else if (at("#openProjectBtn")) { $("openProjectModal").classList.add("open"); $("openProjectFolder").focus(); }
+    else if (at("#openNewBranchBtn")) { $("branchPopover").classList.remove("open"); $("newBranchModal").classList.add("open"); $("newBranchName").focus(); }
+    else if ((el = at("[data-close-modal]"))) { $(el.dataset.closeModal).classList.remove("open"); }
+    else if (e.target.classList && e.target.classList.contains("modal-backdrop")) { e.target.classList.remove("open"); }
+    else if ((el = at("[data-bkind]"))) { document.querySelectorAll("#branchKindSeg button").forEach(b => b.classList.toggle("active", b === el)); }
+    else if (at("#confirmOpenProjectBtn")) { $("openProjectModal").classList.remove("open"); }
+    else if (at("#confirmNewBranchBtn")) {
+      const nm = $("newBranchName").value.trim();
+      if (nm) { T[cur].branch = nm; $("newBranchName").value = ""; }
+      $("newBranchModal").classList.remove("open");
+      render();
+    }
     else if (at("#floatCommentBtn")) {
       const sel = window.getSelection().toString().trim();
       const label = view === "browser" ? "Browser · localhost:3000/board" : (openTabs.find(x => x.id === activeReview) || {}).label || "file";
@@ -1853,6 +1932,18 @@ test result: ok. 6 passed; 0 failed; 0 ignored</div>
     else if ((el = at("[data-diff]"))) { openInReview("file:" + el.dataset.diff, el.dataset.diff); }
     else if ((el = at("[data-tab-open]"))) { if (el.dataset.tabOpen === "spec") openInReview("spec", "spec.md"); else show(el.dataset.tabOpen); }
     else if ((el = at("#insetTabs [data-tab]"))) show(el.dataset.tab);
+    else if ((el = at("[data-toggle-proj]"))) {
+      const box = $(el.dataset.toggleProj);
+      if (box) box.classList.toggle("collapsed");
+    }
+    else if ((el = at("[data-new-convo]"))) {
+      const b = el.dataset.newConvo;
+      const n = Object.keys(T).length + 1;
+      const id = "convo_" + n;
+      T[id] = { name: `New chat on ${b}`, branch: b, stat: "", spec: null, changes: [], chat: () => `<div class="record" style="text-align:center">New conversation sharing checkout <code>${esc(b)}</code>.</div>` };
+      cur = id; open = pendingQuote = null; unread = 0; openTabs = []; activeReview = null; view = "chat";
+      render();
+    }
     else if ((el = at("[data-thread]"))) { cur = el.dataset.thread; open = pendingQuote = null; unread = 0; openTabs = T[cur].spec ? [{ id: "spec", label: "spec.md" }] : []; activeReview = openTabs[0] ? "spec" : null; view = T[cur].spec ? "review" : "chat"; tab = "spec"; render(); setInset(cur !== "quick" && !(cur === "propose" && !T.propose.spec)); }
     else if (at("#scope")) { openInReview("spec", "spec.md"); }
     else if (at("#changesBtn")) show("files");
@@ -1921,6 +2012,8 @@ test result: ok. 6 passed; 0 failed; 0 ignored</div>
   $("composerInput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    const modals = [$("openProjectModal"), $("newBranchModal")].filter(m => m && m.classList.contains("open"));
+    if (modals.length) { modals.forEach(m => m.classList.remove("open")); return; }
     const pops = [$("branchPopover"), $("mentionPopover"), $("skillPopover")].filter(p => p && p.classList.contains("open"));
     pops.length ? pops.forEach(p => p.classList.remove("open")) : setInset(false);
   });
@@ -1947,6 +2040,55 @@ test result: ok. 6 passed; 0 failed; 0 ignored</div>
     <svg viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M9 17H4l3-7V5h6v5l-3 7Zm11 0h-5l3-7V5h6v5l-3 7Z"/></svg>
     Quote
   </button>
+</div>
+<div class="modal-backdrop" id="openProjectModal" role="dialog" aria-modal="true" aria-labelledby="openProjectTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="openProjectTitle">Open project</h3>
+      <button class="btn btn-ghost btn-icon" data-close-modal="openProjectModal" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <label class="field">
+      <span>Local folder</span>
+      <div class="field-row">
+        <input id="openProjectFolder" type="text" value="~/projects/vizier" />
+        <button class="btn btn-secondary" type="button" id="browseFolderBtn">Browse…</button>
+      </div>
+    </label>
+    <label class="field">
+      <span>Project name (optional)</span>
+      <input id="openProjectName" type="text" placeholder="Derived from folder name" />
+    </label>
+    <p class="quiet" style="font-size:12px;">Starts in <b>cautious</b> until you accept <code>.vizier/settings.json</code>. Only available in the desktop app.</p>
+    <div class="modal-foot">
+      <button class="btn btn-secondary" data-close-modal="openProjectModal">Cancel</button>
+      <button class="btn btn-primary" id="confirmOpenProjectBtn">Open project</button>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop" id="newBranchModal" role="dialog" aria-modal="true" aria-labelledby="newBranchTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="newBranchTitle">New branch or worktree</h3>
+      <button class="btn btn-ghost btn-icon" data-close-modal="newBranchModal" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="seg" id="branchKindSeg" style="width:fit-content;">
+      <button data-bkind="worktree" class="active">Isolated worktree</button>
+      <button data-bkind="branch">Switch branch here</button>
+    </div>
+    <label class="field">
+      <span>Branch name</span>
+      <input id="newBranchName" type="text" placeholder="e.g. 106-resume-uploads" />
+    </label>
+    <label class="field">
+      <span>Base ref</span>
+      <input id="newBranchBase" type="text" value="master" />
+    </label>
+    <p class="quiet" style="font-size:12px;">A worktree checks out into <code>.vizier/worktrees/&lt;name&gt;</code> so this session stays isolated from your main checkout.</p>
+    <div class="modal-foot">
+      <button class="btn btn-secondary" data-close-modal="newBranchModal">Cancel</button>
+      <button class="btn btn-primary" id="confirmNewBranchBtn">Create</button>
+    </div>
+  </div>
 </div>
 </body>
 </html>
