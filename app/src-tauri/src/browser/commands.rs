@@ -133,6 +133,14 @@ pub async fn browser_input(
         .map_err(|e| e.to_string())
 }
 
+/// What the person marked on the page, to quote it: `{ text, url, title }`.
+#[tauri::command]
+pub async fn browser_selection(agent_id: String, topic_id: String, webview: Webview, browsers: Browsers<'_>) -> Result<Value, String> {
+    from_our_window(&webview)?;
+    let Some((_, page, _)) = browsers.current(&Key { agent_id, topic_id }) else { return Ok(Value::Null) };
+    page.selection().await.map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn browser_mute(
     agent_id: String,

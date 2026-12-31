@@ -38,6 +38,8 @@ document.addEventListener('input',b,true);document.addEventListener('change',b,t
 const STATE: &str = "(()=>{const s=globalThis.__vz;return{url:''+location.href,title:(''+document.title).slice(0,300),\
 ready:document.readyState,m:s?s.m:0,x:Math.round(scrollX||0),y:Math.round(scrollY||0),w:innerWidth,h:innerHeight}})()";
 
+const MAX_SELECTION_CHARS: usize = 4000;
+
 /// The session of the Vizier window itself, for pictures of it; a window has one observer, so
 /// it is made once.
 pub fn window_session(window: &WebviewWindow) -> Result<Arc<Cdp>, Fail> {
@@ -235,6 +237,13 @@ impl Tab {
             w: v["w"].as_f64().unwrap_or(0.0),
             h: v["h"].as_f64().unwrap_or(0.0),
         })
+    }
+
+    /// The marked text of the page itself; frames keep theirs.
+    pub async fn selection(&self) -> Result<Value, Fail> {
+        let (frame, _) = self.main_frame().await?;
+        let expression = format!("({{text:(''+getSelection()).trim().slice(0,{MAX_SELECTION_CHARS}),url:location.href,title:document.title}})");
+        self.evaluate(&frame, &expression, None).await
     }
 
     /// The page's text: the whole page, or one element's.

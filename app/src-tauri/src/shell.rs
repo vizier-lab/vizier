@@ -29,6 +29,7 @@ use crate::{
     desktop::{self, Navigator},
     engine::{CommandError, Engine, SettingsPatch},
     ipc::{self, AssetReply, Inboxes, IpcError, Topics},
+    projects::{self, host::ProjectsHost},
     remote::{self, Remote},
     settings::DesktopSettings,
     shortcut, speech,
@@ -46,6 +47,8 @@ struct Shell {
     local_inbox: Arc<LocalInbox>,
     /// The apps kept on this machine.
     apps: Arc<AppsHost>,
+    /// The folders on this machine that agents work in.
+    projects: Arc<ProjectsHost>,
     /// A file opened with the app, kept until the WebUI asks for it.
     import: std::sync::Mutex<Option<std::path::PathBuf>>,
     quitting: std::sync::atomic::AtomicBool,
@@ -228,6 +231,11 @@ async fn api(request: Request<'_>, app: AppHandle, shell: State<'_, Shell>) -> R
             let _ = app.emit("apps://changed", json!({ "app_id": changed.app_id, "what": changed.what }));
         }
         answer.reply
+    } else if projects::routes::is_projects_path(&path) {
+        let (host, account) = (shell.projects.clone(), shell.sessions.backend().browser_profile_key());
+        tauri::async_runtime::spawn_blocking(move || projects::routes::handle(&host, &account, &method, &path, &body))
+            .await
+            .map_err(|e| IpcError::other(e.to_string()))?
     } else {
         ipc::api(&*shell.sessions.backend(), &method, &path, content_type.as_deref(), body).await?
     };
@@ -287,6 +295,33 @@ async fn app_tool_call(
         let _ = app.emit("apps://changed", json!({ "app_id": changed.app_id, "what": changed.what }));
     }
     Ok(result)
+}
+
+/// `{tools, category, notes}` for the requests of a project's conversation.
+#[tauri::command]
+async fn project_tools(project_id: String, topic_id: String, shell: State<'_, Shell>) -> Result<Value, IpcError> {
+    let account = shell.sessions.backend().browser_profile_key();
+    shell.projects.declarations(&account, &project_id, &topic_id).await.map_err(|e| IpcError::other(e.to_string()))
+}
+
+#[tauri::command]
+async fn project_tool_call(project_id: String, topic_id: String, call_id: String, tool: String, args: Value, shell: State<'_, Shell>) -> Result<Value, IpcError> {
+    let account = shell.sessions.backend().browser_profile_key();
+    Ok(shell.projects.call(&account, projects::host::CallRequest { project_id, topic_id, call_id, tool, args }).await)
+}
+
+#[tauri::command]
+fn project_tool_cancel(call_id: String, shell: State<'_, Shell>) {
+    shell.projects.cancel(&call_id);
+}
+
+/// The folder the person chose, or none.
+#[tauri::command]
+async fn project_pick_folder(app: AppHandle) -> Result<Option<String>, IpcError> {
+    let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().blocking_pick_folder())
+        .await
+        .map_err(|e| IpcError::other(e.to_string()))?;
+    Ok(picked.and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))
 }
 
 /// A picture of the app under test: one rectangle of this window, as a base64 PNG.
@@ -447,6 +482,12 @@ async fn desktop_account_remove(id: String, app: AppHandle, shell: State<'_, She
         && let Err(e) = shell.apps.forget(&key)
     {
         tracing::warn!("could not delete the removed account's apps: {e:#}");
+    }
+    // Only what is kept about its projects: the folders are the person's.
+    if let Some(key) = apps_key(&removed)
+        && let Err(e) = shell.projects.forget(&key)
+    {
+        tracing::warn!("could not forget the removed account's projects: {e:#}");
     }
     Ok(())
 }
@@ -896,7 +937,7 @@ pub fn run() {
 
     #[cfg(debug_assertions)]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        api, upload_begin, upload_part, upload_finish, upload_cancel, app_tool_declarations, app_tool_call, app_test_picture, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
+        api, upload_begin, upload_part, upload_finish, upload_cancel, app_tool_declarations, app_tool_call, app_test_picture, project_tools, project_tool_call, project_tool_cancel, project_pick_folder, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
         desktop_account_sign_in, desktop_account_switch, desktop_account_remember_route, desktop_account_sign_out,
         desktop_account_remove, desktop_account_apps, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
         desktop_local_setup, desktop_setup_owner,
@@ -908,7 +949,7 @@ pub fn run() {
         browser::commands::browser_call, browser::commands::browser_cancel, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
-        browser::commands::browser_saved, browser::commands::browser_forget_signins, browser::commands::browser_input,
+        browser::commands::browser_saved, browser::commands::browser_forget_signins, browser::commands::browser_input, browser::commands::browser_selection,
         companion::commands::companion_status, companion::commands::companion_open, companion::commands::companion_end, companion::commands::companion_wanted,
         companion::commands::companion_begin, companion::commands::companion_abilities, companion::commands::companion_windows, companion::commands::companion_thumbnail,
         companion::commands::companion_share, companion::commands::companion_unshare, companion::commands::companion_call, companion::commands::companion_cancel, companion::commands::companion_answer,
@@ -920,7 +961,7 @@ pub fn run() {
     ]);
     #[cfg(not(debug_assertions))]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        api, upload_begin, upload_part, upload_finish, upload_cancel, app_tool_declarations, app_tool_call, app_test_picture, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
+        api, upload_begin, upload_part, upload_finish, upload_cancel, app_tool_declarations, app_tool_call, app_test_picture, project_tools, project_tool_call, project_tool_cancel, project_pick_folder, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
         desktop_account_sign_in, desktop_account_switch, desktop_account_remember_route, desktop_account_sign_out,
         desktop_account_remove, desktop_account_apps, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
         desktop_local_setup, desktop_setup_owner,
@@ -932,7 +973,7 @@ pub fn run() {
         browser::commands::browser_call, browser::commands::browser_cancel, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
-        browser::commands::browser_saved, browser::commands::browser_forget_signins, browser::commands::browser_input,
+        browser::commands::browser_saved, browser::commands::browser_forget_signins, browser::commands::browser_input, browser::commands::browser_selection,
         companion::commands::companion_status, companion::commands::companion_open, companion::commands::companion_end, companion::commands::companion_wanted,
         companion::commands::companion_begin, companion::commands::companion_abilities, companion::commands::companion_windows, companion::commands::companion_thumbnail,
         companion::commands::companion_share, companion::commands::companion_unshare, companion::commands::companion_call, companion::commands::companion_cancel, companion::commands::companion_answer,
@@ -972,6 +1013,12 @@ pub fn run() {
                 nav: Arc::new(Navigator::default()),
                 local_inbox: Arc::new(LocalInbox::default()),
                 apps: Arc::new(AppsHost::new(data_dir.clone())),
+                projects: Arc::new(ProjectsHost::new(data_dir.clone(), {
+                    let h = handle.clone();
+                    Box::new(move |event| {
+                        let _ = h.emit("projects://changed", event);
+                    })
+                })),
                 import: Default::default(),
                 quitting: Default::default(),
                 uploads: Arc::default(),

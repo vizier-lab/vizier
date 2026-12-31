@@ -13,6 +13,7 @@ pub mod engine;
 pub mod ipc;
 pub mod local_inbox;
 pub mod old_signins;
+pub mod projects;
 pub mod remote;
 pub mod sessions;
 pub mod settings;
