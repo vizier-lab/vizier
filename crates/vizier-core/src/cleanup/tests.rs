@@ -534,12 +534,16 @@ async fn every_place_that_keeps_an_upload_is_checked() {
         .unwrap();
     let keeps_uploads: Vec<String> = columns
         .iter()
-        .filter(|(_, column)| column.contains("file_id") || column.contains("attachment") || column == "upload")
+        .filter(|(_, column)| column.contains("file_id") || column.contains("attachment") || column.contains("avatar") || column == "upload")
         .map(|(table, column)| format!("{table}.{column}"))
         .collect();
     // Checked by `is_upload_referenced`, or shown to hold no upload id.
     let known = [
         "reply_audio.attachment",
+        "agent_config.avatar_url",
+        // Who may read an upload. They go with it and are no use of it.
+        "upload_owner.file_id",
+        "upload_link.file_id",
         // A count, not an id.
         "memory_node.attachment_count",
         // Artifacts copy the bytes when they are made.
@@ -606,6 +610,7 @@ fn person(permissions: &[&str]) -> crate::auth::Principal {
             permissions: vec![],
             is_system: false,
             created_at: crate::time::now(),
+            models: None,
         },
         permissions: permissions.iter().map(|p| p.to_string()).collect(),
         method: crate::auth::AuthMethod::Jwt,

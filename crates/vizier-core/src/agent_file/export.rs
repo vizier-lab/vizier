@@ -110,18 +110,13 @@ pub fn definition(agent_id: &str, config: &AgentConfig) -> CreateAgentRequest {
         dream_schedule: config.dream_schedule.clone(),
         dream_provider: None,
         dream_model: None,
-        avatar_url: config.avatar_url.clone().filter(|url| travels(url)),
+        // Read from the store by `vizierfile`: its address means nothing elsewhere.
+        avatar_url: None,
         profile: config.profile.clone(),
         silent_read_initiative_chance: Some(config.silent_read_initiative_chance),
         embedding: config.embedding.clone(),
         indexer: config.indexer.clone(),
     }
-}
-
-/// A picture held inline, or one on the web; never one served by this install.
-fn travels(url: &str) -> bool {
-    url.starts_with("data:")
-        || ((url.starts_with("https://") || url.starts_with("http://")) && !url.contains("/api/v1/"))
 }
 
 /// The settings a kind can't do without, less what the server makes up itself.
@@ -266,20 +261,25 @@ pub async fn vizierfile(
     if !gone.is_empty() {
         return Err(ItemsGone(gone).into());
     }
-    Ok(Vizierfile {
+    let mut agent = definition(agent_id, config);
+    agent.avatar_url = super::picture::outgoing(deps, agent_id, config.avatar_url.as_deref()).await;
+    let mut file = Vizierfile {
         format: FORMAT,
         vizier_version: VIZIER_VERSION.to_string(),
-        agent: definition(agent_id, config),
+        agent,
         skills: skills(deps, agent_id).await?,
         functions,
         requires: Requirements {
             model: ModelRequirement { provider: config.provider.clone(), model: config.model.clone() },
             integrations,
             secrets,
+            collections: vec![],
         },
         schedules,
         triggers,
-    })
+    };
+    super::collections::rewrite_for_export(deps, &mut file).await?;
+    Ok(file)
 }
 
 pub fn spec_of(schedule: &TaskSchedule) -> ScheduleSpec {

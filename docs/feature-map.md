@@ -18,7 +18,11 @@ Path prefixes used below:
 |---|---|---|---|---|
 | Agent lifecycle & runtime | `core/agents/`, `core/agents_client.rs`, `core/runtime.rs`, `core/service/agents.rs`, `core/service/agent_patch.rs` | `http/api/v1/agents/mod.rs`, `http/api/v1/agent_changes.rs` | `ui/agent-new.tsx`, `ui/agent-config.tsx`, `ui/agent-details.tsx`, `ui/settings-agent-changes.tsx` | `cli/agent.rs`, `arch/agents.md`, `arch/runtime.md` |
 | Core identity (`core/soul`) & revisions | `core/storage/sqlite/core_revision.rs`, `core/schema/revision.rs` | `http/api/v1/agents/core.rs` | `ui/agent-details.tsx` | `arch/agents.md` |
-| Agent export / import (`.vz`, Vizierfile) | `core/agent_file/`, `core/service/agent_file.rs` | `http/api/v1/agents/agent_file.rs` | `ui/agent-export.tsx`, `ui/agent-import.tsx`, `webui/app/screens/agents/{export,import}/`, `webui/app/lib/{exportChoice,importDraft}.ts` | `cli/agent_file.rs` |
+| Agent portrait (hover card on any agent's face or name) | — | — | `design/src/components/AgentPortrait/`, `webui/app/screens/shared/LivePortrait.tsx`, `webui/app/layouts/AppShell.tsx` | — |
+| Top of a page (dots, agent color in chat, content fading under the title) | — | — | `design/src/components/PageCrown/`, `design/src/components/PageBar/`, `webui/app/screens/shared/TopOverlay.tsx` | — |
+| Full file preview (picture at its own size, strip of files; documents) | — | — | `design/src/components/FilePreview/` (`FittedPreview`), `webui/app/screens/shared/FilePreviewModal.tsx`, `webui/app/lib/pictures.ts` (`useThumbs`) | `DESIGN.md` |
+| Picture cards (light from the picture, one being drawn, preview on hover) | — | — | `design/src/components/{PictureLight,DotField,PicturePreview,FileCard}/`, `webui/app/screens/shared/FileStrip.tsx`, `webui/app/lib/sessionFiles.ts` (`drawingIn`), `webui/app/layouts/AppShell.tsx` | — |
+| Agent export / import (`.vz`, Vizierfile) | `core/agent_file/`, `core/service/agent_file.rs` | `http/api/v1/agents/agent_file.rs` | `ui/agent-export.tsx`, `ui/agent-import.tsx`, `webui/app/screens/agents/{export,import}/`, `webui/app/lib/{exportChoice,importDraft,importDrop}.ts`, `design/src/components/AgentFileCard/` | `cli/agent_file.rs` |
 | Subagents & detached scripts | `core/agents/subagents.rs`, `core/agents/subagents/files.rs`, `core/agents/detached/`, `core/agents/handoff.rs` | `http/api/v1/agents/subagents.rs`, `http/api/v1/agents/detached.rs` | `ui/chat.tsx` | `arch/tools.md` |
 | Consultations (agent-to-agent) | `core/consultations/` | — | — | `arch/consultations.md` |
 | Questions & sensitive input | `core/questions/` | `http/topic.rs` | `ui/chat.tsx` | `arch/tools.md` |
@@ -41,6 +45,7 @@ Path prefixes used below:
 | Generative UI & client tools | `core/ui_pages/`, `core/agents/tools/webui/` | `http/api/v1/agents/ui_pages.rs`, `http/ui_frame.rs` | `ui/chat.tsx` | `arch/tools.md` |
 | Artifacts & session files | `core/artifacts/`, `core/session_files/`, `core/file_manager/` | `http/api/v1/agents/artifacts.rs`, `http/api/v1/files.rs` | `ui/artifacts.tsx` | `arch/agents.md` |
 | Uploads: limit, progress, parts from the desktop app | `core/service/files.rs`, `core/config/mod.rs` (`UploadsConfig`) | `http/api/v1/files.rs` | `webui/app/lib/upload.ts`, `webui/app/screens/chat/Composer.tsx`, `design/src/components/UploadTile/`, `webui/app/api/transport/tauri.ts`; app: `app/src-tauri/src/uploads.rs` | `arch/config.md`, `arch/desktop.md` |
+| Who may read an upload | `core/service/files.rs` (`may_read`), `core/service/topics.rs` (`may_open`), `core/storage/upload.rs`, `core/storage/sqlite/upload.rs`, `core/storage/migrations/upload_link_fill.rs` | `http/api/v1/files.rs`, `http/auth/middleware.rs` (`files_cookie`) | `webui/app/api/transport/common.ts` (`setFilesCookie`) | `arch/storage.md` |
 | Smaller copies of images (previews, images for models) | `core/previews/`, `core/schema/request.rs` | `http/api/v1/{files,range}.rs` | `webui/app/lib/{fileUrls,pictures}.ts` | `arch/storage.md`, `arch/providers.md` |
 | Agent & global secrets, secret references | `core/secrets/`, `core/service/secrets.rs`, `core/service/global_secrets.rs`, `core/integrations/resolve.rs`, `core/integrations/references.rs` | `http/api/v1/agents/secrets.rs`, `http/api/v1/global_secrets.rs` | `ui/secrets.tsx`, `ui/settings-secrets.tsx`, `webui/app/screens/secrets/`, `webui/app/lib/secretRefs.ts` | `arch/tools.md`, `arch/integrations.md` |
 | Addons (Office, SearXNG, Docker, Metavizier) | `core/metavizier/`, `core/agents/tools/metavizier/`, `core/integrations/` | `http/api/v1/agents/documents.rs`, `http/api/v1/integrations.rs` | `ui/integrations-addons.tsx`, `ui/settings-addons.tsx` | `arch/integrations.md`, `arch/tools.md` |
@@ -58,7 +63,7 @@ Path prefixes used below:
 | On-device speech (`local_speech: device`) | `core/speech.rs` (where it runs), `core/local_speech.rs`, `core/download.rs`, `core/config/mod.rs` (`LocalSpeech`) | `http/topic.rs`, `http/api/v1/utils.rs` (capabilities) | `webui/app/lib/speech/`, `webui/app/stores/speech.ts`, `webui/app/screens/chat/{useAgentVoice.ts,SpeechParts.tsx}`, `webui/app/screens/settings/OnDeviceSpeech.tsx`, `design/` `SpeechDownload`; app: `app/src-tauri/src/speech/` | `arch/live-voice.md` |
 | Shared conversations | `core/service/conversations.rs` | `http/api/v1/shares.rs` | `ui/share.tsx`, `ui/settings-shares.tsx` | `arch/tools.md` |
 | Notifications & inbox | `core/notifications/`, `core/storage/sqlite/notification.rs` | `http/inbox.rs`, `http/api/v1/notifications.rs` | `ui/home.tsx` | `arch/notifications.md` |
-| Themes & appearance | — | — | `ui/settings-appearance.tsx`, `ui/settings-appearance-edit.tsx` | `arch/webui.md` |
+| Themes, backgrounds & appearance | — | — | `ui/settings-appearance.tsx`, `ui/settings-appearance-edit.tsx`, `webui/app/screens/appearance/BackgroundSection.tsx`, `webui/app/screens/shared/PageBackdrop.tsx`, `webui/app/stores/{appearance,background}.ts`, `webui/app/lib/clientTools/interface*.ts`, `design/src/components/Backdrop/` | `arch/webui.md` |
 | Shortcuts & commands | — | — | `ui/settings-shortcuts.tsx`, `webui/app/lib/shortcuts/`, `webui/app/stores/{shortcuts,actions}.ts`, `webui/app/layouts/useAppActions.ts`, `design/src/components/ShortcutRow/` | `app/shortcut.rs` (global), `arch/webui.md` |
 
 ## Autonomy & Automation
@@ -84,7 +89,7 @@ Path prefixes used below:
 
 | Feature | Core | HTTP | WebUI | CLI / Arch |
 |---|---|---|---|---|
-| Auth, users, roles & permissions | `core/auth/`, `core/access.rs`, `core/storage/user.rs` | `http/auth/`, `http/api/v1/auth.rs` | `ui/login.tsx`, `ui/onboarding.tsx`, `ui/settings-users.tsx`, `ui/settings-roles.tsx`, `ui/settings-role.tsx`, `ui/settings-api-keys.tsx`, `ui/settings-profile.tsx` | `arch/desktop.md` |
+| Auth, users, roles & permissions | `core/auth/`, `core/access.rs`, `core/storage/user.rs` | `http/auth/`, `http/api/v1/auth.rs` | `ui/login.tsx`, `ui/onboarding.tsx`, `ui/layouts/AuthFrame.tsx` (every sign-in screen), `design/` `DotBoard`, `ui/settings-users.tsx`, `ui/settings-roles.tsx`, `ui/settings-role.tsx`, `ui/settings-api-keys.tsx`, `ui/settings-profile.tsx` | `arch/desktop.md` |
 | Encryption at rest | `core/encryption/` | — | — | `arch/storage.md` |
 | Usage, spend & overview | `core/usage/`, `core/service/overview.rs`, `core/storage/sqlite/usage.rs` | `http/api/v1/overview/` | `ui/usage.tsx` | `arch/observability.md` |
 | Telemetry & tracing | `core/telemetry.rs`, `core/time.rs` | `http/health.rs` | — | `cli/telemetry_init.rs`, `arch/observability.md`, `arch/time.md` |
@@ -93,6 +98,7 @@ Path prefixes used below:
 
 | Feature | Core | HTTP | WebUI | CLI / Desktop / Arch |
 |---|---|---|---|---|
+| Model collections & role model limits | `core/service/collections.rs`, `core/schema/collection.rs` | `http/api/v1/` | `ui/settings-collection.tsx`, `ui/settings-role.tsx`, `ui/screens/providers/RealModelPicker.tsx`, `ui/lib/collections.ts`, `design/` `CollectionModelEditor`, `CollectionMark` | `arch/providers.md` |
 | SQLite / PostgreSQL & migrations | `core/storage/sql/`, `core/storage/sqlite/`, `core/storage/migrations/`, `core/recovery.rs` | — | — | `cli/storage.rs`, `arch/storage.md`, `arch/runtime.md` |
 | Config & CLI server bootstrap | `core/config/`, `core/setup.rs`, `core/dependencies.rs` | `http/lib.rs`, `http/state.rs`, `http/embedded.rs` | — | `cli/run.rs`, `cli/server.rs`, `cli/onboard.rs`, `cli/shutdown.rs`, `cli/config_resolve.rs`, `arch/config.md` |
 | Desktop app (Tauri) & browser | | `http/api/v1/` | `ui/app.tsx`, `ui/settings-desktop.tsx` | `app/desktop.rs`, `app/engine.rs`, `app/ipc.rs`, `app/web_access.rs`, `app/browser/`, `arch/desktop.md` |
@@ -102,3 +108,5 @@ Path prefixes used below:
 | Remote mode (the app's tools on the person's other devices) | `core/agents/client/{host,connection,relay}.rs` | `http/topic.rs` | `ui/stores/remote.ts`, `ui/stores/ending.ts` (asks before it ends), `ui/screens/chat/useRemoteToggle.tsx`, `ui/lib/clientTools.ts` (`device`), `ui/lib/clientTools/running.ts`, `design/` `RemotePanel`, `HostLine` | `app/remote.rs`, `app/awake.rs`, `app/browser/cancel.rs`, `arch/desktop.md`, `arch/tools.md` |
 | Desktop client mode (accounts, servers, API version) | `core/transport/frames.rs` (socket frames) | `http/api_version.rs`, `crates/vizier-http/api.lock.json`, `http/api/v1/utils.rs` (capabilities) | `ui/screens/accounts/`, `ui/screens/desktop/FirstRun.tsx`, `ui/stores/accounts.ts`, `ui/layouts/AuthFrame.tsx` | `app/accounts.rs`, `app/sessions.rs`, `app/local_inbox.rs`, `app/backend/`, `arch/desktop.md` |
 | Fleet cluster & bus | `core/transport/`, `core/server_role.rs` | — | — | `crates/vizier-fleet/`, `crates/vizier-schema/`, `crates/vizier-bus-nats/`, `crates/vizier-bus-vizier/`, `cli/fleet.rs`, `cli/roles.rs`, `cli/bus.rs`, `arch/runtime.md` |
+
+- Model collections and role model limits — `docs/src/configuration/providers.md`, `docs/src/configuration/sharing.md`, `docs/architecture/providers.md`.

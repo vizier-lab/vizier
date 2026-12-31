@@ -59,7 +59,7 @@ export function AudioC({ element }: ComponentRenderProps<P>) {
     return (
         <div className="flex flex-col gap-4">
             {typeof p.title === 'string' && <p className="type-ui-medium text-soft">{p.title}</p>}
-            <AudioPlayer src={fileUrl(file)} transcript={typeof p.transcript === 'string' ? p.transcript : undefined} />
+            <AudioPlayer src={fileUrl(file)} path={`/files/${encodeURIComponent(file.file_id)}`} transcript={typeof p.transcript === 'string' ? p.transcript : undefined} />
         </div>
     )
 }

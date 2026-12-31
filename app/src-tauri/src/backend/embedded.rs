@@ -123,11 +123,11 @@ impl Backend for Engine {
         Ok(Arc::new(LocalStream { connection: Some(connection), tasks: Mutex::new(tasks) }))
     }
 
-    async fn open_inbox(&self, sink: Sink) -> Result<Arc<dyn Stream>, TopicRefused> {
+    async fn open_inbox(&self, category: Option<&str>, sink: Sink) -> Result<Arc<dyn Stream>, TopicRefused> {
         let dispatcher = self.dispatcher().await.ok_or(TopicRefused { status: 503 })?;
         let (out_tx, out_rx) = flume::unbounded::<Value>();
         let connection = dispatcher
-            .open_inbox(out_tx)
+            .open_inbox(category, out_tx)
             .await
             .map_err(|e: ServiceError| TopicRefused { status: e.status() })?;
         let tasks = vec![tokio::spawn(connection.run()), relay(out_rx, sink)];

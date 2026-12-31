@@ -9,6 +9,14 @@ use crate::storage::{
     user::{ApiKey, Role, User, UserProfile, UserStorage, Visit},
 };
 
+fn role_from_row(data: String, models: Option<String>) -> Result<Role> {
+    let mut role: Role = serde_json::from_str(&data)?;
+    if let Some(models) = models {
+        role.models = serde_json::from_str(&models)?;
+    }
+    Ok(role)
+}
+
 fn parse_time(text: Option<String>) -> Option<Timestamp> {
     text.and_then(|t| DateTime::parse_from_rfc3339(&t).ok())
         .map(|t| t.with_timezone(&Local))
@@ -140,6 +148,7 @@ impl UserStorage for SqlStorage {
         conn.execute("DELETE FROM shared_snapshot_audience WHERE user_id = ?1", params![user_id])?;
         // Spec 069 FR-013: their platform accounts read as unregistered from now on.
         conn.execute("DELETE FROM platform_link WHERE user_id = ?1", params![user_id])?;
+        conn.execute("DELETE FROM upload_owner WHERE user_id = ?1", params![user_id])?;
         conn.execute("DELETE FROM platform_link_event WHERE user_id = ?1", params![user_id])?;
         let deleted = conn.execute(r#"DELETE FROM "user" WHERE user_id = ?1"#, params![user_id])?;
         if deleted == 0 {
@@ -224,6 +233,7 @@ impl UserStorage for SqlStorage {
             permissions,
             is_system,
             created_at: crate::time::now(),
+            models: None,
         };
 
         let data = serde_json::to_string(&role)?;
@@ -238,14 +248,15 @@ impl UserStorage for SqlStorage {
 
     async fn get_role(&self, role_id: &str) -> Result<Option<Role>> {
         let conn = self.conn.lock()?;
-        let mut stmt = conn.prepare("SELECT data FROM role WHERE role_id = ?1")?;
+        let mut stmt = conn.prepare("SELECT data, models FROM role WHERE role_id = ?1")?;
         let mut rows = stmt.query_map(params![role_id], |row| {
             let data: String = row.get(0)?;
-            Ok(data)
+            let models: Option<String> = row.get(1)?;
+            Ok((data, models))
         })?;
 
         match rows.next() {
-            Some(Ok(data)) => Ok(Some(serde_json::from_str(&data)?)),
+            Some(Ok((data, models))) => Ok(Some(role_from_row(data, models)?)),
             Some(Err(e)) => Err(e.into()),
             None => Ok(None),
         }
@@ -253,25 +264,28 @@ impl UserStorage for SqlStorage {
 
     async fn list_roles(&self) -> Result<Vec<Role>> {
         let conn = self.conn.lock()?;
-        let mut stmt = conn.prepare("SELECT data FROM role")?;
-        let roles = stmt
-            .query_map([], |row| {
-                let data: String = row.get(0)?;
-                Ok(data)
-            })?
-            .filter_map(|r| r.ok())
-            .filter_map(|data| serde_json::from_str::<Role>(&data).ok())
-            .collect();
+        let mut stmt = conn.prepare("SELECT data, models FROM role")?;
+        let rows = stmt.query_map([], |row| {
+            let data: String = row.get(0)?;
+            let models: Option<String> = row.get(1)?;
+            Ok((data, models))
+        })?;
+        let mut roles = Vec::new();
+        for row in rows {
+            let (data, models) = row?;
+            if let Ok(role) = role_from_row(data, models) {
+                roles.push(role);
+            }
+        }
         Ok(roles)
     }
 
     async fn update_role(&self, role_id: &str, name: &str, permissions: Vec<String>) -> Result<()> {
         let conn = self.conn.lock()?;
-        let data: String = {
-            let mut stmt = conn.prepare("SELECT data FROM role WHERE role_id = ?1")?;
+        let (data, models): (String, Option<String>) = {
+            let mut stmt = conn.prepare("SELECT data, models FROM role WHERE role_id = ?1")?;
             let mut rows = stmt.query_map(params![role_id], |row| {
-                let data: String = row.get(0)?;
-                Ok(data)
+                Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
             })?;
             match rows.next() {
                 Some(Ok(d)) => d,
@@ -279,14 +293,46 @@ impl UserStorage for SqlStorage {
             }
         };
 
-        let mut role: Role = serde_json::from_str(&data)?;
+        let mut role = role_from_row(data, models)?;
         role.name = name.to_string();
         role.permissions = permissions;
 
         let new_data = serde_json::to_string(&role)?;
+        let models_json = role
+            .models
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()?;
         conn.execute(
-            "UPDATE role SET data = ?1 WHERE role_id = ?2",
-            params![new_data, role_id],
+            "UPDATE role SET data = ?1, models = ?2 WHERE role_id = ?3",
+            params![new_data, models_json, role_id],
+        )?;
+        Ok(())
+    }
+
+    async fn update_role_models(
+        &self,
+        role_id: &str,
+        models: Option<Vec<crate::config::provider::ProviderId>>,
+    ) -> Result<()> {
+        let conn = self.conn.lock()?;
+        let (data, existing_models): (String, Option<String>) = {
+            let mut stmt = conn.prepare("SELECT data, models FROM role WHERE role_id = ?1")?;
+            let mut rows = stmt.query_map(params![role_id], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
+            })?;
+            match rows.next() {
+                Some(Ok(d)) => d,
+                _ => return Err(anyhow::anyhow!("Role not found")),
+            }
+        };
+        let mut role = role_from_row(data, existing_models)?;
+        role.models = models.clone();
+        let new_data = serde_json::to_string(&role)?;
+        let models_json = models.as_ref().map(serde_json::to_string).transpose()?;
+        conn.execute(
+            "UPDATE role SET data = ?1, models = ?2 WHERE role_id = ?3",
+            params![new_data, models_json, role_id],
         )?;
         Ok(())
     }

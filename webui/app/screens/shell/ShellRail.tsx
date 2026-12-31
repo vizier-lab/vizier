@@ -2,6 +2,7 @@ import { newTopicId } from '../../lib/newTopic'
 import { Rail, UserMenu, type RailAgent, type RailApp, type RailAgentPage, type RailCreateChoice, type RailEntry, type RailGesture, type RailItem, type RailSection } from '@vizier/design'
 import { useRef } from 'react'
 import { openImport } from '../agents/openImport'
+import { useImportDrop } from '../../lib/importDrop'
 import { useLocation, useNavigate } from 'react-router'
 import { transport } from '../../api/transport'
 import { agentState } from '../../api/endpoints/agents'
@@ -19,7 +20,7 @@ import { useCapabilities } from '../../stores/capabilities'
 import { useNav } from '../../stores/nav'
 import { useOmnisearch } from '../../stores/omnisearch'
 import { useKeys } from '../../stores/shortcuts'
-import { pendingAgents } from '../../lib/pendingAgents'
+import { building, pendingAgents } from '../../lib/pendingAgents'
 import { useRail } from '../../stores/rail'
 import { newAgentOpen, withNewAgent } from '../agents/NewAgent'
 import { PAGE_PATH, navPageOf, pageOf, type ShellView } from './pages'
@@ -58,6 +59,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const openFolders = useRail((s) => s.open)
     const toggleFolder = useRail((s) => s.toggleFolder)
     const mayAgent = can('agents:create')
+    const receiving = useImportDrop((s) => s.held?.over === 'rail')
     const pending = pendingAgents(creating, setups, (id) => agents.some((a) => a.agent_id === id))
 
     // The rail's two sections: the agents the server has, then one busy tile for each agent still
@@ -71,6 +73,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 name: a.name,
                 state: agentState(health[a.agent_id]),
                 href: `/${a.agent_id}/chat`,
+                busy: !!setups[a.agent_id] && building(setups[a.agent_id]),
                 unread: unread[a.agent_id],
                 // The same rules as the agent's own column and card.
                 hiddenPages: [...hiddenEssentialPages(a), ...hiddenMenuPages(a)],
@@ -186,6 +189,8 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 }}
             />
             <Rail
+                data-imports=""
+                receiving={receiving}
                 homeHref="/"
                 homeActive={pathname === '/'}
                 onArrange={onArrange}

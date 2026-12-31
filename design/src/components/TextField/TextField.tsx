@@ -73,7 +73,7 @@ export function TextField({
         {addon && (
           <span
             aria-hidden
-            className="flex shrink-0 items-center self-stretch rounded-r-sm border-l border-border bg-surface px-12 type-mono-sm text-faint"
+            className="flex shrink-0 items-center self-stretch rounded-r-sm border-l border-border px-12 type-mono-sm text-faint"
           >
             {addon}
           </span>

@@ -79,9 +79,48 @@ fn features(config: &AgentConfig, provider: &ProviderId) -> Vec<&'static str> {
     out
 }
 
-/// `used_by` for every provider any agent uses, from one scan of the agent configs.
+/// Every real provider a collection draws on, in its models' steps, rules and reader.
+pub fn collection_providers(collection: &crate::schema::Collection) -> Vec<ProviderId> {
+    let mut out = vec![];
+    let mut push = |provider: &ProviderId| {
+        if !provider.is_collection() && !out.contains(provider) {
+            out.push(provider.clone());
+        }
+    };
+    for model in &collection.models {
+        for step in &model.steps {
+            push(&step.provider);
+        }
+        for rule in &model.rules {
+            push(&rule.r#use.provider);
+        }
+        if let Some(reader) = &model.reader {
+            push(&reader.provider);
+        }
+    }
+    out
+}
+
+/// Collections by id and the real providers each draws on, for one scan of the agent configs.
+pub async fn collection_provider_map(
+    deps: &VizierDependencies,
+) -> HashMap<ProviderId, Vec<ProviderId>> {
+    use crate::storage::collection::CollectionStorage;
+    let collections = deps.storage.list_collections().await.unwrap_or_default();
+    collections
+        .into_iter()
+        .map(|collection| {
+            let providers = collection_providers(&collection);
+            (collection.id, providers)
+        })
+        .collect()
+}
+
+/// `used_by` for every provider any agent uses, from one scan of the agent configs. An agent
+/// that reaches a provider through a collection counts for that provider too.
 pub async fn used_by_all(deps: &VizierDependencies) -> HashMap<ProviderId, (UsedBy, Vec<AffectedAgent>)> {
     let agents = deps.storage.list_agents().await.unwrap_or_default();
+    let collections = collection_provider_map(deps).await;
     let mut out: HashMap<ProviderId, (UsedBy, Vec<AffectedAgent>)> = HashMap::new();
     for (agent_id, config) in &agents {
         let mut ids: Vec<ProviderId> = config.providers_in_use();
@@ -92,11 +131,29 @@ pub async fn used_by_all(deps: &VizierDependencies) -> HashMap<ProviderId, (Used
         ids.extend(config.embedding.as_ref().and_then(|e| e.provider.credentials()));
         ids.sort();
         ids.dedup();
-        for id in ids {
-            let found = features(config, &id);
+
+        let mut per_id: BTreeMap<ProviderId, Vec<&'static str>> = BTreeMap::new();
+        for id in &ids {
+            let found = features(config, id);
             if found.is_empty() {
                 continue;
             }
+            for provider in collections.get(id).into_iter().flatten() {
+                let entry = per_id.entry(provider.clone()).or_default();
+                for f in &found {
+                    if !entry.contains(f) {
+                        entry.push(*f);
+                    }
+                }
+            }
+            let entry = per_id.entry(id.clone()).or_default();
+            for f in found {
+                if !entry.contains(&f) {
+                    entry.push(f);
+                }
+            }
+        }
+        for (id, found) in per_id {
             let (used, affected) = out.entry(id).or_default();
             for f in &found {
                 match *f {
@@ -206,21 +263,29 @@ impl TestResult {
     }
 }
 
-/// One cheap call: the model listing, or a 1-token completion on the Anthropic dialect, which
-/// is where a key is checked most reliably.
+/// One cheap call: the model listing, or a 1-token completion on providers without a reliable
+/// listing endpoint (Anthropic, BytePlus Agent Plan).
 pub async fn check(deps: &VizierDependencies, mut resolved: ResolvedModel) -> TestResult {
     let no_retry = CompletionRetryConfig {
         max_attempts: 1,
         ..Default::default()
     };
-    if resolved.dialect == DialectKind::Anthropic {
+    if resolved.dialect == DialectKind::Anthropic
+        || resolved.provider == ProviderId::BYTEPLUS_AGENT_PLAN
+    {
         if resolved.model.is_empty() {
             resolved.model = deps
                 .catalogue
                 .models(&resolved.provider, false)
                 .last()
                 .map(|m| m.id.clone())
-                .unwrap_or_else(|| "claude-haiku-4-5".into());
+                .unwrap_or_else(|| {
+                    if resolved.provider == ProviderId::BYTEPLUS_AGENT_PLAN {
+                        "ark-code-latest".into()
+                    } else {
+                        "claude-haiku-4-5".into()
+                    }
+                });
         }
         let model = crate::llm::build(resolved, deps.http.clone(), no_retry);
         let req = match Message::user_text("ping") {
@@ -508,6 +573,8 @@ pub async fn migrated_from(deps: &VizierDependencies) -> BTreeMap<String, String
 /// Restart every agent using `id`, so a changed key or a removed provider takes effect now
 /// rather than at the next restart. An agent that can no longer build shows as `Failed`.
 pub async fn restart_users(deps: &VizierDependencies, id: &ProviderId) {
+    // Changing credentials ends the pause of that provider's models, even with no agent on it.
+    deps.model_pauses.clear_provider(id);
     let agents = used_by_all(deps)
         .await
         .remove(id)
@@ -920,6 +987,52 @@ mod tests {
         assert!(crate::llm::sso::is_session_failure_message(&error), "{error}");
         assert!(error.contains("sign in again"), "{error}");
         assert!(stub.seen().is_empty(), "nothing was asked of AWS");
+    }
+
+    #[tokio::test]
+    async fn a_provider_reached_through_a_collection_counts_and_blocks_deletion() {
+        use crate::schema::{
+            Collection, CollectionKind, CollectionModel, RealModel, new_collection_id,
+            new_model_id,
+        };
+        use crate::storage::collection::CollectionStorage;
+
+        let (deps, _dir) = deps().await;
+        let now = crate::time::now();
+        let model_id = new_model_id();
+        let collection = Collection {
+            id: new_collection_id(),
+            name: "Team models".into(),
+            models: vec![CollectionModel {
+                id: model_id.clone(),
+                name: "Everyday".into(),
+                kind: CollectionKind::Chat,
+                steps: vec![RealModel::new(ProviderId::DUMMYPLUG, "dummyplug")],
+                rules: vec![],
+                reader: None,
+            }],
+            created_at: now,
+            updated_at: now,
+        };
+        deps.storage.upsert_collection(&collection).await.unwrap();
+        let mut config = agent_config();
+        config.name = "Nancy".into();
+        config.provider = collection.id.clone();
+        config.model = model_id;
+        deps.storage.create_agent("nancy", &config).await.unwrap();
+
+        let used = used_by_all(&deps).await;
+        let (counts, agents) = used.get(&ProviderId::DUMMYPLUG).expect("the real provider is counted");
+        assert_eq!(counts.chat, 1);
+        assert!(agents.iter().any(|a| a.id == "nancy" && a.features.contains(&"chat".into())));
+
+        let conflict = check_in_use(&deps, &ProviderId::DUMMYPLUG, false).await;
+        match conflict {
+            Err(crate::service::ServiceError::Conflict { message, .. }) => {
+                assert!(message.contains("Nancy"), "{message}");
+            }
+            other => panic!("expected a conflict, got {other:?}"),
+        }
     }
 
     /// Nothing is saved yet, so this only succeeds because the role credential is built from the

@@ -35,6 +35,7 @@ const KEY_NAME: &str = "BRAVE_SHARED";
 fn person(id: &str, permissions: &[&str]) -> Principal {
     let permissions: Vec<String> = permissions.iter().map(|p| p.to_string()).collect();
     let role = Role {
+        models: None,
         role_id: id.into(),
         name: id.into(),
         permissions: permissions.clone(),

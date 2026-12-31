@@ -117,3 +117,7 @@ An import is two calls. **Inspect** reads the file and writes nothing: it return
 4. activates the schedules and triggers the person kept on, in one transaction (`activate_imported`).
 
 A failure before step 3 removes what was staged with `storage.purge_agent`, which needs no agent row, plus its artifacts, pages and skills; a failure after it deletes the agent as an ordinary delete would. Either way nothing is left, and `tests/agent_file_import.rs` checks that table by table. Imported conversations become the importer's own chats (`HTTP(importer, "vizier-webui")`), with the original times and author names; learning starts after the agent exists, so reflection never reads them.
+
+## Role model limits
+
+Every `VizierModel` is built with a `ForWhom` (agent owner or choosing person) and checked against `model_access` before a collection is opened. Service writes check only changed model choices; the engine checks again at run time. A refused turn reports `ErrorKind::ModelNotAllowed`.

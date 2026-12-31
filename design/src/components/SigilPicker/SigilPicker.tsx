@@ -57,7 +57,7 @@ export function SigilPicker({ agentId, profile, imageSrc, onReroll, onResetSeed,
 export type ProfileControlsProps = {
   agentId: string;
   profile?: AgentProfile;
-  /** The agent has an uploaded picture: it is the chosen tile and Color is inert. */
+  /** The agent has an uploaded picture: it is the chosen tile, and Color is for the agent's name and marks. */
   hasPicture?: boolean;
   onStyle: (style: ProfileStyle) => void;
   onColor: (color: ProfileColor) => void;
@@ -89,7 +89,7 @@ export function ProfileControls({ agentId, profile, hasPicture = false, onStyle,
           <b className="type-small-strong text-fg">Color</b>
           {color === "plain" ? "Plain" : color[0].toUpperCase() + color.slice(1)}
         </span>
-        <ColorSwatches value={color} onChange={onColor} disabled={disabled || hasPicture} />
+        <ColorSwatches value={color} onChange={onColor} disabled={disabled} />
       </div>
       {onUpload && (
         <input

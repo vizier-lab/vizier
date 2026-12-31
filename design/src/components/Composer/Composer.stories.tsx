@@ -4,6 +4,7 @@ import flame from "../../stories/flame-after.svg";
 import { UploadRow, UploadTile } from "../UploadTile";
 import { ContextButton, ContextFact, ContextMeter } from "../ContextRing/ContextRing";
 import { EffortControl } from "../EffortControl/EffortControl";
+import { Button } from "../Button/Button";
 import { Picker } from "../Picker/Picker";
 import { ProviderLogo } from "../ProviderLogo/ProviderLogo";
 import { WorkPanel } from "../WorkPanel/WorkPanel";
@@ -99,6 +100,21 @@ export const Default: Story = {
     const [v, setV] = useState("");
     const [busy, setBusy] = useState(false);
     return <Composer {...args} beforeSend={<Model />} value={v} onValueChange={setV} busy={busy} onSend={() => { setV(""); setBusy(true); }} onStop={() => setBusy(false)} />;
+  },
+};
+
+export const StoppedOwner: Story = {
+  args: {
+    stopped: {
+      message: "This model is not allowed for this role.",
+      action: <Button size="sm">Choose another model</Button>,
+    },
+  },
+};
+
+export const StoppedShared: Story = {
+  args: {
+    stopped: { message: "This model is not allowed for this agent. Ask its owner to choose another." },
   },
 };
 

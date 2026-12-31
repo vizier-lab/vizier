@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import { Children, type HTMLAttributes, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { Avatar } from "../Avatar/Avatar";
 import { Icon } from "../../icons/Icon";
@@ -26,7 +26,7 @@ export type UserMessageProps = {
   from?: { name: string; icon?: string | null };
   /** What it is about, over the text: `ReferenceLine`s. */
   references?: ReactNode;
-  /** Files under the text: an AttachmentStrip with `onSurface`. */
+  /** Under the bubble, on its side: a Delivery, an AudioPlayer. With no words there is no bubble. */
   attachments?: ReactNode;
   /**
    * Sent while the agent works: outlined until it is read. `onSendNow` has the agent read it at
@@ -39,9 +39,14 @@ export type UserMessageProps = {
   mentioned?: boolean;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** A person's message, right-aligned: a meta row (time, name, avatar) above its container. */
+/**
+ * A person's message, right-aligned: a meta row (time, name, avatar), the words in a flat bubble
+ * whose square corner is under the face, then what came with them.
+ */
 export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill, from, references, attachments, queued, side = "right", mentioned, className, children, ...rest }: UserMessageProps) {
   const left = side === "left";
+  const words = Children.toArray(children).length > 0;
+  const about = !!references || !!skill;
   const tag = sender === "connected" ? (
     <span className="flex items-center gap-4 type-mono-xs text-live-text">
       <Icon name="check" size={11} />
@@ -73,19 +78,30 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
         )}
         {!left && <Avatar name={seed ?? name} src={avatarSrc} size="xs" square />}
       </div>
-      <div
-        data-bubble
-        className={cx(
-          "flex max-w-480 min-w-0 flex-col items-start gap-6 rounded-lg px-14 py-10 [overflow-wrap:anywhere]",
-          queued ? "border border-dashed border-border-strong" : "bg-surface",
-          mentioned && "border-l-2 border-l-rank",
-        )}
-      >
-        {references}
-        {skill && <SkillChip skill={skill} />}
-        <div data-words className={cx("type-prose min-w-0 max-w-full", queued ? "text-muted" : "text-fg")}>{children}</div>
-        {attachments && <div className="mt-2 flex max-w-full min-w-0 flex-col gap-6">{attachments}</div>}
-      </div>
+      {(words || about) && (
+        <div
+          data-bubble
+          className={cx(
+            "flex max-w-480 min-w-0 flex-col items-start gap-6 rounded-lg border border-border-strong px-14 py-10 [overflow-wrap:anywhere]",
+            left ? "rounded-tl-none" : "rounded-tr-none",
+            queued ? "border-dashed" : "bg-surface in-data-backdrop:surface-lifted",
+            mentioned && "border-l-2 border-l-rank",
+          )}
+        >
+          {references}
+          {skill && <SkillChip skill={skill} />}
+          {words && (
+            <div data-words className={cx("type-prose min-w-0 max-w-full", queued ? "text-muted" : "text-fg")}>
+              {children}
+            </div>
+          )}
+        </div>
+      )}
+      {attachments && (
+        <div data-attachments className={cx("flex w-full max-w-480 min-w-0 flex-col gap-8", left ? "items-start" : "items-end")}>
+          {attachments}
+        </div>
+      )}
       {queued?.failed && <SendNowFailed />}
       {from && (
         <span className="flex max-w-full items-center gap-6 type-mono-xs text-rank-text">

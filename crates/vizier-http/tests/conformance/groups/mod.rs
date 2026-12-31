@@ -10,6 +10,7 @@ mod agent_file;
 mod agents;
 mod auth;
 mod cleanup;
+mod collections;
 mod connections;
 mod core;
 mod custom_tools;
@@ -46,6 +47,7 @@ pub fn all() -> Vec<Vector> {
     all.extend(agents::vectors());
     all.extend(auth::vectors());
     all.extend(cleanup::vectors());
+    all.extend(collections::vectors());
     all.extend(connections::vectors());
     all.extend(core::vectors());
     all.extend(custom_tools::vectors());

@@ -3,23 +3,24 @@ import {
     AgentHeader,
     AgentReply,
     IconButton,
-    BackgroundReportCard,
+    DeliveryLine,
+    TrailItem,
+    ActivityTrail,
+    AgentName,
     ChatGreeting,
     DayDivider,
-    type ChatGreetingProps,
     CheckpointDivider,
     HandoverSummary,
     JumpToLatest,
     LoadMore,
     PromptRuler,
-    StoppedNote,
     UserMessage,
     WorkDivider,
 } from '@vizier/design'
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Presence } from '@vizier/design'
-import type { ChatMessage, SessionFileRecord, Turn } from '../../api/frames'
+import type { ChatMessage, SessionFileRecord, Turn, VizierResponseStats } from '../../api/frames'
 import { canSendNow, isLive, type TopicState } from '../../lib/frames'
 import {
     isBackgroundReport,
@@ -32,6 +33,8 @@ import {
     requestAttachments,
     requestSpoken,
     requestText,
+    alsoUsedCost,
+    routeFact,
     statsLine,
     time,
 } from '../../lib/messages'
@@ -53,13 +56,14 @@ import { PendingAudio, ReplyMedia } from './ReplyMedia'
 import { Reactions } from './Reactions'
 import { Arrivals, Trail } from './Trail'
 import { FileStrip, type StripFile } from '../shared/FileStrip'
-import { filesByTrail, trailKey } from '../../lib/sessionFiles'
+import { drawingIn, filesByTrail, trailKey } from '../../lib/sessionFiles'
 import { DetachedSource } from './detachedSource'
 import { QuoteSelection } from './QuoteSelection'
 import { SentReferences } from './SentReferences'
 import { ReferringContext } from '../shared/references'
 import { collectEntityLinks, EntityBroken, rewriteEntityLinks } from '../../lib/entityLinks'
 import { useLinkTargets } from '../../stores/linkTargets'
+import { statsNameKey, useStatsNames } from '../../lib/modelNames'
 import { currentPrompt, markTime, promptIndex, waitingUid, withWaiting, type PromptMark, type HistoryPoint } from '../../lib/prompts'
 
 /** A file the agent saved while it worked, as a card. */
@@ -81,8 +85,6 @@ type Props = {
     greeting?: string
     /** The line under it; "Nothing sent yet" by default. */
     greetingMeta?: string
-    /** What to offer under the greeting. */
-    starters?: Pick<ChatGreetingProps, 'starters' | 'onStart' | 'typing'>
     /** Older history can still be loaded above. */
     hasOlder: boolean
     /** Height of the composer floating over the bottom of the list, which the content scrolls clear of. */
@@ -97,6 +99,8 @@ type Props = {
     onScrollbarWidth?: (px: number) => void
     /** Told whether the list is away from its top, so the header over it can stand out. */
     onScrolled?: (scrolled: boolean) => void
+    /** The height of the header it goes out behind once scrolled. Without one, nothing does. */
+    meltAt?: number
     loadingOlder: boolean
     onLoadOlder: () => void
     onReact: (uid: string, emoji: string, action: 'added' | 'removed') => void
@@ -129,12 +133,15 @@ function stopTime(entry: ChatMessage | undefined) {
     return entry?.timestamp ? time(entry.timestamp) : ''
 }
 
-/** The commands that draw their own line; `abort` is named by its StoppedNote instead. */
+/** The commands that draw their own line; `abort` is named by the line that says the agent stopped. */
 function isCommand(command: string): command is 'checkpoint' | 'lobotomy' {
     return command === 'checkpoint' || command === 'lobotomy'
 }
 
 const SKELETON_AFTER = 150
+
+/** How many of the newest items a conversation opens with; the rest are drawn right after. */
+const FIRST_DRAWN = 10
 
 /** One shared empty set: a context value that is a fresh object re-renders on every call. */
 const NO_BROKEN: ReadonlySet<string> = new Set()
@@ -161,7 +168,7 @@ function lobotomyAt(entries: ChatMessage[], checkpoint: ChatMessage) {
  * A turn's column. Its work is part of what the agent says, so a line of work sits closer to the
  * words on either side of it than two paragraphs do; cards, questions and the person keep their room.
  */
-const TURN = 'flex flex-col gap-20 [&>[data-said]+[data-work]]:-mt-12 [&>[data-work]+[data-said]]:-mt-12'
+const TURN = 'flex flex-col gap-20 [&>[data-said]+[data-work]]:-mt-12 [&>[data-work]+[data-said]]:-mt-12 [&>[data-work]+[data-work]]:-mt-12'
 
 /** Whether a turn has more than one part, so each trail shows its own time and the reply the whole. */
 function inParts(turn: Turn) {
@@ -172,13 +179,23 @@ function inParts(turn: Turn) {
 const sentByPage = (content: object) =>
     'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
 
-export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, starters, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
+export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, meltAt, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     const refer = useContext(ReferringContext)?.refer
     // The apps' names, for the mark on a message an app's page sent.
     const apps = useApps((s) => s.apps)
     const turns = useMemo(() => orderTurnsBySent(groupHistory(entries)), [entries])
+    const statsForNames = useMemo(() => {
+        const list: VizierResponseStats[] = []
+        for (const entry of entries) {
+            const content = entry.content.Response?.content
+            const stats = content ? replyStats(content) : undefined
+            if (stats) list.push(stats)
+        }
+        return list
+    }, [entries])
+    const statsNames = useStatsNames(statsForNames)
     // What the agent saved while it worked, under the stretch of work that saved it.
     const saved = useMemo(() => filesByTrail(turns, state.files), [turns, state.files])
     const prices = usePrices()
@@ -240,9 +257,51 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         if (el.firstElementChild) ro.observe(el.firstElementChild)
         return () => ro.disconnect()
     }, [scrollEl, onScrollbarWidth])
-    useEffect(() => onScrolled?.((scrollEl?.scrollTop ?? 0) > 0), [scrollEl, onScrolled])
+    const [melting, setMelting] = useState(false)
+    useEffect(() => {
+        const scrolled = (scrollEl?.scrollTop ?? 0) > 0
+        setMelting(scrolled)
+        onScrolled?.(scrolled)
+    }, [scrollEl, onScrolled])
     const [pinned, setPinned] = useState(true)
     const [unseen, setUnseen] = useState(0)
+    // Where a quote was said, marked for a moment. One further back than what is loaded has no
+    // time to load back to, so the older pages are walked, as for a search result.
+    const [shownFrom, setShownFrom] = useState<string | null>(null)
+    function showEntry(uid: string) {
+        setShownFrom(uid)
+    }
+    const target = useMemo(() => wanted ?? (shownFrom ? { uid: shownFrom } : undefined), [wanted, shownFrom])
+
+    // A conversation opens with its newest items, so the click answers at once; the older ones
+    // follow in a transition, which gives way to input. A jump may need any of them, so it waits
+    // for none.
+    const conversation = `${agent.id}/${topicId ?? ''}`
+    const [drawnFor, setDrawnFor] = useState<string | null>(null)
+    const whole = drawnFor === conversation || !!target
+    // The conversation last on screen in full.
+    const wholeOnScreen = useRef<string | null>(null)
+    // How far from the end the person scrolled, and in which conversation.
+    const fromEnd = useRef<{ conversation: string; px: number } | null>(null)
+    // A conversation opens at its end, wherever the one before it was left.
+    useLayoutEffect(() => setPinned(true), [conversation])
+    const any = entries.length > 0
+    useLayoutEffect(() => {
+        if (!any) return
+        if (!whole) {
+            startTransition(() => setDrawnFor(conversation))
+            return
+        }
+        // Drawn in full for a jump: it stays so once the jump is made.
+        setDrawnFor(conversation)
+        if (wholeOnScreen.current === conversation) return
+        wholeOnScreen.current = conversation
+        // The older items came in above: what was being read stays where it was.
+        const el = scroller.current
+        if (!el) return
+        if (pinned) el.scrollTop = el.scrollHeight
+        else if (fromEnd.current?.conversation === conversation) el.scrollTop = el.scrollHeight - fromEnd.current.px
+    }, [any, whole, conversation]) // eslint-disable-line react-hooks/exhaustive-deps
     const lastCount = useRef(entries.length)
     // The turns drawn while they ran: when one finishes, it settles in place instead of arriving.
     const seenLive = useRef(new Set<string>())
@@ -318,10 +377,10 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 attachments={
                     attachments.length ? (
                         <ReplyMedia
+                            mine
                             attachments={attachments}
                             spoken={spoken}
                             openTranscript
-                            onSurface
                             // A drawn voice message with no text yet is still being recognised.
                             transcribing={!!spoken && !spoken.transcript && e.uid.startsWith('live-')}
                         />
@@ -347,7 +406,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
 
     // The agent's name line, once at the top of a turn (and again where it carries on after a
     // message the person sent mid-turn).
-    const head = (at?: string) => <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} time={time(at)} />
+    const head = (at?: string, working?: boolean, note?: string) => <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} working={working} image={agent.image} time={time(at)} note={note} />
 
     // Replies that came as text. Turning spoken replies on afterwards must not turn one of them into
     // a player waiting for a recording that never comes.
@@ -374,12 +433,17 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             (said.spoken === true || 'audio_chat' in said.content)
         const stats = content ? replyStats(content) : undefined
         if (stats?.provider && stats.model) prices.load(stats.provider, stats.model)
+        for (const extra of stats?.also_used ?? []) prices.load(extra.provider, extra.model)
         const price = stats?.provider && stats.model ? prices.prices[`${stats.provider}/${stats.model}`] : undefined
+        const alsoCost = stats ? alsoUsedCost(stats, prices.prices) : 0
+        const names = stats ? statsNames[statsNameKey(stats)] : undefined
+        const fact = routeFact(stats, names?.actual)
         return (
             <div key={`reply-${turn.key}`} data-history-uid={outcome?.uid} className="flex flex-col gap-8">
                 {(text != null || attachments.length > 0) && (
                     <AgentReply
-                        stats={stats ? statsLine(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined) : undefined}
+                        stats={stats ? statsLine(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined, alsoCost, names) : undefined}
+                        route={fact}
                         onReply={refer && text ? () => replyTo(text, outcome?.uid) : undefined}
                         onCopy={text != null ? () => void navigator.clipboard?.writeText(text) : undefined}
                         reactions={
@@ -401,11 +465,10 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                             )}
                             {waitingForAudio && text && <PendingAudio transcript={text} speaking={liveSpeaking} />}
                             {/* A written reply's prose is the reply, not what an audio beside it says. */}
-                            <ReplyMedia attachments={attachments} spoken={spoken} openTranscript={!!spoken} delivered />
+                            <ReplyMedia attachments={attachments} spoken={spoken} openTranscript={!!spoken} />
                         </div>
                     </AgentReply>
                 )}
-                {outcome?.content.Response?.resumed && <StoppedNote>Picked up where it left off after vizier restarted.</StoppedNote>}
             </div>
         )
     }
@@ -452,6 +515,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             const open = live && i === turn.blocks.length - 1
             const below = under?.get(i)
             const made = saved.get(trailKey(block.events) ?? '')
+            const drawing = open ? drawingIn(block.events, made) : 0
             return (
                 // Kept when it stops being the open one, so a trail opened while it ran stays open.
                 <div key={block.events[0]?.id ?? i} data-work={below ? undefined : true} className="flex flex-col gap-8">
@@ -466,7 +530,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                     agentId={agent.id}
                     waiting={i === lastTrail && isWaiting(turn.clientCalls.filter((c) => c.category === 'browser'))}
                 />
-                {made && <FileStrip files={made.map(savedFile)} />}
+                {(made || drawing > 0) && <FileStrip files={(made ?? []).map(savedFile)} drawing={drawing} agentId={agent.id} />}
                 {below}
                 </div>
             )
@@ -482,7 +546,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         const body = [...parts(turn, false), clientCalls?.(turn, false), pages?.(turn), questions?.(turn)].filter(Boolean)
         return (
         <div key={key} className="flex flex-col gap-10">
-            {head(turn.outcome?.timestamp)}
+            {head(turn.outcome?.timestamp, false, turn.outcome?.content.Response?.resumed ? 'resumed after a restart' : undefined)}
             {/* A question card is part of what the agent said, so the reply's reactions and model line
                 close the turn below it. */}
             <div className={TURN}>
@@ -504,7 +568,8 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     // What just arrived comes into focus. History that loads as a batch (the page opening, an older
     // page) was already there, so it is simply drawn.
     const fresh = entries.filter((e) => !shown.current.has(e.uid)).length
-    const batch = fresh > 3
+    // So was what is drawn late because the conversation opened with its newest items.
+    const batch = fresh > 3 || (whole && wholeOnScreen.current !== conversation)
     // Before the first thing drawn of a later day. A chat that only holds today says nothing.
     let day = ''
     let moment = ''
@@ -583,20 +648,16 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 const r = content.background_report
                 const found = r.entries ?? []
                 arrive(
-                    <BackgroundReportCard
-                        key={e.uid}
-                        agentId={agent.id}
-                        meta={`${found.length} piece${found.length === 1 ? '' : 's'}`}
-                        linkLabel="What each piece found"
-                        details={found.map((en, i) => (
-                            <div key={i} className="flex flex-col gap-4">
+                    <DeliveryLine key={e.uid} subject="Background work" words="reported" time={`${found.length} piece${found.length === 1 ? '' : 's'}`}>
+                        {found.map((en, i) => (
+                            <TrailItem key={i} className="flex flex-col gap-4">
                                 <p className="type-small text-faint">
                                     {i + 1}. {en.prompt} · {en.state}
                                 </p>
                                 <Markdown size="document" entities={agent.id}>{en.text || '_No answer._'}</Markdown>
-                            </div>
+                            </TrailItem>
                         ))}
-                    />,
+                    </DeliveryLine>,
                     e.uid
                 )
                 continue
@@ -617,8 +678,12 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                     items.push(<div key={`turn-${turnId(turn)}`}>{block(turn, undefined, true)}</div>)
                 } else arrive(block(turn, `turn-${e.uid}`), `turn-${e.uid}`)
             }
-            // A trail already says it stopped; the note is left only for a turn stopped before any step.
-            if (c.Command === 'abort' && turn.aborted && !turn.blocks.some((b) => b.kind === 'trail')) arrive(<StoppedNote key={`stop-${e.uid}`}>Stopped by you at {stopTime(e)}</StoppedNote>, `stop-${e.uid}`)
+            // A trail already says it stopped; a turn stopped before any step gets the same line.
+            if (c.Command === 'abort' && turn.aborted && !turn.blocks.some((b) => b.kind === 'trail'))
+                arrive(
+                    <ActivityTrail key={`stop-${e.uid}`} state="done" agentName={<AgentName agentId={agent.id}>{agent.name}</AgentName>} title="stopped" counts={stopTime(e)} />,
+                    `stop-${e.uid}`
+                )
         }
         if (c.Checkpoint !== undefined) {
             const handover = typeof c.Checkpoint === 'string' ? c.Checkpoint : c.Checkpoint?.handover
@@ -628,8 +693,8 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             arrive(<CheckpointEntry key={`cp-${e.uid}`} handover={handover ?? null} kind={kind} agentId={agent.id} />, `cp-${e.uid}`)
         }
         // A command the person ran: `/checkpoint` and `/lobotomy` are drawn as the message they
-        // typed, since the divider alone does not say one was asked for. An abort already has its
-        // StoppedNote.
+        // typed, since the divider alone does not say one was asked for. An abort already
+        // has the line that says the agent stopped.
         if (c.Command && c.Command !== 'abort' && isCommand(c.Command)) {
             arrive(
                 <UserMessage key={`cmd-${e.uid}`} seed={me?.username} time={time(e.timestamp)}>
@@ -647,7 +712,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             // The same shape as a finished turn's block, so it settles in place when it ends.
             <div key={`turn-${turnId(open)}`}>
                 <div className="flex flex-col gap-10">
-                    {head()}
+                    {head(undefined, running)}
                     <div className={TURN}>
                         {parts(open, running)}
                         {/* Between rounds there is no open trail yet, but the agent is still working. */}
@@ -666,7 +731,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     } else if (running) {
         items.push(
             <div key="live-empty" className="flex flex-col gap-10">
-                {head()}
+                {head(undefined, true)}
                 <Trail trail={[]} live agentName={agent.name} agentId={agent.id} />
             </div>
         )
@@ -684,19 +749,19 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 attachments={
                     q.recording ? (
                         <ReplyMedia
+                            mine
                             attachments={[q.recording]}
                             spoken={{ attachment: q.recording, transcript: q.text || null }}
                             openTranscript
-                            onSurface
                             transcribing={!q.text}
                         />
                     ) : q.attachments?.length ? (
-                        <ReplyMedia attachments={q.attachments} />
+                        <ReplyMedia mine attachments={q.attachments} />
                     ) : undefined
                 }
             >
                 {/* A voice message's words are its player's transcript. */}
-                {!q.recording && <Markdown size="document" slashWords>{q.text}</Markdown>}
+                {!q.recording && q.text !== '' && <Markdown size="document" slashWords>{q.text}</Markdown>}
             </UserMessage>,
             `q-${q.id}`,
             q.text
@@ -706,8 +771,8 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
 
     const source = useMemo(() => (topicId ? { agentId: agent.id, topicId } : null), [agent.id, topicId])
 
-    // The prompt ruler (left edge, from tablet width up): one mark per prompt, the one being read
-    // in the middle. Jumps scroll to a prompt, loading the history back to it when needed.
+    // The prompt ruler (right edge, from tablet width up): the whole conversation as a few marks,
+    // with a card for the prompt they are rolled to. Jumps scroll to a prompt, loading the history back to it when needed.
     const index = useMemo(() => withWaiting(promptIndex(prompts ?? [], entries), state.queued), [prompts, entries, state.queued])
     const showRuler = index.length > 0
     // Unmeasured, the newest prompt: a conversation opens at its end.
@@ -746,7 +811,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     useEffect(() => {
         measureSoon()
         return () => cancelAnimationFrame(frame.current)
-    }, [measureSoon, entries])
+    }, [measureSoon, entries, whole])
 
     const pendingJump = useRef<string | null>(null)
     const scrollToPrompt = useCallback((uid: string) => {
@@ -774,15 +839,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     // A jump that had to load older history lands once the prompt is on the page.
     useEffect(() => {
         if (pendingJump.current && scrollToPrompt(pendingJump.current)) pendingJump.current = null
-    }, [entries, scrollToPrompt])
-
-    // Where a quote was said, marked for a moment. One further back than what is loaded has no
-    // time to load back to, so the older pages are walked, as for a search result.
-    const [shownFrom, setShownFrom] = useState<string | null>(null)
-    function showEntry(uid: string) {
-        setShownFrom(uid)
-    }
-    const target = useMemo(() => wanted ?? (shownFrom ? { uid: shownFrom } : undefined), [wanted, shownFrom])
+    }, [entries, whole, scrollToPrompt])
 
     // Opening at one entry, from a search result or a quote: load back to it, put it on the reading line and
     // mark it for a moment.
@@ -847,10 +904,12 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     const describe = useCallback(
         (i: number) => {
             const mark = index[i]
-            return mark ? { text: mark.preview, time: mark.timestamp ? markTime(mark.timestamp) : undefined } : undefined
+            return mark ? { text: mark.preview, reply: mark.reply ?? undefined, time: mark.timestamp ? markTime(mark.timestamp) : undefined } : undefined
         },
         [index]
     )
+
+    const cut = !whole && items.length > FIRST_DRAWN
 
     return (
         <EntityBroken.Provider value={broken}>
@@ -858,8 +917,9 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         <div className="relative flex min-h-0 flex-1 flex-col">
             <div
                 ref={attachScroller}
-                className={`flex min-h-0 flex-1 flex-col overflow-y-auto [--list-pad:24px] ${compact ? 'md:[--list-pad:16px]' : showRuler ? 'md:[--list-pad:56px]' : ''}`}
-                style={{ paddingTop: topInset + 24, scrollPaddingTop: topInset, paddingLeft: 'var(--list-pad)', paddingRight: `calc(var(--list-pad) + ${insetRight}px)` }}
+                className={`flex min-h-0 flex-1 flex-col overflow-y-auto [--list-pad:24px] ${meltAt ? 'melt-under' : ''} ${compact ? 'md:[--list-pad:16px]' : showRuler ? 'md:[--list-pad:56px]' : ''}`}
+                data-melting={melting || undefined}
+                style={{ '--melt-at': `${meltAt ?? 0}px`, paddingTop: topInset + 24, scrollPaddingTop: topInset + (meltAt ? 20 : 0), paddingLeft: 'var(--list-pad)', paddingRight: `calc(var(--list-pad) + ${insetRight}px)` } as CSSProperties}
                 // The person scrolling themself lets go of a prompt jumped to.
                 onWheel={release}
                 onTouchStart={release}
@@ -867,6 +927,8 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 onKeyDown={release}
                 onScroll={(e) => {
                     const el = e.currentTarget
+                    fromEnd.current = { conversation, px: el.scrollHeight - el.scrollTop }
+                    setMelting(el.scrollTop > 0)
                     onScrolled?.(el.scrollTop > 0)
                     setPinned(el.scrollHeight - el.scrollTop - el.clientHeight < 48)
                     measureSoon()
@@ -874,13 +936,16 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             >
                 {/* max-w-3xl: the messages sit well inside the composer. */}
                 <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-20">
-                    {hasOlder && <LoadMore look="auto" label="Load older" loading={loadingOlder} onLoad={onLoadOlder} />}
+                    {/* Not over a cut list: in view there, it would load a page nobody scrolled to. */}
+                    {hasOlder && !cut && <LoadMore look="auto" label="Load older" loading={loadingOlder} onLoad={onLoadOlder} />}
                     {items.length === 0 && !running && loading ? (
                         <HistorySkeleton />
                     ) : items.length === 0 && !running ? (
                         <div className="my-auto flex w-full flex-col items-center gap-20">
-                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} {...starters} />
+                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} />
                         </div>
+                    ) : cut ? (
+                        items.slice(-FIRST_DRAWN)
                     ) : (
                         items
                     )}
@@ -890,8 +955,8 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 <div ref={spacer} aria-hidden className="shrink-0 transition-[height] duration-[var(--vz-duration-slow)]" style={{ height: bottomInset + 16 }} />
             </div>
             {showRuler && !compact && (
-                <div className="pointer-events-none absolute left-8 hidden items-center md:flex" style={{ top: topInset, bottom: bottomInset }}>
-                    <PromptRuler className="pointer-events-auto" total={index.length} current={current} preview={describe} onJump={jump} />
+                <div className="pointer-events-none absolute left-0 hidden md:block" style={{ top: topInset, bottom: bottomInset, right: insetRight }}>
+                    <PromptRuler agentId={agent.id} agentName={agent.name} agentImage={agent.image} total={index.length} current={current} preview={describe} onJump={jump} />
                 </div>
             )}
             {refer && <QuoteSelection scroller={scroller} topInset={topInset} onQuote={refer} />}

@@ -895,6 +895,7 @@ fn command_line() -> Principal {
         username: COMMAND_LINE.into(),
         permissions: vec![],
         role: crate::storage::user::Role {
+            models: None,
             role_id: String::new(),
             name: String::new(),
             permissions: vec![],

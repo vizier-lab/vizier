@@ -23,7 +23,7 @@ export type AgentNameProps = {
 export function AgentName({ agentId, children, className, style, ...rest }: AgentNameProps) {
   const color = useAgentNameColor(agentId);
   return (
-    <span className={className} style={color ? { ...style, color } : style} {...rest}>
+    <span data-agent={agentId} className={className} style={color ? { ...style, color } : style} {...rest}>
       {children ?? agentId}
     </span>
   );

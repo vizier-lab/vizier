@@ -52,6 +52,10 @@ pub trait SessionFileStorage {
         anyhow::bail!("too many files named '{filename}' in this conversation")
     }
 
+    /// Files of a conversation brought in with an imported agent, each record as given: its own
+    /// time, sender and message. Not fenced: the agent doesn't exist yet, so nothing owns it.
+    async fn import_session_files(&self, session: &VizierSession, records: Vec<SessionFileRecord>) -> Result<()>;
+
     async fn list_session_files(&self, session: &VizierSession) -> Result<Vec<SessionFileRecord>>;
 
     async fn get_session_file(

@@ -8,12 +8,20 @@ use serde::Serialize;
 use crate::{
     access,
     auth::Principal,
+    config::provider::ProviderId,
+    model_access::Allowed,
     service::{
         ServiceError, Services,
+        catalogue::provider_summaries,
         page::{Listing, SortKey, SortOrder},
         users::fail,
     },
-    storage::user::{AVAILABLE_PERMISSIONS, Retired, Role, UserStorage, retired},
+    storage::{
+        agent::AgentStorage,
+        collection::CollectionStorage,
+        provider::CustomProviderStorage,
+        user::{AVAILABLE_PERMISSIONS, Retired, Role, UserStorage, retired},
+    },
 };
 
 const MANAGE: &str = "roles:manage";
@@ -94,15 +102,58 @@ pub async fn create(
     principal: &Principal,
     name: &str,
     permissions: Vec<String>,
+    models: Option<Vec<ProviderId>>,
 ) -> Result<Role, ServiceError> {
     access::require(principal, MANAGE)?;
     let permissions = check_permissions(permissions)?;
-    services
+    if let Some(models) = &models {
+        check_model_ids(services, models).await?;
+    }
+    let role = services
         .deps()
         .storage
         .create_role(name, permissions, false)
         .await
-        .map_err(|e| fail("Failed to create role", e))
+        .map_err(|e| fail("Failed to create role", e))?;
+    if let Some(models) = models {
+        services
+            .deps()
+            .storage
+            .update_role_models(&role.role_id, Some(models.clone()))
+            .await
+            .map_err(|e| fail("Failed to create role", e))?;
+        return Ok(Role { models: Some(models), ..role });
+    }
+    Ok(role)
+}
+
+async fn check_model_ids(services: &Services, models: &[ProviderId]) -> Result<(), ServiceError> {
+    let deps = services.deps();
+    let summaries = provider_summaries(deps).await;
+    for id in models {
+        let exists = if id.is_collection() {
+            deps.storage
+                .get_collection(id)
+                .await
+                .map_err(|e| fail("Failed to list collections", e))?
+                .is_some()
+        } else {
+            summaries.iter().any(|p| p.id == *id)
+                || deps
+                    .storage
+                    .get_custom_provider(id)
+                    .await
+                    .map_err(|e| fail("Failed to list providers", e))?
+                    .is_some()
+                || crate::catalogue::builtin::builtin(id).is_some()
+        };
+        if !exists {
+            return Err(ServiceError::invalid(format!(
+                "Invalid models entry: \"{id}\" is neither a provider nor a collection"
+            )));
+        }
+    }
+    Ok(())
 }
 
 async fn editable(services: &Services, role_id: &str, verb: &str) -> Result<Role, ServiceError> {
@@ -123,16 +174,29 @@ pub async fn update(
     role_id: &str,
     name: &str,
     permissions: Vec<String>,
+    models: Option<Option<Vec<ProviderId>>>,
 ) -> Result<(), ServiceError> {
     access::require(principal, MANAGE)?;
     editable(services, role_id, "modify").await?;
     let permissions = check_permissions(permissions)?;
+    if let Some(Some(models)) = &models {
+        check_model_ids(services, models).await?;
+    }
     services
         .deps()
         .storage
         .update_role(role_id, name, permissions)
         .await
-        .map_err(|e| fail("Failed to update role", e))
+        .map_err(|e| fail("Failed to update role", e))?;
+    if let Some(models) = models {
+        services
+            .deps()
+            .storage
+            .update_role_models(role_id, models)
+            .await
+            .map_err(|e| fail("Failed to update role", e))?;
+    }
+    Ok(())
 }
 
 pub async fn delete(services: &Services, principal: &Principal, role_id: &str) -> Result<(), ServiceError> {
@@ -154,6 +218,115 @@ pub async fn delete(services: &Services, principal: &Principal, role_id: &str) -
 }
 
 
+pub async fn model_check(
+    services: &Services,
+    principal: &Principal,
+    role_id: &str,
+    models: Option<Vec<ProviderId>>,
+) -> Result<RoleModelCheck, ServiceError> {
+    access::require(principal, MANAGE)?;
+    let role = match services.deps().storage.get_role(role_id).await {
+        Ok(Some(role)) => role,
+        Ok(None) => return Err(ServiceError::NotFound("Role not found".into())),
+        Err(e) => return Err(fail("Failed to get role", e)),
+    };
+    if let Some(models) = &models {
+        check_model_ids(services, models).await?;
+    }
+    let proposed_role = Role {
+        models: models.or_else(|| role.models.clone()),
+        ..role.clone()
+    };
+    let proposed = Allowed::from_role(&proposed_role);
+    let saved = Allowed::from_role(&role);
+    if proposed == Allowed::Every {
+        return Ok(RoleModelCheck { agents: Vec::new() });
+    }
+    let deps = services.deps();
+    let users: std::collections::HashSet<String> = deps
+        .storage
+        .list_users()
+        .await
+        .map_err(|e| fail("Failed to list people", e))?
+        .into_iter()
+        .filter(|u| u.role_id == role.role_id)
+        .map(|u| u.user_id)
+        .collect();
+    let mut agents = Vec::new();
+    for (agent_id, config) in deps
+        .storage
+        .list_agents()
+        .await
+        .map_err(|e| fail("Failed to list agents", e))?
+    {
+        let owner = config.owner_id.as_deref().unwrap_or("");
+        if !users.contains(owner) {
+            continue;
+        }
+        let uses = crate::model_access::model_uses(&deps.storage, &agent_id, &config).await;
+        let mut grouped: std::collections::BTreeMap<(String, String), (String, Vec<String>)> =
+            Default::default();
+        for use_ in uses {
+            if proposed.permits(&use_.provider) {
+                continue;
+            }
+            let key = (use_.provider.to_string(), use_.model.clone());
+            let name = if use_.provider.is_collection() {
+                deps.storage
+                    .get_collection(&use_.provider)
+                    .await
+                    .ok()
+                    .flatten()
+                    .and_then(|c| {
+                        c.models
+                            .into_iter()
+                            .find(|m| m.id == use_.model)
+                            .map(|m| m.name)
+                    })
+                    .unwrap_or_else(|| use_.model.clone())
+            } else {
+                use_.model.clone()
+            };
+            let entry = grouped.entry(key).or_insert((name, Vec::new()));
+            if !entry.1.contains(&use_.work) {
+                entry.1.push(use_.work);
+            }
+        }
+        for ((provider, model), (name, work)) in grouped {
+            let provider = ProviderId::parse(&provider).unwrap_or_else(|_| ProviderId::new_static("unknown"));
+            let state = if saved.permits(&provider) {
+                "will_stop"
+            } else {
+                "stopped"
+            };
+            agents.push(RoleModelCheckAgent {
+                id: agent_id.clone(),
+                name: config.name.clone(),
+                work,
+                model: name,
+                state: state.to_string(),
+            });
+        }
+    }
+    Ok(RoleModelCheck { agents })
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct RoleModelCheck {
+    pub agents: Vec<RoleModelCheckAgent>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct RoleModelCheckAgent {
+    pub id: String,
+    pub name: String,
+    pub work: Vec<String>,
+    pub model: String,
+    pub state: String,
+}
+
 #[derive(Debug, Serialize, Clone)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct RoleResponse {
@@ -162,6 +335,9 @@ pub struct RoleResponse {
     pub permissions: Vec<String>,
     pub is_system: bool,
     pub created_at: DateTime<Local>,
+    /// `null` is every provider.
+    #[cfg_attr(feature = "utoipa", schema(value_type = Option<Vec<String>>))]
+    pub models: Option<Vec<ProviderId>>,
 }
 
 impl From<Role> for RoleResponse {
@@ -172,6 +348,7 @@ impl From<Role> for RoleResponse {
             permissions: r.permissions,
             is_system: r.is_system,
             created_at: r.created_at,
+            models: r.models,
         }
     }
 }
@@ -238,6 +415,7 @@ mod model_override_tests {
             permissions: vec![MANAGE.into()],
             is_system: false,
             created_at: crate::time::now(),
+            models: None,
         };
         Principal {
             user_id: "admin".into(),
@@ -264,7 +442,7 @@ mod model_override_tests {
         .await
         .unwrap();
         let services = Services::new(deps);
-        let role = create(&services, &admin(), "Shell", vec!["agents:shell_config".into(), "agents:shell".into()])
+        let role = create(&services, &admin(), "Shell", vec!["agents:shell_config".into(), "agents:shell".into()], None)
             .await
             .unwrap();
         assert_eq!(role.permissions, vec!["agents:shell"]);
@@ -274,7 +452,7 @@ mod model_override_tests {
             ("all_agents:delete", "`all_agents:delete` is now part of `agents:manage_all`"),
             ("share_conversations", "Invalid permission: share_conversations"),
         ] {
-            let err = create(&services, &admin(), "Bad", vec![perm.to_string()]).await.unwrap_err();
+            let err = create(&services, &admin(), "Bad", vec![perm.to_string()], None).await.unwrap_err();
             assert_eq!(err.message(), message);
         }
     }

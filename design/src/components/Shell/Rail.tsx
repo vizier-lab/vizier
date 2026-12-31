@@ -1,15 +1,19 @@
 import { useEffect, useId, useRef, useState, type HTMLAttributes, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
-import { Sigil } from "../../brand/Sigil/Sigil";
+import { Sigil, SIGIL_SIZES } from "../../brand/Sigil/Sigil";
+import { SigilArrival } from "../../brand/Sigil/SigilArrival";
+import { DotGrid } from "../DotGrid/DotGrid";
 import { Icon } from "../../icons/Icon";
 import { iconNames, type IconName } from "../../icons/map";
 import { cx } from "../../lib/cx";
 import { motionDurations, motionEases } from "../../tokens/tokens";
 import type { AgentState } from "../Status/Status";
 import { Presence } from "../../lib/Motion";
+import { usePortraits } from "../AgentPortrait/AgentPortraits";
 import { RailAgentMenu, type RailAgentPage } from "./RailAgentMenu";
 import { FolderFace, folderLabel, folderUnread } from "./RailFolder";
+import { DropField } from "../DropZone/DropField";
 import { hit, type DragTarget, type Drop } from "./railDrag";
 import { RailTileMenu } from "./RailTileMenu";
 import { RailCreateDialog } from "./RailCreateDialog";
@@ -27,6 +31,8 @@ export type RailAgent = {
   imageSrc?: string;
   /** Being created: the tile is busy, not yet a link, and shows a scrim with a spinner. */
   pending?: boolean;
+  /** Starting, or fetching a model: its dots flicker over its face. Still a link. */
+  busy?: boolean;
   /** Replies not yet read in this person's chats; a count on the tile's corner. */
   unread?: number;
   /** Pages this person may not see of this agent, in its right-click menu. */
@@ -113,6 +119,8 @@ export type RailProps = {
   addActive?: boolean;
   /** The same "+" as a button opening a dialog of these choices. Used in place of `addHref` when set. */
   createChoices?: RailCreateChoice[];
+  /** A file that makes an agent is held over the rail: dots light around it, and the "+" is where it goes. */
+  receiving?: boolean;
   /** The label of that "+". */
   createLabel?: string;
   settingsHref: string;
@@ -177,6 +185,18 @@ function RailTip({ label, muted, children }: { label: string; /** Something open
 
 const TILE = "relative grid size-42 shrink-0 place-items-center rounded-lg transition-colors duration-[var(--vz-duration-base)]";
 
+/**
+ * A tile is a key; the one that is open stays down, as a well. The well keeps a clear border: without
+ * one, the border it gets back when it comes up would fade in from the text's color, a flash.
+ */
+const seat = (held?: boolean) =>
+  held
+    ? "translate-y-1 border border-transparent well-shell text-fg shadow-well"
+    : "border border-border-strong bg-ground text-fg shadow-key-shell hover:border-border-hover active:translate-y-1 active:shadow-none";
+
+/** Home and the foot's icons: flat until they are where you are, then held down like a tile. */
+const iconSeat = (held?: boolean) => (held ? "well-shell text-fg shadow-well" : "text-muted hover:bg-surface hover:text-fg");
+
 /** The marker that tells which tile is open. One element shared by all tiles, so it slides. */
 function Marker({ id }: { id: string }) {
   return (
@@ -201,7 +221,9 @@ function UnreadBadge({ count }: { count: number }) {
   );
 }
 
-function RailLink({ label, href, active, marker, small, children, className, onClick, onContextMenu, menuOpen }: {
+function RailLink({ label, href, active, marker, small, children, className, onClick, onContextMenu, menuOpen, agentId }: {
+  /** The agent it opens: its portrait, where the app shows one, takes the place of the label. */
+  agentId?: string;
   /** A square the size of the foot's buttons instead of a whole tile. */
   small?: boolean;
   onClick?: (e: MouseEvent) => void;
@@ -215,10 +237,12 @@ function RailLink({ label, href, active, marker, small, children, className, onC
   children: ReactNode;
   className?: string;
 }) {
+  const portrait = usePortraits() && !!agentId;
   return (
-    <RailTip label={label} muted={menuOpen}>
+    <RailTip label={label} muted={menuOpen || portrait}>
       <a
         href={href}
+        data-agent={agentId}
         aria-label={label}
         aria-current={active ? "page" : undefined}
         aria-haspopup={onContextMenu ? "menu" : undefined}
@@ -238,12 +262,13 @@ function RailLink({ label, href, active, marker, small, children, className, onC
 /** "Search · Ctrl K", or only the name while no keys are set for it. */
 const withKeys = (name: string, keys?: string) => (keys ? `${name} · ${keys}` : name);
 
-function RailButton({ icon, label, tip, active, href, onSelect, expanded, controls }: {
+function RailButton({ icon, label, tip, active, marker, href, onSelect, expanded, controls }: {
   icon: IconName;
   label: string;
   /** The tooltip, when it says more than the name. */
   tip?: string;
   active?: boolean;
+  marker?: string;
   href?: string;
   onSelect?: () => void;
   expanded?: boolean;
@@ -251,13 +276,14 @@ function RailButton({ icon, label, tip, active, href, onSelect, expanded, contro
 }) {
   // A square like Home: a bare icon needs no whole tile, and the foot's buttons stack tight.
   const cls = cx(
-    "grid size-34 shrink-0 place-items-center rounded-lg transition-colors duration-[var(--vz-duration-base)]",
-    active ? "bg-ink text-ground" : "text-muted hover:bg-surface hover:text-fg",
+    "relative grid size-34 shrink-0 place-items-center rounded-lg transition-colors duration-[var(--vz-duration-base)]",
+    iconSeat(active),
   );
   return (
     <RailTip label={tip ?? label}>
       {href !== undefined ? (
         <a href={href} aria-label={label} aria-current={active ? "page" : undefined} className={cls}>
+          {active && marker && <Marker id={marker} />}
           <Icon name={icon} size={18} />
         </a>
       ) : (
@@ -305,6 +331,7 @@ export function Rail({
   addHref,
   addActive,
   createChoices,
+  receiving = false,
   createLabel = "Create",
   settingsHref,
   settingsActive,
@@ -529,7 +556,8 @@ export function Rail({
         onPointerDown={onArrange && o.movable !== false && !o.pending ? (e) => press(e, key) : undefined}
         onKeyDown={onArrange && !o.pending ? (e) => stepKey(e, key) : undefined}
         className={cx(
-          "relative rounded-lg transition-[transform,box-shadow,opacity] duration-[var(--vz-duration-base)]",
+          // Never `transform`: motion writes it on every frame of a move, and a CSS transition on top makes the tile bounce.
+          "relative rounded-lg transition-[scale,box-shadow,opacity] duration-[var(--vz-duration-base)]",
           onArrange && !o.pending && o.movable !== false && "cursor-grab touch-none select-none active:cursor-grabbing",
           drag?.key === key && "opacity-30",
           cue === "group" && "scale-110 ring-2 ring-ink",
@@ -565,8 +593,8 @@ export function Rail({
         active={app.appId === activeAppId}
         marker={marker}
         className={cx(
-          "text-fg",
-          app.draft ? "border border-dashed border-border-strong text-muted" : "bg-surface hover:bg-raised",
+          // A draft is unsettled: dashed and flat until it is a real app.
+          app.draft ? cx("border border-dashed border-border-strong", app.appId === activeAppId ? "well-shell text-fg shadow-well" : "text-muted hover:text-fg") : seat(app.appId === activeAppId),
         )}
         onClick={(e) => dragged.current && e.preventDefault()}
         menuOpen={inFolder ? tileMenu === key : undefined}
@@ -587,31 +615,51 @@ export function Rail({
     );
   };
 
+  // The agents this rail has shown being made: the first time one is drawn made, its face arrives.
+  const [made] = useState(() => new Set<string>());
+  for (const item of items.values()) if (item.kind !== "app" && item.pending) made.add(item.agentId);
+  const agentFace = (a: RailAgent) => {
+    const face = {
+      size: "rail",
+      seat: a.agentId === activeAgentId ? "well" : "key",
+      agentId: a.agentId,
+      image: a.imageSrc,
+      live: a.state === "live" || a.state === "running",
+      working: a.state === "running",
+    } as const;
+    if (a.busy)
+      return (
+        <>
+          <Sigil {...face} working={false} className="opacity-40" />
+          <DotGrid size={SIGIL_SIZES.rail.grid} motion="flicker" over className="absolute inset-0 items-center justify-center" />
+        </>
+      );
+    return made.has(a.agentId) ? <SigilArrival {...face} onArrived={() => made.delete(a.agentId)} /> : <Sigil {...face} />;
+  };
+
   const agentTile = (a: RailAgent) =>
     a.pending ? (
-      // Not a link yet: there is nowhere to go until the agent exists. The scrim keeps its sigil
-      // visible (it is already drawn from the id) while the spinner says the work is still running.
+      // Not a link yet: there is nowhere to go until the agent exists. Its dots flicker until then,
+      // whatever its face will be.
       <RailTip label={`Creating ${a.name}`}>
         <div
           aria-busy="true"
           aria-label={`Creating ${a.name}`}
-          className={cx(TILE, "rounded-md border border-dashed border-border-strong")}
+          className={cx(TILE, "border border-dashed border-border-strong")}
         >
-          <Sigil size="rail" agentId={a.agentId} image={a.imageSrc} />
-          <span aria-hidden className="absolute inset-0 grid place-items-center rounded-md bg-shell/70">
-            <span className="size-24 animate-spin rounded-pill border-[3px] border-border-strong border-t-live motion-reduce:animate-none" />
-          </span>
+          <DotGrid size={SIGIL_SIZES.rail.grid} motion="flicker" />
         </div>
       </RailTip>
     ) : (
       <RailLink
-        label={a.unread ? `${a.name}, ${a.unread} unread` : a.name}
+        label={[a.name, a.busy && "getting ready", a.unread && `${a.unread} unread`].filter(Boolean).join(", ")}
         href={a.href}
         active={a.agentId === activeAgentId}
         marker={marker}
-        className="rounded-md hover:opacity-90"
+        className={seat(a.agentId === activeAgentId)}
         onClick={(e) => dragged.current && e.preventDefault()}
         menuOpen={agentMenu ? menuFor === a.agentId : undefined}
+        agentId={a.agentId}
         onContextMenu={
           agentMenu
             ? (e) => {
@@ -622,7 +670,7 @@ export function Rail({
             : undefined
         }
       >
-        <Sigil size="rail" agentId={a.agentId} image={a.imageSrc} live={a.state === "live" || a.state === "running"} />
+        {agentFace(a)}
         {a.unread ? <UnreadBadge count={a.unread} /> : null}
         <StatusDot state={a.state} />
       </RailLink>
@@ -656,7 +704,7 @@ export function Rail({
             aria-haspopup={menu ? "menu" : undefined}
             onClick={() => !dragged.current && onToggleFolder?.(entry.id)}
             onContextMenu={menu}
-            className={cx(TILE, "border border-border-strong bg-raised p-4 hover:border-border-hover")}
+            className={cx(TILE, seat(), "p-4")}
           >
             {folderActive(entry.tiles) && <Marker id={marker} />}
             <FolderFace tiles={entry.tiles} />
@@ -678,7 +726,7 @@ export function Rail({
           data-rail-open={entry.id}
           className={cx(
             "-mx-6 flex w-54 flex-col items-center gap-8 rounded-xl border px-6 pt-6 pb-8 transition-colors duration-[var(--vz-duration-base)]",
-            leaving === entry.id ? "border-dashed border-ink bg-transparent" : "border-border-strong bg-raised",
+            leaving === entry.id ? "border-dashed border-ink bg-transparent" : "border-transparent well-shell shadow-well",
           )}
         >
           <button
@@ -750,7 +798,7 @@ export function Rail({
         onAnimationComplete={() => settling !== undefined && settling !== "pending" && setDrag(null)}
         className={cx(
           "pointer-events-none fixed top-0 left-0 z-70 grid size-42 place-items-center rounded-lg shadow-lift",
-          folder ? "border border-border-strong bg-raised p-4" : item?.kind === "app" ? "bg-surface text-fg" : "rounded-md",
+          (folder || item?.kind === "app") && "border border-border-strong bg-ground text-fg", folder && "p-4",
         )}
       >
         {folder ? (
@@ -758,7 +806,7 @@ export function Rail({
         ) : item?.kind === "app" ? (
           appFace(item)
         ) : item ? (
-          <Sigil size="rail" agentId={item.agentId} image={item.imageSrc} />
+          <Sigil size="rail" seat="key" agentId={item.agentId} image={item.imageSrc} />
         ) : null}
       </motion.span>,
       document.body,
@@ -770,10 +818,11 @@ export function Rail({
   const tileMenuItem = tileMenu && !tileMenuFolder ? items.get(tileMenu) : undefined;
 
   return (
-    <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-32 pb-32", className)} {...rest}>
+    <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-32 pb-32", receiving && "relative isolate", className)} {...rest}>
+      {receiving && <DropField className="-z-10" />}
       {/* Home has no frame, so a whole tile under it reads as a gap: this one is shorter, and the
           rule under it sits as far from the icon as from the first tile. */}
-      <RailLink label="Home" href={homeHref} active={homeActive} small className={cx("rounded-lg", homeActive ? "bg-ink text-ground" : "text-muted hover:bg-surface hover:text-fg")}>
+      <RailLink label="Home" href={homeHref} active={homeActive} marker={marker} small className={iconSeat(homeActive)}>
         <Icon name="home" size={20} />
       </RailLink>
       <span aria-hidden className="-mt-6 h-px w-22 bg-border-hover" />
@@ -802,8 +851,8 @@ export function Rail({
               onClick={() => setCreating(true)}
               className={cx(
                 TILE,
-                "border text-muted hover:text-fg",
-                creating ? "border-border-hover bg-surface text-fg" : "border-border-strong hover:border-border-hover",
+                "border border-dashed hover:text-fg",
+                receiving ? "border-solid border-fg bg-ground text-fg" : creating ? "border-border-hover bg-surface text-fg" : "border-border-strong text-muted hover:border-border-hover",
               )}
             >
               <Icon name="plus" size={16} />
@@ -815,8 +864,8 @@ export function Rail({
             href={addHref}
             active={addActive}
             className={cx(
-              "border text-muted",
-              addActive ? "border-ink bg-ink text-ground" : "border-border-strong hover:border-border-hover hover:text-fg",
+              "border border-dashed",
+              addActive ? "border-border-hover well-shell text-fg shadow-well" : "border-border-strong text-muted hover:border-border-hover hover:text-fg",
             )}
           >
             <Icon name="plus" size={16} />
@@ -836,7 +885,7 @@ export function Rail({
           />
         )}
         {onToggleTheme && <RailButton icon="theme" label="Theme" tip={withKeys("Theme", shortcuts?.theme)} onSelect={onToggleTheme} />}
-        <RailButton icon="settings" label="Settings" tip={withKeys("Settings", shortcuts?.settings)} href={settingsHref} active={settingsActive} />
+        <RailButton icon="settings" label="Settings" tip={withKeys("Settings", shortcuts?.settings)} href={settingsHref} active={settingsActive} marker={marker} />
       </div>
       <span aria-hidden className="-my-4 h-px w-22 bg-border" />
       {user}

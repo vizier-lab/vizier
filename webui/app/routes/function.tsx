@@ -21,7 +21,7 @@ import { journalLink } from '../lib/learning'
 import { useReturnTo } from '../lib/returnTo'
 import { diffLines } from '../lib/revisions'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { DeleteAction, Group, PageEmpty, Section, Sections } from '../screens/shared/Entries'
+import { DeleteSection, Group, PageEmpty, Section, Sections } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
@@ -258,8 +258,8 @@ export default function FunctionPage() {
                                 </SettingsFold>
                             </div>
                         </Section>
+                        {canEdit && <DeleteSection what="All its versions go with it." onClick={() => setDeleting(true)}>Delete function</DeleteSection>}
                     </Sections>
-                    {canEdit && <DeleteAction onClick={() => setDeleting(true)}>Delete this function</DeleteAction>}
                 </>
             )}
 

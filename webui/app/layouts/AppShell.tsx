@@ -1,8 +1,9 @@
-import { Button, MobileTopBar, ShellFrame, SigilProfilesProvider } from '@vizier/design'
+import { AgentPortraits, Button, MobileTopBar, PicturePreviews, ShellFrame, SigilProfilesProvider } from '@vizier/design'
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { Outlet, useLocation, useMatches, useNavigate, useParams } from 'react-router'
 import { motion } from 'motion/react'
 import { motionDurations, motionEases } from '@vizier/design'
+import { settingsPageOf } from '../lib/settingsPage'
 import { useMobile } from '../lib/useMobile'
 import { useNav } from '../stores/nav'
 import { useAgents } from '../stores/agents'
@@ -16,6 +17,7 @@ import { NotificationsBell } from '../screens/shared/NotificationsBell'
 import { NotificationToasts } from '../screens/shared/NotificationToasts'
 import { Verifier } from '../screens/chat/client/Verifier'
 import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
+import { ImportDrop } from '../screens/agents/import/ImportDrop'
 import { NewAgent } from '../screens/agents/NewAgent'
 import { NameApp } from '../screens/apps/NameApp'
 import { SettingsSidebar } from '../screens/settings/SettingsSidebar'
@@ -37,7 +39,9 @@ import { useRecordRecent } from '../screens/search/useRecordRecent'
 import { getInstanceZone } from '../api/endpoints/timezone'
 import { SideInsetContext, useSideInset } from '../lib/sideInset'
 import { setInstanceZone } from '../lib/timezone'
+import { LivePortrait } from '../screens/shared/LivePortrait'
 import { faceProfiles } from '../lib/faces'
+import { BackdropHost } from '../screens/shared/PageBackdrop'
 import { ToastRegion } from './ToastRegion'
 import { useAppActions } from './useAppActions'
 
@@ -48,16 +52,21 @@ import { useAppActions } from './useAppActions'
 export default function AppShell() {
     const agents = useAgents((s) => s.agents)
     const profiles = useMemo(() => faceProfiles(agents), [agents])
+    const cardFor = (id: string) => agents.some((a) => a.agent_id === id) && <LivePortrait agentId={id} />
     return (
         <SigilProfilesProvider profiles={profiles}>
-            <Shell />
+            <AgentPortraits cardFor={cardFor}>
+                <PicturePreviews>
+                    <Shell />
+                </PicturePreviews>
+            </AgentPortraits>
         </SigilProfilesProvider>
     )
 }
 
 function Shell() {
     const navigate = useNavigate()
-    const { pathname } = useLocation()
+    const { pathname, search } = useLocation()
     const params = useParams()
     const matches = useMatches()
     const { can } = useSession()
@@ -133,8 +142,9 @@ function Shell() {
         resetNotifications()
         return useNotifications.getState().start()
     }, [resetNotifications])
-    // A reply to the conversation on screen is read on arrival, not toasted.
-    useEffect(() => setViewing(pathname), [pathname, setViewing])
+    // A reply to the conversation on screen is read on arrival, not toasted. The search rides
+    // along: an app conversation opened away from its app is on screen by its channel.
+    useEffect(() => setViewing(pathname + search), [pathname, search, setViewing])
     // The desktop app reopens each account where it was left.
     useEffect(() => {
         if (transport.authMode !== 'http') rememberRoute(pathname + location.search)
@@ -183,7 +193,7 @@ function Shell() {
     }
 
     const admin = can('settings:providers') || can('users:manage') || can('roles:manage')
-    const settingsPage = pathname.split('/')[2] ?? 'profile'
+    const settingsPage = settingsPageOf(pathname)
     const sidebar =
         view === 'agent' && routeAgent ? (
             <AgentSidebar agentId={routeAgent} />
@@ -243,7 +253,7 @@ function Shell() {
                 )}
                 <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
                     {!ownsTopBar && <ConnectionBanner className="pt-8" />}
-                    {page}
+                    <BackdropHost>{page}</BackdropHost>
                 </main>
                 <MobileNavDrawer />
                 <AgentSwitcherSheet current={routeAgent ?? lastAgent} />
@@ -251,6 +261,7 @@ function Shell() {
                 <NotificationToasts />
                 <Verifier />
                 <ToastRegion />
+                <ImportDrop railOnly={view === 'app'} />
                 <NewAgent />
                 <NameApp />
                 <Omnisearch agentId={routeAgent} />
@@ -279,13 +290,14 @@ function Shell() {
                 }
             >
                 <SideInsetContext.Provider value={view === 'app' ? null : inset.slot}>
-                    {page}
+                    <BackdropHost>{page}</BackdropHost>
                 </SideInsetContext.Provider>
             </ShellFrame>
             <NotificationsPopup />
             <NotificationToasts />
             <Verifier />
             <ToastRegion />
+            <ImportDrop railOnly={view === 'app'} />
             <NewAgent />
             <NameApp />
             <Omnisearch agentId={routeAgent} />

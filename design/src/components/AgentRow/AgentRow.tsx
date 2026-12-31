@@ -29,7 +29,7 @@ export function AgentRow({ agentId, name, state, detail, imageSrc, onDetails, ch
     <ListItem
       shape="flush"
       leading={<Sigil agentId={agentId} image={imageSrc} live={state === "live" || state === "running"} />}
-      title={<span className="type-body-strong">{name}</span>}
+      title={<span data-agent={agentId} className="type-body-strong">{name}</span>}
       subtitle={<Status state={state} label={agentStatusLabel(state)} detail={detail} font="mono-xs" />}
       trailing={chevron ? <Icon name="chevron-right" size={15} tone="faint" /> : undefined}
       action={

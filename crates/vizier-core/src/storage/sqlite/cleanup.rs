@@ -187,6 +187,7 @@ impl CleanupStorage for SqlStorage {
             "SELECT COUNT(*) FROM reply_audio WHERE attachment LIKE ?1",
             "SELECT COUNT(*) FROM session_history WHERE data LIKE ?1",
             "SELECT COUNT(*) FROM memory_node WHERE content LIKE ?1",
+            "SELECT COUNT(*) FROM agent_config WHERE avatar_url LIKE ?1",
         ] {
             let n: i64 = conn.query_row(sql, params![pattern], |row| row.get(0))?;
             if n > 0 {

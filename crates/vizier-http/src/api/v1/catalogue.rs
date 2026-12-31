@@ -124,6 +124,9 @@ pub struct ProvidersQuery {
     /// `chat`, `media`, `local` or `custom`.
     pub kind: Option<String>,
     pub connected: Option<bool>,
+    /// Answer with what this agent's owner's role allows.
+    #[param(ignore)]
+    pub for_agent: Option<String>,
 }
 
 #[utoipa::path(
@@ -131,16 +134,28 @@ pub struct ProvidersQuery {
     tag = "catalogue",
     operation_id = "list_catalogue_providers",
     path = "/catalogue/providers",
-    params(ProvidersQuery),
+    params(ProvidersQuery, ("for_agent" = Option<String>, Query, description = "Answer with what this agent's owner's role allows")),
     responses((status = 200, description = "Selectable providers", body = APIResponse<Vec<ProviderSummary>>))
 )]
 pub async fn list_providers(
     State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
     Query(query): Query<ProvidersQuery>,
 ) -> models::response::Response<Vec<ProviderSummary>> {
+    let allowed = match service::allowed_for(&state.deps, &user, query.for_agent.as_deref()).await {
+        Ok(allowed) => allowed,
+        Err(e) => return fail(e),
+    };
     api_response(
         StatusCode::OK,
-        service::list_providers(&state.deps, query.q.as_deref(), query.kind.as_deref(), query.connected).await,
+        service::list_providers_allowed(
+            &state.deps,
+            &allowed,
+            query.q.as_deref(),
+            query.kind.as_deref(),
+            query.connected,
+        )
+        .await,
     )
 }
 
@@ -153,6 +168,9 @@ pub struct ModelsQuery {
     /// capability's foundation models only and never a saved inference-profile entry, because an
     /// ARN is a chat model.
     pub capability: Option<String>,
+    /// Answer with what this agent's owner's role allows.
+    #[param(ignore)]
+    pub for_agent: Option<String>,
 }
 
 #[utoipa::path(
@@ -160,7 +178,7 @@ pub struct ModelsQuery {
     tag = "catalogue",
     operation_id = "list_catalogue_models",
     path = "/catalogue/providers/{id}/models",
-    params(("id" = String, Path, description = "Provider id"), ModelsQuery),
+    params(("id" = String, Path, description = "Provider id"), ModelsQuery, ("for_agent" = Option<String>, Query, description = "Answer with what this agent's owner's role allows")),
     responses(
         (status = 200, description = "The provider's models, newest first", body = APIResponse<Vec<ModelSummary>>),
         (status = 400, description = "Unknown capability", body = APIResponse<String>),
@@ -169,10 +187,23 @@ pub struct ModelsQuery {
 )]
 pub async fn list_models(
     State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
     Path(id): Path<String>,
     Query(query): Query<ModelsQuery>,
 ) -> models::response::Response<Vec<ModelSummary>> {
-    match service::list_models(&state.deps, &id, query.all, query.capability.as_deref()).await {
+    let allowed = match service::allowed_for(&state.deps, &user, query.for_agent.as_deref()).await {
+        Ok(allowed) => allowed,
+        Err(e) => return fail(e),
+    };
+    match service::list_models_allowed(
+        &state.deps,
+        &id,
+        query.all,
+        query.capability.as_deref(),
+        &allowed,
+    )
+    .await
+    {
         Ok(models) => api_response(StatusCode::OK, models),
         Err(e) => fail(e),
     }

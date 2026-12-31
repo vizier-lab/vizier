@@ -50,9 +50,9 @@ export function ShortcutRow({ name, detail, failed, keys, onRecord, recording }:
             className={cx(
               "ml-auto h-28 min-w-44 shrink-0 rounded-sm border px-8 whitespace-nowrap transition-colors",
               recording
-                ? cx("border-live bg-panel text-fg", keyType(recording.held))
+                ? cx("border-live well text-fg shadow-well", keyType(recording.held))
                 : keys
-                  ? cx("border-border-strong bg-panel text-fg hover:border-border-hover hover:bg-raised", keyType(keys))
+                  ? cx("border-border-strong key text-fg shadow-key active:translate-y-1 active:shadow-none hover:border-border-hover hover:bg-raised", keyType(keys))
                   : "border-transparent type-small text-faint group-hover:border-border-strong hover:bg-raised focus-visible:border-border-strong",
             )}
           >

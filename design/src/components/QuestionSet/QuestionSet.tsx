@@ -130,7 +130,7 @@ export function ChoiceRow({ kind, label, description, disabled, className, ...re
           type={kind === "radio" ? "radio" : "checkbox"}
           disabled={disabled}
           className={cx(
-            "peer size-16 appearance-none border border-border-strong bg-panel outline-none",
+            "peer size-16 appearance-none border border-border-strong well shadow-well outline-none checked:shadow-none",
             kind === "radio" ? "rounded-pill checked:border-ink" : "rounded-xs checked:border-ink checked:bg-ink",
           )}
           {...rest}
@@ -200,14 +200,14 @@ export function ClosedQuestions({ title, state, byline, className, ...rest }: Cl
     <div
       role="group"
       aria-label={title}
-      className={cx("flex max-w-540 items-center gap-8 rounded-lg border border-border px-12 py-8 type-ui text-faint", className)}
+      className={cx("flex min-w-0 items-center gap-6 type-small text-faint", className)}
       {...rest}
     >
-      <Icon name={state === "dismissed" ? "ban" : "undo"} size={14} tone="faint" />
-      <span className="min-w-0 truncate">
-        <span className="type-ui-medium text-muted">{title}</span> · {state === "dismissed" ? "Dismissed" : "Withdrawn"}
-      </span>
-      {byline && <span className="ml-auto shrink-0 type-small">{byline}</span>}
+      <Icon name={state === "dismissed" ? "ban" : "undo"} size={13} tone="faint" className="shrink-0" />
+      {/* A long title is cut before the word that says what became of it. */}
+      <span className="min-w-0 truncate text-muted">{title}</span>
+      <span className="shrink-0">· {state === "dismissed" ? "dismissed" : "withdrawn"}</span>
+      {byline && <span className="shrink-0">· {byline}</span>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
 import { AudioPlayer } from "./AudioPlayer";
+import { sampleLevels } from "./Waveform";
 
 const meta = {
   title: "Components/Chat/AudioPlayer",
@@ -12,6 +13,7 @@ const meta = {
     onPlayingChange: () => {},
     position: 15,
     duration: 42,
+    levels: sampleLevels(48),
     transcript: "All three handled the 2.1M-passage corpus. sqlite-vec keeps p99 under forty milliseconds on one node, which is why I would start there.",
   },
   decorators: [(Story) => <div className="w-396">{Story()}</div>],
@@ -30,11 +32,14 @@ export const Paused: Story = {
 
 export const Playing: Story = { args: { playing: true, position: 28 } };
 
+/** Its sound has not been read (a long recording, or one kept elsewhere): a still row, lit as it plays. */
+export const WithoutLevels: Story = { args: { levels: undefined } };
+
 /** A live voice message just heard: the recording plays at once, the transcript is on its way. */
 export const Transcribing: Story = { args: { transcribing: true, transcript: undefined, position: 0, duration: 3 } };
 
 /** A live voice reply still being spoken: the recording is not here yet, the transcript already is. */
-export const Pending: Story = { args: { pending: true, transcript: "Two meetings tomorrow: stand-up at 9:30 and the vendor call at 11.", position: 0, duration: 0 } };
+export const Pending: Story = { args: { pending: true, levels: undefined, transcript: "Two meetings tomorrow: stand-up at 9:30 and the vendor call at 11.", position: 0, duration: 0 } };
 
 /** A live voice reply as it is spoken: the waveform plays along with the voice, the transcript is open to read along. */
 export const Speaking: Story = {

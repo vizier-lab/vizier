@@ -8,7 +8,7 @@ import { OfflineBanner } from './OfflineBanner'
  * Says that the app has lost the engine, under the page's header; nothing while it has not. Each
  * header places it, since only the page knows where its header ends.
  */
-export function ConnectionBanner({ className = 'pt-4' }: { className?: string }) {
+export function ConnectionBanner({ className = 'pt-8' }: { className?: string }) {
     const offline = useConnectivity((s) => s.offline)
     const topicStates = useConnection((s) => s.state)
     const unreachable = useMemo(() => isUnreachable(offline, topicStates), [offline, topicStates])

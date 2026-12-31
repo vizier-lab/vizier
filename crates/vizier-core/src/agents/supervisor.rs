@@ -393,9 +393,10 @@ impl Supervisor {
                         tracing::info!(agent_id = %self.agent_id, "agent recovered");
                     }
                     let info = built.agent.model_info();
+                    let choice = built.agent.model_choice();
                     let model = Some(crate::schema::AgentModelInfo {
-                        provider: info.provider.clone(),
-                        model: info.model.clone(),
+                        provider: choice.provider.clone(),
+                        model: choice.model.clone(),
                         context_window: info.context_window,
                         max_output: info.max_output,
                         context_source: info.context_source,

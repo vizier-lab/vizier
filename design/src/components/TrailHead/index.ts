@@ -1,1 +1,1 @@
-export { TrailHead, type TrailHeadProps } from "./TrailHead";
+export { LiveTool, TrailHead, type TrailHeadProps } from "./TrailHead";

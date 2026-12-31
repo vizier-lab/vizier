@@ -104,7 +104,7 @@ const speakNext = new Set<string>()
 /** The channel each open topic lives on: the WebUI's own, or an app's `app__<id>`. */
 const channels = new Map<string, string>()
 
-const channelOf = (agentId: string, topicId: string) =>
+export const channelOf = (agentId: string, topicId: string) =>
     channels.get(topicKey(agentId, topicId)) ?? CHANNEL
 
 /** The newest `open` of each topic: one left, or opened again, while it loads gives up. */

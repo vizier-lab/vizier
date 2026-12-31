@@ -2,7 +2,9 @@ import { useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { isDesktop, transport } from '../../api/transport'
 import { shouldNotifyOs } from '../../lib/desktop'
+import { notificationHref } from '../../lib/notifications'
 import { useAgents } from '../../stores/agents'
+import { useCapabilities } from '../../stores/capabilities'
 import { useNotifications } from '../../stores/notifications'
 import { useToasts } from '../../stores/toasts'
 
@@ -15,6 +17,7 @@ export function NotificationToasts() {
     const takeArrived = useNotifications((s) => s.takeArrived)
     const markRead = useNotifications((s) => s.markRead)
     const openPanel = useNotifications((s) => s.openPanel)
+    const appsOn = useCapabilities((s) => s.apps)
     const agents = useAgents((s) => s.agents)
     const navigate = useNavigate()
 
@@ -30,7 +33,7 @@ export function NotificationToasts() {
             if (items.length > 1) {
                 void transport.notify({ title: `${items.length} new notifications`, body: items[0]?.text ?? '', href: '/notifications' })
             } else {
-                void transport.notify({ title: nameFor(items[0].agent_id), body: items[0].text, href: items[0].href })
+                void transport.notify({ title: nameFor(items[0].agent_id), body: items[0].text, href: notificationHref(items[0].href) })
             }
             return
         }
@@ -67,12 +70,12 @@ export function NotificationToasts() {
                 excerpt: item.excerpt ?? undefined,
                 onSelect: () => {
                     if (!item.read) void markRead(item.id, true)
-                    navigate(item.href)
+                    navigate(appsOn ? notificationHref(item.href) : item.href)
                 },
             },
             item.tone === 'failed' ? 8000 : 6000
         )
-    }, [arrived, agents, markRead, navigate, openPanel, takeArrived])
+    }, [arrived, agents, appsOn, markRead, navigate, openPanel, takeArrived])
 
     return null
 }

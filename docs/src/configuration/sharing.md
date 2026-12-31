@@ -72,3 +72,7 @@ An "anyone with the link" share asks for a second, explicit confirmation before 
 Forking a shared conversation into your own agent is not part of this feature; it is planned as a separate "import conversation" spec.
 
 For caching behind Cloudflare, see the API page.
+
+## Model limits
+
+Roles may list the collections and providers they allow. `models: null` allows every provider, including ones added later; a list allows only those entries, and an empty list allows none. System roles always allow everything and cannot set a list. An agent's own models follow its owner's role; a chat model override follows the person who chose it. A model refused by a limit fails with `model_not_allowed`, and an agent's `stopped_work` names the work that cannot run. Lifting a limit takes effect without restarting the agent.

@@ -46,6 +46,9 @@ impl ProviderId {
     pub const ELEVENLABS: ProviderId = ProviderId::new_static("elevenlabs");
     pub const VOYAGEAI: ProviderId = ProviderId::new_static("voyageai");
     pub const HYPERBOLIC: ProviderId = ProviderId::new_static("hyperbolic");
+    /// BytePlus ModelArk's Agent Plan subscription: its own key and endpoint, apart from the
+    /// pay-as-you-go `byteplus`.
+    pub const BYTEPLUS_AGENT_PLAN: ProviderId = ProviderId::new_static("byteplus-agent-plan");
     pub const CUSTOM: ProviderId = ProviderId::new_static("custom");
 
     /// For ids known to be valid at compile time.
@@ -83,6 +86,11 @@ impl ProviderId {
             && bytes.iter().all(|b| {
                 b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-')
             })
+    }
+
+    /// Whether the id names a model collection rather than a real provider.
+    pub fn is_collection(&self) -> bool {
+        self.0.starts_with("collection.")
     }
 
     /// The legacy `ProviderVariant` name → new id map (contract `provider-id-migration.md`).
@@ -234,6 +242,12 @@ mod provider_id_tests {
             serde_json::to_value(ProviderId::GOOGLE).unwrap(),
             serde_json::json!("google")
         );
+    }
+
+    #[test]
+    fn recognises_collection_ids() {
+        assert!(ProviderId::parse("collection.12345678").unwrap().is_collection());
+        assert!(!ProviderId::parse("openai").unwrap().is_collection());
     }
 
     #[test]

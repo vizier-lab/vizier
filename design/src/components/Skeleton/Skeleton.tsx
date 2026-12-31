@@ -21,9 +21,10 @@ const ROWS = [
   ["w-1/4", "w-1/5"],
 ];
 
-const bar = (className: string, key?: number) => <div key={key} className={cx("shrink-0 rounded-xs bg-raised", className)} />;
+// A line of content as rows of dots. A `block` stays solid: it stands for a picture or a control.
+const bar = (className: string, key?: number) => <div key={key} className={cx("shrink-0 text-unlit dot-cells", className)} />;
 const times = <T,>(n: number, of: (i: number) => T) => Array.from({ length: n }, (_, i) => of(i));
-const text = (n: number, from = 0) => times(n, (i) => bar(cx("h-10", WIDTHS[(i + from) % WIDTHS.length]), i));
+const text = (n: number, from = 0) => times(n, (i) => bar(cx("h-8", WIDTHS[(i + from) % WIDTHS.length]), i));
 
 // The same box as an EntryList and its 42px rows, so nothing moves when they arrive.
 const rows = (n: number, from = 0) => (
@@ -32,7 +33,7 @@ const rows = (n: number, from = 0) => (
       const [name, detail] = ROWS[(i + from) % ROWS.length];
       return (
         <div key={i} className="flex h-42 items-center gap-12 px-8">
-          {bar(cx("h-10", name))}
+          {bar(cx("h-8", name))}
           {bar(cx("h-8 opacity-60", detail))}
           {bar("ml-auto h-8 w-42 opacity-60")}
         </div>
@@ -44,7 +45,7 @@ const rows = (n: number, from = 0) => (
 const who = (
   <div className="flex items-center gap-8">
     {bar("size-20")}
-    {bar("h-10 w-64")}
+    {bar("h-8 w-64")}
   </div>
 );
 
@@ -78,7 +79,7 @@ function shape(variant: NonNullable<SkeletonProps["variant"]>, lines?: number) {
         <div key={i} className="border-b border-border py-24 first:pt-8 last:border-b-0">
           <div className="grid grid-cols-1 gap-14 @min-[620px]:grid-cols-[148px_minmax(0,1fr)] @min-[620px]:gap-x-32">
             <div className="flex flex-col gap-8">
-              {bar("h-10 w-80")}
+              {bar("h-8 w-80")}
               {bar("h-8 w-120 opacity-60")}
             </div>
             {rows([2, 3, 2][i % 3], i)}
@@ -97,7 +98,7 @@ function shape(variant: NonNullable<SkeletonProps["variant"]>, lines?: number) {
     case "form":
       return times(lines ?? 3, (i) => (
         <div key={i} className="flex flex-col gap-8">
-          {bar("h-10 w-80")}
+          {bar("h-8 w-80")}
           <div className={cx("rounded-md border border-border", i === (lines ?? 3) - 1 ? "h-120" : "h-40")} />
         </div>
       ));

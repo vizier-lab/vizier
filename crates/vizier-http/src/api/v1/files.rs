@@ -169,17 +169,19 @@ pub struct FileQuery {
         (status = 206, description = "A byte range of it", body = Vec<u8>, content_type = "application/octet-stream"),
         (status = 304, description = "The copy named by `If-None-Match` is current"),
         (status = 400, description = "Unknown size", body = APIResponse<String>),
-        (status = 404, description = "File not found", body = APIResponse<String>),
+        (status = 401, description = "Unauthorized", body = APIResponse<String>),
+        (status = 404, description = "No such file, or not one the caller may read", body = APIResponse<String>),
         (status = 415, description = "`no_preview`: a size was asked for and none can be made of this file", body = APIResponse<String>)
     )
 )]
 pub async fn download_file(
     State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
     Path(file_id): Path<String>,
     Query(query): Query<FileQuery>,
     headers: axum::http::HeaderMap,
 ) -> Response {
-    let found = service::download(&svc(&state), &file_id, &ask(query.size, None, &headers)).await;
+    let found = service::download(&svc(&state), &user, &file_id, &ask(query.size, None, &headers)).await;
     let answer = match found {
         Ok(download) => download_response(download, &headers).await,
         Err(e) => return ApiError(e).uncached(),

@@ -11,6 +11,7 @@ use super::auth::RequestInfo;
 use super::dialect::{BodyKind, Dialect, PreparedRequest, join_url};
 use super::effort::Refused;
 use super::error::LlmError;
+use super::failure::{Cause, Failure as TypedFailure};
 use super::http;
 use super::prepare::prepare;
 use super::resolve::ResolvedModel;
@@ -38,6 +39,21 @@ pub trait CompletionModel: Send + Sync {
         _deadline: Option<Instant>,
     ) -> crate::Result<CompletionResponse> {
         self.complete(req).await.map_err(Into::into)
+    }
+
+    /// [`CompletionModel::complete_until`] keeping the typed failure. `another_left` says
+    /// whether another able model may be tried after this one, which shortens this model's
+    /// share of the turn's time and stops retries that would only keep the person waiting.
+    async fn complete_until_failure(
+        &self,
+        req: CompletionRequest,
+        deadline: Option<Instant>,
+        _another_left: bool,
+    ) -> std::result::Result<CompletionResponse, TypedFailure> {
+        match self.complete_until(req, deadline).await {
+            Ok(response) => Ok(response),
+            Err(e) => Err(TypedFailure::permanent(Cause::RequestError, e.0)),
+        }
     }
 
     async fn list_models(&self) -> Result<Vec<ListedModel>, LlmError> {
@@ -250,7 +266,7 @@ pub const RATE_LIMITED: &str = "rate limited by the provider";
 pub const PROVIDER_UNAVAILABLE: &str = "provider unavailable";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Failure {
+pub(crate) enum Failure {
     RateLimited,
     Unavailable,
     Permanent,
@@ -292,12 +308,27 @@ fn classify_status(status: u16) -> Failure {
     }
 }
 
+/// Text that marks an empty 2xx completion body (no text, reasoning, or tool call).
+/// Retried and moved on as transient without pausing the model.
+pub(crate) const EMPTY_RESPONSE_MARKERS: &[&str] = &[
+    "no message or tool call (empty)",
+    "response contained no content",
+    "no content provided",
+];
+
+pub(crate) fn is_empty_response(text: &str) -> bool {
+    let text = text.to_lowercase();
+    EMPTY_RESPONSE_MARKERS.iter().any(|m| text.contains(m))
+}
+
 /// Only for errors reported inside a 2xx body, where there is no status to read.
-fn classify_text(text: &str) -> Failure {
+pub(crate) fn classify_text(text: &str) -> Failure {
     let text = text.to_lowercase();
     if RATE_LIMIT_MARKERS.iter().any(|m| text.contains(m)) {
         Failure::RateLimited
-    } else if UNAVAILABLE_MARKERS.iter().any(|m| text.contains(m)) {
+    } else if UNAVAILABLE_MARKERS.iter().any(|m| text.contains(m))
+        || EMPTY_RESPONSE_MARKERS.iter().any(|m| text.contains(m))
+    {
         Failure::Unavailable
     } else {
         Failure::Permanent
@@ -357,7 +388,19 @@ impl<M: CompletionModel> CompletionModel for RetryingModel<M> {
         req: CompletionRequest,
         deadline: Option<Instant>,
     ) -> crate::Result<CompletionResponse> {
-        complete_with_retries(&self.inner, &self.config, req, deadline).await
+        complete_with_retries_failure(&self.inner, &self.config, req, deadline, false)
+            .await
+            .map_err(|failure| VizierError(failure.message))
+    }
+
+    async fn complete_until_failure(
+        &self,
+        req: CompletionRequest,
+        deadline: Option<Instant>,
+        another_left: bool,
+    ) -> std::result::Result<CompletionResponse, TypedFailure> {
+        complete_with_retries_failure(&self.inner, &self.config, req, deadline, another_left)
+            .await
     }
 
     async fn list_models(&self) -> Result<Vec<ListedModel>, LlmError> {
@@ -375,60 +418,119 @@ pub async fn complete_with_retries(
     req: CompletionRequest,
     deadline: Option<Instant>,
 ) -> crate::Result<CompletionResponse> {
+    complete_with_retries_failure(model, config, req, deadline, false)
+        .await
+        .map_err(|failure| VizierError(failure.message))
+}
+
+/// [`complete_with_retries`] with the typed failure kept, so another candidate can be tried.
+pub async fn complete_with_retries_failure(
+    model: &(impl CompletionModel + ?Sized),
+    config: &CompletionRetryConfig,
+    req: CompletionRequest,
+    deadline: Option<Instant>,
+    another_left: bool,
+) -> std::result::Result<CompletionResponse, TypedFailure> {
     let max_attempts = config.max_attempts.max(1);
     let attempt_timeout = *config.attempt_timeout;
+    let started = Instant::now();
+    // While another able candidate is left, this one may use at most half the remaining time.
+    let candidate_deadline = if another_left {
+        deadline.map(|d| started + d.saturating_duration_since(started) / 2)
+    } else {
+        None
+    };
 
     let mut attempt = 0;
     loop {
         attempt += 1;
 
-        let remaining = deadline.map(|d| d.saturating_duration_since(Instant::now()));
+        let now = Instant::now();
+        let remaining = deadline.map(|d| d.saturating_duration_since(now));
         if remaining.is_some_and(|r| r.is_zero()) {
-            return Err(VizierError(format!(
-                "{PROMPT_TIMED_OUT} waiting for the model"
-            )));
+            return Err(TypedFailure::permanent(
+                Cause::OutOfTime,
+                format!("{PROMPT_TIMED_OUT} waiting for the model"),
+            ));
         }
-        let limit = remaining.map_or(attempt_timeout, |r| r.min(attempt_timeout));
+        let mut limit = remaining.map_or(attempt_timeout, |r| r.min(attempt_timeout));
+        if another_left {
+            let share = candidate_deadline
+                .map(|c| c.saturating_duration_since(now))
+                .unwrap_or(limit);
+            if share < limit {
+                limit = share;
+            }
+        }
 
         let err = match tokio::time::timeout(limit, model.complete(req.clone())).await {
             Ok(Ok(response)) => return Ok(response),
             Ok(Err(err)) => err,
-            // Cut off by the turn's deadline: the turn is over, retrying can't help.
-            Err(_) if limit < attempt_timeout => {
-                return Err(VizierError(format!(
-                    "{PROMPT_TIMED_OUT} waiting for the model"
-                )));
+            Err(_) => {
+                let at = Instant::now();
+                if deadline.is_some_and(|d| at >= d) {
+                    return Err(TypedFailure::permanent(
+                        Cause::OutOfTime,
+                        format!("{PROMPT_TIMED_OUT} waiting for the model"),
+                    ));
+                }
+                let used_share =
+                    candidate_deadline.is_some_and(|c| at >= c);
+                if another_left && (used_share || limit == attempt_timeout || limit < attempt_timeout) {
+                    return Err(TypedFailure {
+                        cause: Cause::Unavailable,
+                        move_on: true,
+                        pause: true,
+                        message: format!(
+                            "{PROVIDER_UNAVAILABLE} after {attempt} attempt(s): no response within {limit:?}"
+                        ),
+                    });
+                }
+                if limit < attempt_timeout {
+                    return Err(TypedFailure::permanent(
+                        Cause::OutOfTime,
+                        format!("{PROMPT_TIMED_OUT} waiting for the model"),
+                    ));
+                }
+                LlmError::Timeout
             }
-            Err(_) => LlmError::Timeout,
         };
         let failure = classify(&err);
+        let typed = TypedFailure::from_error(&err);
         let message = match &err {
             LlmError::Timeout => format!("no response within {attempt_timeout:?}"),
             other => other.to_string(),
         };
 
         if failure == Failure::Permanent {
-            return Err(VizierError(message));
+            return Err(TypedFailure { message, ..typed });
         }
 
-        let exhausted = |message: String| {
+        let exhausted = |typed: TypedFailure| {
             let prefix = match failure {
                 Failure::RateLimited => RATE_LIMITED,
                 _ => PROVIDER_UNAVAILABLE,
             };
-            VizierError(format!("{prefix} after {attempt} attempt(s): {message}"))
+            TypedFailure {
+                message: format!("{prefix} after {attempt} attempt(s): {message}"),
+                ..typed
+            }
         };
 
         if attempt >= max_attempts {
-            return Err(exhausted(message));
+            return Err(exhausted(typed));
         }
 
+        if another_left && retry_after(&err).is_some_and(|after| after > Duration::from_secs(10)) {
+            return Err(exhausted(typed));
+        }
         let mut wait = backoff(config, attempt);
         if let Some(after) = retry_after(&err) {
             wait = wait.max(after);
         }
-        if deadline.is_some_and(|d| Instant::now() + wait >= d) {
-            return Err(exhausted(message));
+        let stop = candidate_deadline.or(deadline);
+        if stop.is_some_and(|d| Instant::now() + wait >= d) {
+            return Err(exhausted(typed));
         }
 
         tracing::warn!(
@@ -588,6 +690,77 @@ mod tests {
             .unwrap_err();
         assert!(err.to_string().starts_with(RATE_LIMITED));
         assert_eq!(model.calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn with_another_model_left_a_timed_out_attempt_is_not_repeated() {
+        let model = Scripted::new(vec![None]);
+        let config = CompletionRetryConfig {
+            max_attempts: 4,
+            base_delay: Duration::from_millis(1).into(),
+            max_delay: Duration::from_millis(5).into(),
+            attempt_timeout: Duration::from_secs(120).into(),
+        };
+        let deadline = Some(Instant::now() + Duration::from_secs(100));
+        let started = Instant::now();
+        let failure =
+            complete_with_retries_failure(&model, &config, CompletionRequest::default(), deadline, true)
+                .await
+                .unwrap_err();
+        assert_eq!(model.calls.load(Ordering::SeqCst), 1);
+        assert_eq!(failure.cause, Cause::Unavailable);
+        assert!(failure.move_on && failure.pause);
+        assert!(failure.message.starts_with(PROVIDER_UNAVAILABLE), "{}", failure.message);
+        assert!(
+            started.elapsed() <= Duration::from_secs(51),
+            "one model may use at most half the turn's time, took {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn with_another_model_left_a_long_retry_after_is_not_waited_for() {
+        let model = Scripted::new(vec![Some(Err(LlmError::Http {
+            status: 429,
+            retry_after: Some(Duration::from_secs(60)),
+            body: "slow down".into(),
+        }))]);
+        let config = CompletionRetryConfig {
+            max_attempts: 3,
+            base_delay: Duration::from_millis(1).into(),
+            max_delay: Duration::from_millis(5).into(),
+            attempt_timeout: Duration::from_secs(10).into(),
+        };
+        let deadline = Some(Instant::now() + Duration::from_secs(120));
+        let started = Instant::now();
+        let failure =
+            complete_with_retries_failure(&model, &config, CompletionRequest::default(), deadline, true)
+                .await
+                .unwrap_err();
+        assert_eq!(model.calls.load(Ordering::SeqCst), 1);
+        assert_eq!(failure.cause, Cause::RateLimited);
+        assert!(failure.message.starts_with(RATE_LIMITED), "{}", failure.message);
+        assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn with_another_model_left_an_attempt_timeout_is_not_repeated() {
+        let model = Scripted::new(vec![None]);
+        let config = CompletionRetryConfig {
+            max_attempts: 4,
+            base_delay: Duration::from_millis(1).into(),
+            max_delay: Duration::from_millis(5).into(),
+            attempt_timeout: Duration::from_secs(10).into(),
+        };
+        let deadline = Some(Instant::now() + Duration::from_secs(120));
+        let failure =
+            complete_with_retries_failure(&model, &config, CompletionRequest::default(), deadline, true)
+                .await
+                .unwrap_err();
+        assert_eq!(model.calls.load(Ordering::SeqCst), 1);
+        assert_eq!(failure.cause, Cause::Unavailable);
+        assert!(failure.move_on);
+        assert!(failure.message.starts_with(PROVIDER_UNAVAILABLE));
     }
 
     /// FR-017: a session that ended is a permanent failure, so work that runs without a person

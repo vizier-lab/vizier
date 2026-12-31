@@ -40,7 +40,7 @@ export function Menu({ search, className, children, onKeyDown, "aria-label": lab
       {...rest}
     >
       {search && (
-        <label className="mb-4 flex h-29 items-center gap-8 rounded-md bg-ground px-10 focus-within:outline focus-within:outline-live">
+        <label className="mb-4 flex h-29 items-center gap-8 rounded-md well px-10 shadow-well focus-within:outline focus-within:outline-live">
           <Icon name="search" size={13} tone="faint" />
           <input
             value={search.value}
@@ -58,7 +58,7 @@ export function Menu({ search, className, children, onKeyDown, "aria-label": lab
   );
 }
 
-/** A hairline between groups of items. */
+/** A dotted rule between groups of items. */
 export function MenuDivider() {
-  return <div role="separator" className="my-4 h-px bg-border" />;
+  return <div role="separator" className="mx-8 my-6 h-4 dotted-rule" />;
 }

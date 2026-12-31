@@ -2,6 +2,7 @@ import { Select, motionDurations, type SettingsPage } from '@vizier/design'
 import { type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
+import { settingsPageOf } from '../lib/settingsPage'
 import { useMobile } from '../lib/useMobile'
 import { transport } from '../api/transport'
 import { useSession } from '../stores/session'
@@ -54,7 +55,7 @@ export default function SettingsLayout() {
     const mobile = useMobile()
     const can = useSession((s) => s.can)
     const canShare = can('agents:share_conversations')
-    const active = (pathname.split('/')[2] as SettingsPage | undefined) ?? 'profile'
+    const active = settingsPageOf(pathname) as SettingsPage
     const admin = can('settings:providers') || can('users:manage') || can('roles:manage')
     // A phone has no room for a second rail beside the content: the pages become one list above it.
     if (mobile) {

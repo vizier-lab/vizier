@@ -84,13 +84,15 @@ These are the `AgentConfig` fields that describe the agent and not the install:
 | `memories` | `memory/<bundle>/<path>.md` | documents, `core/soul` included |
 | `journal` | `journal/entries.jsonl` | learning entries |
 | `artifacts` | `artifacts/<name>/{artifact.json,content}` | artifacts, latest version each |
-| `history` | `history/<n>.jsonl` | conversations |
+| `history` | `history/<n>.jsonl`, `chat-files/<n>` | conversations |
 
 **Journal line**: `{ id, at, kind, title, body, reviewed }`. The id is re-made on import and links from memory history to the entry are not kept.
 
 **Artifact `artifact.json`**: `{ name, title, mime_type, description, created_at, updated_at }`. No artifact ids, session ids or references.
 
-**History file**: a first line `{ title, started_at, channel_label }`, then one line per message: `{ at, role, author, content }`. `author` is a display name or `null` for the agent. Tool calls are kept as their summarized text only.
+**History file**: a first line `{ title, started_at, channel_label, files? }`, then one line per message: `{ at, role, author, content, files? }`. `author` is a display name or `null` for the agent. Tool calls and thinking are left out. A voice message is its transcript, with the recording as its file.
+
+**Chat files**: always go with the history. A message's `files` are `{ name, file }`; the first line's are every file the conversation holds, `{ name, mime_type, added_at, sender, message, file }`, `message` being the index of the message it came with. `file` is a path under `chat-files/`, outside `history/` so an older Vizier still imports the words. A file whose bytes were already cleaned up is left out.
 
 ## Export request (`agent_file::ExportRequest`)
 

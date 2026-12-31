@@ -7,7 +7,7 @@ import { ADDON_TOOLS } from '../../lib/integrations'
 import { holdsRef } from '../../lib/secretRefs'
 import { SecretInput, SecretTextarea } from '../secrets/SecretInput'
 import { lockReason, useSecretSource } from '../secrets/SecretsProvider'
-import { RemoveLink } from './InlineForm'
+import { DeleteButton } from '../shared/Entries'
 
 export type SaveAddon = (kind: Kind, settings: Record<string, unknown>) => Promise<void>
 
@@ -121,7 +121,7 @@ export function AddonForm({
                         Cancel
                     </Button>
                 )}
-                {onRemove && <RemoveLink onClick={onRemove}>Remove {kind.name}</RemoveLink>}
+                {onRemove && <DeleteButton className="ml-auto" onClick={onRemove}>Remove {kind.name}</DeleteButton>}
             </div>
         </form>
     )

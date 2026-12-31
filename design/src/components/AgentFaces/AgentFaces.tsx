@@ -56,11 +56,11 @@ export function AgentFaces({ label, faces, selected, onSelect, loading, children
             className={cx(TILE, "group rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-live", chosen ? "text-fg" : "text-muted hover:text-fg")}
           >
             <span className={cx("inline-flex rounded-lg outline-2 outline-offset-2", chosen ? "outline-ink" : "outline-transparent group-hover:outline-border-strong")}>
-              <Sigil agentId={f.agentId} size="tile" image={f.imageSrc} live={f.state === "working"} />
+              <Sigil agentId={f.agentId} size="tile" image={f.imageSrc} live={f.state === "working"} working={f.state === "working"} />
             </span>
             <span className="flex max-w-full items-center gap-4">
               {f.state && <span aria-hidden className={cx("size-6 shrink-0 rounded-pill", f.state === "failed" ? "bg-failed" : "bg-live")} />}
-              <span className="truncate">{f.name}</span>
+              <span data-agent={f.agentId} className="truncate">{f.name}</span>
               {f.state && <span className="sr-only">{f.state === "failed" ? ", failed" : ", working"}</span>}
             </span>
           </button>

@@ -21,7 +21,7 @@ use vizier_core::{
     schema::{
         Borrower, VizierAttachmentContent, VizierChannelId, VizierRequest, VizierRequestContent, VizierSession,
     },
-    service::ServiceError,
+    service::{ServiceError, files},
     speech::{self, SpeechPlace},
     storage::agent::AgentStorage,
     storage::user::UserStorage,
@@ -851,7 +851,13 @@ impl TopicConnection {
         let filename = utterance.filename();
         let audio_ms = utterance.duration_ms();
         let url = match self.services.deps().file_manager.upload(&filename, utterance.wav()).await {
-            Ok(record) => record.url,
+            Ok(record) => {
+                // The tab that spoke plays it before it is in the conversation.
+                if let Err(e) = files::record_owner(&self.services, &self.principal, &record.id).await {
+                    tracing::warn!("live voice utterance has no owner until it is sent: {}", e.message());
+                }
+                record.url
+            }
             Err(e) => {
                 tracing::warn!("live voice utterance audio upload failed: {e}");
                 not_sent();
@@ -923,7 +929,28 @@ impl TopicConnection {
                             error.message(),
                         )
                     })?;
+                vizier_core::service::topics::check_model_override_choice(
+                    &self.services,
+                    &principal,
+                    &choice.provider,
+                    &choice.model,
+                )
+                .await
+                .map_err(|error| {
+                    client_error(
+                        error.code().unwrap_or("model_not_allowed"),
+                        None,
+                        error.message(),
+                    )
+                })?;
             }
+        }
+        if let VizierRequestContent::AudioChat(recording, _) | VizierRequestContent::AudioPrompt(recording, _) =
+            &request.content
+        {
+            files::check_attachment(&self.services, &self.principal, recording)
+                .await
+                .map_err(|error| client_error("invalid_attachment", None, error.message()))?;
         }
         self.check_recording(&request.content).await?;
         // What the client says it can render: checked here, like the tool declarations, so a
@@ -964,12 +991,9 @@ impl TopicConnection {
                 "request attachments must be uploads; artifact references are created by the agent",
             ));
         }
-        for attachment in request.attachments.iter_mut() {
-            match self.services.deps().file_manager.adopt(attachment).await {
-                Ok(file) => attachment.content = VizierAttachmentContent::Local(file.url),
-                Err(e) => tracing::error!("failed to keep an attachment: {e}"),
-            }
-        }
+        files::accept_attachments(&self.services, &self.principal, &mut request.attachments)
+            .await
+            .map_err(|error| client_error("invalid_attachment", None, error.message()))?;
         Ok(request)
     }
 
@@ -1108,14 +1132,14 @@ impl TopicConnection {
                             }
                         } else if let Some(payload) = client_frame("reply_audio") {
                             let kept = match serde_json::from_value(payload.clone()) {
-                                Ok(audio) => vizier_core::service::topics::keep_reply_audio(&self.services, &self.session, audio).await,
+                                Ok(audio) => vizier_core::service::topics::keep_reply_audio(&self.services, &self.principal, &self.session, audio).await,
                                 Err(_) => Err(ServiceError::invalid("reply_audio needs a history_uid, a filename and a url")),
                             };
                             if let Err(error) = kept {
                                 send_frame(client_error("reply_audio_refused", None, error.message())).await;
                             }
                         } else if let Some(payload) = client_frame("client_tool_result") {
-                            if let Err(error) = client_tool_result(self.services.deps(), &self.session, &self.connection, payload).await {
+                            if let Err(error) = client_tool_result(&self.services, &self.principal, &self.session, &self.connection, payload).await {
                                 send_frame(error).await;
                             }
                         } else if let Some(payload) = client_frame("client_host") {
@@ -1345,6 +1369,7 @@ mod tests {
                 permissions: vec![],
                 is_system: false,
                 created_at: vizier_core::time::now(),
+                models: None,
             },
             permissions: vec![],
             method,
@@ -1388,6 +1413,7 @@ mod tests {
                 permissions: vec![],
                 is_system: false,
                 created_at: vizier_core::time::now(),
+                models: None,
             },
             permissions: vec![],
             method,
@@ -1511,6 +1537,7 @@ mod tests {
                 permissions: vec![],
                 is_system: false,
                 created_at: vizier_core::time::now(),
+                models: None,
             },
             permissions: vec![],
             method,
@@ -1633,6 +1660,12 @@ mod tests {
             .upload("shot.png", vec![1])
             .await
             .unwrap();
+        let theirs = answer(serde_json::json!([{ "file_id": upload.id }]));
+        socket.conn.handle_inbound(theirs).await;
+        let refused = socket.out_rx.try_recv().expect("a refusal");
+        assert_eq!(refused["client_error"]["code"], "invalid_file", "someone else's upload");
+
+        files::record_owner(&socket.conn.services, &socket.conn.principal, &upload.id).await.unwrap();
         socket
             .conn
             .handle_inbound(answer(serde_json::json!([{ "file_id": upload.id }])))

@@ -6,6 +6,8 @@ export type MediaModelsState = {
     loading: boolean
     /** A non-blocking notice: the last list stays usable and the form still saves. */
     error?: string
+    /** The list never changes, so there is no age to show and nothing to refresh. */
+    fixed?: boolean
     /** Fetch once, when a picker is first opened. A form render alone never calls this. */
     ensure: () => void
     /** A person-triggered refresh; keeps the current data when it fails. */

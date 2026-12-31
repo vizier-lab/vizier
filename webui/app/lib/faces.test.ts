@@ -11,7 +11,8 @@ describe('faceProfiles', () => {
         expect([...map.keys()]).toEqual(['ledger'])
     })
 
-    it('leaves out an agent with a picture, so its name takes no color', () => {
-        expect(faceProfiles([{ agent_id: 'ledger', profile: { color: 'green' }, avatar_url: 'file://pic' }]).size).toBe(0)
+    it('keeps the color of an agent with a picture, for its name and marks', () => {
+        const pictured = { agent_id: 'ledger', profile: { color: 'green' as const }, avatar_url: 'file://pic' }
+        expect(faceProfiles([pictured]).get('ledger')).toEqual({ color: 'green' })
     })
 })

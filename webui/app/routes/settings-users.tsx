@@ -6,7 +6,7 @@ import { createUser, deleteUser, updateUser, type Role, type UserSummary } from 
 import { longDate } from '../lib/format'
 import { usePagedList } from '../lib/usePagedList'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { DeleteAction, FindBar, NothingMatched, PageEmpty, Pager, needsSearch } from '../screens/shared/Entries'
+import { DeleteButton, FindBar, NothingMatched, PageEmpty, Pager, needsSearch } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { useSession } from '../stores/session'
 import { toast } from '../stores/toasts'
@@ -94,9 +94,9 @@ export default function SettingsUsers() {
                         />
                         <p className="type-small text-faint">Joined {longDate(user.created_at)}</p>
                         {!self && (
-                            <DeleteAction inRow onClick={() => setDeleting(user)}>
+                            <DeleteButton className="self-start" onClick={() => setDeleting(user)}>
                                 Delete {user.username}
-                            </DeleteAction>
+                            </DeleteButton>
                         )}
                     </>
                 )}

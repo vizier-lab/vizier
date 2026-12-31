@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       only:
-        description: 'Dry runs only: build one desktop target (macos-arm64, linux-amd64, linux-aarch64, windows-x64); empty builds all'
+        description: 'Dry runs only: build one desktop target (linux-amd64, linux-aarch64, windows-x64); empty builds all. macOS: run Release macOS'
         required: false
         type: string
 
@@ -114,8 +114,9 @@ jobs:
           echo "- ✅ Version bumped in Cargo.toml" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Changelog generated" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Git tag created and pushed" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ Binaries built for all platforms" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Binaries built for Linux and Windows" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ GitHub Release created with assets" >> $GITHUB_STEP_SUMMARY
+          echo "- macOS builds in its own run, [Release macOS](https://github.com/${{ github.repository }}/actions/workflows/release-macos.yml), and is added to the release when it finishes" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Published to crates.io" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Published Docker image to Docker Hub & GHCR" >> $GITHUB_STEP_SUMMARY
           echo "- Website deploy: ${{ needs.deploy-landing.result }}" >> $GITHUB_STEP_SUMMARY

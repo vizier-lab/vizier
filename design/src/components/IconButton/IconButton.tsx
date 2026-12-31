@@ -18,14 +18,12 @@ export type IconButtonProps = {
   selected?: boolean;
   /** A count badge in the corner, e.g. unread notifications. Hidden at zero, capped at 99+. */
   count?: number;
-  /** A separate live dot, e.g. an agent setting up. Not part of the count. */
-  busy?: boolean;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children">;
 
 const VARIANTS = {
   secondary: {
-    base: "border border-border-strong text-fg enabled:hover:bg-raised enabled:active:bg-pressed",
-    selected: "border border-border-hover bg-select text-on-select",
+    base: "key border border-border-strong text-fg shadow-key enabled:hover:bg-raised enabled:active:bg-pressed enabled:active:translate-y-1 enabled:active:shadow-none",
+    selected: "border border-border-strong well text-fg shadow-well",
   },
   ghost: {
     base: "text-muted enabled:hover:bg-raised enabled:hover:text-fg enabled:active:bg-pressed enabled:active:text-fg",
@@ -47,7 +45,6 @@ export function IconButton({
   iconSize,
   selected,
   count,
-  busy,
   type = "button",
   className,
   ...rest
@@ -58,7 +55,7 @@ export function IconButton({
     <motion.button
       type={type}
       aria-pressed={selected}
-      whileTap={{ scale: 0.94 }}
+      whileTap={variant === "ghost" ? { scale: 0.94 } : undefined}
       transition={motionSprings.crisp}
       className={cx(
         "relative inline-flex shrink-0 items-center justify-center transition-colors disabled:opacity-40",
@@ -70,7 +67,7 @@ export function IconButton({
       {...(rest as HTMLMotionProps<"button">)}
     >
       <Icon name={icon} size={iconSize ?? SIZES[size].icon} />
-      {/* Visual only: the caller's aria-label carries the count and busy state in words. */}
+      {/* Visual only: the caller's aria-label carries the count in words. */}
       {unread > 0 && (
         <span
           aria-hidden
@@ -79,12 +76,6 @@ export function IconButton({
         >
           {unread > 99 ? "99+" : unread}
         </span>
-      )}
-      {busy && (
-        <span
-          aria-hidden
-          className="absolute -right-1 -bottom-1 size-7 rounded-pill bg-live animate-dot-wave motion-reduce:animate-none"
-        />
       )}
     </motion.button>
   );
@@ -104,7 +95,7 @@ export function IconButtonGroup({ orientation = "vertical", className, ...rest }
       className={cx(
         "inline-flex overflow-hidden rounded-md border border-border-strong bg-surface",
         orientation === "vertical" ? "flex-col divide-y divide-border" : "divide-x divide-border",
-        "[&>button]:rounded-none [&>button]:border-0",
+        "[&>button]:rounded-none [&>button]:border-0 [&>button]:shadow-none",
         className,
       )}
       {...rest}

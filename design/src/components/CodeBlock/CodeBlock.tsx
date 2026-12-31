@@ -40,7 +40,7 @@ export type CodeBlockProps = {
 } & HTMLAttributes<HTMLDivElement>;
 
 /**
- * Fenced code with its language and a copy button. Lines wrap instead of scrolling: an
+ * Fenced code with its language and a copy button, sunken like a display. Lines wrap instead of scrolling: an
  * agent's one-line script is common, and a horizontal scrollbar hides most of it (the activity
  * trail is where that hurt). The grid's code column is `minmax(0, 1fr)` so one unbroken token
  * can still shrink, and `break-words` breaks it rather than overflow.
@@ -51,25 +51,25 @@ export function CodeBlock({ code, tokens, language, filename, lineNumbers, note,
     : code.replace(/\n$/, "").split("\n").map((line) => [{ text: line }]);
   const diff = language === "diff";
   return (
-    <div className={cx("flex min-w-0 flex-col gap-10 rounded-md border border-border bg-surface px-16 pt-10 pb-14", className)} {...rest}>
+    <div className={cx("flex min-w-0 flex-col gap-10 rounded-lg border border-border well px-16 shadow-well pt-10 pb-14", className)} {...rest}>
       <div className="flex items-center justify-between gap-12">
         <span className="type-mono-sm text-faint">{filename ?? language}</span>
         <CopyText text={code} onCopy={onCopy} />
       </div>
       {note && <p className="type-small text-muted">{note}</p>}
-      <pre className="overflow-hidden whitespace-pre-wrap break-words type-code-block text-soft">
+      <pre className="-mx-16 overflow-hidden whitespace-pre-wrap break-words type-code-block text-soft">
         <code className="grid" style={{ gridTemplateColumns: lineNumbers ? "max-content minmax(0, 1fr)" : "minmax(0, 1fr)" }}>
           {lines.map((line, i) => {
             const text = line.map((token) => token.text).join("");
-            const tone = diff && text.startsWith("+") ? "text-live-text" : diff && text.startsWith("-") ? "text-failed" : "";
+            const tone = diff && text.startsWith("+") ? "bg-live/12 text-live-text" : diff && text.startsWith("-") ? "bg-failed/12 text-failed-text" : "";
             return (
               <span key={i} className="contents">
                 {lineNumbers && (
-                  <span aria-hidden className="pr-16 text-right text-faint select-none">
+                  <span aria-hidden className={cx("pl-16 text-right text-faint select-none", tone)}>
                     {i + 1}
                   </span>
                 )}
-                <span className={tone}>
+                <span className={cx("px-16", tone)}>
                   {text === ""
                     ? " "
                     : line.map((token, j) =>

@@ -7,11 +7,13 @@
 //! decided in `service::agent_file`.
 
 pub mod archive;
+pub mod collections;
 pub mod export;
 pub mod history;
 pub mod import;
 pub mod inspect;
 pub mod manifest;
+pub mod picture;
 pub mod strip;
 pub mod vizierfile;
 
@@ -278,6 +280,9 @@ pub struct ExportSummary {
     /// How many integrations and secrets the file names as requirements.
     pub integrations: u64,
     pub secrets: u64,
+    /// The names of the collections that go along with the agent.
+    #[serde(default)]
+    pub collections: Vec<String>,
     /// Whether the caller may include chat history.
     pub history_allowed: bool,
     /// Why not, when they may not: `role_share_conversations`.
@@ -352,6 +357,32 @@ pub struct PlannedIntegration {
     pub state: RequirementState,
 }
 
+/// Whether a collection the file names is here already or will be made.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case", tag = "state")]
+pub enum PlannedCollectionState {
+    /// One of that name has the models the file uses; its id is this.
+    Here { id: crate::config::provider::ProviderId },
+    /// None has that name, and the person may make and use it.
+    WillCreate,
+    /// It cannot be made or used here; `reason` says why.
+    Unavailable { reason: String },
+}
+
+/// A collection the file names, as the import page shows it.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct PlannedCollection {
+    #[serde(flatten)]
+    pub requirement: vizierfile::CollectionRequirement,
+    #[serde(flatten)]
+    pub state: PlannedCollectionState,
+    /// Real models in the collection that no connected provider offers here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unavailable: Vec<crate::schema::RealModel>,
+}
+
 /// A secret the file names, as the import page shows it.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -398,6 +429,8 @@ pub struct ImportPlan {
     pub parts: BTreeMap<Part, PartSize>,
     /// The model the file asks for, and whether its provider is connected.
     pub model: RequirementState,
+    /// Collections the file carries, before anything is made.
+    pub collections: Vec<PlannedCollection>,
     pub integrations: Vec<PlannedIntegration>,
     pub secrets: Vec<PlannedSecret>,
     pub schedules: Vec<vizierfile::ScheduleDefinition>,

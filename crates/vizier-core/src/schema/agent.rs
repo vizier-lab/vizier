@@ -655,6 +655,8 @@ pub enum EmbeddingProvider {
     Cohere,
     Copilot,
     Bedrock,
+    /// A BytePlus ModelArk Agent Plan subscription.
+    ByteplusAgentPlan,
     /// The offline test provider: local, free, deterministic.
     Dummyplug,
 }
@@ -674,7 +676,17 @@ impl EmbeddingProvider {
             Self::Cohere => ProviderId::COHERE,
             Self::Copilot => ProviderId::GITHUB_COPILOT,
             Self::Bedrock => ProviderId::AMAZON_BEDROCK,
+            Self::ByteplusAgentPlan => ProviderId::BYTEPLUS_AGENT_PLAN,
         })
+    }
+
+    /// The remote model an empty setting selects; `None` where one has to be named.
+    pub fn default_model(&self) -> Option<&'static str> {
+        match self {
+            Self::Bedrock => Some(crate::llm::media::bedrock::DEFAULT_EMBEDDING_MODEL),
+            Self::ByteplusAgentPlan => Some("skylark-embedding-vision"),
+            _ => None,
+        }
     }
 
     pub fn display_name(&self) -> &'static str {
@@ -690,6 +702,7 @@ impl EmbeddingProvider {
             Self::Cohere => "cohere",
             Self::Copilot => "copilot",
             Self::Bedrock => "bedrock",
+            Self::ByteplusAgentPlan => "byteplus_agent_plan",
             Self::Dummyplug => "dummyplug",
         }
     }
@@ -874,11 +887,56 @@ pub enum ImageGenProvider {
     Venice,
     /// Together AI; spelled `together` like the embedding provider.
     Together,
+    /// Seedream through a BytePlus ModelArk Agent Plan subscription.
+    ByteplusAgentPlan,
     /// The offline test provider: local, free, deterministic.
     Dummyplug,
 }
 
 impl ImageGenProvider {
+    /// The diagram's reverse: a real image provider id to its enum, or `None` when it does not draw.
+    pub fn for_provider(id: &ProviderId) -> Option<Self> {
+        if *id == ProviderId::DUMMYPLUG {
+            return Some(Self::Dummyplug);
+        }
+        [
+            Self::Openai,
+            Self::Openrouter,
+            Self::Xai,
+            Self::Huggingface,
+            Self::Hyperbolic,
+            Self::Bedrock,
+            Self::Venice,
+            Self::Together,
+            Self::ByteplusAgentPlan,
+        ]
+        .into_iter()
+        .find(|provider| provider.credentials().as_ref() == Some(id))
+    }
+
+    /// How many reference images the provider takes, when known (`None` counts as able).
+    pub fn reference_limit(&self, model: &str) -> Option<usize> {
+        match self {
+            Self::Huggingface | Self::Hyperbolic | Self::Together => Some(0),
+            Self::Xai => Some(1),
+            Self::Bedrock => Some(5),
+            Self::Openai => {
+                if model.to_ascii_lowercase().starts_with("dall-e") {
+                    Some(0)
+                } else {
+                    Some(16)
+                }
+            }
+            // Not known here: counts as able.
+            Self::Openrouter | Self::Venice | Self::ByteplusAgentPlan | Self::Dummyplug => None,
+        }
+    }
+
+    /// A size that is not `WxH` is understood only by OpenRouter, Venice and BytePlus.
+    pub fn understands_size_tiers(&self) -> bool {
+        matches!(self, Self::Openrouter | Self::Venice | Self::ByteplusAgentPlan)
+    }
+
     /// Whose saved credentials this feature uses (data-model §8).
     pub fn credentials(&self) -> Option<ProviderId> {
         Some(match self {
@@ -891,6 +949,7 @@ impl ImageGenProvider {
             Self::Bedrock => ProviderId::AMAZON_BEDROCK,
             Self::Venice => ProviderId::VENICE,
             Self::Together => ProviderId::TOGETHERAI,
+            Self::ByteplusAgentPlan => ProviderId::BYTEPLUS_AGENT_PLAN,
         })
     }
 
@@ -905,9 +964,19 @@ impl ImageGenProvider {
             // The model Venice marks `eliza-default` in its public image list.
             Self::Venice => "venice-sd35",
             Self::Together => "black-forest-labs/FLUX.1-schnell",
+            Self::ByteplusAgentPlan => "dola-seedream-5.5",
             Self::Dummyplug => "dummyplug-image",
         }
     }
+}
+
+/// An image collection model chosen for image generation.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct ImageGenCollection {
+    #[cfg_attr(feature = "utoipa", schema(value_type = String))]
+    pub id: ProviderId,
+    pub model: String,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default, JsonSchema)]
@@ -919,6 +988,9 @@ pub struct ImageGenToolSettings {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<String>,
+    /// When set, used instead of `provider` and `model`; `model` names an image collection model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collection: Option<ImageGenCollection>,
 }
 
 #[cfg(test)]
@@ -1041,6 +1113,10 @@ mod media_provider_tests {
         assert_eq!(
             serde_json::from_str::<ImageGenProvider>(r#""together""#).unwrap(),
             ImageGenProvider::Together
+        );
+        assert_eq!(
+            serde_json::from_str::<ImageGenProvider>(r#""byteplus_agent_plan""#).unwrap(),
+            ImageGenProvider::ByteplusAgentPlan
         );
     }
 

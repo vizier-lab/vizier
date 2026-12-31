@@ -22,7 +22,7 @@ const EXT = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
 const AUDIO = new Set(['mp3', 'wav', 'ogg', 'oga', 'm4a', 'webm', 'opus', 'flac'])
 const VIDEO = new Set(['mp4', 'mov', 'mkv', 'm4v'])
 
-/** A file the agent handed over, wherever it is kept. `src` is an address a player or `<img>` loads as it is. */
+/** A file a message carries, wherever it is kept. `src` is an address a player or `<img>` loads as it is. */
 export type DeliveredFile = StripFile & { src?: string | null }
 
 type Media = 'picture' | 'video' | 'audio' | 'document'
@@ -82,7 +82,7 @@ function Recording({ file }: { file: DeliveredFile }) {
     const onReply = useReplyAbout()({ name: file.name, path: file.path, gone: file.failed })
     return (
         <Delivery>
-            {file.src && <Audio src={file.src} bare />}
+            {file.src && <Audio src={file.src} path={file.path} bare />}
             <DeliveryFooter name={file.name} meta={metaOf(file)} onReply={onReply} onDownload={() => download(file)} />
         </Delivery>
     )
@@ -119,7 +119,7 @@ function Pictures({ files, onOpen }: { files: DeliveredFile[]; onOpen: (f: Deliv
 }
 
 /**
- * What the agent handed over in its reply, lifted off the page: one file as itself, two or more
+ * The files of a message, a person's or the agent's, lifted off the page: one file as itself, two or more
  * pictures as one grid, anything else as one bundle with a row each. A press opens the preview,
  * which browses every file here it can show.
  */

@@ -19,6 +19,13 @@ const MATERIALIZED_DIR: &str = "tmp/session-files";
 /// The address of an upload, before its id.
 pub(crate) const UPLOAD_URL: &str = "/api/v1/files/";
 
+/// The upload a stored address names: `/api/v1/files/<id>`, or `/files/<id>` as older settings
+/// hold it.
+pub(crate) fn upload_id_of(url: &str) -> Option<&str> {
+    let rest = url.strip_prefix(UPLOAD_URL).or_else(|| url.strip_prefix("/files/"))?;
+    rest.split(['/', '?', '#']).next().filter(|id| !id.is_empty())
+}
+
 fn file_record(id: String, filename: &str, size: u64) -> FileRecord {
     FileRecord {
         url: format!("{UPLOAD_URL}{id}"),

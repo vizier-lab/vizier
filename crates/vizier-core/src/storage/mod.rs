@@ -33,6 +33,7 @@ use crate::{
         plugin::PluginStorage,
         install_integration::InstallIntegrationStorage,
         provider::{CustomProviderStorage, ProviderStorage},
+        collection::CollectionStorage,
         question::{QuestionStorage, SensitiveAskStorage},
         reaction::ReactionStorage,
         scratch::ScratchStorage,
@@ -60,6 +61,7 @@ pub mod catalogue;
 pub mod cleanup;
 pub mod chunk;
 pub mod client_call;
+pub mod collection;
 pub mod diff;
 pub mod document;
 pub mod dream;
@@ -83,6 +85,7 @@ pub mod rail;
 pub mod conversation_pin;
 pub mod agent_change;
 pub mod share;
+pub mod upload;
 pub mod provider;
 pub mod question;
 pub mod reaction;
@@ -157,6 +160,7 @@ where
         + AgentStorage
         + ProviderStorage
         + CustomProviderStorage
+        + CollectionStorage
         + CatalogueCacheStorage
         + MediaCatalogueStorage
         + CatalogueSourceStorage
@@ -178,6 +182,7 @@ where
         + PlatformLinkStorage
         + RailStorage
         + conversation_pin::ConversationPinStorage
+        + upload::UploadStorage
         + AgentChangeStorage
         + InstallIntegrationStorage
         + ConnectionPolicyStorage
@@ -318,6 +323,14 @@ impl UserStorage for VizierStorage {
 
     async fn update_role(&self, role_id: &str, name: &str, permissions: Vec<String>) -> Result<()> {
         self.0.update_role(role_id, name, permissions).await
+    }
+
+    async fn update_role_models(
+        &self,
+        role_id: &str,
+        models: Option<Vec<ProviderId>>,
+    ) -> Result<()> {
+        self.0.update_role_models(role_id, models).await
     }
 
     async fn delete_role(&self, role_id: &str) -> Result<()> {
@@ -556,6 +569,28 @@ impl CustomProviderStorage for VizierStorage {
 }
 
 #[async_trait::async_trait]
+impl CollectionStorage for VizierStorage {
+    async fn list_collections(&self) -> Result<Vec<crate::schema::Collection>> {
+        self.0.list_collections().await
+    }
+
+    async fn get_collection(
+        &self,
+        id: &ProviderId,
+    ) -> Result<Option<crate::schema::Collection>> {
+        self.0.get_collection(id).await
+    }
+
+    async fn upsert_collection(&self, collection: &crate::schema::Collection) -> Result<()> {
+        self.0.upsert_collection(collection).await
+    }
+
+    async fn delete_collection(&self, id: &ProviderId) -> Result<()> {
+        self.0.delete_collection(id).await
+    }
+}
+
+#[async_trait::async_trait]
 impl GlobalConfigStorage for VizierStorage {
     async fn list_global_configs(&self) -> Result<Vec<GlobalConfigEntry>> {
         self.0.list_global_configs().await
@@ -600,6 +635,10 @@ impl SessionFileStorage for VizierStorage {
         self.0
             .add_session_file(session, filename, mime_type, size, file_id)
             .await
+    }
+
+    async fn import_session_files(&self, session: &VizierSession, records: Vec<SessionFileRecord>) -> Result<()> {
+        self.0.import_session_files(session, records).await
     }
 
     async fn list_session_files(&self, session: &VizierSession) -> Result<Vec<SessionFileRecord>> {

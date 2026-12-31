@@ -37,6 +37,8 @@ export interface ExportSummary {
     integration_items: ExportItem[]
     schedule_items: ExportItem[]
     trigger_items: ExportItem[]
+    /** Collections that travel with the agent. */
+    collections?: string[]
 }
 
 /** What to put in the file. An item is in it only when it is listed. */
@@ -108,11 +110,23 @@ export type PlanNote =
     /** An activity has a model of its own from a provider that isn't connected here. */
     | { kind: 'activity_not_connected'; activity: 'learning' | 'scheduled' | 'triggers'; provider: string; model: string }
 
+export type PlannedCollectionState =
+    | { state: 'here'; id: string }
+    | { state: 'will_create' }
+    | { state: 'unavailable'; reason: 'model_missing' | 'role_providers' | 'role_models' }
+
+export interface PlannedCollection {
+    requirement: { ref: string; name: string; models: { id: string; name: string; kind: string }[] }
+    state: PlannedCollectionState
+    unavailable: { provider: string; model: string }[]
+}
+
 export interface ImportPlan {
     file: { form: 'archive' | 'vizierfile' | 'folder'; bytes: number; vizier_version: string; written_at?: string }
     agent: AgentInput
     parts: Partial<Record<ExportPart, PartSize>>
     model: RequirementState
+    collections?: PlannedCollection[]
     integrations: (IntegrationRequirement & RequirementState)[]
     secrets: (SecretRequirement & RequirementState)[]
     schedules: ScheduleDefinition[]

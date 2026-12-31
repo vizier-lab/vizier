@@ -17,7 +17,7 @@ export function CheckpointDivider({ detail, kind = "checkpoint", open, className
     : kind === "lobotomy"
       ? "Lobotomy · nothing carried over"
       : "Checkpoint · no handover";
-  const line = <span aria-hidden className="h-px flex-1 bg-border-strong" />;
+  const line = <span aria-hidden className="h-4 flex-1 dotted-rule" />;
   return (
     <div role="separator" aria-label={label} className={cx("flex items-center gap-12", className)}>
       {line}

@@ -86,7 +86,7 @@ export function setAbility(d: AgentDraft, a: Ability, on: boolean, kinds: Pick<K
 
 /** The provider that draws, with its usual model filled in so there is nothing to look up. */
 export function chooseArtist(d: AgentDraft, provider: string): AgentDraft {
-    return { ...d, form: { ...d.form, imageGenProvider: provider, imageGenModel: IMAGE_GEN_DEFAULT_MODELS[provider] ?? '' } }
+    return { ...d, form: { ...d.form, imageGenProvider: provider, imageGenCollection: '', imageGenModel: IMAGE_GEN_DEFAULT_MODELS[provider] ?? '' } }
 }
 
 /**

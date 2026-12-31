@@ -1,4 +1,4 @@
-import { EmptyState, EntryList, Pagination, SaveBar, SearchField, SettingsFold, SettingsSection } from '@vizier/design'
+import { Button, EmptyState, EntryList, Pagination, SaveBar, SearchField, SettingsFold, SettingsSection } from '@vizier/design'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { PAGE_SIZE, pageCount } from '../../lib/paging'
@@ -130,12 +130,24 @@ export function FormBar(props: ComponentProps<typeof SaveBar>) {
     return <SaveBar discardLabel="Cancel" className="mt-auto -mb-20 sm:-mb-24" {...props} />
 }
 
-/** What removes the thing the page is about, after everything else on it; or, `inRow`, what an open row is about. */
-export function DeleteAction({ children, onClick, inRow }: { children: ReactNode; onClick: () => void; inRow?: boolean }) {
+/** What removes one thing, in a tight place: an open row, a form's buttons, a side panel. */
+export function DeleteButton({ children, onClick, size = 'sm', className }: { children: ReactNode; onClick: () => void; size?: 'sm' | 'md'; className?: string }) {
     return (
-        <button type="button" onClick={onClick} className={`${inRow ? '' : 'mt-24'} self-start rounded-xs type-ui-medium text-failed-text underline-offset-2 hover:underline`}>
+        <Button variant="danger" size={size} onClick={onClick} className={className}>
             {children}
-        </button>
+        </Button>
+    )
+}
+
+/** What removes the thing the page is about: the page's last section, with what goes with it. */
+export function DeleteSection({ what, children, onClick }: { what: ReactNode; children: ReactNode; onClick: () => void }) {
+    return (
+        <SettingsSection title="Delete">
+            <p className="type-ui-para text-muted">{what}</p>
+            <DeleteButton size="md" className="self-start" onClick={onClick}>
+                {children}
+            </DeleteButton>
+        </SettingsSection>
     )
 }
 

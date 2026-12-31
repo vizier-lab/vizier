@@ -37,7 +37,7 @@ export function VoiceRecorder({ mode, elapsed, levels = sampleLevels(24, 3), onD
           {clock(elapsed)}
         </span>
         <Waveform levels={levels} live />
-        {onStop && <IconButton variant="ghost" icon="square" aria-label="Stop and listen" title="Stop and listen" onClick={onStop} />}
+        {onStop && <IconButton size="sm" className="pointer-coarse:size-44" icon="square" aria-label="Stop and listen" title="Stop and listen" onClick={onStop} />}
       </div>
     );
   }
@@ -45,10 +45,10 @@ export function VoiceRecorder({ mode, elapsed, levels = sampleLevels(24, 3), onD
     <div className={cx("flex flex-wrap items-center gap-x-8 gap-y-2", className)} {...rest}>
       {discard}
       <IconButton
-        variant="ghost"
+        size="sm"
+        className="pointer-coarse:size-44"
         icon={playing ? "square" : "play"}
         aria-label={playing ? "Pause recording" : "Play recording"}
-
         onClick={() => onPlayingChange?.(!playing)}
       />
       <span aria-hidden className="relative h-2 min-w-0 flex-1 rounded-pill bg-border-strong">

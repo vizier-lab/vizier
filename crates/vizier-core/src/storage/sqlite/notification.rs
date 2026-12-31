@@ -6,7 +6,7 @@ use chrono::{TimeZone, Local};
 use crate::{
     schema::{
         ChatUnread, InsertedNotification, NotificationCategory, NotificationCounts,
-        NotificationDraft, NotificationFilter, NotificationItem, NotificationTone,
+        NotificationDraft, NotificationFilter, NotificationItem, NotificationKind, NotificationTone,
     },
     storage::{
         notification::NotificationStorage, notification::RETENTION_DAYS, sqlite::SqlStorage,
@@ -39,6 +39,22 @@ fn admitted(prefix: &str, agents: &[String]) -> String {
         "({prefix}agent_id IN ({marks}) OR ({prefix}category IN {OUTLIVING} \
          AND {prefix}audience_user_id IS NOT NULL))"
     )
+}
+
+/// The condition that keeps only rows of one of `kinds`, on the table named `n`; nothing when
+/// there are none, which means every row. The names are our own constants, never input.
+fn of_kinds(kinds: &[NotificationKind]) -> String {
+    if kinds.is_empty() {
+        return String::new();
+    }
+    let any: Vec<String> = kinds
+        .iter()
+        .map(|kind| match kind {
+            NotificationKind::Category(category) => format!("n.category = '{}'", category.as_str()),
+            NotificationKind::Failed => format!("n.tone = '{}'", NotificationTone::Failed.as_str()),
+        })
+        .collect();
+    format!(" AND ({})", any.join(" OR "))
 }
 
 /// Delete an agent's notifications; their read rows cascade.
@@ -146,6 +162,7 @@ impl NotificationStorage for SqlStorage {
         user_id: &str,
         agents: &[String],
         filter: NotificationFilter,
+        kinds: &[NotificationKind],
         before: Option<(Timestamp, i64)>,
         limit: usize,
     ) -> Result<Vec<NotificationItem>> {
@@ -157,8 +174,9 @@ impl NotificationStorage for SqlStorage {
              LEFT JOIN notification_read r \
                ON r.notification_id = n.id AND r.user_id = ? \
              WHERE {} AND n.created_at >= ? \
-               AND (n.audience_user_id IS NULL OR n.audience_user_id = ?) AND (n.author IS NULL OR n.author <> ?)",
+               AND (n.audience_user_id IS NULL OR n.audience_user_id = ?) AND (n.author IS NULL OR n.author <> ?){}",
             admitted("n.", agents),
+            of_kinds(kinds),
         );
         match filter {
             NotificationFilter::All => {}
@@ -239,6 +257,7 @@ impl NotificationStorage for SqlStorage {
         &self,
         user_id: &str,
         agents: &[String],
+        kinds: &[NotificationKind],
     ) -> Result<NotificationCounts> {
         let sql = format!(
             "SELECT COUNT(*), \
@@ -247,8 +266,9 @@ impl NotificationStorage for SqlStorage {
              LEFT JOIN notification_read r \
                ON r.notification_id = n.id AND r.user_id = ? \
              WHERE {} AND n.created_at >= ? \
-               AND (n.audience_user_id IS NULL OR n.audience_user_id = ?) AND (n.author IS NULL OR n.author <> ?)",
+               AND (n.audience_user_id IS NULL OR n.audience_user_id = ?) AND (n.author IS NULL OR n.author <> ?){}",
             admitted("n.", agents),
+            of_kinds(kinds),
         );
         let mut params: Vec<Box<dyn ToSql>> = vec![Box::new(user_id.to_string())];
         params.extend(agents.iter().map(|a| Box::new(a.clone()) as Box<dyn ToSql>));
@@ -269,12 +289,18 @@ impl NotificationStorage for SqlStorage {
         })
     }
 
-    async fn latest_notification_id(&self, user_id: &str, agents: &[String]) -> Result<i64> {
+    async fn latest_notification_id(
+        &self,
+        user_id: &str,
+        agents: &[String],
+        kinds: &[NotificationKind],
+    ) -> Result<i64> {
         let sql = format!(
             "SELECT COALESCE(MAX(n.id), 0) FROM notification n \
              WHERE {} AND n.created_at >= ? \
-               AND (n.audience_user_id IS NULL OR n.audience_user_id = ?) AND (n.author IS NULL OR n.author <> ?)",
+               AND (n.audience_user_id IS NULL OR n.audience_user_id = ?) AND (n.author IS NULL OR n.author <> ?){}",
             admitted("n.", agents),
+            of_kinds(kinds),
         );
         let mut params: Vec<Box<dyn ToSql>> = agents
             .iter()
@@ -334,14 +360,16 @@ impl NotificationStorage for SqlStorage {
         user_id: &str,
         at: Timestamp,
         agents: &[String],
+        kinds: &[NotificationKind],
     ) -> Result<u64> {
         let sql = format!(
             "INSERT INTO notification_read (user_id, notification_id, read_at) \
              SELECT CAST(? AS TEXT), n.id, CAST(? AS BIGINT) FROM notification n \
              WHERE {} AND n.created_at >= ? \
-               AND (n.audience_user_id IS NULL OR n.audience_user_id = ?) AND (n.author IS NULL OR n.author <> ?) \
+               AND (n.audience_user_id IS NULL OR n.audience_user_id = ?) AND (n.author IS NULL OR n.author <> ?){} \
              ON CONFLICT DO NOTHING",
-            admitted("n.", agents)
+            admitted("n.", agents),
+            of_kinds(kinds),
         );
         let mut params: Vec<Box<dyn ToSql>> = vec![
             Box::new(user_id.to_string()),
@@ -369,12 +397,15 @@ impl NotificationStorage for SqlStorage {
         if agents.is_empty() {
             return Ok(vec![]);
         }
+        // Per row, not grouped: a conversation's href is re-derived from its session below, so
+        // rows stored under a bare chat path and rows stored under the channel's path are one
+        // conversation, counted once together.
         let sql = format!(
-            "SELECT n.agent_id, n.href, COUNT(*) FROM notification n \
+            "SELECT n.agent_id, n.href, n.source_session FROM notification n \
              LEFT JOIN notification_read r ON r.notification_id = n.id AND r.user_id = ? \
              WHERE n.agent_id IN ({}) AND n.created_at >= ? AND r.notification_id IS NULL \
                AND n.category = ? AND n.audience_user_id = ? \
-             GROUP BY n.agent_id, n.href",
+             ORDER BY n.id",
             marks(agents),
         );
         let mut params: Vec<Box<dyn ToSql>> = vec![Box::new(user_id.to_string())];
@@ -386,25 +417,42 @@ impl NotificationStorage for SqlStorage {
         let mut stmt = conn.prepare(&sql)?;
         let rows = stmt
             .query_map(params_from_iter(params.iter()), |row| {
-                Ok(ChatUnread {
-                    agent_id: row.get(0)?,
-                    href: row.get(1)?,
-                    unread: row.get::<_, i64>(2)?.max(0) as u64,
-                })
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                ))
             })?
             .collect::<sql::Result<Vec<_>>>()?;
-        Ok(rows)
+        drop(stmt);
+        drop(conn);
+        let mut chats: Vec<ChatUnread> = Vec::new();
+        for (agent_id, href, source_session) in rows {
+            let href = source_session
+                .as_deref()
+                .and_then(|json| serde_json::from_str::<crate::schema::VizierSession>(json).ok())
+                .map(|session| crate::notifications::conversation_href(&session))
+                .unwrap_or(href);
+            match chats.iter_mut().find(|chat| chat.agent_id == agent_id && chat.href == href) {
+                Some(chat) => chat.unread += 1,
+                None => chats.push(ChatUnread { agent_id, href, unread: 1 }),
+            }
+        }
+        Ok(chats)
     }
 
     async fn mark_chat_read(&self, user_id: &str, href: &str, at: Timestamp, agents: &[String]) -> Result<u64> {
         if agents.is_empty() {
             return Ok(0);
         }
+        // The href a client sends back is the one `chat_unread` derived; a row stored under
+        // the bare chat path matches by its path alone.
+        let bare = href.split('?').next().unwrap_or(href);
         let sql = format!(
             "INSERT INTO notification_read (user_id, notification_id, read_at) \
              SELECT CAST(? AS TEXT), n.id, CAST(? AS BIGINT) FROM notification n \
              WHERE n.agent_id IN ({}) AND n.created_at >= ? \
-               AND n.category = ? AND n.audience_user_id = ? AND n.href = ? \
+               AND n.category = ? AND n.audience_user_id = ? AND (n.href = ? OR n.href = ?) \
              ON CONFLICT DO NOTHING",
             marks(agents),
         );
@@ -417,6 +465,7 @@ impl NotificationStorage for SqlStorage {
         params.push(Box::new(NotificationCategory::ChatReply.as_str().to_string()));
         params.push(Box::new(user_id.to_string()));
         params.push(Box::new(href.to_string()));
+        params.push(Box::new(bare.to_string()));
         let conn = self.conn.lock()?;
         let inserted = conn.execute(&sql, params_from_iter(params.iter()))?;
         Ok(inserted as u64)
@@ -502,7 +551,7 @@ mod tests {
         assert!(s.insert_notifications(&[draft("plain", "gone", at)]).await.unwrap().is_empty());
         s.purge_orphaned_notifications().await.unwrap();
         for (person, seen) in [("ana", 2), ("bob", 0)] {
-            let rows = s.list_notifications(person, &[], NotificationFilter::All, None, 10).await.unwrap();
+            let rows = s.list_notifications(person, &[], NotificationFilter::All, &[], None, 10).await.unwrap();
             assert_eq!(rows.len(), seen, "{person}");
         }
     }
@@ -558,7 +607,7 @@ mod tests {
             "a duplicate event_key returns nothing to announce"
         );
         let items = s
-            .list_notifications("u", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("u", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(items.len(), 1);
@@ -586,7 +635,7 @@ mod tests {
         assert_eq!(inserted[0].item.source_session.as_ref(), Some(&session));
 
         let items = s
-            .list_notifications("u", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("u", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         let by = |text: &str| items.iter().find(|i| i.text.contains(text)).unwrap();
@@ -624,20 +673,20 @@ mod tests {
         let (s, _d) = setup();
         agent(&s, "a");
         agent(&s, "b");
-        assert_eq!(s.latest_notification_id("u", &["a".into()]).await.unwrap(), 0);
+        assert_eq!(s.latest_notification_id("u", &["a".into()], &[]).await.unwrap(), 0);
         let mut addressed = draft("chat", "a", crate::time::now());
         addressed.audience_user_id = Some("ana".into());
         s.insert_notifications(&[draft("1", "a", crate::time::now()), draft("2", "b", crate::time::now()), addressed])
             .await
             .unwrap();
-        assert_eq!(s.latest_notification_id("ana", &["a".into(), "b".into()]).await.unwrap(), 3);
+        assert_eq!(s.latest_notification_id("ana", &["a".into(), "b".into()], &[]).await.unwrap(), 3);
         assert_eq!(
-            s.latest_notification_id("bob", &["a".into(), "b".into()]).await.unwrap(),
+            s.latest_notification_id("bob", &["a".into(), "b".into()], &[]).await.unwrap(),
             2,
             "another person's row does not move the mark"
         );
-        assert_eq!(s.latest_notification_id("ana", &["a".into()]).await.unwrap(), 3);
-        assert_eq!(s.latest_notification_id("ana", &[]).await.unwrap(), 0);
+        assert_eq!(s.latest_notification_id("ana", &["a".into()], &[]).await.unwrap(), 3);
+        assert_eq!(s.latest_notification_id("ana", &[], &[]).await.unwrap(), 0);
     }
 
     #[tokio::test]
@@ -651,7 +700,7 @@ mod tests {
                 .is_empty()
         );
         assert_eq!(
-            s.notification_counts("u", &["gone".into()])
+            s.notification_counts("u", &["gone".into()], &[])
                 .await
                 .unwrap()
                 .all,
@@ -677,6 +726,7 @@ mod tests {
                 "u",
                 &["a".into(), "b".into()],
                 NotificationFilter::All,
+                &[],
                 None,
                 10,
             )
@@ -685,18 +735,18 @@ mod tests {
         assert_eq!(ids(&all), vec![3, 2, 1], "newest first, id breaks the tie");
 
         let only_a = s
-            .list_notifications("u", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("u", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(ids(&only_a), vec![2, 1]);
 
         let empty = s
-            .list_notifications("u", &[], NotificationFilter::All, None, 10)
+            .list_notifications("u", &[], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert!(empty.is_empty());
         assert_eq!(
-            s.notification_counts("u", &[]).await.unwrap(),
+            s.notification_counts("u", &[], &[]).await.unwrap(),
             NotificationCounts::default()
         );
 
@@ -704,17 +754,17 @@ mod tests {
             .await
             .unwrap();
         let unread = s
-            .list_notifications("u", &["a".into()], NotificationFilter::Unread, None, 10)
+            .list_notifications("u", &["a".into()], NotificationFilter::Unread, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(ids(&unread), vec![1]);
         let read = s
-            .list_notifications("u", &["a".into()], NotificationFilter::Read, None, 10)
+            .list_notifications("u", &["a".into()], NotificationFilter::Read, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(ids(&read), vec![2]);
         let counts = s
-            .notification_counts("u", &["a".into(), "b".into()])
+            .notification_counts("u", &["a".into(), "b".into()], &[])
             .await
             .unwrap();
         assert_eq!((counts.all, counts.unread, counts.read), (3, 2, 1));
@@ -733,7 +783,7 @@ mod tests {
         .await
         .unwrap();
         let first = s
-            .list_notifications("u", &["a".into()], NotificationFilter::All, None, 2)
+            .list_notifications("u", &["a".into()], NotificationFilter::All, &[], None, 2)
             .await
             .unwrap();
         assert_eq!(ids(&first), vec![3, 2]);
@@ -743,6 +793,7 @@ mod tests {
                 "u",
                 &["a".into()],
                 NotificationFilter::All,
+                &[],
                 Some((last.at, last.id)),
                 2,
             )
@@ -759,7 +810,7 @@ mod tests {
             .await
             .unwrap();
         let item = s
-            .list_notifications("u", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("u", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         let id = item[0].id;
@@ -785,9 +836,9 @@ mod tests {
                 .unwrap()
         );
 
-        let mine = s.notification_counts("u", &["a".into()]).await.unwrap();
+        let mine = s.notification_counts("u", &["a".into()], &[]).await.unwrap();
         assert_eq!((mine.all, mine.unread, mine.read), (1, 0, 1));
-        let theirs = s.notification_counts("v", &["a".into()]).await.unwrap();
+        let theirs = s.notification_counts("v", &["a".into()], &[]).await.unwrap();
         assert_eq!((theirs.all, theirs.unread, theirs.read), (1, 1, 0));
 
         assert!(
@@ -796,7 +847,7 @@ mod tests {
                 .unwrap()
         );
         assert_eq!(
-            s.notification_counts("u", &["a".into()])
+            s.notification_counts("u", &["a".into()], &[])
                 .await
                 .unwrap()
                 .unread,
@@ -817,12 +868,12 @@ mod tests {
         .await
         .unwrap();
         let marked = s
-            .mark_all_notifications_read("u", crate::time::now(), &["a".into()])
+            .mark_all_notifications_read("u", crate::time::now(), &["a".into()], &[])
             .await
             .unwrap();
         assert_eq!(marked, 3);
         assert_eq!(
-            s.notification_counts("u", &["a".into()]).await.unwrap(),
+            s.notification_counts("u", &["a".into()], &[]).await.unwrap(),
             NotificationCounts {
                 all: 3,
                 unread: 0,
@@ -831,7 +882,7 @@ mod tests {
         );
         // Idempotent: nothing new is inserted.
         assert_eq!(
-            s.mark_all_notifications_read("u", crate::time::now(), &["a".into()])
+            s.mark_all_notifications_read("u", crate::time::now(), &["a".into()], &[])
                 .await
                 .unwrap(),
             0
@@ -841,7 +892,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(
-            s.notification_counts("u", &["a".into()])
+            s.notification_counts("u", &["a".into()], &[])
                 .await
                 .unwrap()
                 .unread,
@@ -859,12 +910,12 @@ mod tests {
             .await
             .unwrap();
         let items = s
-            .list_notifications("u", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("u", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(items.len(), 1);
         assert_eq!(
-            s.notification_counts("u", &["a".into()]).await.unwrap().all,
+            s.notification_counts("u", &["a".into()], &[]).await.unwrap().all,
             1
         );
 
@@ -897,6 +948,7 @@ mod tests {
                 "u",
                 &["a".into(), "b".into()],
                 NotificationFilter::All,
+                &[],
                 None,
                 10,
             )
@@ -914,6 +966,7 @@ mod tests {
                 "u",
                 &["a".into(), "b".into()],
                 NotificationFilter::All,
+                &[],
                 None,
                 10,
             )
@@ -982,6 +1035,46 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn chat_unread_derives_a_side_channel_conversations_href_from_its_session() {
+        use crate::schema::{VizierChannelId, VizierSession};
+        let (s, _d) = setup();
+        agent(&s, "a");
+        let at = crate::time::now();
+        let session = VizierSession(
+            "a".into(),
+            VizierChannelId::HTTP("ana".into(), "vizier-webui-ap_1".into()),
+            Some("topic-1".into()),
+        );
+        let reply = |key: &str, href: &str| {
+            let mut row = draft(key, "a", at);
+            row.audience_user_id = Some("ana".into());
+            row.category = NotificationCategory::ChatReply;
+            row.href = href.into();
+            row.source_session = Some(session.clone());
+            row
+        };
+        // One row stored under the bare chat path, one under the channel's: one conversation.
+        s.insert_notifications(&[
+            reply("chat:bare", "/a/chat/topic-1"),
+            reply("chat:named", "/a/chat/topic-1?channel=vizier-webui-ap_1"),
+        ])
+        .await
+        .unwrap();
+        let visible = ["a".to_string()];
+        let rows = s.chat_unread("ana", &visible).await.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].href, "/a/chat/topic-1?channel=vizier-webui-ap_1");
+        assert_eq!(rows[0].unread, 2);
+
+        // Reading it by the derived href reads both spellings.
+        assert_eq!(
+            s.mark_chat_read("ana", &rows[0].href, at, &visible).await.unwrap(),
+            2
+        );
+        assert_eq!(s.chat_unread("ana", &visible).await.unwrap(), vec![]);
+    }
+
+    #[tokio::test]
     async fn an_addressed_row_is_listed_counted_and_read_only_by_its_person() {
         let (s, _d) = setup();
         agent(&s, "a");
@@ -994,7 +1087,7 @@ mod tests {
             .unwrap();
 
         let mine = s
-            .list_notifications("ana", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("ana", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(mine.len(), 2);
@@ -1003,19 +1096,19 @@ mod tests {
             .find(|i| i.category == NotificationCategory::ChatReply)
             .unwrap();
         let theirs = s
-            .list_notifications("bob", &["a".into()], NotificationFilter::All, None, 10)
+            .list_notifications("bob", &["a".into()], NotificationFilter::All, &[], None, 10)
             .await
             .unwrap();
         assert_eq!(theirs.len(), 1, "bob does not see ana's conversation");
         assert_eq!(
-            s.notification_counts("ana", &["a".into()])
+            s.notification_counts("ana", &["a".into()], &[])
                 .await
                 .unwrap()
                 .all,
             2
         );
         assert_eq!(
-            s.notification_counts("bob", &["a".into()])
+            s.notification_counts("bob", &["a".into()], &[])
                 .await
                 .unwrap()
                 .all,
@@ -1036,13 +1129,13 @@ mod tests {
 
         // Mark-all covers each person's own visible set only: bob reads the shared row,
         // ana read only her conversation, so the shared row is still unread for her.
-        s.mark_all_notifications_read("bob", crate::time::now(), &["a".into()])
+        s.mark_all_notifications_read("bob", crate::time::now(), &["a".into()], &[])
             .await
             .unwrap();
-        let counts = s.notification_counts("ana", &["a".into()]).await.unwrap();
+        let counts = s.notification_counts("ana", &["a".into()], &[]).await.unwrap();
         assert_eq!((counts.unread, counts.read), (1, 1));
         assert_eq!(
-            s.notification_counts("bob", &["a".into()])
+            s.notification_counts("bob", &["a".into()], &[])
                 .await
                 .unwrap()
                 .unread,
@@ -1078,5 +1171,58 @@ mod tests {
         deleting_an_agent_removes_its_notifications_and_read_rows_only,
         an_addressed_row_is_listed_counted_and_read_only_by_its_person,
         orphan_cleanup_drops_rows_for_agents_that_no_longer_exist,
+        chat_unread_derives_a_side_channel_conversations_href_from_its_session,
     );
+
+    #[tokio::test]
+    async fn a_category_filter_narrows_the_list_the_counts_and_mark_all() {
+        let (s, _d) = setup();
+        agent(&s, "a");
+        let at = crate::time::now();
+        let mut reply = draft("chat:1", "a", at);
+        reply.audience_user_id = Some("ana".into());
+        reply.category = NotificationCategory::ChatReply;
+        s.insert_notifications(&[reply, draft("task", "a", at)]).await.unwrap();
+        let agents = ["a".to_string()];
+        let chat = [NotificationKind::Category(NotificationCategory::ChatReply)];
+
+        let rows = s
+            .list_notifications("ana", &agents, NotificationFilter::All, &chat, None, 10)
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].category, NotificationCategory::ChatReply);
+        assert_eq!(s.notification_counts("ana", &agents, &chat).await.unwrap().all, 1);
+        assert_eq!(s.latest_notification_id("ana", &agents, &chat).await.unwrap(), rows[0].id);
+        assert!(s.latest_notification_id("ana", &agents, &[]).await.unwrap() > rows[0].id);
+        assert_eq!(
+            s.notification_counts("bob", &agents, &chat).await.unwrap().all,
+            0,
+            "a filter never widens what a person may see"
+        );
+
+        // Marking all chats read leaves the task unread.
+        assert_eq!(s.mark_all_notifications_read("ana", at, &agents, &chat).await.unwrap(), 1);
+        assert_eq!(s.notification_counts("ana", &agents, &chat).await.unwrap().unread, 0);
+        assert_eq!(s.notification_counts("ana", &agents, &[]).await.unwrap().unread, 1);
+
+        // Kinds add up: a failed run joins the chats, one that went well does not.
+        let mut failed = draft("task:failed", "a", at);
+        failed.tone = NotificationTone::Failed;
+        s.insert_notifications(&[failed]).await.unwrap();
+        let shown = [chat[0], NotificationKind::Failed];
+        let rows = s
+            .list_notifications("ana", &agents, NotificationFilter::All, &shown, None, 10)
+            .await
+            .unwrap();
+        let kinds: Vec<_> = rows.iter().map(|r| (r.category, r.tone)).collect();
+        assert_eq!(kinds.len(), 2, "{kinds:?}");
+        assert!(kinds.contains(&(NotificationCategory::TaskRun, NotificationTone::Failed)), "{kinds:?}");
+        assert_eq!(s.notification_counts("ana", &agents, &shown).await.unwrap().unread, 1);
+        assert_eq!(
+            s.notification_counts("bob", &agents, &shown).await.unwrap().all,
+            1,
+            "the failure is the agent's, the chat is ana's"
+        );
+    }
 }

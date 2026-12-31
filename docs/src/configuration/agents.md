@@ -182,7 +182,7 @@ Three things decide what a person may do on an agent: their **role**, whether th
 An agent can run slow work in the background (a test suite, several page fetches) and keep talking to you meanwhile. When the work ends, its result reaches the agent once, in its next step or as a new turn that wakes it, and the files it produced become files of the conversation.
 
 - Each background script has a time limit (up to an hour, ten minutes by default).
-- The chat's message box says how many things are **running** and keeps the count until the agent has the results. Press it to see what each script did. A finished script is in the conversation, where its result arrived, and also raises a notification.
+- The chat's message box says how many things are **running** and keeps the count until the agent has the results. Press it to see what each script did. A finished script is in the conversation, where its result arrived, and the agent's reply to it raises a notification.
 - Cancelling from the WebUI is not available yet; ask the agent to cancel. A script that **Send now** moved to the background also ends when you press Stop.
 - Updating or restarting the agent, or restarting the server, interrupts running scripts, and the agent is told. Deleting the agent or the conversation removes them.
 

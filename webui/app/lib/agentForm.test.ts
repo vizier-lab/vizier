@@ -192,6 +192,15 @@ describe('embedding', () => {
     })
 })
 
+describe('BytePlus Agent Plan embeddings', () => {
+    it('accept an empty model, which selects the plan\'s only one', () => {
+        const f = { ...emptyForm(), embeddingProvider: 'byteplus_agent_plan' }
+        expect(problems(f, 'all').embeddingModel).toBeUndefined()
+        expect(toInput(f).embedding).toEqual({ provider: 'byteplus_agent_plan', model: '' })
+        expect(EMBEDDING_PROVIDERS).toContain('byteplus_agent_plan')
+    })
+})
+
 describe('media providers', () => {
     it('gives every listed speech-to-text and image provider a default model', () => {
         for (const provider of STT_PROVIDERS) expect(STT_DEFAULT_MODELS[provider], `stt ${provider}`).toBeTruthy()
@@ -200,6 +209,7 @@ describe('media providers', () => {
         expect(IMAGE_GEN_DEFAULT_MODELS.bedrock).toBe('amazon.nova-canvas-v1:0')
         expect(IMAGE_GEN_DEFAULT_MODELS.venice).toBe('venice-sd35')
         expect(IMAGE_GEN_DEFAULT_MODELS.together).toBe('black-forest-labs/FLUX.1-schnell')
+        expect(IMAGE_GEN_DEFAULT_MODELS.byteplus_agent_plan).toBe('dola-seedream-5.5')
     })
 
     it('gives every text-to-speech provider a default model and voice', () => {
@@ -232,6 +242,22 @@ describe('media providers', () => {
         expect(f.sttModel).toBe('')
         expect(f.imageGenProvider).toBe('openrouter')
         expect(f.imageGenModel).toBe('')
+        expect(f.imageGenCollection).toBe('')
+    })
+
+    it('round-trips an image collection model', () => {
+        const f = { ...emptyForm(), imageGen: true, imageGenCollection: 'collection.abcd1234', imageGenModel: 'm-1234', imageGenSize: '1024x1024' }
+        expect(toInput(f).tools?.image_gen_settings).toMatchObject({
+            collection: { id: 'collection.abcd1234', model: 'm-1234' },
+            size: '1024x1024',
+        })
+        const back = fromDetail(detail({
+            image_gen: true,
+            image_gen_settings: { collection: { id: 'collection.abcd1234', model: 'm-1234' }, size: '1024x1024' },
+        }))
+        expect(back.imageGenCollection).toBe('collection.abcd1234')
+        expect(back.imageGenModel).toBe('m-1234')
+        expect(back.imageGenSize).toBe('1024x1024')
     })
 })
 

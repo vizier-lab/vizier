@@ -277,7 +277,7 @@ See [Skills → HTTP API](../configuration/skills.md#http-api).
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `POST` | `/files/upload` | required | A form (`multipart/form-data`) with the file in `file` → `{ file_id, filename, url }` where `url` is `/api/v1/files/{file_id}` |
-| `GET` | `/files/{file_id}` | none | Download; `Range` supported. `?size=card` or `?size=screen` for a smaller copy of an image |
+| `GET` | `/files/{file_id}` | required | Download a file you uploaded, one in a conversation you may open, or the picture of an agent you may see; any other answers 404. `Range` supported. `?size=card` or `?size=screen` for a smaller copy of an image |
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" -F file=@photo.jpg http://localhost:9999/api/v1/files/upload
@@ -337,12 +337,14 @@ In-app notifications, stored once per event and filtered by the agents the signe
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/notifications?filter=all\|unread\|read&before=&limit=` | Newest first: `items` of `{ id, at, agent_id, category, tone, text, href, read, title?, excerpt? }`, `counts: { all, unread, read }` for the whole visible retained set (independent of `filter`), and `next` (the cursor for `before`, absent on the last page). `limit` 1–50 (default 20) |
+| `GET` | `/notifications?filter=all\|unread\|read&category=&before=&limit=` | Newest first: `items` of `{ id, at, agent_id, category, tone, text, href, read, title?, excerpt? }`, `counts: { all, unread, read }` for the whole visible retained set (independent of `filter`), and `next` (the cursor for `before`, absent on the last page). `limit` 1–50 (default 20) |
 | `GET` | `/notifications/count` | `{ all, unread, read }`, the badge's poll target. Keep the last known counts on failure: never treat it as zero |
 | `PUT` | `/notifications/{id}/read` | `{ "read": true }` marks read, `false` marks unread. Returns the new counts. `400` for a missing/non-boolean body, `404` when the id is missing, invisible, deleted or expired |
-| `POST` | `/notifications/read-all` | Marks every visible unread notification read (including pages not loaded) and returns the counts |
+| `POST` | `/notifications/read-all` | Marks every visible unread notification read (including pages not loaded) and returns the counts. With `category`, only those it names |
 
-Categories are `agent_start_failure`, `agent_setup_ready`, `task_run`, `dream_cycle`, `background_work`, `integration`, `chat_reply` and `agent_changed`; `tone` is `default`, `failed` or `success`. Every category is visible to anyone who can see its agent except `chat_reply`: a WebUI conversation's reply is addressed to the one person whose conversation it is, and nobody else can list, count or read it. `agent_changed` (someone had an agent of yours changed by another agent) is addressed to that agent's owner the same way, and stays after the agent is deleted. `text` is plain text built from stored facts; render it as text, never HTML or Markdown. Notifications come from the event itself (a completed task run, dream cycle, background job, integration write, or an agent's ready/start-failure outcome). Activity on Discord and Telegram never creates a notification, including a background job launched from there (the report still posts in the channel).
+Every route here that answers with counts, and the live stream, takes `category`: one or more names separated by commas. A name is a category, or `failed` for anything whose `tone` is `failed` whatever its category, and a row matching any of them is included (`?category=chat_reply,failed`). The rows and the counts then cover those only; without it they cover everything, and an unknown name is a `400`. The bundled WebUI asks for `chat_reply,failed`, so it shows replies in the person's own chats and failures; everything else is still stored and served to a client that asks.
+
+Categories are `agent_start_failure`, `agent_setup_ready`, `task_run`, `dream_cycle`, `background_work`, `integration`, `chat_reply`, `trigger_result`, `trigger_notice`, `app_driver_lost`, `app_schedule_failed` and `agent_changed`; `tone` is `default`, `failed` or `success`. Every category is visible to anyone who can see its agent except `chat_reply`: a WebUI conversation's reply is addressed to the one person whose conversation it is, and nobody else can list, count or read it. `agent_changed` (someone had an agent of yours changed by another agent) is addressed to that agent's owner the same way, and stays after the agent is deleted. `text` is plain text built from stored facts; render it as text, never HTML or Markdown. Notifications come from the event itself (a completed task run, dream cycle, background job, integration write, or an agent's ready/start-failure outcome). Activity on Discord and Telegram never creates a notification, including a background job launched from there (the report still posts in the channel).
 
 `title` is the conversation's current title (a rename shows at once, "New conversation" before one exists) or the task's title; `excerpt` is a short plain-text preview of what the source said, at most 140 characters and an ellipsis, never tool arguments, tool results or reasoning. Both are omitted when there is none, and for a conversation that belongs to another person. Render both as text.
 
@@ -358,6 +360,7 @@ Every frame is a JSON object with a `type`; ignore types you do not know.
 |---|---|
 | `hello` | First frame on every connection: `counts`, `latest_id` (the highest notification id you may see) and `setups`. It replaces what you hold. If `latest_id` is above the highest id you have seen, fetch `GET /notifications` and treat the rows above it as new |
 | `notification` | A row was created: `item` (always unread) and `counts` |
+| `activity` | Only on a stream opened with `category`: a row it does not name was created. `agent_id` and `category`, nothing of the row itself. A cue to re-read a page about that agent, not a notification |
 | `read` | Your read state changed on any client: `id` (absent for mark-all), `read`, `counts` |
 | `setup` | One agent's setup changed (`state`, the shape of `/utils/setup-state`). At most about four a second per agent while bytes move; a `ready` or `failed` entry is yours to drop a few seconds after it arrives |
 | `setup_cleared` | That agent's setup is gone (`agent_id`) |
@@ -404,7 +407,7 @@ An item is `{ id, at, action, agent_id, agent_name, agent_exists, via_agent_id, 
 |--------|------|-------------|
 | `GET` | `/ping` | `"pong"`, no auth |
 | `GET` | `/utils/timezone` | The server's timezone `{ name, offset }` |
-| `GET` | `/inbox/stream` | WebSocket: live notifications and setup progress (frames `hello`, `notification`, `read`, `setup`, `setup_cleared`, `resync`) |
+| `GET` | `/inbox/stream` | WebSocket: live notifications and setup progress (frames `hello`, `notification`, `activity`, `read`, `setup`, `setup_cleared`, `resync`) |
 | `GET` | `/status` | No auth. `{ online, version, setup_required }`: what the sign-in page shows before anyone has signed in |
 | `GET` | `/utils/capabilities` | No auth. `{ features, version, flavour, max_upload_bytes }`: the sorted [capability names](../configuration/build-flavours.md#what-a-client-reads) of its build, and `full`, `default` or `custom`. A client hides what needs a capability that is not listed; a server that sends no `features` has them all |
 
@@ -501,3 +504,7 @@ To build a turn's activity without gaps or repeats, **open the socket first, the
 A request is recorded when it is accepted and removed when its turn ends. If vizier restarts (or the agent is updated) while a turn runs, the turn resumes from its last saved step: a call that was cut off is closed with a `Stopped:`/`Interrupted:` result and not run again. Its final reply carries `"resumed": true`. Requests that were queued come back in order. `abort` discards all of it. A turn that brings vizier down repeatedly without making progress is given up on with an `error` reply.
 
 Requests to a session that is already processing one are **queued** and run in order after it finishes. `command: "abort"` (and `checkpoint`/`lobotomy`) cancels the in-flight request (you receive `abort`) **and discards the queue**.
+
+## Collections and limits
+
+Collections are read and written under `/api/v1/collections` and listed by the catalogue as providers with `origin: "collection"`. Replies carry `stats.route` and `stats.also_used`. Roles carry `models`, and `POST /api/v1/auth/roles/{role_id}/model-check` previews which agents would stop. Agent responses include `stopped_work` when a role limit or missing collection stops work. Errors gain the kind `model_not_allowed`.

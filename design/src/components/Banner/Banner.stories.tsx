@@ -42,9 +42,34 @@ export const Working: Story = {
   args: {
     tone: "working",
     title: "Updating Vizier to 0.18.0",
+    message: "41.2 MB of 66.5 MB",
+    meta: "62%",
     actions: undefined,
-    children: <ProgressBar compact label="Downloading Vizier 0.18.0" value={62} detail="62% · 41.2 MB of 66.5 MB" />,
+    children: <ProgressBar compact label="Downloading Vizier 0.18.0" value={62} />,
   },
+};
+
+/** An agent getting ready, over its conversation. The spinner is in the agent's color. */
+export const AgentStarting: Story = {
+  args: {
+    tone: "working",
+    title: "Starting Archivist",
+    message: "Downloading speech model 'small' · 412 MB of 1.2 GB",
+    meta: "2 min left · 34%",
+    agentId: "archivist",
+    actions: undefined,
+    children: <ProgressBar compact label="Downloading speech model 'small'" value={34} />,
+  },
+};
+
+/** The same on a phone: the detail goes under the title. */
+export const AgentStartingNarrow: Story = {
+  args: AgentStarting.args,
+  render: (args) => (
+    <div className="w-360">
+      <Banner {...args} />
+    </div>
+  ),
 };
 
 /** The same, at a stage with no measure: the bar runs without a number. */

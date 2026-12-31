@@ -26,6 +26,7 @@ import { rewriteEntityLinks } from '../../lib/entityLinks'
 import { canSendNow, emptyTopic } from '../../lib/frames'
 import { replyAttachments, replyError, replySpoken } from '../../lib/messages'
 import { readChatChoice, writeChatChoice, type ChatChoice } from '../../lib/modelOverride'
+import { useModelNames } from '../../lib/modelNames'
 import { useAgentAllows } from '../../lib/access'
 import { CHANNEL, topicDetail } from '../../api/endpoints/chat'
 import { setTopicNotes } from '../../lib/topicNotes'
@@ -96,6 +97,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     const loaded = useTurns((s) => !!s.meta[key]?.loaded)
     const connection = useConnection((s) => s.state[key]) ?? 'connecting'
     const health = useAgents((s) => s.health[agentId])
+    const modelNames = useModelNames(health?.model?.provider, health?.model?.model)
     const notice = useToasts((s) => s.items[s.items.length - 1])
     const dismissNotice = useToasts((s) => s.dismiss)
     const { open, close, send, sendNow, sendAudio, command, clientEvent, saveClientState, answerQuestions } = useTurns.getState()
@@ -318,7 +320,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
     const waitingFor = question ? (question.kind === 'step' ? 'needs you' : 'waiting for you') : asksSecret ? 'waiting for you' : undefined
 
     return (
-        <Island ref={boxRef} windowed>
+        <Island ref={boxRef} windowed agentId={agentId}>
             <IslandHead
                 data-tauri-drag-region
                 agent={agent}
@@ -420,6 +422,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                     call={
                         call.state && (
                             <LiveCallRow
+                                agentId={agentId}
                                 aria-label="Live voice"
                                 role="group"
                                 state={call.state}
@@ -436,7 +439,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                             />
                         )
                     }
-                    context={usage ? { used: usage.used, window: usage.window, detail: health?.model?.model } : undefined}
+                    context={usage ? { used: usage.used, window: usage.window, detail: models.current?.name ?? modelNames.model } : undefined}
                     disabledReason={health?.state === 'failed' ? `${name} can't answer until it restarts` : connection === 'offline' ? "You're offline" : override?.model && !models.available ? 'This model is unavailable. Choose another one.' : undefined}
                     beforeTools={
                         <SharedTool
@@ -449,7 +452,7 @@ export function Talk({ companion, status, agent, topicId, agents, serverName, on
                     beforeSend={
                         mayChoose && model && (
                             <IslandModel
-                                name={models.current?.name.replace(/^[^:]+:\s+/, '') ?? shortModel(model)}
+                                name={models.current?.name.replace(/^[^:]+:\s+/, '') ?? modelNames.model ?? shortModel(model)}
                                 level={levelInForce(models)}
                                 context={usage ?? undefined}
                                 unavailable={!models.available}
@@ -518,7 +521,7 @@ function Said({ turn, agentId, agentName, live, doing }: { turn: Turn; agentId: 
                 agentId={agentId}
             />
             {!!answer && !spoken && <Markdown>{rewriteEntityLinks(agentId, answer)}</Markdown>}
-            {attachments.length > 0 && <ReplyMedia attachments={attachments} spoken={spoken} openTranscript={!!spoken} delivered />}
+            {attachments.length > 0 && <ReplyMedia attachments={attachments} spoken={spoken} openTranscript={!!spoken} />}
         </>
     )
 }

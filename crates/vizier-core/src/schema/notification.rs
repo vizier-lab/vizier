@@ -7,8 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::VizierSession;
 
-/// What kind of event a notification records. Exposed for semantics and tests; never offered as
-/// a filter.
+/// What kind of event a notification records. A client may ask for some categories only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
@@ -77,6 +76,38 @@ impl NotificationCategory {
             "app_schedule_failed" => Some(Self::AppScheduleFailed),
             "agent_changed" => Some(Self::AgentChanged),
             _ => None,
+        }
+    }
+}
+
+/// What a client may ask to see: a category, or whatever failed. A row matching any of the
+/// kinds asked for is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotificationKind {
+    Category(NotificationCategory),
+    /// Any row with the `failed` tone, whatever its category: a failed task run shares its
+    /// category with those that went well.
+    Failed,
+}
+
+impl NotificationKind {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "failed" => Some(Self::Failed),
+            name => NotificationCategory::parse(name).map(Self::Category),
+        }
+    }
+
+    /// A comma-separated list, as a client names the kinds it wants. `None` when any of them is
+    /// unknown.
+    pub fn parse_list(value: &str) -> Option<Vec<Self>> {
+        value.split(',').map(|name| Self::parse(name.trim())).collect()
+    }
+
+    pub fn matches(self, item: &NotificationItem) -> bool {
+        match self {
+            Self::Category(category) => item.category == category,
+            Self::Failed => item.tone == NotificationTone::Failed,
         }
     }
 }
@@ -261,6 +292,16 @@ mod tests {
             );
         }
         assert_eq!(NotificationCategory::parse("unknown"), None);
+    }
+
+    #[test]
+    fn a_list_of_kinds_parses_whole_or_not_at_all() {
+        assert_eq!(
+            NotificationKind::parse_list("chat_reply, failed"),
+            Some(vec![NotificationKind::Category(NotificationCategory::ChatReply), NotificationKind::Failed])
+        );
+        assert_eq!(NotificationKind::parse_list("chat_reply,nope"), None);
+        assert_eq!(NotificationKind::parse_list(""), None);
     }
 
     #[test]

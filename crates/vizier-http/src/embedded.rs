@@ -58,6 +58,7 @@ impl Dispatcher {
     /// [`InboxConnection::run`] and forwards each frame to its Tauri channel.
     pub async fn open_inbox(
         &self,
+        category: Option<&str>,
         out: flume::Sender<serde_json::Value>,
     ) -> Result<InboxConnection, vizier_core::service::ServiceError> {
         let AuthMode::Desktop { user_id } = &self.state.auth else {
@@ -66,6 +67,6 @@ impl Dispatcher {
         let principal = vizier_core::service::Services::new(self.state.deps.clone())
             .resolve(user_id, vizier_core::auth::AuthMethod::Desktop)
             .await?;
-        InboxConnection::open(&self.state, &principal, out).await
+        InboxConnection::open(&self.state, &principal, category, out).await
     }
 }

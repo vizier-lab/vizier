@@ -1,10 +1,11 @@
-import { Button, PageBar } from '@vizier/design'
+import { Button, PageBar, PageCrown } from '@vizier/design'
 import { useNavigate } from 'react-router'
 import { useMobile } from '../lib/useMobile'
 import { FirstRun } from '../screens/home/FirstRun'
 import { QuietHome } from '../screens/home/QuietHome'
 import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
 import { NotificationsBell } from '../screens/shared/NotificationsBell'
+import { PageBackdrop } from '../screens/shared/PageBackdrop'
 import { PageScroller, ScrollUnder } from '../screens/shared/TopOverlay'
 import { useAgents } from '../stores/agents'
 import { useSession } from '../stores/session'
@@ -20,7 +21,8 @@ export default function Home() {
 
     if (firstRun)
         return (
-            <div className="relative flex min-h-0 flex-1 flex-col">
+            <div className="relative isolate flex min-h-0 flex-1 flex-col">
+                {!mobile && <PageCrown />}
                 {!mobile && (
                     <div className="absolute top-16 right-20 z-10">
                         <NotificationsBell />
@@ -40,9 +42,11 @@ export default function Home() {
     // The phone's header is the shell's, with the bell already in it.
     if (mobile)
         return (
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                <QuietHome phone />
-            </div>
+            <PageBackdrop page="home" narrow>
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                    <QuietHome phone />
+                </div>
+            </PageBackdrop>
         )
 
     const bar = (
@@ -62,10 +66,12 @@ export default function Home() {
         </PageBar>
     )
     return (
-        <ScrollUnder bar={bar}>
-            <PageScroller>
-                <QuietHome phone={false} />
-            </PageScroller>
-        </ScrollUnder>
+        <PageBackdrop page="home">
+            <ScrollUnder bar={bar}>
+                <PageScroller>
+                    <QuietHome phone={false} />
+                </PageScroller>
+            </ScrollUnder>
+        </PageBackdrop>
     )
 }

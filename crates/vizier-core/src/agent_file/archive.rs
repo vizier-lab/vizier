@@ -83,6 +83,23 @@ pub fn check_name(name: &str) -> std::result::Result<(), FileError> {
     if unsafe_name { Err(FileError::UnsafePath(name.to_string())) } else { Ok(()) }
 }
 
+/// An export with more in it than an import reads. No file is made.
+#[derive(Debug)]
+pub struct TooLarge;
+
+impl std::fmt::Display for TooLarge {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "what you picked is too large to export: a file can hold at most {} GB and {MAX_ENTRIES} files, and each file in it at most {} GB",
+            MAX_TOTAL_BYTES >> 30,
+            MAX_ENTRY_BYTES >> 30
+        )
+    }
+}
+
+impl std::error::Error for TooLarge {}
+
 enum Sink {
     Zip(Box<zip::ZipWriter<File>>),
     Folder(PathBuf),
@@ -93,6 +110,7 @@ pub struct ArchiveWriter {
     sink: Sink,
     files: BTreeMap<String, String>,
     parts: BTreeMap<Part, PartSize>,
+    total: u64,
 }
 
 impl ArchiveWriter {
@@ -111,17 +129,12 @@ impl ArchiveWriter {
     }
 
     fn with(sink: Sink) -> Self {
-        Self { sink, files: BTreeMap::new(), parts: BTreeMap::new() }
+        Self { sink, files: BTreeMap::new(), parts: BTreeMap::new(), total: 0 }
     }
 
     /// Adds one file. `part` counts it toward a part; the journal counts its lines instead.
     pub fn add(&mut self, name: &str, bytes: &[u8], part: Option<Part>) -> Result<()> {
-        check_name(name).map_err(|e| anyhow!("{e}"))?;
-        if self.files.contains_key(name) {
-            return Err(anyhow!("'{name}' was written twice"));
-        }
-        self.write(name, bytes)?;
-        self.files.insert(name.to_string(), sha256(bytes));
+        self.put(name, bytes, zip::CompressionMethod::Deflated)?;
         if let Some(part) = part {
             let size = self.parts.entry(part).or_default();
             size.bytes += bytes.len() as u64;
@@ -132,16 +145,41 @@ impl ArchiveWriter {
         Ok(())
     }
 
+    /// Adds a file a conversation holds, counted in the history's bytes but not as a
+    /// conversation. Stored as it is: most are compressed already, and one that packs very well
+    /// would be refused as a zip bomb on import.
+    pub fn add_chat_file(&mut self, name: &str, bytes: &[u8]) -> Result<()> {
+        self.put(name, bytes, zip::CompressionMethod::Stored)?;
+        self.parts.entry(Part::History).or_default().bytes += bytes.len() as u64;
+        Ok(())
+    }
+
+    fn put(&mut self, name: &str, bytes: &[u8], method: zip::CompressionMethod) -> Result<()> {
+        check_name(name).map_err(|e| anyhow!("{e}"))?;
+        if self.files.contains_key(name) {
+            return Err(anyhow!("'{name}' was written twice"));
+        }
+        let size = bytes.len() as u64;
+        // The manifest is one more entry.
+        if size > MAX_ENTRY_BYTES || self.total + size > MAX_TOTAL_BYTES || self.files.len() + 1 >= MAX_ENTRIES {
+            return Err(TooLarge.into());
+        }
+        self.write(name, bytes, method)?;
+        self.total += size;
+        self.files.insert(name.to_string(), sha256(bytes));
+        Ok(())
+    }
+
     /// Counts items of a part whose count isn't one per file (journal lines, artifact folders).
     pub fn count(&mut self, part: Part, items: u64) {
         self.parts.entry(part).or_default().count += items;
     }
 
-    fn write(&mut self, name: &str, bytes: &[u8]) -> Result<()> {
+    fn write(&mut self, name: &str, bytes: &[u8], method: zip::CompressionMethod) -> Result<()> {
         match &mut self.sink {
             Sink::Zip(zip) => {
                 let options = zip::write::SimpleFileOptions::default()
-                    .compression_method(zip::CompressionMethod::Deflated)
+                    .compression_method(method)
                     .large_file(bytes.len() as u64 >= u32::MAX as u64);
                 zip.start_file(name, options)?;
                 zip.write_all(bytes)?;
@@ -168,7 +206,7 @@ impl ArchiveWriter {
             files: std::mem::take(&mut self.files),
         };
         let bytes = serde_json::to_vec_pretty(&manifest)?;
-        self.write(MANIFEST, &bytes)?;
+        self.write(MANIFEST, &bytes, zip::CompressionMethod::Deflated)?;
         if let Sink::Zip(zip) = self.sink {
             zip.finish()?;
         }

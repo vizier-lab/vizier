@@ -1,24 +1,32 @@
 import type { HTMLAttributes } from "react";
 import BoringAvatar from "boring-avatars";
+import { rippleDelay } from "../../components/DotGrid/DotGrid";
 import { cx } from "../../lib/cx";
 import { useAgentColors } from "../../lib/useSchemeColors";
 import { useSigilProfile } from "../../lib/SigilProfiles";
-import { dotColor, mixHex, plainSigil, resolveProfile, themeEnds, toneRamp, type AgentProfile, type ProfileStyle } from "../../lib/agentFace";
+import { dotColor, mixHex, resolveProfile, themeEnds, toneRamp, type AgentProfile, type ProfileStyle } from "../../lib/agentFace";
 import { sigilCells, sigilSignalCell } from "./sigilCells";
 
-export type SigilSize = "mini" | "xs" | "sm" | "md" | "tile" | "rail" | "lg" | "xl";
+export type SigilSize = "mini" | "xs" | "sm" | "md" | "tile" | "rail" | "lg" | "xl" | "portrait";
 
 export type SigilProps = {
   /** The agent id the pattern is drawn from, unless the profile gives a seed. */
   agentId: string;
   /** How the face looks. Defaults to the profile the surrounding `SigilProfilesProvider` has for this agent, then to the plain sigil. */
   profile?: AgentProfile;
-  /** mini 15 (inside a folder tile on the rail), xs 14 (a line naming an agent), sm 22 (chat), md 34 (switcher, cards), tile 44 (a style choice), rail 42 (the app rail), lg 64 (new agent preview), xl 86 (config identity). */
+  /** mini 15 (inside a folder tile on the rail), xs 14 (a line naming an agent), sm 22 (chat), md 34 (switcher, cards), tile 44 (a style choice), rail 42 (the app rail), lg 64 (new agent preview), xl 86 (config identity), portrait 240 (fills the top of an `AgentPortrait`, which rounds it). */
   size?: SigilSize;
   /** Turns the signal dot emerald while the agent is live. Only a sigil has one. */
   live?: boolean;
+  /** The agent is at work: its dots light in a ripple from the middle. A pattern or a picture has no dots and stays still. */
+  working?: boolean;
   /** A picture the agent was given: drawn in place of the pattern, so there is no signal dot to show it live. */
   image?: string;
+  /**
+   * On the rail, what the face sits in. A `key`'s face fills it. In
+   * a `well` a plain face is only its dots, and one with a fill of its own is smaller, so the well shows around it.
+   */
+  seat?: "key" | "well";
   /** Accessible name, e.g. the agent's name. Decorative when omitted. */
   label?: string;
 } & HTMLAttributes<HTMLSpanElement>;
@@ -33,6 +41,7 @@ export const SIGIL_SIZES: Record<SigilSize, { box: number; grid: number; radius:
   rail: { box: 42, grid: 31, radius: 9 },
   lg: { box: 64, grid: 47, radius: 14 },
   xl: { box: 86, grid: 63, radius: 19 },
+  portrait: { box: 240, grid: 152, radius: 0 },
 };
 
 /** The styles boring-avatars draws; the sigil is drawn here. */
@@ -43,11 +52,10 @@ const GENERATED: Record<Exclude<ProfileStyle, "sigil">, "bauhaus" | "ring" | "pi
 };
 
 /** An agent's face: the 8×8 identicon by default, or the style, color and pattern its owner chose (B3). */
-export function Sigil({ agentId, profile, size = "md", live = false, image, label, className, style, ...rest }: SigilProps) {
+export function Sigil({ agentId, profile, size = "md", live = false, working = false, image, seat, label, className, style, ...rest }: SigilProps) {
   const known = useSigilProfile(agentId);
   const face = resolveProfile(profile ?? known, agentId);
   const tokens = useAgentColors();
-  const { box, grid, radius } = SIGIL_SIZES[size];
 
   // Color needs the theme's resolved values; without them (no stylesheet) the face stays plain.
   const shade = face.color !== "plain" && tokens ? tokens.slots[face.color] : null;
@@ -57,17 +65,21 @@ export function Sigil({ agentId, profile, size = "md", live = false, image, labe
 
   const drawn = !image && face.style !== "sigil" && tokens ? face.style : null;
   const cells = !image && !drawn ? sigilCells(face.seed) : null;
-  const plain = cells && !shade && tokens ? plainSigil(tokens) : null;
+  const bare = seat === "well" && !!cells && !shade;
+  const { box, grid, radius } = SIGIL_SIZES[seat === "well" && !bare ? "md" : size];
   const signal = live && cells ? sigilSignalCell(cells) : -1;
 
   return (
     <span
+      data-agent={agentId}
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
       className={cx(
         "inline-flex shrink-0 items-center justify-center overflow-hidden border",
-        shade ? undefined : "border-border-strong bg-ground",
+        bare ? "border-transparent" : shade && !image ? undefined : "border-border-strong bg-ground",
+        // The key around it draws the edge.
+        seat === "key" && "border-0",
         className,
       )}
       style={{
@@ -75,7 +87,7 @@ export function Sigil({ agentId, profile, size = "md", live = false, image, labe
         height: box,
         borderRadius: radius,
         ...(shade && !image ? { backgroundColor: shade, borderColor: edge ?? undefined } : null),
-        ...(plain ? { backgroundColor: plain.ground } : null),
+        ...(seat === "key" ? { width: "100%", height: "100%", borderRadius: "inherit" } : null),
         ...style,
       }}
       {...rest}
@@ -96,8 +108,8 @@ export function Sigil({ agentId, profile, size = "md", live = false, image, labe
                 cx={(i % 8) * 2 + 1}
                 cy={Math.floor(i / 8) * 2 + 1}
                 r={i === signal && dots ? 0.8 : 0.7}
-                className={i === signal ? "fill-live" : dots ? undefined : "fill-fg"}
-                style={i !== signal && (dots ?? plain) ? { fill: dots ?? plain?.dots } : undefined}
+                className={cx(i === signal ? "fill-live" : dots ? undefined : "fill-fg", working && "animate-dot-ripple motion-reduce:animate-none")}
+                style={{ ...(i !== signal && dots ? { fill: dots } : null), ...(working ? { animationDelay: rippleDelay(i) } : null) }}
                 stroke={i === signal && dots ? dots : undefined}
                 strokeWidth={i === signal && dots ? 0.28 : undefined}
               />

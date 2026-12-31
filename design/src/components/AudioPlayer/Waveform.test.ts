@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resampleLevels, tailLevels } from "./Waveform";
+import { litDots, resampleLevels, tailLevels } from "./Waveform";
 
 describe("a waveform's bars", () => {
   it("stretches a recording's levels to the bars that fit, keeping both ends", () => {
@@ -13,5 +13,10 @@ describe("a waveform's bars", () => {
     expect(tailLevels([0.5, 0.7], 4)).toEqual([0, 0, 0.5, 0.7]);
     expect(tailLevels([0.1, 0.2, 0.3, 0.4, 0.5], 3)).toEqual([0.3, 0.4, 0.5]);
     expect(tailLevels([0.4], 0)).toEqual([]);
+  });
+
+  it("lights one, three or five dots around the middle, whatever the level", () => {
+    expect([0, 0.3, 0.5, 0.7, 1].map(litDots)).toEqual([1, 1, 3, 5, 5]);
+    expect([-1, 4].map(litDots)).toEqual([1, 5]);
   });
 });

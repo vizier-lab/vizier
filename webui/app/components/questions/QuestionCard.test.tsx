@@ -86,8 +86,8 @@ describe('a closed question card', () => {
     })
 
     it('says so when it was dismissed or withdrawn', () => {
-        expect(draw(set({ state: 'declined' }))).toContain('Dismissed')
-        expect(draw(set({ state: 'withdrawn' }))).toContain('Withdrawn')
+        expect(draw(set({ state: 'declined' }))).toContain('dismissed')
+        expect(draw(set({ state: 'withdrawn' }))).toContain('withdrawn')
     })
 
     it('uses design tokens only: no literal colour in the card', () => {

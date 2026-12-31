@@ -206,6 +206,75 @@ describe('markdown math', () => {
     })
 })
 
+describe('inline HTML', () => {
+    /** Without React's hydration comments between two text nodes. */
+    const bare = (markdown: string) => draw(markdown).replace(/<!--.*?-->/g, '')
+
+    it('draws the bare formatting tags', () => {
+        const html = draw('<u>under</u> x<sup>2</sup> H<sub>2</sub>O <mark>**hot**</mark> <kbd>Ctrl</kbd>')
+        expect(html).toContain('<u>under</u>')
+        expect(html).toContain('<sup>2</sup>')
+        expect(html).toContain('<sub>2</sub>')
+        expect(html).toContain('<mark><strong>hot</strong></mark>')
+        expect(html).toMatch(/<kbd [^>]*>Ctrl<\/kbd>/)
+    })
+
+    it('breaks a line at <br>, in a table cell too', () => {
+        expect(bare('| a |\n| - |\n| 1<br>2 |')).toMatch(/<td>1<br\/>\s*2<\/td>/)
+    })
+
+    it('keeps any other HTML, and an unclosed or crossed tag, as the text it is', () => {
+        for (const md of ['a <u>b', 'a </u> b', 'a <u onclick="x()">b</u>', 'a <script>x</script>', 'a <img src=x onerror=y>']) {
+            expect(text(draw(md))).toBe(md)
+        }
+        expect(bare('a <u>b <sup>c</u> d</sup>')).toContain('<u>b &lt;sup&gt;c</u> d&lt;/sup&gt;')
+        expect(draw('`<u>x</u>`')).toContain('&lt;u&gt;')
+    })
+})
+
+describe('callouts', () => {
+    it('draws each of the five kinds, without its tag', () => {
+        for (const kind of ['NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'caution']) {
+            const html = draw(`> [!${kind}]\n> Mind **this**.\n>\n> - one`)
+            expect(html).toContain('<aside')
+            expect(html).toContain('<strong>this</strong>')
+            expect(html).toContain('<li>one</li>')
+            expect(text(html)).not.toContain('[!')
+        }
+    })
+
+    it('leaves any other quote a quote', () => {
+        for (const md of ['> plain', '> [!NOTE] on the same line', '> [!NOTE]**x**', '> [!OTHER]\n> x']) {
+            expect(draw(md)).toContain('<blockquote>')
+            expect(draw(md)).not.toContain('<aside')
+        }
+    })
+})
+
+describe('footnotes', () => {
+    it('stay in the page, and two messages keep their own', () => {
+        const html = renderToString(
+            <>
+                <Markdown>{'a[^1]\n\n[^1]: first'}</Markdown>
+                <Markdown>{'b[^1]\n\n[^1]: second'}</Markdown>
+            </>
+        )
+        const refs = [...html.matchAll(/href="#([^"]+-fn-1)"/g)].map((m) => m[1])
+        expect(new Set(refs).size).toBe(2)
+        for (const id of refs) expect(html).toContain(`<li id="${id}"`)
+        expect(html).not.toContain('target="_blank"')
+    })
+})
+
+describe('task lists', () => {
+    it('says which are done', () => {
+        const html = draw('- [x] one\n- [ ] two')
+        expect(html).not.toContain('<input')
+        expect(html).toContain('Done:')
+        expect(html).toContain('To do:')
+    })
+})
+
 describe('markdown diagrams', () => {
     // Drawn on the client, so a render without effects shows the source — which is also the
     // fallback when mermaid cannot parse it.
@@ -220,6 +289,13 @@ describe('markdown diagrams', () => {
 describe('entity links in markdown (spec 066)', () => {
     it('renders a live entity link as an internal link', () => {
         expect(drawRouted('[report](/oz/artifacts?artifact=report)')).toContain('href="/oz/artifacts?artifact=report"')
+    })
+
+    it('draws a link into Vizier as a key of its kind, and a website as a link', () => {
+        expect(drawRouted('[a](/oz/memory/infra/qdrant)')).toContain('data-entity-key="memory"')
+        expect(drawRouted('[a](/oz/tasks/weekly)')).toContain('data-entity-key="task"')
+        expect(drawRouted('[a](/oz/settings)')).not.toContain('data-entity-key="')
+        expect(draw('[a](https://example.com)')).not.toContain('data-entity-key="')
     })
 
     it('renders a resolved-missing entity link broken, going nowhere', () => {

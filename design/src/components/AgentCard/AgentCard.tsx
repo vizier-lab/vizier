@@ -34,7 +34,7 @@ export function AgentCard({ agentId, name, description, state, detail, model, ow
         <Sigil agentId={agentId} live={state === "live" || state === "running"} />
         <span className="flex min-w-0 flex-col gap-2">
           <span className="flex items-center gap-8">
-            <span className="truncate type-body-strong text-fg">{name}</span>
+            <span data-agent={agentId} className="truncate type-body-strong text-fg">{name}</span>
             {owned && <Badge tone="rank">Owner</Badge>}
           </span>
           {description && <span className="truncate type-small text-muted">{description}</span>}

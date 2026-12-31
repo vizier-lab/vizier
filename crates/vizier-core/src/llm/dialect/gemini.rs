@@ -198,6 +198,10 @@ fn encode_user_part(part: &Part) -> Value {
     }
 }
 
+/// Google's documented value for a tool call without a thought signature (another model's call,
+/// or a resumed turn).
+pub const NO_THOUGHT_SIGNATURE: &str = "skip_thought_signature_validator";
+
 fn encode_assistant_part(part: &AssistantPart) -> Value {
     let signature = |pd: &Option<Value>| {
         pd.as_ref()
@@ -214,9 +218,11 @@ fn encode_assistant_part(part: &AssistantPart) -> Value {
             ..
         } => {
             let mut p = json!({"thought": false, "functionCall": {"name": name, "args": arguments}});
-            if let Some(sig) = signature(provider_data) {
-                p["thoughtSignature"] = json!(sig);
-            }
+            // Gemini wants a signature on tool calls of the current turn; a call carried over
+            // from another model or a resumed turn has none, so send its documented placeholder.
+            p["thoughtSignature"] = json!(
+                signature(provider_data).unwrap_or_else(|| NO_THOUGHT_SIGNATURE.to_string())
+            );
             p
         }
         AssistantPart::Reasoning {
@@ -614,6 +620,43 @@ mod tests {
         );
         assert_eq!(body["toolConfig"]["functionCallingConfig"]["mode"], "NONE");
         assert!(body.get("generationConfig").is_none());
+    }
+
+    #[test]
+    fn a_tool_call_without_a_signature_gets_the_documented_placeholder() {
+        use crate::llm::auth::{KeyStyle, StaticKey};
+        let m = ResolvedModel {
+            provider: crate::config::provider::ProviderId::GOOGLE,
+            model: "gemini".into(),
+            dialect: crate::llm::dialect::DialectKind::Gemini,
+            base_url: "https://example.invalid".into(),
+            credential: StaticKey::shared(KeyStyle::Bearer, Some("k".into())),
+            ..ResolvedModel::test("gemini")
+        };
+        let req = CompletionRequest {
+            messages: vec![
+                Message::user_text("go").unwrap(),
+                Message::Assistant(vec![AssistantPart::ToolCall {
+                    id: "f".into(),
+                    name: "f".into(),
+                    arguments: json!({"a": 1}),
+                    provider_data: None,
+                }]),
+                Message::tool_result("f", "ok"),
+            ],
+            tools: vec![],
+            tool_choice: None,
+            max_tokens: None,
+        };
+        let body = Gemini.encode(&prepare(req, &m, SystemStyle::Field), &m);
+        assert_eq!(
+            body["contents"][1]["parts"],
+            json!([{
+                "thought": false,
+                "thoughtSignature": NO_THOUGHT_SIGNATURE,
+                "functionCall": {"name": "f", "args": {"a": 1}}
+            }])
+        );
     }
 
     #[test]

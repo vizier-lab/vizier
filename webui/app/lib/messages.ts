@@ -2,6 +2,7 @@
 
 import type {
     ChatMessage,
+    RouteReason,
     VizierAttachment,
     VizierRequestContent,
     VizierResponseContent,
@@ -123,11 +124,73 @@ export function replyError(content: VizierResponseContent): { kind: string; mess
  * "anthropic/claude-sonnet-5-5 · 6.1k in · 712 out · ~$0.03". `totalMs` adds the turn's whole
  * time, for a turn in several parts, whose trails each show only their own.
  */
-export function statsLine(stats: VizierResponseStats & { provider?: string; model?: string }, price?: Price | null, totalMs?: number): string {
+const CAUSES: Record<string, string> = {
+    rate_limited: 'the model was rate limited',
+    unavailable: 'the model was unavailable',
+    key_rejected: 'the key was rejected',
+    no_credit: 'there was no credit left',
+    missing: 'the model was missing',
+    too_long: 'the chat was too long for it',
+    no_images: 'it could not read images',
+    no_references: 'it could not use reference images',
+    bad_size: 'it did not understand the size',
+    paused: 'it was paused after a failure',
+    not_connected: 'the provider was not connected',
+}
+
+/** The reason in plain words, for hover, focus and screen readers. */
+export function reasonWords(reason: RouteReason): string {
+    if (reason.kind === 'rule') {
+        if (reason.when === 'topic' && reason.topic) return `chosen because the message is about “${reason.topic}”`
+        if (reason.when === 'images') return 'chosen because the message has an image'
+        if (reason.when === 'long_chat') return 'chosen because the chat is long'
+        if (reason.when === 'references') return 'chosen because the request uses reference images'
+        return 'chosen by a rule'
+    }
+    return `the model before it failed (${CAUSES[reason.cause] ?? reason.cause})`
+}
+
+/** The quiet "answered by" fact, or null for a direct reply, the usual model, or a collection. */
+export function routeFact(stats: VizierResponseStats | undefined, modelName?: string): { model: string; because: string } | null {
+    const route = stats?.route
+    if (!route?.reason || route.collection) return null
+    const answered = route.reason.kind === 'fallback' && stats?.model ? stats.model : route.chosen.model
+    return { model: modelName ?? answered, because: reasonWords(route.reason) }
+}
+
+/** Price of the other real models that worked on the reply. */
+export function alsoUsedCost(stats: VizierResponseStats, prices?: Record<string, Price | null>): number {
+    return (stats.also_used ?? []).reduce((total, model) => {
+        const price = prices?.[`${model.provider}/${model.model}`]
+        if (!price) return total
+        return (
+            total +
+            estimateCost(
+                {
+                    total_input_tokens: model.input_tokens,
+                    total_cached_input_tokens: model.cached_input_tokens ?? 0,
+                    total_cache_creation_input_tokens: model.cache_creation_input_tokens ?? 0,
+                    total_output_tokens: model.output_tokens,
+                },
+                price
+            )
+        )
+    }, 0)
+}
+
+export function statsLine(
+    stats: VizierResponseStats & { provider?: string; model?: string },
+    price?: Price | null,
+    totalMs?: number,
+    extraCost = 0,
+    names?: { provider?: string; model?: string }
+): string {
     const parts: string[] = []
-    if (stats.model) parts.push(stats.provider ? `${stats.provider}/${stats.model}` : stats.model)
+    const provider = names?.provider ?? stats.provider
+    const model = names?.model ?? stats.model
+    if (model) parts.push(provider ? `${provider}/${model}` : model)
     parts.push(`${abbreviate(stats.total_input_tokens)} in`, `${abbreviate(stats.total_output_tokens)} out`)
-    if (price) parts.push(formatCost(estimateCost(stats, price)))
+    if (price || extraCost) parts.push(formatCost((price ? estimateCost(stats, price) : 0) + extraCost))
     if (totalMs !== undefined) parts.push(duration(totalMs))
     return parts.join(' · ')
 }

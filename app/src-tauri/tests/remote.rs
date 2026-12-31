@@ -189,7 +189,7 @@ async fn an_ended_session_signs_the_account_out() {
     let reply = remote.api("GET", "/auth/users/me", None, vec![]).await.unwrap();
     assert_eq!(reply.status, 401);
     assert_eq!(count.load(Ordering::SeqCst), 1);
-    let refused = remote.open_inbox(Box::new(|_| {})).await.err().expect("refused");
+    let refused = remote.open_inbox(None, Box::new(|_| {})).await.err().expect("refused");
     assert_eq!(refused.status, 401);
     assert_eq!(count.load(Ordering::SeqCst), 2);
 }
@@ -200,7 +200,7 @@ async fn the_inbox_streams_over_a_socket() {
     let (remote, _) = signed_in(&server).await;
     let (tx, rx) = flume::unbounded::<Value>();
     let stream = remote
-        .open_inbox(Box::new(move |frame| {
+        .open_inbox(None, Box::new(move |frame| {
             let _ = tx.send(frame);
         }))
         .await
@@ -381,7 +381,7 @@ async fn turning_web_access_off_ends_what_is_already_connected() {
     let (remote, _) = signed_in(&server).await;
     let (tx, rx) = flume::unbounded::<Value>();
     let _stream = remote
-        .open_inbox(Box::new(move |frame| {
+        .open_inbox(None, Box::new(move |frame| {
             let _ = tx.send(frame);
         }))
         .await

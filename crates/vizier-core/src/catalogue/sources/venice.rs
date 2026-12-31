@@ -1,5 +1,5 @@
 //! Venice's own price list: `GET /api/v1/models?type=text|
-//! image|tts`, public. Authoritative for `venice` only. The list states no units; Venice's
+//! image|tts|inpaint`, public. Authoritative for `venice` only. The list states no units; Venice's
 //! pricing page gives text per 1M tokens, images per image and speech per 1M characters, and the
 //! committed seed's `venice-sd35` ($0.01 an image) matches the figure spec 065 copied from it.
 
@@ -19,7 +19,7 @@ use crate::schema::usage::UsageKind;
 
 const SEED: &str = include_str!("../../../assets/catalogue/venice.json");
 const URL: &str = "https://api.venice.ai/api/v1/models?type=";
-const TYPES: [&str; 3] = ["text", "image", "tts"];
+const TYPES: [&str; 4] = ["text", "image", "tts", "inpaint"];
 pub const SCHEMA: i64 = 1;
 
 pub fn source() -> ProviderList {
@@ -98,6 +98,7 @@ fn image(row: &Value) -> Option<Price> {
         }
     }
     let default = usd(pricing.get("generation"))
+        .or_else(|| usd(pricing.get("inpaint")))
         .or_else(|| variants.get("1K").copied())
         .or_else(|| variants.values().copied().reduce(f64::min))?;
     Some(Price {
@@ -132,6 +133,7 @@ pub fn parse(value: &Value) -> Result<SourceData, String> {
     for (key, kind, read) in [
         ("image", UsageKind::Image, image as fn(&Value) -> Option<Price>),
         ("tts", UsageKind::Speech, tts),
+        ("inpaint", UsageKind::Image, image as fn(&Value) -> Option<Price>),
     ] {
         for row in rows(key) {
             let (Some(id), Some(price)) = (id_of(&row), read(&row)) else {
@@ -181,6 +183,8 @@ mod tests {
         let v = ProviderId::VENICE;
         let sd = s.price(&v, "venice-sd35", UsageKind::Image).expect("venice-sd35");
         assert_eq!(sd.per_image.unwrap().default, 0.01, "Venice's published $0.01 an image");
+        let edit = s.price(&v, "seedream-v5-5-edit", UsageKind::Image).expect("seedream-v5-5-edit");
+        assert!(edit.per_image.is_some(), "an edit model's price comes from the inpaint list");
         let data = s.data();
         let p = &data.providers[&v];
         assert!(p.models.len() > 50, "{}", p.models.len());

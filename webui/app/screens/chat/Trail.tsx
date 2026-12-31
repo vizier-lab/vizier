@@ -6,6 +6,7 @@ import {
     DeliveryLine,
     Fold,
     Icon,
+    LiveTool,
     Notice,
     RunDetail,
     ScriptCall,
@@ -35,7 +36,7 @@ import { mediaCallLine } from '../../lib/usage'
 
 /** The agent's own tools, for naming the calls on its trail (and in a delivered script's record). */
 const Tools = createContext<ToolContext>(EMPTY_CONTEXT)
-/** The agent whose trail this is, for reading a step's media usage. */
+/** The agent whose trail this is, for a step's color and media usage. */
 const AgentOf = createContext<string | undefined>(undefined)
 
 /**
@@ -317,6 +318,7 @@ export function Run({
 }
 
 function Event({ event, live }: { event: TrailEvent; live: boolean }) {
+    const agentId = useContext(AgentOf)
     const tools = useContext(Tools)
     switch (event.kind) {
         case 'thought':
@@ -356,6 +358,7 @@ function Event({ event, live }: { event: TrailEvent; live: boolean }) {
                     icon={<CallGlyphIcon glyph={used[0]?.glyph ?? { icon: 'code' }} size={13} />}
                     more={used.length > 1 ? used.length - 1 : undefined}
                     state={state}
+                    agentId={agentId}
                     duration={time}
                 >
                     {event.detachedId ? (
@@ -407,18 +410,24 @@ type Props = {
 /** Glyphs shown on the line before the rest are counted. */
 const LINE_TOOLS = 3
 
-/** The kinds of tool used; while it works, the one in use now is live. */
-function glyphs(trail: TrailEvent[], tools: ToolContext, live: boolean): ReactNode {
+/** The kinds of tool used; while it works, the one in use now is live, in the agent's color when given one. */
+function glyphs(trail: TrailEvent[], tools: ToolContext, live: boolean, agentId?: string): ReactNode {
     const { kinds, newest } = workKinds(trail, tools)
     if (kinds.length === 0) return undefined
     const more = kinds.length - LINE_TOOLS
     return (
         <>
-            {kinds.slice(0, LINE_TOOLS).map((k) => (
-                <span key={k.key} className={live && k.key === newest ? 'flex text-live-text motion-safe:animate-pulse' : 'flex'}>
-                    <CallGlyphIcon glyph={k.glyph} size={13} />
-                </span>
-            ))}
+            {kinds.slice(0, LINE_TOOLS).map((k) =>
+                live && k.key === newest ? (
+                    <LiveTool key={k.key} agentId={agentId}>
+                        <CallGlyphIcon glyph={k.glyph} size={13} />
+                    </LiveTool>
+                ) : (
+                    <span key={k.key} className="flex">
+                        <CallGlyphIcon glyph={k.glyph} size={13} />
+                    </span>
+                )
+            )}
             {more > 0 && <span className="type-mono-xs">+{more}</span>}
         </>
     )
@@ -468,12 +477,13 @@ export function Trail({
         <Tools.Provider value={tools}>
         <AgentOf.Provider value={agentId}>
         <ActivityTrail
-            state={live ? 'live' : failed || aborted ? 'failed' : 'done'}
+            // Stopping is the person's choice, not a failure.
+            state={live ? 'live' : failed ? 'failed' : 'done'}
             title={agentName ? words : sentence}
             agentId={agentId}
             agentName={agentName && agentId ? <AgentName agentId={agentId}>{agentName}</AgentName> : agentName}
             counts={time}
-            tools={glyphs(trail, tools, live)}
+            tools={glyphs(trail, tools, live, agentId)}
             // Folded by default, live too: the line says what it is doing; the steps are a click away.
             defaultExpanded={false}
         >

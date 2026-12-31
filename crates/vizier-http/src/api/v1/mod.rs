@@ -6,7 +6,7 @@ use reqwest::StatusCode;
 
 use crate::{
     api::v1::agents::agents,
-    auth::middleware::{PermissionState, optional_auth, require_auth, require_permission},
+    auth::middleware::{PermissionState, files_cookie, optional_auth, require_auth, require_permission},
     models::{
         self,
         response::{APIResponse, api_response},
@@ -18,6 +18,7 @@ pub mod agents;
 pub mod auth;
 pub mod catalogue;
 pub mod agent_changes;
+pub mod collections;
 pub mod connections;
 pub mod rail;
 pub mod search;
@@ -199,6 +200,17 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
                 .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
         .route(
+            "/auth/roles/{role_id}/model-check",
+            post(auth::role_model_check)
+                .layer(middleware::from_fn_with_state(
+                    PermissionState {
+                        permission: "roles:manage".to_string(),
+                    },
+                    require_permission,
+                ))
+                .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
+        )
+        .route(
             "/auth/roles/{role_id}",
             delete(auth::delete_role)
                 .layer(middleware::from_fn_with_state(
@@ -260,7 +272,14 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
             post(files::upload_file)
                 .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
-        .route("/files/{file_id}", get(files::download_file))
+        // The one route that also takes the session from a cookie: a page's pictures and players
+        // load it themselves and can send no header.
+        .route(
+            "/files/{file_id}",
+            get(files::download_file)
+                .layer(middleware::from_fn_with_state(state.clone(), require_auth))
+                .layer(middleware::from_fn(files_cookie)),
+        )
         // Webhook triggers: public, the trigger's own secret is the proof. The body
         // limit is above the kind's own cap, so size is refused only after authentication.
         .route(
@@ -340,6 +359,17 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
         .nest(
             "/providers",
             providers::providers()
+                .layer(middleware::from_fn_with_state(
+                    PermissionState {
+                        permission: "settings:providers".to_string(),
+                    },
+                    require_permission,
+                ))
+                .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
+        )
+        .nest(
+            "/collections",
+            collections::collections()
                 .layer(middleware::from_fn_with_state(
                     PermissionState {
                         permission: "settings:providers".to_string(),

@@ -175,7 +175,7 @@ function ProblemsButton({ problems }: { problems: Problem[] }) {
             </span>
             {open && (
                 <Floating anchor={anchor} align="end" width={340}>
-                    <div ref={panel} role="dialog" aria-label="Problems on this page" className="rounded-lg border border-border-strong bg-panel p-10 shadow-lg">
+                    <div ref={panel} role="dialog" aria-label="Problems on this page" className="max-h-[inherit] overflow-y-auto rounded-lg border border-border-strong bg-panel p-10 shadow-lg [overflow-wrap:anywhere]">
                         <div className="mb-6 flex items-center gap-6">
                             <span className="flex-1 type-ui-medium text-fg">
                                 {problems.length} problem{problems.length === 1 ? '' : 's'} on this page

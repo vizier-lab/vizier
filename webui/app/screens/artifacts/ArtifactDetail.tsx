@@ -1,9 +1,10 @@
-import { KeyValueList, Skeleton, TextLink } from '@vizier/design'
+import { KeyValueList, Skeleton } from '@vizier/design'
 import { useEffect, useState, type ReactNode } from 'react'
 import { CHANNEL } from '../../api/endpoints/chat'
 import { getArtifact, type ArtifactDetail as Detail, type ArtifactItem } from '../../api/endpoints/artifacts'
 import { actionLabel, bytesLabel, kindName, referenceLabel } from '../../lib/artifacts'
 import { absoluteTime, relativeTime } from '../../lib/format'
+import { DeleteButton } from '../shared/Entries'
 
 /** The preview's panel for an artifact: where it is from, where it is used and who changed it. */
 export function ArtifactDetail({ artifact, onDelete }: { artifact: ArtifactItem; onDelete?: () => void }) {
@@ -66,7 +67,7 @@ export function ArtifactDetail({ artifact, onDelete }: { artifact: ArtifactItem;
                     </Part>
                 </>
             )}
-            {onDelete && <TextLink tone="danger" className="self-start" onClick={onDelete}>Delete this file</TextLink>}
+            {onDelete && <DeleteButton className="self-start" onClick={onDelete}>Delete this file</DeleteButton>}
         </div>
     )
 }

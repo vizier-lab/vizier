@@ -1,14 +1,17 @@
-import { CodeBlock, MentionChip, Prose } from '@vizier/design'
-import { createContext, useContext, useMemo, type ComponentProps } from 'react'
+import { CodeBlock, EntityKey, MentionChip, Prose } from '@vizier/design'
+import { createContext, memo, useContext, useId, useMemo, type ComponentProps, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeKatex from 'rehype-katex'
-import { Link } from 'react-router'
+import { Link, useHref, useLinkClickHandler } from 'react-router'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
-import { EntityBroken, entityFromHref, linkKey, rewriteEntityLinks } from '../../lib/entityLinks'
+import { EntityBroken, entityFromHref, linkKey, rewriteEntityLinks, type LinkTarget } from '../../lib/entityLinks'
 import { highlightCode } from '../../lib/highlight'
+import { proseElements, scrollToTarget } from '../../lib/proseElements'
 import { remarkBreaks } from '../../lib/remarkBreaks'
+import { remarkCallouts } from '../../lib/remarkCallouts'
 import { remarkGuardedMath } from '../../lib/remarkGuardedMath'
+import { remarkInlineHtml } from '../../lib/remarkInlineHtml'
 import { remarkSlashWords } from '../../lib/remarkSlashWords'
 import { rewriteTexDelimiters } from '../../lib/texDelimiters'
 import { Mermaid } from './Mermaid'
@@ -19,7 +22,7 @@ type Props = {
     tone?: ComponentProps<typeof Prose>['tone']
     /** A person's message: every `/word` in it is drawn in the live colour. */
     slashWords?: boolean
-    /** The agent whose `[[artifact:x]]`-style entity links the text may carry: they become links
+    /** The agent whose `[[artifact:x]]` and `[[bundle/document]]` links the text may carry: they become links
      * to that agent's pages. Unset, they stay text. */
     entities?: string
 }
@@ -27,7 +30,7 @@ type Props = {
 // Module level: a fresh plugin array on every render re-parses the whole document each time.
 // The guard comes before the breaks: the text it puts back is prose, and prose breaks on a
 // newline like every other prose.
-const PLUGINS: NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']> = [remarkGfm, remarkMath, remarkGuardedMath, remarkBreaks]
+const PLUGINS: NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']> = [remarkGfm, remarkMath, remarkGuardedMath, remarkInlineHtml, remarkCallouts, remarkBreaks]
 const PERSON_PLUGINS: NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']> = [...PLUGINS, remarkSlashWords]
 
 // KaTeX is the one rehype pass. It rewrites math nodes only — `inlineMath` and `math`, which
@@ -55,26 +58,38 @@ function InlineCode({ text }: { text: string }) {
     const mentions = useContext(MentionHandles)
     const handle = text.startsWith('@') ? text.slice(1) : null
     if (mentions && handle && mentions.handles.has(handle)) {
-        return <MentionChip handle={handle} tone={handle === mentions.me ? 'you' : 'resolved'} />
+        return <MentionChip data-agent={handle} handle={handle} tone={handle === mentions.me ? 'you' : 'resolved'} />
     }
     return <code>{text}</code>
 }
 
+/** A link to something of an agent's: a key, which still opens in a new tab when asked to. */
+function EntityLink({ to, kind, children }: { to: string; kind: LinkTarget['kind']; children: ReactNode }) {
+    return (
+        <EntityKey kind={kind} href={useHref(to)} onClick={useLinkClickHandler(to)}>
+            {children}
+        </EntityKey>
+    )
+}
+
 const components: ComponentProps<typeof ReactMarkdown>['components'] = {
+    ...proseElements,
     // A link into the app (a memory wiki link) stays in the tab; anything else opens a new one.
     // An entity link the enclosing scope resolved as missing draws broken, and goes nowhere.
     a: ({ node: _n, href, children, ...p }) => {
         if (href?.startsWith('/') && !href.startsWith('//')) {
             const Broken = useContext(EntityBroken)
-            const entity = Broken && entityFromHref(href)
-            if (entity && Broken.has(linkKey(entity.kind, entity.name)))
+            const entity = entityFromHref(href)
+            if (entity && Broken?.has(linkKey(entity.kind, entity.name)))
                 return (
                     <span className="text-faint line-through" title="Not found">
                         {children}
                     </span>
                 )
+            if (entity) return <EntityLink to={href} kind={entity.kind}>{children}</EntityLink>
             return <Link to={href} {...p}>{children}</Link>
         }
+        if (href?.startsWith('#')) return <a href={href} {...p} onClick={scrollToTarget}>{children}</a>
         return (
             <a href={href} {...p} target="_blank" rel="noreferrer noopener">
                 {children}
@@ -114,17 +129,23 @@ const components: ComponentProps<typeof ReactMarkdown>['components'] = {
  * Two things are drawn rather than printed: a fenced block (highlighted, wrapped, or a mermaid
  * diagram) and math (`$…$` and `$$…$$`, through KaTeX). A fence always wins: `$` inside one is
  * source, because the highlighter reads it as text and KaTeX never sees it.
+ *
+ * Memoized because parsing is the costly part of a chat: the list around it renders often, and the
+ * same words must not be parsed again. Keep every prop a primitive, or the memo does nothing.
  */
-export function Markdown({ children, size = 'reply', tone, slashWords, entities }: Props) {
+export const Markdown = memo(function Markdown({ children, size = 'reply', tone, slashWords, entities }: Props) {
     const text = useMemo(() => {
         const source = rewriteTexDelimiters(children)
         return entities ? rewriteEntityLinks(entities, source) : source
     }, [entities, children])
+    // Two messages may both have a footnote 1: each keeps its own ids.
+    const id = useId()
+    const rehypeOptions = useMemo(() => ({ clobberPrefix: `md${id.replace(/\W/g, '')}-` }), [id])
     return (
         <Prose size={size} tone={tone}>
-            <ReactMarkdown remarkPlugins={slashWords ? PERSON_PLUGINS : PLUGINS} rehypePlugins={REHYPE} components={components}>
+            <ReactMarkdown remarkPlugins={slashWords ? PERSON_PLUGINS : PLUGINS} rehypePlugins={REHYPE} remarkRehypeOptions={rehypeOptions} components={components}>
                 {text}
             </ReactMarkdown>
         </Prose>
     )
-}
+})

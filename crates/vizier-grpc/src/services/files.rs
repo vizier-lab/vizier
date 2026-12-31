@@ -15,9 +15,9 @@ impl Files for FilesRpcs {
         &self,
         request: Request<proto::DownloadFileRequest>,
     ) -> Result<Response<BoxStream<proto::BlobChunk>>, Status> {
-        let (_, req) = self.0.maybe_caller(request, "download_file").await?;
+        let (who, req) = self.0.caller(request, "download_file").await?;
         let ask = service::Ask { size: req.size, ..Default::default() };
-        let download = service::download(&self.0.svc, &req.file_id, &ask)
+        let download = service::download(&self.0.svc, &who, &req.file_id, &ask)
             .await
             .map_err(|e| crate::status::status(&e))?;
         let stream = blob::download(&download, req.range.as_deref(), None).await?;

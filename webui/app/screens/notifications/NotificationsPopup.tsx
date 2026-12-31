@@ -9,22 +9,20 @@ import {
     useDismiss,
 } from '@vizier/design'
 import { useEffect, useRef } from 'react'
-import { useAgents } from '../../stores/agents'
 import type { ViewFilter } from '../../lib/notifications'
 import { useNotifications } from '../../stores/notifications'
 import { NotificationRow } from './NotificationRow'
-import { SetupActivity } from './SetupActivity'
 
 const EMPTY_STATES = {
     all: {
         icon: 'bell' as const,
         title: 'Nothing yet',
-        message: 'Task runs, dreams, background work and connection changes will show up here.',
+        message: 'Replies in your chats, and anything that fails, will show up here.',
     },
     unread: {
         icon: 'circle-check' as const,
         title: 'You’re all caught up.',
-        message: 'New notifications will appear here.',
+        message: 'New replies and failures will appear here.',
     },
 }
 
@@ -86,15 +84,11 @@ function Popup({
     const load = useNotifications((s) => s.load)
     const loadMore = useNotifications((s) => s.loadMore)
     const markAll = useNotifications((s) => s.markAll)
-    const setups = useAgents((s) => s.setups)
 
     // Focus moves into the popup so Escape and Tab work from the keyboard.
     const heading = useRef<HTMLDivElement | null>(null)
     useEffect(() => heading.current?.focus(), [])
 
-    const active = Object.values(setups)
-        .filter((s) => s.phase === 'starting' || s.phase === 'downloading')
-        .sort((a, b) => a.agent_id.localeCompare(b.agent_id))
     const empty = EMPTY_STATES[filter]
 
     return (
@@ -150,14 +144,6 @@ function Popup({
                 </div>
 
                 <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-12 pt-4 pb-12">
-                    {active.length > 0 && (
-                        <section aria-label="Setting up" className="flex flex-col gap-8">
-                            {active.map((setup) => (
-                                <SetupActivity key={setup.agent_id} setup={setup} />
-                            ))}
-                        </section>
-                    )}
-
                     {error && items.length === 0 ? (
                         <EmptyState
                             kind="error"
@@ -176,9 +162,7 @@ function Popup({
                             <Skeleton className="h-64" />
                         </div>
                     ) : items.length === 0 ? (
-                        active.length === 0 && (
-                            <EmptyState icon={empty.icon} title={empty.title} message={empty.message} />
-                        )
+                        <EmptyState icon={empty.icon} title={empty.title} message={empty.message} />
                     ) : (
                         <ul className="flex flex-col gap-8" aria-label="Notifications">
                             {items.map((item) => (

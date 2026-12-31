@@ -13,8 +13,11 @@ use serde::Serialize;
 use super::{ServiceError, Services};
 use crate::auth::Principal;
 use crate::previews::{Preview, PreviewSize, PreviewSource};
-use crate::schema::FileRecord;
+use crate::file_manager::UPLOAD_URL;
+use crate::schema::{FileRecord, VizierAttachment, VizierAttachmentContent};
+use crate::storage::agent::AgentStorage;
 use crate::storage::blob::{BlobRef, ByteStream};
+use crate::storage::upload::UploadStorage;
 
 #[derive(Debug, Serialize, Clone)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -27,7 +30,7 @@ pub struct UploadResponse {
 /// Stores `file` (base64) as a session file.
 pub async fn upload(
     s: &Services,
-    _who: &Principal,
+    who: &Principal,
     file: &str,
     filename: String,
 ) -> Result<UploadResponse, ServiceError> {
@@ -48,7 +51,116 @@ pub async fn upload(
     if limit.is_some_and(|limit| data.len() as u64 > limit) {
         return Err(too_large(limit));
     }
-    stored(s.deps().file_manager.upload(&filename, data).await)
+    let uploaded = stored(s.deps().file_manager.upload(&filename, data).await)?;
+    own(s, who, uploaded).await
+}
+
+/// Record that the file is `who`'s. A file nobody could be shown is not kept.
+async fn own(s: &Services, who: &Principal, uploaded: UploadResponse) -> Result<UploadResponse, ServiceError> {
+    match record_owner(s, who, &uploaded.file_id).await {
+        Ok(()) => Ok(uploaded),
+        Err(e) => {
+            if let Err(e) = s.deps().file_manager.delete_upload(&uploaded.file_id).await {
+                tracing::warn!(file_id = %uploaded.file_id, "could not remove an upload with no owner: {e}");
+            }
+            Err(e)
+        }
+    }
+}
+
+/// Record that `who` sent upload `file_id`.
+pub async fn record_owner(s: &Services, who: &Principal, file_id: &str) -> Result<(), ServiceError> {
+    s.deps()
+        .storage
+        .set_upload_owner(file_id, &who.user_id)
+        .await
+        .map_err(|e| ServiceError::Internal(format!("Failed to upload file: {e}")))
+}
+
+/// May `who` read upload `file_id`: they sent it, it is in a conversation they may open, or it
+/// is the picture of an agent they may see. An upload none of this is known of is nobody's.
+pub async fn may_read(s: &Services, who: &Principal, file_id: &str) -> Result<bool, ServiceError> {
+    let internal = |e: anyhow::Error| ServiceError::Internal(e.to_string());
+    let storage = &s.deps().storage;
+    let access = storage.upload_access(file_id).await.map_err(internal)?;
+    if access.owner.as_deref() == Some(who.user_id.as_str()) {
+        return Ok(true);
+    }
+    for session in &access.sessions {
+        if super::topics::may_open(s, who, session).await? {
+            return Ok(true);
+        }
+    }
+    for agent_id in &access.faces {
+        if let Some(config) = storage.get_agent(agent_id).await.map_err(internal)?
+            && crate::access::can_view_agent(who, &config)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Keep what `who` attached to a message as uploads. One that is an upload already must be a
+/// file they may read: attaching puts it in a conversation, which lets others read it. A file
+/// that isn't theirs and one that isn't there are refused alike.
+pub async fn accept_attachments(
+    s: &Services,
+    who: &Principal,
+    attachments: &mut [VizierAttachment],
+) -> Result<(), ServiceError> {
+    for attachment in attachments.iter() {
+        check_attachment(s, who, attachment).await?;
+    }
+    for attachment in attachments.iter_mut() {
+        let sent_now = !matches!(attachment.content, VizierAttachmentContent::Local(_));
+        match s.deps().file_manager.adopt(attachment).await {
+            Ok(file) => {
+                if sent_now {
+                    record_owner(s, who, &file.id).await?;
+                }
+                attachment.content = VizierAttachmentContent::Local(file.url);
+            }
+            Err(e) => tracing::error!("failed to keep an attachment: {e}"),
+        }
+    }
+    Ok(())
+}
+
+/// Refuse an attachment naming an upload `who` may not read.
+pub async fn check_attachment(
+    s: &Services,
+    who: &Principal,
+    attachment: &VizierAttachment,
+) -> Result<(), ServiceError> {
+    let VizierAttachmentContent::Local(url) = &attachment.content else {
+        return Ok(());
+    };
+    // Read as `FileManager::adopt` reads it, so no spelling of an address gets past this.
+    let file_id = url.trim_start_matches(UPLOAD_URL);
+    if !may_read(s, who, file_id).await? || !s.deps().file_manager.exists(file_id).await {
+        return Err(ServiceError::invalid(format!("the file '{}' was not found", attachment.filename)));
+    }
+    Ok(())
+}
+
+/// Refuse an agent picture that is an upload `who` may not read: everyone who sees the agent
+/// would see it. `kept` is the picture the agent has now, which may stay.
+pub(super) async fn check_picture(
+    s: &Services,
+    who: &Principal,
+    picture: Option<&str>,
+    kept: Option<&str>,
+) -> Result<(), ServiceError> {
+    if picture == kept {
+        return Ok(());
+    }
+    match picture.and_then(crate::file_manager::upload_id_of) {
+        Some(file_id) if !may_read(s, who, file_id).await? => {
+            Err(ServiceError::invalid("the picture was not found"))
+        }
+        _ => Ok(()),
+    }
 }
 
 fn stored(record: anyhow::Result<FileRecord>) -> Result<UploadResponse, ServiceError> {
@@ -94,7 +206,7 @@ enum Stop {
 /// empty one and one that breaks off leave nothing behind.
 pub async fn upload_stream(
     s: &Services,
-    _who: &Principal,
+    who: &Principal,
     filename: String,
     body: ByteStream,
 ) -> Result<UploadResponse, ServiceError> {
@@ -113,7 +225,7 @@ pub async fn upload_stream(
         Some(Stop::TooLarge) => Err(too_large(limit)),
         Some(Stop::Empty) => Err(ServiceError::invalid("Empty file content")),
         Some(Stop::Broken) => Err(ServiceError::invalid("The upload broke off")),
-        None => stored(record.map_err(anyhow::Error::from).and_then(|record| record)),
+        None => own(s, who, stored(record.map_err(anyhow::Error::from).and_then(|record| record))?).await,
     }
 }
 
@@ -145,11 +257,11 @@ fn counted(body: ByteStream, limit: Option<u64>, why: Arc<Mutex<Option<Stop>>>) 
     }))
 }
 
-/// The uploaded file's object, for streaming. Downloads are not authenticated: the file id is
-/// the capability, as it always was.
-pub async fn locate(s: &Services, file_id: &str) -> Result<BlobRef, ServiceError> {
+/// The uploaded file's object, for streaming. A file `who` may not read answers as one that
+/// isn't there.
+async fn locate(s: &Services, who: &Principal, file_id: &str) -> Result<BlobRef, ServiceError> {
     match s.deps().file_manager.locate(file_id).await {
-        Ok(Some(blob)) => Ok(blob),
+        Ok(Some(blob)) if may_read(s, who, file_id).await? => Ok(blob),
         _ => Err(ServiceError::NotFound("File not found".into())),
     }
 }
@@ -183,8 +295,13 @@ pub struct Download {
 }
 
 /// The uploaded file, or a preview of it. Its media type is guessed from its name.
-pub async fn download(s: &Services, file_id: &str, ask: &Ask) -> Result<Download, ServiceError> {
-    let blob = locate(s, file_id).await?;
+pub async fn download(
+    s: &Services,
+    who: &Principal,
+    file_id: &str,
+    ask: &Ask,
+) -> Result<Download, ServiceError> {
+    let blob = locate(s, who, file_id).await?;
     let name = blob.meta.key.file_name().to_string();
     let mime_type = mime_guess::from_path(&name).first_or_octet_stream().to_string();
     let stored = Stored {
@@ -194,7 +311,7 @@ pub async fn download(s: &Services, file_id: &str, ask: &Ask) -> Result<Download
         mime_type,
         name,
         lasts: true,
-        personal: false,
+        personal: true,
     };
     stored.serve(s, ask).await
 }
@@ -258,7 +375,7 @@ impl Stored {
         headers.push(("etag", etag));
         headers.push(("cache-control", if self.lasts { KEEP } else { ASK_AGAIN }.into()));
         if self.personal {
-            headers.push(("vary", "Authorization".into()));
+            headers.push(("vary", "Authorization, Cookie".into()));
         }
         Ok(Download { body, mime_type, name, headers, unchanged })
     }

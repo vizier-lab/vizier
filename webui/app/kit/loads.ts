@@ -9,6 +9,20 @@ export function failedLoad(target: EventTarget | null): string | null {
     return typeof url === 'string' && url ? url : null
 }
 
+export const BLOCK_WAIT_MS = 50
+
+/** Tells a file the page policy blocked from one that failed by itself: a blocked file fails to load
+ * too, and is one problem, not two. The browser reports the two in either order, so the caller asks a
+ * moment (`BLOCK_WAIT_MS`) after the failed load. */
+export function blockedLoads() {
+    const blocked = new Set<string>()
+    const plain = (url: string) => url.split('#')[0]
+    return {
+        add: (url: string) => void blocked.add(plain(url)),
+        has: (url: string) => blocked.has(plain(url)),
+    }
+}
+
 /** The folder the frame's document was served from, ending in `/`, or `null` when the document
  * has no folder of its own (a page in a reply). */
 export function frameFolder(href: string): string | null {

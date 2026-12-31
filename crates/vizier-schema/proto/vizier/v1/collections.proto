@@ -1,0 +1,117 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service Collections {
+  rpc CreateCollection(CreateCollectionRequest) returns (CreateCollectionResponse);
+  rpc DeleteCollection(DeleteCollectionRequest) returns (DeleteCollectionResponse);
+  rpc GetCollection(GetCollectionRequest) returns (GetCollectionResponse);
+  rpc ListCollections(ListCollectionsRequest) returns (ListCollectionsResponse);
+  rpc UpdateCollection(UpdateCollectionRequest) returns (UpdateCollectionResponse);
+}
+
+message CreateCollectionRequest {
+  repeated CollectionModel models = 1;
+  string name = 2;
+}
+
+message CreateCollectionResponse {
+  // One collection with who uses it and what it cannot reach.
+  CreateCollectionResponseData data = 1;
+}
+
+// One collection with who uses it and what it cannot reach.
+message CreateCollectionResponseData {
+  uint64 agents = 1;
+  string id = 2;
+  repeated CollectionModel models = 3;
+  string name = 4;
+  uint64 providers = 5;
+  repeated RoleRef roles = 6;
+  // Real models in it that no connected provider offers.
+  repeated RealModel unavailable = 7;
+  repeated UsedByAgent used_by = 8;
+}
+
+message DeleteCollectionRequest {
+  // Collection id
+  string id = 1;
+  // Go on even though agents use the collection or the model being removed.
+  bool confirm = 2;
+}
+
+message DeleteCollectionResponse {
+  string data = 1;
+}
+
+message GetCollectionRequest {
+  // Collection id
+  string id = 1;
+}
+
+message GetCollectionResponse {
+  // One collection with who uses it and what it cannot reach.
+  GetCollectionResponseData data = 1;
+}
+
+// One collection with who uses it and what it cannot reach.
+message GetCollectionResponseData {
+  uint64 agents = 1;
+  string id = 2;
+  repeated CollectionModel models = 3;
+  string name = 4;
+  uint64 providers = 5;
+  repeated RoleRef roles = 6;
+  // Real models in it that no connected provider offers.
+  repeated RealModel unavailable = 7;
+  repeated UsedByAgent used_by = 8;
+}
+
+message ListCollectionsRequest {
+}
+
+message ListCollectionsResponse {
+  repeated ListCollectionsResponseData data = 1;
+}
+
+// One row of `GET /collections`.
+message ListCollectionsResponseData {
+  // How many agents use the collection.
+  uint64 agents = 1;
+  string id = 2;
+  repeated CollectionModel models = 3;
+  string name = 4;
+  // How many connected providers it draws on.
+  uint64 providers = 5;
+}
+
+message UpdateCollectionRequest {
+  // Collection id
+  string id = 1;
+  // Go on even though agents use the collection or the model being removed.
+  bool confirm = 2;
+  repeated CollectionModel models = 3;
+  string name = 4;
+}
+
+message UpdateCollectionResponse {
+  // One collection with who uses it and what it cannot reach.
+  UpdateCollectionResponseData data = 1;
+}
+
+// One collection with who uses it and what it cannot reach.
+message UpdateCollectionResponseData {
+  uint64 agents = 1;
+  string id = 2;
+  repeated CollectionModel models = 3;
+  string name = 4;
+  uint64 providers = 5;
+  repeated RoleRef roles = 6;
+  // Real models in it that no connected provider offers.
+  repeated RealModel unavailable = 7;
+  repeated UsedByAgent used_by = 8;
+}

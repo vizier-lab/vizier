@@ -499,6 +499,7 @@ mod tests {
                 permissions: vec![],
                 is_system: false,
                 created_at: crate::time::now(),
+                models: None,
             },
             permissions: vec![],
             method: crate::auth::AuthMethod::Jwt,

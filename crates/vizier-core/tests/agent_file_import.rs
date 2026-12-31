@@ -15,20 +15,21 @@ use vizier_core::{
     config::{VizierConfig, provider::ProviderId},
     runtime::{RuntimeOptions, VizierRuntime},
     schema::{
-        AgentConfig, AgentToolsConfig, Requester, Task, TaskSchedule,
-        provider::{ProviderCredentials, ProviderEntry},
+        AgentConfig, AgentToolsConfig, Collection, CollectionKind, CollectionModel, RealModel, Requester,
+        Task, TaskSchedule, provider::{ProviderCredentials, ProviderEntry},
         revision::{RevisionActor, RevisionOrigin, RevisionTrigger},
     },
     service::{ServiceError, agent_file},
     storage::{
         agent::AgentStorage,
         artifact::ArtifactStorage,
+        collection::CollectionStorage,
         custom_tool::{CustomToolActor, CustomToolDefinition, CustomToolStorage, NewVersion, VersionTrigger},
         memory::MemoryStorage,
         provider::ProviderStorage,
         secret::SecretStorage,
         task::TaskStorage,
-        user::Role,
+        user::{Role, UserStorage},
     },
 };
 
@@ -75,7 +76,7 @@ fn person(user_id: &str, permissions: &[&str]) -> Principal {
     Principal {
         user_id: user_id.into(),
         username: user_id.into(),
-        role: Role { role_id: "r".into(), name: "r".into(), permissions: permissions.clone(), is_system: false, created_at: vizier_core::time::now() },
+        role: Role { role_id: "r".into(), name: "r".into(), permissions: permissions.clone(), is_system: false, created_at: vizier_core::time::now(), models: None },
         permissions,
         method: AuthMethod::Jwt,
     }
@@ -222,6 +223,31 @@ async fn an_agent_moves_between_installs_whole() {
     assert_eq!(storage.list_agent_secrets("pele").await.unwrap().len(), 1);
     let tasks = storage.get_task_list(Some("pele".into()), None).await.unwrap();
     assert!(tasks.iter().any(|t| t.slug == "weekly-digest" && t.is_active), "the schedule is on, as it was");
+}
+
+#[tokio::test]
+async fn an_uploaded_picture_comes_along_as_an_upload_of_the_importers() {
+    const PICTURE: &[u8] = b"\x89PNG\r\n\x1a\na volcano at dusk";
+    let (first, _a) = install().await;
+    let record = first.deps().file_manager.upload("avatar.png", PICTURE.to_vec()).await.unwrap();
+    first.deps().storage.create_agent("pele", &AgentConfig { avatar_url: Some(record.url.clone()), ..agent_config() }).await.unwrap();
+    // Nothing else picked: the readable file carries it too.
+    let owner = person(OWNER, &[]);
+    let file = agent_file::export(&first.services(), &owner, "pele", &ExportChoice::default()).await.unwrap();
+    assert!(file.file_name.ends_with(".Vizierfile"));
+
+    let (second, _b) = install().await;
+    let who = importer();
+    let plan = agent_file::inspect(&second.services(), &who, file.file.path()).await.unwrap();
+    assert!(plan.agent.avatar_url.as_deref().unwrap().starts_with("data:image/png;base64,"));
+    let choices = ImportChoices { secrets: BTreeMap::new(), ..choices(&plan) };
+    agent_file::import(&second.services(), &who, file.file.path(), choices).await.unwrap();
+
+    let url = second.deps().storage.get_agent("pele").await.unwrap().unwrap().avatar_url.unwrap();
+    assert_ne!(url, record.url);
+    let id = url.rsplit('/').next().unwrap();
+    assert_eq!(second.deps().file_manager.get(id).await.unwrap(), ("avatar.png".to_string(), PICTURE.to_vec()));
+    assert!(vizier_core::service::files::may_read(&second.services(), &who, id).await.unwrap());
 }
 
 #[tokio::test]
@@ -516,6 +542,100 @@ async fn conversations_come_along_as_the_importers_chats() {
         other => panic!("expected the question first, got {other:?}"),
     }
     assert!(matches!(&entries[1].content, SessionHistoryContent::Response(r) if matches!(&r.content, VizierResponseContent::Message { content, .. } if content == "Try Alfama.")));
+}
+
+#[tokio::test]
+async fn the_files_of_a_conversation_come_along_with_it() {
+    use vizier_core::schema::{
+        SessionHistoryContent, VizierAttachment, VizierAttachmentContent, VizierChannelId, VizierRequestContent, VizierSessionDetail,
+    };
+    use vizier_core::storage::{history::HistoryStorage, session::SessionStorage, session_file::SessionFileStorage};
+    let (from, _a) = install().await;
+    pele(&from).await;
+    let deps = from.deps();
+    let channel = VizierChannelId::HTTP("ana".into(), "vizier-webui".into());
+    let session = VizierSession("pele".into(), channel.clone(), Some("k3x9".into()));
+    deps.storage
+        .save_session_detail(VizierSessionDetail { agent_id: "pele".into(), channel, topic: Some("k3x9".into()), title: "Lisbon trip".into(), is_thinking: false })
+        .await
+        .unwrap();
+    let ticket = deps.file_manager.upload("ticket.pdf", b"PDF".to_vec()).await.unwrap();
+    // Packs well enough to look like a zip bomb if it were compressed.
+    let blank = vec![0u8; 3 << 20];
+    let map = deps.file_manager.upload("map.bmp", blank.clone()).await.unwrap();
+    let voice = deps.file_manager.upload("voice.ogg", b"OGG".to_vec()).await.unwrap();
+    let local = |name: &str, id: &str| VizierAttachment { filename: name.into(), content: VizierAttachmentContent::Local(format!("/api/v1/files/{id}")) };
+    let at = chrono::DateTime::parse_from_rfc3339("2026-12-01T10:00:00+00:00").unwrap().with_timezone(&chrono::Local);
+    let uids = deps
+        .storage
+        .import_session_history(
+            session.clone(),
+            vec![
+                (at, SessionHistoryContent::Request(VizierRequest {
+                    user: "Ana".into(),
+                    content: VizierRequestContent::Chat("Here is my ticket".into()),
+                    // The second one's bytes are gone, as after a cleanup.
+                    attachments: vec![local("ticket.pdf", &ticket.id), local("old.pdf", "0000-gone")],
+                    ..Default::default()
+                })),
+                (at + chrono::Duration::seconds(5), SessionHistoryContent::Request(VizierRequest {
+                    user: "Ana".into(),
+                    content: VizierRequestContent::AudioChat(local("voice.ogg", &voice.id), Some("Draw a map".into())),
+                    ..Default::default()
+                })),
+            ],
+        )
+        .await
+        .unwrap();
+    deps.storage.add_session_file(&session, "ticket.pdf", "application/pdf", 3, &ticket.id).await.unwrap();
+    deps.storage.label_session_file(&session, "ticket.pdf", Some("Ana"), Some(&uids[0])).await.unwrap();
+    deps.storage.add_session_file(&session, "map.bmp", "image/bmp", blank.len() as u64, &map.id).await.unwrap();
+
+    let owner = person(OWNER, &[vizier_core::access::perm::SHARE_CONVERSATIONS]);
+    let summary = agent_file::summary(&from.services(), &owner, "pele").await.unwrap();
+    assert_eq!(summary.parts[&Part::History].bytes, blank.len() as u64 + 3, "the page says how big they are");
+    let choice = ExportChoice { parts: vec![Part::History], ..Default::default() };
+    let file = agent_file::export(&from.services(), &owner, "pele", &choice).await.unwrap().file;
+
+    let who = importer();
+    let (to, dir) = install().await;
+    let s = to.services();
+    let plan = agent_file::inspect(&s, &who, file.path()).await.unwrap();
+    assert_eq!(plan.parts[&Part::History].count, 1, "files aren't conversations");
+    agent_file::import(&s, &who, file.path(), choices(&plan)).await.unwrap();
+
+    let storage = &to.deps().storage;
+    let chat = storage.get_session_list("pele".into(), None).await.unwrap().into_iter().find(|d| d.title == "Lisbon trip").unwrap();
+    let imported = VizierSession("pele".into(), chat.channel, chat.topic);
+    let entries = storage.list_session_history(imported.clone(), None, None, None).await.unwrap();
+    let request = |i: usize| match &entries[i].content {
+        SessionHistoryContent::Request(r) => r.clone(),
+        other => panic!("expected a request, got {other:?}"),
+    };
+    let sent = request(0).attachments;
+    assert_eq!(sent.len(), 1, "the one whose bytes are gone stays behind");
+    assert_eq!(to.deps().file_manager.resolve(&sent[0]).await.unwrap(), ("ticket.pdf".to_string(), b"PDF".to_vec()));
+    let spoken = request(1);
+    assert!(matches!(&spoken.content, VizierRequestContent::Chat(text) if text == "Draw a map"));
+    assert_eq!(to.deps().file_manager.resolve(&spoken.attachments[0]).await.unwrap().1, b"OGG");
+
+    let ticket = storage.get_session_file(&imported, "ticket.pdf").await.unwrap().unwrap();
+    assert_eq!(ticket.sender.as_deref(), Some("Ana"));
+    assert_eq!(ticket.history_uid.as_deref(), Some(entries[0].uid.as_str()), "tied to the message it came with");
+    assert!(matches!(&sent[0].content, VizierAttachmentContent::Local(url) if url.ends_with(&ticket.file_id)), "one upload for both");
+    let map = storage.get_session_file(&imported, "map.bmp").await.unwrap().unwrap();
+    assert_eq!((map.sender.as_deref(), map.history_uid.as_deref()), (Some("pele"), None));
+    assert_eq!(to.deps().file_manager.get(&map.file_id).await.unwrap().1, blank);
+    drop(dir);
+
+    // An import that fails takes the files away again.
+    let (to, dir) = install().await;
+    let mut deps = to.deps().clone();
+    deps.agents = std::sync::Arc::new(Breaks { inner: deps.agents.clone(), storage: deps.storage.clone(), at: BreakAt::Create });
+    let s = vizier_core::service::Services::new(deps);
+    agent_file::import(&s, &who, file.path(), choices(&plan)).await.unwrap_err();
+    let left: Vec<_> = walk(dir.path()).into_iter().filter(|p| p.is_file() && (p.ends_with("ticket.pdf") || p.ends_with("map.bmp") || p.ends_with("voice.ogg"))).collect();
+    assert!(left.is_empty(), "left behind: {left:?}");
 }
 
 #[tokio::test]
@@ -961,4 +1081,183 @@ async fn what_an_administrator_decided_stays_out_of_an_import() {
     let made = to.deps().storage.list_agent_integrations("pele").await.unwrap();
     assert_eq!(made.len(), 1, "{made:?}");
     assert!(made[0].settings.get("safesearch").is_none_or(|v| v.is_null()), "the locked one is the administrator's: {made:?}");
+}
+
+fn creator(user: &str) -> Principal {
+    person(user, &[vizier_core::access::perm::CREATE, "settings:providers"])
+}
+
+fn collection(name: &str, model_name: &str, model_id: &str, steps: Vec<(&str, &str)>) -> Collection {
+    let now = vizier_core::time::now();
+    Collection {
+        id: vizier_core::config::provider::ProviderId::new_static("collection.deadbeef"),
+        name: name.into(),
+        models: vec![CollectionModel {
+            id: model_id.into(),
+            name: model_name.into(),
+            kind: CollectionKind::Chat,
+            steps: steps
+                .into_iter()
+                .map(|(p, m)| RealModel::new(ProviderId::new(p).unwrap(), m))
+                .collect(),
+            rules: vec![],
+            reader: None,
+        }],
+        created_at: now,
+        updated_at: now,
+    }
+}
+
+/// A file from another install whose agent uses a collection named Team models.
+async fn collection_file() -> tempfile::NamedTempFile {
+    let (from, _dir) = install().await;
+    let storage = &from.deps().storage;
+    let made = collection(
+        "Team models",
+        "Everyday",
+        "m-11111111",
+        vec![("dummyplug", "dummyplug"), ("openai", "gpt-4o")],
+    );
+    storage.upsert_collection(&made).await.unwrap();
+    let mut config = agent_config();
+    config.provider = made.id.clone();
+    config.model = "m-11111111".into();
+    storage.create_agent("pele", &config).await.unwrap();
+    let choice = ExportChoice::default();
+    agent_file::export(&from.services(), &person(OWNER, &[]), "pele", &choice)
+        .await
+        .unwrap()
+        .file
+}
+
+async fn import_plan_file(target: &VizierRuntime, who: &Principal, file: &std::path::Path) -> vizier_core::agent_file::ImportPlan {
+    agent_file::inspect(&target.services(), who, file).await.unwrap()
+}
+
+#[tokio::test]
+async fn a_collection_used_by_the_agent_is_made_once_and_kept_whole() {
+    let file = collection_file().await;
+    let (to, _dir) = install().await;
+    let who = creator("maker");
+    let plan = import_plan_file(&to, &who, file.path()).await;
+    assert_eq!(plan.collections.len(), 1);
+    assert!(matches!(plan.collections[0].state, vizier_core::agent_file::PlannedCollectionState::WillCreate));
+    assert_eq!(plan.model, vizier_core::agent_file::RequirementState::Met);
+    let saved = agent_file::import(&to.services(), &who, file.path(), choices(&plan)).await.unwrap();
+    let storage = &to.deps().storage;
+    let config = storage.get_agent(&saved.summary.agent_id).await.unwrap().unwrap();
+    assert!(config.provider.is_collection());
+    assert_ne!(config.provider.as_str(), "collection.1");
+    let made = storage.get_collection(&config.provider).await.unwrap().unwrap();
+    assert_eq!(made.name, "Team models");
+    assert_eq!(made.models[0].steps.len(), 2, "models that are not connected are kept");
+    assert_eq!(made.models[0].steps[1].provider.as_str(), "openai");
+    assert_ne!(config.model, "m-1");
+    assert_eq!(made.models[0].id, config.model);
+
+    // A second agent finds the collection of the first and makes nothing new.
+    let file2 = collection_file().await;
+    let before = storage.list_collections().await.unwrap().len();
+    let plan2 = import_plan_file(&to, &who, file2.path()).await;
+    assert!(matches!(plan2.collections[0].state, vizier_core::agent_file::PlannedCollectionState::Here { .. }));
+    agent_file::import(&to.services(), &who, file2.path(), choices(&plan2)).await.unwrap();
+    assert_eq!(storage.list_collections().await.unwrap().len(), before);
+}
+
+#[tokio::test]
+async fn an_existing_collection_is_reused_by_name_ignoring_case_and_left_unchanged() {
+    let file = collection_file().await;
+    let (to, _dir) = install().await;
+    let storage = &to.deps().storage;
+    let existing = collection("TEAM MODELS", "everyday", "host-model-1", vec![("dummyplug", "dummyplug")]);
+    let existing_id = existing.id.clone();
+    storage.upsert_collection(&existing).await.unwrap();
+    let who = creator("maker");
+    let plan = import_plan_file(&to, &who, file.path()).await;
+    assert!(matches!(&plan.collections[0].state, vizier_core::agent_file::PlannedCollectionState::Here { id } if *id == existing_id));
+    agent_file::import(&to.services(), &who, file.path(), choices(&plan)).await.unwrap();
+    let after = storage.get_collection(&existing_id).await.unwrap().unwrap();
+    assert_eq!(after, existing, "an import never changes an existing collection");
+    assert_eq!(storage.list_collections().await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn missing_or_refused_collections_make_nothing() {
+    let file = collection_file().await;
+    let (to, _dir) = install().await;
+    let storage = &to.deps().storage;
+
+    // Existing collection without a model of the needed name.
+    storage
+        .upsert_collection(&collection("Team models", "Something else", "host-model-1", vec![("dummyplug", "dummyplug")]))
+        .await
+        .unwrap();
+    let who = creator("maker");
+    let plan = import_plan_file(&to, &who, file.path()).await;
+    assert!(matches!(
+        &plan.collections[0].state,
+        vizier_core::agent_file::PlannedCollectionState::Unavailable { reason } if reason == "model_missing"
+    ));
+    match agent_file::import(&to.services(), &who, file.path(), choices(&plan)).await {
+        Err(ServiceError::Unprocessable { code, .. }) => assert_eq!(code, "requirement_unmet"),
+        other => panic!("expected model_missing refusal, got {other:?}"),
+    }
+
+    let (to2, _dir2) = install().await;
+    // Role may not manage providers.
+    let plain = importer();
+    let plan = import_plan_file(&to2, &plain, file.path()).await;
+    assert!(matches!(
+        &plan.collections[0].state,
+        vizier_core::agent_file::PlannedCollectionState::Unavailable { reason } if reason == "role_providers"
+    ));
+    match agent_file::import(&to2.services(), &plain, file.path(), choices(&plan)).await {
+        Err(ServiceError::Unprocessable { code, .. }) => assert_eq!(code, "requirement_unmet"),
+        other => panic!("expected role_providers refusal, got {other:?}"),
+    }
+
+    // Role has a model limit, even though it may manage providers.
+    let role = to2.deps().storage.create_role("limited", vec![vizier_core::access::perm::CREATE.to_string(), "settings:providers".into()], false).await.unwrap();
+    to2.deps().storage.update_role_models(&role.role_id, Some(vec![])).await.unwrap();
+    let user = to2.deps().storage.create_user("limited-user", "unused", &role.role_id).await.unwrap();
+    let limited = Principal {
+        user_id: user.user_id.clone(),
+        username: user.username.clone(),
+        role,
+        permissions: vec![vizier_core::access::perm::CREATE.to_string(), "settings:providers".into()],
+        method: AuthMethod::Jwt,
+    };
+    let plan = import_plan_file(&to2, &limited, file.path()).await;
+    assert!(matches!(
+        &plan.collections[0].state,
+        vizier_core::agent_file::PlannedCollectionState::Unavailable { reason } if reason == "role_models"
+    ));
+
+    // A failed import removes a collection made for it.
+    let (to3, _dir3) = install().await;
+    let who3 = creator("maker");
+    to3.deps().storage.create_agent("pele", &agent_config()).await.unwrap();
+    let plan = import_plan_file(&to3, &who3, file.path()).await;
+    assert!(matches!(plan.collections[0].state, vizier_core::agent_file::PlannedCollectionState::WillCreate));
+    let mut collide = choices(&plan);
+    collide.agent.agent_id = "pele".into();
+    assert!(agent_file::import(&to3.services(), &who3, file.path(), collide).await.is_err());
+    assert!(to3.deps().storage.list_collections().await.unwrap().is_empty(), "no collection is left behind");
+}
+
+#[tokio::test]
+async fn a_broken_or_unknown_collection_reference_is_refused() {
+    let file = collection_file().await;
+    let text = std::fs::read_to_string(file.path()).unwrap();
+    let mut value: serde_yaml::Value = serde_yaml::from_str(&text).unwrap();
+    value["agent"]["provider"] = serde_yaml::Value::String("collection.9".into());
+    let broken = serde_yaml::to_string(&value).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("broken.vz");
+    std::fs::write(&path, broken).unwrap();
+    let (to, _dir) = install().await;
+    match agent_file::inspect(&to.services(), &creator("maker"), &path).await {
+        Err(ServiceError::Invalid { .. }) | Err(ServiceError::Unprocessable { .. }) => {}
+        other => panic!("expected refused reference, got {other:?}"),
+    }
 }

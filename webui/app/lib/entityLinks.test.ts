@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import {
+    collectEntityLinks,
     entityFromHref,
     entityHref,
     entityToken,
@@ -37,16 +38,27 @@ it('rewrites every kind, honoring aliases', () => {
     )
 })
 
-it('leaves code, memory forms, unknown kinds and unclosed brackets alone', () => {
+it('leaves code, a bare word, unknown kinds and unclosed brackets alone', () => {
     const md =
-        'Use `[[artifact:x]]` or\n```\n[[task:y]]\n```\nbut [[bundle/slug]], [[bundle]], [[slug]], [[flavour:vanilla]] and [[artifact:stay open.'
+        'Use `[[artifact:x]]` or\n```\n[[task:y]]\n```\nbut [[bundle]], [[ -f a/b ]], [[1,2]], [[flavour:vanilla]] and [[artifact:stay open.'
     expect(rewriteEntityLinks('plug', md)).toBe(md)
+})
+
+it('links memory documents, and what the message box writes for one', () => {
+    expect(rewriteEntityLinks('plug', '[[vizier/boot/ui-render]], [[a/b.md|the note]], [[memory:ops]] and [[memory:ops/run]]')).toBe(
+        '[vizier/boot/ui-render](/plug/memory/vizier/boot/ui-render), [the note](/plug/memory/a/b), [ops](/plug/memory/ops) and [ops/run](/plug/memory/ops/run)'
+    )
+    expect(collectEntityLinks('[[a/b]] [[skill:x]] [[word]]')).toEqual([
+        { kind: 'memory', name: 'a/b' },
+        { kind: 'skill', name: 'x' },
+    ])
 })
 
 it('round-trips an internal href back to its kind and name', () => {
     expect(entityFromHref('/plug/artifacts?artifact=report')).toMatchObject({ kind: 'artifact', name: 'report' })
     expect(entityFromHref('/plug/functions/fetch_weather')).toMatchObject({ kind: 'function', name: 'fetch_weather' })
-    expect(entityFromHref('/plug/memory/research/notes')).toBeNull()
+    expect(entityFromHref('/plug/memory/research/dir/notes')).toEqual({ kind: 'memory', name: 'research/dir/notes' })
+    expect(entityFromHref('/plug/memory')).toBeNull()
     expect(entityFromHref('https://example.com/x')).toBeNull()
 })
 

@@ -9,8 +9,8 @@ import { guidedStart, offeredAbilities } from '../../lib/guidedAbilities'
 import { useAgents } from '../../stores/agents'
 import { CUSTOM_PATH, useAddonKinds, useCreate } from '../agents/NewAgent'
 import { Guided } from '../agents/guided/Guided'
-import { SetupActivity } from '../notifications/SetupActivity'
 import { AddProvider } from '../providers/AddProvider'
+import { SetupBanner } from '../shared/SetupBanner'
 
 /** What the first run can offer this person: only the steps they may take. */
 export type FirstRunCase = 'setup' | 'ask-admin' | 'guest'
@@ -38,6 +38,7 @@ export function FirstRun({ hello }: Props) {
     const kinds = useAddonKinds()
     const offered = offeredAbilities(kinds, permissions)
     const setups = useAgents((s) => s.setups)
+    const samples = useAgents((s) => s.samples)
     const creatingList = useAgents((s) => s.creating)
 
     const [available, setAvailable] = useState<ProviderSummary[]>()
@@ -121,7 +122,7 @@ export function FirstRun({ hello }: Props) {
                 {!hasProvider ? (
                     <SetupStepCard step={2} state="upcoming" title="Create your first agent" description="Three short steps, or every setting." />
                 ) : stillMaking ? (
-                    <li className="list-none">{setup ? <SetupActivity setup={setup} /> : <p className="type-small text-muted">{`Getting ${draft.form.name} ready…`}</p>}</li>
+                    <li className="list-none">{setup ? <SetupBanner agentId={setup.agent_id} agentName={setup.name || draft.form.name} setup={setup} samples={samples[setup.agent_id]} starting /> : <p className="type-small text-muted">{`Getting ${draft.form.name} ready…`}</p>}</li>
                 ) : (
                     <SetupStepCard step={2} state="current" title="Create your first agent" description={phase === 'choose' ? 'How do you want to set it up?' : 'Nothing is saved until you create it.'}>
                         {phase === 'choose' ? (

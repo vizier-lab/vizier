@@ -25,6 +25,7 @@ import { useAgentSkills } from './useAgentSkills'
 import { useFileDrop } from '../../lib/useFileDrop'
 import { useMobile } from '../../lib/useMobile'
 import { useCapabilities } from '../../stores/capabilities'
+import { useSession } from '../../stores/session'
 import { draftFiles, draftReferences, draftText, useDrafts, type DraftFile } from '../../stores/chatDrafts'
 import { toast } from '../../stores/toasts'
 import { leaveBox } from '../../lib/sendMotion'
@@ -85,6 +86,8 @@ type Props = {
     busy: boolean
     /** Why it can't send (the agent is down), in place of the placeholder. */
     disabledReason?: string
+    /** Work stopped by a role limit or a missing collection. */
+    stopped?: { message: string; action?: ReactNode }
     /** The placeholder, in place of "Message <agent> …". */
     placeholder?: string
     onSend: (
@@ -147,6 +150,7 @@ export function Composer({
     call,
     busy,
     disabledReason,
+    stopped,
     placeholder,
     onSend,
     onSendAudio,
@@ -315,7 +319,7 @@ export function Composer({
         setValue(text)
         requestAnimationFrame(() => focusMessageField(box.current, 'end'))
     }
-    const typing = !disabledReason && !voice
+    const typing = !disabledReason && !stopped && !voice
     useAction('side-question', typing && !!onSideChat && { detail: '/btw', run: () => put(/^\/btw\b/.test(value) ? value : `/btw ${value}`) })
     useAction(
         'checkpoint',
@@ -350,7 +354,8 @@ export function Composer({
 
     // The box is too small to aim at: the whole panel takes the files. The island is small itself.
     const drop = useFileDrop(box, add, bare)
-    const dropZone = <DropZone look={bare ? 'overlay' : 'cover'} active={drop.over} hint="Files, images and audio" />
+    const mayImport = useSession((s) => !bare && s.can('agents:create'))
+    const dropZone = <DropZone look={bare ? 'overlay' : 'cover'} active={drop.over} hint={mayImport ? 'Files, images and audio. An agent’s file is imported.' : 'Files, images and audio'} />
 
     /** Takes a file out of the message, calling off its upload when one is running. */
     const remove = (p: DraftFile) => {
@@ -666,6 +671,7 @@ export function Composer({
                 phone={mobile}
                 onStop={onStop}
                 disabledReason={disabledReason}
+                stopped={stopped}
                 placeholder={placeholder}
                 skills={skills}
                 mic={micHere}

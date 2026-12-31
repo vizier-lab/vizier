@@ -1758,6 +1758,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_collections"];
+        put?: never;
+        post: operations["create_collection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_collection"];
+        put: operations["update_collection"];
+        post?: never;
+        delete: operations["delete_collection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/embedding-models/local": {
         parameters: {
             query?: never;
@@ -2919,6 +2951,8 @@ export interface components {
                  *     talking, so nothing else can hear or speak for it.
                  */
                 speech: components["schemas"]["AgentSpeechPlaces"];
+                /** @description Work that cannot run because of a role limit or a missing collection. */
+                stopped_work?: components["schemas"]["StoppedWork"][];
                 stt: boolean;
                 stt_settings?: components["schemas"]["SttToolSettings"] | null;
                 system_prompt?: string | null;
@@ -3018,6 +3052,8 @@ export interface components {
                 owner_username?: string | null;
                 profile?: components["schemas"]["AgentProfile"] | null;
                 shared_to?: string[];
+                /** @description Work that cannot run because of a role limit or a missing collection. */
+                stopped_work?: components["schemas"]["StoppedWork"][];
             };
             message?: string | null;
             /** Format: int32 */
@@ -3262,6 +3298,23 @@ export interface components {
                 /** Format: int64 */
                 bytes: number;
                 removed: number;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_CollectionDetailResponse: {
+            /** @description One collection with who uses it and what it cannot reach. */
+            data?: {
+                agents: number;
+                id: components["schemas"]["ProviderId"];
+                models: components["schemas"]["CollectionModel"][];
+                name: string;
+                providers: number;
+                roles: components["schemas"]["RoleRef"][];
+                /** @description Real models in it that no connected provider offers. */
+                unavailable: components["schemas"]["RealModel"][];
+                used_by: components["schemas"]["UsedByAgent"][];
             };
             message?: string | null;
             /** Format: int32 */
@@ -3549,6 +3602,8 @@ export interface components {
         APIResponse_ExportSummary: {
             /** @description What the Export page shows before anything is packed. */
             data?: {
+                /** @description The names of the collections that go along with the agent. */
+                collections?: string[];
                 /**
                  * Format: int64
                  * @description The size of the Vizierfile with every item in it: at most what the definition takes.
@@ -3630,6 +3685,8 @@ export interface components {
             data?: {
                 /** @description The new agent's settings, filled in from the file, with a free ID. */
                 agent: components["schemas"]["CreateAgentRequest"];
+                /** @description Collections the file carries, before anything is made. */
+                collections: components["schemas"]["PlannedCollection"][];
                 file: components["schemas"]["FileFacts"];
                 integrations: components["schemas"]["PlannedIntegration"][];
                 /** @description What is left out, and why. */
@@ -3916,6 +3973,8 @@ export interface components {
                 pricing?: components["schemas"]["EntryPricingView"] | null;
                 /** Format: date */
                 release_date?: string | null;
+                /** @description A collection model that has rules: the model it runs on depends on the message. */
+                routed?: boolean;
                 status: components["schemas"]["ModelStatus"];
             };
             message?: string | null;
@@ -4619,6 +4678,8 @@ export interface components {
                 owner_username?: string | null;
                 profile?: components["schemas"]["AgentProfile"] | null;
                 shared_to?: string[];
+                /** @description Work that cannot run because of a role limit or a missing collection. */
+                stopped_work?: components["schemas"]["StoppedWork"][];
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -4668,6 +4729,20 @@ export interface components {
                 href: string;
                 /** Format: int64 */
                 unread: number;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_CollectionResponse: {
+            data?: {
+                /** @description How many agents use the collection. */
+                agents: number;
+                id: components["schemas"]["ProviderId"];
+                models: components["schemas"]["CollectionModel"][];
+                name: string;
+                /** @description How many connected providers it draws on. */
+                providers: number;
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -4922,6 +4997,8 @@ export interface components {
                 pricing?: components["schemas"]["EntryPricingView"] | null;
                 /** Format: date */
                 release_date?: string | null;
+                /** @description A collection model that has rules: the model it runs on depends on the message. */
+                routed?: boolean;
                 status: components["schemas"]["ModelStatus"];
             }[];
             message?: string | null;
@@ -4998,6 +5075,8 @@ export interface components {
             data?: {
                 /** @description The first line of the message, at most [`PROMPT_PREVIEW_CHARS`] characters. */
                 preview: string;
+                /** @description The start of the agent's reply as plain text. Absent while there is none. */
+                reply?: string | null;
                 /** Format: int64 */
                 seq?: number | null;
                 /** Format: date-time */
@@ -5501,6 +5580,8 @@ export interface components {
              *     talking, so nothing else can hear or speak for it.
              */
             speech: components["schemas"]["AgentSpeechPlaces"];
+            /** @description Work that cannot run because of a role limit or a missing collection. */
+            stopped_work?: components["schemas"]["StoppedWork"][];
             stt: boolean;
             stt_settings?: components["schemas"]["SttToolSettings"] | null;
             system_prompt?: string | null;
@@ -5632,6 +5713,8 @@ export interface components {
             owner_username?: string | null;
             profile?: components["schemas"]["AgentProfile"] | null;
             shared_to?: string[];
+            /** @description Work that cannot run because of a role limit or a missing collection. */
+            stopped_work?: components["schemas"]["StoppedWork"][];
         };
         /**
          * @description A setting that saves but probably isn't what was meant. Never blocks a
@@ -5640,6 +5723,19 @@ export interface components {
         AgentWarning: {
             code: string;
             message: string;
+        };
+        /** @description Another real model that worked on a reply, with its token counts. */
+        AlsoUsed: {
+            /** Format: int64 */
+            cache_creation_input_tokens?: number;
+            /** Format: int64 */
+            cached_input_tokens?: number;
+            /** Format: int64 */
+            input_tokens: number;
+            model: string;
+            /** Format: int64 */
+            output_tokens: number;
+            provider: string;
         };
         /** @description One question's part of an answer. */
         Answer: {
@@ -5962,6 +6058,11 @@ export interface components {
             sources: components["schemas"]["SourceStatus"][];
         };
         /**
+         * @description Why a model was passed over or failed.
+         * @enum {string}
+         */
+        Cause: "rate_limited" | "unavailable" | "key_rejected" | "no_credit" | "missing" | "too_long" | "refused" | "request_error" | "out_of_time" | "no_images" | "no_references" | "bad_size" | "paused" | "not_connected";
+        /**
          * @description What a dream did to one document.
          * @enum {string}
          */
@@ -6226,6 +6327,54 @@ export interface components {
              *     one's tools in remote mode.
              */
             lent?: boolean;
+        };
+        /** @description The body of create and update. */
+        CollectionBody: {
+            models?: components["schemas"]["CollectionModel"][] | null;
+            name: string;
+        };
+        /** @description One collection with who uses it and what it cannot reach. */
+        CollectionDetailResponse: {
+            agents: number;
+            id: components["schemas"]["ProviderId"];
+            models: components["schemas"]["CollectionModel"][];
+            name: string;
+            providers: number;
+            roles: components["schemas"]["RoleRef"][];
+            /** @description Real models in it that no connected provider offers. */
+            unavailable: components["schemas"]["RealModel"][];
+            used_by: components["schemas"]["UsedByAgent"][];
+        };
+        /**
+         * @description Whether a collection model answers in words or draws pictures.
+         * @enum {string}
+         */
+        CollectionKind: "chat" | "image";
+        /** @description One named entry in a collection: a usual model, ordered fallbacks and ordered rules. */
+        CollectionModel: {
+            /** @description Given by the server once and kept when a client sends it back. */
+            id?: string;
+            kind?: components["schemas"]["CollectionKind"];
+            name: string;
+            reader?: components["schemas"]["RealModel"] | null;
+            rules?: components["schemas"]["Rule"][];
+            steps: components["schemas"]["RealModel"][];
+        };
+        /** @description One collection carried with the file, under a reference only the file means. */
+        CollectionRequirement: {
+            models: components["schemas"]["CollectionModel"][];
+            name: string;
+            ref: string;
+        };
+        /** @description One row of `GET /collections`. */
+        CollectionResponse: {
+            /** @description How many agents use the collection. */
+            agents: number;
+            id: components["schemas"]["ProviderId"];
+            models: components["schemas"]["CollectionModel"][];
+            name: string;
+            /** @description How many connected providers it draws on. */
+            providers: number;
         };
         ConnectCodeRequest: {
             /** @description As typed: case, spaces and dashes don't matter. */
@@ -6912,7 +7061,7 @@ export interface components {
             provider: components["schemas"]["EmbeddingProvider"];
         };
         /** @enum {string} */
-        EmbeddingProvider: "local" | "openrouter" | "ollama" | "openai" | "gemini" | "voyageai" | "mistral" | "together" | "cohere" | "copilot" | "bedrock" | "dummyplug";
+        EmbeddingProvider: "local" | "openrouter" | "ollama" | "openai" | "gemini" | "voyageai" | "mistral" | "together" | "cohere" | "copilot" | "bedrock" | "byteplus_agent_plan" | "dummyplug";
         /**
          * @description Why a session ended, or why a frame reports a failure. One list, used for `state.reason` and
          *     for `error.kind`, so the client has one vocabulary.
@@ -6940,7 +7089,7 @@ export interface components {
             state: string;
         };
         /** @enum {string} */
-        ErrorKind: "completion" | "tool_timeout" | "prompt_timeout" | "rate_limited" | "provider_unavailable" | "agent_unavailable";
+        ErrorKind: "completion" | "tool_timeout" | "prompt_timeout" | "rate_limited" | "provider_unavailable" | "agent_unavailable" | "model_not_allowed";
         /** @enum {string} */
         EventAction: "created" | "edited" | "enabled" | "disabled" | "deleted" | "unlinked" | "grant_on" | "grant_off" | "connected" | "disconnected";
         EventItem: components["schemas"]["IntegrationEvent"] & {
@@ -6997,6 +7146,8 @@ export interface components {
         };
         /** @description What the Export page shows before anything is packed. */
         ExportSummary: {
+            /** @description The names of the collections that go along with the agent. */
+            collections?: string[];
             /**
              * Format: int64
              * @description The size of the Vizierfile with every item in it: at most what the definition takes.
@@ -7172,9 +7323,16 @@ export interface components {
             /** @description The tools it is asked about; absent for all of them. */
             tools?: string[] | null;
         };
+        /** @description An image collection model chosen for image generation. */
+        ImageGenCollection: {
+            id: string;
+            model: string;
+        };
         /** @enum {string} */
-        ImageGenProvider: "openai" | "openrouter" | "xai" | "huggingface" | "hyperbolic" | "bedrock" | "venice" | "together" | "dummyplug";
+        ImageGenProvider: "openai" | "openrouter" | "xai" | "huggingface" | "hyperbolic" | "bedrock" | "venice" | "together" | "byteplus_agent_plan" | "dummyplug";
         ImageGenToolSettings: {
+            /** @default null */
+            collection: components["schemas"]["ImageGenCollection"] | null;
             /** @default null */
             model: string | null;
             /** @default openai */
@@ -7196,6 +7354,8 @@ export interface components {
         ImportPlan: {
             /** @description The new agent's settings, filled in from the file, with a free ID. */
             agent: components["schemas"]["CreateAgentRequest"];
+            /** @description Collections the file carries, before anything is made. */
+            collections: components["schemas"]["PlannedCollection"][];
             file: components["schemas"]["FileFacts"];
             integrations: components["schemas"]["PlannedIntegration"][];
             /** @description What is left out, and why. */
@@ -7234,6 +7394,11 @@ export interface components {
             item: components["schemas"]["NotificationItem"];
             /** @enum {string} */
             type: "notification";
+        } | {
+            agent_id: string;
+            category: components["schemas"]["NotificationCategory"];
+            /** @enum {string} */
+            type: "activity";
         } | {
             counts: components["schemas"]["NotificationCounts"];
             /** Format: int64 */
@@ -7972,6 +8137,8 @@ export interface components {
             pricing?: components["schemas"]["EntryPricingView"] | null;
             /** Format: date */
             release_date?: string | null;
+            /** @description A collection model that has rules: the model it runs on depends on the message. */
+            routed?: boolean;
             status: components["schemas"]["ModelStatus"];
         };
         MonitorHealth: {
@@ -8003,8 +8170,7 @@ export interface components {
         /** @enum {string} */
         NoLinkReason: "no_web_page" | "deleted";
         /**
-         * @description What kind of event a notification records. Exposed for semantics and tests; never offered as
-         *     a filter.
+         * @description What kind of event a notification records. A client may ask for some categories only.
          * @enum {string}
          */
         NotificationCategory: "agent_start_failure" | "agent_setup_ready" | "task_run" | "dream_cycle" | "background_work" | "integration" | "chat_reply" | "trigger_result" | "trigger_notice" | "app_driver_lost" | "app_schedule_failed" | "agent_changed";
@@ -8173,6 +8339,24 @@ export interface components {
             kind: "activity_not_connected";
             model: string;
             provider: components["schemas"]["ProviderId"];
+        };
+        /** @description A collection the file names, as the import page shows it. */
+        PlannedCollection: components["schemas"]["CollectionRequirement"] & components["schemas"]["PlannedCollectionState"] & {
+            /** @description Real models in the collection that no connected provider offers here. */
+            unavailable?: components["schemas"]["RealModel"][];
+        };
+        /** @description Whether a collection the file names is here already or will be made. */
+        PlannedCollectionState: {
+            id: components["schemas"]["ProviderId"];
+            /** @enum {string} */
+            state: "here";
+        } | {
+            /** @enum {string} */
+            state: "will_create";
+        } | {
+            reason: string;
+            /** @enum {string} */
+            state: "unavailable";
         };
         /** @description An integration the file names, as the import page shows it. */
         PlannedIntegration: components["schemas"]["IntegrationRequirement"] & components["schemas"]["RequirementState"];
@@ -8511,11 +8695,14 @@ export interface components {
         };
         /**
          * @description One message a person sent in a conversation, for the WebUI's prompt ruler: where it is in
-         *     the history (`uid`, `seq`, `timestamp`, the history cursor) and the start of what it said.
+         *     the history (`uid`, `seq`, `timestamp`, the history cursor), the start of what it said and
+         *     the start of what the agent answered.
          */
         PromptMark: {
             /** @description The first line of the message, at most [`PROMPT_PREVIEW_CHARS`] characters. */
             preview: string;
+            /** @description The start of the agent's reply as plain text. Absent while there is none. */
+            reply?: string | null;
             /** Format: int64 */
             seq?: number | null;
             /** Format: date-time */
@@ -8534,7 +8721,7 @@ export interface components {
         /** @enum {string} */
         ProviderKind: "cloud" | "local" | "media";
         /** @enum {string} */
-        ProviderOrigin: "catalogue" | "builtin" | "custom";
+        ProviderOrigin: "catalogue" | "builtin" | "custom" | "collection";
         /** @description A connected provider: saved credentials or a key in the environment, never the secrets. */
         ProviderResponse: {
             /** @description AWS Bedrock: the access key id is an identifier, not a secret. */
@@ -8718,6 +8905,11 @@ export interface components {
             model: string | null;
             /** @default null */
             provider: components["schemas"]["ProviderId"] | null;
+        };
+        /** @description A model of a connected provider, as a choice names it. */
+        RealModel: {
+            model: string;
+            provider: string;
         };
         /**
          * @description How recalled passages reached the turn.
@@ -8920,10 +9112,17 @@ export interface components {
             fallback: boolean;
             roles: components["schemas"]["RoleView"][];
         };
+        /** @description A role that allows the collection. */
+        RoleRef: {
+            name: string;
+            role_id: string;
+        };
         RoleResponse: {
             /** Format: date-time */
             created_at: string;
             is_system: boolean;
+            /** @description `null` is every provider. */
+            models?: string[] | null;
             name: string;
             permissions: string[];
             role_id: string;
@@ -8955,6 +9154,38 @@ export interface components {
             /** Format: int64 */
             restored_from: number;
         };
+        /** @description How a reply through a collection chose its real model. */
+        RouteInfo: {
+            /** @description What the rules picked, before any fallback. */
+            chosen: components["schemas"]["RealModel"];
+            collection: string;
+            /** @description The collection model's id. */
+            model: string;
+            reason?: components["schemas"]["RouteReason"] | null;
+        };
+        /** @description Why a rule or a fallback led to a model, as `route.reason` sends it. */
+        RouteReason: {
+            /** @enum {string} */
+            kind: "rule";
+            topic?: string | null;
+            when: components["schemas"]["RuleWhen"];
+        } | {
+            cause: components["schemas"]["Cause"];
+            from: components["schemas"]["RealModel"];
+            /** @enum {string} */
+            kind: "fallback";
+        };
+        /** @description One rule: a condition, its topic when it has one, and the real model to use. */
+        Rule: {
+            topic?: string | null;
+            use: components["schemas"]["RealModel"];
+            when: components["schemas"]["RuleWhen"];
+        };
+        /**
+         * @description When a rule applies.
+         * @enum {string}
+         */
+        RuleWhen: "topic" | "images" | "long_chat" | "references";
         /** @description A run, its events and its conversation. */
         RunDetail: {
             events: components["schemas"]["TriggerEvent"][];
@@ -9615,6 +9846,17 @@ export interface components {
             source?: components["schemas"]["PluginSource"] | null;
             /** @description The installed plugin to bring another version of. */
             update?: string | null;
+        };
+        /** @description One piece of an agent's work that cannot run because of a role limit or a missing collection. */
+        StoppedWork: {
+            model: string;
+            /** @description The collection model's name, or the model id for a real model. */
+            name: string;
+            provider: string;
+            /** @description `not_allowed` or `missing`. */
+            reason: string;
+            /** @description `chat`, `learning`, `scheduled`, `triggers`, `read_image`, `triage` or `image_gen`. */
+            work: string;
         };
         String: string;
         /** @enum {string} */
@@ -10284,6 +10526,18 @@ export interface components {
             stt: number;
             tts: number;
         };
+        /** @description An agent that uses a collection, with the collection models and kinds of work that do. */
+        UsedByAgent: {
+            id: string;
+            models: components["schemas"]["UsedModel"][];
+            name: string;
+            work: string[];
+        };
+        /** @description One collection model as an agent uses it. */
+        UsedModel: {
+            id: string;
+            name: string;
+        };
         /**
          * @description An agent that uses something. Whoever sets up integrations for everyone sees all of them by
          *     name, also those they cannot open.
@@ -10541,6 +10795,8 @@ export interface components {
             };
         };
         VizierResponseStats: {
+            /** @description Every other real model that did work for the reply, with its tokens. */
+            also_used?: components["schemas"]["AlsoUsed"][];
             /** Format: int64 */
             cache_creation_input_tokens: number;
             /** Format: int64 */
@@ -10559,6 +10815,7 @@ export interface components {
             model?: string | null;
             /** @description The provider and model that answered, for the usage view's cost estimate. */
             provider?: string | null;
+            route?: components["schemas"]["RouteInfo"] | null;
             /** Format: int64 */
             total_cache_creation_input_tokens: number;
             /** Format: int64 */
@@ -16112,7 +16369,10 @@ export interface operations {
     };
     list_catalogue_providers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Answer with what this agent's owner's role allows */
+                for_agent?: string;
+            };
             header?: never;
             path: {
                 q: string | null;
@@ -16137,7 +16397,10 @@ export interface operations {
     };
     list_catalogue_models: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Answer with what this agent's owner's role allows */
+                for_agent?: string;
+            };
             header?: never;
             path: {
                 /** @description Provider id */
@@ -16420,6 +16683,190 @@ export interface operations {
             };
         };
     };
+    list_collections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every collection, with how many agents use it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_CollectionResponse"];
+                };
+            };
+        };
+    };
+    create_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CollectionDetailResponse"];
+                };
+            };
+            /** @description A value that breaks a rule; the message names the field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    get_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Collection id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The collection, with who uses it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CollectionDetailResponse"];
+                };
+            };
+            /** @description Collection not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    update_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Collection id */
+                id: string;
+                /** @description Go on even though agents use the collection or the model being removed. */
+                confirm: boolean;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionBody"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CollectionDetailResponse"];
+                };
+            };
+            /** @description A value that breaks a rule */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Collection not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agents use a model being removed; `data` lists them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Value"];
+                };
+            };
+        };
+    };
+    delete_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Collection id */
+                id: string;
+                /** @description Go on even though agents use the collection or the model being removed. */
+                confirm: boolean;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Collection not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agents use the collection; `data` lists them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Value"];
+                };
+            };
+        };
+    };
     list_local_embedding_models: {
         parameters: {
             query?: never;
@@ -16554,7 +17001,16 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_String"];
                 };
             };
-            /** @description File not found */
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description No such file, or not one the caller may read */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -16794,19 +17250,35 @@ export interface operations {
     };
     stream_inbox: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only these notifications, comma-separated: category names, and `failed` for anything that
+                 *     failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+                 *     cover the same ones.
+                 */
+                category?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description WebSocket established. The server pushes JSON frames (`hello`, `notification`, `read`, `setup`, `setup_cleared`, `resync`) and ignores anything the client sends */
+            /** @description WebSocket established. The server pushes JSON frames (`hello`, `notification`, `activity`, `read`, `setup`, `setup_cleared`, `resync`) and ignores anything the client sends */
             101: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description An unknown category */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
             };
             /** @description Missing, invalid or expired credentials */
             401: {
@@ -17393,7 +17865,14 @@ export interface operations {
     };
     list_notifications: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only these notifications, comma-separated: category names, and `failed` for anything that
+                 *     failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+                 *     cover the same ones.
+                 */
+                category?: string;
+            };
             header?: never;
             path: {
                 /** @description `all` (default), `unread` or `read`. */
@@ -17416,7 +17895,7 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_NotificationPage"];
                 };
             };
-            /** @description An unknown filter, or a cursor that isn't one */
+            /** @description An unknown filter or category, or a cursor that isn't one */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17449,7 +17928,14 @@ export interface operations {
     };
     read_chat_notifications: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only these notifications, comma-separated: category names, and `failed` for anything that
+                 *     failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+                 *     cover the same ones.
+                 */
+                category?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17469,7 +17955,7 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_NotificationCounts"];
                 };
             };
-            /** @description A missing or empty `href` */
+            /** @description A missing or empty `href`, or an unknown category */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17482,7 +17968,14 @@ export interface operations {
     };
     count_notifications: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only these notifications, comma-separated: category names, and `failed` for anything that
+                 *     failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+                 *     cover the same ones.
+                 */
+                category?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17498,18 +17991,34 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_NotificationCounts"];
                 };
             };
+            /** @description An unknown category */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
         };
     };
     read_all_notifications: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only these notifications, comma-separated: category names, and `failed` for anything that
+                 *     failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+                 *     cover the same ones.
+                 */
+                category?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Marks every visible unread notification read, with the new counts */
+            /** @description Marks every visible unread notification read, or those of the named categories, with the new counts */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -17518,11 +18027,27 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_NotificationCounts"];
                 };
             };
+            /** @description An unknown category */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
         };
     };
     set_notification_read: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Only these notifications, comma-separated: category names, and `failed` for anything that
+                 *     failed whatever its category (`chat_reply,failed`). All of them when absent. The counts
+                 *     cover the same ones.
+                 */
+                category?: string;
+            };
             header?: never;
             path: {
                 /** @description The notification's public id */
@@ -17545,7 +18070,7 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_NotificationCounts"];
                 };
             };
-            /** @description A missing or non-boolean `read` */
+            /** @description A missing or non-boolean `read`, or an unknown category */
             400: {
                 headers: {
                     [name: string]: unknown;

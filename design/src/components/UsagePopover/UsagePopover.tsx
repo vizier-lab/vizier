@@ -79,7 +79,7 @@ export function UsagePopover({ agents, label, title, className }: UsagePopoverPr
                 const inner = (
                   <>
                     <Sigil agentId={agent.agentId} size="sm" />
-                    <span className="min-w-0 flex-1 truncate">{agent.name}</span>
+                    <span data-agent={agent.agentId} className="min-w-0 flex-1 truncate">{agent.name}</span>
                   </>
                 );
                 const row = "flex items-center gap-10 rounded-md px-8 py-6 type-ui";

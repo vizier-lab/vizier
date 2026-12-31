@@ -18,23 +18,20 @@ export type SetupChoiceProps<K extends string> = {
   className?: string;
 };
 
-/** Two or three ways to do one thing, each a full-width row that goes on at once. */
+/** Two or three ways to do one thing, each a full-width key that goes on at once. */
 export function SetupChoice<K extends string>({ options, onChoose, label, className }: SetupChoiceProps<K>) {
   return (
-    <div role="group" aria-label={label} className={cx("overflow-hidden rounded-lg border border-border-strong", className)}>
-      {options.map((o, i) => (
+    <div role="group" aria-label={label} className={cx("flex flex-col gap-10", className)}>
+      {options.map((o) => (
         <button
           key={o.key}
           type="button"
           onClick={() => onChoose(o.key)}
-          className={cx(
-            "relative flex w-full flex-col gap-2 py-12 pr-48 pl-14 text-left hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-live",
-            i > 0 && "border-t border-border",
-          )}
+          className="relative flex w-full flex-col gap-2 rounded-lg border border-border-strong key py-12 pr-48 pl-14 text-left shadow-key transition-colors hover:bg-raised active:translate-y-1 active:bg-pressed active:shadow-none"
         >
           {o.icon ? (
             <span className="flex items-start gap-12">
-              <span aria-hidden className="flex size-32 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-soft">
+              <span aria-hidden className="flex shrink-0 self-center text-muted">
                 <Icon name={o.icon} size={16} />
               </span>
               <span className="flex flex-col gap-2">

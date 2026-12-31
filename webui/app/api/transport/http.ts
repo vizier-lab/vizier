@@ -79,9 +79,9 @@ export function topicUrl(t: { agentId: string; channelId: string; topicId: strin
     return `${proto}//${location.host}${API_BASE}/agents/${t.agentId}/channel/${encodeURIComponent(t.channelId)}/topic/${encodeURIComponent(t.topicId)}/chat?token=${encodeURIComponent(token)}`
 }
 
-export function inboxUrl(token: string): string {
+export function inboxUrl(token: string, category: string): string {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    return `${proto}//${location.host}${API_BASE}/inbox/stream?token=${encodeURIComponent(token)}`
+    return `${proto}//${location.host}${API_BASE}/inbox/stream?category=${encodeURIComponent(category)}&token=${encodeURIComponent(token)}`
 }
 
 export const http: Transport = {
@@ -150,7 +150,7 @@ export const http: Transport = {
             ...opts,
             url: () => {
                 const token = getToken()
-                return token ? inboxUrl(token) : null
+                return token ? inboxUrl(token, opts.category) : null
             },
         })
     },

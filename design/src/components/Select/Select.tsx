@@ -88,7 +88,6 @@ export function Select<V extends string>({
         className={cx(
           fieldBox({ invalid, disabled }),
           "h-40 justify-between gap-8 pr-10 pl-12 text-left focus-visible:border-live focus-visible:outline-none",
-          open && "border-border-strong",
           disabled && "cursor-not-allowed",
         )}
       >

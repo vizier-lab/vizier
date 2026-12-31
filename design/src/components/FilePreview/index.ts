@@ -1,1 +1,1 @@
-export { FilePreview, FilePreviewNote, type FilePreviewProps } from "./FilePreview";
+export { FilePreview, FilePreviewNote, type FilePreviewPicture, type FilePreviewProps } from "./FilePreview";

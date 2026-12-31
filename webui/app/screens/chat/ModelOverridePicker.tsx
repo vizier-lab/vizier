@@ -2,7 +2,7 @@ import { ContextButton, ContextFact, ContextMeter, Picker } from '@vizier/design
 import { useEffect, useRef } from 'react'
 import type { ChatChoice } from '../../lib/modelOverride'
 import { useMobile } from '../../lib/useMobile'
-import { levelInForce, modelLabel, modelList, useModelChoices, type AgentModel } from './modelChoices'
+import { levelInForce, modelDisplay, modelLabel, modelList, useModelChoices, type AgentModel } from './modelChoices'
 
 type Props = {
     value: ChatChoice | null
@@ -29,7 +29,8 @@ export function ModelOverridePicker({ value, defaultModel, context, onChange, on
     // A saved choice is named only once the catalogue has confirmed it; until then (and for an
     // unverified value) the button reads Agent default rather than naming a model it may not
     // be able to use.
-    const shown = value?.model && loaded && saved ? modelLabel(value.model) : null
+    const shown = value?.model && loaded && saved ? modelDisplay(saved) : null
+    const currentLabel = current ? modelDisplay(current) : null
     // The catalogue's name without its vendor ("Anthropic: …"), which the tooltip's id already says.
     const short = current?.name.replace(/^[^:]+:\s+/, '') ?? (stale ? 'Model unavailable' : 'Agent default')
     const meter = context && !mobile
@@ -62,8 +63,8 @@ export function ModelOverridePicker({ value, defaultModel, context, onChange, on
                 }
                 trigger={
                     <ContextButton
-                        aria-label={`Chat model: ${shown ?? 'Agent default'}`}
-                        model={shown ?? (defaultModel ? modelLabel(defaultModel) : 'Agent default')}
+                        aria-label={`Chat model: ${shown ?? currentLabel ?? 'Agent default'}`}
+                        model={shown ?? currentLabel ?? (defaultModel ? modelLabel(defaultModel) : 'Agent default')}
                         context={context}
                         label={short}
                         unavailable={!!stale}

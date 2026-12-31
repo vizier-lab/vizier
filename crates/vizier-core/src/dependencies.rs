@@ -130,6 +130,8 @@ pub struct VizierDependencies {
     pub agents: Arc<dyn crate::agents_client::AgentsClient>,
     /// What this node's agents share when reflecting on chats.
     pub(crate) learning: crate::learning::run::NodeLearning,
+    /// Failed collection models, passed over until their pause ends.
+    pub model_pauses: crate::collections::pauses::ModelPauses,
     /// Where the cleanup periods come from: the config file, or the database (the desktop app).
     pub cleanup_source: crate::cleanup::CleanupSource,
     /// Held while a cleanup runs on this node.
@@ -336,6 +338,11 @@ impl VizierDependencies {
 
         // Entries saved before history had a text column become searchable meanwhile.
         crate::storage::migrations::history_text_fill::spawn(sql.clone());
+        // Files stored before their conversations were recorded.
+        match crate::storage::migrations::upload_link_fill::begin(&sql) {
+            Ok(()) => crate::storage::migrations::upload_link_fill::spawn(sql.clone()),
+            Err(e) => tracing::error!("could not start linking older files, will try on the next start: {e:#}"),
+        }
 
         let storage = Arc::new(storage);
         // Artifacts and session files are constructed once; the file manager gets the artifact
@@ -433,6 +440,7 @@ impl VizierDependencies {
             agent_imports: Default::default(),
             config: Arc::new(config.clone()),
             learning: crate::learning::run::NodeLearning::new(&config.reflection),
+            model_pauses: Default::default(),
             cleanup_source: crate::cleanup::CleanupSource::default(),
             cleanup_lock: crate::cleanup::CleanupLock::default(),
             storage,

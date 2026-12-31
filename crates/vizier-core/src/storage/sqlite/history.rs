@@ -94,6 +94,7 @@ pub(super) fn write_history_entry_at(
             entry.content.searchable_text().map(|(_, text)| text),
         ],
     )?;
+    super::upload::link_content(tx, session, &entry.content)?;
     for (agent_id, artifact_id) in references {
         tx.execute(
                 "INSERT INTO artifact_reference \
@@ -147,7 +148,7 @@ pub(super) fn insert_history_entry(
             entry.content.searchable_text().map(|(_, text)| text),
         ],
     )?;
-    Ok(())
+    super::upload::link_content(conn, session, &entry.content)
 }
 
 pub(super) fn parse_history_row((data, seq): (String, Option<i64>)) -> Option<SessionHistory> {
@@ -697,15 +698,15 @@ impl HistoryStorage for SqlStorage {
         &self,
         session: VizierSession,
         entries: Vec<(Timestamp, SessionHistoryContent)>,
-    ) -> Result<usize> {
+    ) -> Result<Vec<String>> {
         let conn = self.conn.lock()?;
         let tx = conn.unchecked_transaction()?;
-        let n = entries.len();
+        let mut uids = Vec::with_capacity(entries.len());
         for (at, content) in entries {
-            write_history_entry_at(&tx, &session, content, at)?;
+            uids.push(write_history_entry_at(&tx, &session, content, at)?);
         }
         tx.commit()?;
-        Ok(n)
+        Ok(uids)
     }
 
     async fn get_session_history_entry(
@@ -748,9 +749,9 @@ impl HistoryStorage for SqlStorage {
         self.list_history_between(session, Some((from, from_seq)), before, before_seq, None)
     }
 
-    async fn list_session_requests(&self, session: VizierSession) -> Result<Vec<SessionHistory>> {
+    async fn list_session_exchanges(&self, session: VizierSession) -> Result<Vec<SessionHistory>> {
         let conn = self.conn.lock()?;
-        let mut sql = "SELECT data, seq FROM session_history WHERE agent_id = ?1 AND channel = ?2 AND content_type = 'Request'"
+        let mut sql = "SELECT data, seq FROM session_history WHERE agent_id = ?1 AND channel = ?2 AND content_type IN ('Request', 'Response')"
             .to_string();
         let mut params: Vec<Box<dyn sql::ToSql>> =
             vec![Box::new(session.0.clone()), Box::new(session.1.to_slug())];
@@ -1137,10 +1138,10 @@ mod tests {
         }
     }
 
-    /// The prompt ruler's two reads: the requests alone, and a jump back to an older entry
+    /// The prompt ruler's two reads: the requests without the entries between them, and a jump back to an older entry
     /// that returns everything between it and the oldest page held, with no gap.
     #[tokio::test]
-    async fn requests_alone_and_a_range_back_to_one_entry() {
+    async fn exchanges_alone_and_a_range_back_to_one_entry() {
         let (storage, _dir) = setup();
         for i in 0..8 {
             storage.save_session_history(session(), request(&format!("p{i}"))).await.unwrap();
@@ -1152,7 +1153,7 @@ mod tests {
         // One millisecond for all of them: only `seq` tells them apart.
         collapse_timestamps(&storage);
 
-        let requests = storage.list_session_requests(session()).await.unwrap();
+        let requests = storage.list_session_exchanges(session()).await.unwrap();
         assert_eq!(prompts(&requests), (0..8).map(|i| format!("p{i}")).collect::<Vec<_>>());
         assert!(requests.iter().all(|e| matches!(e.content, SessionHistoryContent::Request(_))));
 

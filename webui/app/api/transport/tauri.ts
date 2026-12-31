@@ -437,7 +437,7 @@ export const tauri: Transport = {
     openInbox(opts: InboxOptions): InboxHandle {
         const stream = openStream(
             opts,
-            (frames) => invoke<{ id: number }>('inbox_open', { frames }),
+            (frames) => invoke<{ id: number }>('inbox_open', { category: opts.category, frames }),
             (id) => void invoke('inbox_close', { id }),
         )
         return {

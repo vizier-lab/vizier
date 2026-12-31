@@ -43,7 +43,7 @@ MEDIA_SCHEMA = 1
 OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
 OPENROUTER_ENDPOINTS_URL = "https://openrouter.ai/api/v1/images/models/{}/endpoints"
 VENICE_URL = "https://api.venice.ai/api/v1/models?type={}"
-VENICE_TYPES = ("text", "image", "tts")
+VENICE_TYPES = ("text", "image", "tts", "inpaint")
 PROVIDER_LIST_SCHEMA = 1
 # The fields kept per OpenRouter model, and per Venice model (`contracts/seeds.md`).
 OPENROUTER_FIELDS = (

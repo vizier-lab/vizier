@@ -1,7 +1,8 @@
 import { Badge, Button, HighlightMatch, Icon, Picker } from '@vizier/design'
-import { useState } from 'react'
-import type { MediaCapability } from '../../api/endpoints/catalogue'
+import { useEffect, useState } from 'react'
+import type { MediaCapability, ModelSummary } from '../../api/endpoints/catalogue'
 import { PERMISSIONS, useCan } from '../../lib/access'
+import { loadModels } from '../../lib/catalogue'
 import { modelSections, sourceLine, triggerLabel, type ModelRow } from '../../lib/mediaModels'
 import type { MediaModelsState } from './useMediaModels'
 
@@ -13,24 +14,67 @@ type Props = {
     /** The local defaults map's value, shown before the list has loaded. */
     fallbackDefault: string
     media: MediaModelsState
+    /** When set, the model is one of this image collection's models. */
+    collection?: string
     onChange: (model: string) => void
 }
 
 const trigger =
-    'flex h-40 w-full items-center gap-8 rounded-md border border-border-strong bg-ground pr-10 pl-12 text-left type-body text-fg hover:border-border-hover focus-visible:border-live focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40'
+    'flex h-40 w-full items-center gap-8 rounded-md border border-border well shadow-well pr-10 pl-12 text-left type-body text-fg hover:border-border-hover focus-visible:border-live focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40'
 
 /**
- * A searchable OpenRouter media model picker: the documented default
+ * A searchable media model picker: the documented default
  * first, the capability's models with readable names and ids, and a typed-id row for anything
  * missing. Opening it is what fetches the list; a refresh only replaces the options and never
  * touches the chosen value.
  */
-export function MediaModelSelect({ capability, label = 'Model', model, fallbackDefault, media, onChange }: Props) {
+export function MediaModelSelect({ capability, label = 'Model', model, fallbackDefault, media, collection, onChange }: Props) {
     const canRefresh = useCan(PERMISSIONS.providers)
     const [query, setQuery] = useState('')
+    const [collectionModels, setCollectionModels] = useState<ModelSummary[]>([])
+    useEffect(() => {
+        if (!collection) return setCollectionModels([])
+        let live = true
+        loadModels(collection, false, 'image').then((list) => live && setCollectionModels(list), () => live && setCollectionModels([]))
+        return () => { live = false }
+    }, [collection])
     const sections = modelSections(media.data?.models, query)
     const shown = triggerLabel(media.data?.models, model, fallbackDefault)
     const refreshOff = media.data !== undefined && media.data.refresh.enabled === false
+    const pickedCollection = collection ? collectionModels.find((m) => m.id === model) : undefined
+
+    if (collection) {
+        return (
+            <div className="flex flex-col gap-6">
+                <span className="type-ui-medium text-soft">{label}</span>
+                <Picker<ModelSummary>
+                    label={label}
+                    width={420}
+                    itemHeight={44}
+                    search={{ placeholder: 'Search models', total: `${collectionModels.length}`, value: query, onChange: setQuery }}
+                    sections={[{ items: collectionModels.filter((m) => !query.trim() || m.name.toLowerCase().includes(query.toLowerCase()) || m.id.includes(query.toLowerCase())) }]}
+                    getKey={(m) => m.id}
+                    selectedKey={model}
+                    trigger={
+                        <button type="button" aria-label={`${label}: ${pickedCollection?.name ?? (model || 'none chosen')}`} className={trigger}>
+                            <span className={model ? 'min-w-0 flex-1 truncate' : 'min-w-0 flex-1 truncate text-faint'}>
+                                {model ? (pickedCollection?.name ?? model) : 'Choose a model'}
+                            </span>
+                            <Icon name="chevron-down" size={14} tone="muted" />
+                        </button>
+                    }
+                    renderItem={(m, { query: q }) => (
+                        <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate type-ui text-fg"><HighlightMatch text={m.name} query={q} /></span>
+                            {m.routed && <span className="type-small text-faint">Chosen per message</span>}
+                        </span>
+                    )}
+                    onSelect={(m) => onChange(m.id)}
+                    empty="No models in this collection."
+                />
+            </div>
+        )
+    }
 
     return (
         <div className="flex flex-col gap-6">
@@ -91,21 +135,23 @@ export function MediaModelSelect({ capability, label = 'Model', model, fallbackD
                 }}
                 remainder={media.data && media.data.models.length === 0 ? 'No models listed. Type a model id above.' : undefined}
             />
-            <div className="flex items-center justify-between gap-8">
-                <span className="type-small text-faint">{sourceLine(media.data) ?? ''}</span>
-                {canRefresh && (
-                    <Button
-                        size="sm"
-                        variant="ghost"
-                        icon="refresh"
-                        loading={media.loading}
-                        disabled={refreshOff}
-                        onClick={() => void media.refresh()}
-                    >
-                        {refreshOff ? 'Refresh is off' : 'Refresh'}
-                    </Button>
-                )}
-            </div>
+            {!media.fixed && (
+                <div className="flex items-center justify-between gap-8">
+                    <span className="type-small text-faint">{sourceLine(media.data) ?? ''}</span>
+                    {canRefresh && (
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            icon="refresh"
+                            loading={media.loading}
+                            disabled={refreshOff}
+                            onClick={() => void media.refresh()}
+                        >
+                            {refreshOff ? 'Refresh is off' : 'Refresh'}
+                        </Button>
+                    )}
+                </div>
+            )}
             {media.error && <p className="type-small text-failed-text">{media.error}</p>}
             {media.data?.refresh.last_error && !media.error && (
                 <p className="type-small text-retrying">The last refresh failed: {media.data.refresh.last_error}. The last list is still usable.</p>

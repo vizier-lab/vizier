@@ -1,7 +1,8 @@
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { motionDurations, motionEases } from "../../tokens/tokens";
 import { IconButton } from "../IconButton/IconButton";
+import { PageCrown } from "../PageCrown/PageCrown";
 
 export type InsetPanelProps = {
   title: string;
@@ -17,19 +18,29 @@ export type InsetPanelProps = {
  * the focus when asked through its ref, and covers nothing, so the page stays in use.
  */
 export const InsetPanel = forwardRef<HTMLDivElement, InsetPanelProps>(function InsetPanel({ title, footer, onClose, children }, ref) {
+  const [scrolled, setScrolled] = useState(false);
   return (
     <motion.div
       ref={ref}
       tabIndex={-1}
       initial={{ opacity: 0, x: 12 }}
       animate={{ opacity: 1, x: 0, transition: { duration: motionDurations.slow, ease: motionEases.arrive } }}
-      className="flex min-h-0 flex-1 flex-col outline-none"
+      className="relative isolate flex min-h-0 flex-1 flex-col outline-none"
     >
-      <header className="flex min-h-64 shrink-0 items-center gap-12 pr-12 pl-20">
+      <PageCrown />
+      <header className="relative z-10 flex min-h-64 shrink-0 items-center gap-12 pr-12 pl-20">
         <h2 className="min-w-0 flex-1 truncate type-heading text-fg">{title}</h2>
         <IconButton variant="ghost" icon="close" aria-label="Close" onClick={onClose} />
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-12 overflow-y-auto px-20 pt-4 pb-20">{children}</div>
+      {/* Reaches a little up behind the header, so what goes out does so below its title. */}
+      <div
+        data-melting={scrolled || undefined}
+        style={{ "--melt-at": "12px" } as CSSProperties}
+        onScroll={(e) => e.target === e.currentTarget && setScrolled(e.currentTarget.scrollTop > 0)}
+        className="-mt-12 flex min-h-0 flex-1 flex-col gap-12 overflow-y-auto px-20 pt-16 pb-20 melt-under"
+      >
+        {children}
+      </div>
       {footer && <footer className="flex shrink-0 justify-end gap-8 px-20 pt-12 pb-16">{footer}</footer>}
     </motion.div>
   );

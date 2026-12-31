@@ -36,7 +36,7 @@ export function SortSelect({ label, value, options, onChange, look = "bordered",
         className={cx(
           "inline-flex items-center gap-6 whitespace-nowrap transition-colors",
           look === "bordered"
-            ? "h-34 rounded-md border border-border-strong px-12 hover:bg-raised"
+            ? "h-34 rounded-md border border-border well px-12 shadow-well hover:border-border-hover"
             : "rounded-xs hover:underline",
         )}
       >

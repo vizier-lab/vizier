@@ -1,5 +1,5 @@
 import type { DocLink } from '@vizier/design'
-import { parseEntityLink } from './entityLinks'
+import { parseEntityLink, parseMemoryLink } from './entityLinks'
 import { bundleHref, docHref } from './memoryTree'
 
 /** Where a relation points: `other.md` is in this bundle, `bundle/slug` in another. */
@@ -21,7 +21,7 @@ export function linkWikiLinks(agentId: string, bundle: string, markdown: string)
                       // An entity link (`[[artifact:x]]`, specs/066) is not a memory link: left for
                       // `rewriteEntityLinks`, which runs after this one.
                       if (parseEntityLink(target)) return m
-                      const t = target.trim()
+                      const t = parseMemoryLink(target) ?? target.trim()
                       const to = t.includes('/') ? relationLink(agentId, bundle, t).href : bundleHref(agentId, t)
                       return `[${(label ?? t).trim()}](${to})`
                   })

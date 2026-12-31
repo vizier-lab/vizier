@@ -14,6 +14,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+/** The turn carried on after Vizier restarted. */
+export const WithNote: Story = { args: { note: "resumed after a restart" } };
+
 /** An agent with an uploaded picture: it takes the sigil's place. */
 export const WithPicture: Story = {
   args: {

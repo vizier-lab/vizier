@@ -12,6 +12,8 @@ export type HistoryPoint = { uid: string; seq?: number | null; timestamp: string
 
 export interface PromptMark extends HistoryPoint {
     preview: string
+    /** The start of the agent's answer. The list is read again when a turn ends, so only a running one lacks it. */
+    reply?: string | null
 }
 
 /** The request kinds a person sends: what they typed, spoke, answered, or did on a page. */

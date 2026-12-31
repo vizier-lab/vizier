@@ -1,4 +1,4 @@
-import { AgentHeader, AgentReply, Button, Thinking } from '@vizier/design'
+import { ActivityTrail, AgentHeader, AgentName, AgentReply, Button } from '@vizier/design'
 import { useEffect, useReducer, useRef } from 'react'
 import { ApiError } from '../../api/client'
 import { askSideChat } from '../../api/endpoints/chat'
@@ -120,7 +120,9 @@ export function SideChatPanel({ agentId, agentName, agentImage, modelName, quest
                         <span />
                     </AgentReply>
                 ) : (
-                    <Thinking>{`${agentName} is ${word}`}</Thinking>
+                    <div role="status">
+                        <ActivityTrail state="live" agentId={agentId} agentName={<AgentName agentId={agentId}>{agentName}</AgentName>} title={`is ${word}`} />
+                    </div>
                 )}
             </div>
         </div>

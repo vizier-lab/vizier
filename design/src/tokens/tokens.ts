@@ -159,9 +159,13 @@ export const elevations = [
   { name: "Elevation/popover", utility: "shadow-popover", description: "Menus, pickers, toasts" },
   { name: "Elevation/dialog", utility: "shadow-dialog", description: "Dialogs and confirmations" },
   { name: "Elevation/lift", utility: "shadow-lift", description: "A page's buttons and the composer over the page" },
-  { name: "Elevation/edge", utility: "shadow-edge", description: "A page's header while the page is scrolled under it" },
+  { name: "Elevation/edge", utility: "shadow-edge", description: "The phone's header, over what scrolls under it" },
   { name: "Elevation/tuck", utility: "shadow-tuck", description: "A back panel's foot, behind the composer" },
   { name: "Elevation/chip", utility: "shadow-chip", description: "The status pills above the composer" },
+  { name: "Elevation/key", utility: "shadow-key", description: "The lower edge of something that can be pressed" },
+  { name: "Elevation/key-ink", utility: "shadow-key-ink", description: "The same edge under an ink fill" },
+  { name: "Elevation/key-shell", utility: "shadow-key-shell", description: "The same edge for a key on the shell (the rail), light in a dark theme" },
+  { name: "Elevation/well", utility: "shadow-well", description: "The shade inside something that takes a value" },
 ] as const;
 
 /**

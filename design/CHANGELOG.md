@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased (quiet chat lines)
+
+- D26 Banner: the working tone leads with the spinner and takes `message`, `meta` and `agentId`.
+- D44 AgentHeader: `note`, a fact about the turn after its time.
+- ProgressBar and UploadTile: a solid bar. Removed the `segmented` utility.
+- QuestionSet: ClosedQuestions is a plain line, with no box.
+- Rail: `busy` on an agent, for one that is starting or fetching a model. DotGrid: `over`.
+- IconButton: removed `busy`.
+- Removed StoppedNote, Thinking, BackgroundReportCard, SetupItem, CommandNote, MentionNote and AgentStartingCard. The activity trail's line, DeliveryLine and Banner take their place.
+
 ## Unreleased (full emoji set)
 
 - X78 EmojiPicker: every emoji, under category tabs, with a preview row, and it remembers what was picked. `EMOJI`, `searchEmoji` and `EmojiEntry` are no longer exported.

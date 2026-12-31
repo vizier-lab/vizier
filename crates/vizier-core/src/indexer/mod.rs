@@ -79,6 +79,11 @@ pub trait DocumentIndexer {
     fn dimension(&self) -> Option<usize> {
         None
     }
+
+    /// The embedder behind this indexer, when it has one (the no-op indexer does not).
+    fn embedder(&self) -> Option<Arc<crate::embedding::VizierEmbedder>> {
+        None
+    }
 }
 
 impl VizierIndexer {
@@ -132,5 +137,10 @@ impl VizierIndexer {
     /// The vector width in use, when the indexer has a fixed one.
     pub fn dimension(&self) -> Option<usize> {
         self.0.dimension()
+    }
+
+    /// The embedder behind this indexer, when it has one.
+    pub fn embedder(&self) -> Option<Arc<crate::embedding::VizierEmbedder>> {
+        self.0.embedder()
     }
 }

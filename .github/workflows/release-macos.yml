@@ -1,0 +1,97 @@
+name: Release macOS
+
+# Builds macOS and adds it to a release that is already out. release.yml starts it at the end of
+# every release; run it by hand to retry, or when GitHub gave up on a job queued for a day.
+# It is its own run so that a shortage of macOS runners never holds back the other platforms,
+# crates.io, Docker or the next release.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Released version to add macOS to (e.g., 0.2.0)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Dry run (build the current branch, upload nothing to the release)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# A second run for the same version replaces the first, which may still be waiting for a runner.
+concurrency:
+  group: release-macos-${{ inputs.version }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check the release exists
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
+            echo "::error::Invalid version format: $VERSION"
+            exit 1
+          fi
+          [ "$DRY_RUN" = "true" ] || gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY"
+
+  build:
+    name: Build
+    needs: check
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ inputs.version }}
+      ref: ${{ inputs.dry_run && github.ref || format('v{0}', inputs.version) }}
+      targets: '[{"target":"aarch64-apple-darwin","os":"macos-latest"}]'
+      app-targets: '[{"name":"macos-arm64","os":"macos-latest","args":"--target aarch64-apple-darwin","rust_targets":"aarch64-apple-darwin"}]'
+    secrets: inherit
+
+  attach:
+    name: Add to the release
+    needs: build
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      # First: it cleans untracked files, which would delete the artifacts.
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download the builds
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Check the update signature
+        # Without the updater key the app cannot update itself; refuse the files then.
+        run: |
+          ls -la release-assets/
+          [ -f release-assets/Vizier_aarch64.app.tar.gz.sig ] \
+            || { echo "::error::missing Vizier_aarch64.app.tar.gz.sig (is TAURI_SIGNING_PRIVATE_KEY set?)"; exit 1; }
+
+      - name: Add macOS to latest.json
+        run: |
+          gh release download "v$VERSION" --pattern latest.json --dir current
+          node scripts/app-latest-json.mjs \
+            --version "$VERSION" \
+            --base current/latest.json \
+            --dir release-assets \
+            --repo "$GITHUB_REPOSITORY" \
+            --out latest.json
+          cat latest.json
+
+      - name: Upload
+        # latest.json goes last, so it never points at a file that is not there yet.
+        run: |
+          gh release upload "v$VERSION" release-assets/* --clobber
+          gh release upload "v$VERSION" latest.json --clobber

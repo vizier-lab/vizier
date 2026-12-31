@@ -3,6 +3,17 @@ import { Icon } from "../../icons/Icon";
 import type { IconName } from "../../icons/map";
 import { cx } from "../../lib/cx";
 import { IconButton } from "../IconButton/IconButton";
+import { FittedPreview } from "./FittedPreview";
+
+/** A picture in a fitted preview, which draws it itself: whole, at once from its small copy, and at its own size when asked. */
+export type FilePreviewPicture = {
+  /** The picture. Left out while it loads. */
+  src?: string;
+  /** A small copy that is already here, shown until the picture is. */
+  placeholder?: string;
+  /** The longest edge of the copies the server makes: a `src` that long may be of a larger picture, so no size is claimed for it. */
+  copyEdge?: number;
+};
 
 export type FilePreviewProps = {
   name: string;
@@ -10,8 +21,10 @@ export type FilePreviewProps = {
   meta?: ReactNode;
   /** The Table/Text switch. In the header on the dialog, above the body inline. */
   viewBar?: ReactNode;
-  /** The file itself: a Table, text, an image. */
-  children: ReactNode;
+  /** The file itself: a Table, text, a player. */
+  children?: ReactNode;
+  /** Fitted: the file is a picture, in place of `children`. */
+  picture?: FilePreviewPicture;
   /**
    * Dialog: `fit` gives the file the whole stage on a quiet ground and never scrolls it (a picture,
    * a PDF, a player, a note that there is no preview); `document` sets it on the page at a readable
@@ -24,8 +37,11 @@ export type FilePreviewProps = {
   detailsOpen?: boolean;
   defaultDetailsOpen?: boolean;
   onDetailsOpenChange?: (open: boolean) => void;
-  /** The files it is one of: "3 of 14". */
-  files?: { name: string; current?: boolean; onSelect: () => void }[];
+  /**
+   * The files it is one of: "3 of 14", and on a fitted preview a strip to pick from. `src` is a small
+   * copy of a picture; `onNear` is called when its place in the strip comes into view, to load one.
+   */
+  files?: { name: string; current?: boolean; onSelect: () => void; src?: string; onNear?: () => void }[];
   /** How many there are when `files` holds only those loaded so far. */
   total?: number;
   onPrevious?: () => void;
@@ -48,7 +64,7 @@ export type FilePreviewProps = {
 
 /** A file at full size (X37): the same one wherever a file is pressed. */
 export function FilePreview({ look = "dialog", ...props }: FilePreviewProps) {
-  return look === "inline" ? <InlinePreview {...props} /> : <DialogPreview {...props} fitted={look === "fitted"} />;
+  return look === "inline" ? <InlinePreview {...props} /> : look === "fitted" ? <FittedPreview {...props} /> : <DialogPreview {...props} />;
 }
 
 /** What the stage says in place of a file it can't show: no preview for its type, or it is gone. */
@@ -63,16 +79,16 @@ export function FilePreviewNote({ icon = "file", title, message, action }: { ico
   );
 }
 
-type LookProps = Omit<FilePreviewProps, "look">;
+export type LookProps = Omit<FilePreviewProps, "look">;
 
-const at = (files: LookProps["files"]) => (files ? files.findIndex((f) => f.current) + 1 : 0);
+export const at = (files: LookProps["files"]) => (files ? files.findIndex((f) => f.current) + 1 : 0);
 
 function DialogPreview({
-  fitted,
   name,
   meta,
   viewBar,
   children,
+  picture: _picture,
   stage = "document",
   details,
   detailsOpen,
@@ -89,7 +105,7 @@ function DialogPreview({
   onClose,
   className,
   ...rest
-}: LookProps & { fitted: boolean }) {
+}: LookProps) {
   const panel = useId();
   const [own, setOwn] = useState(defaultDetailsOpen);
   const shown = details != null && (detailsOpen ?? own);
@@ -100,13 +116,7 @@ function DialogPreview({
   const many = files !== undefined && files.length > 1;
   const note = [many && `${at(files).toLocaleString("en-US")} of ${Math.max(files.length, total ?? 0).toLocaleString("en-US")}`, meta].filter(Boolean);
   // On a wrapper: an IconButton brings its own position and display, which these would fight.
-  // A fitted box is as wide as its file, so where the steps go follows the window, not the box.
-  const step = cx(
-    "absolute z-10 flex rounded-pill border border-border-strong bg-panel bottom-16",
-    fitted
-      ? "min-[620px]:top-1/2 min-[620px]:bottom-auto min-[620px]:-translate-y-1/2"
-      : "@min-[620px]:top-1/2 @min-[620px]:bottom-auto @min-[620px]:-translate-y-1/2",
-  );
+  const step = "absolute z-10 flex rounded-pill border border-border-strong bg-panel bottom-16 @min-[620px]:top-1/2 @min-[620px]:bottom-auto @min-[620px]:-translate-y-1/2";
   const header = (
     <header className="flex min-h-60 shrink-0 items-center gap-4 border-b border-border pr-12 pl-20">
       <div className="flex min-w-0 flex-1 flex-col gap-2 pr-8 @min-[620px]:flex-row @min-[620px]:items-baseline @min-[620px]:gap-10">
@@ -150,46 +160,6 @@ function DialogPreview({
       )}
     </>
   );
-  if (fitted) {
-    // What a picture or a player may take: the window less the box's own header, padding and side parts.
-    const room = cx(
-      "[--fit-h:calc(92vh-96px)] [--fit-w:calc(94vw-34px)]",
-      many && "max-[619px]:[--fit-h:calc(92vh-144px)] min-[620px]:[--fit-w:calc(94vw-98px)]",
-      shown && (many ? "min-[620px]:[--fit-w:calc(94vw-398px)]" : "min-[620px]:[--fit-w:calc(94vw-334px)]"),
-    );
-    return (
-      <div
-        className={cx("relative flex w-max max-w-[94vw] min-w-[min(360px,94vw)] flex-col overflow-hidden rounded-xl border border-border-strong bg-panel shadow-dialog", room, className)}
-        {...rest}
-      >
-        {/* Takes the box's width and gives none of its own, so a long name never widens the box. */}
-        <div className="@container w-0 min-w-full">{header}</div>
-        <div className={cx("relative flex min-h-0", shown && "min-h-[min(420px,60vh)]")}>
-          <div className="relative flex min-w-0 flex-auto">
-            <div
-              role="region"
-              aria-label={name}
-              tabIndex={0}
-              className={cx(
-                "flex min-h-120 min-w-0 flex-auto flex-col items-center justify-center bg-surface p-16 outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-live",
-                "[&_img]:max-h-(--fit-h) [&_img]:max-w-(--fit-w) [&_video]:max-h-(--fit-h) [&_video]:max-w-(--fit-w)",
-                many && "pb-48 min-[620px]:px-48 min-[620px]:pb-16",
-              )}
-            >
-              {children}
-            </div>
-            {steps}
-          </div>
-          {shown && (
-            <aside id={panel} aria-label="Details" className="absolute inset-0 z-20 bg-panel min-[620px]:static min-[620px]:w-300 min-[620px]:shrink-0 min-[620px]:border-l min-[620px]:border-border">
-              {/* As tall as the file beside it, scrolling past that. */}
-              <div className="flex h-full flex-col gap-24 overflow-y-auto p-20 min-[620px]:h-0 min-[620px]:min-h-full">{details}</div>
-            </aside>
-          )}
-        </div>
-      </div>
-    );
-  }
   return (
     <div className={cx("@container flex size-full min-w-0 flex-col overflow-hidden bg-panel", className)} {...rest}>
       {header}
@@ -233,6 +203,7 @@ function InlinePreview({
   meta,
   viewBar,
   children,
+  picture: _picture,
   files,
   onPrevious,
   onNext,

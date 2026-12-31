@@ -178,6 +178,34 @@ async fn principal_from_credentials(
     .await
 }
 
+/// The cookie the WebUI keeps its session token in for file addresses, with the path
+/// `/api/v1/files`.
+const FILES_COOKIE: &str = "vizier_files";
+
+/// Goes around [`require_auth`] on the file route: with no other credential, the session in
+/// [`FILES_COOKIE`] is the caller's. Only for a route that reads, as another site's page can
+/// make a browser send cookies.
+pub async fn files_cookie(mut request: Request, next: Next) -> Response {
+    if !request.headers().contains_key(AUTHORIZATION)
+        && extract_token_from_query(request.uri()).is_none()
+        && let Some(bearer) = cookie(request.headers(), FILES_COOKIE)
+            .and_then(|token| axum::http::HeaderValue::from_str(&format!("Bearer {token}")).ok())
+    {
+        request.headers_mut().insert(AUTHORIZATION, bearer);
+    }
+    next.run(request).await
+}
+
+fn cookie<'h>(headers: &'h HeaderMap, name: &str) -> Option<&'h str> {
+    headers
+        .get_all(axum::http::header::COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(';'))
+        .filter_map(|pair| pair.trim().split_once('='))
+        .find_map(|(key, value)| (key == name && !value.is_empty()).then_some(value))
+}
+
 /// Who a credential belongs to: `Bearer <JWT>` or `ApiKey <key>`, with the role and its
 /// permissions read now, so a changed role or a revoked key applies on the next request.
 /// `may_reach` decides whether a **scoped** key may make this request (it gets the key's scope).

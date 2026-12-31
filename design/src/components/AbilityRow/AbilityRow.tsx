@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
+import { CheckMark } from "../Checkbox/Checkbox";
 
 export type AbilityRowProps = {
   /** What it can do, in plain words: "Listen and speak". */
@@ -40,16 +41,7 @@ export function AbilityRow({ label, checked, onChange, note, summary, expanded =
           onClick={() => onChange(!checked)}
           className="flex min-h-36 min-w-0 flex-1 items-start gap-12 rounded-md px-8 py-8 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-live disabled:cursor-default"
         >
-          <span
-            aria-hidden
-            className={cx(
-              "mt-2 inline-flex size-16 shrink-0 items-center justify-center rounded-xs border",
-              checked ? "border-ink bg-ink text-ground" : "border-border-strong",
-              readOnly && "opacity-60",
-            )}
-          >
-            {checked && <Icon name="check" size={12} />}
-          </span>
+          <CheckMark checked={checked} dimmed={readOnly} className="mt-2" />
           <span className="flex min-w-0 flex-col gap-2">
             <span className="type-ui-medium text-fg">{label}</span>
             {checked && note && <span className="type-small text-muted">{note}</span>}
@@ -123,16 +115,7 @@ export function AbilitySubChoices({ value, onChange, readOnly }: AbilitySubChoic
             onClick={() => onChange(f.key, !value[f.key])}
             className="flex min-h-36 items-center gap-10 rounded-md px-8 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-live disabled:cursor-default"
           >
-            <span
-              aria-hidden
-              className={cx(
-                "inline-flex size-16 items-center justify-center rounded-xs border",
-                value[f.key] ? "border-ink bg-ink text-ground" : "border-border-strong",
-                readOnly && "opacity-60",
-              )}
-            >
-              {value[f.key] && <Icon name="check" size={12} />}
-            </span>
+            <CheckMark checked={value[f.key]} dimmed={readOnly} />
             <span className="type-ui-medium text-fg">{f.label}</span>
           </button>
         ))}

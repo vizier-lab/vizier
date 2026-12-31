@@ -74,6 +74,8 @@ describe('the interface declarations', () => {
             'create_theme',
             'update_theme',
             'apply_theme',
+            'get_background',
+            'set_background',
         ])
     })
 })

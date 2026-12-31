@@ -17,6 +17,7 @@ mod subagent;
 mod catalogue;
 pub(crate) mod cleanup;
 mod client_call;
+mod collection;
 pub(crate) mod core_revision;
 mod dream_journal;
 pub(crate) mod fence;
@@ -45,6 +46,7 @@ mod question;
 mod reaction;
 mod scratch;
 mod share;
+pub(crate) mod upload;
 mod secret;
 mod custom_tool;
 pub(crate) use custom_tool::delete_agent_custom_tools;
@@ -398,6 +400,11 @@ impl SqlStorage {
                 data TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS model_collection (
+                id TEXT PRIMARY KEY,
+                data TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS catalogue_snapshot (
                 id          INTEGER PRIMARY KEY CHECK (id = 1),
                 schema      INTEGER NOT NULL,
@@ -495,6 +502,8 @@ impl SqlStorage {
         // away"). Tracked for removal in #82.
         add_column_if_missing(conn, "user", "last_seen_at", "TEXT")?;
         add_column_if_missing(conn, "user", "previous_visit_at", "TEXT")?;
+        // A role's optional list of allowed collections and providers (#82).
+        add_column_if_missing(conn, "role", "models", "TEXT")?;
 
         init_artifact_schema(conn)?;
         init_history_baseline(conn)?;
@@ -521,6 +530,7 @@ impl SqlStorage {
         init_custom_tool_schema(conn)?;
         init_ui_page_schema(conn)?;
         share::init_share_schema(conn)?;
+        upload::init_upload_schema(conn)?;
         platform_link::init_platform_link_schema(conn)?;
         rail::init_rail_schema(conn)?;
         conversation_pin::init_conversation_pin_schema(conn)?;

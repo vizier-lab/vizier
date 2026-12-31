@@ -16,6 +16,15 @@ export type NotificationCategory =
     | 'app_schedule_failed'
     | 'agent_changed'
 
+/**
+ * What this UI shows: replies in the person's own conversations, and whatever failed. The server
+ * keeps every notification and leaves the others out of the list, the counts, mark-all and the
+ * stream.
+ */
+export const SHOWN = 'chat_reply,failed'
+
+const only = `category=${SHOWN}`
+
 export type NotificationTone = 'default' | 'failed' | 'success'
 
 export type NotificationItem = {
@@ -47,19 +56,19 @@ export const listNotifications = (
     before?: string | null,
     limit = 20
 ) => {
-    const qs = new URLSearchParams({ filter, limit: String(limit) })
+    const qs = new URLSearchParams({ filter, category: SHOWN, limit: String(limit) })
     if (before) qs.set('before', before)
     return api.get<NotificationPage>(`/notifications?${qs.toString()}`)
 }
 
 export const notificationCounts = () =>
-    api.get<NotificationCounts>('/notifications/count')
+    api.get<NotificationCounts>(`/notifications/count?${only}`)
 
 export const setNotificationRead = (id: number, read: boolean) =>
-    api.put<NotificationCounts>(`/notifications/${id}/read`, { read })
+    api.put<NotificationCounts>(`/notifications/${id}/read?${only}`, { read })
 
 export const markAllNotificationsRead = () =>
-    api.post<NotificationCounts>('/notifications/read-all')
+    api.post<NotificationCounts>(`/notifications/read-all?${only}`)
 
 /** Replies not yet read in one of this person's conversations. */
 export type ChatUnread = { agent_id: string; href: string; unread: number }
@@ -67,4 +76,4 @@ export type ChatUnread = { agent_id: string; href: string; unread: number }
 export const unreadChats = () => api.get<ChatUnread[]>('/notifications/chats')
 
 export const markChatRead = (href: string) =>
-    api.post<NotificationCounts>('/notifications/chats/read', { href })
+    api.post<NotificationCounts>(`/notifications/chats/read?${only}`, { href })

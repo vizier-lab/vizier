@@ -81,19 +81,6 @@ describe('the days of a conversation', () => {
     })
 })
 
-describe('an empty chat', () => {
-    it('offers a few skills, and starts a message with one', () => {
-        const onStart = vi.fn()
-        const starters = [{ name: 'weekly-report', description: 'Write up the week' }]
-        draw([], { starters: { starters, onStart } })
-        const row = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Write up the week/weekly-report')!
-        act(() => row.click())
-        expect(onStart).toHaveBeenCalledWith(starters[0])
-        draw([said('a', 'first')], { starters: { starters, onStart } })
-        expect(host.textContent).not.toContain('weekly-report')
-    })
-})
-
 describe('a message just sent', () => {
     it('stays the same element when the stored one takes its place', () => {
         const sent = '2026-10-23T10:00:00.120Z'
@@ -105,6 +92,39 @@ describe('a message just sent', () => {
         const before = host.querySelector('[data-bubble]')
         draw([stored], {})
         expect(host.querySelector('[data-history-uid="u1"] [data-bubble]')).toBe(before)
+    })
+})
+
+describe('opening a long conversation', () => {
+    const long = (prefix: string) => Array.from({ length: 30 }, (_, i) => said(`${prefix}${i}`, `message ${i}`))
+    const uids = () => [...host.querySelectorAll('[data-history-uid]')].map((n) => n.getAttribute('data-history-uid'))
+
+    it('draws the newest messages first, then all of them in order', () => {
+        const sizes: number[] = []
+        const seen = new MutationObserver(() => {})
+        seen.observe(host, { childList: true, subtree: true })
+        draw(long('a'), { topicId: 'a' })
+        // What each commit added: the first one holds only the newest.
+        for (const r of seen.takeRecords()) for (const n of r.addedNodes) if (n instanceof HTMLElement) sizes.push(n.querySelectorAll('[data-history-uid]').length)
+        seen.disconnect()
+        expect(uids()).toEqual(long('a').map((e) => e.uid))
+        // The first commit's tree is one node; the 20 older messages are added one by one after it.
+        expect(sizes.filter((n) => n === 1)).toHaveLength(20)
+    })
+
+    it('draws the next conversation in full too', () => {
+        draw(long('a'), { topicId: 'a' })
+        draw(long('b'), { topicId: 'b' })
+        expect(uids()).toEqual(long('b').map((e) => e.uid))
+    })
+
+    it('reaches an old message at once, and stays in full after', () => {
+        const onJumped = vi.fn()
+        draw(long('a'), { topicId: 'a', jump: { uid: 'a2' }, onJumped })
+        expect(marked()).toEqual(['a2'])
+        expect(onJumped).toHaveBeenCalledTimes(1)
+        draw(long('a'), { topicId: 'a' })
+        expect(uids()).toHaveLength(30)
     })
 })
 

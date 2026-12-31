@@ -48,6 +48,7 @@ fn who() -> Principal {
             permissions: vec!["agents:view_all".into()],
             is_system: true,
             created_at: vizier_core::time::now(),
+            models: None,
         },
         permissions: vec!["agents:view_all".into()],
         method: AuthMethod::Jwt,
@@ -80,6 +81,7 @@ fn summary(agent_id: &str) -> AgentSummary {
         owner_username: None,
         owner_id: None,
         shared_to: Vec::new(),
+        stopped_work: Vec::new(),
     }
 }
 

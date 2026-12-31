@@ -5,6 +5,7 @@ import { transport } from '../api/transport'
 import { allVars, appearanceOf } from '../lib/themes/apply'
 import { fileNameFor, parse, serialize } from '../lib/themes/file'
 import { DEFAULT_SCHEME_ID, type Mode } from '../lib/themes/roles'
+import { BackgroundSection } from '../screens/appearance/BackgroundSection'
 import { PresetGrid } from '../screens/appearance/PresetGrid'
 import { SchemePreview } from '../screens/appearance/SchemePreview'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
@@ -113,6 +114,7 @@ export default function SettingsAppearance() {
                     <Section title="Preview">
                         <SchemePreview variant={scheme[appearance]!} appearance={appearance} />
                     </Section>
+                    <BackgroundSection />
                 </Sections>
             )}
             <ConfirmDialog

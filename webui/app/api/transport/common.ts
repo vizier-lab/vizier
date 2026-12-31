@@ -30,7 +30,10 @@ export interface TopicHandle {
 }
 
 /** The inbox stream (`GET /inbox/stream`, `inbox_open`): pushed frames, nothing sent back. */
-export type InboxOptions = TopicOptions
+export type InboxOptions = TopicOptions & {
+    /** Only these notifications: category names and `failed`, comma-separated. */
+    category: string
+}
 
 export interface InboxHandle {
     readonly isOpen: boolean
@@ -484,6 +487,18 @@ export function setToken(token: string | null) {
     } catch {
         /* storage blocked: the session lasts until reload */
     }
+    setFilesCookie(token)
+}
+
+/**
+ * The session for pictures and players, which load a file address themselves and can send no
+ * header. The server reads this cookie on that route only, and it is sent nowhere else.
+ */
+export function setFilesCookie(token: string | null) {
+    if (typeof document === 'undefined') return
+    const secure = location.protocol === 'https:' ? '; Secure' : ''
+    // The token says itself when it ends; the cookie only has to outlast it.
+    document.cookie = `vizier_files=${token ?? ''}; Path=${API_BASE}/files; SameSite=Strict; Max-Age=${token ? 31536000 : 0}${secure}`
 }
 
 /**

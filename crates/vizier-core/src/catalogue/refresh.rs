@@ -151,6 +151,12 @@ async fn ids_in_use(deps: &VizierDependencies) -> HashSet<String> {
     for entry in deps.storage.list_providers().await.unwrap_or_default() {
         ids.insert(entry.id.to_string());
     }
+    use crate::storage::collection::CollectionStorage;
+    for collection in deps.storage.list_collections().await.unwrap_or_default() {
+        for provider in crate::service::usage::collection_providers(&collection) {
+            ids.insert(provider.to_string());
+        }
+    }
     ids
 }
 

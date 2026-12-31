@@ -107,12 +107,13 @@ describe('a command the person ran', () => {
         expect(html).toContain(' the queue')
     })
 
-    it('does not repeat /abort, which the StoppedNote already names', () => {
+    it('does not repeat /abort: the line says the agent stopped', () => {
         const html = draw([
             entry('req', { Request: { timestamp: '2026-10-23T10:00:00Z', user: 'me', content: { chat: 'hi' } } }),
             entry('cmd', { Command: 'abort' }, '2026-10-23T10:00:01Z'),
         ])
         expect(html).not.toContain('text-live-text')
+        expect(html).toContain('>stopped<')
     })
 
     it('leaves the stop to the trail, which says it stopped', () => {
@@ -121,8 +122,27 @@ describe('a command the person ran', () => {
             entry('c1', { ToolCall: { call_id: 'c1', name: 'memory_search', arguments: { query: 'x' } } }, '2026-10-23T10:00:01Z'),
             entry('cmd', { Command: 'abort' }, '2026-10-23T10:00:02Z'),
         ])
-        expect(html).toContain('>stopped<')
-        expect(html).not.toContain('Stopped by you')
+        expect(html.match(/>stopped</g)).toHaveLength(1)
+        // Stopping is a choice, not a failure.
+        expect(html).not.toContain('text-failed-text')
+    })
+})
+
+describe('a turn that carried on after a restart', () => {
+    const turn = (resumed?: boolean) =>
+        draw([
+            entry('req', { Request: { timestamp: '2026-10-23T10:00:00Z', user: 'me', content: { chat: 'hi' } } }),
+            entry('res', { Response: { timestamp: '2026-10-23T10:00:05Z', content: { message: { content: 'hello' } }, resumed } } as ChatMessage['content'], '2026-10-23T10:00:05Z'),
+        ])
+
+    it('says so beside its time, before the reply', () => {
+        const html = turn(true)
+        expect(html).toContain('resumed after a restart')
+        expect(html.indexOf('resumed after a restart')).toBeLessThan(html.indexOf('hello'))
+    })
+
+    it('says nothing otherwise', () => {
+        expect(turn()).not.toContain('resumed')
     })
 })
 
@@ -284,6 +304,14 @@ describe('a narrow chat beside a page', () => {
         const html = drawAt(false)
         expect(html).toContain('md:[--list-pad:56px]')
         expect(html).toContain('aria-valuetext')
+    })
+
+    it('puts the prompt ruler at the right of the chat, for the whole of it', () => {
+        const html = drawAt(false)
+        const ruler = html.slice(html.indexOf('role="slider"'))
+        expect(ruler).toContain('aria-label="Prompts"')
+        expect(ruler).toContain('aria-valuetext="1 of 1: hi"')
+        expect(html).toMatch(/absolute left-0 hidden md:block" style="[^"]*right:0/)
     })
 
     it('tightens its sides and leaves the ruler out', () => {

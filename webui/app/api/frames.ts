@@ -296,7 +296,7 @@ export type VizierResponseContent =
   | { tool_response: { response: unknown } }
   | { message: { content: string; stats?: VizierResponseStats } }
   | { audio_reply: [VizierAttachment, string | null, VizierResponseStats | null] }
-  | { error: { kind: 'completion' | 'tool_timeout' | 'prompt_timeout' | 'rate_limited' | 'provider_unavailable' | 'agent_unavailable'; message: string } }
+  | { error: { kind: 'completion' | 'tool_timeout' | 'prompt_timeout' | 'rate_limited' | 'provider_unavailable' | 'agent_unavailable' | 'model_not_allowed'; message: string } }
   | 'empty'
   | 'abort'
   | { checkpoint: { handover: string | null } }
@@ -334,6 +334,31 @@ export interface VizierAttachment {
     | { artifact: { agent_id: string; artifact_id: string; available?: boolean } }
 }
 
+export interface RealModelRef {
+  provider: string
+  model: string
+}
+
+export type RouteReason =
+  | { kind: 'rule'; when: string; topic?: string | null }
+  | { kind: 'fallback'; from: RealModelRef; cause: string }
+
+export interface RouteInfo {
+  collection: string
+  model: string
+  chosen: RealModelRef
+  reason?: RouteReason | null
+}
+
+export interface AlsoUsed {
+  provider: string
+  model: string
+  input_tokens: number
+  cached_input_tokens?: number
+  cache_creation_input_tokens?: number
+  output_tokens: number
+}
+
 // Response stats from backend
 export interface VizierResponseStats {
   input_tokens: number
@@ -350,6 +375,9 @@ export interface VizierResponseStats {
   // The provider and model that answered.
   provider?: string
   model?: string
+  // How a collection chose the model, and tokens used by other real models.
+  route?: RouteInfo | null
+  also_used?: AlsoUsed[]
   // The turn-ending tool whose call was this turn's answer.
   ended_by_tool?: string | null
 }
@@ -427,6 +455,8 @@ export type TrailEvent =
       detachedId?: string
       /** The saved call's id, which its media usage records name. */
       callId?: string
+      /** When the call was saved, just before it ran. */
+      at?: string
     }
   // A detached script that finished while the turn ran: its delivery, one event per
   // script, at the round it reached the agent. `body` is the delivered text, shown when the

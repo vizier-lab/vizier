@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 import { cx } from "../../lib/cx";
 import { dialogCancel, useBackdropDismiss } from "../../lib/dismiss";
 import { Button } from "../Button/Button";
@@ -32,8 +32,14 @@ export function clampOffset(offset: number, shown: number, frame: number): numbe
 /** Square crop of an uploaded picture (X79): drag, zoom slider or wheel, arrow keys to nudge. */
 export function ImageCropper({ file, onCrop, onCancel, outputSize = 512, title = "Crop picture" }: ImageCropperProps) {
   const titleId = useId();
-  const src = useMemo(() => URL.createObjectURL(file), [file]);
-  useEffect(() => () => URL.revokeObjectURL(src), [src]);
+  // Made and revoked by the same effect: StrictMode runs effects twice, and a URL made outside
+  // would stay revoked after the first cleanup.
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   const [natural, setNatural] = useState<Natural>();
   const [zoom, setZoom] = useState(1);

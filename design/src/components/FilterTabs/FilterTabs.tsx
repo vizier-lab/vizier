@@ -19,7 +19,7 @@ export function FilterTabs<V extends string>({ options, value, onChange, fill, c
   const id = useId();
   return (
     <SegmentGroupId.Provider value={id}>
-      <div role="group" className={cx(fill ? "flex" : "inline-flex", "rounded-md border border-border-strong bg-surface p-2", className)} {...rest}>
+      <div role="group" className={cx(fill ? "flex" : "inline-flex", "rounded-md border border-border well p-2 shadow-well", className)} {...rest}>
         {options.map((o) => (
           <Segment key={o.value} selected={o.value === value} count={o.count} tone={o.tone} disabled={o.disabled} className={fill ? "flex-1 justify-center" : undefined} onClick={() => onChange(o.value)}>
             {o.label}

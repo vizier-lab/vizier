@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { AttachmentStrip } from "../AttachmentStrip/AttachmentStrip";
-import { FileCard } from "../FileCard/FileCard";
+import { AudioPlayer, sampleLevels } from "../AudioPlayer";
+import { DeliveryBundle, DeliveryDocument, DeliveryPictures, DeliveryRow } from "../Delivery/Delivery";
 import { MentionChip } from "../MentionChip/MentionChip";
 import { UserMessage } from "./UserMessage";
+import PICTURE from "../../stories/flame-after.svg?url";
 
 const meta = {
   title: "Components/Chat/UserMessage",
@@ -25,22 +26,39 @@ export const WithAttachments: Story = {
   args: {
     children: "What changed between these two runs?",
     attachments: (
-      <AttachmentStrip label="2 files" onSurface>
-        <FileCard name="bench-old.csv" size="12 KB" action="open" preview={{ kind: "table", rows: [["db", "p99"], ["qdrant", "19"], ["pgvector", "48"]] }} />
-        <FileCard name="bench-new.csv" size="9 KB" action="open" preview={{ kind: "table", rows: [["db", "p99"], ["qdrant", "14"], ["pgvector", "31"]] }} />
-      </AttachmentStrip>
+      <DeliveryBundle label="2 files" onDownloadAll={() => {}}>
+        <DeliveryRow name="bench-old.csv" meta="CSV · 12 KB" thumb={{ kind: "table", rows: [["db", "p99"], ["qdrant", "19"], ["pgvector", "48"]] }} onOpen={() => {}} onDownload={() => {}} />
+        <DeliveryRow name="bench-new.csv" meta="CSV · 9 KB" thumb={{ kind: "table", rows: [["db", "p99"], ["qdrant", "14"], ["pgvector", "31"]] }} onOpen={() => {}} onDownload={() => {}} />
+      </DeliveryBundle>
     ),
   },
 };
+
+/** One picture: the same card as in the agent's reply. */
+export const WithAPicture: Story = {
+  args: {
+    children: "Make this one warmer.",
+    attachments: <DeliveryPictures pictures={[{ src: PICTURE, name: "cover.svg" }]} meta="SVG · 12 KB" onOpen={() => {}} onDownload={() => {}} />,
+  },
+};
+
+/** A voice message is its player and nothing else: no words, so no bubble. */
+export const Voice: Story = {
+  args: {
+    children: false,
+    attachments: <AudioPlayer playing={false} onPlayingChange={() => {}} position={4} duration={11} levels={sampleLevels(48)} transcript="Compare the two runs and tell me which one to keep." />,
+  },
+};
+
+/** Files alone, with nothing said about them. */
+export const FilesOnly: Story = { args: { ...WithAttachments.args, children: false } };
 
 /** Sent by an app's page on the person's press (spec 072 frame O). */
 export const FromAnApp: Story = {
   args: {
     children: "Import these ticks from my old tracker.",
     attachments: (
-      <AttachmentStrip label="1 file" onSurface>
-        <FileCard name="habits-export.csv" size="2 KB" action="open" />
-      </AttachmentStrip>
+      <DeliveryDocument name="habits-export.csv" size="2 KB" onOpen={() => {}} onDownload={() => {}} />
     ),
     from: { name: "Habits", icon: "square-check" },
   },

@@ -4,9 +4,10 @@
 use serde_json::Value;
 
 use crate::{
-    file_manager::FileManager,
+    auth::Principal,
     schema::VizierSession,
-    storage::{VizierStorage, session_file::SessionFileStorage},
+    service::{Services, files::may_read},
+    storage::session_file::SessionFileStorage,
 };
 
 use super::connection::ClientFile;
@@ -17,11 +18,11 @@ pub const MAX_FILES: usize = 10;
 /// Check the `files` field of a `client_tool_result` for `session`. A refusal is the message
 /// to send back; the call stays pending, so the client may answer again.
 ///
-/// A file is accepted on the same terms as a person's attachment (an upload id), and only
-/// once per conversation. Uploads record no owner, so nothing stricter can be checked.
+/// A file is accepted on the same terms as a person's attachment (an upload `who` may read), and
+/// only once per conversation.
 pub async fn check_files(
-    file_manager: &FileManager,
-    storage: &VizierStorage,
+    services: &Services,
+    who: &Principal,
     session: &VizierSession,
     files: Option<&Value>,
 ) -> Result<Vec<ClientFile>, String> {
@@ -37,7 +38,8 @@ pub async fn check_files(
         return Err(format!("a result may name at most {MAX_FILES} files"));
     }
 
-    let held = storage.list_session_files(session).await.map_err(|e| {
+    let deps = services.deps();
+    let held = deps.storage.list_session_files(session).await.map_err(|e| {
         tracing::warn!("failed to list session files for a client tool result: {e}");
         "the files could not be checked".to_string()
     })?;
@@ -59,8 +61,10 @@ pub async fn check_files(
         }
         // Upload ids are UUIDs: anything else (a path, an artifact id) is not looked up.
         let blob = match uuid::Uuid::parse_str(file_id) {
-            Ok(_) => file_manager.locate(file_id).await.ok().flatten(),
-            Err(_) => None,
+            Ok(_) if may_read(services, who, file_id).await.unwrap_or(false) => {
+                deps.file_manager.locate(file_id).await.ok().flatten()
+            }
+            _ => None,
         };
         let Some(blob) = blob else {
             return Err(format!("file {file_id} is not an upload"));
@@ -82,6 +86,7 @@ mod tests {
     use super::*;
     use crate::{
         config::VizierConfig, dependencies::VizierDependencies, schema::VizierChannelId,
+        storage::user::UserStorage,
     };
 
     #[tokio::test]
@@ -98,10 +103,19 @@ mod tests {
             VizierChannelId::from_web("alice", "web"),
             Some("t".into()),
         );
+        let services = Services::new(deps.clone());
+        let role = deps.storage.create_role("plain", vec![], false).await.unwrap();
+        let user = deps.storage.create_user("alice", "", &role.role_id).await.unwrap();
+        let alice = services.principal_for(&user.user_id, crate::auth::AuthMethod::Jwt).await.unwrap();
         let upload = deps.file_manager.upload("shot.png", vec![1, 2, 3]).await.unwrap();
         let check = async |files: Value| {
-            check_files(&deps.file_manager, &deps.storage, &session, Some(&files)).await
+            check_files(&services, &alice, &session, Some(&files)).await
         };
+        assert!(
+            check(json!([{ "file_id": upload.id }])).await.unwrap_err().contains("is not an upload"),
+            "someone else's upload reads as none"
+        );
+        crate::service::files::record_owner(&services, &alice, &upload.id).await.unwrap();
 
         assert_eq!(
             check(json!([{ "file_id": upload.id, "see": true }])).await,
@@ -114,7 +128,7 @@ mod tests {
         );
         assert_eq!(check(json!([])).await, Ok(vec![]));
         assert_eq!(
-            check_files(&deps.file_manager, &deps.storage, &session, None).await,
+            check_files(&services, &alice, &session, None).await,
             Ok(vec![])
         );
 

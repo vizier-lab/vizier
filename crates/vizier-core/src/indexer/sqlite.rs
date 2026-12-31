@@ -271,6 +271,10 @@ impl DocumentIndexer for SqliteIndexer {
     fn dimension(&self) -> Option<usize> {
         Some(self.dimension)
     }
+
+    fn embedder(&self) -> Option<Arc<crate::embedding::VizierEmbedder>> {
+        Some(Arc::clone(&self.embedder))
+    }
 }
 
 #[cfg(test)]

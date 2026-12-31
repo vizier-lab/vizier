@@ -22,17 +22,17 @@ export function Switch({ checked, onCheckedChange, onClick, className, type = "b
         if (!e.defaultPrevented) onCheckedChange?.(!checked);
       }}
       className={cx(
-        "inline-flex h-18 w-32 shrink-0 items-center rounded-pill p-2 transition-colors disabled:opacity-40",
-        checked ? "bg-ink enabled:hover:bg-ink-hover enabled:active:bg-ink-pressed" : "bg-border-strong enabled:hover:bg-border-hover",
+        "inline-flex h-20 w-38 shrink-0 items-center rounded-sm border p-2 transition-colors disabled:opacity-40",
+        checked ? "border-ink bg-ink enabled:hover:bg-ink-hover enabled:active:bg-ink-pressed" : "border-border-strong well shadow-well enabled:hover:border-border-hover",
         className,
       )}
       {...rest}
     >
-      {/* The thumb travels the track's inner width (32 - 2*2 - 14) and springs to rest. */}
+      {/* The thumb travels the track's inner width (38 - 2*1 - 2*2 - 16) and springs to rest. */}
       <motion.span
         aria-hidden
-        className={cx("size-14 rounded-pill transition-colors", checked ? "bg-ground" : "bg-muted")}
-        animate={{ x: checked ? 14 : 0 }}
+        className={cx("h-14 w-16 rounded-xs transition-colors", checked ? "bg-ground" : "key shadow-key ring-1 ring-border-hover")}
+        animate={{ x: checked ? 16 : 0 }}
         transition={motionSprings.crisp}
       />
     </button>

@@ -43,8 +43,8 @@ impl HistoryStorage for FileSystemStorage {
         &self,
         _session: VizierSession,
         _entries: Vec<(crate::time::Timestamp, SessionHistoryContent)>,
-    ) -> Result<usize> {
-        Ok(0)
+    ) -> Result<Vec<String>> {
+        Ok(vec![])
     }
 
     async fn save_session_history(

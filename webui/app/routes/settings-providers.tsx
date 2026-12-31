@@ -1,8 +1,9 @@
-import { Button, Dialog, EntryList, EntryRow, MenuDivider, MenuItem, MoreMenu, ProviderLogo, Skeleton } from '@vizier/design'
+import { Button, CollectionMark, Dialog, EntryList, EntryRow, MenuDivider, MenuItem, MoreMenu, ProviderLogo, Skeleton } from '@vizier/design'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
 import { allProviders, type ProviderSummary } from '../api/endpoints/catalogue'
+import { listCollections, type Collection } from '../api/endpoints/collections'
 import {
     catalogueStatus,
     connectedProviders,
@@ -19,11 +20,12 @@ import { relativeTime } from '../lib/format'
 import type { SsoStateView } from '../lib/providers'
 import { credentialText, customCredentialText, inUseMessage, ssoStateOf, usageText } from '../lib/providers'
 import { invalidateCatalogue, logoOf } from '../lib/catalogue'
+import { collectionSummary, collectionUse } from '../lib/collections'
 import { ConnectForm } from '../screens/providers/ConnectForm'
 import { CustomProviderForm } from '../screens/providers/CustomProviderForm'
 import { ModelsDrawer } from '../screens/providers/ModelsDrawer'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { FindBar, NothingMatched, PageEmpty, Section, Sections, hit, needsSearch, useListView } from '../screens/shared/Entries'
+import { FindBar, NothingMatched, PageEmpty, Section, Sections, hit, needsSearch, useGo, useListView } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 
@@ -35,10 +37,12 @@ type Pending = { row: Row; agents: AffectedAgent[] }
 
 export default function SettingsProviders() {
     const navigate = useNavigate()
+    const go = useGo()
     const view = useListView()
     const [connected, setConnected] = useState<ConnectedProvider[]>()
     const [custom, setCustom] = useState<CustomProvider[]>([])
     const [catalogue, setCatalogue] = useState<ProviderSummary[]>([])
+    const [collections, setCollections] = useState<Collection[]>([])
     const [status, setStatus] = useState<CatalogueStatus>()
     const [error, setError] = useState<string>()
     const [connecting, setConnecting] = useState<{ provider: ProviderSummary; editing: boolean; session?: SsoStateView } | null>(
@@ -52,11 +56,12 @@ export default function SettingsProviders() {
     const load = useCallback(async () => {
         invalidateCatalogue()
         try {
-            const [c, cu, all, st] = await Promise.all([connectedProviders(), customProviders(), allProviders(), catalogueStatus().catch(() => undefined)])
+            const [c, cu, all, st, cols] = await Promise.all([connectedProviders(), customProviders(), allProviders(), catalogueStatus().catch(() => undefined), listCollections().catch(() => [])])
             setConnected(c ?? [])
             setCustom(cu ?? [])
             setCatalogue(all ?? [])
             setStatus(st)
+            setCollections(cols ?? [])
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Providers could not be loaded.')
         }
@@ -157,6 +162,27 @@ export default function SettingsProviders() {
                     <Sections>
                         <Section title="Connected" description="Keys are stored in Vizier; environment variables still work.">
                             {found.length > 0 ? <EntryList aria-label="Connected providers">{found.map(entry)}</EntryList> : <NothingMatched />}
+                        </Section>
+                        <Section title="Collections" description="Your own sets of models, picked from any connected provider.">
+                            {collections.length > 0 ? (
+                                <EntryList aria-label="Model collections">
+                                    {collections.map((collection) => (
+                                        <EntryRow
+                                            key={collection.id}
+                                            lead={<CollectionMark name={collection.name} />}
+                                            name={collection.name}
+                                            detail={collectionSummary(collection)}
+                                            fact={collectionUse(collection.agents)}
+                                            {...go(`/settings/collections/${encodeURIComponent(collection.id)}`)}
+                                        />
+                                    ))}
+                                </EntryList>
+                            ) : (
+                                <p className="type-ui text-muted">None yet. A collection gives agents one name to use, like “Everyday”, and you decide which models stand behind it.</p>
+                            )}
+                            <Button icon="plus" className={collections.length > 0 ? 'mt-6 self-start' : 'self-start'} onClick={() => navigate('/settings/collections/new')}>
+                                New collection
+                            </Button>
                         </Section>
                         <Section title="Catalogue" description="The providers and models Vizier knows.">
                             <div className="flex flex-wrap items-center gap-12">

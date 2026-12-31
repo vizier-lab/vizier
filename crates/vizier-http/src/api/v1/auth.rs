@@ -75,12 +75,25 @@ pub struct SetupStatusResponse {
 pub struct CreateRoleRequest {
     pub name: String,
     pub permissions: Vec<String>,
+    #[serde(default)]
+    #[schema(value_type = Option<Vec<String>>)]
+    pub models: Option<Vec<vizier_core::config::provider::ProviderId>>,
 }
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateRoleRequest {
     pub name: String,
     pub permissions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "vizier_core::schema::agent::given")]
+    #[schema(value_type = Option<Vec<String>>)]
+    pub models: Option<Option<Vec<vizier_core::config::provider::ProviderId>>>,
+}
+
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
+pub struct RoleModelCheckRequest {
+    #[serde(default)]
+    #[schema(value_type = Option<Vec<String>>)]
+    pub models: Option<Vec<vizier_core::config::provider::ProviderId>>,
 }
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
@@ -408,7 +421,7 @@ pub async fn create_role(
     Extension(user): Extension<Principal>,
     Json(req): Json<CreateRoleRequest>,
 ) -> models::response::Response<RoleResponse> {
-    match roles::create(&services(&state), &user, &req.name, req.permissions).await {
+    match roles::create(&services(&state), &user, &req.name, req.permissions, req.models).await {
         Ok(role) => api_response(StatusCode::CREATED, RoleResponse::from(role)),
         Err(e) => err(e),
     }
@@ -420,8 +433,20 @@ pub async fn update_role(
     Path(role_id): Path<String>,
     Json(req): Json<UpdateRoleRequest>,
 ) -> models::response::Response<()> {
-    match roles::update(&services(&state), &user, &role_id, &req.name, req.permissions).await {
+    match roles::update(&services(&state), &user, &role_id, &req.name, req.permissions, req.models).await {
         Ok(()) => api_response(StatusCode::OK, ()),
+        Err(e) => err(e),
+    }
+}
+
+pub async fn role_model_check(
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    Path(role_id): Path<String>,
+    Json(req): Json<RoleModelCheckRequest>,
+) -> models::response::Response<roles::RoleModelCheck> {
+    match roles::model_check(&services(&state), &user, &role_id, req.models).await {
+        Ok(response) => api_response(StatusCode::OK, response),
         Err(e) => err(e),
     }
 }

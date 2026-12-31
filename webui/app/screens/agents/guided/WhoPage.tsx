@@ -6,7 +6,7 @@ import { FaceField } from '../FaceField'
 
 type Props = { draft: AgentDraft; onDraft: (d: AgentDraft) => void; errors: Record<string, string> }
 
-/** Guided's first page: the name and face, and what the agent is for (its prompt). */
+/** Guided's first page: the name and face, one line about it, and what the agent is for (its prompt). */
 export function WhoPage({ draft, onDraft, errors }: Props) {
     const f = draft.form
     const set = (patch: Partial<AgentDraft['form']>) => onDraft({ ...draft, form: { ...f, ...patch } })
@@ -30,10 +30,11 @@ export function WhoPage({ draft, onDraft, errors }: Props) {
                     />
                 </div>
             </div>
+            <TextField label="In one line" value={f.description} placeholder="Optional. A short description of the agent." onChange={(e) => set({ description: e.target.value })} />
             <div className="flex flex-col gap-10">
                 <Textarea
-                    aria-label="What should it help you with, and how?"
-                    placeholder="What should it help you with, and how?"
+                    label="What should it help you with, and how?"
+                    placeholder="Say what it is for and how it should answer."
                     rows={3}
                     value={f.systemPrompt}
                     invalid={!!errors.systemPrompt}
@@ -41,11 +42,11 @@ export function WhoPage({ draft, onDraft, errors }: Props) {
                     onChange={(e) => set({ systemPrompt: e.target.value })}
                 />
                 <div role="group" aria-label="Examples" className="flex flex-wrap gap-6">
-                    {Object.entries(GUIDED_EXAMPLES).map(([label, text]) => (
+                    {Object.entries(GUIDED_EXAMPLES).map(([label, example]) => (
                         <button
                             key={label}
                             type="button"
-                            onClick={() => set({ systemPrompt: text })}
+                            onClick={() => set({ description: example.line, systemPrompt: example.prompt })}
                             className="h-28 rounded-md border border-border px-10 type-small text-muted hover:bg-raised hover:text-fg focus-visible:outline-2 focus-visible:outline-live max-sm:h-36"
                         >
                             {label}

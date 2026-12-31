@@ -84,6 +84,7 @@ fn legacy_env(id: &ProviderId) -> &'static [(Field, &'static str)] {
         "elevenlabs" => &[(ApiKey, "ELEVENLABS_API_KEY")],
         "voyageai" => &[(ApiKey, "VOYAGE_API_KEY")],
         "hyperbolic" => &[(ApiKey, "HYPERBOLIC_API_KEY")],
+        "byteplus-agent-plan" => &[(ApiKey, "BYTEPLUS_AGENT_PLAN_API_KEY")],
         _ => &[],
     }
 }

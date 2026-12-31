@@ -24,6 +24,7 @@ mod blob;
 mod catalogue;
 mod chat;
 mod cleanup;
+mod collections;
 mod custom_providers;
 mod files;
 mod global_secrets;
@@ -381,6 +382,9 @@ pub fn add_all(
                 custom_providers::CustomProvidersRpcs(api.clone())
             )
         ))
+        .add_service(limited!(collections_server::CollectionsServer::new(
+            collections::CollectionsRpcs(api.clone())
+        )))
         .add_service(limited!(files_server::FilesServer::new(files::FilesRpcs(
             api.clone()
         ))))

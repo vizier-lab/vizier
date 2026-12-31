@@ -52,7 +52,7 @@ export function IconPicker({ icons, value, onChange, letter, className, ...rest 
           onClick={() => onChange(icon)}
           className={cx(
             "grid size-36 place-items-center rounded-md border transition-colors",
-            i === chosen ? "border-fg bg-raised text-fg" : "border-border text-muted hover:bg-raised hover:text-fg",
+            i === chosen ? "translate-y-1 border-fg well text-fg shadow-well" : "border-border-strong key text-muted shadow-key hover:bg-raised hover:text-fg",
           )}
         >
           {icon ? <Icon name={icon} size={16} /> : <span aria-hidden className="type-ui-medium uppercase">{letter}</span>}

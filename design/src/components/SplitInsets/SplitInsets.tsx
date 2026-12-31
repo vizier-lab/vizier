@@ -99,12 +99,13 @@ export function SplitInsets({
     onSideWidthChange(fit(next));
   };
 
-  const panel = "relative flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-panel";
+  const panel = "relative flex min-h-0 flex-col overflow-hidden rounded-2xl surface-sheet forced-colors:border";
   return (
     // While dragging, nothing inside may take the pointer or select text: a frame would swallow it.
     <div ref={frame} className={cx("flex min-h-0 min-w-0 flex-1", dragging && "cursor-col-resize select-none [&_iframe]:pointer-events-none")}>
       <section data-inset aria-label={mainLabel} className={cx(panel, "min-w-0 flex-1", alone && "hidden!")}>
         {children}
+        <Edge />
       </section>
       {open && !alone && (
         <div
@@ -140,8 +141,12 @@ export function SplitInsets({
           style={!sideOpen || alone ? undefined : { width }}
         >
           {side}
+          <Edge />
         </aside>
       )}
     </div>
   );
 }
+
+/** The bright upper edge, over whatever the inset holds. */
+const Edge = () => <span aria-hidden className="pointer-events-none absolute inset-0 z-30 rounded-2xl sheet-edge" />;

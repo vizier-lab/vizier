@@ -19,6 +19,7 @@ use crate::storage::session::SessionStorage;
 use crate::storage::session_file::SessionFileStorage;
 use crate::storage::share::ShareStorage;
 use crate::storage::turn::TurnStorage;
+use crate::storage::upload::UploadStorage;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -163,7 +164,12 @@ impl SessionFiles {
         for file_id in file_ids.iter().collect::<BTreeSet<_>>() {
             match crate::storage::cleanup::CleanupStorage::is_upload_referenced(self.storage.as_ref(), file_id).await {
                 Ok(false) => match self.file_manager.delete_upload(file_id).await {
-                    Ok(()) => removed += 1,
+                    Ok(()) => {
+                        removed += 1;
+                        if let Err(e) = self.storage.forget_upload(file_id).await {
+                            tracing::warn!(file_id, "failed to drop what was known of an upload: {e}");
+                        }
+                    }
                     Err(e) => tracing::warn!(file_id, "failed to remove an upload: {e}"),
                 },
                 Ok(true) => {}

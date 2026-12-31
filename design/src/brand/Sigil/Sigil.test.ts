@@ -58,7 +58,8 @@ describe("every style", () => {
     });
 
     it(`${style} ignores the agent id once there is a seed`, () => {
-      const face = (agentId: string) => draw({ agentId, profile: { style, color: "green", seed: "k3f9zq" } });
+      // Only the mark that says whose face it is differs.
+      const face = (agentId: string) => draw({ agentId, profile: { style, color: "green", seed: "k3f9zq" } }).replace(`data-agent="${agentId}"`, "");
       expect(face("research")).toBe(face("ledger"));
     });
   }

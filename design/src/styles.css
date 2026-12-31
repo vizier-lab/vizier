@@ -118,6 +118,44 @@
     0%, 100% { background-color: var(--color-muted); opacity: 0.35; }
     50% { background-color: var(--color-live); opacity: 1; }
   }
+  /* An 8×8 grid: a ripple through a working agent's face, the same through a loading grid, and the
+     flicker of a face that is being made. Each dot has its own delay (`rippleDelay`). */
+  --animate-dot-ripple: dot-ripple 1.3s linear infinite;
+  @keyframes dot-ripple {
+    0%, 60%, 100% { opacity: 0.35; }
+    25% { opacity: 1; }
+  }
+  --animate-dot-light: dot-light 1.3s linear infinite;
+  @keyframes dot-light {
+    0%, 60%, 100% { opacity: 0; }
+    25% { opacity: 1; }
+  }
+  --animate-dot-flicker: dot-flicker 1.6s linear infinite;
+  @keyframes dot-flicker {
+    0%, 30%, 55%, 100% { opacity: 0; }
+    12%, 20%, 65%, 85% { opacity: 1; }
+  }
+  --animate-dot-leave: dot-leave 0.25s linear both;
+  @keyframes dot-leave {
+    to { opacity: 0; }
+  }
+  --animate-face-arrive: face-arrive 1.1s linear both;
+  @keyframes face-arrive {
+    0% { opacity: 0; --face-dot: 0.36; }
+    55% { opacity: 1; --face-dot: 0.36; }
+    100% { opacity: 1; --face-dot: 0.8; }
+  }
+  /* The ring of lit dots crossing a DotField, and a picture showing through those dots until they join. */
+  --animate-dot-ring: dot-ring 2.2s linear infinite;
+  @keyframes dot-ring {
+    from { --dot-ring: -30%; }
+    to { --dot-ring: 130%; }
+  }
+  --animate-picture-arrive: picture-arrive 0.9s var(--vz-ease-standard) both;
+  @keyframes picture-arrive {
+    from { --face-dot: 0.16; }
+    to { --face-dot: 0.8; }
+  }
   /* Skeleton shimmer and indeterminate progress. */
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
   @keyframes shimmer {
@@ -189,6 +227,10 @@
   --shadow-edge: var(--vz-shadow-edge);
   --shadow-tuck: var(--vz-shadow-tuck);
   --shadow-chip: var(--vz-shadow-chip);
+  --shadow-key: var(--vz-shadow-key);
+  --shadow-key-ink: var(--vz-shadow-key-ink);
+  --shadow-key-shell: var(--vz-shadow-key-shell);
+  --shadow-well: var(--vz-shadow-well);
 }
 
 /* iOS Safari zooms the page into any field set under 16px and leaves it zoomed. Touch screens get
@@ -294,12 +336,27 @@
 @utility fade-x {
   mask-image: linear-gradient(90deg, transparent, black 18% 82%, transparent);
 }
-/* What a page's header stands on once the page has scrolled under it: the panel's own colour, flush
-   with its edges, and a soft shadow below. The clear border is for forced colours, which drop shadows. */
-@utility surface-under-bar {
+/* The page's inset on the shell. `sheet-edge` is drawn over what it holds. */
+@utility surface-sheet {
   background-color: var(--color-panel);
-  border-bottom: 1px solid transparent;
-  box-shadow: var(--vz-shadow-edge);
+  box-shadow: var(--vz-shadow-sheet);
+}
+@utility sheet-edge {
+  box-shadow: var(--vz-shadow-sheet-edge);
+}
+/* The light around a live dot of the brand: the mark's star and the wordmark's i. */
+@utility live-halo {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--vz-live) 60%, transparent), color-mix(in srgb, var(--vz-live) 18%, transparent) 45%, transparent 70%);
+}
+@utility crown-wash {
+  opacity: var(--vz-crown-wash);
+  background-image: linear-gradient(to right, color-mix(in srgb, currentColor 45%, transparent), currentColor);
+  mask-image: linear-gradient(to bottom, black 12%, transparent);
+}
+@utility crown-dots {
+  background-position: 100% 0;
+  mask-image: linear-gradient(225deg, black, transparent 46%), linear-gradient(to bottom, black 20%, transparent);
+  mask-composite: intersect;
 }
 
 @utility fade-bottom {
@@ -320,12 +377,186 @@
   }
 }
 
-/* The one look of every popup, dropdown and dialog: the surface colour at 80%
-   over a blurred backdrop. Pair it with a border and `shadow-popover`/`shadow-dialog`. */
+/* The one look of every popup, dropdown and dialog: solid, and a step above the page. Pair it with
+   a border and `shadow-popover`/`shadow-dialog`. */
 @utility surface-float {
-  background-color: color-mix(in srgb, var(--vz-surface) 80%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  backdrop-filter: blur(16px) saturate(1.4);
+  background-color: color-mix(in srgb, var(--vz-panel) 95%, white);
+}
+
+/* Glass, for an agent's portrait and a picture's card only: what is behind it shows through, blurred. */
+@utility surface-glass {
+  background-image: linear-gradient(var(--vz-glass-sheen) 0 0);
+  background-color: color-mix(in srgb, var(--vz-panel) var(--vz-glass-tint), transparent);
+  -webkit-backdrop-filter: var(--vz-glass-filter);
+  backdrop-filter: var(--vz-glass-filter);
+  box-shadow: var(--vz-shadow-glass);
+}
+
+/* What lights a portrait's glass: its own face, blurred, low on the card. */
+@utility portrait-glow {
+  opacity: var(--vz-glass-glow);
+  filter: var(--vz-portrait-blur);
+  transform: translateY(24%) scale(1.15);
+}
+
+/* The panel's color rising from the card's foot, under the words. */
+@utility portrait-shade {
+  background-image: linear-gradient(to top, color-mix(in srgb, var(--vz-panel) 78%, transparent) 24%, transparent 62%);
+}
+
+/* The dots of the mark, fading in from the card's bottom right corner. */
+@utility portrait-dots {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--vz-text) 26%, transparent) calc(var(--vz-space-2) * 0.4), transparent calc(var(--vz-space-2) * 0.55));
+  background-size: var(--vz-space-8) var(--vz-space-8);
+  mask-image: linear-gradient(315deg, black, transparent 46%);
+}
+
+/* The face going into the glass at its foot. */
+@utility portrait-melt {
+  mask-image: linear-gradient(black 62%, transparent 98%);
+}
+
+@utility portrait-edge {
+  box-shadow: var(--vz-shadow-glass-edge);
+}
+
+/* The face of something that can be pressed, and the ground of something that takes a value. Both
+   are worked out from what is there, so every theme gets them. Pair them with `shadow-key` and
+   `shadow-well`. */
+@utility key {
+  background-color: color-mix(in srgb, var(--vz-panel) 90%, white);
+}
+@utility well {
+  background-color: color-mix(in srgb, black var(--vz-well-depth), transparent);
+}
+/* The same on the frame (the rail), as `shadow-key-shell` is to `shadow-key`. */
+@utility well-shell {
+  background-color: color-mix(in srgb, black var(--vz-well-depth-shell), transparent);
+}
+
+/* The dotted rule: one section ends and the next begins. A dashed line is a place to add something
+   or something unsettled, so the two never stand for each other. */
+@utility dotted-rule {
+  background-image: radial-gradient(circle, var(--vz-unlit) calc(var(--vz-space-2) * 0.65), transparent calc(var(--vz-space-2) * 0.85));
+  background-size: var(--vz-space-8) var(--vz-space-4);
+  background-position: left bottom;
+  background-repeat: repeat-x;
+}
+
+/* The same rule along the top of what it starts. */
+@utility dotted-top {
+  background-image: radial-gradient(circle, var(--vz-unlit) calc(var(--vz-space-2) * 0.65), transparent calc(var(--vz-space-2) * 0.85));
+  background-size: var(--vz-space-8) var(--vz-space-4);
+  background-position: left top;
+  background-repeat: repeat-x;
+}
+/* A quote's edge: dots down its left side, in a softened accent. */
+@utility dotted-side {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--vz-accent-text) 60%, transparent) calc(var(--vz-space-2) * 0.65), transparent calc(var(--vz-space-2) * 0.85));
+  background-size: var(--vz-space-4) var(--vz-space-6);
+  background-position: left top;
+  background-repeat: repeat-y;
+}
+
+/* A small dot-matrix display: a dot in every 4px cell, in the text colour. */
+@utility dot-cells {
+  background-image: radial-gradient(circle, currentColor calc(var(--vz-space-2) * 0.65), transparent calc(var(--vz-space-2) * 0.85));
+  background-size: var(--vz-space-4) var(--vz-space-4);
+  /* Only whole dots: the cells stretch a little to fill a width that isn't a multiple of four. */
+  background-repeat: round;
+}
+
+/* What it is on shows through dots on the face's own grid (`--face-pitch` apart, from the middle out).
+   `--face-dot` is a dot's radius in cells: registered, so that it can grow; from 0.71 they cover all. */
+@property --face-dot {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0.8;
+}
+@utility face-dots {
+  mask-image: radial-gradient(circle, black calc(var(--face-dot) * var(--face-pitch) * 0.92), transparent calc(var(--face-dot) * var(--face-pitch)));
+  mask-size: var(--face-pitch) var(--face-pitch);
+  /* Half a cell off: the middle of the face is between four dots. */
+  mask-position: calc(50% + var(--face-pitch) / 2) calc(50% + var(--face-pitch) / 2);
+}
+
+/* Dots over an area of any size, in the text color, on the grid `face-dots` cuts a picture with when
+   `--face-pitch` is the same. `dot-field-lit` is the ring of them that is on. */
+@property --dot-ring {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+@utility dot-field {
+  --face-pitch: var(--vz-space-8);
+  background-image: radial-gradient(circle, currentColor calc(var(--face-pitch) * 0.13), transparent calc(var(--face-pitch) * 0.2));
+  background-size: var(--face-pitch) var(--face-pitch);
+  background-position: calc(50% + var(--face-pitch) / 2) calc(50% + var(--face-pitch) / 2);
+}
+@utility dot-field-lit {
+  mask-image: radial-gradient(circle farthest-corner, transparent calc(var(--dot-ring) - 28%), black var(--dot-ring), transparent calc(var(--dot-ring) + 14%));
+}
+@utility dot-field-glow {
+  background-image: radial-gradient(ellipse at center, color-mix(in srgb, currentColor 34%, transparent), transparent 72%);
+}
+
+/* The portrait's glass, on a card that shows a picture: the picture goes into the card at its foot
+   (`picture-melt`), its blurred colors light the rest, and the dots spread from a far corner. */
+@utility picture-melt {
+  mask-image: linear-gradient(to top, transparent, black var(--picture-melt, var(--vz-space-48)));
+}
+@utility picture-melt-top {
+  mask-image: linear-gradient(to bottom, transparent, black var(--vz-space-16));
+}
+@utility spill-light {
+  opacity: calc(var(--vz-glass-glow) * 1.5);
+  filter: var(--vz-spill-filter);
+}
+@utility spill-shade {
+  background-image: linear-gradient(to top, color-mix(in srgb, var(--vz-panel) 62%, transparent), transparent 78%);
+}
+@utility spill-shade-above {
+  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--vz-panel) 78%, transparent) 20%, transparent);
+}
+@utility corner-dots {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--vz-text) 26%, transparent) calc(var(--vz-space-2) * 0.4), transparent calc(var(--vz-space-2) * 0.55));
+  background-size: var(--vz-space-8) var(--vz-space-8);
+  background-position: 100% 100%;
+}
+@utility corner-dots-under {
+  mask-image: linear-gradient(315deg, black, transparent 60%);
+}
+@utility corner-dots-above {
+  mask-image: linear-gradient(to left, black, transparent 60%);
+}
+
+/* A picture shown whole: its lower edge is reflected in the bar under it, and its light fills what it leaves at its sides. */
+@utility picture-reflection {
+  mask-image: linear-gradient(to bottom, black, color-mix(in srgb, black 45%, transparent) 30%, transparent);
+}
+@utility picture-bar-shade {
+  background-image: linear-gradient(to top, color-mix(in srgb, var(--vz-panel) 24%, transparent), color-mix(in srgb, var(--vz-panel) 56%, transparent));
+}
+@utility picture-beside {
+  opacity: calc(var(--vz-glass-glow) * 1.5);
+  filter: blur(var(--vz-space-48)) saturate(1.5) brightness(var(--vz-spill-dim));
+}
+/* A small copy drawn large, until the picture is here. */
+@utility picture-soft {
+  filter: blur(var(--vz-space-8));
+}
+
+/* Glass over a picture, dark or light enough for words whatever is under it. */
+@utility surface-veil {
+  background-color: color-mix(in srgb, var(--vz-panel) 66%, transparent);
+  -webkit-backdrop-filter: var(--vz-veil-filter);
+  backdrop-filter: var(--vz-veil-filter);
+}
+@utility veil-dots {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--vz-text) 30%, transparent) calc(var(--vz-space-2) * 0.4), transparent calc(var(--vz-space-2) * 0.55));
+  background-size: var(--vz-space-8) var(--vz-space-8);
+  background-position: center;
+  mask-image: radial-gradient(ellipse at center, transparent 45%, black 105%);
 }
 
 /* A box that floats over the page: a page's buttons and the composer. White on a light page and a

@@ -6,7 +6,7 @@ const meta = {
   component: SetupChoice,
   parameters: {
     vizier: { id: "X102", replaces: null },
-    docs: { description: { component: "Ways to set something up, each a row that goes on at once: Guided or Custom when creating an agent." } },
+    docs: { description: { component: "Ways to set something up, each a key that goes on at once: Guided or Custom when creating an agent." } },
   },
   args: {
     label: "How do you want to set it up?",

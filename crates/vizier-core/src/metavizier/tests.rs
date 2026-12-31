@@ -198,7 +198,7 @@ async fn the_owner_is_told_unless_they_asked_themselves() {
     let told = |who: &str| {
         let (storage, who) = (setup.deps.storage.clone(), who.to_string());
         async move {
-            let rows = storage.list_notifications(&who, &[], NotificationFilter::All, None, 10).await.unwrap();
+            let rows = storage.list_notifications(&who, &[], NotificationFilter::All, &[], None, 10).await.unwrap();
             rows.into_iter().map(|row| row.text).collect::<Vec<_>>()
         }
     };

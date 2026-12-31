@@ -330,9 +330,12 @@ pub enum ImageApi {
     /// Together's `/images/generations`: pixel `width`/`height` and `response_format: "base64"`
     /// (not `b64_json`); its reference fields take URLs only, so references are refused.
     Together,
+    /// BytePlus ModelArk's `/images/generations` (Seedream): `size` as pixels or a tier (`2K`),
+    /// and edits on the same path with the references in `image`.
+    Seedream,
 }
 
-/// `POST {base}/images/generations` (OpenAI, xAI, Venice, Together) or `{base}/images`
+/// `POST {base}/images/generations` (OpenAI, xAI, Venice, Together, BytePlus) or `{base}/images`
 /// (OpenRouter), decoding `b64_json` (or fetching `url`).
 pub struct OpenAiImages {
     pub endpoint: Endpoint,
@@ -408,8 +411,21 @@ fn image_request(
             }
             "/images/generations"
         }
+        ImageApi::Seedream => seedream_options(&mut body, size),
     };
     Ok((path, body))
+}
+
+/// What every Seedream request carries besides its prompt and references; returns the path.
+fn seedream_options(body: &mut Value, size: Option<&str>) -> &'static str {
+    body["response_format"] = json!("b64_json");
+    // On by default there: it stamps "AI-generated" on the picture.
+    body["watermark"] = json!(false);
+    // The smallest size is about 1280x720, so the text default of 256x256 would be refused.
+    if let Some(size) = size {
+        body["size"] = json!(size);
+    }
+    "/images/generations"
 }
 
 /// `"WxH"` as pixels, or `None` when it is not two whole numbers.
@@ -451,6 +467,13 @@ fn edit_request(
                 body["size"] = json!(size);
             }
             "/images"
+        }
+        ImageApi::Seedream => {
+            body["image"] = json!(references
+                .iter()
+                .map(|r| data_url(&r.mime, &r.data))
+                .collect::<Vec<_>>());
+            seedream_options(&mut body, size)
         }
         ImageApi::Venice | ImageApi::Together => {
             // Venice's references never reach this endpoint (`venice::VeniceImages` routes
@@ -854,6 +877,31 @@ mod tests {
         // A size that is not WxH is left to Together's default rather than sent.
         let (_, odd) = image_request(ImageApi::Together, model, "a fox", Some("2K"), &[]).unwrap();
         assert!(odd.get("width").is_none(), "{odd}");
+    }
+
+    #[test]
+    fn seedream_draws_and_edits_on_one_path_without_a_watermark() {
+        let model = "dola-seedream-5.5";
+        let (path, body) = image_request(ImageApi::Seedream, model, "a fox", None, &[]).unwrap();
+        assert_eq!(path, "/images/generations");
+        assert_eq!(
+            body,
+            json!({"model": model, "prompt": "a fox", "response_format": "b64_json", "watermark": false})
+        );
+
+        let (path, edit) = image_request(
+            ImageApi::Seedream,
+            model,
+            "make it blue",
+            Some("2K"),
+            &[one_reference(), one_reference()],
+        )
+        .unwrap();
+        assert_eq!(path, "/images/generations");
+        let reference = "data:image/png;base64,AQID";
+        assert_eq!(edit["image"], json!([reference, reference]));
+        assert_eq!(edit["size"], json!("2K"));
+        assert_eq!(edit["watermark"], json!(false));
     }
 
     #[test]

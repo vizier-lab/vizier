@@ -220,7 +220,7 @@ function Diagram({ code, svg, shown, onShown, full = false, onResize, className,
               <IconButton size="sm" variant="ghost" icon="zoom-in" aria-label="Zoom in" title="Zoom in" disabled={scale >= MOST_SCALE * 0.999} onClick={() => zoom(ZOOM_STEP)} />
             </div>
           )}
-          <CopyText text={code} />
+          <CopyText quiet text={code} />
           <IconButton
             size="sm"
             variant="ghost"

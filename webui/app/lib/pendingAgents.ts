@@ -3,7 +3,8 @@ import type { SetupState } from '../api/endpoints/agents'
 
 export type PendingAgent = { agentId: string; name: string }
 
-const building = (s: SetupState) => s.phase === 'starting' || s.phase === 'downloading'
+/** Being built, or fetching a model. */
+export const building = (s: SetupState) => s.phase === 'starting' || s.phase === 'downloading'
 
 /**
  * The agents that are being built but are not stored yet. `creating` is what this tab asked for

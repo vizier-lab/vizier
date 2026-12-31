@@ -188,7 +188,7 @@ impl TurnRenderer {
             }
             VizierResponseContent::Abort => self.say("thinking aborted").await,
             VizierResponseContent::Error { kind, message } => {
-                self.say(&format!("**{}**: {}", kind.label(), message)).await;
+                self.say(&crate::channels::error_notice(&kind, &message)).await;
             }
             _ => {}
         }

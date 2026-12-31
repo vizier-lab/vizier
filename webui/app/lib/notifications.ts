@@ -1,23 +1,78 @@
-import { appIdOf } from './apps/draft'
+import { appChannel } from '../api/endpoints/apps'
+import { sideChannel } from '../api/endpoints/chat'
 import type {
     ChatUnread,
     NotificationFilter,
     NotificationItem,
 } from '../api/endpoints/notifications'
 
-/** One spelling of an in-app path: no query, no trailing slash, nothing percent-encoded. */
-function pathKey(path: string): string {
-    const bare = path.split('?')[0].replace(/\/+$/, '')
+function decoded(segment: string): string {
     try {
-        return decodeURIComponent(bare)
+        return decodeURIComponent(segment)
     } catch {
-        return bare
+        return segment
     }
+}
+
+/** The path segments of an in-app path, decoded: `['scribe', 'chat', 't1']`. */
+function segmentsOf(href: string): string[] {
+    const path = href.split('?')[0].replace(/\/+$/, '')
+    return path.split('/').filter(Boolean).map(decoded)
+}
+
+/**
+ * The app a conversation href belongs to, if it is an app's: `/apps/<id>/…`, or a chat on an
+ * app's own channel (`?channel=vizier-webui-<id>`, or the old `app__<id>`). App ids are the
+ * only side-channel names that count: a screen's own side channel is not an app's.
+ */
+export function appIdOfHref(href: string): string | null {
+    const segments = segmentsOf(href)
+    if (segments[0] === 'apps' && segments[1]) return segments[1]
+    const query = href.slice(href.indexOf('?') + 1)
+    const channel = href.includes('?') ? (new URLSearchParams(query).get('channel') ?? '') : ''
+    const id = channel.startsWith(sideChannel(''))
+        ? channel.slice(sideChannel('').length)
+        : channel.startsWith(appChannel(''))
+          ? channel.slice(appChannel('').length)
+          : null
+    return id && /^ap_[A-Za-z0-9_]+$/.test(id) && !id.includes('__') ? id : null
+}
+
+/** The topic a conversation href is on, decoded; both spellings carry it third. */
+function topicOf(href: string): string {
+    return segmentsOf(href)[2] ?? ''
+}
+
+/**
+ * One spelling of an in-app path: no query, no trailing slash, nothing percent-encoded, and an
+ * app conversation always as `/apps/<id>/<topic>` however it was addressed.
+ */
+function canonicalPath(href: string): string {
+    const app = appIdOfHref(href)
+    if (app) {
+        const topic = topicOf(href)
+        return topic ? `/apps/${app}/${topic}` : `/apps/${app}`
+    }
+    return `/${segmentsOf(href).join('/')}`
 }
 
 /** Do these two in-app paths lead to the same place? */
 export function samePath(a: string, b: string): boolean {
-    return pathKey(a) === pathKey(b)
+    return canonicalPath(a) === canonicalPath(b)
+}
+
+/**
+ * Where a notification opens: an app's conversation beside its app, else the href as given.
+ * Callers without apps keep the href, which opens the conversation in the agent's chat on its
+ * own channel.
+ */
+export function notificationHref(href: string): string {
+    const app = appIdOfHref(href)
+    if (!app) return href
+    const topic = topicOf(href)
+    return topic
+        ? `/apps/${encodeURIComponent(app)}/${encodeURIComponent(topic)}`
+        : `/apps/${encodeURIComponent(app)}`
 }
 
 /** Unread replies per agent, for the rail. */
@@ -25,7 +80,7 @@ export function unreadByAgent(chats: ChatUnread[]): Record<string, number> {
     const counts: Record<string, number> = {}
     // An app's conversations count on the app's tile, where they are read.
     for (const chat of chats) {
-        if (appIdOf(chat.href)) continue
+        if (appIdOfHref(chat.href)) continue
         counts[chat.agent_id] = (counts[chat.agent_id] ?? 0) + chat.unread
     }
     return counts
@@ -35,7 +90,7 @@ export function unreadByAgent(chats: ChatUnread[]): Record<string, number> {
 export function unreadByApp(chats: ChatUnread[]): Record<string, number> {
     const counts: Record<string, number> = {}
     for (const chat of chats) {
-        const app = appIdOf(chat.href)
+        const app = appIdOfHref(chat.href)
         if (app) counts[app] = (counts[app] ?? 0) + chat.unread
     }
     return counts
@@ -102,10 +157,9 @@ export function applyAllRead(
 }
 
 /** The entry's accessible name, so the badge is not the only carrier. */
-export function entryLabel(unread: number, busy: boolean): string {
+export function entryLabel(unread: number): string {
     const parts = ['Notifications']
     if (unread > 0) parts.push(`${unread} unread`)
-    if (busy) parts.push('setting up')
     return parts.join(', ')
 }
 

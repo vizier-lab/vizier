@@ -14,7 +14,7 @@ export function Radio({ label, className, disabled, ...rest }: RadioProps) {
           type="radio"
           disabled={disabled}
           className={cx(
-            "peer size-16 appearance-none rounded-pill border border-border-strong",
+            "peer size-16 appearance-none rounded-pill border border-border-strong well shadow-well",
             "enabled:hover:border-border-hover checked:border-ink enabled:checked:hover:border-ink-hover",
           )}
           {...rest}

@@ -1,6 +1,7 @@
 import { useTriggers } from './triggers'
 import { create } from 'zustand'
 import {
+    SHOWN,
     listNotifications,
     markAllNotificationsRead,
     markChatRead,
@@ -8,17 +9,17 @@ import {
     setNotificationRead,
     unreadChats,
     type ChatUnread,
+    type NotificationCategory,
     type NotificationCounts,
     type NotificationItem,
 } from '../api/endpoints/notifications'
 import { transport, type ConnectionState } from '../api/transport'
-import { absorb, onHello, onRead, parseFrame, startedDownloads, type InboxFrame } from '../lib/inboxFrames'
+import { absorb, onHello, onRead, parseFrame, type InboxFrame } from '../lib/inboxFrames'
 import { applyAllRead, applyRead, belongs, mergePage, samePath, type ViewFilter } from '../lib/notifications'
 
 export type { ViewFilter }
 import { useAgents } from './agents'
 import { islandChat } from './companion'
-import { useToasts } from './toasts'
 
 const PAGE = 20
 
@@ -106,6 +107,11 @@ function optimisticCounts(
 /** Which `unreadChats` answer is the latest asked for, so a slower, older one is dropped. */
 let chatsAsked = 0
 
+/** A trigger reported or ran into something: its pages and badge read again. */
+function refreshTriggers(category: NotificationCategory, agentId: string) {
+    if (category.startsWith('trigger_')) useTriggers.getState().changed(agentId)
+}
+
 export const useNotifications = create<NotificationStore>()((set, get) => {
     /**
      * The conversation on screen has been read. Only when it was just opened: pressing "mark
@@ -141,8 +147,12 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
     viewing: null,
 
     setViewing: (path) => {
+        // Only a move to another conversation reads it: a changed query on the same one (a
+        // search jump, say) must not undo a mark-unread made while it was open.
+        const viewing = get().viewing
+        const moved = !viewing || !samePath(viewing, path)
         set({ viewing: path })
-        readOpenChat()
+        if (moved) readOpenChat()
     },
 
     chats: [],
@@ -292,35 +302,19 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
                 for (const id of markRead) void setNotificationRead(id, true).catch(() => {})
                 // A reply to the chat on screen is read on arrival: its `read` frame counts again.
                 if (frame.item.category === 'chat_reply' && !markRead.length) void get().loadChats()
-                // A trigger reported or ran into something: its pages and badge read again.
-                if (frame.item.category.startsWith('trigger_')) useTriggers.getState().changed(frame.item.agent_id)
+                refreshTriggers(frame.item.category, frame.item.agent_id)
                 break
             }
+            case 'activity':
+                refreshTriggers(frame.category, frame.agent_id)
+                break
             case 'read':
                 set(onRead(s, frame.id, frame.read, frame.counts))
                 void get().loadChats()
                 break
-            case 'setup': {
-                const agents = useAgents.getState()
-                const started = startedDownloads(agents.setups[frame.state.agent_id], frame.state)
-                agents.applySetup(frame.state)
-                // A download can take minutes: say it began, and where to follow it.
-                if (started.length) {
-                    const name =
-                        frame.state.name ||
-                        agents.agents.find((a) => a.agent_id === frame.state.agent_id)?.name ||
-                        frame.state.agent_id
-                    useToasts.getState().push({
-                        tone: 'info',
-                        title: name,
-                        message: started.map((d) => d.label || 'Downloading a model').join(' · '),
-                        excerpt: 'Progress is in notifications.',
-                        agent: { id: frame.state.agent_id, name },
-                        onSelect: get().openPanel,
-                    })
-                }
+            case 'setup':
+                useAgents.getState().applySetup(frame.state)
                 break
-            }
             case 'setup_cleared':
                 useAgents.getState().clearSetup(frame.agent_id)
                 break
@@ -362,6 +356,7 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
 
     start: () => {
         const handle = transport.openInbox({
+            category: SHOWN,
             onFrame: (data) => {
                 const frame = parseFrame(data)
                 if (!frame) return

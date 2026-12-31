@@ -40,16 +40,22 @@ export function FieldFrame({
   );
 }
 
-/** The box around a text control: hover edge, emerald focus, error, disabled and read-only grounds. */
-export function fieldBox({ invalid, disabled, readOnly }: { invalid?: boolean; disabled?: boolean; readOnly?: boolean }) {
+/**
+ * The box around a text control: a well sunk into the page, with emerald focus, error, disabled and
+ * read-only looks. `flat` keeps an outlined page for large editors, where a well would read as a hole.
+ */
+export function fieldBox({ invalid, disabled, readOnly, flat }: { invalid?: boolean; disabled?: boolean; readOnly?: boolean; flat?: boolean }) {
   return cx(
     "flex w-full items-center rounded-md border transition-colors",
     disabled
-      ? "border-border-strong bg-surface text-muted"
+      ? "border-border bg-transparent text-muted"
       : readOnly
-        ? "border-border bg-surface text-soft"
+        ? "border-border bg-transparent text-soft"
         : invalid
-          ? "border-failed bg-ground text-fg focus-within:border-failed"
-          : "border-border-strong bg-ground text-fg hover:border-border-hover focus-within:border-live hover:focus-within:border-live",
+          ? cx("border-failed text-fg focus-within:border-failed", flat ? "bg-ground" : "well shadow-well")
+          : cx(
+              "text-fg hover:border-border-hover focus-within:border-live hover:focus-within:border-live",
+              flat ? "border-border-strong bg-ground" : "border-border well shadow-well",
+            ),
   );
 }

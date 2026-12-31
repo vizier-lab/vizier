@@ -15,6 +15,8 @@ Every [GitHub release](https://github.com/vizier-lab/vizier/releases/latest) car
 | Linux arm64 | `Vizier_<version>_aarch64.AppImage` |
 | Windows 10/11 x64 | `Vizier_<version>_x64-setup.exe` |
 
+The macOS file is built separately and can appear some time after the others.
+
 **Windows.** Run the installer. It installs for your user without asking for administrator rights, and adds a Start menu entry. The app brings its own browser engine (Chromium), so nothing else is installed. The installer is not code-signed yet, so SmartScreen may warn: choose **More info**, then **Run anyway**. Windows on ARM runs the x64 build under emulation. Uninstalling removes the app but keeps your workspace. To build it yourself, see [Building from Source](../getting-started/contributing.md#developing-the-desktop-app-on-windows).
 
 **macOS.** The app runs on Apple silicon only; on an Intel Mac, run [the server](../server/installation.md) instead. The build is not signed or notarized yet. Open the `.dmg`, drag Vizier to Applications and open it once. macOS will refuse; open **System Settings → Privacy & Security** and choose **Open Anyway** next to the Vizier message. This is only needed the first time.
@@ -48,7 +50,7 @@ Closing the window hides it and keeps your agents running; a tray icon brings it
 
 ## Notifications and links
 
-Notifications and setup progress arrive live over one in-process stream: nothing is polled, and no port is opened. Discord and Telegram activity does not create notifications.
+You are notified of replies in your own chats and of anything that fails, such as a task run or an agent that can't start. Notifications and setup progress arrive live over one in-process stream: nothing is polled, and no port is opened.
 
 When the window is hidden or unfocused, notifications arrive as operating system notifications; selecting one opens the related screen. `vizier://` links open the app at that screen. Links to other websites open in your browser.
 

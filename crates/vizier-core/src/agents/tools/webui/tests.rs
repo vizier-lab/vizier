@@ -208,6 +208,7 @@ fn a_sent_message_is_stored_and_pushed_to_the_open_tab() {
             &user.user_id,
             &["dp-a".to_string()],
             NotificationFilter::All,
+            &[],
             None,
             20,
         )

@@ -36,6 +36,58 @@ pub struct VizierResponseStats {
     pub provider: Option<crate::config::provider::ProviderId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// How the real model was chosen for a reply through a collection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub route: Option<RouteInfo>,
+    /// Every other real model that did work for the reply, with its tokens.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also_used: Vec<AlsoUsed>,
+}
+
+/// Why a rule or a fallback led to a model, as `route.reason` sends it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum RouteReason {
+    Rule {
+        when: crate::schema::RuleWhen,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        topic: Option<String>,
+    },
+    Fallback {
+        from: crate::schema::RealModel,
+        cause: crate::llm::failure::Cause,
+    },
+}
+
+/// How a reply through a collection chose its real model.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct RouteInfo {
+    #[cfg_attr(feature = "utoipa", schema(value_type = String))]
+    pub collection: crate::config::provider::ProviderId,
+    /// The collection model's id.
+    pub model: String,
+    /// What the rules picked, before any fallback.
+    pub chosen: crate::schema::RealModel,
+    /// Absent when the usual model answered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<RouteReason>,
+}
+
+/// Another real model that worked on a reply, with its token counts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct AlsoUsed {
+    #[cfg_attr(feature = "utoipa", schema(value_type = String))]
+    pub provider: crate::config::provider::ProviderId,
+    pub model: String,
+    pub input_tokens: u64,
+    #[serde(default)]
+    pub cached_input_tokens: u64,
+    #[serde(default)]
+    pub cache_creation_input_tokens: u64,
+    pub output_tokens: u64,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
@@ -53,7 +105,7 @@ pub struct VizierResponse {
     pub resumed: bool,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, JsonSchema)]
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorKind {
@@ -67,7 +119,12 @@ pub enum ErrorKind {
     ProviderUnavailable,
     /// The agent itself is down: it failed to start and is waiting to be restarted.
     AgentUnavailable,
+    /// The model is not allowed for the role this work runs under.
+    ModelNotAllowed,
 }
+
+/// The phrase an error carries when a role does not allow the model.
+pub const MODEL_NOT_ALLOWED: &str = "is not allowed for this role";
 
 impl ErrorKind {
     /// Classify an error string into the appropriate `ErrorKind`.
@@ -75,7 +132,9 @@ impl ErrorKind {
     /// when forwarding errors to live channels, so the two paths stay
     /// in sync.
     pub fn classify(err_str: &str) -> Self {
-        if err_str.contains("timed out") && err_str.contains("Tool") {
+        if err_str.contains(MODEL_NOT_ALLOWED) {
+            ErrorKind::ModelNotAllowed
+        } else if err_str.contains("timed out") && err_str.contains("Tool") {
             ErrorKind::ToolTimeout
         } else if err_str.contains("thinking depth") || err_str.contains(PROMPT_TIMED_OUT) {
             ErrorKind::PromptTimeout
@@ -96,6 +155,7 @@ impl ErrorKind {
             ErrorKind::RateLimited => "rate_limited",
             ErrorKind::ProviderUnavailable => "provider_unavailable",
             ErrorKind::AgentUnavailable => "agent_unavailable",
+            ErrorKind::ModelNotAllowed => "model_not_allowed",
         }
     }
 
@@ -108,6 +168,7 @@ impl ErrorKind {
             ErrorKind::RateLimited => "Rate Limited",
             ErrorKind::ProviderUnavailable => "Provider Unavailable",
             ErrorKind::AgentUnavailable => "Agent Unavailable",
+            ErrorKind::ModelNotAllowed => "Model Not Allowed",
         }
     }
 }

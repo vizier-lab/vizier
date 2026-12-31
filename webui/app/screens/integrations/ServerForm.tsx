@@ -4,7 +4,7 @@ import { mcpCategory } from '../../lib/integrations'
 import { holdsRef } from '../../lib/secretRefs'
 import { SecretPick, secretNote } from '../secrets/SecretInput'
 import { lockReason, useSecretSource } from '../secrets/SecretsProvider'
-import { RemoveLink } from './InlineForm'
+import { DeleteButton } from '../shared/Entries'
 
 const pairs = (map: unknown): KeyValuePair[] => Object.entries((map as Record<string, string> | undefined) ?? {}).map(([key, value]) => ({ key, value }))
 
@@ -156,7 +156,7 @@ export function ServerForm({ item, shared, failure, removeLabel = 'Delete server
             )}
             {problem && <p role="alert" className="type-small text-failed-text">{problem}</p>}
             <div className="flex flex-wrap items-center gap-8 pt-4">
-                {onRemove && <RemoveLink className="mr-auto" onClick={onRemove}>{removeLabel}</RemoveLink>}
+                {onRemove && <DeleteButton size="md" className="mr-auto" onClick={onRemove}>{removeLabel}</DeleteButton>}
                 <span className="ml-auto flex gap-8">
                     <Button type="button" variant="ghost" onClick={onCancel}>
                         Cancel
@@ -195,7 +195,7 @@ export function ServerDialog<T extends EditedServer>({ editing, onClose, note, o
                         {note}
                         {onRemove && (
                             <div className="flex">
-                                <RemoveLink className="mr-auto" onClick={onRemove}>{removeLabel ?? 'Delete server'}</RemoveLink>
+                                <DeleteButton className="mr-auto" onClick={onRemove}>{removeLabel ?? 'Delete server'}</DeleteButton>
                             </div>
                         )}
                     </>

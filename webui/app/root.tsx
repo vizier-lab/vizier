@@ -8,7 +8,6 @@ import './lib/clientTools/builtin'
 import { transport } from './api/transport'
 import { bootstrapView } from './lib/desktop'
 import { registerServiceWorker } from './lib/pwa/register'
-import { watchForUpdate } from './lib/pwa/update'
 import { PRE_PAINT_SCRIPT, THEME_COLORS } from './lib/themes/apply'
 import { Bootstrap } from './screens/desktop/Bootstrap'
 import { FirstRun } from './screens/desktop/FirstRun'
@@ -18,6 +17,7 @@ import { UpdateBanner } from './screens/desktop/UpdateBanner'
 import { activeAccount, useAccounts } from './stores/accounts'
 import { useAgentAccess } from './stores/agentAccess'
 import { useAppearance } from './stores/appearance'
+import { useBackground } from './stores/background'
 import { isIsland, useCompanion } from './stores/companion'
 import { useDesktop } from './stores/desktop'
 import { endRemote } from './stores/ending'
@@ -70,7 +70,8 @@ function IslandApp() {
         useAccounts.getState().init()
         useCompanion.getState().init()
         useAgentAccess.getState().init()
-        return useAppearance.getState().init()
+        const stop = [useAppearance.getState().init(), useBackground.getState().init()]
+        return () => stop.forEach((off) => off())
     }, [init])
     return ready && loaded ? <Outlet /> : null
 }
@@ -85,19 +86,9 @@ function MainApp() {
     useEffect(() => useAgentAccess.getState().init(), [])
     useEffect(() => accounts.init(), []) // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => useAppearance.getState().init(), [])
+    useEffect(() => useBackground.getState().init(), [])
 
-    // The web app's own updater: the worker waits for the person, so nothing reloads on its own.
     useEffect(() => registerServiceWorker(), [])
-    useEffect(
-        () =>
-            watchForUpdate((apply) =>
-                useToasts.getState().push(
-                    { tone: 'info', title: 'A new version of Vizier is available', message: 'Select to load it.', onSelect: apply },
-                    12000
-                )
-            ),
-        []
-    )
 
     // Notifications, `vizier://` links and the tray ask the window to go somewhere.
     useEffect(() => {

@@ -9,6 +9,7 @@ pub mod agent_config;
 pub mod agent_trigger;
 pub mod history_text;
 pub mod history_text_fill;
+pub mod upload_link_fill;
 pub mod quarantine;
 pub mod session_detail;
 pub mod task;

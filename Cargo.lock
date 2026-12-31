@@ -11376,7 +11376,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vizier"
-version = "0.20.1"
+version = "0.20.5"
 dependencies = [
  "anyhow",
  "chrono",
@@ -11414,7 +11414,7 @@ dependencies = [
 
 [[package]]
 name = "vizier-bus-nats"
-version = "0.20.1"
+version = "0.20.5"
 dependencies = [
  "async-nats",
  "async-trait",
@@ -11430,7 +11430,7 @@ dependencies = [
 
 [[package]]
 name = "vizier-bus-vizier"
-version = "0.20.1"
+version = "0.20.5"
 dependencies = [
  "async-trait",
  "futures",
@@ -11450,7 +11450,7 @@ dependencies = [
 
 [[package]]
 name = "vizier-core"
-version = "0.20.1"
+version = "0.20.5"
 dependencies = [
  "any-tts",
  "anyhow",
@@ -11554,7 +11554,7 @@ dependencies = [
 
 [[package]]
 name = "vizier-derive"
-version = "0.20.1"
+version = "0.20.5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -11563,7 +11563,7 @@ dependencies = [
 
 [[package]]
 name = "vizier-fleet"
-version = "0.20.1"
+version = "0.20.5"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -11585,7 +11585,7 @@ dependencies = [
 
 [[package]]
 name = "vizier-grpc"
-version = "0.20.1"
+version = "0.20.5"
 dependencies = [
  "anyhow",
  "axum",
@@ -11621,7 +11621,7 @@ dependencies = [
 
 [[package]]
 name = "vizier-http"
-version = "0.20.1"
+version = "0.20.5"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -11662,7 +11662,7 @@ dependencies = [
 
 [[package]]
 name = "vizier-schema"
-version = "0.20.1"
+version = "0.20.5"
 dependencies = [
  "async-trait",
  "serde",

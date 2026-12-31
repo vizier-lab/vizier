@@ -21,6 +21,10 @@ use crate::dependencies::VizierDependencies;
 use crate::llm::auth::{CopilotExchange, CredentialSource, KeyStyle, StaticKey};
 use crate::VizierError;
 
+/// Agent Plan's own API root. The key works only here, and the pay-as-you-go root (`/api/v3`)
+/// would bill outside the subscription.
+pub const BYTEPLUS_AGENT_PLAN_BASE_URL: &str = "https://ark.ap-southeast.bytepluses.com/api/plan/v3";
+
 /// The API root each curated media provider is called at (contract `provider-layer.md` §
 /// Media). Media providers stay curated, so this is a table, not catalogue data.
 pub fn media_base_url(id: &ProviderId) -> &'static str {
@@ -36,6 +40,7 @@ pub fn media_base_url(id: &ProviderId) -> &'static str {
         "togetherai" => "https://api.together.xyz/v1",
         "venice" => "https://api.venice.ai/api/v1",
         "voyageai" => "https://api.voyageai.com/v1",
+        "byteplus-agent-plan" => BYTEPLUS_AGENT_PLAN_BASE_URL,
         "cohere" => cohere::COHERE_EMBED_BASE_URL,
         "github-copilot" => crate::llm::auth::COPILOT_API_BASE_URL,
         "ollama" => "http://localhost:11434",
@@ -103,13 +108,13 @@ pub async fn endpoint(
         });
     }
     let base_url = media_base_url(id).to_string();
+    let env = crate::llm::resolve::provider_env(&deps.catalogue, id);
+    let saved_base = crate::provider_keys::resolve_credentials(&deps.storage, id, &env)
+        .await
+        .and_then(|(c, _)| c.base_url)
+        .filter(|u| !u.is_empty());
     if *id == ProviderId::OLLAMA {
-        let env = crate::llm::resolve::provider_env(&deps.catalogue, id);
-        let base = crate::provider_keys::resolve_credentials(&deps.storage, id, &env)
-            .await
-            .and_then(|(c, _)| c.base_url)
-            .filter(|u| !u.is_empty())
-            .unwrap_or(base_url);
+        let base = saved_base.unwrap_or(base_url);
         return Ok(Endpoint {
             http: deps.http.clone(),
             base_url: base,
@@ -117,6 +122,7 @@ pub async fn endpoint(
             model,
         });
     }
+    let base_url = saved_base.unwrap_or(base_url);
     let key = api_key(deps, id).await?;
     let credential: std::sync::Arc<dyn CredentialSource> = if *id == ProviderId::GITHUB_COPILOT {
         CopilotExchange::new(deps.http.clone(), key, base_url.clone())

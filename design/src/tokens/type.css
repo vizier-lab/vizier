@@ -255,16 +255,109 @@
   --vz-shadow-tuck: inset 0 -16px 16px -16px rgb(0 0 0 / 0.3);
   /* Elevation/chip: a small pill that sits on the page above the composer */
   --vz-shadow-chip: 0 2px 6px -1px rgb(0 0 0 / 0.3);
+  /* Elevation/key: the lower edge of something that can be pressed. It goes when it is held down. */
+  --vz-shadow-key: 0 1px 0 rgb(0 0 0 / 0.2);
+  /* Elevation/key-ink: the same edge under an ink fill, which would swallow a dark one */
+  --vz-shadow-key-ink: 0 1px 0 rgb(0 0 0 / 0.5);
+  /* Elevation/key-shell: the same edge on the shell, whose dark is too dark to show a shadow: there it is light */
+  --vz-shadow-key-shell: 0 1px 0 rgb(0 0 0 / 0.2);
+  /* Elevation/well: the shade inside something that takes a value */
+  --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.12);
+  /* How much darker than its ground a well is. A dark page has little room below it. */
+  --vz-well-depth: 4.5%;
+  /* A well on the frame, which is already darker than a panel in a dark theme. */
+  --vz-well-depth-shell: 4.5%;
+  /* Glass: how much of the panel's color is in it, its white, its bright edge, and what it does to the
+     light behind it, so words stay readable over any page. */
+  --vz-glass-tint: 58%;
+  --vz-glass-white: 20%;
+  --vz-glass-edge: 95%;
+  --vz-glass-light: 1.06;
+  --vz-glass-glow: 0.5;
+  /* The light its picture throws on a portrait. */
+  --vz-portrait-blur: blur(26px) saturate(1.7);
+  --vz-glass-sheen: rgb(255 255 255 / var(--vz-glass-white));
+  --vz-glass-filter: blur(9px) saturate(1.7) brightness(var(--vz-glass-light));
+  --vz-shadow-glass: 0 0 0 1px rgb(0 0 0 / 0.12), var(--vz-shadow-popover);
+  --vz-shadow-glass-edge: inset 0 1px 0 rgb(255 255 255 / var(--vz-glass-edge)), inset 0 0 0 1px rgb(255 255 255 / calc(var(--vz-glass-edge) * 0.45));
+  /* How bright a picture may shine on the words beside it, and the glass laid over a picture so words can be
+     read on it whatever the picture is. */
+  --vz-spill-dim: 1;
+  --vz-spill-filter: var(--vz-portrait-blur) brightness(var(--vz-spill-dim));
+  /* A page's inset: a sheet with a bright upper edge, just above the shell. */
+  --vz-sheet-edge: 95%;
+  --vz-shadow-sheet: 0 0 0 1px color-mix(in srgb, var(--vz-text) 9%, transparent), 0 14px 34px -18px rgb(0 0 0 / 0.35);
+  --vz-shadow-sheet-edge: inset 0 1px 0 rgb(255 255 255 / var(--vz-sheet-edge)), inset 0 0 0 1px rgb(255 255 255 / calc(var(--vz-sheet-edge) * 0.3));
+  /* How much of an agent's color is at the top of its own conversation. */
+  --vz-crown-wash: 16%;
+  --vz-veil-light: 1;
+  --vz-veil-filter: blur(10px) saturate(1.6) brightness(var(--vz-veil-light));
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --vz-shadow-lift: 0 10px 28px -4px rgb(0 0 0 / 0.7);
     --vz-shadow-edge: 0 1px 0 var(--vz-border), 0 8px 20px -4px rgb(0 0 0 / 0.6);
+    --vz-shadow-key: 0 1px 0 rgb(0 0 0 / 0.9);
+    --vz-shadow-key-ink: 0 1px 0 rgb(255 255 255 / 0.5);
+    --vz-shadow-key-shell: 0 1px 0 rgb(255 255 255 / 0.3);
+    --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.7);
+    --vz-well-depth: 45%;
+    --vz-well-depth-shell: 18%;
+    --vz-glass-tint: 40%;
+    --vz-glass-white: 7%;
+    --vz-glass-edge: 38%;
+    --vz-glass-light: 0.72;
+    --vz-glass-glow: 0.4;
+    --vz-spill-dim: 0.62;
+    --vz-veil-light: 0.45;
+    --vz-sheet-edge: 20%;
+    --vz-crown-wash: 24%;
   }
 }
 
 :root[data-theme="dark"] {
   --vz-shadow-lift: 0 10px 28px -4px rgb(0 0 0 / 0.7);
   --vz-shadow-edge: 0 1px 0 var(--vz-border), 0 8px 20px -4px rgb(0 0 0 / 0.6);
+  --vz-shadow-key: 0 1px 0 rgb(0 0 0 / 0.9);
+  --vz-shadow-key-ink: 0 1px 0 rgb(255 255 255 / 0.5);
+  --vz-shadow-key-shell: 0 1px 0 rgb(255 255 255 / 0.3);
+  --vz-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.7);
+  --vz-well-depth: 45%;
+  --vz-well-depth-shell: 18%;
+  --vz-glass-tint: 40%;
+  --vz-glass-white: 7%;
+  --vz-glass-edge: 38%;
+  --vz-glass-light: 0.72;
+  --vz-glass-glow: 0.4;
+  --vz-spill-dim: 0.62;
+  --vz-veil-light: 0.45;
+  --vz-sheet-edge: 20%;
+  --vz-crown-wash: 24%;
+}
+
+/* What scrolls under a page's header goes out just below the title, so nothing marks where the header
+   ends. On the scroller, with `data-melting` once it has scrolled; `--melt-at` is the header's height. */
+@property --melt {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@utility melt-under {
+  transition: --melt var(--vz-duration-base) var(--vz-ease-standard);
+  mask-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, black calc(100% - var(--melt) * 100%), transparent) calc(var(--melt-at, 56px) - 12px),
+    color-mix(in srgb, black calc(100% - var(--melt) * 92%), transparent) calc(var(--melt-at, 56px) - 6px),
+    color-mix(in srgb, black calc(100% - var(--melt) * 68%), transparent) var(--melt-at, 56px),
+    color-mix(in srgb, black calc(100% - var(--melt) * 32%), transparent) calc(var(--melt-at, 56px) + 8px),
+    color-mix(in srgb, black calc(100% - var(--melt) * 8%), transparent) calc(var(--melt-at, 56px) + 15px),
+    black calc(var(--melt-at, 56px) + 21px)
+  );
+  &[data-melting] {
+    --melt: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }

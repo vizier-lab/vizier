@@ -40,11 +40,29 @@ Agent-generated pages and 3D scenes that are already open keep their colors unti
 
 Names are 1 to 40 characters and unique, ignoring case. You can keep 50 of your own themes.
 
+## Background
+
+**Background**, at the end of the page, puts something behind Home and your chats. The sidebar and every other page stay plain. It starts as **None**.
+
+- **Built in**: Tide, Inner circle, Drizzle, Contours, Hills, Aurora and Colony. They move slowly and are drawn in your theme's colors, so they change when the theme does.
+- **Your own**: drop in a picture or a GIF, up to 20 MB. It keeps its colors, but its brightness is fitted to the theme so words stay easy to read. Drag the preview to choose what stays in view. Your picture stays as a tile when you pick a built-in one, until you replace or remove it.
+
+Then choose how it looks:
+
+- **Show it** on Home and chats, or on Home only.
+- **Look** draws your picture as it is, or in dots.
+- **Strength** makes it fainter.
+- **Play animation** holds it still. It also stops while Vizier is out of sight, and when your device asks for less motion.
+
+Like themes, a background stays on this device and is never uploaded. Clearing site data removes it.
+
 ## Asking an agent
 
 While you chat from the WebUI or the desktop app, an agent can change your themes for you: ask for "a warm dark theme" or "switch to light mode". It can list your themes, read a theme's colors, make a theme of its own, change one of yours, and put a theme on screen. It can't change or delete the built-in themes, and it can't delete yours.
 
-What it makes follows the same rules as the editor: the same names and the same limit of 50, and it is told about any pair that is hard to read. A change applies to the browser or app you are chatting from, on that device only, and you can undo it here at any time. Agents can't reach your themes from Discord, Telegram, scheduled tasks or a closed tab.
+What it makes follows the same rules as the editor: the same names and the same limit of 50, and it is told about any pair that is hard to read. A change applies to the browser or app you are chatting from, on that device only, and you can undo it here at any time. An agent can also change your background: ask for "the Aurora background", or send a picture and say "use this as my background". It can use any built-in one or a picture from the conversation, and change how it is shown. A picture it sets replaces the one you had.
+
+Agents can't reach your themes or background from Discord, Telegram, scheduled tasks or a closed tab.
 
 ## Export and import
 

@@ -9,7 +9,7 @@
 // Messages are `{ vz: 1, type, ... }` both ways; see PROTOCOL below.
 
 import { makeDriver } from './drive'
-import { failedLoad, folderWorker, frameFolder } from './loads'
+import { BLOCK_WAIT_MS, blockedLoads, failedLoad, folderWorker, frameFolder } from './loads'
 import { makeWorker } from './worker'
 
 export const PROTOCOL = 1
@@ -63,6 +63,7 @@ export function report(problem: Problem) {
 }
 
 function installHooks() {
+    const blocked = blockedLoads()
     addEventListener('error', (event) => {
         report({ kind: 'error', message: event.message || String(event.error), source: 'page', line: event.lineno, column: event.colno })
     })
@@ -72,7 +73,10 @@ function installHooks() {
         'error',
         (event) => {
             const url = failedLoad(event.target)
-            if (url) report({ kind: 'load', message: `Could not load ${url}`, source: 'page' })
+            if (!url) return
+            setTimeout(() => {
+                if (!blocked.has(url)) report({ kind: 'load', message: `Could not load ${url}`, source: 'page' })
+            }, BLOCK_WAIT_MS)
         },
         true,
     )
@@ -81,6 +85,7 @@ function installHooks() {
         report({ kind: 'rejection', message: reason?.message ?? String(event.reason), source: 'page' })
     })
     addEventListener('securitypolicyviolation', (event) => {
+        blocked.add(event.blockedURI)
         report({
             kind: 'blocked',
             message: `Blocked by the page policy: ${event.violatedDirective}`,

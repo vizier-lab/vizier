@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { watchOwnDrags } from './ownDrags'
 
 /** Browsers repeat `dragover` while files are held still (350ms at the slowest), so a longer silence means they left. */
-const GONE_MS = 500
+export const GONE_MS = 500
 
 /**
  * Takes files dropped anywhere in the panel `from` is in, not only on `from`. Returns whether files
@@ -18,20 +19,15 @@ export function useFileDrop(from: RefObject<HTMLElement | null>, onFiles: (files
         setArea(el)
         if (!el) return
         let timer: ReturnType<typeof setTimeout> | undefined
-        // A picture dragged out of the page counts as a file too, and must not come back as one.
-        let ours = false
-        const end = () => void (ours = false)
-        const start = () => {
-            ours = true
-            // `dragend` never comes when what was dragged has left the page; the mouse only moves again after a drag.
-            document.addEventListener('mousemove', end, { once: true })
-        }
+        const drags = watchOwnDrags()
+        // Says so to `useImportDrops`, which takes the files nobody else does.
+        el.setAttribute('data-takes-files', '')
         const leave = () => {
             clearTimeout(timer)
             setOver(false)
         }
         const files = (e: DragEvent) => {
-            if (ours || !e.dataTransfer?.types.includes('Files')) return false
+            if (drags.ours() || !e.dataTransfer?.types.includes('Files')) return false
             // A dialog open over the panel is not the panel.
             const dialog = (e.target as Element | null)?.closest?.('dialog')
             return !dialog || dialog.contains(el)
@@ -54,17 +50,14 @@ export function useFileDrop(from: RefObject<HTMLElement | null>, onFiles: (files
             const dropped = Array.from(e.dataTransfer!.files)
             if (dropped.length) take.current(dropped)
         }
-        document.addEventListener('dragstart', start)
-        document.addEventListener('dragend', end)
         el.addEventListener('dragenter', onOver)
         el.addEventListener('dragover', onOver)
         el.addEventListener('dragleave', onLeave)
         el.addEventListener('drop', onDrop)
         return () => {
             leave()
-            document.removeEventListener('dragstart', start)
-            document.removeEventListener('dragend', end)
-            document.removeEventListener('mousemove', end)
+            drags.stop()
+            el.removeAttribute('data-takes-files')
             el.removeEventListener('dragenter', onOver)
             el.removeEventListener('dragover', onOver)
             el.removeEventListener('dragleave', onLeave)

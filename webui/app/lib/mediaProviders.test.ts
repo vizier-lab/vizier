@@ -19,6 +19,13 @@ describe('mediaProviderRows', () => {
         expect(row).toMatchObject({ value: 'kokoro', name: 'Kokoro', local: true, connected: true })
         expect(needsConnecting(row)).toBeUndefined()
     })
+
+    it('offers an image collection with its name and mark, always connected', () => {
+        const collection = { ...entry('collection.abcd1234', 'connected'), origin: 'collection', name: 'Pictures' } as ProviderSummary
+        const [row] = mediaProviderRows(['collection.abcd1234'], [collection])
+        expect(row).toMatchObject({ value: 'collection.abcd1234', name: 'Pictures', connected: true })
+        expect(needsConnecting(row)).toBeUndefined()
+    })
 })
 
 describe('mediaProviderSections', () => {

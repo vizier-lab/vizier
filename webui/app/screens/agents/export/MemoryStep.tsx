@@ -9,7 +9,7 @@ export const PARTS: Record<ExportPart, { name: string; icon: IconName; says: (si
     memories: { name: 'Memories', icon: 'memory', says: (s) => many(s.count, 'document') },
     journal: { name: 'Learning journal', icon: 'notebook-pen', says: (s) => many(s.count, 'entry', 'entries') },
     artifacts: { name: 'Artifacts', icon: 'folder', says: (s) => (s.count ? `${many(s.count, 'file')}, ${bytes(s.bytes)}` : 'No files') },
-    history: { name: 'Chat history', icon: 'chat', says: (s) => many(s.count, 'conversation') },
+    history: { name: 'Chat history', icon: 'chat', says: (s) => many(s.count, 'conversation') + (s.bytes ? `, ${bytes(s.bytes)} with files` : '') },
 }
 
 /** Memory and files: what the agent gathered, and its conversations. */

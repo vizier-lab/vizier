@@ -20,10 +20,10 @@ export function VideoPlayer({ poster, caption, title, onPlay, className, ...rest
         type="button"
         aria-label={`Play ${title}`}
         onClick={onPlay}
-        className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-surface"
+        className="group relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-surface"
       >
         {poster && <img src={poster} alt="" className="absolute inset-0 size-full object-cover" />}
-        <span className="relative flex size-40 items-center justify-center rounded-pill bg-ground text-fg">
+        <span className="key relative flex size-44 items-center justify-center rounded-lg border border-border-strong text-fg shadow-key transition-colors group-hover:bg-raised group-active:translate-y-1 group-active:shadow-none">
           <Icon name="play" size={17} />
         </span>
       </button>
