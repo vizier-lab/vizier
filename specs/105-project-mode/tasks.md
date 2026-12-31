@@ -3,197 +3,125 @@
 **Input**: Design documents from `/specs/105-project-mode/`
 **Prerequisites**: `plan.md`, `spec.md`, `research.md`, `data-model.md`, `contracts/`, `mockup.html`
 
-**Architecture**: Client-side, desktop-app-only (`app/src-tauri/src/projects/`), exposed to agents via `project_*` client tools marked `device: { label, remote: true }` for Remote Mode compatibility (same pattern as `app/src-tauri/src/apps/`). Zero changes to `vizier-core`, `vizier-http`, `vizier-grpc`, or `vizier-fleet`.
+**Execution Strategy**: **Frontend First → Backend & Live Wiring**
+- **Stage A (Phases 1–4)**: Build all `design/` components (with Storybook stories) and the complete interactive `webui/` Project Mode screens backed by a clean mock adapter in `webui/app/stores/projects.ts`, so the user can test the real UI feel end-to-end before backend work starts.
+- **Stage B (Phases 5–9)**: Build the client-side desktop backend in `app/src-tauri/src/projects/` (local SQLite, deterministic `.vizier/settings.json` policy engine, git/worktrees, spec provenance, Remote Mode–compatible `project_*` client tools), swap the WebUI store from the mock adapter to live IPC, and run `dummyplug` e2e verification.
 
 **Format**: `- [ ] [TaskID] [P?] [Story?] Description with file path`
 
 ---
 
-## Phase 1: Setup (Shared Infrastructure)
+## Stage A: Frontend First (Design System + Interactive WebUI)
 
-**Purpose**: Crate dependency and module skeleton in `app/src-tauri/` and `webui/`
+### Phase 1: Design System Components (`design/`)
 
-- [ ] T001 Add `ignore` crate dependency to `app/src-tauri/Cargo.toml`
-- [ ] T002 Create `app/src-tauri/src/projects/mod.rs` module tree (`store`, `routes`, `path`, `git`, `policy`, `specs`, `tools`, `runs`, `changes`, `skills`, `instructions`, `mentions`, `suggest`, `ledger`) and register `pub mod projects;` in `app/src-tauri/src/lib.rs`
-- [ ] T003 [P] Create WebUI project route entry `webui/app/routes/project.tsx` and register it in `webui/app/routes.ts`
+**Purpose**: Build all new reusable primitives in `design/` with Storybook stories first (per `CLAUDE.md` Design-first rule), verified in both light and dark themes
 
----
-
-## Phase 2: Foundational (Blocking Prerequisites)
-
-**Purpose**: Local SQLite store, path confinement, local IPC routing, and client-tool registration seam
-
-**⚠️ CRITICAL**: No user story work can begin until this phase is complete
-
-- [ ] T004 Implement local SQLite store (`project`, `project_worktree`, `project_trust`, `project_approval`, `project_run`, `project_evidence`) in `app/src-tauri/src/projects/store.rs` under `{data dir}/projects/{account key}/projects.sqlite`
-- [ ] T005 [P] Implement canonical path confinement (rejecting `..`, symlink escapes, and secret/settings paths) in `app/src-tauri/src/projects/path.rs`
-- [ ] T006 [P] Implement in-memory SHA-256 read ledger (`stale_read` guard) in `app/src-tauri/src/projects/ledger.rs`
-- [ ] T007 [P] Implement git CLI runner (fixed argv, `GIT_TERMINAL_PROMPT=0`, 15 s timeout, graceful non-git fallback) in `app/src-tauri/src/projects/git/mod.rs` and porcelain/numstat parsers in `app/src-tauri/src/projects/git/status.rs`
-- [ ] T008 Wire local `/projects/*` IPC route dispatch (mirroring `/apps/*`) and desktop folder picker command in `app/src-tauri/src/shell.rs` and `app/src-tauri/src/projects/routes.rs`
-- [ ] T009 [P] Create WebUI project API client and Zustand store in `webui/app/stores/projects.ts` and `webui/app/lib/projects.ts`
-- [ ] T010 Register `project_*` client tools with `device: { label, remote: true }` (Remote Mode compatible) and `client_context` injection in `webui/app/lib/clientTools/project.ts`
-
-**Checkpoint**: Foundation ready — local project store, path safety, IPC routing, and Remote Mode client-tool seam are in place
+- [ ] T001 [P] [US2] Build `ReviewTabs` (multi-tab bar with close buttons and right-aligned mode toggle slot) with Storybook story in `design/src/components/ReviewTabs/`
+- [ ] T002 [P] [US2] Build `SourceView` (full-bleed code viewer/editor with git gutter bars and syntax highlighting via existing `highlight.js` + `--vz-code-*` tokens, reusing `CodeEditor`/`CodeBlock` conventions) with Storybook story in `design/src/components/SourceView/`
+- [ ] T003 [P] [US4] Build `ActivityStrip` (single-line live status dot, mono step text, `Dismiss` button, `View in Chat →` button) with Storybook story in `design/src/components/ActivityStrip/`
+- [ ] T004 [P] [US5] Build `RequirementRow` (status dot, *How we will know*, *Why Proven / Why Needs you*, linked file chips) with Storybook story in `design/src/components/RequirementRow/`
+- [ ] T005 [P] [US8] Build `ApprovalCard` (`Allow once`, `Always allow <rule>`, `Don't allow`) and `TrustBanner` (`Review file`, `Accept`, shell limit note) with Storybook stories in `design/src/components/ApprovalCard/` and `design/src/components/TrustBanner/`
 
 ---
 
-## Phase 3: User Story 8 - File-Defined Permission Presets (Priority: P2, Security Gate — Built Before Write/Shell Tools)
+### Phase 2: WebUI Route, State & Interactive Mock Adapter
 
-**Goal**: Deterministic policy engine enforcing `.vizier/settings.json` (+ gitignored `settings.local.json`), fail-closed defaults, trust-by-SHA-256, and approval cards before any mutating or shell tool can execute
+**Purpose**: Wire the `/project` route and Zustand store with a clean `ProjectTransport` interface backed by realistic mock data so every screen works interactively before Rust IPC exists
 
-**Independent Test**: Edit `.vizier/settings.json` to select a custom preset, verify reads/edits/shell/commits are decided deterministically, break JSON to verify `cautious` fallback + warning, and verify widening edits wait for explicit user acceptance
-
-- [ ] T011 [P] [US8] Implement `.vizier/settings.json` and `.vizier/settings.local.json` parser, preset `extends` resolution, and fail-closed `cautious` fallback in `app/src-tauri/src/projects/policy/settings.rs`
-- [ ] T012 [P] [US8] Implement deterministic POSIX shell command splitter (`&&`, `||`, `;`, `|`, redirects, `unclear` detection, safe read-only allowlist) in `app/src-tauri/src/projects/policy/command.rs`
-- [ ] T013 [US8] Implement action classification (`read`, `edit`, `test`, `shell`, `commit`, `external`, `destructive`, `outside`, `secret`, `settings`) and pure decision table in `app/src-tauri/src/projects/policy/action.rs` and `app/src-tauri/src/projects/policy/decide.rs`
-- [ ] T014 [US8] Implement trust-by-SHA-256 clamping, approval persistence, and `"Always allow"` writer to `.vizier/settings.local.json` in `app/src-tauri/src/projects/policy/approvals.rs`
-- [ ] T015 [P] [US8] Build `ApprovalCard` and `TrustBanner` components with Storybook stories in `design/src/components/ApprovalCard/` and `design/src/components/TrustBanner/`
-- [ ] T016 [US8] Wire `ApprovalCard` in chat and `TrustBanner` (with `Review file` and `Accept`) in `webui/app/screens/projects/ProjectWorkspace.tsx`
-
-**Checkpoint**: Deterministic policy engine is tested and enforcing before any write/command tool is exposed
+- [ ] T006 Create WebUI project route entry `webui/app/routes/project.tsx` and register it in `webui/app/routes.ts`
+- [ ] T007 [P] Implement pure project helpers (open review tabs, mode toggles, live activity state derivation + dismissal reset) in `webui/app/lib/projects.ts`
+- [ ] T008 Implement `webui/app/stores/projects.ts` with a swappable `ProjectTransport` adapter and an in-memory mock implementation (projects, branch-grouped sessions, files/diffs, `.vizier/settings.json`, `AGENTS.md`, specs/evidence, approvals, runs, skills)
 
 ---
 
-## Phase 4: User Story 1 - Chat-First Project Workspace with Persistent Composer (Priority: P1) 🎯 MVP
+### Phase 3: Core Workspace, Review Surface & Side Panel UI
 
-**Goal**: Open a local project folder, switch between `Chat | Review | Browser`, keep the composer anchored across all tabs, and preserve tab/scroll position with `Chat · N` unread badges when sending from `Review` or `Browser`
+**Purpose**: Deliver the main `Chat | Review | Browser` layout, persistent composer, multi-tab `Review`, and right-hand `Spec | Files | Terminal` side panel
 
-**Independent Test**: Open a project, send a message in `Chat`, switch to `Review`, send a second message from the persistent composer, and verify the user stays on `Review` while `Chat` increments its unread badge
-
-- [ ] T017 [P] [US1] Implement `project_read_file`, `project_list_files`, `project_glob`, `project_grep`, `project_write_file`, `project_edit_file`, `project_git_status`, `project_git_diff`, `project_git_log`, and `project_run_command` behind the policy engine in `app/src-tauri/src/projects/tools/`
-- [ ] T018 [P] [US1] Implement recorded command runs (64 KB capped streams, secret redaction, `project_run` events) in `app/src-tauri/src/projects/runs.rs`
-- [ ] T019 [P] [US1] Build `OpenProjectDialog` in `webui/app/screens/projects/OpenProjectDialog.tsx` using design's `Dialog` (visible `×`, Escape, backdrop dismiss)
-- [ ] T020 [US1] Build `ProjectWorkspace` shell with `Chat | Review | Browser` main tabs, persistent `Composer`, and `Chat · N` unread counter in `webui/app/screens/projects/ProjectWorkspace.tsx`
-
-**Checkpoint**: MVP chat-first project workspace with persistent composer and policy-gated file/command tools works end to end
+- [ ] T009 [US1] Build `ProjectWorkspace` shell (`Chat | Review | Browser` main tabs, persistent `Composer`, `Chat · N` unread counter preserving tab/scroll when sending from `Review`/`Browser`) in `webui/app/screens/projects/ProjectWorkspace.tsx`
+- [ ] T010 [US4] Mount `ActivityStrip` directly above the persistent composer on `Review` and `Browser` (hidden on `Chat`) in `webui/app/screens/projects/ProjectWorkspace.tsx`
+- [ ] T011 [US2] Build `ReviewSurface` (multi-tab closeable bar, `File | Diff` toggle with `SourceView` + `DiffView`, `Structured | Markdown` toggle, empty state) in `webui/app/screens/projects/review/ReviewSurface.tsx`
+- [ ] T012 [P] [US5] Build `StructuredSpecView` and `SpecSideTab` (`spec.md`, `plan.md`, requirement-linked tasks, empty state) in `webui/app/screens/projects/review/StructuredSpecView.tsx` and `webui/app/screens/projects/SpecSideTab.tsx`
+- [ ] T013 [US2] Build right-hand `ProjectSidePanel` (`Spec | Files | Terminal`, reusing `FileTree` and `SidePanel`) in `webui/app/screens/projects/ProjectSidePanel.tsx`
 
 ---
 
-## Phase 5: User Story 2 - Multi-Tab Review Surface with Mode Toggles & Unified Side Panel (Priority: P1)
+### Phase 4: Sidebar, Composer Flows, Dialogs, Browser & Terminal UI
 
-**Goal**: Full-bleed multi-tab `Review` surface with closeable tabs, `File | Diff` toggle (defaulting to `File` with git gutter bars), `Structured | Markdown` toggle for specs, and right-hand side panel (`Spec | Files | Terminal`)
+**Purpose**: Complete all interactive UI flows so the entire Project Mode experience can be tested in the browser
 
-**Independent Test**: Open a changed file from `Files` in `File` mode with gutter bars, toggle to `Diff`, open `spec.md` in `Structured` and `Markdown` modes, and close an individual review tab
+- [ ] T014 [P] [US11] Build collapsible `ProjectSidebar` (collapsible projects, active `balanced` & `AGENTS.md` pills opening in `Review`, branch-grouped conversations with per-branch `+` button above regular `Sessions`) in `webui/app/screens/projects/ProjectSidebar.tsx`
+- [ ] T015 [P] [US3] Extend existing `Reference` / `replying_to` types in `webui/app/lib/references.ts` with artifact variants (`{path, lines?, quote}` and `{page, quote}`), reusing existing quote chips and `webui/app/stores/chatDrafts.ts`
+- [ ] T016 [US3] Reuse existing `QuoteSelection` (`webui/app/screens/chat/QuoteSelection.tsx`) inside `ReviewSurface` and `ProjectBrowserTab`, and wire `SentReferences` clicks to jump to the quoted artifact tab and lines
+- [ ] T017 [P] [US7] Wire `/` composer menu with built-in SDD shortcuts (`/specify`, `/plan`, `/tasks`) and source-labelled project/global skills in `webui/app/screens/chat/Composer.tsx`
+- [ ] T018 [P] [US10] Wire `@` composer mention picker (files, folders, recent terminal runs) and removable mention chips in `webui/app/screens/chat/Composer.tsx`
+- [ ] T019 [P] [US8] Wire `ApprovalCard` in chat and `TrustBanner` under the header in `webui/app/screens/projects/ProjectWorkspace.tsx`
+- [ ] T020 [P] [US1] Build `OpenProjectDialog` (local folder + optional name, using design's `Dialog`) in `webui/app/screens/projects/OpenProjectDialog.tsx`
+- [ ] T021 [P] [US9] Build `NewBranchDialog` (isolated worktree vs switch branch here) in `webui/app/screens/projects/NewBranchDialog.tsx`
+- [ ] T022 [P] [US6] Build `ProjectBrowserTab` (preview frame + selection quoting + empty/retry state) and `TerminalSideTab` (recorded command log + user command input) in `webui/app/screens/projects/ProjectBrowserTab.tsx` and `webui/app/screens/projects/TerminalSideTab.tsx`
+- [ ] T023 Run `just web-check` (typecheck, token lint, vitest) and verify all new components in Storybook (light & dark themes)
 
-- [ ] T021 [P] [US2] Implement `/projects/{id}/tree`, `/file` (with changed-line gutter metadata and `expected_sha256` save), and `/diff` IPC handlers in `app/src-tauri/src/projects/routes.rs`
-- [ ] T022 [P] [US2] Build `ReviewTabs` and `SourceView` (full-bleed code viewer with git gutter bars) with Storybook stories in `design/src/components/ReviewTabs/` and `design/src/components/SourceView/`
-- [ ] T023 [US2] Build `ReviewSurface` supporting multiple closeable tabs, `File | Diff` toggle, `Structured | Markdown` toggle, and empty-state prompt in `webui/app/screens/projects/review/ReviewSurface.tsx`
-- [ ] T024 [US2] Build right-hand `ProjectSidePanel` with `Spec | Files | Terminal` tabs (reusing `FileTree`, `DiffView`, and `SidePanel`) in `webui/app/screens/projects/ProjectSidePanel.tsx`
-
-**Checkpoint**: Full multi-tab Review + unified side panel works alongside Chat
-
----
-
-## Phase 6: User Story 4 - Non-Disruptive Live Activity Strip (Priority: P2)
-
-**Goal**: Single-line live activity strip directly above the persistent composer on `Review` and `Browser` with live agent step updates, **Dismiss**, and **`View in Chat →`**
-
-**Independent Test**: Send a message while on `Review`, observe the activity strip update through live steps, click `Dismiss` to hide it until the next step, and click `View in Chat →` to jump to `Chat`
-
-- [ ] T025 [P] [US4] Build `ActivityStrip` component (status dot, mono step text, `Dismiss` button, `View in Chat →` button) with Storybook story in `design/src/components/ActivityStrip/`
-- [ ] T026 [US4] Derive live activity state from session frames (hidden on `Chat`, reset dismissal on next step or waiting state) in `webui/app/lib/projects.ts` and mount `ActivityStrip` in `webui/app/screens/projects/ProjectWorkspace.tsx`
+**🛑 Checkpoint — UI Feel Review**: Run `just dev` / Storybook and test the entire interactive Project Mode UI before starting Stage B.
 
 ---
 
-## Phase 7: User Story 3 - Quote-Reply Feedback Directly into Chat (Priority: P2)
+## Stage B: Desktop App Backend & Live Wiring (`app/src-tauri/src/projects/`)
 
-**Goal**: Highlighting text in `Review` or `Browser` reveals a floating `Quote` button that attaches a removable quote chip above the composer and posts a clickable `↳ file: "…"` reference into `Chat`
+### Phase 5: Local Store, Path Confinement, Git & Worktrees
 
-**Independent Test**: Select text in `Review`, click `Quote`, send a message, switch to `Chat`, and click the reference line to jump back to the quoted artifact
+**Purpose**: Build the local desktop project host in `app/src-tauri/src/projects/` (mirroring `app/src-tauri/src/apps/`)
 
-- [ ] T027 [P] [US3] Extend the existing `Reference` / `replying_to` types in `webui/app/lib/references.ts` with artifact variants (`{path, lines?, quote}` and `{page, quote}`), reusing the existing quote chips and draft store in `webui/app/stores/chatDrafts.ts` — do not build a new quote system
-- [ ] T028 [US3] Reuse the existing `QuoteSelection` component (`webui/app/screens/chat/QuoteSelection.tsx`) inside `ReviewSurface` and `ProjectBrowserTab` so selections in artifacts produce artifact references, and wire `SentReferences` clicks to open the correct artifact tab at the quoted lines in `webui/app/screens/projects/review/ReviewSurface.tsx`
-
----
-
-## Phase 8: User Story 5 - Optional, Progressive SDD with Transparent Provenance (Priority: P2)
-
-**Goal**: Optional specs with at-most-once agent proposal (`project_propose_spec`), `Structured` requirement view displaying *How we will know* and evidence-backed *Why Proven / Why Needs you* (invalidated automatically when tracked files change)
-
-**Independent Test**: Run a small edit without a spec; then open a spec in `Structured` mode, attach a passing `run_id` via `project_attach_evidence`, verify `Proven` provenance, edit a linked file, and verify it transitions to `Not true now`
-
-- [ ] T029 [P] [US5] Implement markdown spec/task parser (`R<n>` / `FR-<n>`, `Check:`, `Files:`) in `app/src-tauri/src/projects/specs/parse.rs`
-- [ ] T030 [US5] Implement evidence validation, SHA-256 freshness checking, and user confirmation (`/spec/confirm`) in `app/src-tauri/src/projects/specs/evidence.rs`
-- [ ] T031 [US5] Implement `project_attach_evidence`, `project_raise_question`, and once-per-session `project_propose_spec` client tools in `app/src-tauri/src/projects/tools/specs.rs`
-- [ ] T032 [P] [US5] Build `RequirementRow` component (status dot, *How we will know*, *Why Proven / Why Needs you*, linked files) with Storybook story in `design/src/components/RequirementRow/`
-- [ ] T033 [US5] Build `StructuredSpecView` and `SpecSideTab` (`spec.md`, `plan.md`, requirement-linked tasks, empty state) in `webui/app/screens/projects/review/StructuredSpecView.tsx` and `webui/app/screens/projects/SpecSideTab.tsx`
+- [ ] T024 Add `ignore` crate dependency to `app/src-tauri/Cargo.toml`
+- [ ] T025 Create `app/src-tauri/src/projects/mod.rs` module tree and register `pub mod projects;` in `app/src-tauri/src/lib.rs`
+- [ ] T026 Implement local SQLite store (`project`, `project_worktree`, `project_trust`, `project_approval`, `project_run`, `project_evidence`) in `app/src-tauri/src/projects/store.rs` under `{data dir}/projects/{account key}/projects.sqlite`
+- [ ] T027 [P] Implement canonical path confinement (rejecting `..`, symlink escapes, secret/settings paths) in `app/src-tauri/src/projects/path.rs`
+- [ ] T028 [P] Implement in-memory SHA-256 read ledger (`stale_read` guard) in `app/src-tauri/src/projects/ledger.rs`
+- [ ] T029 [P] Implement git CLI runner, porcelain/numstat parsers, and branch/worktree operations (`.vizier/worktrees/<name>`, `info/exclude`, active-turn guard) in `app/src-tauri/src/projects/git/{mod,status,worktree}.rs`
 
 ---
 
-## Phase 9: User Story 7 - Project Skills & Instructions Discovery (Priority: P2)
+### Phase 6: Deterministic Policy Engine (`US8`)
 
-**Goal**: Auto-discover project skills (`.agents/skills`, `.claude/skills`) and instruction files (`AGENTS.md`, `CLAUDE.md`), expose built-in SDD shortcuts (`/specify`, `/plan`, `/tasks`) and source-labelled skills in the composer `/` menu
+**Purpose**: Enforce `.vizier/settings.json` deterministically before any write or shell tool executes
 
-**Independent Test**: Add a project skill and `AGENTS.md`, type `/` in the composer to see `/specify`, `/plan`, `/tasks` (`sdd`) alongside project (`project`) and global (`global`) skills, and verify active `AGENTS.md` is shown in the sidebar
-
-- [ ] T034 [P] [US7] Implement project skill discovery (`.agents/skills` → `.claude/skills`, source tagging) and `AGENTS.md`/`CLAUDE.md` loader in `app/src-tauri/src/projects/skills.rs` and `app/src-tauri/src/projects/instructions.rs`
-- [ ] T035 [US7] Wire built-in `/specify`, `/plan`, `/tasks` shortcuts and source-labelled project skills into the composer `/` menu in `webui/app/screens/chat/Composer.tsx` and active `AGENTS.md` / preset pills under the project row in `webui/app/screens/projects/ProjectSidebar.tsx`
-
----
-
-## Phase 10: User Story 10 - `@` Mentions in the Composer (Priority: P2)
-
-**Goal**: Typing `@` in the composer searches project files, folders, and recent terminal runs and attaches clickable reference chips
-
-**Independent Test**: Type `@` in the composer, attach a file and a recent terminal run, send the message, and click both references in `Chat`
-
-- [ ] T036 [P] [US10] Implement `ignore`-backed file/folder suggestion scorer (10 s cache) and terminal run mentions in `app/src-tauri/src/projects/suggest.rs` and `app/src-tauri/src/projects/mentions.rs`
-- [ ] T037 [US10] Wire `@` mention picker (files, folders, recent runs) and removable mention chips in `webui/app/screens/chat/Composer.tsx`
+- [ ] T030 [P] [US8] Implement `.vizier/settings.json` and `.vizier/settings.local.json` parser, preset `extends` resolution, and fail-closed `cautious` fallback in `app/src-tauri/src/projects/policy/settings.rs`
+- [ ] T031 [P] [US8] Implement deterministic POSIX shell command splitter (`&&`, `||`, `;`, `|`, redirects, `unclear` detection, safe read-only allowlist) in `app/src-tauri/src/projects/policy/command.rs`
+- [ ] T032 [US8] Implement action classification and pure decision table (with table-driven unit tests) in `app/src-tauri/src/projects/policy/{action,decide}.rs`
+- [ ] T033 [US8] Implement trust-by-SHA-256 clamping, approval persistence, and `"Always allow"` writer to `.vizier/settings.local.json` in `app/src-tauri/src/projects/policy/approvals.rs`
 
 ---
 
-## Phase 11: User Story 9 & User Story 11 - Branch/Worktree Awareness & Multiple Sessions per Project (Priority: P2)
+### Phase 7: Client Tools, Runs, Specs, Skills, Mentions & External Sync
 
-**Goal**: Show active git branch in header, create branches or isolated worktrees from the workspace, and support multiple conversations per checkout grouped cleanly under collapsible projects in the sidebar
+**Purpose**: Implement all `project_*` client tools (Remote Mode compatible) and supporting local services
 
-**Independent Test**: Create two conversations on `master` and one isolated worktree, verify histories and unread counts stay separate, and verify collapsible projects keep the sidebar compact alongside `Sessions`
-
-- [ ] T038 [P] [US9] Implement git branch list/switch/create and `.vizier/worktrees/<name>` creation/removal (with `info/exclude` update and active-turn guard) in `app/src-tauri/src/projects/git/worktree.rs`
-- [ ] T039 [P] [US9] Build `NewBranchDialog` (isolated worktree vs switch branch here) in `webui/app/screens/projects/NewBranchDialog.tsx`
-- [ ] T040 [US11] Build collapsible `ProjectSidebar` grouping conversations by checkout/branch with per-branch `+` new-conversation button above regular `Sessions` in `webui/app/screens/projects/ProjectSidebar.tsx`
-
----
-
-## Phase 12: User Story 12 - External Edit Synchronization (Priority: P2)
-
-**Goal**: Automatically reflect external IDE edits and external git branch/status changes in `Files`, open `Review` tabs/diffs, and the branch header within 3 seconds without losing scroll position
-
-**Independent Test**: Edit an open file and switch git branch in an external terminal; verify `Files`, `Review`, and the header branch badge refresh automatically within 3 seconds
-
-- [ ] T041 [US12] Implement active-watch poller (2 s interval while watched, checking `git status` and open file mtime/size, emitting `project_changed` events) in `app/src-tauri/src/projects/changes.rs`
-- [ ] T042 [US12] Subscribe to `project_changed` events in `webui/app/stores/projects.ts` to refresh `Files`, branch header, and open `Review` tabs while preserving scroll position and flagging unsaved edit conflicts
+- [ ] T034 [P] [US1] Implement recorded command runs (64 KB capped streams, secret redaction, `project_run` events) in `app/src-tauri/src/projects/runs.rs`
+- [ ] T035 [US1] Implement `project_read_file`, `project_list_files`, `project_glob`, `project_grep`, `project_write_file`, `project_edit_file`, `project_git_status`, `project_git_diff`, `project_git_log`, and `project_run_command` behind the policy engine in `app/src-tauri/src/projects/tools/`
+- [ ] T036 [P] [US5] Implement markdown spec/task parser (`R<n>` / `FR-<n>`, `Check:`, `Files:`) and SHA-256 evidence freshness checker in `app/src-tauri/src/projects/specs/{parse,evidence}.rs`
+- [ ] T037 [US5] Implement `project_attach_evidence`, `project_raise_question`, and once-per-session `project_propose_spec` client tools in `app/src-tauri/src/projects/tools/specs.rs`
+- [ ] T038 [P] [US7] Implement project skill discovery (`.agents/skills` → `.claude/skills`, source tagging) and `AGENTS.md`/`CLAUDE.md` loader in `app/src-tauri/src/projects/{skills,instructions}.rs`
+- [ ] T039 [P] [US10] Implement `ignore`-backed file/folder suggestion scorer (10 s cache) and terminal run mentions in `app/src-tauri/src/projects/{suggest,mentions}.rs`
+- [ ] T040 [P] [US12] Implement active-watch external edit poller (2 s interval while watched, emitting `project_changed` events) in `app/src-tauri/src/projects/changes.rs`
 
 ---
 
-## Phase 13: User Story 6 - Embedded Browser Preview & Terminal Tab (Priority: P3)
+### Phase 8: Local IPC Routing & Live Frontend Wiring
 
-**Goal**: Render the desktop app's agent browser full-bleed inside the `Browser` tab with selection quoting, and provide the recorded command log + runner in the `Terminal` side-panel tab
+**Purpose**: Connect the finished Stage A UI to the real desktop backend and Remote Mode
 
-**Independent Test**: Open a local URL in `Browser`, quote text from the page into the composer, and run a command from the `Terminal` side-panel tab
-
-- [ ] T043 [P] [US6] Build `ProjectBrowserTab` reusing `app/src-tauri/src/browser/` screencast, input replay, and DevTools selection quoting (with empty/retry state) in `webui/app/screens/projects/ProjectBrowserTab.tsx`
-- [ ] T044 [P] [US6] Build `TerminalSideTab` displaying live recorded `project_run` entries with an input line to run user commands in `webui/app/screens/projects/TerminalSideTab.tsx`
+- [ ] T041 Wire local `/projects/*` IPC route handlers (tree, file, diff, branches, worktrees, settings, approvals, runs, specs) and desktop folder picker in `app/src-tauri/src/projects/routes.rs` and `app/src-tauri/src/shell.rs`
+- [ ] T042 Register `project_*` client tools with `device: { label, remote: true }` (Remote Mode compatible) and `client_context` injection in `webui/app/lib/clientTools/project.ts`
+- [ ] T043 Swap `webui/app/stores/projects.ts` from the mock adapter to the live `/projects/*` IPC adapter and subscribe to `project_changed`, `project_run`, and `project_approval` events
+- [ ] T044 [US6] Wire `ProjectBrowserTab` to `app/src-tauri/src/browser/` live screencast, input replay, and DevTools selection quoting in `webui/app/screens/projects/ProjectBrowserTab.tsx`
 
 ---
 
-## Phase 14: Polish & Cross-Cutting Concerns
+### Phase 9: Polish, Docs & End-to-End Verification
 
-**Purpose**: Documentation, lint hygiene, and end-to-end `dummyplug` verification
+**Purpose**: Documentation, lint hygiene, and automated `dummyplug` e2e verification
 
 - [ ] T045 [P] Document Project Mode architecture in `docs/architecture/projects.md`, user guide in `docs/src/configuration/projects.md`, and update `docs/feature-map.md`
-- [ ] T046 Write automated `dummyplug` e2e test suite (covering local project tools, policy enforcement, trust clamping, evidence provenance, and Remote Mode lending) in `app/src-tauri/tests/projects.rs`
-- [ ] T047 Run `just app-test`, `cargo clippy --all-targets` in `app/`, and `just web-check` (zero warnings, zero new token-lint findings, no spec/task ids in code comments)
+- [ ] T046 Write automated `dummyplug` e2e test suite (local project tools, policy enforcement, trust clamping, evidence provenance, Remote Mode lending) in `app/src-tauri/tests/projects.rs`
+- [ ] T047 Run `just app-test`, `cargo clippy --all-targets` in `app/`, and `just web-check` (zero warnings, zero new token-lint findings)
 - [ ] T048 Walk `specs/105-project-mode/quickstart.md` end to end against a running desktop app with a `dummyplug` agent
-
----
-
-## Dependencies & Execution Order
-
-- **Phase 1 (Setup)** → **Phase 2 (Foundational)** → **Phase 3 (US8 Policy Engine)** — must complete in order so no write/shell tool exists without policy enforcement.
-- **Phase 4 (US1 MVP)** + **Phase 5 (US2 Review & Side Panel)** — first usable release; worth dogfooding on Vizier itself before later phases.
-- **Phases 6–13 (US3–US7, US9–US12)** — largely independent after Phase 5; can be implemented in any order or in parallel across Rust (`app/src-tauri/src/projects/`) and UI (`design/`, `webui/`).
-- **Phase 14 (Polish)** — runs after all desired stories are complete.
-
-## Suggested MVP Scope
-
-**Phases 1–5 (T001–T024)**: Local project store + deterministic `.vizier/settings.json` policy engine + `Chat | Review | Browser` workspace with persistent composer + multi-tab `Review` (`File | Diff`) + `Files` side panel + Remote Mode–compatible client tools.
