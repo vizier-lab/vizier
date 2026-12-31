@@ -1013,6 +1013,7 @@ mod tests {
             subagent_depth: 0,
             consultation_chain: vec![],
             deadline: None,
+            gate: crate::plugins::hooks::Gate::open_for_tests(),
             loaded_images: Default::default(),
             client: None,
             questions: crate::questions::QuestionsHandle::new(Default::default()),

@@ -5,12 +5,16 @@ use std::{sync::Arc, time::Duration};
 use serde_json::{Map, Value, json};
 
 use super::{
+    asks,
     host::{Runner, Running, secrets_in},
     link::{LinkError, PROTOCOL, PluginTool, script},
     manifest::{Manifest, ScriptTool, SetFor, Setting, SettingType},
 };
 use crate::{
-    agents::tools::{ToolCategory, ToolContext, VizierToolDyn, VizierToolSet},
+    agents::{
+        asker::Asker,
+        tools::{ToolCategory, ToolContext, VizierToolDyn, VizierToolSet},
+    },
     custom_tools::schema,
     error::VizierError,
     integrations::{
@@ -18,7 +22,7 @@ use crate::{
         kind::{AgentToolContext, Contribution, FieldType, IntegrationKind, KindField, KindListing},
     },
     llm::types::ToolDefinition,
-    schema::{Integration, IntegrationFamily, plugin::Plugin},
+    schema::{Integration, IntegrationFamily, VizierSession, plugin::Plugin},
 };
 
 /// Where nothing else sets a limit, as in a detached script.
@@ -117,7 +121,12 @@ impl IntegrationKind for PluginKind {
     }
 
     fn contribute(&self, integration: &Integration, ctx: &AgentToolContext) -> Contribution {
-        let nothing = Contribution { addon: Some(self.plugin.id.clone().into()), ..Contribution::default() };
+        // One that is turned off has no say, unless it is required; see `asks::gate`.
+        let hooks = match self.plugin.enabled {
+            true => asks::hooks_of(&ctx.deps.plugins, &self.plugin, &ctx.agent_id, &integration.settings),
+            false => vec![],
+        };
+        let nothing = Contribution { addon: Some(self.plugin.id.clone().into()), hooks, ..Contribution::default() };
         let (Some(running), Some(offered)) = (&self.running, &self.manifest().tools) else { return nothing };
         let settings = running.settings_for(&integration.settings);
         secrets_in(self.manifest(), &settings).iter().for_each(|secret| running.output.hide(secret));
@@ -246,14 +255,14 @@ struct RemoteTool {
 }
 
 /// Who a request to a plugin is for.
-pub(super) fn meta(ctx: &ToolContext, settings: &Map<String, Value>) -> Value {
+pub(super) fn meta(session: &VizierSession, asker: &Asker, settings: &Map<String, Value>) -> Value {
     let mut meta = json!({
         "version": PROTOCOL,
-        "agent": { "id": ctx.session.0 },
-        "conversation": ctx.session.to_slug(),
+        "agent": { "id": session.0 },
+        "conversation": session.to_slug(),
         "settings": settings,
     });
-    if let Ok(person) = ctx.asker.person() {
+    if let Ok(person) = asker.person() {
         meta["person"] = json!({ "id": person, "verified": true });
     }
     meta
@@ -303,7 +312,7 @@ impl VizierToolDyn for RemoteTool {
 
     async fn tool_call(&self, args: String, ctx: &ToolContext) -> Result<String, VizierError> {
         let input = arguments(&self.name, &args)?;
-        let answer = self.runner.call_tool(&self.tool.name, input, meta(ctx, &self.settings), time_left(ctx)).await;
+        let answer = self.runner.call_tool(&self.tool.name, input, meta(&ctx.session, &ctx.asker, &self.settings), time_left(ctx)).await;
         let name = &self.plugin.current.manifest.name;
         match answer {
             Ok(answer) => {

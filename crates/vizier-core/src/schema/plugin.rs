@@ -7,7 +7,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    plugins::{fetch::PluginSource, manifest::Manifest, review::Review},
+    plugins::{
+        fetch::PluginSource,
+        manifest::{Hook, Manifest, Point},
+        review::Review,
+    },
     time::Timestamp,
 };
 
@@ -159,6 +163,71 @@ pub enum PluginHealth {
 impl PluginHealth {
     pub fn is_ready(&self) -> bool {
         matches!(self, Self::Ready)
+    }
+}
+
+/// What a hook did. That it let something pass isn't worth writing down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum HookOutcome {
+    Changed,
+    Denied,
+    /// It gave no answer that could be used.
+    Failed,
+    /// It runs afterwards, and too many like it were waiting.
+    Dropped,
+}
+
+impl HookOutcome {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Changed => "changed",
+            Self::Denied => "denied",
+            Self::Failed => "failed",
+            Self::Dropped => "dropped",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        [Self::Changed, Self::Denied, Self::Failed, Self::Dropped].into_iter().find(|outcome| outcome.as_str() == s)
+    }
+}
+
+/// Something a hook did, without what it was about.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct PluginEvent {
+    /// Grows with each one. Given by storage.
+    pub seq: i64,
+    #[cfg_attr(feature = "utoipa", schema(value_type = String, format = DateTime))]
+    pub at: Timestamp,
+    pub plugin: String,
+    pub hook: String,
+    pub agent: String,
+    pub point: Point,
+    pub tool: Option<String>,
+    pub outcome: HookOutcome,
+    pub reason: Option<String>,
+    pub bytes_before: Option<u64>,
+    pub bytes_after: Option<u64>,
+    pub duration_ms: u64,
+}
+
+/// Where an administrator put a hook among those that change things, or among the guards.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HookPlace {
+    pub point: Point,
+    pub guard: bool,
+    pub position: u32,
+    pub plugin: String,
+    pub hook: String,
+}
+
+impl HookPlace {
+    /// Whether it still is the place of `hook`: a new version may have made a guard of it.
+    pub fn is_of(&self, plugin: &str, hook: &Hook) -> bool {
+        self.plugin == plugin && self.hook == hook.id && self.point == hook.at && self.guard == hook.guard
     }
 }
 

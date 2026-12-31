@@ -65,6 +65,15 @@ impl AgentPolicies {
         self.rule(subject).map_or(Availability::Available, |rule| rule.availability)
     }
 
+    /// Kinds of addon the agent must have.
+    pub fn required_addons(&self) -> BTreeSet<String> {
+        let required = |(subject, rule): (&PolicySubject, &PolicyRule)| {
+            (subject.kind == PolicySubjectKind::Addon && rule.availability == Availability::Required)
+                .then(|| subject.id.clone())
+        };
+        self.policies.iter().filter_map(required).collect()
+    }
+
     pub fn opted_out(&self, subject: &PolicySubject) -> bool {
         self.opted_out.contains(subject)
     }

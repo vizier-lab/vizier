@@ -76,6 +76,7 @@ impl IntegrationKind for MetavizierKind {
                 .tool(ConnectAgentGlobalServer::new(ctx.deps.clone())),
             mcp: None,
             addon: Some("metavizier".into()),
+            hooks: vec![],
         }
     }
 }

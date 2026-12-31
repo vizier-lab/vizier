@@ -220,12 +220,21 @@ pub struct IntegrationTools {
     pub plugins: u64,
     /// The secrets filled into the connections in use.
     secret_values: Vec<String>,
+    /// What all work with these tools goes through.
+    pub gate: crate::plugins::hooks::Gate,
 }
 
 impl IntegrationTools {
     /// The redactor work with these tools starts with: it knows what the connections were given.
     pub fn redactor(&self) -> Arc<crate::secrets::SecretRedactor> {
         Arc::new(crate::secrets::SecretRedactor::with_values(self.secret_values.iter().cloned()))
+    }
+
+    /// The hooks its integrations brought, in no order.
+    pub(crate) fn hooks(&self) -> Vec<crate::plugins::hooks::AgentHook> {
+        let mut entries: Vec<_> = self.entries.iter().collect();
+        entries.sort_by_key(|(id, _)| id.as_str());
+        entries.into_iter().flat_map(|(_, entry)| entry.contribution.hooks.clone()).collect()
     }
 
     /// Nothing, because storage gave no answer. Older than every revision, so the next start of

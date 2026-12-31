@@ -136,19 +136,19 @@ The plan's six build phases are here: 1 = Phases 3 and 4, 2 = 5 to 8, 3 = 9 to 1
 **Goal**: a guard without gaps that fails closed.
 **Independent test**: quickstart C1 to C5.
 
-- [ ] T065 [US5] Write `core/plugins/hooks.rs`: `Gate` with the points of R6, order, tool filter before anything is sent, time limits, `go_on` or `deny`, always `deny` for a required guard (starting, stopped, plugins off, missing on this node), a wait of up to 30 seconds while starting; unit tests with a fake `PluginLink`
-- [ ] T066 [US5] In `core/plugins/hooks.rs`, check answers: wrong shape, a schema that doesn't fit, a change after the time; a guard that changes sends the value round the guards once more, and a second change denies
-- [ ] T067 [US5] Replace secret values by numbered marks before sending and turn them back after, in `core/plugins/masks.rs`, using the turn's redactor; test a value split by JSON escaping and one the hook removes
-- [ ] T068 [US5] Build the gate with the tool snapshot in `core/integrations/mod.rs`, and add it as a required field to `ToolContext` in `core/agents/tools/mod.rs`; every literal says where its gate comes from, and only tests may use an empty one
-- [ ] T069 [US5] Call the tool points in the agent loops of `core/agents/agent/mod.rs` (chat, dream) and `reflect.rs`; a denial is the tool's result and the turn goes on
-- [ ] T070 [US5] Call the tool points in `RouterBridge::dispatch_to` in `core/agents/tools/python/bridge.rs` for router, client, custom and app tools, in detached scripts too; the report of `execute_python` counts as output
-- [ ] T071 [US5] Call the message point before saving in chat, dream, reflection and side chat, in `read_steered`, and on each event in `core/triggers/triage.rs`; the sender is told, and the model never sees a denied message
-- [ ] T072 [US5] Move the final reply in `core/agents/agent/mod.rs` so that the reply point runs before `maybe_audio_reply`, saving and sending; run it on narration before `StepRecorder` saves in `core/agents/steps.rs`; thoughts only for hooks that ask; titles and notifications use the passed text
-- [ ] T073 [US5] Tell hooks of a handover where `on_handover` is told in `core/agents/agent/mod.rs`, observing only
+- [x] T065 [US5] Write `core/plugins/hooks.rs`: `Gate` with the points of R6, order, tool filter before anything is sent, time limits, `go_on` or `deny`, always `deny` for a required guard (starting, stopped, plugins off, missing on this node), a wait of up to 30 seconds while starting; unit tests with a fake `PluginLink`
+- [x] T066 [US5] In `core/plugins/hooks.rs`, check answers: wrong shape, a schema that doesn't fit, a change after the time; a guard that changes sends the value round the guards once more, and a second change denies
+- [x] T067 [US5] Replace secret values by numbered marks before sending and turn them back after, in `core/plugins/masks.rs`, using the turn's redactor; test a value split by JSON escaping and one the hook removes
+- [x] T068 [US5] Build the gate with the tool snapshot in `core/integrations/mod.rs`, and add it as a required field to `ToolContext` in `core/agents/tools/mod.rs`; every literal says where its gate comes from, and only tests may use an empty one
+- [x] T069 [US5] Call the tool points in the agent loops of `core/agents/agent/mod.rs` (chat, dream) and `reflect.rs`; a denial is the tool's result and the turn goes on
+- [x] T070 [US5] Call the tool points in `RouterBridge::dispatch_to` in `core/agents/tools/python/bridge.rs` for router, client, custom and app tools, in detached scripts too; the report of `execute_python` counts as output
+- [x] T071 [US5] Call the message point before saving in chat, dream, reflection and side chat, in `read_steered`, and on each event in `core/triggers/triage.rs`; the sender is told, and the model never sees a denied message
+- [x] T072 [US5] Move the final reply in `core/agents/agent/mod.rs` so that the reply point runs before `maybe_audio_reply`, saving and sending; run it on narration before `StepRecorder` saves in `core/agents/steps.rs`; thoughts only for hooks that ask; titles and notifications use the passed text
+- [x] T073 [US5] Tell hooks of a handover where `on_handover` is told in `core/agents/agent/mod.rs`, observing only
 - [ ] T074 [US5] Write `plugin_event` for changes, denials and failures (no content, none for side chats, 30 days in `core/cleanup/`), and the order in `plugin_hook_order`, with service functions and routes for both in `core/service/plugins.rs`, `http/api/v1/plugins.rs` and `grpc/services/plugins.rs`
-- [ ] T075 [US5] Run embedded hooks in `core/plugins/link/script.rs`
-- [ ] T076 [US5] Write `examples/plugins/guard` (embedded) and one table-driven test over every kind of work of FR-047 in `crates/vizier-core/tests/plugins_e2e.rs`: message, tool and reply for each where it has them, with the guard running and stopped; matching on the kinds without a wildcard, so that a new one doesn't compile until it has a row
-- [ ] T077 [US5] Add `scripts/103-hook-gate-check.sh`, refusing an empty gate outside tests and a tool dispatch outside the gated places, and run it in the `policy` job of `.github/workflows/ci.yml`
+- [x] T075 [US5] Run embedded hooks in `core/plugins/link/script.rs`
+- [x] T076 [US5] Write `examples/plugins/guard` (embedded) and one table-driven test over every kind of work of FR-047 in `crates/vizier-core/tests/plugins_e2e.rs`: message, tool and reply for each where it has them, with the guard running and stopped; matching on the kinds without a wildcard, so that a new one doesn't compile until it has a row
+- [x] T077 [US5] Add `scripts/103-hook-gate-check.sh`, refusing an empty gate outside tests and a tool dispatch outside the gated places, and run it in the `policy` job of `.github/workflows/ci.yml`
 - [ ] T078 [P] [US5] In `design/`, add `HookOrder` (move by pointer and keyboard, guards apart) and `PluginEventRow`
 - [ ] T079 [US5] Build the hooks page and the plugin's activity in `ui/screens/plugins/`, and show a denied call and a denied message in `ui/screens/chat/Trail.tsx` and `MessageList.tsx`
 

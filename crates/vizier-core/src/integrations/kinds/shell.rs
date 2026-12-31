@@ -76,6 +76,7 @@ impl IntegrationKind for ShellKind {
             native: VizierToolSet::new().tool(ShellExec(Arc::new(shell))),
             mcp: None,
             addon: Some(ID.into()),
+            hooks: vec![],
         }
     }
 }

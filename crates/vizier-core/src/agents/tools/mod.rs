@@ -360,6 +360,9 @@ pub struct ToolContext {
     /// The session's hooks, so tools that dispatch other tools (the Python
     /// sandbox bridge) run them through the same hook pipeline as direct calls.
     pub hooks: Option<Arc<crate::agents::hook::VizierSessionHooks>>,
+    /// What every tool this context runs goes through, whoever calls it: the agent, a script, or
+    /// another tool. From the snapshot the tools are from.
+    pub gate: crate::plugins::hooks::Gate,
     /// The turn's `VizierRequest::background_depth`, which a detached launch checks
     /// against `MAX_BACKGROUND_DEPTH`. 0 outside an ordinary chat turn.
     pub background_depth: u8,
@@ -1867,6 +1870,7 @@ pub(crate) mod tests_support {
             subagent_depth: 0,
             consultation_chain: vec![],
             deadline: None,
+            gate: crate::plugins::hooks::Gate::open_for_tests(),
             loaded_images: Default::default(),
             client: None,
             questions: crate::questions::QuestionsHandle::new(Default::default()),
@@ -2883,6 +2887,7 @@ mod tests {
             subagent_depth: 0,
             consultation_chain: vec![],
             deadline: None,
+            gate: crate::plugins::hooks::Gate::open_for_tests(),
             loaded_images: Default::default(),
             client,
             questions: crate::questions::QuestionsHandle::new(Default::default()),

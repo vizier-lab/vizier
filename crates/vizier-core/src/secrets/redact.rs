@@ -51,6 +51,11 @@ impl SecretRedactor {
         values.push(value.to_string());
     }
 
+    /// The values it knows, for what has to tell them apart rather than only blot them out.
+    pub(crate) fn values(&self) -> Vec<String> {
+        self.values.lock().clone()
+    }
+
     /// Whether this turn has handled a secret, and so whether scrubbing does anything.
     pub fn is_armed(&self) -> bool {
         !self.values.lock().is_empty()

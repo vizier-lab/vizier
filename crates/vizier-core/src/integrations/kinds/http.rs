@@ -51,6 +51,7 @@ impl IntegrationKind for HttpKind {
             native: VizierToolSet::new().tool(FetchWebpage).tool(client),
             mcp: None,
             addon: Some(ID.into()),
+            hooks: vec![],
         }
     }
 }

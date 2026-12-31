@@ -14198,7 +14198,8 @@
             "rate_limited",
             "provider_unavailable",
             "agent_unavailable",
-            "model_not_allowed"
+            "model_not_allowed",
+            "denied"
           ],
           "type": "string"
         },

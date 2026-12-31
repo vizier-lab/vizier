@@ -723,6 +723,12 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/048-agent-state-read-check.sh
+      - name: No tool call around the hooks of plugins
+        # A guard an administrator requires is a promise that nothing passes without it. The
+        # check pins where tools are called and where an agent's hooks are decided.
+        run: |
+          set -euo pipefail
+          bash scripts/103-hook-gate-check.sh
       - name: The bus contract stays a leaf
         # `vizier-schema` is the contract every role and the engine share (#162): it may not
         # depend on a workspace crate, a broker, a web framework or a CLI crate, and the engine

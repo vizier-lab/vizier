@@ -69,6 +69,7 @@ impl IntegrationKind for OfficeKind {
                 .tool(OfficePdfWriteFromDocx { storage, file_manager }),
             mcp: None,
             addon: Some(ID.into()),
+            hooks: vec![],
         }
     }
 }

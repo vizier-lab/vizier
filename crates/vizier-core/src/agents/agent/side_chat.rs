@@ -13,10 +13,11 @@ use super::system_prompt::context::{context_md, with_context};
 use super::system_prompt::side_chat::{SIDE_CHAT_MD, SIDE_CHAT_NO_TOOLS};
 use crate::agents::agent::model::{self, RouteInput, usage::{TurnId, UsageScope}};
 use crate::agents::agent::{
-    VizierAgent, checkpoint_context, has_image_attachments, pruned_completion_request,
+    VizierAgent, checkpoint_context, has_image_attachments, judge_message, judged_reply, pruned_completion_request,
     route_message_text, routing_history, text_of,
 };
 use crate::llm::types::{AssistantPart, Message, Part};
+use crate::plugins::hooks::Who;
 use crate::schema::{
     AgentActivity, SessionHistory, VizierRequest, VizierResponse, VizierResponseContent,
     VizierResponseStats, VizierSession,
@@ -42,13 +43,21 @@ impl VizierAgent {
 
     async fn side_chat_inner(
         &self,
-        req: VizierRequest,
+        mut req: VizierRequest,
         session: VizierSession,
         history: Vec<SessionHistory>,
         handover: Option<String>,
     ) -> Result<VizierResponse> {
         // The one snapshot this answer uses, system prompt and tool list alike (G2).
         let snapshot = self.current_tools().await?;
+        let gate = &snapshot.integrations.gate;
+        let who = Who {
+            session: session.clone(),
+            asker: crate::agents::asker::Asker::from_request(&req),
+            redactor: snapshot.integrations.redactor(),
+            leaves_no_record: true,
+        };
+        judge_message(gate, &who, &mut req).await.map_err(|denied| anyhow::anyhow!(denied.for_sender()))?;
         let model = self.model_for(AgentActivity::Chat).await?;
         if let Some(text) = req.to_prompt().ok().filter(|prompt| !prompt.trim().is_empty()) {
             let (earlier, last, chat_tokens) = routing_history(&history, &text);
@@ -132,7 +141,7 @@ impl VizierAgent {
         let content = if text.trim().is_empty() {
             SIDE_CHAT_NO_TOOLS.to_string()
         } else {
-            text
+            judged_reply(gate, &who, text, &[]).await
         };
 
         Ok(VizierResponse {

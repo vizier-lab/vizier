@@ -14,6 +14,7 @@ use crate::agents::agent::{VizierAgent, checkpoint_context};
 use crate::agents::tools::ToolContext;
 use crate::learning::stretch::Stretch;
 use crate::llm::types::{Message, Part};
+use crate::plugins::hooks::{MessageKind, Who};
 use crate::schema::{
     AgentActivity,
     VizierChannelId, VizierRequest, VizierRequestContent, VizierSession,
@@ -69,6 +70,7 @@ impl VizierAgent {
         let ctx = ToolContext {
             handoff: Default::default(),
             direct_message: None,
+            gate: snapshot.integrations.gate.clone(),
             loaded_images: Default::default(),
             client: None,
             questions: crate::questions::QuestionsHandle::new(self.deps.questions.clone()),
@@ -89,6 +91,8 @@ impl VizierAgent {
             custom: Default::default(),
         };
 
+        let passed = ctx.gate.message(&Who::from(&ctx), MessageKind::Task, &instruction, vec![]).await;
+        let instruction = passed.map_err(|denied| anyhow::anyhow!(denied.for_sender()))?.value;
         let message = with_context(
             Message::User(vec![Part::Text(instruction)]),
             context_md(

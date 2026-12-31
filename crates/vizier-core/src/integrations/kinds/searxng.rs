@@ -121,6 +121,7 @@ impl IntegrationKind for SearxngKind {
                 .tool(SearxngSearch::<NewsSearch>::new(config, health)),
             mcp: None,
             addon: Some("searxng".into()),
+            hooks: vec![],
         }
     }
 }

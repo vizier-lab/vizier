@@ -55,6 +55,7 @@ fn ctx() -> ToolContext {
         background_depth: 0,
         subagent_depth: 0,
         consultation_chain: vec![],
+        gate: crate::plugins::hooks::Gate::open_for_tests(),
         loaded_images: Default::default(),
         deadline: None,
         client: None,

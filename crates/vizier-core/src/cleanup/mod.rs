@@ -191,6 +191,17 @@ pub(crate) async fn purge_speech(deps: &VizierDependencies, now: Timestamp) {
     }
 }
 
+/// How long what hooks did can be looked up.
+const PLUGIN_EVENT_DAYS: i64 = 30;
+
+/// Forget what hooks did long ago. Runs whether or not a cleanup is turned on.
+pub(crate) async fn purge_plugin_events(deps: &VizierDependencies, now: Timestamp) {
+    use crate::storage::plugin::PluginStorage;
+    if let Err(e) = deps.storage.forget_plugin_events(now - Duration::days(PLUGIN_EVENT_DAYS)).await {
+        tracing::warn!("could not forget old plugin events: {e}");
+    }
+}
+
 /// Answer a request for a run now. The countdowns don't move.
 pub async fn serve(deps: &VizierDependencies, command: CleanupCommand) -> CleanupReply {
     let settings = match command.settings {

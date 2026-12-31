@@ -10,6 +10,11 @@ use std::{
 
 use serde_json::{Value, json};
 
+/// Whether a test has it break down, now and at each start.
+fn broken() -> bool {
+    std::fs::read_to_string("mark").is_ok_and(|mark| Path::new(&format!("{mark}.broken")).exists())
+}
+
 /// Only a program when started by a manifest from [`package`].
 #[test]
 #[ignore = "it is the plugin that other tests start"]
@@ -63,6 +68,9 @@ fn tools() -> Value {
 fn serve() {
     // The test harness has printed the name of the test, without an end of the line.
     println!();
+    if broken() {
+        std::process::exit(9);
+    }
     if let Ok(mark) = std::fs::read_to_string("mark") {
         let mut file = std::fs::OpenOptions::new().append(true).create(true).open(mark).unwrap();
         writeln!(file, "started").unwrap();
@@ -126,6 +134,30 @@ fn answer(message: &Value, cancelled: &std::sync::atomic::AtomicUsize) -> Result
             }
         }
         "vizier/echo" => Ok(json!({ "asked": params })),
+        "vizier/hook" => Ok(judge(params)),
         other => Err(format!("no method {other}")),
+    }
+}
+
+/// Write each question of a hook down beside the mark, and answer it: what says `4929` is denied,
+/// and `secret-word` is taken out of replies.
+fn judge(params: &Value) -> Value {
+    if broken() {
+        std::process::exit(9);
+    }
+    if let Ok(mark) = std::fs::read_to_string("mark") {
+        let mut file = std::fs::OpenOptions::new().append(true).create(true).open(format!("{mark}.hooks")).unwrap();
+        // In one write, since many are answered at once.
+        let _ = file.write_all(format!("{params}\n").as_bytes());
+    }
+    let mut value = params["value"].clone();
+    let text = value["text"].as_str().map(str::to_string);
+    match (params["at"].as_str(), text) {
+        _ if value.to_string().contains("4929") => json!({ "do": "deny", "reason": "card number" }),
+        (Some("reply"), Some(text)) if text.contains("secret-word") => {
+            value["text"] = text.replace("secret-word", "[removed]").into();
+            json!({ "do": "change", "value": value })
+        }
+        _ => json!({ "do": "go_on" }),
     }
 }

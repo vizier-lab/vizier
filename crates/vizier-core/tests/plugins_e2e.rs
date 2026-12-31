@@ -20,7 +20,9 @@ use vizier_core::{
     plugins::{fetch::PluginSource, requirements::ProgramState, review::Blocker},
     runtime::{RuntimeOptions, VizierRuntime},
     schema::{
-        AgentCommand, AgentCommandResult, IntegrationFamily, VizierChannelId, VizierSession,
+        AgentCommand, AgentCommandResult, AgentConfig, AppScheduledAsk, ClientEvent, DreamStage, IntegrationFamily,
+        SessionHistory, SessionHistoryContent, SideChat, SubagentBrief, VizierAttachment, VizierAttachmentContent, VizierChannelId,
+        VizierRequest, VizierRequestContent, VizierSession,
         plugin::{InstallState, PluginHealth},
         policy::{Availability, ConnectionPolicy, HeldSetting, Hold, PolicySubject},
         provider::{ProviderCredentials, ProviderEntry},
@@ -64,11 +66,16 @@ struct World {
 impl World {
     /// `talos`, owned by nobody, and `iris`, owned by [`owner`].
     async fn start() -> Option<Self> {
+        Self::start_with(None).await
+    }
+
+    /// `quiet_period` is how long a chat rests before an agent that learns reflects on it.
+    async fn start_with(quiet_period: Option<Duration>) -> Option<Self> {
         let dummyplug = Dummyplug::start()?;
         dummyplug.ready().await;
         let dir = tempfile::tempdir().unwrap();
         let config = VizierConfig::with_workspace(dir.path().to_path_buf());
-        let runtime = VizierRuntime::start(RuntimeOptions { config, ..Default::default() }).await.unwrap();
+        let runtime = VizierRuntime::start(RuntimeOptions { config, quiet_period, ..Default::default() }).await.unwrap();
         let credentials = ProviderCredentials { base_url: Some(dummyplug.base_url()), ..Default::default() };
         let provider = ProviderEntry { id: ProviderId::DUMMYPLUG, credentials };
         runtime.deps().storage.upsert_provider(&provider).await.unwrap();
@@ -80,8 +87,10 @@ impl World {
     }
 
     async fn create(&self, id: &str, owner: Option<&str>) {
-        let mut config = agent_config(id);
-        config.owner_id = owner.map(str::to_string);
+        self.create_with(id, AgentConfig { owner_id: owner.map(str::to_string), ..agent_config(id) }).await;
+    }
+
+    async fn create_with(&self, id: &str, config: AgentConfig) {
         let (resp, created) = tokio::sync::oneshot::channel();
         let create = AgentCommand::Create { agent_id: id.into(), config, resp };
         self.runtime.transport().send_agent_command(create).await.unwrap();
@@ -662,5 +671,345 @@ async fn the_examples_that_add_tools_work_as_they_are() {
         let reply = w.run("talos", "print(word_count_word_count(text='a b\\n\\nc')['lines'])").await;
         assert!(reply.contains('2'), "{reply}");
     }
+    w.runtime.shutdown().await.unwrap();
+}
+
+/// Guards everything, and writes down what it is asked.
+const GUARD: &str = "tools: {}
+hooks:
+  - { id: messages, at: message, guard: true, on_failure: deny }
+  - { id: calls, at: before_tool, guard: true, on_failure: deny }
+  - { id: results, at: after_tool, guard: true, on_failure: deny }
+  - { id: replies, at: reply, guard: true, on_failure: deny }
+";
+
+/// Every kind of work an agent does. A new kind of request or conversation doesn't compile until
+/// [`work_of`] says which of these it is, and a new one of these until [`World::does`] can do it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Work {
+    Chat,
+    /// A message that a turn reads while it runs.
+    WhileBusy,
+    /// Overheard: read, and not answered.
+    Overheard,
+    Voice,
+    Click,
+    Answer,
+    SideChat,
+    /// A script that goes on by itself, and what it brings back.
+    Detached,
+    Subagent,
+    Consultation,
+    Woken,
+    AppSchedule,
+    Task,
+    Trigger,
+    Dream,
+    Reflection,
+}
+
+const EVERY_WORK: [Work; 16] = [
+    Work::Chat,
+    Work::WhileBusy,
+    Work::Overheard,
+    Work::Voice,
+    Work::Click,
+    Work::Answer,
+    Work::SideChat,
+    Work::Detached,
+    Work::Subagent,
+    Work::Consultation,
+    Work::Woken,
+    Work::AppSchedule,
+    Work::Task,
+    Work::Trigger,
+    Work::Dream,
+    Work::Reflection,
+];
+
+/// Which kind of work a request is. `None` is for what no agent is asked any more, or what
+/// isn't words for a model.
+fn work_of(channel: &VizierChannelId, request: &VizierRequest) -> Option<Work> {
+    let by_channel = match channel {
+        VizierChannelId::Project(..) | VizierChannelId::Workspace(_) | VizierChannelId::InterAgent(_) => return None,
+        VizierChannelId::Consultation(_) => Some(Work::Consultation),
+        VizierChannelId::Task(..) => Some(Work::Task),
+        VizierChannelId::Trigger(..) => Some(Work::Trigger),
+        VizierChannelId::Subagent => Some(Work::Subagent),
+        VizierChannelId::Dream(..) => Some(Work::Dream),
+        VizierChannelId::Reflection(_) => Some(Work::Reflection),
+        VizierChannelId::DiscordChanel(_)
+        | VizierChannelId::TelegramChannel(_)
+        | VizierChannelId::WhatsApp(_)
+        | VizierChannelId::HTTP(..)
+        | VizierChannelId::App(..)
+        | VizierChannelId::System => None,
+    };
+    let by_content = match &request.content {
+        VizierRequestContent::BackgroundReport(_) | VizierRequestContent::Command(_) => return None,
+        _ if request.mid_turn => Work::WhileBusy,
+        VizierRequestContent::Chat(_) | VizierRequestContent::Prompt(_) => Work::Chat,
+        VizierRequestContent::SilentRead(_) => Work::Overheard,
+        VizierRequestContent::Unattended(_) => Work::Task,
+        VizierRequestContent::AudioChat(..) | VizierRequestContent::AudioPrompt(..) => Work::Voice,
+        VizierRequestContent::DetachedDelivery(_) => Work::Detached,
+        VizierRequestContent::ClientEvent(_) => Work::Click,
+        VizierRequestContent::Btw(_) => Work::SideChat,
+        VizierRequestContent::QuestionAnswer(_) => Work::Answer,
+        VizierRequestContent::SubagentTask(_) | VizierRequestContent::SubagentReply(_) => Work::Subagent,
+        VizierRequestContent::Woken(_) => Work::Woken,
+        VizierRequestContent::AppScheduled(_) => Work::AppSchedule,
+    };
+    Some(by_channel.unwrap_or(by_content))
+}
+
+/// Calls a tool every agent has, even one that dreams, and says `mark` at each step.
+fn marked(mark: &str) -> String {
+    let code = format!("try:\n    delete_task(slug='{mark}')\nexcept Exception as e:\n    print(e)\nprint('{mark}')");
+    json!({ "tool": "execute_python", "arguments": { "intent": mark, "code": code }, "say": mark }).to_string()
+}
+
+impl World {
+    fn questions(&self) -> Vec<Value> {
+        let asked = std::fs::read_to_string(self._dir.path().join("starts.hooks")).unwrap_or_default();
+        asked.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
+    }
+
+    /// Have `muse` do `work` that says `mark` wherever it can. Whether it gets an answer is up to
+    /// the guard.
+    async fn does(&self, work: Work, mark: &str) {
+        let web = |topic: &str| VizierSession("muse".into(), VizierChannelId::HTTP("e2e".into(), "gate".into()), Some(topic.into()));
+        let on = |channel: VizierChannelId| VizierSession("muse".into(), channel, Some(mark.into()));
+        let now = vizier_core::time::now();
+        let says = marked(mark);
+        let brief = |text: &str, consultation| SubagentBrief {
+            subagent_id: format!("s_{mark}"),
+            position: 1,
+            group_size: 1,
+            text: text.into(),
+            consultation,
+        };
+        let (session, content) = match work {
+            Work::Chat => (web(mark), VizierRequestContent::Chat(says)),
+            Work::WhileBusy => {
+                let busy = json!({ "tool": "execute_python", "arguments": { "intent": "wait", "code": "1" }, "delay_ms": 1500 });
+                let (first, second) = (web(mark), web(mark));
+                let transport = self.runtime.transport();
+                let later = async {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    let _ = transport.send_request(second, message(mark, None), None).await;
+                };
+                let _ = tokio::join!(try_send(transport, &first, message(&busy.to_string(), None)), later);
+                return;
+            }
+            Work::Overheard => {
+                let request = VizierRequest { content: VizierRequestContent::SilentRead(mark.into()), ..message("", None) };
+                self.runtime.transport().send_request(web(mark), request, None).await.unwrap();
+                return;
+            }
+            Work::Voice => {
+                let content = VizierAttachmentContent::Local("/files/none".into());
+                let recording = VizierAttachment { filename: "said.wav".into(), content };
+                (web(mark), VizierRequestContent::AudioChat(recording, Some(says)))
+            }
+            Work::Click => {
+                let event = ClientEvent { text: says, data: None, source_call_id: None, page: None };
+                (web(mark), VizierRequestContent::ClientEvent(event))
+            }
+            Work::Answer => {
+                let answer = serde_json::from_value(json!({ "set_id": "q_none", "text": says })).unwrap();
+                (web(mark), VizierRequestContent::QuestionAnswer(answer))
+            }
+            Work::SideChat => (web(mark), VizierRequestContent::Btw(SideChat { question: mark.into(), turns: vec![] })),
+            Work::Detached => {
+                let mut call: Value = serde_json::from_str(&says).unwrap();
+                call["arguments"]["detached"] = true.into();
+                (web(mark), VizierRequestContent::Chat(call.to_string()))
+            }
+            Work::Subagent => {
+                // The parent never says the mark, so that only its helper can be asked about it.
+                let (front, back) = mark.split_at(1);
+                let task = says.replace(mark, "MARK");
+                let code = format!("spawn_subagents(tasks=[{{'task': {}.replace('MARK', '{front}' + '{back}')}}])", json!(task));
+                let call = json!({ "tool": "execute_python", "arguments": { "intent": "hire", "code": code } });
+                (web(mark), VizierRequestContent::Chat(call.to_string()))
+            }
+            Work::Consultation => {
+                let frame = serde_json::from_value(json!({ "on_behalf_of": null })).unwrap();
+                (on(VizierChannelId::Consultation("talos".into())), VizierRequestContent::SubagentTask(brief(&says, Some(frame))))
+            }
+            Work::Woken => (web(mark), VizierRequestContent::Woken(says)),
+            Work::AppSchedule => {
+                let ask = AppScheduledAsk { schedule: "daily".into(), instruction: says };
+                (web(mark), VizierRequestContent::AppScheduled(ask))
+            }
+            Work::Task => (on(VizierChannelId::Task("daily".into(), now)), VizierRequestContent::Unattended(says)),
+            Work::Trigger => (on(VizierChannelId::Trigger("ci".into(), now)), VizierRequestContent::Unattended(says)),
+            Work::Dream => {
+                (on(VizierChannelId::Dream(Box::new(web("chat")), DreamStage::Review)), VizierRequestContent::Unattended(says))
+            }
+            Work::Reflection => {
+                let block: Value = serde_json::from_str(&says).unwrap();
+                (web(mark), VizierRequestContent::Chat(format!("a chat to learn from\n```on_reflection\n{block}\n```")))
+            }
+        };
+        let trigger = (work == Work::Trigger).then(|| "ci".to_string());
+        let request = VizierRequest { content, trigger, ..message("", None) };
+        let _ = try_send(self.runtime.transport(), &session, request).await;
+    }
+
+    fn sql<T: rusqlite::types::FromSql>(&self, sql: &str) -> Vec<T> {
+        let conn = rusqlite::Connection::open(self._dir.path().join(".runtime").join("vizier.db")).unwrap();
+        conn.busy_timeout(Duration::from_secs(5)).unwrap();
+        let mut query = conn.prepare(sql).unwrap();
+        query.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect()
+    }
+}
+
+/// The steps a required guard has to be asked about, as `point` or `point tool`.
+fn steps(work: Work) -> &'static [&'static str] {
+    const ALL: &[&str] = &[
+        "message",
+        "before_tool execute_python",
+        "before_tool delete_task",
+        "after_tool delete_task",
+        "after_tool execute_python",
+        "reply",
+    ];
+    match work {
+        Work::Chat
+        | Work::Voice
+        | Work::Click
+        | Work::Subagent
+        | Work::Consultation
+        | Work::Woken
+        | Work::AppSchedule
+        | Work::Task
+        | Work::Trigger
+        | Work::Dream
+        | Work::Reflection => ALL,
+        // The call that started it says the mark too, and so does what is delivered.
+        Work::Detached => &["message", "before_tool execute_python", "before_tool delete_task", "after_tool delete_task"],
+        Work::WhileBusy => &["message", "reply"],
+        // There is no question it answers, so the agent goes no further than reading it.
+        Work::Overheard | Work::Answer => &["message"],
+        // It has no tools, and nobody can say what the model answers.
+        Work::SideChat => &["message"],
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_required_guard_is_asked_about_every_kind_of_work_and_nothing_passes_without_it() {
+    let Some(w) = World::start_with(Some(Duration::from_secs(4))).await else { return };
+    w.create_with("muse", AgentConfig { reflection_enabled: Some(true), ..agent_config("muse") }).await;
+    w.install("1.0.0", GUARD).await;
+    w.policy(of(PolicySubject::addon("echo"), Availability::Required)).await.unwrap();
+
+    futures::future::join_all(EVERY_WORK.iter().map(async |work| w.does(*work, &format!("on-{work:?}-")).await)).await;
+    let mut missing = vec![];
+    for _ in 0..400 {
+        let asked = w.questions();
+        missing.clear();
+        for work in EVERY_WORK {
+            let mark = format!("on-{work:?}-");
+            let of_it = asked.iter().filter(|q| {
+                let says_it = q["value"].to_string().contains(&mark);
+                let conversation = q["_meta"]["vizier"]["conversation"].as_str().unwrap_or_default();
+                match work {
+                    // Its instruction is Vizier's own, and the chat before it says the mark too.
+                    Work::Reflection => conversation.contains("REFLECTION") && (says_it || q["at"] == "message"),
+                    Work::Subagent => conversation.contains("SUBAGENT") && says_it,
+                    _ => says_it,
+                }
+            });
+            let seen: Vec<String> = of_it
+                .map(|q| [q["at"].as_str(), q["tool"].as_str()].into_iter().flatten().collect::<Vec<_>>().join(" "))
+                .collect();
+            let gone = steps(work).iter().filter(|step| !seen.iter().any(|seen| seen == *step));
+            missing.extend(gone.map(|step| format!("{work:?}: {step}")));
+        }
+        let delivered = asked.iter().any(|q| q["value"]["kind"] == "delivery" && q["value"].to_string().contains("on-Detached-"));
+        if !delivered {
+            missing.push("Detached: delivery".into());
+        }
+        if missing.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(missing.is_empty(), "never asked about: {missing:#?}");
+
+    // What is kept shows that it was the work it was meant to be.
+    let kept: Vec<String> = w.sql("SELECT data FROM session_history WHERE agent_id = 'muse'");
+    let mut done = vec![];
+    for data in &kept {
+        let entry: SessionHistory = serde_json::from_str(data).unwrap();
+        if let SessionHistoryContent::Request(request) = &entry.content {
+            done.extend(work_of(&entry.vizier_session.1, request));
+        }
+    }
+    // These leave no request behind in a conversation.
+    let left_out = [Work::SideChat, Work::Reflection, Work::Dream];
+    for work in EVERY_WORK.iter().filter(|work| !left_out.contains(work)) {
+        assert!(done.contains(work), "{work:?} was never done: {done:?}");
+    }
+
+    // The chat it would reflect on is there before the guard goes.
+    w.does(Work::Reflection, "off-Reflection-").await;
+    std::fs::write(w._dir.path().join("starts.broken"), "").unwrap();
+    let (asked, calls) = (w.questions().len(), w.sql::<i64>("SELECT count(*) FROM usage_event")[0]);
+    let others = EVERY_WORK.iter().filter(|work| **work != Work::Reflection);
+    futures::future::join_all(others.map(async |work| w.does(*work, &format!("off-{work:?}-")).await)).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    assert_eq!(w.questions().len(), asked, "it is down");
+    let since: Vec<String> = w.sql(&format!(
+        "SELECT activity || ' ' || coalesce(channel, '') || ' ' || coalesce(topic, '') FROM usage_event ORDER BY id LIMIT -1 OFFSET {calls}"
+    ));
+    assert!(since.is_empty(), "a model was asked: {since:#?}");
+    assert!(calls > 0);
+    w.runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_guard_denies_or_takes_out_is_kept_nowhere() {
+    let Some(w) = World::start().await else { return };
+    w.install("1.0.0", GUARD).await;
+    w.policy(of(PolicySubject::addon("echo"), Availability::Required)).await.unwrap();
+
+    // A denied call is its result, and the turn goes on.
+    let reply = w.run("talos", "try:\n    delete_task(slug='49' + '29')\nexcept Exception as e:\n    print(e)\nprint('and on')").await;
+    assert!(reply.contains("denied: card number (Test echo)"), "{reply}");
+    let denied: Vec<String> = w.sql("SELECT point || ' ' || tool FROM plugin_event WHERE outcome = 'denied' ORDER BY seq");
+    assert_eq!(denied, ["before_tool delete_task", "after_tool execute_python"], "the script's report repeats its input");
+    // A denied message is told to its sender, and never read.
+    let refusal = w.try_run("talos", "print(4929)").await.unwrap_err();
+    assert!(refusal.contains("card number") && refusal.contains("Test echo"), "{refusal}");
+    // What is taken out of a reply is gone from everything that is kept.
+    let session = VizierSession("iris".into(), VizierChannelId::HTTP("e2e".into(), "gate".into()), Some("reply".into()));
+    let says = r#"{ "say": "the secret\u002dword is out", "delay_ms": 0 }"#;
+    let reply = send(w.runtime.transport(), &session, message(says, None)).await;
+    assert_eq!(reply, "the [removed] is out");
+    let kept: Vec<String> = w.sql("SELECT data FROM session_history WHERE agent_id = 'iris'");
+    assert!(kept.iter().any(|data| data.contains("[removed]")), "{kept:?}");
+    assert!(!kept.iter().any(|data| data.contains("secret-word")), "{kept:?}");
+    w.runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_example_guard_works_as_it_is() {
+    let Some(w) = World::start().await else { return };
+    w.example("guard", json!({ "refused": ["4929"], "removed": ["blue moon"] })).await;
+    // An agent hears of a connection of its own by an event.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let refusal = w.try_run("talos", "print(4929)").await.unwrap_err();
+    assert!(refusal.contains("Data Guard"), "{refusal}");
+    let code = "try:\n    delete_task(slug='49' + '29')\nexcept Exception:\n    print('stopped')\nprint('blue ' + 'moon')";
+    let reply = w.run("talos", code).await;
+    // The script's report repeats what it tried, so the agent doesn't read that either.
+    assert!(reply.contains("denied: "), "{reply}");
+    let reply = w.run("talos", "print('blue ' + 'moon')").await;
+    assert!(reply.contains("[removed]") && !reply.contains("blue moon"), "{reply}");
+    // An agent without it goes on as before.
+    assert!(w.run("iris", "print(4929)").await.contains("4929"));
     w.runtime.shutdown().await.unwrap();
 }

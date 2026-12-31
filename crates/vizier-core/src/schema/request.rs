@@ -207,6 +207,33 @@ impl Default for VizierRequestContent {
     }
 }
 
+impl VizierRequestContent {
+    /// Have it say `text` and nothing else. What rode along as data goes, since the text was
+    /// written from all of it.
+    pub fn set_words(&mut self, text: String) {
+        match self {
+            Self::Chat(content)
+            | Self::Prompt(content)
+            | Self::SilentRead(content)
+            | Self::Unattended(content)
+            | Self::Command(content)
+            | Self::DetachedDelivery(content)
+            | Self::Woken(content) => *content = text,
+            Self::AudioChat(_, words) | Self::AudioPrompt(_, words) => *words = Some(text),
+            Self::BackgroundReport(report) => *report = text.into(),
+            Self::ClientEvent(event) => (event.text, event.data) = (text, None),
+            Self::Btw(side_chat) => side_chat.question = text,
+            Self::QuestionAnswer(answer) => {
+                answer.text = text;
+                answer.answers.clear();
+            }
+            Self::SubagentTask(brief) => brief.text = text,
+            Self::SubagentReply(reply) => reply.text = text,
+            Self::AppScheduled(ask) => ask.instruction = text,
+        }
+    }
+}
+
 impl Display for VizierRequestContent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

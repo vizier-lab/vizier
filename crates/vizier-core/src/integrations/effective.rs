@@ -4,7 +4,7 @@
 //! Anything that acts on an integration asks here. `IntegrationStorage::list_agent_integrations`
 //! returns what is stored, which a switch does not change; it is for showing and managing.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use anyhow::Result;
 
@@ -27,6 +27,8 @@ pub struct InUse {
     /// Why some of its connections can't be used although they are on, by id: a secret they refer
     /// to is missing or doesn't fit.
     pub unusable: HashMap<String, String>,
+    /// Kinds of addon an administrator requires on it, whether or not they can be used.
+    pub required: BTreeSet<String>,
     /// The install revision this was read at, or an older one.
     pub revision: i64,
     /// How many changes the agent's secrets had seen when they were read, or an older count.
@@ -47,8 +49,9 @@ pub async fn in_use(storage: &VizierStorage, kinds: &IntegrationKinds, agent_id:
     // next start of work looks again.
     let revision = storage.install_revision().await?;
     let off = kinds_off(storage).await?;
-    let (connections, _) = policy::connections(storage, kinds, agent_id).await?;
+    let (connections, policies) = policy::connections(storage, kinds, agent_id).await?;
     let mut out = select(agent_id, connections.integrations, connections.servers, &off, revision);
+    out.required = policies.required_addons();
     // Before the values, for the same reason as the revision.
     if resolve::uses_agent_secrets(kinds, &out.integrations) {
         out.secrets_seen = Some(storage.agent_secret_revision(agent_id).await?);

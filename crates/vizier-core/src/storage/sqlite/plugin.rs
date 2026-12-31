@@ -5,11 +5,12 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::{
-    plugins::fetch::PluginSource,
+    plugins::{fetch::PluginSource, manifest::Point},
     schema::{
         InstallEventDraft, InstallSubject,
         plugin::{
-            InstallState, Plugin, PluginHealth, PluginInstall, PluginLimits, PluginNode, PluginVersion,
+            HookOutcome, HookPlace, InstallState, Plugin, PluginEvent, PluginHealth, PluginInstall, PluginLimits, PluginNode,
+            PluginVersion,
         },
     },
     storage::{
@@ -21,6 +22,7 @@ use crate::{
             integration::parse_time,
         },
     },
+    time::Timestamp,
 };
 
 pub(super) fn init_plugin_schema(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
@@ -93,6 +95,34 @@ pub(super) fn init_plugin_schema(conn: &rusqlite::Connection) -> rusqlite::Resul
             at          TEXT NOT NULL,
             PRIMARY KEY (node, plugin_id)
         );
+
+        -- Where an administrator put a hook. One without a row comes last.
+        CREATE TABLE IF NOT EXISTS plugin_hook_order (
+            point     TEXT NOT NULL,
+            guard     INTEGER NOT NULL,
+            position  INTEGER NOT NULL,
+            plugin_id TEXT NOT NULL,
+            hook      TEXT NOT NULL,
+            PRIMARY KEY (point, guard, plugin_id, hook)
+        );
+
+        -- What hooks did, never what it was about.
+        CREATE TABLE IF NOT EXISTS plugin_event (
+            seq          INTEGER PRIMARY KEY AUTOINCREMENT,
+            at           TEXT NOT NULL,
+            plugin_id    TEXT NOT NULL,
+            hook         TEXT NOT NULL,
+            agent_id     TEXT NOT NULL,
+            point        TEXT NOT NULL,
+            tool         TEXT,
+            outcome      TEXT NOT NULL,
+            reason       TEXT,
+            bytes_before INTEGER,
+            bytes_after  INTEGER,
+            duration_ms  INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS plugin_event_by_plugin ON plugin_event (plugin_id, seq);
+        CREATE INDEX IF NOT EXISTS plugin_event_by_time ON plugin_event (at);
         ",
     )
 }
@@ -450,7 +480,7 @@ impl PluginStorage for SqlStorage {
         tx.lock_key(LOCK)?;
         let Some(plugin) = load(&tx, Some(id))?.pop() else { return Ok(false) };
         lift_policy(&tx, id)?;
-        for table in ["plugin_version", "plugin_setting", "plugin_node"] {
+        for table in ["plugin_version", "plugin_setting", "plugin_node", "plugin_hook_order", "plugin_event"] {
             tx.execute(&format!("DELETE FROM {table} WHERE plugin_id = ?1"), [id])?;
         }
         tx.execute("DELETE FROM plugin WHERE id = ?1", [id])?;
@@ -546,6 +576,104 @@ impl PluginStorage for SqlStorage {
             out.entry(plugin).or_default().push(node);
         }
         Ok(out)
+    }
+
+    async fn hook_order(&self) -> Result<Vec<HookPlace>> {
+        let conn = self.conn.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT point, guard, position, plugin_id, hook FROM plugin_hook_order ORDER BY point, guard, position",
+        )?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                ))
+            })?
+            .collect::<crate::storage::sql::Result<Vec<_>>>()?;
+        let place = |(point, guard, position, plugin, hook): (String, i64, i64, String, String)| {
+            let point = Point::parse(&point).with_context(|| format!("no place for a hook is called {point}"))?;
+            Ok(HookPlace { point, guard: guard != 0, position: position as u32, plugin, hook })
+        };
+        rows.into_iter().map(place).collect()
+    }
+
+    async fn set_hook_order(&self, places: &[HookPlace], event: &InstallEventDraft) -> Result<()> {
+        let conn = self.conn.lock()?;
+        let tx = conn.transaction()?;
+        tx.lock_key(LOCK)?;
+        tx.execute("DELETE FROM plugin_hook_order", params![])?;
+        for place in places {
+            tx.execute(
+                "INSERT INTO plugin_hook_order (point, guard, position, plugin_id, hook) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![place.point.as_str(), place.guard as i64, i64::from(place.position), place.plugin, place.hook],
+            )?;
+        }
+        record_install(&tx, InstallSubject::Plugin, "hooks", "Order of hooks", event)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    async fn add_plugin_event(&self, event: &PluginEvent) -> Result<()> {
+        self.conn.lock()?.execute(
+            "INSERT INTO plugin_event (at, plugin_id, hook, agent_id, point, tool, outcome, reason, bytes_before, \
+             bytes_after, duration_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                crate::time::stored(event.at),
+                event.plugin,
+                event.hook,
+                event.agent,
+                event.point.as_str(),
+                event.tool,
+                event.outcome.as_str(),
+                event.reason,
+                event.bytes_before.map(|n| n as i64),
+                event.bytes_after.map(|n| n as i64),
+                event.duration_ms as i64,
+            ],
+        )?;
+        Ok(())
+    }
+
+    async fn plugin_events(&self, plugin: &str, before: Option<i64>, limit: u32) -> Result<Vec<PluginEvent>> {
+        let conn = self.conn.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT seq, at, hook, agent_id, point, tool, outcome, reason, bytes_before, bytes_after, duration_ms \
+             FROM plugin_event WHERE plugin_id = ?1 AND seq < ?2 ORDER BY seq DESC LIMIT ?3",
+        )?;
+        let rows = stmt
+            .query_map(params![plugin, before.unwrap_or(i64::MAX), i64::from(limit)], |row| {
+                let (point, outcome): (String, String) = (row.get(4)?, row.get(6)?);
+                let event = PluginEvent {
+                    seq: row.get(0)?,
+                    at: parse_time(&row.get::<_, String>(1)?),
+                    plugin: plugin.to_string(),
+                    hook: row.get(2)?,
+                    agent: row.get(3)?,
+                    point: Point::Message,
+                    tool: row.get(5)?,
+                    outcome: HookOutcome::Failed,
+                    reason: row.get(7)?,
+                    bytes_before: row.get::<_, Option<i64>>(8)?.map(|n| n as u64),
+                    bytes_after: row.get::<_, Option<i64>>(9)?.map(|n| n as u64),
+                    duration_ms: row.get::<_, i64>(10)? as u64,
+                };
+                Ok((point, outcome, event))
+            })?
+            .collect::<crate::storage::sql::Result<Vec<_>>>()?;
+        // One a newer Vizier wrote, of a kind this one doesn't know, is left out.
+        let known = |(point, outcome, event): (String, String, PluginEvent)| {
+            Some(PluginEvent { point: Point::parse(&point)?, outcome: HookOutcome::parse(&outcome)?, ..event })
+        };
+        Ok(rows.into_iter().filter_map(known).collect())
+    }
+
+    async fn forget_plugin_events(&self, before: Timestamp) -> Result<()> {
+        self.conn.lock()?.execute("DELETE FROM plugin_event WHERE at < ?1", [crate::time::stored(before)])?;
+        Ok(())
     }
 }
 
@@ -667,5 +795,49 @@ mod tests {
         assert_eq!(nodes.keys().collect::<Vec<_>>(), ["weather"]);
         assert_eq!(nodes["weather"][0].health, PluginHealth::Failed { detail: "gone".into() });
         assert!(nodes["weather"][1].health.is_ready());
+    }
+
+    #[tokio::test]
+    async fn the_order_of_hooks_is_replaced_as_a_whole_and_events_are_read_newest_first() {
+        let s = file_backed().storage;
+        let place = |position, hook: &str| HookPlace {
+            point: Point::BeforeTool,
+            guard: true,
+            position,
+            plugin: "weather".into(),
+            hook: hook.into(),
+        };
+        s.set_hook_order(&[place(0, "a"), place(1, "b")], &event(InstallAction::Edited)).await.unwrap();
+        let before = s.install_revision().await.unwrap();
+        s.set_hook_order(&[place(0, "b")], &event(InstallAction::Edited)).await.unwrap();
+        assert_eq!(s.hook_order().await.unwrap(), [place(0, "b")]);
+        assert!(s.install_revision().await.unwrap() > before, "agents have to take their gate anew");
+
+        let happened = |tool: &str, at| PluginEvent {
+            seq: 0,
+            at,
+            plugin: "weather".into(),
+            hook: "a".into(),
+            agent: "talos".into(),
+            point: Point::AfterTool,
+            tool: Some(tool.into()),
+            outcome: HookOutcome::Changed,
+            reason: None,
+            bytes_before: Some(100),
+            bytes_after: Some(10),
+            duration_ms: 3,
+        };
+        let now = crate::time::now();
+        for (tool, days) in [("old", 40), ("one", 2), ("two", 1)] {
+            s.add_plugin_event(&happened(tool, now - chrono::Duration::days(days))).await.unwrap();
+        }
+        s.forget_plugin_events(now - chrono::Duration::days(30)).await.unwrap();
+        let events = s.plugin_events("weather", None, 10).await.unwrap();
+        let tools: Vec<_> = events.iter().map(|event| event.tool.as_deref().unwrap()).collect();
+        assert_eq!(tools, ["two", "one"]);
+        assert_eq!((events[0].bytes_before, events[0].outcome, events[0].point), (Some(100), HookOutcome::Changed, Point::AfterTool));
+        let earlier = s.plugin_events("weather", Some(events[0].seq), 10).await.unwrap();
+        assert_eq!(earlier, events[1..]);
+        assert!(s.plugin_events("other", None, 10).await.unwrap().is_empty());
     }
 }

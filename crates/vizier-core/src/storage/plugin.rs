@@ -10,9 +10,10 @@ use serde_json::Value;
 use crate::{
     schema::{
         InstallEventDraft,
-        plugin::{InstallState, Plugin, PluginHealth, PluginInstall, PluginLimits, PluginNode},
+        plugin::{HookPlace, InstallState, Plugin, PluginEvent, PluginHealth, PluginInstall, PluginLimits, PluginNode},
     },
     storage::VizierStorage,
+    time::Timestamp,
 };
 
 /// What a person changes on an installed plugin.
@@ -68,6 +69,20 @@ pub trait PluginStorage {
     async fn forget_plugins(&self, node: &str, keep: &[String]) -> Result<()>;
 
     async fn plugin_nodes(&self) -> Result<BTreeMap<String, Vec<PluginNode>>>;
+
+    /// Where hooks were put, by position. Those of plugins that are gone may be among them.
+    async fn hook_order(&self) -> Result<Vec<HookPlace>>;
+
+    /// Put every hook where `places` says, and forget the places before.
+    async fn set_hook_order(&self, places: &[HookPlace], event: &InstallEventDraft) -> Result<()>;
+
+    /// Its `seq` is given here, whatever it says.
+    async fn add_plugin_event(&self, event: &PluginEvent) -> Result<()>;
+
+    /// The newest `limit` events of `plugin` before the one numbered `before`, newest first.
+    async fn plugin_events(&self, plugin: &str, before: Option<i64>, limit: u32) -> Result<Vec<PluginEvent>>;
+
+    async fn forget_plugin_events(&self, before: Timestamp) -> Result<()>;
 }
 
 #[async_trait::async_trait]
@@ -126,5 +141,25 @@ impl PluginStorage for VizierStorage {
 
     async fn plugin_nodes(&self) -> Result<BTreeMap<String, Vec<PluginNode>>> {
         self.0.plugin_nodes().await
+    }
+
+    async fn hook_order(&self) -> Result<Vec<HookPlace>> {
+        self.0.hook_order().await
+    }
+
+    async fn set_hook_order(&self, places: &[HookPlace], event: &InstallEventDraft) -> Result<()> {
+        self.0.set_hook_order(places, event).await
+    }
+
+    async fn add_plugin_event(&self, event: &PluginEvent) -> Result<()> {
+        self.0.add_plugin_event(event).await
+    }
+
+    async fn plugin_events(&self, plugin: &str, before: Option<i64>, limit: u32) -> Result<Vec<PluginEvent>> {
+        self.0.plugin_events(plugin, before, limit).await
+    }
+
+    async fn forget_plugin_events(&self, before: Timestamp) -> Result<()> {
+        self.0.forget_plugin_events(before).await
     }
 }

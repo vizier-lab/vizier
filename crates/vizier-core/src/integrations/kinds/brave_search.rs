@@ -62,6 +62,7 @@ impl IntegrationKind for BraveSearchKind {
                 .tool(BraveSearch::<NewsOnlySearch>::new(&config, health)),
             mcp: None,
             addon: Some("brave_search".into()),
+            hooks: vec![],
         }
     }
 }

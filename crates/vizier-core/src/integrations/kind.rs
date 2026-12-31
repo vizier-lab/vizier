@@ -140,6 +140,8 @@ pub struct Contribution {
     pub mcp: Option<(String, Arc<McpServer>)>,
     /// Set for an addon: its tools are listed under this category instead of their own.
     pub addon: Option<Cow<'static, str>>,
+    /// What it wants to see of the agent's work.
+    pub hooks: Vec<crate::plugins::hooks::AgentHook>,
 }
 
 /// What a kind needs to build tools for one agent.

@@ -4510,15 +4510,15 @@ mod install_integrations {
 
     /// Not knowing what is allowed gives no integration tools, and keeps the conversation.
     #[tokio::test(flavor = "multi_thread")]
-    async fn install_integrations_that_cannot_be_read_give_no_tools() {
+    async fn install_integrations_that_cannot_be_read_start_no_work() {
         let Some((_dummyplug, runtime, dir)) = detached_harness().await else { return };
         let session = web_session("unread");
         assert!(run(&runtime, &session, PROBE).await.contains("switch-probe\\"));
         let db = rusqlite::Connection::open(dir.path().join(".runtime/vizier.db")).unwrap();
         db.execute_batch("ALTER TABLE install_integration_event RENAME TO hidden").unwrap();
-        assert!(run(&runtime, &session, PROBE).await.contains(NO_SHELL));
-        let built_in = run(&runtime, &session, "current_time()['status']").await;
-        assert!(built_in.contains("\"result\":\"ok\""), "{built_in}");
+        // Not even without tools: something may be required here that has to judge the work.
+        let refused = try_send(runtime.transport(), &session, message(&run_python(PROBE, false, None), None)).await;
+        assert!(refused.as_ref().is_err_and(|why| why.contains("Try again in a moment")), "{refused:?}");
         db.execute_batch("ALTER TABLE hidden RENAME TO install_integration_event").unwrap();
         assert!(run(&runtime, &session, PROBE).await.contains("switch-probe\\"), "back once it can be read");
         runtime.shutdown().await.unwrap();

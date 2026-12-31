@@ -24,6 +24,7 @@ use super::{
     build::{self, Folders},
     fetch::PluginSource,
     files::PackageFiles,
+    hooks::Afterwards,
     install,
     kind::PluginKind,
     link::{Inbound, LinkError, Nothing, PluginLink, PluginTool, ToolAnswer, local::LocalLink, remote::RemoteLink},
@@ -88,6 +89,8 @@ pub struct Plugins {
     read: AtomicBool,
     /// Linked folders that changed at the last look, and to what.
     changing: Mutex<HashMap<String, u64>>,
+    /// Of each plugin, whatever version of it runs.
+    afterwards: Mutex<HashMap<String, Arc<Afterwards>>>,
     pub files: PackageFiles,
 }
 
@@ -109,6 +112,11 @@ impl Plugins {
 
     pub fn get(&self, id: &str) -> Option<Arc<Running>> {
         self.running.load().get(id).cloned()
+    }
+
+    /// The hooks of `plugin` that run afterwards, over all agents of this node.
+    pub(super) fn afterwards(&self, plugin: &str) -> Arc<Afterwards> {
+        self.afterwards.lock().entry(plugin.to_string()).or_default().clone()
     }
 
     /// The installed plugins, as last read.
@@ -657,10 +665,14 @@ impl Runner {
     /// The connection. One that is starting is waited for, a while.
     pub async fn link(&self) -> Result<Arc<dyn PluginLink>, LinkError> {
         let mut link = self.state.link.subscribe();
-        if let Ok(Ok(open)) = tokio::time::timeout(CALL_WAITS, link.wait_for(Option::is_some)).await
-            && let Some(open) = open.clone()
-        {
-            return Ok(open);
+        let _ = tokio::time::timeout(CALL_WAITS, link.wait_for(Option::is_some)).await;
+        self.open()
+    }
+
+    /// The connection as it is now.
+    pub fn open(&self) -> Result<Arc<dyn PluginLink>, LinkError> {
+        if let Some(open) = &*self.state.link.borrow() {
+            return Ok(open.clone());
         }
         Err(LinkError::Closed(match self.state.health() {
             PluginHealth::Restarting { detail, .. } => format!("it isn't running: {detail}"),

@@ -53,6 +53,7 @@ fn ctx(session: VizierSession, depth: u8) -> ToolContext {
     ToolContext {
         handoff: Default::default(),
         direct_message: None,
+        gate: crate::plugins::hooks::Gate::open_for_tests(),
         loaded_images: Default::default(),
         client: None,
         questions: crate::questions::QuestionsHandle::new(Default::default()),

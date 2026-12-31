@@ -296,7 +296,7 @@ export type VizierResponseContent =
   | { tool_response: { response: unknown } }
   | { message: { content: string; stats?: VizierResponseStats } }
   | { audio_reply: [VizierAttachment, string | null, VizierResponseStats | null] }
-  | { error: { kind: 'completion' | 'tool_timeout' | 'prompt_timeout' | 'rate_limited' | 'provider_unavailable' | 'agent_unavailable' | 'model_not_allowed'; message: string } }
+  | { error: { kind: 'completion' | 'tool_timeout' | 'prompt_timeout' | 'rate_limited' | 'provider_unavailable' | 'agent_unavailable' | 'model_not_allowed' | 'denied'; message: string } }
   | 'empty'
   | 'abort'
   | { checkpoint: { handover: string | null } }
