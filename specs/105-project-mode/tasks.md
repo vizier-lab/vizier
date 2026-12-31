@@ -21,7 +21,7 @@
 - [X] T002 [P] [US2] Build `SourceView` (full-bleed code viewer/editor with git gutter bars and syntax highlighting via existing `highlight.js` + `--vz-code-*` tokens, reusing `CodeEditor`/`CodeBlock` conventions) with Storybook story in `design/src/components/SourceView/`
 - [X] T003 [P] [US4] Build `ActivityStrip` (single-line live status dot, mono step text, `Dismiss` button, `View in Chat →` button) with Storybook story in `design/src/components/ActivityStrip/`
 - [X] T004 [P] [US5] Build `RequirementRow` (status dot, *How we will know*, *Why Proven / Why Needs you*, linked file chips) with Storybook story in `design/src/components/RequirementRow/`
-- [X] T005 [P] [US8] Build `ApprovalCard` (`Allow once`, `Always allow <rule>`, `Don't allow`) and `TrustBanner` (`Review file`, `Accept`, shell limit note) with Storybook stories in `design/src/components/ApprovalCard/` and `design/src/components/TrustBanner/`
+- [X] T005 [P] [US8] Build `ApprovalCard` (`Allow once`, `Always allow <rule>`, `Don't allow`) `SettingsCard` (`Review file`, `Accept`, shell limit note) and `AnswerDock` with Storybook stories in `design/src/components/{ApprovalCard,SettingsCard,AnswerDock}/`
 
 ---
 
@@ -56,7 +56,7 @@
 - [X] T016 [US3] Reuse existing `QuoteSelection` (`webui/app/screens/chat/QuoteSelection.tsx`) inside `ReviewSurface` and `ProjectBrowserTab`, and wire `SentReferences` clicks to jump to the quoted artifact tab and lines
 - [X] T017 [P] [US7] Wire `/` composer menu with built-in SDD shortcuts (`/specify`, `/plan`, `/tasks`) and source-labelled project/global skills in `webui/app/screens/chat/Composer.tsx`
 - [X] T018 [P] [US10] Wire `@` composer mention picker (files, folders, recent terminal runs) and removable mention chips in `webui/app/screens/chat/Composer.tsx`
-- [X] T019 [P] [US8] Wire `ApprovalCard` in chat and `TrustBanner` under the header in `webui/app/screens/projects/ProjectWorkspace.tsx`
+- [X] T019 [P] [US8] Wire `ApprovalCard` and `SettingsCard` in chat, and `AnswerDock` above the composer on `Review` and `Browser`, in `webui/app/screens/projects/ProjectWorkspace.tsx`
 - [X] T020 [P] [US1] Build `OpenProjectDialog` (local folder + optional name, using design's `Dialog`) in `webui/app/screens/projects/OpenProject.tsx`
 - [X] T021 [P] [US9] Build `NewBranchDialog` (isolated worktree vs switch branch here) in `webui/app/screens/projects/NewBranchDialog.tsx`
 - [X] T022 [P] [US6] Build `ProjectBrowserTab` (preview frame + selection quoting + empty/retry state) and `TerminalSideTab` (recorded command log + user command input) in `webui/app/screens/projects/ProjectBrowserTab.tsx` and `webui/app/screens/projects/TerminalSideTab.tsx`

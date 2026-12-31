@@ -6,6 +6,7 @@ import { outsideApp } from '../lib/conversations'
 import { lastTopic, rememberTopic } from '../lib/remember'
 import { OutsideAppChat } from '../screens/apps/OutsideAppChat'
 import { ChatView } from '../screens/chat/ChatView'
+import { OpenProjectLink } from '../screens/projects/OpenProject'
 import { useSession } from '../stores/session'
 
 /** An agent's chat: the ordinary chat at its own address. */
@@ -46,5 +47,5 @@ export default function Chat() {
     const open = useCallback((next: string) => navigate(`/${agentId}/chat/${next}`), [agentId, navigate])
 
     if (outside && topicId) return <OutsideAppChat agentId={agentId} channel={outside} topicId={topicId} />
-    return <ChatView agentId={agentId} topicId={topicId} onNavigate={open} />
+    return <ChatView agentId={agentId} topicId={topicId} onNavigate={open} chrome={{ greetingAction: <OpenProjectLink agentId={agentId} /> }} />
 }

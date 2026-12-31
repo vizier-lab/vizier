@@ -71,7 +71,7 @@ The last 200 runs of a session are kept, and any run that is evidence. Output pa
 
 **Requirement status**: see research R8. Order when several fit: `Needs you`, `Not true now`, `Proven`, `Building`, `Agreed`, `Draft`.
 
-**Activity** (the strip): `working { step }`, `waiting { approval or question }` or `finished { summary }`. Made in the WebUI from the session's frames. A dismissal hides that state only; the next change shows it again, and a new request for the person always shows.
+**Activity** (the strip): `working { step }` or `finished { summary }`. What waits for the person is not an activity: approvals, pending question sets and a settings change form a queue, in that order, shown in the strip's place. Made in the WebUI from the session's frames. A dismissal hides that state only; the next change shows it again.
 
 ## Kept by the client
 

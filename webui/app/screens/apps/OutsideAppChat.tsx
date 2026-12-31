@@ -9,9 +9,11 @@ type Props = {
     agentId: string
     channel: string
     topicId: string
+    /** Where it comes from, in the header. */
+    meta?: string
 }
 
-export function OutsideAppChat({ agentId, channel, topicId }: Props) {
+export function OutsideAppChat({ agentId, channel, topicId, meta = 'webui · from an app' }: Props) {
     const navigate = useNavigate()
     // A new conversation is an ordinary one: only the app starts chats on its own channel.
     const open = useCallback((next: string) => navigate(`/${agentId}/chat/${next}`), [agentId, navigate])
@@ -21,7 +23,7 @@ export function OutsideAppChat({ agentId, channel, topicId }: Props) {
             channel={channel}
             topicId={topicId}
             onNavigate={open}
-            chrome={{ meta: 'webui · from an app', unshareable: true }}
+            chrome={{ meta, unshareable: true }}
         />
     )
 }

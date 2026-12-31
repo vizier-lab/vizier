@@ -59,9 +59,9 @@ While reading a specification, plan, code file, or live browser preview, the use
 
 ---
 
-### User Story 4 - Non-Disruptive Live Activity Strip (Priority: P2)
+### User Story 4 - Non-Disruptive Live Activity and Answers in Place (Priority: P2)
 
-When the user is on the **Review** or **Browser** tab and the agent is actively working (reading files, running tests, waiting for a user decision, or finishing a reply), a single-line live activity strip sits directly above the persistent composer. It shows the agent's current step or pending decision in real time and offers a `View in Chat →` action to jump straight to the conversation when the user wants full detail.
+When the user is on the **Review** or **Browser** tab and the agent is actively working (reading files, running tests, or finishing a reply), a single-line live activity strip sits directly above the persistent composer. It shows the agent's current step in real time and offers a `View in Chat →` action to jump straight to the conversation when the user wants full detail.
 
 **Why this priority**: Because sending from **Review** or **Browser** intentionally keeps the user on their current tab without popups, the user still needs ambient awareness of whether the agent is working, blocked on a decision, or finished.
 
@@ -69,9 +69,12 @@ When the user is on the **Review** or **Browser** tab and the agent is actively 
 
 **Acceptance Scenarios**:
 
-1. **Given** the user is on **Review** or **Browser**, **When** the agent is working or waiting on a user decision, **Then** a single-line activity strip appears directly above the composer displaying the current status and a `View in Chat →` action without obscuring the review or browser content.
+1. **Given** the user is on **Review** or **Browser**, **When** the agent is working, **Then** a single-line activity strip appears directly above the composer displaying the current status and a `View in Chat →` action without obscuring the review or browser content.
 2. **Given** the agent transitions through steps (e.g., reading a file, running tests, completing a reply), **When** each step occurs, **Then** the activity strip updates in place to reflect the latest state.
 3. **Given** the user is on the **Chat** tab, **When** the agent is working, **Then** the activity strip is hidden because live activity is already visible inline in the chat thread.
+4. **Given** the user is on **Review** or **Browser**, **When** the agent needs a permission or an answer, or the project's settings changed, **Then** a card in the strip's place shows exactly what is asked with all of its answers, and answering leaves the user on the same tab, file and scroll position.
+5. **Given** several requests wait, **When** the user answers one, **Then** the next takes its place (what blocks the agent first, project settings last), and a double-click on the first never answers the second.
+6. **Given** a request card covers part of the content, **When** the user makes it smaller, **Then** it becomes one line that still says something waits; it cannot be dismissed.
 
 ---
 
@@ -234,7 +237,9 @@ Changes made outside the workspace — editing files in another IDE, or running 
 - **FR-008**: Opening a specification document in **Review** MUST provide a `Structured | Markdown` toggle at the right end of the tab bar.
 - **FR-009**: Selecting text in **Review** or **Browser** MUST reveal a floating **Quote** action that attaches a removable quote chip above the persistent composer.
 - **FR-010**: Sending a message with an attached quote chip MUST record a clickable reference in **Chat** that navigates back to the quoted artifact.
-- **FR-011**: While on **Review** or **Browser**, a single-line live activity strip directly above the composer MUST display the agent's current activity, pending decision, or latest completion state, along with **Dismiss** and `View in Chat →` actions.
+- **FR-011**: While on **Review** or **Browser**, a single-line live activity strip directly above the composer MUST display the agent's current activity or latest completion state, along with **Dismiss** and `View in Chat →` actions.
+- **FR-011a**: While on **Review** or **Browser**, every pending request (a permission, a question set, a change to the project's settings) MUST be shown in full and answerable directly above the composer, one at a time with the number waiting, without leaving the tab. It MAY be made one line but MUST NOT be dismissible. On **Chat** the same requests appear as cards in the conversation. No request is shown as a banner under the header.
+- **FR-011b**: Within a project, every state (a conversation's, a requirement's, a request's, an unsaved file's) MUST be shown by an icon whose shape alone tells it apart, with its words available on hover and to a screen reader. Colour only supports the shape.
 - **FR-012**: Spec-driven development MUST be optional and progressive: small changes MUST proceed without a spec, the agent MAY propose a spec at most once per larger/risky task, and the user MUST be able to request a spec at any time.
 - **FR-013**: Every requirement in a spec MUST display its verification criteria (*How we will know*) and transparent status provenance (*Why Proven* or *Why Needs you*) backed by actual verification evidence (test runs, commits, or explicit user decisions) rather than unverified agent assertions.
 - **FR-014**: The **Browser** tab MUST render a live preview of a project URL and display a clear empty or retry state when no preview is available.
@@ -261,7 +266,7 @@ Changes made outside the workspace — editing files in another IDE, or running 
 - **Spec Artifact**: A structured specification (`spec.md`), plan (`plan.md`), and requirement-linked task list associated with a project or feature, where each requirement tracks verification criteria and evidence-backed status provenance.
 - **Requirement Provenance**: The verifiable record explaining a requirement's current status (`Proven`, `Needs you`, `In progress`), referencing concrete events such as test executions, commits, or user decisions.
 - **Quote Reference**: A lightweight link from a chat message to a specific artifact and text excerpt selected in **Review** or **Browser**.
-- **Activity Status**: The agent's current live state (working step, waiting for user decision, or completed reply summary) surfaced in the single-line activity strip.
+- **Activity Status**: The agent's current live state (working step or completed reply summary) surfaced in the single-line activity strip.
 
 ## Success Criteria *(mandatory)*
 
@@ -269,7 +274,7 @@ Changes made outside the workspace — editing files in another IDE, or running 
 
 - **SC-001**: Users can open a changed file from **Files**, inspect its changes in **File** or **Diff** mode, quote a line, and send feedback to the agent in under 30 seconds without leaving the **Review** tab.
 - **SC-002**: 100% of messages sent from **Review** or **Browser** preserve the user's current tab and scroll position while appearing in the single **Chat** thread.
-- **SC-003**: Users can identify whether the agent is actively working, waiting on a decision, or finished within 2 seconds while on **Review** or **Browser**, via the single-line activity strip.
+- **SC-003**: Users can identify whether the agent is actively working, waiting on a decision, or finished within 2 seconds while on **Review** or **Browser**, via the activity strip or the request card in its place, and answer a pending request there without changing tabs.
 - **SC-004**: 100% of `Proven` requirement statuses in a spec are backed by at least one verifiable evidence record (test run, commit, or explicit user decision), with zero unverified agent-only claims.
 - **SC-005**: Users can complete a small code change in Project Mode with zero mandatory spec-creation steps.
 - **SC-006**: Users can discover and invoke a project-defined skill from the composer in under 10 seconds without leaving the workspace or locating files manually.

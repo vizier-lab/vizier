@@ -32,7 +32,7 @@ Open the folder as a project; the preset reads `balanced`. (A folder without the
 
 ## 2. Settings
 
-1. Write `{"permissions":{"preset":"free"}}` to `.vizier/settings.json` in another editor. The preset stays `balanced`, and a banner says what would change.
+1. Write `{"permissions":{"preset":"free"}}` to `.vizier/settings.json` in another editor. The preset stays `balanced`, and a card says what would change: in the conversation on Chat, above the message box on Review and Browser.
 2. Send `run_command` `ls`: still asks. Accept. It now runs without asking.
 3. `run_command` `git push`: asks under `free`.
 4. Break the JSON. The preset is `cautious`, with the problem named; `edit_file` asks.
@@ -45,6 +45,8 @@ Set `tools.timeout` to 10 s. Send `run_command` `ls` and do not answer. The call
 ## 4. Staying in Review
 
 Open `notes.txt` in Review and scroll. Send a message. The tab and the scroll position stay, the strip shows the steps, and Chat shows an unread count. Dismiss hides the strip; the next step shows it. View in Chat clears the count.
+
+Still in Review, send something that asks. The card above the message box shows the command with its answers; Allow once runs it and the file stays where it was. With two waiting, a double-click on Allow once answers only the first.
 
 ## 5. Quotes, mentions, skills
 

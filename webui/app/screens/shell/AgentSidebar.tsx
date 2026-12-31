@@ -13,6 +13,7 @@ import { assetSrc } from '../../lib/fileUrls'
 import { relativeTime } from '../../lib/format'
 import { useAgents } from '../../stores/agents'
 import { useTriggers } from '../../stores/triggers'
+import { ProjectSidebar } from '../projects/ProjectSidebar'
 import { AgentConversations } from './AgentConversations'
 import { PAGE_PATH, navPageOf, pageOf } from './pages'
 import { useTodaySpend } from './useTodaySpend'
@@ -71,6 +72,7 @@ export function AgentSidebar({ agentId }: { agentId: string }) {
             facts={spend ? { usage: spend } : undefined}
             hrefFor={(p) => `/${agentId}${PAGE_PATH[p]}`}
         >
+            <ProjectSidebar agentId={agentId} />
             <AgentConversations agentId={agentId} />
         </ContextSidebar>
     )

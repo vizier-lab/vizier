@@ -1016,11 +1016,13 @@
   #currentBranchLabel { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
   .wt-row { width: 100%; border: 0; background: transparent; text-align: left; }
   .wt-row .fact { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--vz-text-faint); }
-  .st { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; border: 1.5px solid var(--vz-border-hover); }
-  .st.proven { background: var(--vz-text-faint); border-color: var(--vz-text-faint); }
-  .st.building { background: var(--vz-live); border-color: var(--vz-live); }
-  .st.waiting { background: var(--vz-retrying); border-color: var(--vz-retrying); }
-  .st.broken { background: var(--vz-failed); border-color: var(--vz-failed); }
+  .st { width: 14px; height: 14px; flex-shrink: 0; display: inline-block; background: var(--vz-text-faint); -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3C/svg%3E"); }
+  .st.proven { background: var(--vz-text-faint); --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m16 9-5.5 5.5L8 12'/%3E%3C/svg%3E"); }
+  .st.building { background: var(--vz-live); --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2v4'/%3E%3Cpath d='m16.2 7.8 2.9-2.9'/%3E%3Cpath d='M18 12h4'/%3E%3Cpath d='m16.2 16.2 2.9 2.9'/%3E%3Cpath d='M12 18v4'/%3E%3Cpath d='m4.9 19.1 2.9-2.9'/%3E%3Cpath d='M2 12h4'/%3E%3Cpath d='m4.9 4.9 2.9 2.9'/%3E%3C/svg%3E"); }
+  .st.waiting { background: var(--vz-retrying); --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2'/%3E%3Cpath d='M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2'/%3E%3Cpath d='M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8'/%3E%3Cpath d='M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'/%3E%3C/svg%3E"); }
+  .st.broken { background: var(--vz-failed); --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m15 9-6 6'/%3E%3Cpath d='m9 9 6 6'/%3E%3C/svg%3E"); }
+  .st.permission { background: var(--vz-retrying); --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'/%3E%3Cpath d='M9.1 9a3 3 0 0 1 5.82 1c0 2-3 3-3 3'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E"); }
+  .st.settings { background: var(--vz-retrying); --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 5H3'/%3E%3Cpath d='M12 19H3'/%3E%3Cpath d='M14 3v4'/%3E%3Cpath d='M16 17v4'/%3E%3Cpath d='M21 12h-9'/%3E%3Cpath d='M21 19h-5'/%3E%3Cpath d='M21 5h-7'/%3E%3Cpath d='M8 10v4'/%3E%3Cpath d='M8 12H3'/%3E%3C/svg%3E"); }
   .w-waiting { color: var(--vz-retrying) !important; }
   .w-broken { color: var(--vz-failed-text) !important; }
   .spec-title { font-size: 15px; font-weight: 600; text-wrap: balance; }
@@ -1031,7 +1033,7 @@
   .spec-sec h3 span { font-weight: 400; font-size: 12.5px; color: var(--vz-text-faint); }
   .req { margin: 0 -8px; border-radius: 8px; }
   .req.flash { background: var(--vz-raised); }
-  .req-top { width: 100%; border: 0; background: transparent; color: var(--vz-text); text-align: left; display: grid; grid-template-columns: 8px 22px 1fr auto; gap: 8px; align-items: baseline; padding: 8px; border-radius: 8px; cursor: pointer; font-size: 13px; line-height: 19px; }
+  .req-top { width: 100%; border: 0; background: transparent; color: var(--vz-text); text-align: left; display: grid; grid-template-columns: 14px 22px 1fr auto; gap: 8px; align-items: center; padding: 8px; border-radius: 8px; cursor: pointer; font-size: 13px; line-height: 19px; }
   .req-top:hover { background: var(--vz-surface); }
   .req-top .mono, .req-top .word { font-size: 11.5px; color: var(--vz-text-faint); }
   .req-body { padding: 2px 8px 10px 46px; font-size: 12.5px; line-height: 18px; color: var(--vz-text-muted); display: none; }
@@ -1126,10 +1128,16 @@
   .activity-strip .mono-step { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--vz-text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
   .activity-strip button { border: 0; background: transparent; color: var(--vz-text-muted); font-size: 11.5px; font-weight: 500; cursor: pointer; padding: 2px 7px; border-radius: 5px; white-space: nowrap; }
   .activity-strip button:hover { background: var(--vz-raised); color: var(--vz-text); }
-  .trust-banner { display: flex; align-items: center; gap: 10px; padding: 8px 20px; background: var(--vz-retrying-bg); border-bottom: 1px solid var(--vz-retrying-line); font-size: 12.5px; color: var(--vz-text); flex-shrink: 0; flex-wrap: wrap; }
-  .trust-banner .tb-msg { flex: 1; min-width: 220px; line-height: 18px; }
-  .trust-banner .tb-msg small { display: block; font-size: 11.5px; color: var(--vz-text-muted); }
   .approval-card { border: 1px solid var(--vz-retrying-line); background: var(--vz-surface); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; }
+  .answer-dock { max-width: 792px; margin: 0 auto 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--vz-border-strong); background: var(--vz-panel); box-shadow: var(--vz-shadow-lift); display: grid; gap: 8px; }
+  .answer-dock.small { padding: 4px 6px 4px 10px; border-radius: 8px; background: var(--vz-surface); box-shadow: none; }
+  .dock-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  .dock-head .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dock-head small { font-weight: 400; color: var(--vz-text-muted); }
+  .dock-head button { border: 0; background: transparent; color: var(--vz-text-muted); font-size: 11.5px; font-weight: 500; cursor: pointer; padding: 2px 7px; border-radius: 5px; }
+  .dock-head button:hover { background: var(--vz-raised); color: var(--vz-text); }
+  .dock-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .dock-foot .note { flex: 1; min-width: 200px; font-size: 12px; color: var(--vz-text-muted); }
   .approval-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .approval-head h4 { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
   .approval-cmd { font-family: "JetBrains Mono", monospace; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: var(--vz-ground); border: 1px solid var(--vz-border); color: var(--vz-text); overflow-x: auto; }
@@ -1255,7 +1263,7 @@
         <span>dummyplug</span><span class="path-hint">main</span>
       </div>
       <div class="project-children">
-        <div class="branch-grp"><div class="branch-grp-head"><span class="bname">⎇ main</span><button class="badd" data-new-convo="main" title="New conversation on main">+</button></div><button class="wt-row"><span style="width:7px"></span><span class="wt-title">Protocol v2 echo tests</span></button></div>
+        <div class="branch-grp"><div class="branch-grp-head"><span class="bname">⎇ main</span><button class="badd" data-new-convo="main" title="New conversation on main">+</button></div><button class="wt-row"><span style="width:14px"></span><span class="wt-title">Protocol v2 echo tests</span></button></div>
       </div>
     </div>
 
@@ -1338,15 +1346,6 @@
         </div>
       </header>
 
-      <div class="trust-banner" id="trustBanner">
-        <span class="st waiting"></span>
-        <div class="tb-msg">
-          <b>.vizier/settings.json changed</b> — adds <code>shell:cargo *</code> to allowed commands.
-          <small>Effective permissions stay clamped to your accepted snapshot until you accept. Allowed shell programs can still write outside the folder.</small>
-        </div>
-        <button class="btn btn-secondary" data-diff=".vizier/settings.json" style="height:28px;font-size:12px;">Review file</button>
-        <button class="btn btn-primary" id="acceptTrustBtn" style="height:28px;font-size:12px;">Accept</button>
-      </div>
       <div class="review-tabs hidden" id="reviewTabs"></div>
       <div class="chat-scroll" id="chatScroll">
         <div class="chat-col" id="chatCol"></div>
@@ -1359,6 +1358,7 @@
           <span>Commands run on host <strong style="font-weight:500;color:var(--vz-text);">ganesh-mbp</strong></span>
         </div>
 
+        <div id="answerDock"></div>
         <div class="activity-strip hidden" id="activityStrip"></div>
         <div class="composer">
           <!-- @file Mention Popover -->
@@ -1547,7 +1547,8 @@ test result: ok. 6 passed; 0 failed; 0 ignored</div>
         + (T.build.amended ? `<div class="record">${T.build.amended}</div>`
           : `<div class="card"><h4>Change R3?</h4><div class="was"><b>Agreed</b><span>A client that reconnects misses nothing.</span></div><div class="now"><b>New</b><span>A client that reconnects is told it missed events, and reloads the conversation.</span></div><p>Keeping it as agreed means storing events, about two more files and a new table.</p><div class="card-foot"><span class="note">R4 continues meanwhile</span><button class="btn btn-secondary" data-act="keep">Keep as agreed</button><button class="btn btn-primary" data-act="amend">Change R3</button></div></div>`)
         + (T.build.approval ? `<div class="record">${T.build.approval}</div>`
-          : `<div class="approval-card"><div class="approval-head"><h4><span class="st waiting"></span>Permission needed · commit</h4><span class="mono" style="font-size:11px;color:var(--vz-text-faint);">preset: balanced</span></div><div class="approval-cmd">git commit -m "fix(stream): evict lagged ws subscribers"</div><div class="approval-foot"><span class="note">Rule: <code>commit</code> asks under balanced</span><button class="btn btn-ghost" data-approve="deny">Don't allow</button><button class="btn btn-secondary" data-approve="always">Always allow commit</button><button class="btn btn-primary" data-approve="once">Allow once</button></div></div>`), "11:46")
+          : `<div class="approval-card"><div class="approval-head"><h4><span class="st permission"></span>Permission needed · commit</h4><span class="mono" style="font-size:11px;color:var(--vz-text-faint);">preset: balanced</span></div><div class="approval-cmd">git commit -m "fix(stream): evict lagged ws subscribers"</div><div class="approval-foot"><span class="note">Rule: <code>commit</code> asks under balanced</span><button class="btn btn-ghost" data-approve="deny">Don't allow</button><button class="btn btn-secondary" data-approve="always">Always allow commit</button><button class="btn btn-primary" data-approve="once">Allow once</button></div></div>`)
+        + settingsCard(), "11:46")
     },
     drift: {
       name: "Retry failed webhooks", branch: "master", stat: "",
@@ -1603,7 +1604,21 @@ test result: ok. 6 passed; 0 failed; 0 ignored</div>
     "Readme.md": [["del", "Agents recieve messages from any channel."], ["add", "Agents receive messages from any channel."]]
   };
 
-  let cur = "build", view = "review", tab = "spec", open = null, pendingQuote = null, unread = 0, liveActivity = { state: "wait", text: "Needs you · R3 reconnect behavior" };
+  let cur = "build", view = "review", tab = "spec", open = null, pendingQuote = null, unread = 0, liveActivity = null, settingsAccepted = false, dockSmall = false;
+  const SETTINGS = { title: ".vizier/settings.json changed", note: "Allows <code>shell:cargo *</code> without asking. The old rules hold until you accept. A command you allow can still write outside the folder.",
+    acts: `<button class="btn btn-secondary" data-diff=".vizier/settings.json">Review file</button><button class="btn btn-primary" data-accept-settings>Accept</button>` };
+  const settingsCard = () => settingsAccepted ? "" : `<div class="approval-card"><div class="approval-head"><h4><span class="st settings"></span>${SETTINGS.title}</h4></div><div class="dock-foot"><span class="note">${SETTINGS.note}</span>${SETTINGS.acts}</div></div>`;
+  // What waits for the person, above the message box on Review and Browser: what blocks the agent first, the settings last.
+  function dockHtml() {
+    const asked = [];
+    if (cur === "build" && !T.build.approval) asked.push({ title: "Commit the changes?", body: `<div class="approval-cmd">git commit -m "fix(stream): evict lagged ws subscribers"</div>`, note: "Commits ask under balanced.",
+      acts: `<button class="btn btn-ghost" data-approve="deny">Don't allow</button><button class="btn btn-secondary" data-approve="always">Always allow commit</button><button class="btn btn-primary" data-approve="once">Allow once</button>` });
+    if (!settingsAccepted) asked.push(SETTINGS);
+    const [a] = asked;
+    if (!a) return "";
+    if (dockSmall) return `<div class="answer-dock small"><div class="dock-head"><span class="st ${a === SETTINGS ? "settings" : "permission"}"></span><span class="grow">${a.title}</span>${asked.length > 1 ? `<small>+${asked.length - 1} more</small>` : ""}<button data-dock-size>Answer</button></div></div>`;
+    return `<div class="answer-dock"><div class="dock-head"><span class="st ${a === SETTINGS ? "settings" : "permission"}"></span><span class="grow">${a.title}</span>${asked.length > 1 ? `<small>1 of ${asked.length}</small>` : ""}<button data-view="chat">View in Chat →</button><button data-dock-size aria-label="Make smaller">⌄</button></div>${a.body || ""}<div class="dock-foot"><span class="note">${a.note}</span>${a.acts}</div></div>`;
+  }
   let docMode = "structured", fileMode = "file";
   let openTabs = [
     { id: "spec", label: "spec.md" },
@@ -1791,7 +1806,7 @@ test result: ok. 6 passed; 0 failed; 0 ignored</div>
       const rows = items.map(([id, x]) => {
         const k = x.spec ? worst(x.spec) : null;
         const fact = !x.spec ? "" : shaping(id) ? "draft" : count(x.spec);
-        return `<button class="wt-row ${id === cur ? "active" : ""}" data-thread="${id}">${k ? `<span class="st ${k}" title="${WORD[k]}"></span>` : `<span style="width:7px"></span>`}<span class="wt-title">${x.name}</span><span class="fact">${fact}</span></button>`;
+        return `<button class="wt-row ${id === cur ? "active" : ""}" data-thread="${id}">${k ? `<span class="st ${k}" title="${WORD[k]}"></span>` : `<span style="width:14px"></span>`}<span class="wt-title">${x.name}</span><span class="fact">${fact}</span></button>`;
       }).join("");
       return `<div class="branch-grp"><div class="branch-grp-head"><span class="bname">⎇ ${esc(branch)}</span>${isWt ? `<span class="btag">wt</span>` : ""}<button class="badd" data-new-convo="${esc(branch)}" title="New conversation on ${esc(branch)}">+</button></div>${rows}</div>`;
     }).join("");
@@ -1847,10 +1862,12 @@ test result: ok. 6 passed; 0 failed; 0 ignored</div>
     if (chatTab) chatTab.textContent = unread ? `Chat · ${unread}` : "Chat";
     const strip = $("activityStrip");
     if (strip) {
-      const showStrip = view !== "chat" && liveActivity;
+      const dock = view === "chat" ? "" : dockHtml();
+      $("answerDock").innerHTML = dock;
+      const showStrip = view !== "chat" && !dock && liveActivity;
       strip.classList.toggle("hidden", !showStrip);
       if (showStrip) {
-        const dot = liveActivity.state === "running" ? `<span class="dot-live"></span>` : liveActivity.state === "wait" ? `<span class="dot-wait"></span>` : `<span class="dot-live" style="opacity:.45;"></span>`;
+        const dot = liveActivity.state === "running" ? `<span class="st building"></span>` : `<span class="st proven"></span>`;
         strip.innerHTML = `${dot}<span class="mono-step">${esc(liveActivity.text)}</span><button data-dismiss-activity>Dismiss</button><button data-view="chat">View in Chat →</button>`;
       }
     }
@@ -1906,7 +1923,8 @@ test result: ok. 6 passed; 0 failed; 0 ignored</div>
       T.build.approval = a === "once" ? "Allowed once: git commit (ran, exit 0)" : a === "always" ? "Always allowed: commit (saved to .vizier/settings.local.json)" : "Denied: git commit";
       render();
     }
-    else if (at("#acceptTrustBtn")) { $("trustBanner").classList.add("hidden"); }
+    else if (at("[data-accept-settings]")) { settingsAccepted = true; render(); }
+    else if (at("[data-dock-size]")) { dockSmall = !dockSmall; render(); }
     else if (at("#openProjectBtn")) { $("openProjectModal").classList.add("open"); $("openProjectFolder").focus(); }
     else if (at("#openNewBranchBtn")) { $("branchPopover").classList.remove("open"); $("newBranchModal").classList.add("open"); $("newBranchName").focus(); }
     else if ((el = at("[data-close-modal]"))) { $(el.dataset.closeModal).classList.remove("open"); }

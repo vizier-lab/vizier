@@ -19,6 +19,7 @@ import { useApps } from '../../stores/apps'
 import { useCapabilities } from '../../stores/capabilities'
 import { useNav } from '../../stores/nav'
 import { useOmnisearch } from '../../stores/omnisearch'
+import { useProjects } from '../../stores/projects'
 import { useKeys } from '../../stores/shortcuts'
 import { building, pendingAgents } from '../../lib/pendingAgents'
 import { useRail } from '../../stores/rail'
@@ -51,6 +52,9 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const themeKeys = useKeys('switch-theme')
     const settingsKeys = useKeys('open-settings')
     const apps = useApps((s) => s.apps)
+    const projectsOn = useProjects((s) => s.available)
+    const lastAgent = useNav((s) => s.lastAgent)
+    const projectAgent = routeAgent ?? agents.find((a) => a.agent_id === lastAgent)?.agent_id ?? agents[0]?.agent_id
     const nameApp = useApps((s) => s.name)
     // A page being added: the rail shows where it would land.
     const proposed = useApps((s) => (s.naming?.page ? s.naming.title : null))
@@ -155,6 +159,17 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                       hint: 'Describe it, an agent builds it',
                       icon: 'layout' as const,
                       onSelect: () => nameApp({ title: '' }),
+                  },
+              ]
+            : []),
+        ...(projectsOn && projectAgent
+            ? [
+                  {
+                      id: 'project',
+                      label: 'Open a project',
+                      hint: `A folder for ${agents.find((a) => a.agent_id === projectAgent)?.name ?? projectAgent} to work in`,
+                      icon: 'folder' as const,
+                      onSelect: () => useProjects.getState().askToOpen(projectAgent),
                   },
               ]
             : []),

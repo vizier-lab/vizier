@@ -24,6 +24,8 @@ const NOT_PAGES = [
     '/:agentId/chat',
     '/:agentId/chat/read',
     '/:agentId/chat/:topicId',
+    '/:agentId/projects/:projectId',
+    '/:agentId/projects/:projectId/:topicId',
     '/:agentId/tasks/:slug',
     '/:agentId/tasks/:slug/edit',
     '/:agentId/triggers/:slug',

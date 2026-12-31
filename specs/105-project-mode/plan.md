@@ -42,7 +42,7 @@ Project Mode is a **client-side, desktop-app-only** feature (`app/src-tauri/src/
 | III. Self-contained | Pass. Works without git and without external services; local SQLite in the desktop app. |
 | IV. Portability | Pass with a limit: shell command rules parse POSIX shell lines; on Windows (PowerShell), commands not matching `commands.test` or an exact `shell` rule always ask. |
 | V. Errors and logging | Pass. Tool refusals return structured `status` JSON, never uncaught errors; file contents and command outputs are never logged. |
-| Design before UI | Pass. Single source-of-truth [Mockup](mockup.html) covers the workspace, approval card, trust banner, open-project dialog, and branch/worktree dialog in light and dark themes. |
+| Design before UI | Pass. Single source-of-truth [Mockup](mockup.html) covers the workspace, approval card, settings card, answers above the composer, open-project dialog, and branch/worktree dialog in light and dark themes. |
 | API carries its proto | N/A — all project routes are local desktop IPC (`/projects/…` answered by `app/src-tauri/src/shell.rs`, same as `/apps/…`), so no server REST/OpenAPI/proto changes are needed. |
 | End to end with dummyplug | [quickstart.md](quickstart.md) and `app/src-tauri/tests/projects.rs` (a `dummyplug` agent driving local project client tools, including Remote Mode lending). |
 | Apps & Remote Mode rules | Pass. Lives in `app/src-tauri/src/projects/`, never in `vizier-core`; tools carry `device: { label, remote: true }` and obey `borrower` / `revoke`. |
@@ -60,7 +60,7 @@ Reasons and alternatives are in [research.md](research.md).
 
 ## Known limit: what the policy cannot promise
 
-FR-021 asks for confirmation of every write outside the project. For `project_write_file` and `project_edit_file` this is exact (path canonicalization). For `project_run_command` it is not: once `cargo test` or `npm install` is allowed, the program it runs can write anywhere the OS user can. Rules inspect the command line, not OS syscalls. Until an OS sandbox (Seatbelt/Landlock) is added, the trust banner and docs state this plainly.
+FR-021 asks for confirmation of every write outside the project. For `project_write_file` and `project_edit_file` this is exact (path canonicalization). For `project_run_command` it is not: once `cargo test` or `npm install` is allowed, the program it runs can write anywhere the OS user can. Rules inspect the command line, not OS syscalls. Until an OS sandbox (Seatbelt/Landlock) is added, the settings card and docs state this plainly.
 
 ## Project Structure
 
@@ -98,7 +98,7 @@ app/src-tauri/src/
 │   └── tools/                           # project_* client tool declarations & dispatch
 ├── shell.rs                             # route /projects/* locally (like /apps/*), folder picker
 └── tests/projects.rs                    # dummyplug e2e (local + Remote Mode lending)
-design/src/components/                   # ReviewTabs, SourceView, RequirementRow, ActivityStrip, ApprovalCard; DiffView, FileTree, Composer
+design/src/components/                   # ReviewTabs, SourceView, RequirementRow, ActivityStrip, AnswerDock, ApprovalCard, SettingsCard; DiffView, FileTree, Composer
 webui/app/
 ├── routes/project.tsx
 ├── lib/clientTools/project.ts           # registers project_* with device: { label, remote: true }
@@ -117,7 +117,7 @@ Each step can be merged and leaves the app working.
 1. **Local store & path/git foundation** in `app/src-tauri/src/projects/` (SQLite, path confinement, `ignore` walker, git status/diff/branches/worktrees).
 2. **Deterministic policy engine** (`policy/`: settings, presets, command parser, trust-by-SHA256, approvals) with full table-driven tests before any write/command tool is wired. (Story 8)
 3. **Client tools & Remote Mode** (`project_*` tools declared with `device: { label, remote: true }`, recorded runs, `client_context` injection for branch/preset/instructions/skills).
-4. **Workspace UI** (`design/` components with stories first, then `webui/`: open project, sessions, `Chat | Review | Browser`, `Files`, `File | Diff`, live activity strip + Dismiss, approval card, trust banner). (Stories 1, 2, 4, 11)
+4. **Workspace UI** (`design/` components with stories first, then `webui/`: open project, sessions, `Chat | Review | Browser`, `Files`, `File | Diff`, live activity strip + Dismiss, approval and settings cards, answered from any tab). (Stories 1, 2, 4, 11)
 5. **Composer** (quote-reply from Review/Browser, `@` mentions, `/` project skills + built-in `/specify`, `/plan`, `/tasks`, active `AGENTS.md`). (Stories 3, 7, 10)
 6. **Git & external edit sync** (branch header, branch/worktree dialog, live refresh). (Stories 9, 12)
 7. **Specs & provenance** (parser, `Structured | Markdown`, evidence attachment & staleness, single spec proposal). (Story 5)

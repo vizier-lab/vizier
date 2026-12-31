@@ -15,7 +15,7 @@ import {
     type MentionMenuItem,
     type SkillMenuItem,
 } from '@vizier/design'
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { aborted, ApiError, isAborted } from '../../api/transport'
 import { entityToken, insertEntityLink } from '../../lib/entityLinks'
@@ -29,7 +29,9 @@ import { useSession } from '../../stores/session'
 import { draftFiles, draftReferences, draftText, useDrafts, type DraftFile } from '../../stores/chatDrafts'
 import { toast } from '../../stores/toasts'
 import { leaveBox } from '../../lib/sendMotion'
-import { referenceLabel, type Reference } from '../../lib/references'
+import { mentionToken, withoutMention } from '../../lib/projects'
+import { referenceLabel, referenceSource, type ProjectMention, type Reference } from '../../lib/references'
+import { ProjectReferencesContext } from '../shared/references'
 import { fileSize, overLimit, sentOf, uploadFile } from '../../lib/upload'
 import { WavRecorder } from '../../lib/wavRecorder'
 import type { VizierAttachment } from '../../api/frames'
@@ -67,6 +69,14 @@ function failure(e: unknown): string {
 }
 
 const files = (n: number) => (n === 1 ? '1 file' : `${n} files`)
+
+/** What `@` offers where a project is open. Keep it stable: a new one asks again. */
+export type ComposerMentions = {
+    /** The best matches for what was typed; for nothing typed, what is likely. */
+    search: (query: string) => Promise<ProjectMention[]>
+    /** How a command ended, quietly beside it. */
+    note?: (mention: ProjectMention) => string | undefined
+}
 
 type Props = {
     /** The conversation what is typed here belongs to (`draftKey`). Left out, it lasts as long as the box. */
@@ -118,7 +128,14 @@ type Props = {
     /** Work running behind the conversation, and what is open above the text. */
     work?: ComposerWork
     opened?: ComposerOpened | null
+    /** The host's own entries for the slash menu, before the agent's. Each says where it is from. */
+    skills?: SkillMenuItem[]
+    mentions?: ComposerMentions
 }
+
+const NO_SKILLS: SkillMenuItem[] = []
+
+const mentionItem = (m: ProjectMention, note?: string): MentionMenuItem => (m.kind === 'run' ? { kind: 'run', id: m.run, name: m.command, note } : { kind: m.kind, id: m.path, name: m.path, note })
 
 let pendingId = 1
 
@@ -165,6 +182,8 @@ export function Composer({
     bare,
     beforeTools,
     beforeSend,
+    skills: hostSkills = NO_SKILLS,
+    mentions,
 }: Props) {
     const mobile = useMobile()
     const made = useId()
@@ -247,6 +266,29 @@ export function Composer({
         input.current?.focus()
     }
 
+    // `@`: asked as the person types, a moment behind the keys.
+    const [mentioned, setMentioned] = useState<ProjectMention[] | null>(null)
+    const mentionQuery = mentions && dismissedAt !== value ? mentionToken(value)?.query : undefined
+    useEffect(() => {
+        if (!mentions || mentionQuery === undefined) return setMentioned(null)
+        let alive = true
+        const timer = setTimeout(() => void mentions.search(mentionQuery).then((found) => alive && setMentioned(found), () => alive && setMentioned([])), 80)
+        return () => {
+            alive = false
+            clearTimeout(timer)
+        }
+    }, [mentions, mentionQuery])
+
+    // It stands above the text as a chip, so the token it was typed as goes.
+    const pickMention = (item: MentionMenuItem) => {
+        const found = mentioned?.find((m) => m.kind === item.kind && 'id' in item && (m.kind === 'run' ? m.run : m.path) === item.id)
+        if (!found) return
+        useDrafts.getState().refer(key, found)
+        setValue(withoutMention)
+        setMentioned(null)
+    }
+    const project = useContext(ProjectReferencesContext)
+
     // Whether each half works in this window, or will once its model is downloaded.
     const { hears = 'off', speaks = 'off', hearing, voice: speaking } = agentVoice ?? {}
     const micHere = hears !== 'off' && hears !== 'elsewhere'
@@ -305,7 +347,11 @@ export function Composer({
     }, [recordedBlob])
 
     const agentSkills = useAgentSkills(agentId)
-    const skills = useMemo(() => [...BUILTIN, ...agentSkills], [agentSkills])
+    // Where the host has skills of its own, one of the agent's can share a name with one of them.
+    const skills = useMemo(
+        () => [...BUILTIN, ...hostSkills, ...(hostSkills.length ? agentSkills.map((s) => ({ ...s, source: 'agent' })) : agentSkills)],
+        [agentSkills, hostSkills]
+    )
 
     // The commands that put a slash command in the box. A side question is asked with what is typed
     // already; a checkpoint takes no words, so a draft steps aside until it has run or is cleared.
@@ -648,7 +694,15 @@ export function Composer({
                                 onDismiss: () => setDismissedAt(value),
                                 emptyText: 'Nothing matches.',
                             }
-                          : null
+                          : mentioned && mentionQuery !== undefined
+                            ? {
+                                  label: 'Files, folders and commands',
+                                  query: mentionQuery,
+                                  items: mentioned.map((m) => mentionItem(m, mentions?.note?.(m))),
+                                  onPick: pickMention,
+                                  onDismiss: () => setDismissedAt(value),
+                              }
+                            : null
                 }
                 value={value}
                 onValueChange={change}
@@ -751,8 +805,10 @@ export function Composer({
                     references.length > 0
                         ? references.map((r) => (
                               <ReferenceChip
-                                  key={r.kind + referenceLabel(r)}
+                                  key={r.kind + (referenceSource(r) ?? '') + referenceLabel(r)}
                                   kind={r.kind}
+                                  source={referenceSource(r)}
+                                  gone={project?.gone(r)}
                                   label={referenceLabel(r)}
                                   onRemove={() => setReferences(key, references.filter((x) => x !== r))}
                               />

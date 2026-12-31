@@ -25,17 +25,22 @@ export function QuestionCard({
     onSubmit,
     onDecline,
     refusal,
+    bare,
 }: {
     set: QuestionSetEntry
     onSubmit: (answer: QuestionAnswerPayload) => void
     onDecline: () => void
     /** The server's latest refusal of this set's answer; the card names the question and keeps what was typed. */
     refusal?: QuestionRefusal
+    /** Without its frame and title, inside something that has them. */
+    bare?: boolean
 }) {
     const [draft, setDraft] = useState<Draft>(() => initialDraft(set))
     const [errors, setErrors] = useState<Record<string, string>>({})
     const closed = set.state !== 'pending'
     const root = useRef<HTMLDivElement>(null)
+    // A set can be drawn twice, in the conversation and above the message box; their fields stay apart.
+    const uid = `${bare ? 'dock' : 'q'}-${set.set_id}`
 
     // The server's refusal lands on the question it names; one that names none is the card's own.
     const shownErrors = useMemo(() => {
@@ -107,7 +112,7 @@ export function QuestionCard({
         )
 
     const field = (question: Question) => {
-        const id = `q-${set.set_id}-${question.id}`
+        const id = `${uid}-${question.id}`
         const value = draft[question.id]
         if (question.type === 'text') {
             const text = typeof value === 'string' ? value : ''
@@ -155,6 +160,7 @@ export function QuestionCard({
     return (
         <div ref={root}>
             <QuestionSetCard
+                bare={bare}
                 title={set.title}
                 description={set.description}
                 error={cardError}
@@ -169,7 +175,7 @@ export function QuestionCard({
                         key={question.id}
                         data-question={question.id}
                         prompt={question.prompt}
-                        htmlFor={question.type === 'text' ? `q-${set.set_id}-${question.id}` : undefined}
+                        htmlFor={question.type === 'text' ? `${uid}-${question.id}` : undefined}
                         optional={question.optional}
                         help={question.help}
                         error={shownErrors[question.id]}

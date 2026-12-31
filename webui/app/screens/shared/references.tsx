@@ -23,3 +23,13 @@ export function useReplyAbout(): (file: { name: string; path?: string | null; go
         return () => referring.refer({ kind: 'file', name: known ?? name })
     }
 }
+
+export type ProjectReferences = {
+    /** Shows it where it is: the file at its lines, the page, the folder, the command. */
+    open: (reference: Reference) => void
+    /** It is known not to be there any more. */
+    gone: (reference: Reference) => boolean
+}
+
+/** Given by a project's workspace; elsewhere what a message says about a project leads nowhere. */
+export const ProjectReferencesContext = createContext<ProjectReferences | null>(null)
