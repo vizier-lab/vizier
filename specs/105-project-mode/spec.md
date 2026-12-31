@@ -208,6 +208,7 @@ Changes made outside the workspace — editing files in another IDE, or running 
 
 - **Empty project / no spec yet**: When a project has no spec, the **Spec** side-panel tab shows a clear empty state with a single action to start a spec rather than broken links or empty tables.
 - **Closing all Review tabs**: Closing the last open tab in **Review** shows a clean empty state prompting the user to pick a file from **Files** or an artifact from **Spec**.
+- **No project opened yet**: The agent sidebar shows only regular **Sessions** with no **Projects** section; a quiet **or open a project** action on new-session surfaces is the only discovery affordance, and the **Projects** section appears only after a first project is opened (and disappears again when the last one is closed).
 - **Long or multi-line quotes**: Quoting a long selection truncates cleanly in the composer chip and chat reference while preserving the full quoted context for the agent.
 - **Rapid agent updates**: Multiple rapid tool calls update the single-line activity strip smoothly without layout jitter or overflowing the composer width.
 - **Stale provenance after edits**: When code relevant to a previously `Proven` requirement changes, its status no longer claims `Proven` until re-verified by a fresh test run or check.
@@ -248,6 +249,7 @@ Changes made outside the workspace — editing files in another IDE, or running 
 - **FR-023**: The workspace header MUST show the active git branch for git-backed projects, and the user MUST be able to create a new branch or worktree from the workspace.
 - **FR-024**: A project MUST support multiple sessions with independent conversation histories sharing one working tree and spec artifacts; switching sessions MUST NOT mix messages or unread indicators between sessions.
 - **FR-025**: File and git changes made outside the workspace MUST be reflected automatically in the Files tree, open Review tabs/diffs, and the branch indicator without a manual refresh.
+- **FR-026**: Project Mode MUST use progressive disclosure outside the workspace: until a first project is opened, no **Projects** section appears in the agent sidebar (regular **Sessions** only) and discovery is a quiet **or open a project** action on new-session surfaces (fresh chat, conversation picker, rail create menu) on the desktop; once a project is opened, a collapsible **Projects** section appears above **Sessions**, and closing the last opened project hides it again.
 
 ### Key Entities *(include if feature involves data)*
 
