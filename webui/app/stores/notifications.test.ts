@@ -72,6 +72,24 @@ describe('unread chats', () => {
         expect(markChat).toHaveBeenCalledExactlyOnceWith('/scribe/chat/a')
     })
 
+    it('reads an app conversation opened beside its app, by its chat href', async () => {
+        useNotifications.setState({ chats: [chat('/scribe/chat/a?channel=vizier-webui-ap_1', 2)] })
+        useNotifications.getState().setViewing('/apps/ap_1/a')
+        expect(useNotifications.getState().chats).toEqual([])
+        expect(markChat).toHaveBeenCalledExactlyOnceWith('/scribe/chat/a?channel=vizier-webui-ap_1')
+    })
+
+    it('does not re-read the same conversation when only its query changes', async () => {
+        useNotifications.getState().setViewing('/scribe/chat/a?channel=vizier-webui-ap_1')
+        unread.mockResolvedValue([chat('/scribe/chat/a?channel=vizier-webui-ap_1', 1)])
+        // A mark-unread landing while it is open sticks: the same place again reads nothing.
+        useNotifications.getState().receive({ type: 'read', id: 1, read: false, counts })
+        await vi.waitFor(() => expect(useNotifications.getState().chats).toHaveLength(1))
+        useNotifications.getState().setViewing('/apps/ap_1/a')
+        expect(markChat).not.toHaveBeenCalled()
+        expect(useNotifications.getState().chats).toHaveLength(1)
+    })
+
     it('reads the conversation a page was reloaded on', async () => {
         unread.mockResolvedValue([chat('/scribe/chat/a')])
         useNotifications.getState().setViewing('/scribe/chat/a')

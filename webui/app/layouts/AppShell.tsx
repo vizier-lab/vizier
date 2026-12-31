@@ -66,7 +66,7 @@ export default function AppShell() {
 
 function Shell() {
     const navigate = useNavigate()
-    const { pathname } = useLocation()
+    const { pathname, search } = useLocation()
     const params = useParams()
     const matches = useMatches()
     const { can } = useSession()
@@ -142,8 +142,9 @@ function Shell() {
         resetNotifications()
         return useNotifications.getState().start()
     }, [resetNotifications])
-    // A reply to the conversation on screen is read on arrival, not toasted.
-    useEffect(() => setViewing(pathname), [pathname, setViewing])
+    // A reply to the conversation on screen is read on arrival, not toasted. The search rides
+    // along: an app conversation opened away from its app is on screen by its channel.
+    useEffect(() => setViewing(pathname + search), [pathname, search, setViewing])
     // The desktop app reopens each account where it was left.
     useEffect(() => {
         if (transport.authMode !== 'http') rememberRoute(pathname + location.search)

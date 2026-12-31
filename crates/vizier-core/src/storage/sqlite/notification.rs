@@ -397,12 +397,15 @@ impl NotificationStorage for SqlStorage {
         if agents.is_empty() {
             return Ok(vec![]);
         }
+        // Per row, not grouped: a conversation's href is re-derived from its session below, so
+        // rows stored under a bare chat path and rows stored under the channel's path are one
+        // conversation, counted once together.
         let sql = format!(
-            "SELECT n.agent_id, n.href, COUNT(*) FROM notification n \
+            "SELECT n.agent_id, n.href, n.source_session FROM notification n \
              LEFT JOIN notification_read r ON r.notification_id = n.id AND r.user_id = ? \
              WHERE n.agent_id IN ({}) AND n.created_at >= ? AND r.notification_id IS NULL \
                AND n.category = ? AND n.audience_user_id = ? \
-             GROUP BY n.agent_id, n.href",
+             ORDER BY n.id",
             marks(agents),
         );
         let mut params: Vec<Box<dyn ToSql>> = vec![Box::new(user_id.to_string())];
@@ -414,25 +417,42 @@ impl NotificationStorage for SqlStorage {
         let mut stmt = conn.prepare(&sql)?;
         let rows = stmt
             .query_map(params_from_iter(params.iter()), |row| {
-                Ok(ChatUnread {
-                    agent_id: row.get(0)?,
-                    href: row.get(1)?,
-                    unread: row.get::<_, i64>(2)?.max(0) as u64,
-                })
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                ))
             })?
             .collect::<sql::Result<Vec<_>>>()?;
-        Ok(rows)
+        drop(stmt);
+        drop(conn);
+        let mut chats: Vec<ChatUnread> = Vec::new();
+        for (agent_id, href, source_session) in rows {
+            let href = source_session
+                .as_deref()
+                .and_then(|json| serde_json::from_str::<crate::schema::VizierSession>(json).ok())
+                .map(|session| crate::notifications::conversation_href(&session))
+                .unwrap_or(href);
+            match chats.iter_mut().find(|chat| chat.agent_id == agent_id && chat.href == href) {
+                Some(chat) => chat.unread += 1,
+                None => chats.push(ChatUnread { agent_id, href, unread: 1 }),
+            }
+        }
+        Ok(chats)
     }
 
     async fn mark_chat_read(&self, user_id: &str, href: &str, at: Timestamp, agents: &[String]) -> Result<u64> {
         if agents.is_empty() {
             return Ok(0);
         }
+        // The href a client sends back is the one `chat_unread` derived; a row stored under
+        // the bare chat path matches by its path alone.
+        let bare = href.split('?').next().unwrap_or(href);
         let sql = format!(
             "INSERT INTO notification_read (user_id, notification_id, read_at) \
              SELECT CAST(? AS TEXT), n.id, CAST(? AS BIGINT) FROM notification n \
              WHERE n.agent_id IN ({}) AND n.created_at >= ? \
-               AND n.category = ? AND n.audience_user_id = ? AND n.href = ? \
+               AND n.category = ? AND n.audience_user_id = ? AND (n.href = ? OR n.href = ?) \
              ON CONFLICT DO NOTHING",
             marks(agents),
         );
@@ -445,6 +465,7 @@ impl NotificationStorage for SqlStorage {
         params.push(Box::new(NotificationCategory::ChatReply.as_str().to_string()));
         params.push(Box::new(user_id.to_string()));
         params.push(Box::new(href.to_string()));
+        params.push(Box::new(bare.to_string()));
         let conn = self.conn.lock()?;
         let inserted = conn.execute(&sql, params_from_iter(params.iter()))?;
         Ok(inserted as u64)
@@ -1014,6 +1035,46 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn chat_unread_derives_a_side_channel_conversations_href_from_its_session() {
+        use crate::schema::{VizierChannelId, VizierSession};
+        let (s, _d) = setup();
+        agent(&s, "a");
+        let at = crate::time::now();
+        let session = VizierSession(
+            "a".into(),
+            VizierChannelId::HTTP("ana".into(), "vizier-webui-ap_1".into()),
+            Some("topic-1".into()),
+        );
+        let reply = |key: &str, href: &str| {
+            let mut row = draft(key, "a", at);
+            row.audience_user_id = Some("ana".into());
+            row.category = NotificationCategory::ChatReply;
+            row.href = href.into();
+            row.source_session = Some(session.clone());
+            row
+        };
+        // One row stored under the bare chat path, one under the channel's: one conversation.
+        s.insert_notifications(&[
+            reply("chat:bare", "/a/chat/topic-1"),
+            reply("chat:named", "/a/chat/topic-1?channel=vizier-webui-ap_1"),
+        ])
+        .await
+        .unwrap();
+        let visible = ["a".to_string()];
+        let rows = s.chat_unread("ana", &visible).await.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].href, "/a/chat/topic-1?channel=vizier-webui-ap_1");
+        assert_eq!(rows[0].unread, 2);
+
+        // Reading it by the derived href reads both spellings.
+        assert_eq!(
+            s.mark_chat_read("ana", &rows[0].href, at, &visible).await.unwrap(),
+            2
+        );
+        assert_eq!(s.chat_unread("ana", &visible).await.unwrap(), vec![]);
+    }
+
+    #[tokio::test]
     async fn an_addressed_row_is_listed_counted_and_read_only_by_its_person() {
         let (s, _d) = setup();
         agent(&s, "a");
@@ -1110,6 +1171,7 @@ mod tests {
         deleting_an_agent_removes_its_notifications_and_read_rows_only,
         an_addressed_row_is_listed_counted_and_read_only_by_its_person,
         orphan_cleanup_drops_rows_for_agents_that_no_longer_exist,
+        chat_unread_derives_a_side_channel_conversations_href_from_its_session,
     );
 
     #[tokio::test]

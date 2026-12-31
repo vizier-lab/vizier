@@ -2,7 +2,9 @@ import { NotificationItem as Item } from '@vizier/design'
 import { useNavigate } from 'react-router'
 import type { NotificationItem } from '../../api/endpoints/notifications'
 import { feedTime } from '../../lib/format'
+import { notificationHref } from '../../lib/notifications'
 import { useAgents } from '../../stores/agents'
+import { useCapabilities } from '../../stores/capabilities'
 import { useNotifications } from '../../stores/notifications'
 
 type Props = {
@@ -20,6 +22,7 @@ export function NotificationRow({ item, onNavigate }: Props) {
     const navigate = useNavigate()
     const agents = useAgents((s) => s.agents)
     const markRead = useNotifications((s) => s.markRead)
+    const appsOn = useCapabilities((s) => s.apps)
     const name = agents.find((a) => a.agent_id === item.agent_id)?.name ?? item.agent_id
 
     return (
@@ -36,7 +39,7 @@ export function NotificationRow({ item, onNavigate }: Props) {
             onOpen={() => {
                 if (!item.read) void markRead(item.id, true)
                 onNavigate()
-                navigate(item.href)
+                navigate(appsOn ? notificationHref(item.href) : item.href)
             }}
             onToggleRead={() => void markRead(item.id, !item.read)}
         />

@@ -147,8 +147,12 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
     viewing: null,
 
     setViewing: (path) => {
+        // Only a move to another conversation reads it: a changed query on the same one (a
+        // search jump, say) must not undo a mark-unread made while it was open.
+        const viewing = get().viewing
+        const moved = !viewing || !samePath(viewing, path)
         set({ viewing: path })
-        readOpenChat()
+        if (moved) readOpenChat()
     },
 
     chats: [],

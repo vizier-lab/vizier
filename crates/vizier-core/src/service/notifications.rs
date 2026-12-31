@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use crate::{
     auth::Principal,
     notifications::cursor,
-    schema::{ChatUnread, NotificationCounts, NotificationFilter, NotificationItem, NotificationKind, NotificationPage, VizierSession},
+    schema::{ChatUnread, NotificationCategory, NotificationCounts, NotificationFilter, NotificationItem, NotificationKind, NotificationPage, VizierSession},
     service::{ServiceError, Services, overview::visible_agents},
     storage::{notification::NotificationStorage, session::SessionStorage},
     transport::InboxEvent,
@@ -38,6 +38,14 @@ pub(crate) async fn fill_titles(services: &Services, user: &Principal, items: &m
         let Some(session) = item.source_session.clone() else {
             continue;
         };
+        // A conversation row's href is derived from its session, so a row stored with a bare
+        // chat path still links to the channel its conversation is on.
+        if matches!(
+            item.category,
+            NotificationCategory::ChatReply | NotificationCategory::BackgroundWork
+        ) {
+            item.href = crate::notifications::conversation_href(&session);
+        }
         let owner = session.1.web_user().map(str::to_string);
         if owner.as_deref().is_some_and(|name| name != user.username) {
             item.title = None;

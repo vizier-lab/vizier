@@ -20,7 +20,7 @@ use crate::{
     schema::{
         EventAction, InsertedNotification, IntegrationFamily,
         NotificationCategory, NotificationDraft, NotificationTone, Requester, TaskRunState,
-        SessionHistory, SessionHistoryContent, VizierChannelId, VizierSession, APP_CHANNEL_PREFIX,
+        SessionHistory, SessionHistoryContent, VizierChannelId, VizierSession, WEBUI_SIDE_PREFIX,
         agent_change::AgentChange,
     },
     storage::{
@@ -478,7 +478,7 @@ fn draft(
 }
 
 /// The WebUI route of one conversation.
-fn conversation_href(session: &VizierSession) -> String {
+pub(crate) fn conversation_href(session: &VizierSession) -> String {
     // An app conversation opens in the app, on that conversation.
     if let Some(app_id) = session.1.app_id() {
         return match &session.2 {
@@ -486,9 +486,22 @@ fn conversation_href(session: &VizierSession) -> String {
             None => format!("/apps/{app_id}"),
         };
     }
-    match &session.2 {
+    let base = match &session.2 {
         Some(topic) => format!("/{}/chat/{}", session.0, topic),
         None => text::chat_href(&session.0),
+    };
+    // A side channel's conversation is not on the main chat: name its channel, so a client
+    // can open (and count) it where it lives instead of where the bare chat path points.
+    match &session.1 {
+        VizierChannelId::HTTP(_, channel)
+            if channel
+                .strip_prefix(WEBUI_SIDE_PREFIX)
+                .is_some_and(|name| !name.is_empty()) =>
+        {
+            let encoded: String = form_urlencoded::byte_serialize(channel.as_bytes()).collect();
+            format!("{base}?channel={encoded}")
+        }
+        _ => base,
     }
 }
 
@@ -719,6 +732,44 @@ mod tests {
         assert_eq!(mine[0].href, "/apps/ap_7Habits/sched-review");
         assert_eq!(mine[0].category, NotificationCategory::ChatReply);
         assert_eq!(mine[0].agent_id, "a");
+    }
+
+    #[tokio::test]
+    async fn a_side_channel_reply_names_its_channel_so_a_client_can_open_it_there() {
+        let (n, conn, _d) = setup();
+        agent(&conn, "a");
+        user(&conn, "u-ana", "ana");
+        // An app conversation today: the driver's chat on the app's side channel. The engine
+        // does not know it is an app's; the channel in the href is what a client needs.
+        let session = VizierSession(
+            "a".into(),
+            VizierChannelId::HTTP("ana".into(), "vizier-webui-ap_1".into()),
+            Some("topic-1".into()),
+        );
+        n.chat_replied(&session, "h-side", crate::time::now()).await;
+        let mine = n
+            .storage
+            .list_notifications("u-ana", &["a".into()], NotificationFilter::All, &[], None, 10)
+            .await
+            .unwrap();
+        assert_eq!(mine[0].href, "/a/chat/topic-1?channel=vizier-webui-ap_1");
+        assert_eq!(conversation_href(&session), mine[0].href);
+    }
+
+    #[test]
+    fn conversation_hrefs_name_only_side_channels() {
+        let href = |channel: VizierChannelId, topic: Option<&str>| {
+            conversation_href(&VizierSession("a".into(), channel, topic.map(str::to_string)))
+        };
+        let main = VizierChannelId::HTTP("ana".into(), "vizier-webui".into());
+        assert_eq!(href(main.clone(), Some("t1")), "/a/chat/t1");
+        assert_eq!(href(main, None), "/a/chat");
+        let side = VizierChannelId::HTTP("ana".into(), "vizier-webui-ap_1".into());
+        assert_eq!(href(side.clone(), Some("t1")), "/a/chat/t1?channel=vizier-webui-ap_1");
+        assert_eq!(href(side, None), "/a/chat?channel=vizier-webui-ap_1");
+        // A channel that is not the WebUI's own keeps the bare chat path, as before.
+        let rest = VizierChannelId::HTTP("ana".into(), "web".into());
+        assert_eq!(href(rest, Some("t1")), "/a/chat/t1");
     }
 
     #[tokio::test]
