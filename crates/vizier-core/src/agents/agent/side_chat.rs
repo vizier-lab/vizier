@@ -59,6 +59,7 @@ impl VizierAgent {
                 chat_tokens,
                 last,
                 session: Some(session.clone()),
+                embedder: self.indexer.as_ref().and_then(|i| i.embedder()),
             };
             if let Err(e) = model.choose_with_route(&self.deps, &self.config, input).await {
                 tracing::debug!("side chat route choice failed: {e}");

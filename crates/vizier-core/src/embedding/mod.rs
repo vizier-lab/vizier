@@ -43,6 +43,7 @@ pub trait VizierEmbeddingModel {
 pub struct VizierEmbedder {
     model: Arc<Box<dyn VizierEmbeddingModel + Sync + Send + 'static>>,
     meter: Option<MediaMeter>,
+    semantic: bool,
 }
 
 impl VizierEmbedder {
@@ -50,7 +51,19 @@ impl VizierEmbedder {
         Self {
             model: Arc::new(Box::new(model)),
             meter: None,
+            semantic: true,
         }
+    }
+
+    fn non_semantic(mut self) -> Self {
+        self.semantic = false;
+        self
+    }
+
+    /// Whether this embedder produces meaningful semantic vectors (false for the offline
+    /// `dummyplug` byte-sum embedder).
+    pub fn is_semantic(&self) -> bool {
+        self.semantic
     }
 
     fn metered(mut self, meter: MediaMeter) -> Self {
@@ -100,7 +113,9 @@ impl VizierEmbedder {
             deps.storage.clone(),
         );
         if *provider == EmbeddingProvider::Dummyplug {
-            return Ok(Self::build(media::dummyplug::DummyplugEmbeddings).metered(meter));
+            return Ok(Self::build(media::dummyplug::DummyplugEmbeddings)
+                .non_semantic()
+                .metered(meter));
         }
         let Some(id) = provider.credentials() else {
             let variant = crate::config::embedding::LocalEmbeddingModelVariant::from_name(&model)

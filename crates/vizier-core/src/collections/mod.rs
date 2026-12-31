@@ -3,3 +3,4 @@
 pub mod pauses;
 pub mod reader;
 pub mod route;
+pub mod semantic;

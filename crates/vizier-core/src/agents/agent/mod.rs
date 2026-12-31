@@ -1047,6 +1047,7 @@ impl VizierAgent {
                 chat_tokens,
                 last,
                 session: Some(session.clone()),
+                embedder: self.indexer.as_ref().and_then(|i| i.embedder()),
             };
             if let Err(e) = turn_model.choose_with_route(&self.deps, &self.config, input).await {
                 tracing::debug!("collection route choice failed: {e}");

@@ -12,9 +12,11 @@ use crate::{
         pauses::ModelPauses,
         reader::{self, Reading},
         route::{self, RuleChoice, RuleContext},
+        semantic::{self, TopicEmbeddingCache},
     },
     config::provider::ProviderId,
     dependencies::VizierDependencies,
+    embedding::VizierEmbedder,
     llm::{
         self, Effort, CompletionModel, CompletionRequest, CompletionResponse, ContextSource,
         LlmError,
@@ -66,6 +68,7 @@ type BuiltModels = HashMap<(ProviderId, String, Option<Effort>, bool), Candidate
 #[derive(Clone, Default)]
 pub struct ModelCache {
     built: Arc<Mutex<BuiltModels>>,
+    topic_embeddings: TopicEmbeddingCache,
 }
 
 #[derive(Clone)]
@@ -90,6 +93,7 @@ pub struct RouteInput {
     pub chat_tokens: u64,
     pub last: Option<RouteInfo>,
     pub session: Option<VizierSession>,
+    pub embedder: Option<Arc<VizierEmbedder>>,
 }
 
 /// Who the work is for: the agent's owner, or the person who chose a model for one turn.
@@ -120,6 +124,7 @@ pub struct VizierModel {
     usage_by_model: Arc<Mutex<HashMap<(ProviderId, String), TokenCounts>>>,
     last_context_size: Arc<Mutex<Option<u64>>>,
     checkpoint_threshold: f64,
+    topic_embeddings: TopicEmbeddingCache,
 }
 
 impl VizierModel {
@@ -339,6 +344,7 @@ impl VizierModel {
             .filter(|last| last.collection == collection.collection);
         let has_images = input.has_images;
         let chat_tokens = input.chat_tokens;
+        let has_last = last.is_some();
         let choice = route::choose_rule(
             RuleContext {
                 rules: &collection.rules,
@@ -354,9 +360,19 @@ impl VizierModel {
             |real| self.candidate_for(real).is_some(),
             |topics| {
                 let session = input.session.clone();
+                let embedder = input.embedder.clone();
                 async move {
-                    self.ask_reader(deps, agent_config, topics, message, &input.earlier, session)
-                        .await
+                    self.ask_reader(
+                        deps,
+                        agent_config,
+                        topics,
+                        message,
+                        &input.earlier,
+                        session,
+                        embedder.as_deref(),
+                        has_last,
+                    )
+                    .await
                 }
             },
         )
@@ -407,6 +423,7 @@ impl VizierModel {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn ask_reader(
         &self,
         deps: &VizierDependencies,
@@ -415,7 +432,23 @@ impl VizierModel {
         message: &str,
         earlier: &[String],
         session: Option<VizierSession>,
+        embedder: Option<&VizierEmbedder>,
+        has_last: bool,
     ) -> Option<Reading> {
+        if let Some(embedder) = embedder.filter(|e| e.is_semantic())
+            && let Some(reading) = semantic::classify(
+                embedder,
+                &self.topic_embeddings,
+                &topics,
+                message,
+                true,
+                has_last,
+            )
+            .await
+        {
+            tracing::debug!(?reading, "collection topic routed by semantic pre-classifier");
+            return Some(reading);
+        }
         let collection = self.collection.as_ref()?;
         let reader = collection.reader.as_ref()?;
         if self
@@ -428,10 +461,18 @@ impl VizierModel {
             max_attempts: 1,
             ..Default::default()
         };
-        let candidate =
-            match build_real(deps, agent_config, &reader.provider, &reader.model, None, false, None, &no_retry)
-                .await
-            {
+        let candidate = match build_real(
+            deps,
+            agent_config,
+            &reader.provider,
+            &reader.model,
+            Some(Effort::Off),
+            false,
+            None,
+            &no_retry,
+        )
+        .await
+        {
                 Ok(candidate) => candidate,
                 Err(e) => {
                     tracing::debug!(provider = %reader.provider, model = %reader.model, "collection reader could not be built: {e}");
@@ -724,6 +765,7 @@ impl VizierModel {
             usage_by_model: Default::default(),
             last_context_size: Default::default(),
             checkpoint_threshold: 0.8,
+            topic_embeddings: TopicEmbeddingCache::new(),
         }
     }
 
@@ -795,6 +837,7 @@ impl VizierModel {
                 usage_by_model: Default::default(),
                 last_context_size: Default::default(),
                 checkpoint_threshold: agent_config.checkpoint_threshold,
+                topic_embeddings: cache.map(|c| c.topic_embeddings.clone()).unwrap_or_default(),
             });
         }
         let sized = agent_config.is_chat_model(&choice.provider, &choice.model);
@@ -965,6 +1008,7 @@ impl VizierModel {
             usage_by_model: Default::default(),
             last_context_size: Default::default(),
             checkpoint_threshold: agent_config.checkpoint_threshold,
+            topic_embeddings: cache.map(|c| c.topic_embeddings.clone()).unwrap_or_default(),
         })
     }
 }

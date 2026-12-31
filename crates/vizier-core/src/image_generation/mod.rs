@@ -326,9 +326,12 @@ impl VizierImageGen {
                         max_attempts: 1,
                         ..Default::default()
                     };
-                    let overrides = crate::llm::resolve::ModelOverrides::default();
+                    let overrides = crate::llm::resolve::ModelOverrides {
+                        effort: Some(crate::llm::effort::Effort::Off),
+                        ..Default::default()
+                    };
                     let mut resolved = crate::llm::resolve::resolve(&deps, &reader.provider, &reader.model, &overrides).await.ok()?;
-                    crate::llm::resolve::fill_from_provider(&mut resolved, &deps.http, None).await;
+                    crate::llm::resolve::fill_from_provider(&mut resolved, &deps.http, overrides.effort).await;
                     let chat = crate::llm::build(resolved, deps.http.clone(), no_retry);
                     let request = reader::build_request(&topics, &prompt, &[], false);
                     let deadline = Some(tokio::time::Instant::now() + std::time::Duration::from_secs(5));
