@@ -6,6 +6,8 @@ import { PageCrown } from "../PageCrown/PageCrown";
 
 export type InsetPanelProps = {
   title: string;
+  /** Stands in the title's place: the tabs of a panel that holds several things. */
+  bar?: ReactNode;
   /** Actions that stay at the foot, right-aligned. */
   footer?: ReactNode;
   onClose: () => void;
@@ -17,7 +19,7 @@ export type InsetPanelProps = {
  * or `SplitInsets` makes for it: a plain title, a close button and a body that scrolls. It takes
  * the focus when asked through its ref, and covers nothing, so the page stays in use.
  */
-export const InsetPanel = forwardRef<HTMLDivElement, InsetPanelProps>(function InsetPanel({ title, footer, onClose, children }, ref) {
+export const InsetPanel = forwardRef<HTMLDivElement, InsetPanelProps>(function InsetPanel({ title, bar, footer, onClose, children }, ref) {
   const [scrolled, setScrolled] = useState(false);
   return (
     <motion.div
@@ -29,7 +31,7 @@ export const InsetPanel = forwardRef<HTMLDivElement, InsetPanelProps>(function I
     >
       <PageCrown />
       <header className="relative z-10 flex min-h-64 shrink-0 items-center gap-12 pr-12 pl-20">
-        <h2 className="min-w-0 flex-1 truncate type-heading text-fg">{title}</h2>
+        {bar ? <div className="flex min-w-0 flex-1">{bar}</div> : <h2 className="min-w-0 flex-1 truncate type-heading text-fg">{title}</h2>}
         <IconButton variant="ghost" icon="close" aria-label="Close" onClick={onClose} />
       </header>
       {/* Reaches a little up behind the header, so what goes out does so below its title. */}

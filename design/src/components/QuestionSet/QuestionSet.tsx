@@ -15,6 +15,8 @@ export type QuestionSetCardProps = {
   onDismiss: () => void;
   /** Faint, at the end of the footer: what is still unanswered, "1 left". */
   remaining?: ReactNode;
+  /** Without its frame and title, inside something that has them. */
+  bare?: boolean;
   children: ReactNode;
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
@@ -31,6 +33,7 @@ export function QuestionSetCard({
   onSubmit,
   onDismiss,
   remaining,
+  bare,
   children,
   className,
   ...rest
@@ -39,12 +42,12 @@ export function QuestionSetCard({
     <div
       role="group"
       aria-label={title ?? "Questions from the agent"}
-      className={cx("flex max-w-540 flex-col gap-20 rounded-lg border border-border bg-panel p-16", className)}
+      className={cx("flex flex-col", bare ? "gap-12" : "max-w-540 gap-20 rounded-lg border border-border bg-panel p-16", className)}
       {...rest}
     >
-      {(title || description) && (
+      {((title && !bare) || description) && (
         <div className="flex flex-col gap-2">
-          {title && <h3 className="type-heading text-fg">{title}</h3>}
+          {title && !bare && <h3 className="type-heading text-fg">{title}</h3>}
           {description && <p className="type-ui-para text-muted">{description}</p>}
         </div>
       )}

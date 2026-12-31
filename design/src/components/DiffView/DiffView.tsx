@@ -42,6 +42,8 @@ export function DiffView({ title, lines, variant = "prose", restoreLabel, onRest
             ) : (
               <li
                 key={i}
+                // The line in the file as it is now, for a host that asks where a selection is.
+                data-line={l.newNo}
                 className={cx(
                   "grid grid-cols-[40px_40px_16px_1fr] gap-x-4 px-8 type-code-block",
                   l.kind === "add" && "bg-live-bg text-live-text",

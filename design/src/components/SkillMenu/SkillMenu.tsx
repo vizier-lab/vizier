@@ -8,6 +8,8 @@ export type SkillMenuItem = {
   description: string;
   /** In a Workspace: the member agents that have it, so `/name @` offers only those. */
   agents?: string[];
+  /** Where it comes from, when that is worth saying: "project". Two skills can share a name. */
+  source?: string;
 };
 
 export type SkillMenuProps = {
@@ -49,7 +51,7 @@ export function SkillMenu({ items, query, active, onPick, onActiveChange, touch,
         >
           {items.map((s, i) => (
             <div
-              key={s.name}
+              key={`${s.source ?? ""}/${s.name}`}
               id={`${id}-${i}`}
               role="option"
               aria-selected={i === active}
@@ -66,6 +68,7 @@ export function SkillMenu({ items, query, active, onPick, onActiveChange, touch,
               {/* A phone shows the names alone: twenty characters of clipped prose is noise. */}
               <span className="flex min-w-0 items-baseline gap-8 max-sm:hidden">
                 <span className="min-w-0 truncate type-small text-muted">{s.description}</span>
+                {s.source && <span className="ml-auto shrink-0 type-mono-xs text-faint">{s.source}</span>}
                 {s.agents && s.agents.length > 0 && (
                   <span className="ml-auto shrink-0 type-mono-xs text-faint">{s.agents.map((a) => `@${a}`).join(" ")}</span>
                 )}
