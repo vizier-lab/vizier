@@ -39,8 +39,8 @@ export default function ProjectRoute() {
     const open = useCallback((next: string) => navigate(projectHref(agentId, projectId, next)), [agentId, projectId, navigate])
 
     if (project) return topicId ? <ProjectWorkspace project={project} topicId={topicId} branch={(state as { branch?: string } | null)?.branch} onNavigate={open} /> : null
-    // The folder is on another computer. What was said is the agent's, and can be read and answered here.
-    if (!available && topicId) return <OutsideAppChat agentId={agentId} channel={projectChannel(projectId)} topicId={topicId} meta="webui · from a project" />
+    // Closed, or on another computer. What was said is the agent's, and can be read and answered here.
+    if (topicId && (!available || looked)) return <OutsideAppChat agentId={agentId} channel={projectChannel(projectId)} topicId={topicId} meta="webui · from a project" />
     if (available && !looked) return null
     return (
         <div className="flex min-h-0 flex-1 items-center justify-center p-24">

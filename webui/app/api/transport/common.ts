@@ -192,6 +192,8 @@ export interface DesktopBrowser {
     /** The account's agents that have browsed here, the latest first. */
     saved(): Promise<SavedBrowser[]>
     forgetSignins(agentId: string): Promise<{ closed: number }>
+    /** The words marked on the page; none without a browser. */
+    selection(key: BrowserKey): Promise<{ text: string; url: string; title: string } | null>
 }
 
 /** An agent's browser as it was left, with what it is signed in to. */
@@ -379,12 +381,31 @@ export type AppTools = {
     notes: string[]
 }
 
+export type ProjectTools = {
+    tools: { name: string; category: string; description: string; input_schema: object; timeout_secs: number }[]
+    category: { name: string; description: string }
+    notes: string[]
+}
+
+/** The folders on this computer that agents work in. Reading them is an ordinary `/projects` request. */
+export interface DesktopProjects {
+    /** What a project's conversation declares, and what the project is now. */
+    tools(projectId: string, topicId: string): Promise<ProjectTools>
+    call(call: { projectId: string; topicId: string; callId: string; tool: string; args: Record<string, unknown> }): Promise<unknown>
+    /** End a running call; one that is over already is no error. */
+    cancel(callId: string): Promise<void>
+    /** Asks for a folder; null where that was called off. */
+    pickFolder(): Promise<string | null>
+    onChanged(fn: (event: unknown) => void): Promise<() => void>
+}
+
 export type AppToolCall = { appId: string; agentId: string; topicId: string; tool: string; args: Record<string, unknown> }
 
 /** A tool's result, with the files it hands to the conversation. */
 export type AppToolAnswer = { result: unknown; files: { name: string; content: string }[] }
 
 export interface DesktopShell {
+    projects: DesktopProjects
     browser: DesktopBrowser
     companion: DesktopCompanion
     speech: DesktopSpeech

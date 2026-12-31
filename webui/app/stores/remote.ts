@@ -100,7 +100,7 @@ function lendAgain(key: string) {
     const { me, hosted } = useRemote.getState()
     const chat = chats.get(key)
     if (!me || !chat || !hosted[key]) return
-    const lent = remoteTools(chat.agentId)
+    const lent = remoteTools(chat.agentId, key)
     if (!lent.client_tools.length) {
         void useRemote.getState().turnOff(chat.agentId, chat.topicId)
         return
@@ -143,7 +143,7 @@ export const useRemote = create<RemoteStore>()((set, get) => ({
         const me = await whoAmI()
         if (!me) return { ok: false, reason: 'refused' }
         if (get().hosted[key]) return { ok: true }
-        const lent = remoteTools(agentId)
+        const lent = remoteTools(agentId, key)
         if (!lent.client_tools.length) return { ok: false, reason: 'no_tools' }
         const chat = { agentId, topicId }
         chats.set(key, chat)
@@ -344,13 +344,14 @@ useConnection.subscribe((state, before) => {
     }
 })
 
+/** Lends what a conversation offers now, where that is not what it lent before. */
+export function offerChanged(key: string) {
+    const chat = chats.get(key)
+    if (chat && useRemote.getState().hosted[key] && lentNow.get(key) !== fingerprint(remoteTools(chat.agentId, key))) lendAgain(key)
+}
+
 // What the person turned off, or on, in the app is lent that much less, or more, at once.
-useAgentAccess.subscribe(() => {
-    for (const key of Object.keys(useRemote.getState().hosted)) {
-        const chat = chats.get(key)
-        if (chat && lentNow.get(key) !== fingerprint(remoteTools(chat.agentId))) lendAgain(key)
-    }
-})
+useAgentAccess.subscribe(() => Object.keys(useRemote.getState().hosted).forEach(offerChanged))
 
 // A reload forgets what this window lent, so the other devices are told now.
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => void useRemote.getState().turnOffAll())

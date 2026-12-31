@@ -1,0 +1,51 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
+vi.mock('../api/client', async (original) => ({ ...(await original<typeof import('../api/client')>()), api }))
+const { ApiError } = await import('../api/client')
+const { liveProjects } = await import('./projectsLive')
+const { ChangedOnDisk } = await import('./projects')
+const { useTurns } = await import('./turns')
+const { emptyTopic } = await import('../lib/frames')
+
+const host = liveProjects()
+const scope = { agentId: 'a', projectId: 'p/1', topicId: 't' }
+const turning = (topic: string) => useTurns.setState({ topics: { [`a/${topic}`]: { ...emptyTopic(), phase: 'thinking' } as never } })
+
+beforeEach(() => {
+    vi.resetAllMocks()
+    useTurns.setState({ topics: {} })
+})
+
+it('names the conversation and the path in the address', async () => {
+    await host.file(scope, 'src/a b.ts')
+    expect(api.get).toHaveBeenCalledWith('/projects/p%2F1/file?session=t&path=src%2Fa+b.ts')
+})
+
+it('tells a file that changed on disk from any other failure', async () => {
+    api.put.mockRejectedValueOnce(new ApiError(409, 'changed_on_disk', 'It changed.')).mockRejectedValueOnce(new ApiError(500, undefined, 'No.'))
+    await expect(host.save(scope, 'a', 'x', 's')).rejects.toBeInstanceOf(ChangedOnDisk)
+    await expect(host.save(scope, 'a', 'x', 's')).rejects.not.toBeInstanceOf(ChangedOnDisk)
+})
+
+it('starts a turn for an answer only when the call that asked is over', async () => {
+    const clientEvent = vi.fn()
+    useTurns.setState({ clientEvent })
+    api.post.mockResolvedValueOnce({ resume: null }).mockResolvedValueOnce({ resume: { call_id: 'c1', text: 'Go on.' } })
+    await host.answer(scope, 'x', 'once')
+    expect(clientEvent).not.toHaveBeenCalled()
+    await host.answer(scope, 'x', 'once')
+    expect(clientEvent).toHaveBeenCalledWith('a', 't', 'Go on.', undefined, 'c1')
+})
+
+it('leaves the files of an agent at work alone', async () => {
+    const sessions = [{ topic_id: 't', branch: 'main', worktree: false }, { topic_id: 'u', branch: 'main', worktree: false }]
+    api.get.mockResolvedValue(sessions)
+    turning('u')
+    await expect(host.branch(scope, 'x', { create: true, worktree: false })).rejects.toThrow('working in this folder')
+    // In a folder of its own it changes nothing for the other one.
+    await host.branch(scope, 'x', { create: true, worktree: true })
+    turning('t')
+    await expect(host.branch(scope, 'x', { create: true, worktree: true })).rejects.toThrow('working')
+    expect(api.post).toHaveBeenCalledTimes(1)
+})

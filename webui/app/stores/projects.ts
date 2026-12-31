@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { ApprovalAnswer } from '@vizier/design'
 import { listTopics } from '../api/endpoints/chat'
+import { isDesktop, transportReady } from '../api/transport'
 import {
     closeFile,
     isSpec,
@@ -73,7 +74,10 @@ export type ProjectTransport = {
     spec: (scope: Scope, path: string) => Promise<ProjectSpec>
     confirm: (scope: Scope, path: string, requirement: string) => Promise<void>
     skills: (projectId: string) => Promise<ProjectSkill[]>
-    page: (scope: Scope, url: string) => Promise<ProjectPage>
+    /** The text of a page, where there is no browser to show it in. */
+    page?: (scope: Scope, url: string) => Promise<ProjectPage>
+    /** Says that someone looks at the folder, with these files open: what other programs change there is told for a while. */
+    look?: (scope: Scope, open: string[]) => void
     subscribe: (listen: (event: ProjectEvent) => void) => () => void
 }
 
@@ -150,6 +154,8 @@ type ProjectsStore = {
 
 const PREVIEW_KEY = 'vizier.projects.preview'
 const EXPANDED_KEY = 'vizier.projects.expanded'
+/** How often the host is told that someone still looks. It forgets after twice as long. */
+const LOOK_MS = 15_000
 const viewKey = (key: string) => `vizier.projects.view.${key}`
 
 /** Sample projects in place of real ones, to try the screens without a desktop app. */
@@ -159,7 +165,7 @@ let transport: Promise<ProjectTransport> | null = null
 
 /** The project host. Loaded when a project is first asked for. */
 export function projectHost(): Promise<ProjectTransport> {
-    transport ??= import('./projectsMock').then((m) => m.mockProjects())
+    transport ??= isDesktop ? transportReady.then(() => import('./projectsLive')).then((m) => m.liveProjects()) : import('./projectsMock').then((m) => m.mockProjects())
     return transport
 }
 
@@ -198,7 +204,7 @@ export const useProjects = create<ProjectsStore>()((set, get) => {
         })
 
     return {
-        available: previewing(),
+        available: isDesktop || previewing(),
         projects: {},
         sessions: {},
         skills: {},
@@ -266,6 +272,17 @@ export const useProjects = create<ProjectsStore>()((set, get) => {
                     if (event.type === 'approval') void host.approvals(scope).then((approvals) => patch(key, { approvals }))
                     else patch(key, ({ runs }) => ({ runs: runs.some((r) => r.id === event.run.id) ? runs.map((r) => (r.id === event.run.id ? event.run : r)) : [...runs, event.run] }))
                 })
+                const look = () => {
+                    const { review, spec } = viewOf(get().views, key)
+                    host.look?.(scope, [...new Set([...review.files.map((f) => f.path), ...(spec ? [spec] : [])])])
+                }
+                look()
+                const timer = setInterval(look, LOOK_MS)
+                const unlisten = stop
+                stop = () => {
+                    unlisten()
+                    clearInterval(timer)
+                }
                 const skills = await host.skills(scope.projectId).catch(() => [])
                 set((s) => ({ skills: { ...s.skills, [scope.projectId]: skills } }))
             })

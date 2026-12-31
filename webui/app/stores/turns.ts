@@ -385,7 +385,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
                         const call = frame.frame.client_tool_call
                         const send = (payload: object) => useConnection.getState().send(agentId, topicId, payload)
                         // Another device's message reaches only what remote mode lends, checked here as well.
-                        const allowed = !call.lent || (isHosting(agentId, topicId) && !!findClientTool(call.category, call.tool)?.device?.remote)
+                        const allowed = !call.lent || (isHosting(agentId, topicId) && !!findClientTool(call.category, call.tool, key)?.device?.remote)
                         if (!allowed) {
                             send({ client_tool_result: { call_id: call.call_id, error: 'remote_off: this computer does not lend that tool' } })
                         } else {

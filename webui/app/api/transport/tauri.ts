@@ -16,7 +16,7 @@ import {
     type AuthMode,
     type DesktopAccounts,
     type DesktopBrowser,
-    type DesktopCompanion,
+    type DesktopCompanion, type DesktopProjects,
     type DesktopShell,
     type DesktopSpeech,
     type DesktopState,
@@ -143,6 +143,15 @@ const tauriBrowser: DesktopBrowser = {
     close: (key) => invoke('browser_close', { ...key }),
     saved: () => invoke('browser_saved'),
     forgetSignins: (agentId) => invoke('browser_forget_signins', { agentId }),
+    selection: (key) => invoke('browser_selection', { ...key }),
+}
+
+const tauriProjects: DesktopProjects = {
+    tools: (projectId, topicId) => invoke('project_tools', { projectId, topicId }),
+    call: (call) => invoke('project_tool_call', call),
+    cancel: (callId) => invoke('project_tool_cancel', { callId }),
+    pickFolder: () => invoke('project_pick_folder'),
+    onChanged: (fn) => listen('projects://changed', (e) => fn(e.payload)),
 }
 
 const tauriCompanion: DesktopCompanion = {
@@ -347,6 +356,7 @@ export const tauriShell: DesktopShell = {
         set: (keys) => invoke('desktop_shortcut_set', { keys }),
     },
     accounts: tauriAccounts,
+    projects: tauriProjects,
     appVersion: () => getVersion(),
     state: () => invoke<DesktopState>('desktop_state'),
     onState: (fn) => listen<DesktopState>('desktop://state', (e) => fn(e.payload)),

@@ -16,6 +16,7 @@ import type { ProjectMention, Reference } from '../../lib/references'
 import { toolRowLabel } from '../../lib/toolIcons'
 import { groupHistory, latestIntent, openTurn, turnEvents } from '../../lib/trail'
 import { topicKey } from '../../stores/connection'
+import { offerProjectTools } from '../../lib/clientTools/project'
 import { projectHost, useProjects } from '../../stores/projects'
 import { toast } from '../../stores/toasts'
 import { useAgents } from '../../stores/agents'
@@ -64,8 +65,14 @@ export function ProjectWorkspace({ project, topicId, branch, onNavigate }: Props
             .then(
                 () => {
                     if (!alive) return
-                    stop = useProjects.getState().watch(scope)
-                    setReady(scope.topicId)
+                    const unwatch = useProjects.getState().watch(scope)
+                    const tools = offerProjectTools(scope)
+                    stop = () => {
+                        unwatch()
+                        tools.stop()
+                    }
+                    // The first message already comes with the project's tools.
+                    void tools.offered.then(() => alive && setReady(scope.topicId))
                 },
                 (e: unknown) => alive && toast.error("Couldn't open the conversation in this project", e instanceof Error ? e.message : undefined)
             )

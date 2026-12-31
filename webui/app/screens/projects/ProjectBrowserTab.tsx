@@ -1,15 +1,23 @@
-import { Button, DotLoader, EmptyState, IconButton, TextField } from '@vizier/design'
+import { DotLoader } from '@vizier/design'
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { transport } from '../../api/transport'
 import { artifactText } from '../../lib/references'
 import type { ProjectPage } from '../../lib/projects'
 import { projectHost, useProjects } from '../../stores/projects'
 import { QuoteSelection } from '../chat/QuoteSelection'
 import { Markdown } from '../shared/Markdown'
 import { ReferringContext } from '../shared/references'
+import { AddressBar, NoPreview, PageProblem } from './browserParts'
+import { LiveBrowserTab } from './LiveBrowserTab'
 import { useWorkspace } from './workspace'
 
 /** What the project serves while it runs, beside the conversation about it. Words selected in it can be quoted. */
 export function ProjectBrowserTab() {
+    return transport.desktop?.browser ? <LiveBrowserTab /> : <PageTextTab />
+}
+
+/** The page's words alone, where this window has no browser to show it in. */
+function PageTextTab() {
     const { scope, view } = useWorkspace()
     const [address, setAddress] = useState(view.page)
     const [page, setPage] = useState<ProjectPage | null>(null)
@@ -28,8 +36,8 @@ export function ProjectBrowserTab() {
             if (!url) return setPage(null)
             setLoading(true)
             try {
-                const found = await (await projectHost()).page({ agentId, projectId, topicId }, url)
-                if (mine === asked.current) setPage(found)
+                const found = await (await projectHost()).page?.({ agentId, projectId, topicId }, url)
+                if (mine === asked.current) setPage(found ?? null)
             } catch (e) {
                 if (mine !== asked.current) return
                 setPage(null)
@@ -54,18 +62,7 @@ export function ProjectBrowserTab() {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col pt-(--surface-top)">
-            <form
-                className="flex shrink-0 items-center gap-8 px-16 pb-8 sm:px-24"
-                onSubmit={(e) => {
-                    e.preventDefault()
-                    void go(address.trim())
-                }}
-            >
-                <div className="min-w-0 flex-1">
-                    <TextField mono aria-label="Address" placeholder="localhost:3000" autoComplete="off" autoCapitalize="off" spellCheck={false} value={address} onChange={(e) => setAddress(e.target.value)} />
-                </div>
-                <IconButton type="submit" icon={page && address.trim() === page.url ? 'refresh' : 'arrow-right'} aria-label={page && address.trim() === page.url ? 'Reload' : 'Go'} disabled={!address.trim()} />
-            </form>
+            <AddressBar url={page?.url} address={address} onAddress={setAddress} onGo={(url) => void go(url)} />
             <div className="relative flex min-h-0 flex-1 flex-col">
                 <div ref={scroller} className="flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border">
                     {loading ? (
@@ -73,28 +70,13 @@ export function ProjectBrowserTab() {
                             <DotLoader label="Loading the page" />
                         </div>
                     ) : problem ? (
-                        <EmptyState
-                            kind="error"
-                            className="m-auto"
-                            title="The page didn’t load"
-                            message={`${problem} Check that the project’s server is running, then try again.`}
-                            action={
-                                <Button icon="refresh" onClick={() => void go(view.page)}>
-                                    Try again
-                                </Button>
-                            }
-                        />
+                        <PageProblem problem={problem} onRetry={() => void go(view.page)} />
                     ) : page ? (
                         <article aria-label={page.title} className="mx-auto w-full max-w-3xl px-16 py-20 sm:px-24">
                             <Markdown size="document">{page.text}</Markdown>
                         </article>
                     ) : (
-                        <EmptyState
-                            icon="globe"
-                            className="m-auto"
-                            title="No preview open"
-                            message="Start the project’s dev server, or ask for it in your message, then enter its address above."
-                        />
+                        <NoPreview />
                     )}
                     <div aria-hidden className="h-(--surface-bottom) shrink-0" />
                 </div>
