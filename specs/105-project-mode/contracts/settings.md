@@ -68,8 +68,8 @@ An `allow` rule does not lift these; a `deny` rule does apply.
 
 ## Order
 
-1. A matching unused approval → allow, and mark it used
-2. `deny` rule → deny
+1. `deny` rule → deny, even with an approval
+2. A matching unused approval → allow, and mark it used
 3. Always asked → ask
 4. `ask` rule → ask
 5. `allow` rule → allow
@@ -87,6 +87,8 @@ The line is **unclear**, and asks, when it has: command or process substitution,
 On Windows a line is only compared whole with `commands.test` and exact `shell` rules; anything else asks.
 
 **In `free`, an unclear line still asks.** This is stricter than "shell is allowed" and is meant.
+
+Stricter than the above, as built: any `$` expansion, brace expansion, subshell or comment makes a line unclear, and so do assignments that steer programs (`PATH`, `LD_*`, `GIT_*`) and git subcommands Vizier does not know. An argument that names a path outside, a secret or the settings asks. Paths in `.git/` always ask, as do more git commands that lose work (`restore`, `checkout --`, `stash drop`). There is no built-in list of harmless commands, so `ls` asks under `balanced`. Reading a settings file does not ask.
 
 ## Not covered
 

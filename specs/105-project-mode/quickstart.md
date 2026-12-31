@@ -16,7 +16,7 @@ git add . && git commit -m "chore: start"
 
 Open the folder as a project; the preset reads `balanced`. (A folder without the settings file opens as `cautious`, with a notice.) Tool steps follow the dummyplug protocol: send `tools`, the tool's name, then the JSON.
 
-`tests/projects_e2e.rs` automates 1 to 6 and 8. The rest is by hand.
+`app/src-tauri/tests/projects.rs` and the tests beside `app/src-tauri/src/projects/` automate the tool steps of 1, 2, 3 and 6. The rest is by hand.
 
 ## 1. Files and policy
 
@@ -28,7 +28,7 @@ Open the folder as a project; the preset reads `balanced`. (A folder without the
 | `run_command` `{"command":"ls"}` | a card; Allow once runs it; sending it again asks again |
 | `run_command` `{"command":"git status; rm -rf x"}` | a card naming `rm -rf x` |
 | `run_command` `{"command":"echo $(whoami)"}` | a card saying the line is unclear |
-| `tools` | no `shell_exec`, even with the shell addon on |
+| `tools` | the `project_*` tools. An agent with the shell addon still has `shell_exec`: the engine is unchanged, and the policy does not cover it |
 
 ## 2. Settings
 
@@ -40,7 +40,7 @@ Open the folder as a project; the preset reads `balanced`. (A folder without the
 
 ## 3. An approval that waits
 
-Set `tools.timeout` to 10 s. Send `run_command` `ls` and do not answer. The call ends with `needs_approval` and the card stays. Restart the app; the card is still there. Allow: a turn starts, and the same command runs once.
+Send `run_command` `ls` and do not answer for four minutes. The call ends with `needs_approval` and the card stays. Restart the app; the card is still there. Allow: a turn starts, and the same command runs once.
 
 ## 4. Staying in Review
 
@@ -53,7 +53,7 @@ Still in Review, send something that asks. The card above the message box shows 
 - Select a line in Review, Quote, send `context`: the echo has the path, lines and words. The reference in Chat opens the file.
 - `@notes.txt`, send `context`: the path is listed.
 - `/` lists `hello` as `project`, and `/specify`, `/plan`, `/tasks`. `/hello` followed by `context` shows the skill.
-- `context` in a new session shows `AGENTS.md`'s text.
+- `context` in a new session shows `AGENTS.md`'s text, or for one over about 400 bytes the request to read it first.
 
 ## 6. Evidence
 
@@ -70,7 +70,7 @@ Write `specs/demo/spec.md` with `- **R1**: Notes begin with ONE.`, `Check:` `` `
 
 ## 8. Without a person
 
-A subagent that runs `ls` under `balanced` gets `needs_approval` and no card appears.
+A subagent or a detached script has no `project_*` tools: they belong to the conversation's own turns.
 
 ## 9. Browser (desktop app)
 

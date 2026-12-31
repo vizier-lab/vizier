@@ -72,12 +72,12 @@
 
 **Purpose**: Build the local desktop project host in `app/src-tauri/src/projects/` (mirroring `app/src-tauri/src/apps/`)
 
-- [ ] T024 Add `ignore` crate dependency to `app/src-tauri/Cargo.toml`
-- [ ] T025 Create `app/src-tauri/src/projects/mod.rs` module tree and register `pub mod projects;` in `app/src-tauri/src/lib.rs`
-- [ ] T026 Implement local SQLite store (`project`, `project_worktree`, `project_trust`, `project_approval`, `project_run`, `project_evidence`) in `app/src-tauri/src/projects/store.rs` under `{data dir}/projects/{account key}/projects.sqlite`
-- [ ] T027 [P] Implement canonical path confinement (rejecting `..`, symlink escapes, secret/settings paths) in `app/src-tauri/src/projects/path.rs`
-- [ ] T028 [P] Implement in-memory SHA-256 read ledger (`stale_read` guard) in `app/src-tauri/src/projects/ledger.rs`
-- [ ] T029 [P] Implement git CLI runner, porcelain/numstat parsers, and branch/worktree operations (`.vizier/worktrees/<name>`, `info/exclude`, active-turn guard) in `app/src-tauri/src/projects/git/{mod,status,worktree}.rs`
+- [X] T024 Add `ignore` crate dependency to `app/src-tauri/Cargo.toml`
+- [X] T025 Create `app/src-tauri/src/projects/mod.rs` module tree and register `pub mod projects;` in `app/src-tauri/src/lib.rs`
+- [X] T026 Implement local SQLite store (`project`, `project_worktree`, `project_trust`, `project_approval`, `project_run`, `project_evidence`) in `app/src-tauri/src/projects/store.rs` under `{data dir}/projects/{account key}/projects.sqlite`
+- [X] T027 [P] Implement canonical path confinement (rejecting `..`, symlink escapes, secret/settings paths) in `app/src-tauri/src/projects/path.rs`
+- [X] T028 [P] Implement in-memory SHA-256 read ledger (`stale_read` guard) in `app/src-tauri/src/projects/ledger.rs`
+- [X] T029 [P] Implement git CLI runner, porcelain/numstat parsers, and branch/worktree operations (`.vizier/worktrees/<name>`, `info/exclude`, active-turn guard) in `app/src-tauri/src/projects/git/{mod,status,worktree}.rs`
 
 ---
 
@@ -85,10 +85,10 @@
 
 **Purpose**: Enforce `.vizier/settings.json` deterministically before any write or shell tool executes
 
-- [ ] T030 [P] [US8] Implement `.vizier/settings.json` and `.vizier/settings.local.json` parser, preset `extends` resolution, and fail-closed `cautious` fallback in `app/src-tauri/src/projects/policy/settings.rs`
-- [ ] T031 [P] [US8] Implement deterministic POSIX shell command splitter (`&&`, `||`, `;`, `|`, redirects, `unclear` detection, safe read-only allowlist) in `app/src-tauri/src/projects/policy/command.rs`
-- [ ] T032 [US8] Implement action classification and pure decision table (with table-driven unit tests) in `app/src-tauri/src/projects/policy/{action,decide}.rs`
-- [ ] T033 [US8] Implement trust-by-SHA-256 clamping, approval persistence, and `"Always allow"` writer to `.vizier/settings.local.json` in `app/src-tauri/src/projects/policy/approvals.rs`
+- [X] T030 [P] [US8] Implement `.vizier/settings.json` and `.vizier/settings.local.json` parser, preset `extends` resolution, and fail-closed `cautious` fallback in `app/src-tauri/src/projects/policy/settings.rs`
+- [X] T031 [P] [US8] Implement deterministic POSIX shell command splitter (`&&`, `||`, `;`, `|`, redirects, `unclear` detection, no built-in allowlist: see contracts/settings.md) in `app/src-tauri/src/projects/policy/command.rs`
+- [X] T032 [US8] Implement action classification and pure decision table (with table-driven unit tests) in `app/src-tauri/src/projects/policy/{action,decide}.rs`
+- [X] T033 [US8] Implement trust-by-SHA-256 clamping, approval persistence, and `"Always allow"` writer to `.vizier/settings.local.json` in `app/src-tauri/src/projects/policy/approvals.rs`
 
 ---
 
@@ -96,13 +96,13 @@
 
 **Purpose**: Implement all `project_*` client tools (Remote Mode compatible) and supporting local services
 
-- [ ] T034 [P] [US1] Implement recorded command runs (64 KB capped streams, secret redaction, `project_run` events) in `app/src-tauri/src/projects/runs.rs`
-- [ ] T035 [US1] Implement `project_read_file`, `project_list_files`, `project_glob`, `project_grep`, `project_write_file`, `project_edit_file`, `project_git_status`, `project_git_diff`, `project_git_log`, and `project_run_command` behind the policy engine in `app/src-tauri/src/projects/tools/`
-- [ ] T036 [P] [US5] Implement markdown spec/task parser (`R<n>` / `FR-<n>`, `Check:`, `Files:`) and SHA-256 evidence freshness checker in `app/src-tauri/src/projects/specs/{parse,evidence}.rs`
-- [ ] T037 [US5] Implement `project_attach_evidence`, `project_raise_question`, and once-per-session `project_propose_spec` client tools in `app/src-tauri/src/projects/tools/specs.rs`
-- [ ] T038 [P] [US7] Implement project skill discovery (`.agents/skills` → `.claude/skills`, source tagging) and `AGENTS.md`/`CLAUDE.md` loader in `app/src-tauri/src/projects/{skills,instructions}.rs`
-- [ ] T039 [P] [US10] Implement `ignore`-backed file/folder suggestion scorer (10 s cache) and terminal run mentions in `app/src-tauri/src/projects/{suggest,mentions}.rs`
-- [ ] T040 [P] [US12] Implement active-watch external edit poller (2 s interval while watched, emitting `project_changed` events) in `app/src-tauri/src/projects/changes.rs`
+- [X] T034 [P] [US1] Implement recorded command runs (64 KB capped streams, secret redaction, `project_run` events) in `app/src-tauri/src/projects/runs.rs`
+- [X] T035 [US1] Implement `project_read_file`, `project_list_files`, `project_glob`, `project_grep`, `project_write_file`, `project_edit_file`, `project_git_status`, `project_git_diff`, `project_git_log`, and `project_run_command` behind the policy engine in `app/src-tauri/src/projects/tools/`
+- [X] T036 [P] [US5] Implement markdown spec/task parser (`R<n>` / `FR-<n>`, `Check:`, `Files:`) and SHA-256 evidence freshness checker in `app/src-tauri/src/projects/specs/{parse,evidence}.rs`
+- [X] T037 [US5] Implement `project_attach_evidence`, `project_raise_question`, and once-per-session `project_propose_spec` client tools in `app/src-tauri/src/projects/tools/specs.rs`
+- [X] T038 [P] [US7] Implement project skill discovery (`.agents/skills` → `.claude/skills`, source tagging) and `AGENTS.md`/`CLAUDE.md` loader in `app/src-tauri/src/projects/{skills,instructions}.rs`
+- [X] T039 [P] [US10] Implement `ignore`-backed file/folder suggestion scorer (10 s cache) in `app/src-tauri/src/projects/suggest.rs`; run mentions are read with `project_read_run`
+- [X] T040 [P] [US12] Implement active-watch external edit poller (2 s interval while watched, emitting `projects://changed` events) in `app/src-tauri/src/projects/changes.rs`
 
 ---
 
@@ -110,10 +110,10 @@
 
 **Purpose**: Connect the finished Stage A UI to the real desktop backend and Remote Mode
 
-- [ ] T041 Wire local `/projects/*` IPC route handlers (tree, file, diff, branches, worktrees, settings, approvals, runs, specs) and desktop folder picker in `app/src-tauri/src/projects/routes.rs` and `app/src-tauri/src/shell.rs`
-- [ ] T042 Register `project_*` client tools with `device: { label, remote: true }` (Remote Mode compatible) and `client_context` injection in `webui/app/lib/clientTools/project.ts`
-- [ ] T043 Swap `webui/app/stores/projects.ts` from the mock adapter to the live `/projects/*` IPC adapter and subscribe to `project_changed`, `project_run`, and `project_approval` events
-- [ ] T044 [US6] Wire `ProjectBrowserTab` to `app/src-tauri/src/browser/` live screencast, input replay, and DevTools selection quoting in `webui/app/screens/projects/ProjectBrowserTab.tsx`
+- [X] T041 Wire local `/projects/*` IPC route handlers (tree, file, diff, branches, worktrees, settings, approvals, runs, specs) and desktop folder picker in `app/src-tauri/src/projects/routes.rs` and `app/src-tauri/src/shell.rs`
+- [X] T042 Register `project_*` client tools with `device: { label, remote: true }` (Remote Mode compatible) and `client_context` injection in `webui/app/lib/clientTools/project.ts`
+- [X] T043 Swap `webui/app/stores/projects.ts` from the mock adapter to the live `/projects/*` IPC adapter and subscribe to `projects://changed` (`changed`, `run`, `approval`)
+- [X] T044 [US6] Wire `ProjectBrowserTab` to `app/src-tauri/src/browser/` live screencast, input replay, and DevTools selection quoting in `webui/app/screens/projects/ProjectBrowserTab.tsx`
 
 ---
 
@@ -121,7 +121,7 @@
 
 **Purpose**: Documentation, lint hygiene, and automated `dummyplug` e2e verification
 
-- [ ] T045 [P] Document Project Mode architecture in `docs/architecture/projects.md`, user guide in `docs/src/configuration/projects.md`, and update `docs/feature-map.md`
-- [ ] T046 Write automated `dummyplug` e2e test suite (local project tools, policy enforcement, trust clamping, evidence provenance, Remote Mode lending) in `app/src-tauri/tests/projects.rs`
-- [ ] T047 Run `just app-test`, `cargo clippy --all-targets` in `app/`, and `just web-check` (zero warnings, zero new token-lint findings)
+- [X] T045 [P] Document Project Mode architecture in `docs/architecture/projects.md`, user guide in `docs/src/configuration/projects.md`, and update `docs/feature-map.md`
+- [X] T046 Write automated `dummyplug` e2e test suite (local project tools, policy enforcement, trust clamping, evidence provenance, Remote Mode lending) in `app/src-tauri/tests/projects.rs`
+- [X] T047 Run `just app-test`, `cargo clippy --all-targets` in `app/`, and `just web-check` (zero warnings, zero new token-lint findings)
 - [ ] T048 Walk `specs/105-project-mode/quickstart.md` end to end against a running desktop app with a `dummyplug` agent

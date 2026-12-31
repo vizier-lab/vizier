@@ -8,9 +8,11 @@ All project tools are **client tools** declared by the desktop window (`webui/ap
 | `project_git_status`, `project_git_diff`, `project_git_log` | `read` | only with git |
 | `project_write_file`, `project_edit_file` | `edit` | refuse a file changed since it was read (`stale_read`) |
 | `project_run_command` | from the line | recorded as a run; returns `run_id`, `exit_code`, output |
+| `project_read_run` | none | what an earlier run printed: how an `@` mention of a run is read |
+| `project_read_skill` | none | a project skill's text, or a built-in one's (`specify`, `plan`, `tasks`) |
 | `project_attach_evidence` | none | [spec-format.md](spec-format.md) |
 | `project_raise_question` | none | marks a requirement as needing the person; the question itself is `ask_question` |
-| `project_propose_spec` | none | ends the turn; offered once per session |
+| `project_propose_spec` | none | offered once per session; tells the agent to ask with `ask_question` |
 
 All `project_*` tools are lent in Remote Mode only when the desktop window is hosting the conversation and the requester matches `VizierRequest.borrower`; revoking Remote Mode cancels in-flight calls immediately.
 
@@ -18,7 +20,9 @@ All `project_*` tools are lent in Remote Mode only when the desktop window is ho
 
 Data, never a failed call: `{ "status": "...", "message": "..." }`.
 
-`needs_approval` (nobody answered in time, or nobody can; carries `approval_id`), `denied` (by the person or a rule; names which), `outside_project`, `stale_read`, `not_found`, `folder_missing`, `host_offline`.
+`needs_approval` (nobody answered in time, or nobody can; carries `approval_id`), `denied` (by the person or a rule; names which), `cancelled`, `outside_project`, `stale_read`, `text_not_found`, `text_repeated`, `not_found`, `folder_missing`, `invalid`, `failed`.
+
+A call waits four minutes for an answer. After that the question stays, and a later yes starts a turn in which the agent makes the same call once more.
 
 After `denied`, the agent is told not to try the same thing another way.
 

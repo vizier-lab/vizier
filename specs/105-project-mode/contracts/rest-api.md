@@ -1,45 +1,34 @@
 # Contract: REST and socket
 
-Under `/api/v1/agents/{agent_id}/projects`. Authorization is in `service/projects.rs`: using a project needs access to chat with the agent and to be its owner; opening one also needs the desktop app's own person. A project one may not see answers 404. Each operation gets its gRPC handler; the API minor version rises.
+Requests of the desktop window under `/projects`, answered on this computer by `app/src-tauri/src/projects/routes.rs` and never sent to a server. They keep the API's envelope; a refusal has its `code`. Changes arrive as the event `projects://changed`: `{type: "changed" | "run" | "approval", projectId, topicId?, paths?, run?}`.
 
 | Method | Path | |
 |---|---|---|
-| GET, POST | `/` | list; open `{folder, name?}` |
+| GET, POST | `/?agent=` | list; open `{agent_id, folder, name?}` |
 | PATCH, DELETE | `/{id}` | rename; remove (files stay) |
-| GET, POST | `/{id}/sessions` | list; start |
+| GET, POST | `/{id}/sessions` | list; start `{topic_id, branch?}` |
+| DELETE | `/{id}/sessions/{topic}` | the conversation was deleted |
 | GET | `/{id}/state` | branch, changed files with counts, preset, settings problem, instruction files |
 | GET | `/{id}/tree?path=` | one folder |
 | GET, PUT | `/{id}/file?path=` | text, hash, changed lines; save with `expected_sha256` |
 | GET | `/{id}/diff?path=` | against `HEAD` |
 | GET | `/{id}/suggest?q=` | for `@` |
-| GET, POST | `/{id}/branches` | list; create or switch |
-| POST, DELETE | `/{id}/worktrees[/{name}]` | |
-| GET | `/{id}/settings` | in force, waiting changes in words |
+| GET, POST | `/{id}/branches` | list; create or switch `{name, create, worktree}`; `worktree` gives the session a folder of its own |
 | POST | `/{id}/settings/accept` | `{sha256}`; 409 when the file has changed since |
-| GET | `/{id}/approvals?state=pending` | |
-| POST | `/{id}/approvals/{approval}` | `{answer: "once" \| "always" \| "deny"}` |
+| GET | `/{id}/approvals` | the ones waiting |
+| POST | `/{id}/approvals/{approval}` | `{answer: "once" \| "always" \| "deny"}`; `resume` when no call waited any more |
 | GET, POST | `/{id}/runs` | list; the person runs `{command}` |
 | POST | `/{id}/runs/{run}/stop` | |
 | GET | `/{id}/specs`, `/{id}/spec?path=` | parsed, with status and reasons |
 | POST | `/{id}/spec/confirm` | `{path, requirement}`, by a person only |
+| GET | `/{id}/skills` | |
+| POST | `/{id}/watch` | `{open}`: someone looks at the folder, with these files open |
 
 `{id}` operations on files, git and runs take `?session=` and use that session's worktree.
 
 **Saving** answers 409 `changed_on_disk` when the hash differs. Saving a settings file by this route also accepts it. A binary file, or one over 2 MB, is described and not sent.
 
-**Switching a branch** answers 409 while a turn runs in that folder, and when git refuses because of uncommitted changes. Nothing is stashed or discarded.
-
-## Socket frames
-
-On the session's topic socket, in `TopicFrame`:
-
-| Frame | |
-|---|---|
-| `project_approval` | made or answered |
-| `project_run` | started, output so far (at most 4 a second), ended |
-| `project_changed` | `{branch?, files, settings?}`: read again what is on screen |
-
-`project_watch {open: [paths]}` from the client says it is looking; it lapses after 30 seconds without a repeat.
+**Switching a branch** answers 409 while a call works in that folder (the window also refuses during a turn), and when git refuses because of uncommitted changes. Nothing is stashed or discarded.
 
 ## Requests
 
