@@ -93,6 +93,9 @@ struct InstallArgs {
     /// The name of the global secret to sign in to the address with
     #[arg(long, value_name = "NAME")]
     secret: Option<String>,
+    /// Use the folder in place, and start the plugin again whenever a file changes: for its author
+    #[arg(long, conflicts_with_all = ["reference", "subfolder", "secret"])]
+    link: bool,
     /// Agree to what the review shows, without being asked
     #[arg(long)]
     yes: bool,
@@ -114,9 +117,14 @@ fn source(args: &InstallArgs) -> Result<Origin> {
         }
         let path = std::path::absolute(path)?;
         return Ok(match path.is_dir() {
+            true if args.link => Origin::Source(PluginSource::Link { path: path.to_string_lossy().into_owned() }),
+            false if args.link => bail!("--link is for a folder"),
             true => Origin::Source(PluginSource::Folder { path: path.to_string_lossy().into_owned() }),
             false => Origin::Archive(path),
         });
+    }
+    if args.link {
+        bail!("--link is for a folder on this machine, and there is no {given} here");
     }
     if !given.contains(':') {
         bail!("there is no {given} here, and it isn't an address");
@@ -446,6 +454,10 @@ async fn run(client: Client, command: PluginSubcommand) -> Result<()> {
                     true => health(&plugin.health),
                     false => "on, but Vizier isn't running".into(),
                 };
+                let state = match &plugin.source {
+                    PluginSource::Link { path } => format!("{state}, linked to {path}"),
+                    _ => state,
+                };
                 println!("{:<24} {:<10} {:<8} {}", plugin.id, plugin.version, plugin.agents.len(), safe(&state));
             }
         }
@@ -513,6 +525,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().to_str().unwrap();
         assert!(matches!(from(&[folder]), Ok(Origin::Source(PluginSource::Folder { .. }))));
+        assert!(matches!(from(&[folder, "--link"]), Ok(Origin::Source(PluginSource::Link { .. }))));
+        assert!(from(&["https://example.com/a", "--link"]).is_err());
         assert!(from(&[folder, "--ref", "v1"]).is_err());
         let archive = dir.path().join("a.zip");
         std::fs::write(&archive, "").unwrap();

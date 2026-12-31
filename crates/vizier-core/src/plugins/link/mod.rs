@@ -9,6 +9,7 @@ use crate::schema::VizierAttachment;
 pub mod local;
 mod mcp;
 pub mod remote;
+pub mod script;
 
 /// The key of `_meta` that Vizier's own additions are under, and the name of the extension it
 /// announces.

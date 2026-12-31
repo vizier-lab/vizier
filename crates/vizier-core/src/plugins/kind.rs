@@ -6,11 +6,12 @@ use serde_json::{Map, Value, json};
 
 use super::{
     host::{Runner, Running, secrets_in},
-    link::{LinkError, PROTOCOL, PluginTool},
-    manifest::{Manifest, SetFor, Setting, SettingType},
+    link::{LinkError, PROTOCOL, PluginTool, script},
+    manifest::{Manifest, ScriptTool, SetFor, Setting, SettingType},
 };
 use crate::{
     agents::tools::{ToolCategory, ToolContext, VizierToolDyn, VizierToolSet},
+    custom_tools::schema,
     error::VizierError,
     integrations::{
         IntegrationHealth,
@@ -120,10 +121,19 @@ impl IntegrationKind for PluginKind {
         let (Some(running), Some(offered)) = (&self.running, &self.manifest().tools) else { return nothing };
         let settings = running.settings_for(&integration.settings);
         secrets_in(self.manifest(), &settings).iter().for_each(|secret| running.output.hide(secret));
-        let Some(runner) = running.runner(&ctx.agent_id, &settings) else { return nothing };
+        let runner = running.runner(&ctx.agent_id, &settings);
         let settings = Arc::new(settings);
         let mut native = VizierToolSet::new();
-        for tool in runner.tools().iter() {
+        for tool in offered.scripts.iter().filter(|tool| running.dir().is_some() && !offered.hidden.contains(&tool.name)) {
+            native = native.tool(EmbeddedTool {
+                name: format!("{}_{}", self.plugin.id, tool.name),
+                tool: tool.clone(),
+                running: running.clone(),
+                settings: settings.clone(),
+            });
+        }
+        let programs = runner.iter().flat_map(|runner| runner.tools().iter().cloned().map(|tool| (runner, tool)).collect::<Vec<_>>());
+        for (runner, tool) in programs {
             let taken = offered.only.as_ref().is_none_or(|only| only.contains(&tool.name));
             if !taken || offered.hidden.contains(&tool.name) {
                 continue;
@@ -131,7 +141,7 @@ impl IntegrationKind for PluginKind {
             native = native.tool(RemoteTool {
                 name: format!("{}_{}", self.plugin.id, tool.name),
                 plugin: self.plugin.clone(),
-                tool: tool.clone(),
+                tool,
                 runner: runner.clone(),
                 settings: settings.clone(),
                 health: ctx.health.clone(),
@@ -139,6 +149,88 @@ impl IntegrationKind for PluginKind {
             });
         }
         Contribution { native, ..nothing }
+    }
+}
+
+/// A tool that is a script in the package, as one agent has it.
+struct EmbeddedTool {
+    name: String,
+    tool: ScriptTool,
+    running: Arc<Running>,
+    settings: Arc<Map<String, Value>>,
+}
+
+/// The arguments of a call as the object they have to be.
+fn arguments(name: &str, args: &str) -> Result<Map<String, Value>, VizierError> {
+    match serde_json::from_str(args) {
+        Ok(Value::Object(input)) => Ok(input),
+        Ok(Value::Null) => Ok(Map::new()),
+        _ => Err(VizierError(format!("{name} takes an object"))),
+    }
+}
+
+fn time_left(ctx: &ToolContext) -> Duration {
+    ctx.deadline.map_or(CALL_TIME, |end| end.saturating_duration_since(tokio::time::Instant::now()))
+}
+
+#[async_trait::async_trait]
+impl VizierToolDyn for EmbeddedTool {
+    fn tool_name(&self) -> String {
+        self.name.clone()
+    }
+
+    fn category(&self) -> Option<ToolCategory> {
+        None
+    }
+
+    fn ends_turn(&self) -> bool {
+        false
+    }
+
+    fn model_backed(&self) -> bool {
+        false
+    }
+
+    fn available(&self, _ctx: &ToolContext) -> bool {
+        true
+    }
+
+    fn tool_def(&self) -> ToolDefinition {
+        ToolDefinition { name: self.name.clone(), description: self.description(), parameters: self.input_schema() }
+    }
+
+    fn description(&self) -> String {
+        self.tool.description.clone()
+    }
+
+    fn input_schema(&self) -> Value {
+        self.tool.input.clone()
+    }
+
+    fn output_schema(&self) -> Value {
+        json!({})
+    }
+
+    fn guide(&self) -> Option<&'static str> {
+        None
+    }
+
+    async fn tool_call(&self, args: String, ctx: &ToolContext) -> Result<String, VizierError> {
+        let input = arguments(&self.name, &args)?;
+        let input = match schema::validate(&self.tool.input, &Value::Object(input)) {
+            Ok(input) => input.as_object().cloned().unwrap_or_default(),
+            Err(wrong) => return Err(VizierError(format!("{} can't be called like that: {}", self.name, wrong.join("; ")))),
+        };
+        let name = &self.running.manifest().name;
+        let gone = || VizierError(format!("the plugin {name} isn't ready"));
+        let dir = self.running.dir().ok_or_else(gone)?;
+        let (settings, output) = ((*self.settings).clone(), &self.running.output);
+        let bridge = Arc::new(crate::sandbox::NoToolsBridge);
+        match script::run(&dir, &self.tool.script, input, settings, time_left(ctx), bridge, output).await {
+            Ok(value) => Ok(value.to_string()),
+            Err(LinkError::Answered { message, .. }) => Err(VizierError(message)),
+            Err(e) => Err(VizierError(format!("the plugin {name} can't answer: {e}"))),
+        }
     }
 }
 
@@ -210,13 +302,8 @@ impl VizierToolDyn for RemoteTool {
     }
 
     async fn tool_call(&self, args: String, ctx: &ToolContext) -> Result<String, VizierError> {
-        let input = match serde_json::from_str(&args) {
-            Ok(Value::Object(input)) => input,
-            Ok(Value::Null) => Map::new(),
-            _ => return Err(VizierError(format!("{} takes an object", self.name))),
-        };
-        let time = ctx.deadline.map_or(CALL_TIME, |end| end.saturating_duration_since(tokio::time::Instant::now()));
-        let answer = self.runner.call_tool(&self.tool.name, input, meta(ctx, &self.settings), time).await;
+        let input = arguments(&self.name, &args)?;
+        let answer = self.runner.call_tool(&self.tool.name, input, meta(ctx, &self.settings), time_left(ctx)).await;
         let name = &self.plugin.current.manifest.name;
         match answer {
             Ok(answer) => {

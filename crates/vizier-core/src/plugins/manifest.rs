@@ -766,8 +766,9 @@ impl Manifest {
             if tool.input.get("type").and_then(Value::as_str) != Some("object") {
                 return Err(ManifestError::new(format!("{field}.input"), "a JSON schema of type `object`"));
             }
-            if properties.is_some_and(|p| p.contains_key(UNCHANGED)) {
-                return Err(ManifestError::new(format!("{field}.input"), format!("no argument called `{UNCHANGED}`")));
+            // The one is taken out before a tool is called, the other holds the settings.
+            if let Some(taken) = [UNCHANGED, "settings"].into_iter().find(|name| properties.is_some_and(|p| p.contains_key(*name))) {
+                return Err(ManifestError::new(format!("{field}.input"), format!("no argument called `{taken}`")));
             }
         }
         Ok(())

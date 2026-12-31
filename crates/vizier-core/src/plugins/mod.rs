@@ -13,6 +13,7 @@ pub mod output;
 pub mod package;
 pub mod requirements;
 pub mod review;
+mod watch;
 #[cfg(test)]
 mod test_plugin;
 #[cfg(test)]

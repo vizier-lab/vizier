@@ -1,0 +1,29 @@
+manifest: 1
+id: words
+name: Words
+version: 0.1.0
+summary: Finds the words a text uses most.
+description: README.md
+author: Vizier
+license: MIT
+vizier: '>=0.20'
+
+run: { scripts: true }
+
+settings:
+  - key: left_out
+    label: Words to leave out
+    type: string_list
+    default: [a, an, and, in, is, of, the, to]
+
+tools:
+  scripts:
+    - name: most_used
+      description: Find the words a text uses most, with how often it does.
+      script: most_used.py
+      input:
+        type: object
+        properties:
+          text: { type: string, description: The text to look at }
+          most: { type: integer, description: How many words to answer with, default: 5, minimum: 1 }
+        required: [text]

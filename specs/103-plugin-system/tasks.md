@@ -122,10 +122,10 @@ The plan's six build phases are here: 1 = Phases 3 and 4, 2 = 5 to 8, 3 = 9 to 1
 **Goal**: an author goes from nothing to a working plugin from the guide alone.
 **Independent test**: following only the guide, a tool in a language without a kit runs.
 
-- [ ] T059 [US9] Add linked folders to `core/plugins/fetch.rs` and `host.rs`: run in place, compare change times each second, reload when quiet, marked in every listing; allowed for a person with `settings:plugins` only
-- [ ] T060 [US9] Write `core/plugins/link/script.rs`: embedded tools over `core/sandbox/`, with a `SandboxBridge` that offers nothing not declared, and the sandbox's limits
+- [X] T059 [US9] Add linked folders to `core/plugins/fetch.rs` and `host.rs`: run in place, compare change times each second, reload when quiet, marked in every listing; allowed for a person with `settings:plugins` only
+- [X] T060 [US9] Write `core/plugins/link/script.rs`: embedded tools over `core/sandbox/`, with a `SandboxBridge` that offers nothing not declared, and the sandbox's limits
 - [ ] T061 [US9] Show state, output and recent failures, and manifest mistakes with their field, on the plugin's page in `ui/screens/plugins/`
-- [ ] T062 [P] [US9] Write `examples/plugins/server` (Python's standard library, with `install.sh`) and `examples/plugins/words` (embedded tool), each installed by a test in `crates/vizier-core/tests/plugins_e2e.rs`
+- [X] T062 [P] [US9] Write `examples/plugins/server` (Python's standard library, with `install.sh`) and `examples/plugins/words` (embedded tool), each installed by a test in `crates/vizier-core/tests/plugins_e2e.rs`
 - [ ] T063 [P] [US9] Write `docs/src/plugins/` (first plugin, manifest reference, messages, trust) and `docs/src/configuration/plugins.md`, `cli.md` and `main-config.md`; add them to `docs/src/SUMMARY.md`; a test parses every manifest in the guide
 - [ ] T064 [US9] Write `docs/architecture/plugins.md`, link it from `docs/architecture/README.md`, and add the feature to `docs/feature-map.md`
 

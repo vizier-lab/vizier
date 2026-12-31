@@ -29,7 +29,7 @@ use super::{
     link::{Inbound, LinkError, Nothing, PluginLink, PluginTool, ToolAnswer, local::LocalLink, remote::RemoteLink},
     manifest::{Isolation, Manifest, SettingType, SettingsBy},
     output::{Output, OutputPart},
-    requirements,
+    requirements, watch as watch_files,
 };
 use crate::{
     agents::supervisor::{HEALTHY_RUN, restart_delay},
@@ -86,6 +86,8 @@ pub struct Plugins {
     known: ArcSwap<Vec<Arc<Plugin>>>,
     /// Whether the plugins were read since this node started.
     read: AtomicBool,
+    /// Linked folders that changed at the last look, and to what.
+    changing: Mutex<HashMap<String, u64>>,
     pub files: PackageFiles,
 }
 
@@ -114,6 +116,16 @@ impl Plugins {
         self.known.load_full()
     }
 
+    /// `plugin` with the manifest it runs with here: that of a linked one is the one in its folder.
+    pub fn as_it_runs(&self, mut plugin: Plugin) -> Plugin {
+        if let PluginSource::Link { .. } = plugin.source
+            && let Some(here) = self.known.load().iter().find(|known| known.id == plugin.id)
+        {
+            plugin.current.manifest = here.current.manifest.clone();
+        }
+        plugin
+    }
+
     /// Read the installed plugins and make their kinds known. Starts nothing.
     pub async fn read(&self, deps: &VizierDependencies) -> anyhow::Result<()> {
         let plugins: Vec<Arc<Plugin>> = deps.storage.list_plugins().await?.into_iter().map(Arc::new).collect();
@@ -132,28 +144,52 @@ impl Plugins {
         self.signal.tools_changed();
     }
 
+    /// Whether a linked folder changed and then stayed as it is from one look to the next.
+    async fn links_changed(&self) -> bool {
+        let linked: Vec<_> =
+            self.running.load().values().filter_map(|r| Some((r.plugin.id.clone(), r.linked.clone()?))).collect();
+        if linked.is_empty() {
+            return false;
+        }
+        let stamps = tokio::task::spawn_blocking(move || {
+            linked.into_iter().map(|(id, link)| (id, link.stamp, watch_files::stamp(&link.dir))).collect::<Vec<_>>()
+        });
+        let stamps = stamps.await.unwrap_or_default();
+        let mut changing = self.changing.lock();
+        let mut settled = false;
+        for (id, started_with, now) in stamps {
+            settled |= started_with != now && changing.get(&id) == Some(&now);
+            changing.insert(id, now);
+        }
+        settled
+    }
+
     /// Bring what runs here in line with what is installed.
     async fn sync(&self, deps: &VizierDependencies) -> anyhow::Result<()> {
         let mut installed = vec![];
-        for plugin in deps.storage.list_plugins().await? {
+        for mut plugin in deps.storage.list_plugins().await? {
+            let linked = Linked::read(&mut plugin).await;
             let (settings, secrets) = filled(deps, &plugin).await?;
-            installed.push((Arc::new(plugin), settings, secrets));
+            installed.push((Arc::new(plugin), settings, secrets, linked));
         }
         let before = self.running.load_full();
         let mut after = BTreeMap::new();
-        for (plugin, settings, secrets) in &installed {
+        for (plugin, settings, secrets, linked) in &installed {
             if !plugin.enabled || !deps.config.plugins.enabled {
                 continue;
             }
             let running = match before.get(&plugin.id) {
-                Some(running) if running.fingerprint == plugin.current.fingerprint => {
+                Some(running)
+                    if running.fingerprint == plugin.current.fingerprint
+                        && running.linked.as_ref().map(|l| l.stamp) == linked.as_ref().map(|l| l.stamp) =>
+                {
                     if *running.restarted.lock() != plugin.restarted_at {
                         *running.restarted.lock() = plugin.restarted_at;
                         running.restart();
                     }
                     running.clone()
                 }
-                _ => Running::start(plugin, deps, self.signal.clone()),
+                _ => Running::start(plugin, linked.clone(), deps, self.signal.clone()),
             };
             secrets.iter().for_each(|secret| running.output.hide(secret));
             running.settings.store(Arc::new(settings.clone()));
@@ -163,8 +199,10 @@ impl Plugins {
             if after.get(id).is_some_and(|new| Arc::ptr_eq(new, old)) {
                 continue;
             }
-            // Turned off and removed stop at once; an older version finishes what it is at.
-            let (old, grace) = (old.clone(), if after.contains_key(id) { OLD_VERSION_TIME } else { Duration::ZERO });
+            // Turned off and removed stop at once, and so does what its author replaced; an older
+            // version finishes what it is at.
+            let finishes = after.contains_key(id) && old.linked.is_none();
+            let (old, grace) = (old.clone(), if finishes { OLD_VERSION_TIME } else { Duration::ZERO });
             tokio::spawn(async move {
                 tokio::time::sleep(grace).await;
                 old.stop().await;
@@ -175,6 +213,36 @@ impl Plugins {
         self.read.store(true, Ordering::SeqCst);
         self.publish_kinds(deps);
         Ok(())
+    }
+}
+
+/// A folder a plugin runs in while its author works on it.
+#[derive(Debug, Clone)]
+struct Linked {
+    dir: PathBuf,
+    /// Of its files when it was read.
+    stamp: u64,
+    /// What is wrong with its manifest as it is now.
+    broken: Option<String>,
+}
+
+impl Linked {
+    /// Put the manifest that is in the folder now into `plugin`, if it is a linked one.
+    async fn read(plugin: &mut Plugin) -> Option<Self> {
+        let PluginSource::Link { path } = &plugin.source else { return None };
+        let dir = PathBuf::from(path);
+        let at = dir.clone();
+        let (stamp, read) =
+            tokio::task::spawn_blocking(move || (watch_files::stamp(&at), Manifest::read(&at).map_err(|e| e.to_string()))).await.ok()?;
+        let broken = match read {
+            Ok(manifest) if manifest.id != plugin.id => Some(format!("id: it was linked as `{}`", plugin.id)),
+            Ok(manifest) => {
+                plugin.current.manifest = manifest;
+                None
+            }
+            Err(e) => Some(e),
+        };
+        Some(Self { dir, stamp, broken })
     }
 }
 
@@ -212,6 +280,9 @@ pub async fn run(deps: VizierDependencies, node: String, hosting: bool) -> anyho
     }
     let (mut seen, mut told) = (None, 0);
     loop {
+        if hosting && plugins.links_changed().await {
+            seen = None;
+        }
         match deps.storage.install_revision().await {
             Ok(revision) if seen != Some(revision) => {
                 let done = if hosting { plugins.sync(&deps).await } else { plugins.read(&deps).await };
@@ -317,6 +388,7 @@ pub async fn read_output(blobs: &dyn BlobStore, plugin: &str, node: &str, after:
 pub struct Running {
     pub plugin: Arc<Plugin>,
     fingerprint: String,
+    linked: Option<Linked>,
     /// The install-wide settings, for use: secrets are filled in.
     settings: ArcSwap<Map<String, Value>>,
     pub output: Output,
@@ -337,10 +409,11 @@ pub struct Running {
 }
 
 impl Running {
-    fn start(plugin: &Arc<Plugin>, deps: &VizierDependencies, signal: Arc<Signal>) -> Arc<Self> {
+    fn start(plugin: &Arc<Plugin>, linked: Option<Linked>, deps: &VizierDependencies, signal: Arc<Signal>) -> Arc<Self> {
         let running = Arc::new(Self {
             fingerprint: plugin.current.fingerprint.clone(),
             plugin: plugin.clone(),
+            linked,
             settings: ArcSwap::default(),
             output: Output::new(MAX_OUTPUT),
             health: Mutex::new(PluginHealth::Preparing),
@@ -386,9 +459,13 @@ impl Running {
 
     async fn make_ready(self: Arc<Self>, folders: Folders, blobs: Arc<dyn BlobStore>, allow_builds: bool) {
         let manifest = self.manifest();
-        let dir = match &self.plugin.source {
-            PluginSource::Link { path } => PathBuf::from(path),
-            _ => match build::prepare(&folders, &blobs, manifest, &self.fingerprint, allow_builds, &self.output).await {
+        let dir = match &self.linked {
+            Some(Linked { broken: Some(why), .. }) => {
+                self.output.line(&format!("vizier: {why}"));
+                return self.set_health(PluginHealth::Failed { detail: why.clone() });
+            }
+            Some(linked) => linked.dir.clone(),
+            None => match build::prepare(&folders, &blobs, manifest, &self.fingerprint, allow_builds, &self.output).await {
                 Ok(dir) => dir,
                 Err(e) => {
                     tracing::warn!(plugin = %manifest.id, "a plugin can't be prepared: {e}");
@@ -407,6 +484,11 @@ impl Running {
         }
         self.set_health(PluginHealth::Ready);
         self.signal.tools_changed();
+    }
+
+    /// Its folder, once everything it needs is there.
+    pub fn dir(&self) -> Option<PathBuf> {
+        self.ready.borrow().clone()
     }
 
     fn is_shared(&self) -> bool {

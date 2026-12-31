@@ -626,3 +626,41 @@ async fn an_update_shows_what_is_new_and_going_back_needs_no_build() {
     assert_eq!(w.echo("talos").await["vizier"]["settings"], json!({ "tone": "calm", "key": "k-1" }));
     w.runtime.shutdown().await.unwrap();
 }
+
+impl World {
+    /// Install the example `name` and give it to talos.
+    async fn example(&self, name: &str, settings: Value) {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/plugins").join(name);
+        let id = std::fs::read_to_string(path.join("vizier-plugin.yaml")).unwrap();
+        let id = id.lines().find_map(|line| line.strip_prefix("id: ")).unwrap().to_string();
+        let source = PluginSource::Folder { path: path.canonicalize().unwrap().to_string_lossy().into_owned() };
+        let review = self.review(Some(source), None).await;
+        let done = self.approve(&review).await;
+        assert_eq!(done.state, InstallState::Ready, "{name}: {:?}", done.problem);
+        for _ in 0..300 {
+            if plugins::get(&self.services, &installer(), &id).await.unwrap().plugin.health.is_ready() {
+                let addon = integrations::CreateIntegration { kind: id.clone(), name: id.clone(), settings, enabled: true };
+                integrations::create(&self.services, &admin(), "talos", addon).await.unwrap();
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("{name} never gets ready");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_examples_that_add_tools_work_as_they_are() {
+    let Some(w) = World::start().await else { return };
+    w.example("words", json!({ "left_out": ["the"] })).await;
+    let reply = w.run("talos", "print(words_most_used(text='The cat and the cat.', most=1))").await;
+    assert!(reply.contains("[{'times': 2, 'word': 'cat'}]"), "{reply}");
+    let reply = w.run("talos", "words_most_used(most=0)").await;
+    assert!(reply.contains("can't be called like that"), "{reply}");
+    if std::process::Command::new("python3").arg("--version").output().is_ok() {
+        w.example("server", json!({ "count_blank_lines": false })).await;
+        let reply = w.run("talos", "print(word_count_word_count(text='a b\\n\\nc')['lines'])").await;
+        assert!(reply.contains('2'), "{reply}");
+    }
+    w.runtime.shutdown().await.unwrap();
+}

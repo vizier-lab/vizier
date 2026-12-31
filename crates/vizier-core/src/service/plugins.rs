@@ -409,6 +409,7 @@ impl Known {
     async fn read(s: &Services, who: &Principal) -> Result<Self, ServiceError> {
         let store = &s.deps().storage;
         let plugins = store.list_plugins().await.map_err(storage)?;
+        let plugins: Vec<Plugin> = plugins.into_iter().map(|plugin| s.deps().plugins.as_it_runs(plugin)).collect();
         let kinds: Vec<&str> =
             plugins.iter().filter(|p| p.current.manifest.is_for_agents()).map(|p| p.id.as_str()).collect();
         Ok(Self {

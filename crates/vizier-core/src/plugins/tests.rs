@@ -322,3 +322,29 @@ async fn programs_are_shared_or_one_for_each_agent_or_set_of_settings() {
     let (a, b) = (echo(&running, "a", json!({})).await, echo(&running, "b", json!({})).await);
     assert_ne!(a["process"], b["process"]);
 }
+
+#[tokio::test]
+async fn a_linked_folder_is_run_in_place_and_again_when_it_changes() {
+    let bench = Bench::start().await;
+    let PluginSource::Folder { path } = bench.package("1.0.0", "tools: {}\n") else { unreachable!() };
+    let dir = PathBuf::from(&path);
+    let done = bench.install(PluginSource::Link { path }, false).await;
+    assert_eq!(done.state, InstallState::Ready, "{:?}", done.problem);
+    let first = bench.ready("1.0.0").await;
+    assert_eq!(first.dir(), Some(dir.clone()));
+    let starts = bench.starts();
+
+    package(&dir, "test", "1.1.0", "tools: { hidden: [fail] }\n", &bench.mark());
+    let second = bench.ready("1.1.0").await;
+    assert!(second.manifest().tools.as_ref().unwrap().hidden.contains("fail"));
+    until("it runs again", async || bench.starts() > starts).await;
+
+    std::fs::write(dir.join("vizier-plugin.yaml"), "manifest: 1\nid: test\nname: ''\n").unwrap();
+    until("the mistake is named", async || {
+        matches!(bench.deps.plugins.get("test").map(|p| p.health()), Some(PluginHealth::Failed { .. }))
+    })
+    .await;
+    package(&dir, "test", "1.2.0", "tools: {}\n", &bench.mark());
+    let third = bench.ready("1.2.0").await;
+    echo(&third, "talos", json!({})).await;
+}
