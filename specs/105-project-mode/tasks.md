@@ -17,11 +17,11 @@
 
 **Purpose**: Build all new reusable primitives in `design/` with Storybook stories first (per `CLAUDE.md` Design-first rule), verified in both light and dark themes
 
-- [ ] T001 [P] [US2] Build `ReviewTabs` (multi-tab bar with close buttons and right-aligned mode toggle slot) with Storybook story in `design/src/components/ReviewTabs/`
-- [ ] T002 [P] [US2] Build `SourceView` (full-bleed code viewer/editor with git gutter bars and syntax highlighting via existing `highlight.js` + `--vz-code-*` tokens, reusing `CodeEditor`/`CodeBlock` conventions) with Storybook story in `design/src/components/SourceView/`
-- [ ] T003 [P] [US4] Build `ActivityStrip` (single-line live status dot, mono step text, `Dismiss` button, `View in Chat →` button) with Storybook story in `design/src/components/ActivityStrip/`
-- [ ] T004 [P] [US5] Build `RequirementRow` (status dot, *How we will know*, *Why Proven / Why Needs you*, linked file chips) with Storybook story in `design/src/components/RequirementRow/`
-- [ ] T005 [P] [US8] Build `ApprovalCard` (`Allow once`, `Always allow <rule>`, `Don't allow`) and `TrustBanner` (`Review file`, `Accept`, shell limit note) with Storybook stories in `design/src/components/ApprovalCard/` and `design/src/components/TrustBanner/`
+- [X] T001 [P] [US2] Build `ReviewTabs` (multi-tab bar with close buttons and right-aligned mode toggle slot) with Storybook story in `design/src/components/ReviewTabs/`
+- [X] T002 [P] [US2] Build `SourceView` (full-bleed code viewer/editor with git gutter bars and syntax highlighting via existing `highlight.js` + `--vz-code-*` tokens, reusing `CodeEditor`/`CodeBlock` conventions) with Storybook story in `design/src/components/SourceView/`
+- [X] T003 [P] [US4] Build `ActivityStrip` (single-line live status dot, mono step text, `Dismiss` button, `View in Chat →` button) with Storybook story in `design/src/components/ActivityStrip/`
+- [X] T004 [P] [US5] Build `RequirementRow` (status dot, *How we will know*, *Why Proven / Why Needs you*, linked file chips) with Storybook story in `design/src/components/RequirementRow/`
+- [X] T005 [P] [US8] Build `ApprovalCard` (`Allow once`, `Always allow <rule>`, `Don't allow`) and `TrustBanner` (`Review file`, `Accept`, shell limit note) with Storybook stories in `design/src/components/ApprovalCard/` and `design/src/components/TrustBanner/`
 
 ---
 
@@ -29,9 +29,9 @@
 
 **Purpose**: Wire the `/project` route and Zustand store with a clean `ProjectTransport` interface backed by realistic mock data so every screen works interactively before Rust IPC exists
 
-- [ ] T006 Create WebUI project route entry `webui/app/routes/project.tsx` and register it in `webui/app/routes.ts`
-- [ ] T007 [P] Implement pure project helpers (open review tabs, mode toggles, live activity state derivation + dismissal reset) in `webui/app/lib/projects.ts`
-- [ ] T008 Implement `webui/app/stores/projects.ts` with a swappable `ProjectTransport` adapter and an in-memory mock implementation (projects, branch-grouped sessions, files/diffs, `.vizier/settings.json`, `AGENTS.md`, specs/evidence, approvals, runs, skills)
+- [X] T006 Create WebUI project route entry `webui/app/routes/project.tsx` and register it in `webui/app/routes.ts`
+- [X] T007 [P] Implement pure project helpers (open review tabs, mode toggles, live activity state derivation + dismissal reset) in `webui/app/lib/projects.ts`
+- [X] T008 Implement `webui/app/stores/projects.ts` with a swappable `ProjectTransport` adapter and an in-memory mock implementation (projects, branch-grouped sessions, files/diffs, `.vizier/settings.json`, `AGENTS.md`, specs/evidence, approvals, runs, skills)
 
 ---
 
@@ -39,11 +39,11 @@
 
 **Purpose**: Deliver the main `Chat | Review | Browser` layout, persistent composer, multi-tab `Review`, and right-hand `Spec | Files | Terminal` side panel
 
-- [ ] T009 [US1] Build `ProjectWorkspace` shell (`Chat | Review | Browser` main tabs, persistent `Composer`, `Chat · N` unread counter preserving tab/scroll when sending from `Review`/`Browser`) in `webui/app/screens/projects/ProjectWorkspace.tsx`
-- [ ] T010 [US4] Mount `ActivityStrip` directly above the persistent composer on `Review` and `Browser` (hidden on `Chat`) in `webui/app/screens/projects/ProjectWorkspace.tsx`
-- [ ] T011 [US2] Build `ReviewSurface` (multi-tab closeable bar, `File | Diff` toggle with `SourceView` + `DiffView`, `Structured | Markdown` toggle, empty state) in `webui/app/screens/projects/review/ReviewSurface.tsx`
-- [ ] T012 [P] [US5] Build `StructuredSpecView` and `SpecSideTab` (`spec.md`, `plan.md`, requirement-linked tasks, empty state) in `webui/app/screens/projects/review/StructuredSpecView.tsx` and `webui/app/screens/projects/SpecSideTab.tsx`
-- [ ] T013 [US2] Build right-hand `ProjectSidePanel` (`Spec | Files | Terminal`, reusing `FileTree` and `SidePanel`) in `webui/app/screens/projects/ProjectSidePanel.tsx`
+- [X] T009 [US1] Build `ProjectWorkspace` shell (`Chat | Review | Browser` main tabs, persistent `Composer`, `Chat · N` unread counter preserving tab/scroll when sending from `Review`/`Browser`) in `webui/app/screens/projects/ProjectWorkspace.tsx`
+- [X] T010 [US4] Mount `ActivityStrip` directly above the persistent composer on `Review` and `Browser` (hidden on `Chat`) in `webui/app/screens/projects/ProjectWorkspace.tsx`
+- [X] T011 [US2] Build `ReviewSurface` (multi-tab closeable bar, `File | Diff` toggle with `SourceView` + `DiffView`, `Structured | Markdown` toggle, empty state) in `webui/app/screens/projects/review/ReviewSurface.tsx`
+- [X] T012 [P] [US5] Build `StructuredSpecView` and `SpecSideTab` (`spec.md`, `plan.md`, requirement-linked tasks, empty state) in `webui/app/screens/projects/review/StructuredSpecView.tsx` and `webui/app/screens/projects/SpecSideTab.tsx`
+- [X] T013 [US2] Build right-hand `ProjectSidePanel` (`Spec | Files | Terminal`, reusing `FileTree` and `SidePanel`) in `webui/app/screens/projects/ProjectSidePanel.tsx`
 
 ---
 
@@ -51,16 +51,16 @@
 
 **Purpose**: Complete all interactive UI flows so the entire Project Mode experience can be tested in the browser
 
-- [ ] T014 [P] [US11] Build collapsible `ProjectSidebar` (collapsible projects, active `balanced` & `AGENTS.md` pills opening in `Review`, branch-grouped conversations with per-branch `+` button above regular `Sessions`) in `webui/app/screens/projects/ProjectSidebar.tsx`
-- [ ] T015 [P] [US3] Extend existing `Reference` / `replying_to` types in `webui/app/lib/references.ts` with artifact variants (`{path, lines?, quote}` and `{page, quote}`), reusing existing quote chips and `webui/app/stores/chatDrafts.ts`
-- [ ] T016 [US3] Reuse existing `QuoteSelection` (`webui/app/screens/chat/QuoteSelection.tsx`) inside `ReviewSurface` and `ProjectBrowserTab`, and wire `SentReferences` clicks to jump to the quoted artifact tab and lines
-- [ ] T017 [P] [US7] Wire `/` composer menu with built-in SDD shortcuts (`/specify`, `/plan`, `/tasks`) and source-labelled project/global skills in `webui/app/screens/chat/Composer.tsx`
-- [ ] T018 [P] [US10] Wire `@` composer mention picker (files, folders, recent terminal runs) and removable mention chips in `webui/app/screens/chat/Composer.tsx`
-- [ ] T019 [P] [US8] Wire `ApprovalCard` in chat and `TrustBanner` under the header in `webui/app/screens/projects/ProjectWorkspace.tsx`
-- [ ] T020 [P] [US1] Build `OpenProjectDialog` (local folder + optional name, using design's `Dialog`) in `webui/app/screens/projects/OpenProjectDialog.tsx`
-- [ ] T021 [P] [US9] Build `NewBranchDialog` (isolated worktree vs switch branch here) in `webui/app/screens/projects/NewBranchDialog.tsx`
-- [ ] T022 [P] [US6] Build `ProjectBrowserTab` (preview frame + selection quoting + empty/retry state) and `TerminalSideTab` (recorded command log + user command input) in `webui/app/screens/projects/ProjectBrowserTab.tsx` and `webui/app/screens/projects/TerminalSideTab.tsx`
-- [ ] T023 Run `just web-check` (typecheck, token lint, vitest) and verify all new components in Storybook (light & dark themes)
+- [X] T014 [P] [US11] Build collapsible `ProjectSidebar` (collapsible projects, active `balanced` & `AGENTS.md` pills opening in `Review`, branch-grouped conversations with per-branch `+` button above regular `Sessions`) in `webui/app/screens/projects/ProjectSidebar.tsx`
+- [X] T015 [P] [US3] Extend existing `Reference` / `replying_to` types in `webui/app/lib/references.ts` with artifact variants (`{path, lines?, quote}` and `{page, quote}`), reusing existing quote chips and `webui/app/stores/chatDrafts.ts`
+- [X] T016 [US3] Reuse existing `QuoteSelection` (`webui/app/screens/chat/QuoteSelection.tsx`) inside `ReviewSurface` and `ProjectBrowserTab`, and wire `SentReferences` clicks to jump to the quoted artifact tab and lines
+- [X] T017 [P] [US7] Wire `/` composer menu with built-in SDD shortcuts (`/specify`, `/plan`, `/tasks`) and source-labelled project/global skills in `webui/app/screens/chat/Composer.tsx`
+- [X] T018 [P] [US10] Wire `@` composer mention picker (files, folders, recent terminal runs) and removable mention chips in `webui/app/screens/chat/Composer.tsx`
+- [X] T019 [P] [US8] Wire `ApprovalCard` in chat and `TrustBanner` under the header in `webui/app/screens/projects/ProjectWorkspace.tsx`
+- [X] T020 [P] [US1] Build `OpenProjectDialog` (local folder + optional name, using design's `Dialog`) in `webui/app/screens/projects/OpenProject.tsx`
+- [X] T021 [P] [US9] Build `NewBranchDialog` (isolated worktree vs switch branch here) in `webui/app/screens/projects/NewBranchDialog.tsx`
+- [X] T022 [P] [US6] Build `ProjectBrowserTab` (preview frame + selection quoting + empty/retry state) and `TerminalSideTab` (recorded command log + user command input) in `webui/app/screens/projects/ProjectBrowserTab.tsx` and `webui/app/screens/projects/TerminalSideTab.tsx`
+- [X] T023 Run `just web-check` (typecheck, token lint, vitest) and verify all new components in Storybook (light & dark themes)
 
 **🛑 Checkpoint — UI Feel Review**: Run `just dev` / Storybook and test the entire interactive Project Mode UI before starting Stage B.
 

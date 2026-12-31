@@ -43,4 +43,4 @@ On the session's topic socket, in `TopicFrame`:
 
 ## Requests
 
-`metadata.replying_to` gains `{path, lines?, quote}` beside today's `{quote}` and `{file}`, and `{page, quote}` for the browser. `metadata.mentions` holds `[{path}]` or `[{run}]`.
+`metadata.replying_to` gains `{path, lines?, quote}` beside today's `{quote}` and `{file}`, and `{page, quote}` for the browser. `metadata.mentions` holds `[{path}]` or `[{run, command}]`: a folder's path ends in `/`, and `command` is what the run ran, so the message still says it once the run is gone.
