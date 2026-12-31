@@ -402,7 +402,7 @@ pub struct LeftOut {
     /// Its name in the file.
     pub name: String,
     /// `role_shell`, `role_functions`, `role_secrets`, `role_integrations`,
-    /// `role_public_webhooks`, `kind_unavailable` or `kind_turned_off`.
+    /// `role_public_webhooks`, `kind_unavailable`, `kind_turned_off` or `set_by_administrator`.
     pub reason: String,
 }
 

@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 15
+    "minor": 16
   },
   "openapi": {
     "components": {
@@ -464,6 +464,9 @@
           "properties": {
             "data": {
               "properties": {
+                "availability": {
+                  "$ref": "#/components/schemas/Availability"
+                },
                 "connected": {
                   "type": "boolean"
                 },
@@ -492,7 +495,8 @@
                 "name",
                 "description",
                 "connected",
-                "name_taken"
+                "name_taken",
+                "availability"
               ],
               "type": "object"
             },
@@ -2797,6 +2801,13 @@
                   },
                   "type": "array"
                 },
+                "agents_covered": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "availability": {
+                  "$ref": "#/components/schemas/Availability"
+                },
                 "enabled": {
                   "type": "boolean"
                 },
@@ -2821,6 +2832,8 @@
                 "name",
                 "description",
                 "enabled",
+                "availability",
+                "agents_covered",
                 "settings",
                 "agents",
                 "missing_secrets"
@@ -3030,6 +3043,13 @@
                   },
                   "type": "array"
                 },
+                "agents_covered": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "availability": {
+                  "$ref": "#/components/schemas/Availability"
+                },
                 "family": {
                   "$ref": "#/components/schemas/IntegrationFamily"
                 },
@@ -3066,7 +3086,98 @@
                 "description",
                 "icon",
                 "on",
+                "availability",
+                "agents_covered",
                 "agents"
+              ],
+              "type": "object"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_InstallView": {
+          "properties": {
+            "data": {
+              "properties": {
+                "commit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fingerprint": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "is_update": {
+                  "type": "boolean"
+                },
+                "plugin_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "problem": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/InstallProblem"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "review": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ReviewView"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "source": {
+                  "$ref": "#/components/schemas/PluginSource"
+                },
+                "started_by": {
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/components/schemas/InstallState"
+                },
+                "updated_at": {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "is_update",
+                "source",
+                "state",
+                "started_by",
+                "updated_at"
               ],
               "type": "object"
             },
@@ -3210,6 +3321,16 @@
                       "oneOf": [
                         {
                           "$ref": "#/components/schemas/LegacyLinked"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "policy": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/PolicyNote"
                         },
                         {
                           "type": "null"
@@ -3985,6 +4106,46 @@
           ],
           "type": "object"
         },
+        "APIResponse_OutputPart": {
+          "properties": {
+            "data": {
+              "properties": {
+                "cut": {
+                  "type": "boolean"
+                },
+                "next": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text",
+                "next",
+                "cut"
+              ],
+              "type": "object"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
         "APIResponse_Overview": {
           "properties": {
             "data": {
@@ -4185,6 +4346,269 @@
               },
               "required": [
                 "alive"
+              ],
+              "type": "object"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_PluginDetail": {
+          "properties": {
+            "data": {
+              "properties": {
+                "author": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "current": {
+                  "$ref": "#/components/schemas/PluginVersionView"
+                },
+                "fields": {
+                  "items": {
+                    "$ref": "#/components/schemas/KindField"
+                  },
+                  "type": "array"
+                },
+                "homepage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hooks": {
+                  "items": {
+                    "$ref": "#/components/schemas/HookView"
+                  },
+                  "type": "array"
+                },
+                "installed_at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "installed_by": {
+                  "type": "string"
+                },
+                "license": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "limits": {
+                  "$ref": "#/components/schemas/PluginLimits"
+                },
+                "missing": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "needs": {
+                  "items": {
+                    "$ref": "#/components/schemas/NeededView"
+                  },
+                  "type": "array"
+                },
+                "nodes": {
+                  "items": {
+                    "$ref": "#/components/schemas/PluginNode"
+                  },
+                  "type": "array"
+                },
+                "one_for_each_agent": {
+                  "type": "boolean"
+                },
+                "plugin": {
+                  "$ref": "#/components/schemas/PluginView"
+                },
+                "previous": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PluginVersionView"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "programs": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProgramCheck"
+                  },
+                  "type": "array"
+                },
+                "settings": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "plugin",
+                "installed_by",
+                "installed_at",
+                "current",
+                "fields",
+                "settings",
+                "missing",
+                "limits",
+                "one_for_each_agent",
+                "programs",
+                "needs",
+                "hooks",
+                "nodes"
+              ],
+              "type": "object"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_PluginRemoved": {
+          "properties": {
+            "data": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_PolicyCheck": {
+          "properties": {
+            "data": {
+              "properties": {
+                "agents_covered": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "agents_gained": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "locked": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "names_in_the_way": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "needs_settings": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "problem": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "agents_covered",
+                "agents_gained",
+                "names_in_the_way",
+                "locked",
+                "needs_settings"
+              ],
+              "type": "object"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_PolicyView": {
+          "properties": {
+            "data": {
+              "properties": {
+                "all": {
+                  "$ref": "#/components/schemas/PolicyRule"
+                },
+                "chosen": {
+                  "$ref": "#/components/schemas/ChosenRule"
+                },
+                "own_setups": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "subject_kind": {
+                  "$ref": "#/components/schemas/PolicySubjectKind"
+                }
+              },
+              "required": [
+                "subject_kind",
+                "subject",
+                "all",
+                "chosen",
+                "own_setups"
               ],
               "type": "object"
             },
@@ -6434,6 +6858,13 @@
                     },
                     "type": "array"
                   },
+                  "agents_covered": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "availability": {
+                    "$ref": "#/components/schemas/Availability"
+                  },
                   "enabled": {
                     "type": "boolean"
                   },
@@ -6458,6 +6889,8 @@
                   "name",
                   "description",
                   "enabled",
+                  "availability",
+                  "agents_covered",
                   "settings",
                   "agents",
                   "missing_secrets"
@@ -6493,6 +6926,13 @@
                       "$ref": "#/components/schemas/UsingAgent"
                     },
                     "type": "array"
+                  },
+                  "agents_covered": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "availability": {
+                    "$ref": "#/components/schemas/Availability"
                   },
                   "family": {
                     "$ref": "#/components/schemas/IntegrationFamily"
@@ -6530,7 +6970,101 @@
                   "description",
                   "icon",
                   "on",
+                  "availability",
+                  "agents_covered",
                   "agents"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_Vec_InstallView": {
+          "properties": {
+            "data": {
+              "items": {
+                "properties": {
+                  "commit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "fingerprint": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "is_update": {
+                    "type": "boolean"
+                  },
+                  "plugin_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "problem": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/InstallProblem"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "review": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/ReviewView"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "$ref": "#/components/schemas/PluginSource"
+                  },
+                  "started_by": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "$ref": "#/components/schemas/InstallState"
+                  },
+                  "updated_at": {
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "is_update",
+                  "source",
+                  "state",
+                  "started_by",
+                  "updated_at"
                 ],
                 "type": "object"
               },
@@ -7027,6 +7561,85 @@
                 "required": [
                   "user_id",
                   "username"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_Vec_PluginView": {
+          "properties": {
+            "data": {
+              "items": {
+                "properties": {
+                  "adds": {
+                    "items": {
+                      "$ref": "#/components/schemas/PluginTrait"
+                    },
+                    "type": "array"
+                  },
+                  "agents": {
+                    "items": {
+                      "$ref": "#/components/schemas/UsingAgent"
+                    },
+                    "type": "array"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "for_agents": {
+                    "type": "boolean"
+                  },
+                  "health": {
+                    "$ref": "#/components/schemas/PluginHealth"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "needed_by": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "source": {
+                    "$ref": "#/components/schemas/PluginSource"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "summary",
+                  "version",
+                  "source",
+                  "enabled",
+                  "health",
+                  "adds",
+                  "agents",
+                  "for_agents",
+                  "needed_by"
                 ],
                 "type": "object"
               },
@@ -8913,6 +9526,9 @@
         },
         "AgentGlobalServer": {
           "properties": {
+            "availability": {
+              "$ref": "#/components/schemas/Availability"
+            },
             "connected": {
               "type": "boolean"
             },
@@ -8941,7 +9557,8 @@
             "name",
             "description",
             "connected",
-            "name_taken"
+            "name_taken",
+            "availability"
           ],
           "type": "object"
         },
@@ -9495,6 +10112,30 @@
           ],
           "type": "object"
         },
+        "ApproveInstall": {
+          "properties": {
+            "fingerprint": {
+              "type": "string"
+            },
+            "limits": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PluginLimits"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "settings": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "fingerprint"
+          ],
+          "type": "object"
+        },
         "ApproveRequest": {
           "properties": {
             "triage_model": {
@@ -9907,6 +10548,24 @@
           ],
           "type": "string"
         },
+        "Availability": {
+          "enum": [
+            "available",
+            "default",
+            "required"
+          ],
+          "type": "string"
+        },
+        "Blocker": {
+          "enum": [
+            "vizier",
+            "system",
+            "programs",
+            "plugins",
+            "builds_not_allowed"
+          ],
+          "type": "string"
+        },
         "BreakdownRow": {
           "properties": {
             "calls": {
@@ -10256,6 +10915,35 @@
           ],
           "type": "object"
         },
+        "Changes": {
+          "properties": {
+            "commands": {
+              "type": "boolean"
+            },
+            "from": {
+              "type": "string"
+            },
+            "less": {
+              "items": {
+                "$ref": "#/components/schemas/PluginTrait"
+              },
+              "type": "array"
+            },
+            "more": {
+              "items": {
+                "$ref": "#/components/schemas/PluginTrait"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "from",
+            "more",
+            "less",
+            "commands"
+          ],
+          "type": "object"
+        },
         "ChannelHealth": {
           "properties": {
             "failures": {
@@ -10448,6 +11136,28 @@
             "label"
           ],
           "type": "object"
+        },
+        "ChosenRule": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/PolicyRule"
+            },
+            {
+              "properties": {
+                "agents": {
+                  "items": {
+                    "$ref": "#/components/schemas/String"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "agents"
+              ],
+              "type": "object"
+            }
+          ]
         },
         "CleanupNextRuns": {
           "properties": {
@@ -13488,7 +14198,8 @@
             "rate_limited",
             "provider_unavailable",
             "agent_unavailable",
-            "model_not_allowed"
+            "model_not_allowed",
+            "denied"
           ],
           "type": "string"
         },
@@ -13771,7 +14482,8 @@
             "secret_map",
             "select",
             "number",
-            "code"
+            "code",
+            "model"
           ],
           "type": "string"
         },
@@ -13849,6 +14561,13 @@
               },
               "type": "array"
             },
+            "agents_covered": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "availability": {
+              "$ref": "#/components/schemas/Availability"
+            },
             "enabled": {
               "type": "boolean"
             },
@@ -13873,6 +14592,8 @@
             "name",
             "description",
             "enabled",
+            "availability",
+            "agents_covered",
             "settings",
             "agents",
             "missing_secrets"
@@ -13987,6 +14708,19 @@
           ],
           "type": "object"
         },
+        "HeldSetting": {
+          "properties": {
+            "hold": {
+              "$ref": "#/components/schemas/Hold"
+            },
+            "value": {}
+          },
+          "required": [
+            "hold",
+            "value"
+          ],
+          "type": "object"
+        },
         "HistoryQuery": {
           "properties": {
             "before": {
@@ -14025,6 +14759,55 @@
               ]
             }
           },
+          "type": "object"
+        },
+        "Hold": {
+          "enum": [
+            "default",
+            "locked"
+          ],
+          "type": "string"
+        },
+        "HookView": {
+          "properties": {
+            "after": {
+              "type": "boolean"
+            },
+            "at": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "denies_on_failure": {
+              "type": "boolean"
+            },
+            "guard": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "tells_agent": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tools": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "at",
+            "guard",
+            "after",
+            "denies_on_failure"
+          ],
           "type": "object"
         },
         "ImageGenCollection": {
@@ -14384,7 +15167,14 @@
             "turned_off",
             "created",
             "edited",
-            "deleted"
+            "deleted",
+            "made_available",
+            "on_by_default",
+            "required",
+            "installed",
+            "updated",
+            "went_back",
+            "removed"
           ],
           "type": "string"
         },
@@ -14457,6 +15247,13 @@
               },
               "type": "array"
             },
+            "agents_covered": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "availability": {
+              "$ref": "#/components/schemas/Availability"
+            },
             "family": {
               "$ref": "#/components/schemas/IntegrationFamily"
             },
@@ -14493,17 +15290,123 @@
             "description",
             "icon",
             "on",
+            "availability",
+            "agents_covered",
             "agents"
           ],
           "type": "object"
+        },
+        "InstallProblem": {
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "field": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "type": "object"
+        },
+        "InstallState": {
+          "enum": [
+            "fetching",
+            "review",
+            "building",
+            "checking",
+            "ready",
+            "failed",
+            "cancelled"
+          ],
+          "type": "string"
         },
         "InstallSubject": {
           "enum": [
             "kind",
             "server",
-            "secret"
+            "secret",
+            "plugin"
           ],
           "type": "string"
+        },
+        "InstallView": {
+          "properties": {
+            "commit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fingerprint": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "is_update": {
+              "type": "boolean"
+            },
+            "plugin_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "problem": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/InstallProblem"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "review": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ReviewView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "source": {
+              "$ref": "#/components/schemas/PluginSource"
+            },
+            "started_by": {
+              "type": "string"
+            },
+            "state": {
+              "$ref": "#/components/schemas/InstallState"
+            },
+            "updated_at": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "is_update",
+            "source",
+            "state",
+            "started_by",
+            "updated_at"
+          ],
+          "type": "object"
         },
         "IntegrationDeleted": {
           "properties": {
@@ -14632,6 +15535,16 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/LegacyLinked"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "policy": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PolicyNote"
                     },
                     {
                       "type": "null"
@@ -15050,6 +15963,12 @@
             },
             "required": {
               "type": "boolean"
+            },
+            "sent_to": {
+              "type": [
+                "boolean",
+                "null"
+              ]
             },
             "type": {
               "$ref": "#/components/schemas/FieldType"
@@ -16549,6 +17468,57 @@
           ],
           "type": "object"
         },
+        "NeededView": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "installed": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "met": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "source": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PluginSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "wanted": {
+              "type": "string"
+            },
+            "why": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "wanted",
+            "met",
+            "optional"
+          ],
+          "type": "object"
+        },
         "NoLinkReason": {
           "enum": [
             "no_web_page",
@@ -16714,6 +17684,27 @@
             "filename",
             "mime_type",
             "size"
+          ],
+          "type": "object"
+        },
+        "OutputPart": {
+          "properties": {
+            "cut": {
+              "type": "boolean"
+            },
+            "next": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text",
+            "next",
+            "cut"
           ],
           "type": "object"
         },
@@ -17133,6 +18124,704 @@
             }
           ]
         },
+        "PluginDetail": {
+          "properties": {
+            "author": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "current": {
+              "$ref": "#/components/schemas/PluginVersionView"
+            },
+            "fields": {
+              "items": {
+                "$ref": "#/components/schemas/KindField"
+              },
+              "type": "array"
+            },
+            "homepage": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "hooks": {
+              "items": {
+                "$ref": "#/components/schemas/HookView"
+              },
+              "type": "array"
+            },
+            "installed_at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "installed_by": {
+              "type": "string"
+            },
+            "license": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "limits": {
+              "$ref": "#/components/schemas/PluginLimits"
+            },
+            "missing": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "needs": {
+              "items": {
+                "$ref": "#/components/schemas/NeededView"
+              },
+              "type": "array"
+            },
+            "nodes": {
+              "items": {
+                "$ref": "#/components/schemas/PluginNode"
+              },
+              "type": "array"
+            },
+            "one_for_each_agent": {
+              "type": "boolean"
+            },
+            "plugin": {
+              "$ref": "#/components/schemas/PluginView"
+            },
+            "previous": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PluginVersionView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "programs": {
+              "items": {
+                "$ref": "#/components/schemas/ProgramCheck"
+              },
+              "type": "array"
+            },
+            "settings": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "plugin",
+            "installed_by",
+            "installed_at",
+            "current",
+            "fields",
+            "settings",
+            "missing",
+            "limits",
+            "one_for_each_agent",
+            "programs",
+            "needs",
+            "hooks",
+            "nodes"
+          ],
+          "type": "object"
+        },
+        "PluginHealth": {
+          "oneOf": [
+            {
+              "properties": {
+                "state": {
+                  "enum": [
+                    "off"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "state": {
+                  "enum": [
+                    "preparing"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "state": {
+                  "enum": [
+                    "starting"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "state": {
+                  "enum": [
+                    "ready"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "detail": {
+                  "type": "string"
+                },
+                "failures": {
+                  "format": "int32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "state": {
+                  "enum": [
+                    "restarting"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "failures",
+                "detail",
+                "state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "detail": {
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "failed"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "detail",
+                "state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "programs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "state": {
+                  "enum": [
+                    "unmet"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "programs",
+                "state"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "plugin": {
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "waiting"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "plugin",
+                "state"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "PluginLimits": {
+          "properties": {
+            "daily_calls": {
+              "format": "int32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "daily_cost": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "PluginNode": {
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "fingerprint": {
+              "type": "string"
+            },
+            "health": {
+              "$ref": "#/components/schemas/PluginHealth"
+            },
+            "node": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "node",
+            "fingerprint",
+            "health",
+            "at"
+          ],
+          "type": "object"
+        },
+        "PluginPatch": {
+          "properties": {
+            "confirm": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "enabled": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "limits": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PluginLimits"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "settings": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "PluginRemoved": {
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "PluginSource": {
+          "oneOf": [
+            {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "git"
+                  ],
+                  "type": "string"
+                },
+                "reference": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "secret": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "subfolder": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "url",
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "archive"
+                  ],
+                  "type": "string"
+                },
+                "secret": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "subfolder": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "url",
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "upload"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "file",
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "folder"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "link"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "kind"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "PluginTrait": {
+          "properties": {
+            "kind": {
+              "$ref": "#/components/schemas/TraitKind"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        "PluginVersionView": {
+          "properties": {
+            "approved_at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "approved_by": {
+              "type": "string"
+            },
+            "commit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fingerprint": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "version",
+            "fingerprint",
+            "approved_by",
+            "approved_at"
+          ],
+          "type": "object"
+        },
+        "PluginView": {
+          "properties": {
+            "adds": {
+              "items": {
+                "$ref": "#/components/schemas/PluginTrait"
+              },
+              "type": "array"
+            },
+            "agents": {
+              "items": {
+                "$ref": "#/components/schemas/UsingAgent"
+              },
+              "type": "array"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "for_agents": {
+              "type": "boolean"
+            },
+            "health": {
+              "$ref": "#/components/schemas/PluginHealth"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "needed_by": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "source": {
+              "$ref": "#/components/schemas/PluginSource"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "summary",
+            "version",
+            "source",
+            "enabled",
+            "health",
+            "adds",
+            "agents",
+            "for_agents",
+            "needed_by"
+          ],
+          "type": "object"
+        },
+        "Point": {
+          "enum": [
+            "message",
+            "before_tool",
+            "after_tool",
+            "reply",
+            "handover"
+          ],
+          "type": "string"
+        },
+        "PolicyCheck": {
+          "properties": {
+            "agents_covered": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "agents_gained": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "locked": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "names_in_the_way": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "needs_settings": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "problem": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "agents_covered",
+            "agents_gained",
+            "names_in_the_way",
+            "locked",
+            "needs_settings"
+          ],
+          "type": "object"
+        },
+        "PolicyNote": {
+          "properties": {
+            "availability": {
+              "$ref": "#/components/schemas/Availability"
+            },
+            "defaults": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "locked": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "turned_off_here": {
+              "type": "boolean"
+            },
+            "values": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "availability",
+            "locked",
+            "defaults",
+            "values",
+            "turned_off_here"
+          ],
+          "type": "object"
+        },
+        "PolicyRule": {
+          "properties": {
+            "availability": {
+              "$ref": "#/components/schemas/Availability"
+            },
+            "settings": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/HeldSetting"
+              },
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "PolicySubjectKind": {
+          "enum": [
+            "addon",
+            "server"
+          ],
+          "type": "string"
+        },
+        "PolicyView": {
+          "properties": {
+            "all": {
+              "$ref": "#/components/schemas/PolicyRule"
+            },
+            "chosen": {
+              "$ref": "#/components/schemas/ChosenRule"
+            },
+            "own_setups": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "subject_kind": {
+              "$ref": "#/components/schemas/PolicySubjectKind"
+            }
+          },
+          "required": [
+            "subject_kind",
+            "subject",
+            "all",
+            "chosen",
+            "own_setups"
+          ],
+          "type": "object"
+        },
         "Preset": {
           "enum": [
             "chat",
@@ -17355,6 +19044,76 @@
             "bauhaus",
             "ring",
             "pixel"
+          ],
+          "type": "string"
+        },
+        "ProgramCheck": {
+          "properties": {
+            "build": {
+              "type": "boolean"
+            },
+            "command": {
+              "type": "string"
+            },
+            "help": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "install": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "run": {
+              "type": "boolean"
+            },
+            "state": {
+              "$ref": "#/components/schemas/ProgramState"
+            },
+            "version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "wanted": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "why": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "name",
+            "command",
+            "state",
+            "optional",
+            "build",
+            "run"
+          ],
+          "type": "object"
+        },
+        "ProgramState": {
+          "enum": [
+            "found",
+            "unchecked",
+            "missing",
+            "wrong_version"
           ],
           "type": "string"
         },
@@ -18344,6 +20103,173 @@
             "category_name",
             "name",
             "ends_turn"
+          ],
+          "type": "object"
+        },
+        "ReviewScript": {
+          "properties": {
+            "cut": {
+              "type": "boolean"
+            },
+            "downloads": {
+              "items": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "path": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "text",
+            "cut",
+            "downloads"
+          ],
+          "type": "object"
+        },
+        "ReviewView": {
+          "properties": {
+            "adds": {
+              "items": {
+                "$ref": "#/components/schemas/PluginTrait"
+              },
+              "type": "array"
+            },
+            "author": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "blocked_by": {
+              "items": {
+                "$ref": "#/components/schemas/Blocker"
+              },
+              "type": "array"
+            },
+            "build_timeout": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "changes": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Changes"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "commands": {
+              "items": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "fields": {
+              "items": {
+                "$ref": "#/components/schemas/KindField"
+              },
+              "type": "array"
+            },
+            "homepage": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "hooks": {
+              "items": {
+                "$ref": "#/components/schemas/HookView"
+              },
+              "type": "array"
+            },
+            "id": {
+              "type": "string"
+            },
+            "license": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "limits": {
+              "$ref": "#/components/schemas/PluginLimits"
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "needs": {
+              "items": {
+                "$ref": "#/components/schemas/NeededView"
+              },
+              "type": "array"
+            },
+            "network": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "one_for_each_agent": {
+              "type": "boolean"
+            },
+            "programs": {
+              "items": {
+                "$ref": "#/components/schemas/ProgramCheck"
+              },
+              "type": "array"
+            },
+            "runs": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "scripts": {
+              "items": {
+                "$ref": "#/components/schemas/ReviewScript"
+              },
+              "type": "array"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "version",
+            "summary",
+            "adds",
+            "network",
+            "fields",
+            "limits",
+            "one_for_each_agent",
+            "hooks",
+            "programs",
+            "needs",
+            "commands",
+            "build_timeout",
+            "scripts",
+            "blocked_by"
           ],
           "type": "object"
         },
@@ -20240,6 +22166,17 @@
           ],
           "type": "object"
         },
+        "SetDefaultAddon": {
+          "properties": {
+            "on": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "on"
+          ],
+          "type": "object"
+        },
         "SetGrants": {
           "properties": {
             "addon": {
@@ -20272,6 +22209,17 @@
           "required": [
             "on"
           ],
+          "type": "object"
+        },
+        "SetPolicy": {
+          "properties": {
+            "all": {
+              "$ref": "#/components/schemas/PolicyRule"
+            },
+            "chosen": {
+              "$ref": "#/components/schemas/ChosenRule"
+            }
+          },
           "type": "object"
         },
         "SetSecretRequest": {
@@ -20853,6 +22801,27 @@
           ],
           "type": "string"
         },
+        "StartInstall": {
+          "properties": {
+            "source": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PluginSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "update": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
         "StoppedWork": {
           "properties": {
             "model": {
@@ -21415,6 +23384,25 @@
               "$ref": "#/components/schemas/ServerFrame"
             }
           ]
+        },
+        "TraitKind": {
+          "enum": [
+            "model",
+            "calls_tool",
+            "files",
+            "notes",
+            "network",
+            "ability",
+            "guard",
+            "hook",
+            "program",
+            "plugin",
+            "setting",
+            "channel",
+            "webui",
+            "tool"
+          ],
+          "type": "string"
         },
         "TriageConfig": {
           "properties": {
@@ -27265,6 +29253,53 @@
           }
         }
       },
+      "/agents/{agent_id}/integrations/policy/{kind}": {
+        "post": {
+          "operationId": "set_agent_default_addon",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "agent_id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "path",
+              "name": "kind",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetDefaultAddon"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_IntegrationItem"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {},
+            "409": {}
+          }
+        }
+      },
       "/agents/{agent_id}/integrations/{integration_id}": {
         "delete": {
           "operationId": "remove_agent_integration",
@@ -31579,6 +33614,134 @@
           }
         }
       },
+      "/install-integrations/policies/{subject_kind}/{subject}": {
+        "get": {
+          "operationId": "get_connection_policy",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "subject_kind",
+              "required": true,
+              "schema": {
+                "$ref": "#/components/schemas/PolicySubjectKind"
+              }
+            },
+            {
+              "in": "path",
+              "name": "subject",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_PolicyView"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {}
+          }
+        },
+        "put": {
+          "operationId": "set_connection_policy",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "subject_kind",
+              "required": true,
+              "schema": {
+                "$ref": "#/components/schemas/PolicySubjectKind"
+              }
+            },
+            {
+              "in": "path",
+              "name": "subject",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetPolicy"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_PolicyView"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {},
+            "409": {},
+            "422": {}
+          }
+        }
+      },
+      "/install-integrations/policies/{subject_kind}/{subject}/check": {
+        "post": {
+          "operationId": "check_connection_policy",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "subject_kind",
+              "required": true,
+              "schema": {
+                "$ref": "#/components/schemas/PolicySubjectKind"
+              }
+            },
+            {
+              "in": "path",
+              "name": "subject",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetPolicy"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_PolicyCheck"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {}
+          }
+        }
+      },
       "/install-integrations/servers": {
         "get": {
           "operationId": "list_global_servers",
@@ -32259,6 +34422,458 @@
                 }
               }
             }
+          }
+        }
+      },
+      "/plugins": {
+        "get": {
+          "operationId": "list_plugins",
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_Vec_PluginView"
+                  }
+                }
+              }
+            },
+            "403": {}
+          }
+        }
+      },
+      "/plugins/installs": {
+        "get": {
+          "operationId": "list_plugin_installs",
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_Vec_InstallView"
+                  }
+                }
+              }
+            },
+            "403": {}
+          }
+        },
+        "post": {
+          "operationId": "start_plugin_install",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartInstall"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_InstallView"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {},
+            "422": {}
+          }
+        }
+      },
+      "/plugins/installs/{id}": {
+        "get": {
+          "operationId": "get_plugin_install",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_InstallView"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {}
+          }
+        }
+      },
+      "/plugins/installs/{id}/approve": {
+        "post": {
+          "operationId": "approve_plugin_install",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveInstall"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_InstallView"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {},
+            "409": {}
+          }
+        }
+      },
+      "/plugins/installs/{id}/cancel": {
+        "post": {
+          "operationId": "cancel_plugin_install",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_InstallView"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {}
+          }
+        }
+      },
+      "/plugins/installs/{id}/check": {
+        "post": {
+          "operationId": "check_plugin_install",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_InstallView"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {}
+          }
+        }
+      },
+      "/plugins/installs/{id}/output": {
+        "get": {
+          "operationId": "get_plugin_install_output",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "query",
+              "name": "after",
+              "required": false,
+              "schema": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_OutputPart"
+                  }
+                }
+              }
+            },
+            "403": {}
+          }
+        }
+      },
+      "/plugins/installs/{id}/retry": {
+        "post": {
+          "operationId": "retry_plugin_install",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_InstallView"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {},
+            "409": {}
+          }
+        }
+      },
+      "/plugins/{id}": {
+        "delete": {
+          "operationId": "remove_plugin",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "query",
+              "name": "confirm",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_PluginRemoved"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {},
+            "409": {}
+          }
+        },
+        "get": {
+          "operationId": "get_plugin",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_PluginDetail"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {}
+          }
+        },
+        "put": {
+          "operationId": "update_plugin",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginPatch"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_PluginDetail"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {},
+            "409": {}
+          }
+        }
+      },
+      "/plugins/{id}/go-back": {
+        "post": {
+          "operationId": "go_back_plugin",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_PluginDetail"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {},
+            "409": {}
+          }
+        }
+      },
+      "/plugins/{id}/output": {
+        "get": {
+          "operationId": "get_plugin_output",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "query",
+              "name": "node",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "query",
+              "name": "after",
+              "required": false,
+              "schema": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_OutputPart"
+                  }
+                }
+              }
+            },
+            "403": {}
+          }
+        }
+      },
+      "/plugins/{id}/restart": {
+        "post": {
+          "operationId": "restart_plugin",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_PluginDetail"
+                  }
+                }
+              }
+            },
+            "403": {},
+            "404": {}
           }
         }
       },

@@ -243,6 +243,18 @@ const MIGRATIONS: &[Migration] = &[
         sql: include_str!("migrations/0037_model_collections.sql"),
         convert: None,
     },
+    Migration {
+        version: 38,
+        name: "0038_connection_policy",
+        sql: include_str!("migrations/0038_connection_policy.sql"),
+        convert: None,
+    },
+    Migration {
+        version: 39,
+        name: "0039_plugin",
+        sql: include_str!("migrations/0039_plugin.sql"),
+        convert: None,
+    },
 ];
 
 /// The newest migration this binary carries, e.g. `0023_agent_change`: the schema a node of this

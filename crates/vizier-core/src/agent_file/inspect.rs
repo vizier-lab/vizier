@@ -9,8 +9,12 @@ use anyhow::Result;
 use crate::access::{AgentAction, allows};
 use crate::auth::Principal;
 use crate::dependencies::VizierDependencies;
-use crate::schema::AgentConfig;
-use crate::storage::agent::AgentStorage;
+use crate::integrations::policy::{self, AgentPolicies};
+use crate::schema::{
+    AgentConfig, MCP_KIND,
+    policy::{Availability, PolicySubject},
+};
+use crate::storage::{agent::AgentStorage, install_integration::InstallIntegrationStorage};
 use crate::storage::collection::CollectionStorage;
 
 use super::archive::AgentFile;
@@ -352,10 +356,19 @@ pub struct Limits {
     integrations: bool,
     public_webhooks: bool,
     kinds_off: BTreeSet<String>,
+    /// What an administrator decided for all agents, and so for the one being made.
+    policies: AgentPolicies,
+    /// Names of the global MCP servers every agent has to use.
+    required_servers: BTreeSet<String>,
 }
 
 impl Limits {
     pub async fn of(deps: &VizierDependencies, who: &Principal, config: &AgentConfig) -> Result<Limits> {
+        let policies = AgentPolicies::read(&deps.storage, "").await?;
+        let servers = deps.storage.list_global_servers().await?;
+        let required = servers
+            .into_iter()
+            .filter(|server| policies.availability(&PolicySubject::server(&server.id)) == Availability::Required);
         Ok(Limits {
             shell: allows(who, config, AgentAction::Shell),
             functions: allows(who, config, AgentAction::Functions),
@@ -363,6 +376,8 @@ impl Limits {
             integrations: allows(who, config, AgentAction::Integrations),
             public_webhooks: allows(who, config, AgentAction::OpenPublicWebhook),
             kinds_off: crate::integrations::effective::kinds_off(&deps.storage).await?.into_iter().collect(),
+            required_servers: required.map(|server| server.name).collect(),
+            policies,
         })
     }
 
@@ -390,6 +405,10 @@ impl Limits {
             Some("kind_turned_off")
         } else if !self.integrations {
             Some("role_integrations")
+        } else if self.policies.availability(&PolicySubject::addon(&requirement.kind)) == Availability::Required
+            || (requirement.kind == MCP_KIND && self.required_servers.contains(&requirement.name))
+        {
+            Some("set_by_administrator")
         } else {
             None
         }
@@ -414,8 +433,18 @@ impl Limits {
 
     /// The requirement as this person can bring it. Naming a secret in a connection takes the
     /// right to manage the agent's secrets, so without it those settings are asked for instead.
+    /// Settings an administrator locked stay behind.
     pub fn with_usable_references(&self, deps: &VizierDependencies, requirement: &IntegrationRequirement) -> IntegrationRequirement {
         let mut requirement = requirement.clone();
+        if let Some(rule) = self.policies.addon(&requirement.kind)
+            && let Some(kind) = deps.integration_kinds.get(&requirement.kind)
+        {
+            let locked = policy::locked_fields(kind.as_ref(), rule);
+            if let Some(settings) = requirement.settings.as_object_mut() {
+                settings.retain(|field, _| !locked.contains(field));
+            }
+            requirement.needs.retain(|need| !locked.contains(need.split('.').next().unwrap_or_default()));
+        }
         if !self.secrets
             && let Some(kind) = deps.integration_kinds.get(&requirement.kind)
         {

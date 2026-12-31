@@ -21,6 +21,7 @@ mod ui_pages;
 mod link_targets;
 mod memory;
 mod misc;
+mod plugins;
 mod providers;
 mod shares;
 mod subagents;
@@ -57,6 +58,7 @@ pub fn all() -> Vec<Vector> {
     all.extend(link_targets::vectors());
     all.extend(memory::vectors());
     all.extend(misc::vectors());
+    all.extend(plugins::vectors());
     all.extend(providers::vectors());
     all.extend(shares::vectors());
     all.extend(subagents::vectors());

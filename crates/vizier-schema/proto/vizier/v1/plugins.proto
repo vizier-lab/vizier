@@ -1,0 +1,439 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+import "vizier/v1/types.proto";
+
+service Plugins {
+  rpc ApprovePluginInstall(ApprovePluginInstallRequest) returns (ApprovePluginInstallResponse);
+  rpc CancelPluginInstall(CancelPluginInstallRequest) returns (CancelPluginInstallResponse);
+  rpc CheckPluginInstall(CheckPluginInstallRequest) returns (CheckPluginInstallResponse);
+  rpc GetPlugin(GetPluginRequest) returns (GetPluginResponse);
+  rpc GetPluginInstall(GetPluginInstallRequest) returns (GetPluginInstallResponse);
+  rpc GetPluginInstallOutput(GetPluginInstallOutputRequest) returns (GetPluginInstallOutputResponse);
+  rpc GetPluginOutput(GetPluginOutputRequest) returns (GetPluginOutputResponse);
+  rpc GoBackPlugin(GoBackPluginRequest) returns (GoBackPluginResponse);
+  rpc ListPluginInstalls(ListPluginInstallsRequest) returns (ListPluginInstallsResponse);
+  rpc ListPlugins(ListPluginsRequest) returns (ListPluginsResponse);
+  rpc RemovePlugin(RemovePluginRequest) returns (RemovePluginResponse);
+  rpc RestartPlugin(RestartPluginRequest) returns (RestartPluginResponse);
+  rpc RetryPluginInstall(RetryPluginInstallRequest) returns (RetryPluginInstallResponse);
+  rpc StartPluginInstall(StartPluginInstallRequest) returns (StartPluginInstallResponse);
+  rpc UpdatePlugin(UpdatePluginRequest) returns (UpdatePluginResponse);
+}
+
+message ApprovePluginInstallRequest {
+  // Install id
+  string id = 1;
+  // Of the files that were reviewed.
+  string fingerprint = 2;
+  PluginLimits limits = 3;
+  // The settings for the whole install.
+  google.protobuf.Struct settings = 4;
+}
+
+message ApprovePluginInstallResponse {
+  ApprovePluginInstallResponseData data = 1;
+}
+
+message ApprovePluginInstallResponseData {
+  optional string commit = 1;
+  // Exactly these files are approved.
+  optional string fingerprint = 2;
+  string id = 3;
+  bool is_update = 4;
+  // Known once the package was read.
+  optional string plugin_id = 5;
+  InstallProblem problem = 6;
+  ReviewView review = 7;
+  PluginSource source = 8;
+  string started_by = 9;
+  InstallState.Enum state = 10;
+  string updated_at = 11;
+}
+
+message CancelPluginInstallRequest {
+  // Install id
+  string id = 1;
+}
+
+message CancelPluginInstallResponse {
+  CancelPluginInstallResponseData data = 1;
+}
+
+message CancelPluginInstallResponseData {
+  optional string commit = 1;
+  // Exactly these files are approved.
+  optional string fingerprint = 2;
+  string id = 3;
+  bool is_update = 4;
+  // Known once the package was read.
+  optional string plugin_id = 5;
+  InstallProblem problem = 6;
+  ReviewView review = 7;
+  PluginSource source = 8;
+  string started_by = 9;
+  InstallState.Enum state = 10;
+  string updated_at = 11;
+}
+
+message CheckPluginInstallRequest {
+  // Install id
+  string id = 1;
+}
+
+message CheckPluginInstallResponse {
+  CheckPluginInstallResponseData data = 1;
+}
+
+message CheckPluginInstallResponseData {
+  optional string commit = 1;
+  // Exactly these files are approved.
+  optional string fingerprint = 2;
+  string id = 3;
+  bool is_update = 4;
+  // Known once the package was read.
+  optional string plugin_id = 5;
+  InstallProblem problem = 6;
+  ReviewView review = 7;
+  PluginSource source = 8;
+  string started_by = 9;
+  InstallState.Enum state = 10;
+  string updated_at = 11;
+}
+
+message GetPluginInstallOutputRequest {
+  // Install id
+  string id = 1;
+  // `next` of the part before
+  optional uint64 after = 2;
+}
+
+message GetPluginInstallOutputResponse {
+  // A part of some output.
+  GetPluginInstallOutputResponseData data = 1;
+}
+
+// A part of some output.
+message GetPluginInstallOutputResponseData {
+  // Something before this part is no longer kept.
+  bool cut = 1;
+  // Pass as `after` for what comes next.
+  uint64 next = 2;
+  string text = 3;
+}
+
+message GetPluginInstallRequest {
+  // Install id
+  string id = 1;
+}
+
+message GetPluginInstallResponse {
+  GetPluginInstallResponseData data = 1;
+}
+
+message GetPluginInstallResponseData {
+  optional string commit = 1;
+  // Exactly these files are approved.
+  optional string fingerprint = 2;
+  string id = 3;
+  bool is_update = 4;
+  // Known once the package was read.
+  optional string plugin_id = 5;
+  InstallProblem problem = 6;
+  ReviewView review = 7;
+  PluginSource source = 8;
+  string started_by = 9;
+  InstallState.Enum state = 10;
+  string updated_at = 11;
+}
+
+message GetPluginOutputRequest {
+  // Plugin id
+  string id = 1;
+  // The node that runs it; the first one if left out
+  optional string node = 2;
+  // `next` of the part before
+  optional uint64 after = 3;
+}
+
+message GetPluginOutputResponse {
+  // A part of some output.
+  GetPluginOutputResponseData data = 1;
+}
+
+// A part of some output.
+message GetPluginOutputResponseData {
+  // Something before this part is no longer kept.
+  bool cut = 1;
+  // Pass as `after` for what comes next.
+  uint64 next = 2;
+  string text = 3;
+}
+
+message GetPluginRequest {
+  // Plugin id
+  string id = 1;
+}
+
+message GetPluginResponse {
+  GetPluginResponseData data = 1;
+}
+
+message GetPluginResponseData {
+  optional string author = 1;
+  PluginVersionView current = 2;
+  // Markdown.
+  optional string description = 3;
+  // The settings for the whole install.
+  repeated KindField fields = 4;
+  optional string homepage = 5;
+  string installed_at = 6;
+  string installed_by = 7;
+  optional string license = 8;
+  PluginLimits limits = 9;
+  // Required settings nobody has set.
+  repeated string missing = 10;
+  // How it does on each node that runs plugins.
+  repeated PluginNode nodes = 11;
+  // The program of its own each agent has, rather than one for all of them.
+  bool one_for_each_agent = 12;
+  PluginView plugin = 13;
+  PluginVersionView previous = 14;
+  repeated ProgramCheck programs = 15;
+  // What they are set to, secrets by their reference.
+  google.protobuf.Struct settings = 16;
+  repeated HookView hooks = 17;
+  repeated NeededView needs = 18;
+}
+
+message GoBackPluginRequest {
+  // Plugin id
+  string id = 1;
+}
+
+message GoBackPluginResponse {
+  GoBackPluginResponseData data = 1;
+}
+
+message GoBackPluginResponseData {
+  optional string author = 1;
+  PluginVersionView current = 2;
+  // Markdown.
+  optional string description = 3;
+  // The settings for the whole install.
+  repeated KindField fields = 4;
+  optional string homepage = 5;
+  string installed_at = 6;
+  string installed_by = 7;
+  optional string license = 8;
+  PluginLimits limits = 9;
+  // Required settings nobody has set.
+  repeated string missing = 10;
+  // How it does on each node that runs plugins.
+  repeated PluginNode nodes = 11;
+  // The program of its own each agent has, rather than one for all of them.
+  bool one_for_each_agent = 12;
+  PluginView plugin = 13;
+  PluginVersionView previous = 14;
+  repeated ProgramCheck programs = 15;
+  // What they are set to, secrets by their reference.
+  google.protobuf.Struct settings = 16;
+  repeated HookView hooks = 17;
+  repeated NeededView needs = 18;
+}
+
+message ListPluginInstallsRequest {
+}
+
+message ListPluginInstallsResponse {
+  repeated ListPluginInstallsResponseData data = 1;
+}
+
+message ListPluginInstallsResponseData {
+  optional string commit = 1;
+  // Exactly these files are approved.
+  optional string fingerprint = 2;
+  string id = 3;
+  bool is_update = 4;
+  // Known once the package was read.
+  optional string plugin_id = 5;
+  InstallProblem problem = 6;
+  ReviewView review = 7;
+  PluginSource source = 8;
+  string started_by = 9;
+  InstallState.Enum state = 10;
+  string updated_at = 11;
+}
+
+message ListPluginsRequest {
+}
+
+message ListPluginsResponse {
+  repeated ListPluginsResponseData data = 1;
+}
+
+message ListPluginsResponseData {
+  // What it may do and adds, what matters most first.
+  repeated PluginTrait adds = 1;
+  // The agents that have it, by name.
+  repeated UsingAgent agents = 2;
+  bool enabled = 3;
+  // Whether agents can have it, as an addon.
+  bool for_agents = 4;
+  PluginHealth health = 5;
+  string id = 6;
+  string name = 7;
+  // The installed plugins that need it.
+  repeated string needed_by = 8;
+  PluginSource source = 9;
+  string summary = 10;
+  string version = 11;
+}
+
+message RemovePluginRequest {
+  // Plugin id
+  string id = 1;
+  // The token of a `needs_confirming` answer
+  optional string confirm = 2;
+}
+
+message RemovePluginResponse {
+  RemovePluginResponseData data = 1;
+}
+
+message RemovePluginResponseData {
+  string id = 1;
+}
+
+message RestartPluginRequest {
+  // Plugin id
+  string id = 1;
+}
+
+message RestartPluginResponse {
+  RestartPluginResponseData data = 1;
+}
+
+message RestartPluginResponseData {
+  optional string author = 1;
+  PluginVersionView current = 2;
+  // Markdown.
+  optional string description = 3;
+  // The settings for the whole install.
+  repeated KindField fields = 4;
+  optional string homepage = 5;
+  string installed_at = 6;
+  string installed_by = 7;
+  optional string license = 8;
+  PluginLimits limits = 9;
+  // Required settings nobody has set.
+  repeated string missing = 10;
+  // How it does on each node that runs plugins.
+  repeated PluginNode nodes = 11;
+  // The program of its own each agent has, rather than one for all of them.
+  bool one_for_each_agent = 12;
+  PluginView plugin = 13;
+  PluginVersionView previous = 14;
+  repeated ProgramCheck programs = 15;
+  // What they are set to, secrets by their reference.
+  google.protobuf.Struct settings = 16;
+  repeated HookView hooks = 17;
+  repeated NeededView needs = 18;
+}
+
+message RetryPluginInstallRequest {
+  // Install id
+  string id = 1;
+}
+
+message RetryPluginInstallResponse {
+  RetryPluginInstallResponseData data = 1;
+}
+
+message RetryPluginInstallResponseData {
+  optional string commit = 1;
+  // Exactly these files are approved.
+  optional string fingerprint = 2;
+  string id = 3;
+  bool is_update = 4;
+  // Known once the package was read.
+  optional string plugin_id = 5;
+  InstallProblem problem = 6;
+  ReviewView review = 7;
+  PluginSource source = 8;
+  string started_by = 9;
+  InstallState.Enum state = 10;
+  string updated_at = 11;
+}
+
+message StartPluginInstallRequest {
+  PluginSource source = 1;
+  // The installed plugin to bring another version of.
+  optional string update = 2;
+}
+
+message StartPluginInstallResponse {
+  StartPluginInstallResponseData data = 1;
+}
+
+message StartPluginInstallResponseData {
+  optional string commit = 1;
+  // Exactly these files are approved.
+  optional string fingerprint = 2;
+  string id = 3;
+  bool is_update = 4;
+  // Known once the package was read.
+  optional string plugin_id = 5;
+  InstallProblem problem = 6;
+  ReviewView review = 7;
+  PluginSource source = 8;
+  string started_by = 9;
+  InstallState.Enum state = 10;
+  string updated_at = 11;
+}
+
+message UpdatePluginRequest {
+  // Plugin id
+  string id = 1;
+  // From a `needs_confirming` answer: do it although it affects others.
+  optional string confirm = 2;
+  optional bool enabled = 3;
+  PluginLimits limits = 4;
+  // The settings for the whole install, replaced as a whole.
+  google.protobuf.Struct settings = 5;
+}
+
+message UpdatePluginResponse {
+  UpdatePluginResponseData data = 1;
+}
+
+message UpdatePluginResponseData {
+  optional string author = 1;
+  PluginVersionView current = 2;
+  // Markdown.
+  optional string description = 3;
+  // The settings for the whole install.
+  repeated KindField fields = 4;
+  optional string homepage = 5;
+  string installed_at = 6;
+  string installed_by = 7;
+  optional string license = 8;
+  PluginLimits limits = 9;
+  // Required settings nobody has set.
+  repeated string missing = 10;
+  // How it does on each node that runs plugins.
+  repeated PluginNode nodes = 11;
+  // The program of its own each agent has, rather than one for all of them.
+  bool one_for_each_agent = 12;
+  PluginView plugin = 13;
+  PluginVersionView previous = 14;
+  repeated ProgramCheck programs = 15;
+  // What they are set to, secrets by their reference.
+  google.protobuf.Struct settings = 16;
+  repeated HookView hooks = 17;
+  repeated NeededView needs = 18;
+}

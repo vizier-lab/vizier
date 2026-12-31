@@ -1,0 +1,34 @@
+manifest: 1
+id: word_count
+name: Word count
+version: 0.1.0
+summary: Counts the words, lines and characters of a text.
+description: README.md
+author: Vizier
+license: MIT
+vizier: '>=0.20'
+
+run:
+  command: [python3, server.py]
+build:
+  commands:
+    - [sh, ./install.sh]
+  timeout: 2m
+requires:
+  programs:
+    - name: Python
+      check: [python3, --version]
+      version: '>=3.8'
+      why: To run it
+      install:
+        macos: brew install python
+        linux: sudo apt install python3
+
+settings:
+  - key: count_blank_lines
+    label: Count blank lines
+    type: bool
+    default: true
+
+tools:
+  only: [word_count]

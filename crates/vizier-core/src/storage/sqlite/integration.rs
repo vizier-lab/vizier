@@ -185,7 +185,7 @@ pub(super) fn check_mcp_name(conn: &Connection, id: &str, name: &str, agent_id: 
         }
         .into());
     }
-    Ok(())
+    super::connection_policy::check_required_name(conn, id, name, agent_id)
 }
 
 /// Link a new integration to its agent, under the family's rule.
@@ -301,6 +301,7 @@ pub(crate) fn delete_agent_integrations(conn: &Connection, agent_id: &str) -> Re
         "DELETE FROM integration_event WHERE agent_id = ?1",
         [agent_id],
     )?;
+    super::connection_policy::delete_agent(conn, agent_id)?;
     Ok(owned)
 }
 

@@ -52,6 +52,10 @@ use crate::{
         PruneStats, SpeechFailure, SpokenAudio, VizierSession, message_for_model,
         messages_for_model, prune_for_model, seal_tool_calls, RunChoice, VizierChannelId,
     },
+    plugins::{
+        hooks::{Denied, Gate, MessageKind, ReplyKind, Source, Who},
+        manifest::Point,
+    },
     skill::invocation::Invoked,
     storage::{
         VizierStorage,
@@ -260,6 +264,8 @@ impl VizierAgent {
         deps: &VizierDependencies,
         previous: Option<&IntegrationTools>,
     ) -> Result<IntegrationTools> {
+        // First, as with the revision: a plugin ready meanwhile has the next start look again.
+        let plugins = deps.plugins.generation();
         let in_use = crate::integrations::effective::in_use(&deps.storage, &deps.integration_kinds, agent_id).await?;
         let self_management = self_management_tools(agent_id, deps).await?;
         let mut layer = IntegrationTools::build(
@@ -269,8 +275,10 @@ impl VizierAgent {
             previous,
         );
         layer.revision = in_use.revision;
+        layer.plugins = plugins;
         layer.secrets_seen = in_use.secrets_seen;
         layer.self_management = self_management;
+        layer.gate = crate::plugins::asks::gate(deps, &layer, &in_use).await?;
         Ok(layer)
     }
 
@@ -311,44 +319,32 @@ impl VizierAgent {
     /// The tools to start work with: a turn or a check. `refresh_integrations`
     /// follows the event a change publishes, which work can outrun and a cluster can lose, so
     /// this compares the install's revision first. Something turned off never reaches work that
-    /// starts after it. Without an answer the work runs on the built-in tools alone; what was
-    /// composed is kept for the next one.
-    pub(crate) async fn current_tools(&self) -> Arc<VizierTools> {
-        let without = || Arc::new(compose(&self.base, Arc::new(IntegrationTools::default())));
+    /// starts after it. Without an answer no work starts: an administrator may have required
+    /// something on this agent since, and running without it is what they ruled out.
+    pub(crate) async fn current_tools(&self) -> Result<Arc<VizierTools>> {
         let unanswered = |e: anyhow::Error| {
-            tracing::warn!(
-                agent_id = %self.agent_id,
-                "cannot tell which integrations are on, so this runs without them: {e}"
-            );
-            without()
+            tracing::warn!(agent_id = %self.agent_id, "not starting: cannot tell what this agent may use: {e}");
+            anyhow::anyhow!("Vizier can't read what this agent may use right now. Try again in a moment.")
         };
         let tools = self.tools.load_full();
-        match self.outdated(&tools.integrations).await {
-            Ok(false) => return tools,
-            Ok(true) => {}
-            Err(e) => return unanswered(e),
+        if !self.outdated(&tools.integrations).await.map_err(unanswered)? {
+            return Ok(tools);
         }
         let guard = self.refresh_lock.lock().await;
         // Another start of work may have done it while this one waited.
-        match self.outdated(&self.tools.load_full().integrations).await {
-            Ok(false) => {}
-            Ok(true) => {
-                if !self.recompose().await {
-                    return without();
-                }
-                let agent = self.clone();
-                tokio::spawn(async move { agent.publish_tool_names().await });
-            }
-            Err(e) => return unanswered(e),
+        if self.outdated(&self.tools.load_full().integrations).await.map_err(unanswered)? {
+            self.try_recompose().await.map_err(unanswered)?;
+            let agent = self.clone();
+            tokio::spawn(async move { agent.publish_tool_names().await });
         }
         drop(guard);
-        self.tools.load_full()
+        Ok(self.tools.load_full())
     }
 
     /// Whether something the tools were composed from may have changed since: what the install
     /// allows or, only for an agent whose connections refer to its secrets, those secrets.
     async fn outdated(&self, composed: &IntegrationTools) -> Result<bool> {
-        if composed.revision < self.storage.install_revision().await? {
+        if composed.revision < self.storage.install_revision().await? || composed.plugins < self.deps.plugins.generation() {
             return Ok(true);
         }
         Ok(match composed.secrets_seen {
@@ -358,19 +354,24 @@ impl VizierAgent {
     }
 
     /// What a prompt outside a turn starts its context with, as a turn takes it from its tools.
-    pub(crate) async fn secret_redactor(&self) -> Arc<crate::secrets::SecretRedactor> {
-        self.current_tools().await.integrations.redactor()
+    pub(crate) async fn redactor_and_gate(&self) -> Result<(Arc<crate::secrets::SecretRedactor>, Gate)> {
+        let tools = self.current_tools().await?;
+        Ok((tools.integrations.redactor(), tools.integrations.gate.clone()))
     }
 
     /// Compose the tools again from storage. The caller holds `refresh_lock`.
-    async fn recompose(&self) -> bool {
+    async fn try_recompose(&self) -> Result<()> {
         let current = self.tools.load_full();
-        match Self::build_integrations(&self.agent_id, &self.deps, Some(&current.integrations)).await {
-            Ok(layer) => {
-                self.tools.store(Arc::new(compose(&self.base, Arc::new(layer))));
-                tracing::debug!(agent_id = %self.agent_id, "integration tools refreshed");
-                true
-            }
+        let layer = Self::build_integrations(&self.agent_id, &self.deps, Some(&current.integrations)).await?;
+        self.tools.store(Arc::new(compose(&self.base, Arc::new(layer))));
+        tracing::debug!(agent_id = %self.agent_id, "integration tools refreshed");
+        Ok(())
+    }
+
+    /// [`Self::try_recompose`] for a change nobody waits for: the next start of work asks again.
+    async fn recompose(&self) -> bool {
+        match self.try_recompose().await {
+            Ok(()) => true,
             Err(e) => {
                 tracing::warn!(
                     agent_id = %self.agent_id,
@@ -387,7 +388,10 @@ impl VizierAgent {
     /// own limit, since the sandbox's counts CPU time only.
     pub async fn run_check(&self, check: crate::schema::trigger::MonitorCheck) -> crate::schema::trigger::CheckOutcome {
         use crate::schema::trigger::CheckOutcome;
-        let tools = self.current_tools().await;
+        let tools = match self.current_tools().await {
+            Ok(tools) => tools,
+            Err(error) => return CheckOutcome { unavailable: true, ..CheckOutcome::failed(error.to_string()) },
+        };
         let session = VizierSession(
             self.agent_id.clone(),
             crate::schema::VizierChannelId::Trigger(check.trigger_slug.clone(), crate::triggers::now_ms()),
@@ -397,6 +401,7 @@ impl VizierAgent {
         let ctx = ToolContext {
             handoff: Default::default(),
             direct_message: None,
+            gate: tools.integrations.gate.clone(),
             loaded_images: Default::default(),
             session,
             pending_attachments: Arc::new(Mutex::new(vec![])),
@@ -448,9 +453,20 @@ impl VizierAgent {
     pub async fn integration_status(&self) -> HashMap<String, IntegrationStatus> {
         let snapshot = self.tools.load_full();
         let storage = &self.deps.storage;
-        let mut integrations = storage.list_agent_integrations(&self.agent_id).await.unwrap_or_default();
-        let servers = storage.connected_servers(&self.agent_id).await.unwrap_or_default();
-        integrations.extend(servers.iter().map(|server| server.as_integration(&self.agent_id)));
+        let kinds = &self.deps.integration_kinds;
+        let connections = match crate::integrations::policy::connections(storage, kinds, &self.agent_id).await {
+            Ok((connections, _)) => connections,
+            Err(e) => {
+                tracing::warn!(agent_id = %self.agent_id, "cannot read this agent's connections: {e}");
+                return HashMap::new();
+            }
+        };
+        let mut integrations: Vec<_> = connections
+            .integrations
+            .iter()
+            .map(|integration| crate::schema::Integration { settings: connections.settings(integration), ..integration.clone() })
+            .collect();
+        integrations.extend(connections.servers.iter().map(|server| server.as_integration(&self.agent_id)));
         integrations
             .iter()
             .filter_map(|integration| {
@@ -988,47 +1004,8 @@ impl VizierAgent {
             }
         };
 
-        // Auto-transcribe AudioChat/AudioPrompt in-place
-        if let Some(ref stt) = self.stt
-            && !resuming
-        {
-            let audio_att = match &req.content {
-                VizierRequestContent::AudioChat(att, None) => Some((att.clone(), false)),
-                VizierRequestContent::AudioPrompt(att, None) => Some((att.clone(), true)),
-                _ => None,
-            };
-            if let Some((att, _is_prompt)) = audio_att {
-                let language = self.config.tools.stt.settings.language.as_deref();
-                let text = match self.files.resolve(&att).await {
-                    Err(e) => {
-                        tracing::error!("failed to load voice message for transcription: {}", e);
-                        "[Voice message - could not be loaded]".to_string()
-                    }
-                    Ok((_, audio_bytes)) => {
-                        let scope = crate::agents::agent::model::usage::media_scope();
-                        match stt
-                            .transcribe(&audio_bytes, &att.filename, language, &scope)
-                            .await
-                        {
-                            Ok(t) if !t.is_empty() => t,
-                            Ok(_) => "[Voice message]".to_string(),
-                            Err(e) => {
-                                tracing::error!("STT transcription failed: {}", e);
-                                "[Voice message - transcription failed]".to_string()
-                            }
-                        }
-                    }
-                };
-                req.content = match req.content {
-                    VizierRequestContent::AudioChat(a, _) => {
-                        VizierRequestContent::AudioChat(a, Some(text))
-                    }
-                    VizierRequestContent::AudioPrompt(a, _) => {
-                        VizierRequestContent::AudioPrompt(a, Some(text))
-                    }
-                    other => other,
-                };
-            }
+        if !resuming {
+            self.write_out(&mut req).await;
         }
 
         // Choose the model by the message (after voice is written out). This changes which real
@@ -1068,7 +1045,7 @@ impl VizierAgent {
         let initiative_factor = rng.random_range(0_f32..=1_f32);
 
         // The one snapshot this turn uses, system prompt and every tool call alike (G2).
-        let tools = self.current_tools().await;
+        let tools = self.current_tools().await?;
 
         // Whether anybody can answer this turn, decided from the request kind and the
         // conversation before anything is offered. It is
@@ -1077,6 +1054,7 @@ impl VizierAgent {
         let mut ctx = ToolContext {
             handoff: Default::default(),
             direct_message: crate::agents::tools::DirectMessage::of(&req),
+            gate: tools.integrations.gate.clone(),
             loaded_images: Default::default(),
             session: session.clone(),
             pending_attachments: Arc::new(Mutex::new(vec![])),
@@ -1433,7 +1411,10 @@ impl VizierAgent {
             Ok(model) => model,
             Err(error) => return Err((error, history)),
         };
-        let tools = self.current_tools().await;
+        let tools = match self.current_tools().await {
+            Ok(tools) => tools,
+            Err(error) => return Err((error, history)),
+        };
         self.prompt_with(
             &model,
             &tools,
@@ -1546,11 +1527,19 @@ impl VizierAgent {
     async fn read_steered(
         &self,
         inbox: &crate::agents::steer::SteerInbox,
-        session: &VizierSession,
-        asker: &crate::agents::asker::Asker,
+        ctx: &ToolContext,
         client_told: &mut Vec<String>,
     ) -> (Vec<Part>, bool) {
-        let taken = inbox.take();
+        let (session, asker) = (&ctx.session, &ctx.asker);
+        let mut taken = vec![];
+        for mut item in inbox.take() {
+            // Each with its own sender: the turn may act for somebody else.
+            let who = Who { asker: crate::agents::asker::Asker::from_request(&item.request), ..Who::from(ctx) };
+            match judge_message(&ctx.gate, &who, &mut item.request).await {
+                Ok(()) => taken.push(item),
+                Err(denied) => self.refuse_steered(session, item, &denied).await,
+            }
+        }
         if taken.is_empty() {
             return (vec![], false);
         }
@@ -1707,6 +1696,10 @@ impl VizierAgent {
         let mut depth_exhausted = false;
         let mut ended_by_tool: Option<String> = None;
 
+        let who = Who::from(ctx);
+        // What the reply is written from, for hooks that want to see it.
+        let mut sources: Vec<Source> = vec![];
+
         loop {
             if let Some((name, text)) = resumed_end.take() {
                 output = text;
@@ -1756,7 +1749,7 @@ impl VizierAgent {
                 // Nothing of the dropped attempt was shown: read the message and ask again.
                 if let Some(inbox) = steer {
                     let (arrived, brought_image) = self
-                        .read_steered(inbox, &ctx.session, &ctx.asker, &mut client_told)
+                        .read_steered(inbox, ctx, &mut client_told)
                         .await;
                     if brought_image && model.move_for_images() {
                         strip_foreign_reasoning(&mut history);
@@ -1799,8 +1792,9 @@ impl VizierAgent {
             history.push(message.clone());
             full_history.push(message.clone());
 
+            let (choices, kept) = judged_words(&ctx.gate, &who, choices).await;
             history.push(Message::Assistant(choices.clone()));
-            full_history.push(Message::Assistant(choices.clone()));
+            full_history.push(Message::Assistant(kept.clone()));
 
             // A reply with tool calls is a step of its own; a text-only final answer is
             // saved by `chat` as the `Response`.
@@ -1810,11 +1804,7 @@ impl VizierAgent {
                     .any(|choice| matches!(choice, AssistantPart::ToolCall { .. }))
             {
                 recorder
-                    .record(
-                        &self.storage,
-                        &self.transport,
-                        &Message::Assistant(choices.clone()),
-                    )
+                    .record(&self.storage, &self.transport, &Message::Assistant(kept))
                     .await;
             }
 
@@ -1837,7 +1827,7 @@ impl VizierAgent {
                 .partition(|choice| matches!(choice, AssistantPart::ToolCall { .. }));
 
             if tool_calls.is_empty() {
-                output = others
+                let written = others
                     .iter()
                     .filter_map(|item| {
                         if let AssistantPart::Text(text) = item {
@@ -1848,6 +1838,17 @@ impl VizierAgent {
                     })
                     .collect::<Vec<_>>()
                     .join("\n");
+                // Before the handover below, which would carry the words on. A prompt without a
+                // record is Vizier's own, such as a title, and no reply to anybody.
+                output = match steps.is_some() {
+                    true => judged_reply(&ctx.gate, &who, written.clone(), &sources).await,
+                    false => written.clone(),
+                };
+                if output != written {
+                    for history in [&mut history, &mut full_history] {
+                        replace_last_words(history, &output);
+                    }
+                }
                 depth_exhausted = wrapping_up;
                 if wrapping_up {
                     tracing::info!(
@@ -1891,7 +1892,10 @@ impl VizierAgent {
                     None
                 }
             }) {
-                let args = serde_json::to_string(call_arguments).map_err(|e| {
+                let schema = tools.iter().find(|tool| tool.name == *call_name).map(|tool| &tool.parameters);
+                let passed = ctx.gate.before_tool(&who, call_name, call_arguments.clone(), schema, false).await;
+                let input = passed.as_ref().map_or_else(|_| call_arguments.clone(), |passed| passed.value.clone());
+                let args = serde_json::to_string(&input).map_err(|e| {
                     fail_turn(e.into(), full_history.clone(), None, tool_responses.clone())
                 })?;
                 let (mut function_name, mut args) = (call_name.clone(), args);
@@ -1927,15 +1931,26 @@ impl VizierAgent {
                 // Checked first, so once a message is urgent the calls left in the round are
                 // answered without running. A call that can go on in the background answers at
                 // once with its handle; any other is dropped here.
-                let outcome = {
-                    let mut call = std::pin::pin!(call);
-                    tokio::select! {
-                        biased;
-                        _ = urgent(steer) => match handoff.request() {
-                            true => Some(call.await),
-                            false => None,
-                        },
-                        outcome = &mut call => Some(outcome),
+                let images_before = ctx.loaded_images.lock().await.len();
+                let outcome = match passed {
+                    Err(denied) => Some(Ok(Ok(denied_response(&denied)))),
+                    Ok(_) => {
+                        let mut call = std::pin::pin!(call);
+                        let outcome = tokio::select! {
+                            biased;
+                            _ = urgent(steer) => match handoff.request() {
+                                true => Some(call.await),
+                                false => None,
+                            },
+                            outcome = &mut call => Some(outcome),
+                        };
+                        match outcome {
+                            Some(Ok(result)) => {
+                                let result = judged_result(ctx, &who, &function_name, &input, result, images_before).await;
+                                Some(Ok(Ok(result)))
+                            }
+                            other => other,
+                        }
                     }
                 };
                 let interrupted = outcome.is_none();
@@ -2028,6 +2043,11 @@ impl VizierAgent {
                         *record = uids.into_iter().next();
                     }
                 }
+                if ctx.gate.wants_sources()
+                    && let VizierResponseContent::ToolResponse { response } = &tool_res.content
+                {
+                    sources.push(Source { tool: function_name.clone(), input, output: response.clone() });
+                }
                 tool_responses.push(response_content);
             }
 
@@ -2074,13 +2094,18 @@ impl VizierAgent {
             // replay rebuilds (`history_entries_to_messages`).
             let mut arrived: Vec<Part> = vec![];
             if let Some(text) = self.deps.deliveries.claim(&ctx.session).await {
-                let request = VizierRequest {
+                let mut request = VizierRequest {
                     timestamp: crate::time::now(),
                     user: ctx.session.0.clone(),
                     content: VizierRequestContent::DetachedDelivery(text),
                     metadata: serde_json::json!({}),
                     ..Default::default()
                 };
+                if let Err(denied) = judge_message(&ctx.gate, &who, &mut request).await {
+                    request.content = VizierRequestContent::DetachedDelivery(format!(
+                        "[Background work finished] Its results are not shown here. {denied}"
+                    ));
+                }
                 let text = request.to_prompt().unwrap_or_else(|_| request.content.to_string());
                 if let Some(recorder) = steps.as_deref_mut() {
                     recorder
@@ -2095,7 +2120,7 @@ impl VizierAgent {
             }
             if let Some(inbox) = steer {
                 let (steered, brought_image) = self
-                    .read_steered(inbox, &ctx.session, &ctx.asker, &mut client_told)
+                    .read_steered(inbox, ctx, &mut client_told)
                     .await;
                 arrived.extend(steered);
                 if brought_image && model.move_for_images() {
@@ -2191,6 +2216,75 @@ impl VizierAgent {
         ))
     }
 
+
+    /// Put the words of a voice message into the request, unless they are there already or nobody
+    /// here can listen.
+    async fn write_out(&self, req: &mut VizierRequest) {
+        let Some(stt) = &self.stt else { return };
+        let (VizierRequestContent::AudioChat(audio, words @ None) | VizierRequestContent::AudioPrompt(audio, words @ None)) =
+            &mut req.content
+        else {
+            return;
+        };
+        let language = self.config.tools.stt.settings.language.as_deref();
+        let text = match self.files.resolve(audio).await {
+            Err(e) => {
+                tracing::error!("failed to load voice message for transcription: {}", e);
+                "[Voice message - could not be loaded]".to_string()
+            }
+            Ok((_, bytes)) => {
+                let scope = crate::agents::agent::model::usage::media_scope();
+                match stt.transcribe(&bytes, &audio.filename, language, &scope).await {
+                    Ok(text) if !text.is_empty() => text,
+                    Ok(_) => "[Voice message]".to_string(),
+                    Err(e) => {
+                        tracing::error!("STT transcription failed: {}", e);
+                        "[Voice message - transcription failed]".to_string()
+                    }
+                }
+            }
+        };
+        *words = Some(text);
+    }
+
+    /// Send a request that is about to start a turn through the hooks on messages. `Some` when
+    /// it must not reach the agent. One that is taken up again after a restart is judged again:
+    /// what is kept of it until its turn ends is the message as it came.
+    pub(crate) async fn judge_request(&self, session: &VizierSession, req: &mut VizierRequest) -> Result<Option<Denied>> {
+        let tools = self.current_tools().await?;
+        let gate = &tools.integrations.gate;
+        if !gate.asks_at(Point::Message) {
+            return Ok(None);
+        }
+        let scope = UsageScope::media(Some(session.clone()));
+        crate::agents::agent::model::usage::MEDIA_SCOPE.scope(scope, self.write_out(req)).await;
+        let who = Who {
+            session: session.clone(),
+            asker: crate::agents::asker::Asker::from_request(req),
+            redactor: tools.integrations.redactor(),
+            leaves_no_record: false,
+        };
+        Ok(judge_message(gate, &who, req).await.err())
+    }
+
+    /// Tell the sender of a message that waited for this turn why the agent won't read it, and
+    /// settle its row, so that it isn't run as a turn of its own either.
+    async fn refuse_steered(&self, session: &VizierSession, item: crate::agents::steer::Queued, denied: &Denied) {
+        if let Some(id) = item.turn.id
+            && let Err(e) = self.storage.finish_turn(id, None).await
+        {
+            tracing::warn!(agent_id = %session.0, "could not settle a message that was denied: {e}");
+        }
+        let response = VizierResponse {
+            timestamp: crate::time::now(),
+            content: VizierResponseContent::Error { kind: ErrorKind::Denied, message: denied.for_sender() },
+            ..Default::default()
+        };
+        self.save_history_or_log(session, SessionHistoryContent::Response(response.clone())).await;
+        if let Some(tx) = item.response_tx {
+            let _ = tx.send_async(response).await;
+        }
+    }
 
     /// Take a set away and tell whoever is watching, when the script that asked it failed.
     /// Best effort: a failure here is logged and
@@ -2288,6 +2382,9 @@ impl VizierAgent {
             && let Err(e) = hooks.on_handover(handover.clone()).await
         {
             tracing::error!("Failed to notify hooks about handover: {}", e);
+        }
+        if let Some(handover) = &handover {
+            ctx.gate.handover(&Who::from(ctx), handover);
         }
 
         let in_progress = history
@@ -2473,7 +2570,7 @@ impl VizierAgent {
     ) -> Result<VizierResponse> {
         let model = self.model_for(AgentActivity::Learning).await?;
 
-        let snapshot = self.current_tools().await;
+        let snapshot = self.current_tools().await?;
         // A dream is in code mode like any turn: the model is offered the sandbox tools, and its
         // scripts reach only the dream toolset (`turn_catalogue` filters on `in_dream`).
         let tools = snapshot.tools().await?;
@@ -2504,6 +2601,7 @@ impl VizierAgent {
         let ctx = ToolContext {
             handoff: Default::default(),
             direct_message: None,
+            gate: snapshot.integrations.gate.clone(),
             loaded_images: Default::default(),
             client: None,
             questions: crate::questions::QuestionsHandle::new(deps.questions.clone()),
@@ -2610,6 +2708,9 @@ impl VizierAgent {
 
             let mut depth_exhausted = false;
 
+            let who = Who::from(ctx);
+            let mut sources: Vec<Source> = vec![];
+
             loop {
                 turn_depth += 1;
                 // As in `prompt`: it answers with what it has rather than failing (#48).
@@ -2665,7 +2766,7 @@ impl VizierAgent {
                     .partition(|choice| matches!(choice, AssistantPart::ToolCall { .. }));
 
                 if tool_calls.is_empty() {
-                    output = others
+                    let written = others
                         .iter()
                         .filter_map(|item| {
                             if let AssistantPart::Text(text) = item {
@@ -2676,6 +2777,7 @@ impl VizierAgent {
                         })
                         .collect::<Vec<_>>()
                         .join("\n");
+                    output = judged_reply(&ctx.gate, &who, written, &sources).await;
                     depth_exhausted = wrapping_up;
 
                     break;
@@ -2696,8 +2798,11 @@ impl VizierAgent {
                         None
                     }
                 }) {
+                    let schema = tools.iter().find(|tool| tool.name == *call_name).map(|tool| &tool.parameters);
+                    let passed = ctx.gate.before_tool(&who, call_name, call_arguments.clone(), schema, false).await;
+                    let input = passed.as_ref().map_or_else(|_| call_arguments.clone(), |passed| passed.value.clone());
                     let (mut function_name, mut args) =
-                        (call_name.clone(), serde_json::to_string(call_arguments)?);
+                        (call_name.clone(), serde_json::to_string(&input)?);
                     if let Some(hooks) = hooks.clone() {
                         (function_name, args) = hooks.on_tool_call(function_name, args).await?;
                     }
@@ -2707,7 +2812,8 @@ impl VizierAgent {
                     ctx_clone.deadline =
                         Some(tokio::time::Instant::now() + *self.config.tools.timeout);
                     let traced_args = args.clone();
-                    let mut tool_res = match traced_tool_call(
+                    let images_before = ctx.loaded_images.lock().await.len();
+                    let call = traced_tool_call(
                         &function_name,
                         call_id,
                         &traced_args,
@@ -2718,9 +2824,17 @@ impl VizierAgent {
                                 .call(function_name.clone(), args, &ctx_clone)
                                 .await
                         },
-                    )
-                    .await
-                    {
+                    );
+                    let outcome = match passed {
+                        Err(denied) => Ok(Ok(denied_response(&denied))),
+                        Ok(_) => match call.await {
+                            Ok(result) => {
+                                Ok(Ok(judged_result(ctx, &who, &function_name, &input, result, images_before).await))
+                            }
+                            late => late,
+                        },
+                    };
+                    let mut tool_res = match outcome {
                         Err(_elapsed) => {
                             tool_timeout_response(&function_name, *self.config.tools.timeout)
                         }
@@ -2755,6 +2869,11 @@ impl VizierAgent {
                         }
                     }
 
+                    if ctx.gate.wants_sources()
+                        && let VizierResponseContent::ToolResponse { response } = &tool_res.content
+                    {
+                        sources.push(Source { tool: function_name.clone(), input, output: response.clone() });
+                    }
                     tool_responses.push(
                         tool_res
                             .to_tool_result(call_id.clone(), self.deps.artifacts.as_ref())
@@ -2819,6 +2938,133 @@ impl VizierAgent {
             guard.succeeded();
         }
         outcome
+    }
+}
+
+/// Send what `request` says through the hooks on messages. It is changed in place.
+pub(crate) async fn judge_message(gate: &Gate, who: &Who, request: &mut VizierRequest) -> std::result::Result<(), Denied> {
+    let kind = match &request.content {
+        VizierRequestContent::Chat(_)
+        | VizierRequestContent::Prompt(_)
+        | VizierRequestContent::SilentRead(_)
+        | VizierRequestContent::AudioChat(..)
+        | VizierRequestContent::AudioPrompt(..)
+        | VizierRequestContent::ClientEvent(_)
+        | VizierRequestContent::Btw(_)
+        | VizierRequestContent::QuestionAnswer(_) => MessageKind::Chat,
+        VizierRequestContent::Unattended(_) if request.trigger.is_some() => MessageKind::Event,
+        VizierRequestContent::Unattended(_)
+        | VizierRequestContent::SubagentTask(_)
+        | VizierRequestContent::SubagentReply(_)
+        | VizierRequestContent::Woken(_)
+        | VizierRequestContent::AppScheduled(_) => MessageKind::Task,
+        VizierRequestContent::DetachedDelivery(_) => MessageKind::Delivery,
+        // Read from old history only, or no words for a model.
+        VizierRequestContent::BackgroundReport(_) | VizierRequestContent::Command(_) => return Ok(()),
+    };
+    let spoken = match &request.content {
+        VizierRequestContent::AudioChat(audio, _) | VizierRequestContent::AudioPrompt(audio, _) => Some(audio),
+        _ => None,
+    };
+    let files = spoken.into_iter().chain(&request.attachments).enumerate().map(|(at, file)| {
+        serde_json::json!({ "id": (at + 1).to_string(), "name": file.filename, "type": get_mime_type(&file.filename) })
+    });
+    let passed = gate.message(who, kind, &request.content.to_string(), files.collect()).await?;
+    if !passed.changed.is_empty() {
+        request.content.set_words(passed.value);
+    }
+    Ok(())
+}
+
+/// What the model wrote, as it goes on with it and as it is kept. Beside tool calls its words are
+/// judged here; a final reply is judged as a whole, by [`judged_reply`].
+async fn judged_words(gate: &Gate, who: &Who, choices: Vec<AssistantPart>) -> (Vec<AssistantPart>, Vec<AssistantPart>) {
+    if !gate.asks_at(Point::Reply) {
+        return (choices.clone(), choices);
+    }
+    let narrates = choices.iter().any(|choice| matches!(choice, AssistantPart::ToolCall { .. }));
+    let (mut goes_on, mut kept) = (vec![], vec![]);
+    for choice in choices {
+        match choice {
+            AssistantPart::Text(text) if narrates && !text.trim().is_empty() => {
+                let text = match gate.reply(who, ReplyKind::Narration, &text, &[]).await {
+                    Ok(passed) => passed.value,
+                    Err(denied) => denied.for_reader(),
+                };
+                goes_on.push(AssistantPart::Text(text.clone()));
+                kept.push(AssistantPart::Text(text));
+            }
+            AssistantPart::Reasoning { ref text, .. } if !text.trim().is_empty() => {
+                match gate.reply(who, ReplyKind::Thought, text, &[]).await {
+                    Ok(passed) if passed.changed.is_empty() => kept.push(choice.clone()),
+                    Ok(passed) => kept.push(AssistantPart::Reasoning { text: passed.value, provider_data: None }),
+                    Err(_) => {}
+                }
+                // Its provider takes the model's own thoughts back only as they were.
+                goes_on.push(choice);
+            }
+            other => {
+                goes_on.push(other.clone());
+                kept.push(other);
+            }
+        }
+    }
+    (goes_on, kept)
+}
+
+/// A reply as it may be saved, shown and sent.
+async fn judged_reply(gate: &Gate, who: &Who, text: String, sources: &[Source]) -> String {
+    if text.trim().is_empty() {
+        return text;
+    }
+    match gate.reply(who, ReplyKind::Final, &text, sources).await {
+        Ok(passed) => passed.value,
+        Err(denied) => denied.for_reader(),
+    }
+}
+
+/// Put `text` in the place of the words of the last message.
+fn replace_last_words(history: &mut [Message], text: &str) {
+    if let Some(Message::Assistant(parts)) = history.last_mut() {
+        parts.retain(|part| !matches!(part, AssistantPart::Text(_)));
+        parts.push(AssistantPart::Text(text.to_string()));
+    }
+}
+
+fn denied_response(denied: &Denied) -> VizierResponse {
+    VizierResponse {
+        timestamp: crate::time::now(),
+        content: VizierResponseContent::ToolResponse { response: serde_json::Value::String(denied.to_string()) },
+        ..Default::default()
+    }
+}
+
+/// What a tool gave back, or why it failed, as the agent may read it. `images_before` is how many
+/// pictures tools had loaded when it was called: those of a denied call go with it.
+async fn judged_result(
+    ctx: &ToolContext,
+    who: &Who,
+    tool: &str,
+    input: &serde_json::Value,
+    result: Result<VizierResponse>,
+    images_before: usize,
+) -> VizierResponse {
+    let ok = result.is_ok();
+    let mut response = result.unwrap_or_else(|err| VizierResponse {
+        timestamp: crate::time::now(),
+        content: VizierResponseContent::ToolResponse { response: serde_json::Value::String(err.to_string()) },
+        ..Default::default()
+    });
+    let VizierResponseContent::ToolResponse { response: output } = &mut response.content else { return response };
+    match ctx.gate.after_tool(who, tool, input, ok, std::mem::take(output), false).await {
+        Ok(passed) => {
+            *output = passed.value;
+            response
+        }
+        Err(denied) => {
+            ctx.loaded_images.lock().await.truncate(images_before);
+            denied_response(&denied)
+        }
     }
 }
 

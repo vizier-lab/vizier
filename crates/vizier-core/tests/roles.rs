@@ -81,8 +81,8 @@ async fn the_default_is_one_node_doing_everything() {
     assert!(health.roles.is_all());
     assert_eq!(
         running(&health),
-        ["agent manager", "scheduler", "channel readers", "command handler"],
-        "the default runtime is the four subsystems of #51, in order"
+        ["plugins", "agent manager", "scheduler", "channel readers", "command handler"],
+        "the default runtime is every subsystem, in order"
     );
     runtime.shutdown().await.unwrap();
 }
@@ -94,7 +94,7 @@ async fn a_worker_only_runtime_runs_the_agent_manager_and_nothing_else() {
 
     let health = runtime.health().await;
     assert_eq!(health.roles, ServerRoleSet::only(ServerRole::Worker));
-    assert_eq!(running(&health), ["agent manager", "command handler"]);
+    assert_eq!(running(&health), ["plugins", "agent manager", "command handler"]);
     runtime.shutdown().await.unwrap();
 }
 
@@ -113,7 +113,7 @@ async fn a_control_only_runtime_runs_the_scheduler_and_asks_the_gate() {
     )
     .await;
 
-    assert_eq!(running(&runtime.health().await), ["scheduler", "command handler"]);
+    assert_eq!(running(&runtime.health().await), ["plugins", "scheduler", "command handler"]);
     assert!(
         asks(&asks_count).await > 0,
         "the scheduler asks the gate before doing control work"
@@ -138,7 +138,7 @@ async fn a_channels_only_runtime_runs_the_readers_and_asks_the_gate() {
 
     assert_eq!(
         running(&runtime.health().await),
-        ["channel readers", "command handler"]
+        ["plugins", "channel readers", "command handler"]
     );
     assert!(
         asks(&asks_count).await > 0,

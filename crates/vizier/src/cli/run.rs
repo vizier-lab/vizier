@@ -174,6 +174,12 @@ pub struct RunArgs {
         help = "roles to run: all (default, one node on its own), master (gateway-http, gateway-grpc, channels, control and the bus: every role but the worker), bus (only the bus), or a comma list of gateway-http, gateway-grpc, worker, channels, control, bus; env VIZIER_ROLE"
     )]
     role: Option<NodeRoles>,
+
+    #[arg(
+        long,
+        help = "start no plugin; agents that need a guard from one don't run meanwhile"
+    )]
+    no_plugins: bool,
 }
 
 /// `--role` as [`NodeRoles`]: `all`, `master`, `bus`, one role, or a comma list.
@@ -355,6 +361,9 @@ pub fn run(args: RunArgs) -> Result<()> {
         )?,
     };
     config.apply_overrides(&overrides);
+    if args.no_plugins {
+        config.plugins.enabled = false;
+    }
 
     // Before anything is started: a role this process cannot be is a startup error, not a
     // server that comes up doing less than it was asked to.

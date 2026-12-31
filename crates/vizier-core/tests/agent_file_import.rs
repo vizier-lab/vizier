@@ -1044,6 +1044,45 @@ async fn secret_refs_travel_and_their_secret_is_asked_for() {
     assert_eq!(made[0].settings["headers"]["Authorization"], "Bearer mine");
 }
 
+#[tokio::test]
+async fn what_an_administrator_decided_stays_out_of_an_import() {
+    use vizier_core::{
+        agent_file::IntegrationChoice,
+        integrations::{install as whole, service::Actor},
+        schema::policy::{Availability, ConnectionPolicy, HeldSetting, Hold, PolicySubject},
+        storage::integration::IntegrationStorage,
+    };
+    let (from, _a) = install().await;
+    pele(&from).await;
+    let brave = connection("brave_search", "brave", serde_json::json!({ "api_key": "BSA-old-key", "safesearch": false }));
+    for own in [connection("http", "web", serde_json::json!({})), brave] {
+        from.deps().storage.save_integration(&own, Some("pele"), &[]).await.unwrap();
+    }
+    let file = exported(&from).await;
+
+    let (to, _b) = install().await;
+    let root = vizier_core::access::Caller { user_id: "root", is_system: true, permissions: &[] };
+    let root = Actor::Person(root);
+    let mut required = ConnectionPolicy::new(PolicySubject::addon("http"));
+    required.all.availability = Availability::Required;
+    whole::set_policy(to.deps(), &root, required).await.unwrap();
+    let mut locked = ConnectionPolicy::new(PolicySubject::addon("brave_search"));
+    locked.all.settings.insert("safesearch".into(), HeldSetting { hold: Hold::Locked, value: true.into() });
+    whole::set_policy(to.deps(), &root, locked).await.unwrap();
+
+    let (s, who) = (to.services(), importer());
+    let plan = agent_file::inspect(&s, &who, file.path()).await.unwrap();
+    let kept_aside = plan.left_out.iter().find(|left| left.name == "web").expect("the required one is kept aside");
+    assert_eq!(kept_aside.reason, "set_by_administrator");
+    let mut chosen = choices(&plan);
+    chosen.integrations.insert("brave".into(), keep(&[("api_key", "BSA-new-key")], None));
+    assert!(!matches!(chosen.integrations.get("web"), Some(IntegrationChoice::Keep { .. })));
+    agent_file::import(&s, &who, file.path(), chosen).await.unwrap();
+    let made = to.deps().storage.list_agent_integrations("pele").await.unwrap();
+    assert_eq!(made.len(), 1, "{made:?}");
+    assert!(made[0].settings.get("safesearch").is_none_or(|v| v.is_null()), "the locked one is the administrator's: {made:?}");
+}
+
 fn creator(user: &str) -> Principal {
     person(user, &[vizier_core::access::perm::CREATE, "settings:providers"])
 }

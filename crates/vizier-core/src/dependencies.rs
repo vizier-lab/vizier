@@ -84,6 +84,8 @@ pub struct VizierDependencies {
     pub http: reqwest::Client,
     /// The provider and model catalogue.
     pub catalogue: crate::catalogue::Catalogue,
+    /// The plugins of this node.
+    pub plugins: Arc<crate::plugins::host::Plugins>,
     /// Every integration kind.
     pub integration_kinds: Arc<crate::integrations::IntegrationKinds>,
     /// Addon errors, written by addon tools and read for status.
@@ -460,6 +462,7 @@ impl VizierDependencies {
             catalogue,
             integration_kinds: integration_kinds.clone(),
             integration_health: Default::default(),
+            plugins: Default::default(),
             channel_board: Default::default(),
             channel_pairing: Default::default(),
             sso_failures: Arc::new(Default::default()),

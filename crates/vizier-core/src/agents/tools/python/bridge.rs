@@ -20,6 +20,7 @@ use crate::{
     },
     agents::tools::python::docs_tools::entry_doc,
     custom_tools::lent,
+    plugins::hooks::Who,
     sandbox::{BridgeError, SandboxBridge, ToolFunctionDoc, ToolInvocationRecord, docs},
     schema::{VizierAttachment, VizierResponseContent},
 };
@@ -88,10 +89,11 @@ impl RouterBridge {
     async fn dispatch(
         &self,
         tool: String,
-        arguments: String,
+        arguments: serde_json::Value,
     ) -> (Option<String>, Vec<ToolInvocationRecord>, Result<serde_json::Value, String>) {
         let entry = self.entry(&tool).await;
         let target = entry.map(|entry| entry.target.clone());
+        let schema = entry.map(|entry| &entry.definition.parameters);
         // Held until the call is over, so the script does not leave the turn under it.
         let hold = match entry.filter(|entry| self.needs_the_turn(entry)) {
             Some(entry) => match self.ctx.handoff.hold() {
@@ -110,7 +112,7 @@ impl RouterBridge {
         let result = crate::agents::agent::model::usage::MEDIA_SCOPE
             .scope(
                 self.media.clone(),
-                self.dispatch_to(tool, arguments, target, &call_id, &nested),
+                self.through_the_gate(tool, arguments, schema, target, &call_id, &nested),
             )
             .await;
         if let Some((hold, true)) = hold
@@ -145,6 +147,52 @@ impl RouterBridge {
         }
     }
 
+    /// A call as the hooks on tools let it run, and its result as they let the script read it.
+    async fn through_the_gate(
+        &self,
+        tool: String,
+        arguments: serde_json::Value,
+        schema: Option<&serde_json::Value>,
+        target: Option<ToolTarget>,
+        call_id: &std::sync::Mutex<Option<String>>,
+        nested: &std::sync::Mutex<Vec<ToolInvocationRecord>>,
+    ) -> Result<serde_json::Value, String> {
+        let who = Who::from(&self.ctx);
+        let mut cancelled = self.cancelled.subscribe();
+        if *cancelled.borrow() {
+            return Err("tool call cancelled".to_string());
+        }
+        let passed = tokio::select! {
+            passed = self.ctx.gate.before_tool(&who, &tool, arguments, schema, false) => passed,
+            _ = cancelled.changed() => return Err("tool call cancelled".to_string()),
+        };
+        let input = passed.map_err(|denied| denied.to_string())?.value;
+        let images_before = self.ctx.loaded_images.lock().await.len();
+        let called = self.dispatch_to(tool.clone(), input.to_string(), target, call_id, nested).await;
+        let ok = called.is_ok();
+        let (output, attachments) = called.unwrap_or_else(|error| (error.into(), vec![]));
+        let passed = tokio::select! {
+            passed = self.ctx.gate.after_tool(&who, &tool, &input, ok, output, false) => passed,
+            _ = cancelled.changed() => return Err("tool call cancelled".to_string()),
+        };
+        let output = match passed {
+            Ok(passed) => passed.value,
+            Err(denied) => {
+                self.ctx.loaded_images.lock().await.truncate(images_before);
+                return Err(denied.to_string());
+            }
+        };
+        if let Ok(mut kept) = self.attachments.lock() {
+            kept.extend(attachments);
+        }
+        match (ok, output) {
+            (true, output) => Ok(output),
+            (false, serde_json::Value::String(error)) => Err(error),
+            (false, error) => Err(error.to_string()),
+        }
+    }
+
+    /// Only [`Self::through_the_gate`] calls this.
     async fn dispatch_to(
         &self,
         tool: String,
@@ -152,7 +200,7 @@ impl RouterBridge {
         target: Option<ToolTarget>,
         call_id: &std::sync::Mutex<Option<String>>,
         nested: &std::sync::Mutex<Vec<ToolInvocationRecord>>,
-    ) -> Result<serde_json::Value, String> {
+    ) -> Result<(serde_json::Value, Vec<VizierAttachment>), String> {
         let (mut tool, mut arguments) = (tool, arguments);
         if let Some(hooks) = &self.ctx.hooks {
             (tool, arguments) = hooks
@@ -161,8 +209,16 @@ impl RouterBridge {
                 .map_err(|err| err.to_string())?;
         }
 
-        // In the background, a call runs as any detached script's does.
-        let moved = self.ctx.handoff.moved().await;
+        let mut cancelled = self.cancelled.subscribe();
+        if *cancelled.borrow() {
+            return Err("tool call cancelled".to_string());
+        }
+        // In the background, a call runs as any detached script's does. A move that fails never
+        // says so here: its script is cut off instead.
+        let moved = tokio::select! {
+            moved = self.ctx.handoff.moved() => moved,
+            _ = cancelled.changed() => return Err("tool call cancelled".to_string()),
+        };
         let background = moved.as_ref().map(|moved| detached_context(&self.ctx, &moved.id, moved.deadline));
         let ctx = background.as_ref().unwrap_or(&self.ctx);
         let limit = moved.map_or(self.tool_timeout, |moved| {
@@ -188,10 +244,6 @@ impl RouterBridge {
         // A cancel (the sandbox dropped, or a detached script cancelled) stops whatever call
         // is in flight, whichever tool it is: dropping the call's future runs its own drop
         // guards (a shell call kills its process). Workers a script spawned keep running.
-        let mut cancelled = self.cancelled.subscribe();
-        if *cancelled.borrow() {
-            return Err("tool call cancelled".to_string());
-        }
         let result = tokio::select! {
             result = call => result,
             _ = self.out_of_time(limit) => return Err(format!("timed out after {limit:?}")),
@@ -207,15 +259,13 @@ impl RouterBridge {
                 .map_err(|err| err.to_string())?;
         }
 
-        if let Ok(mut attachments) = self.attachments.lock() {
-            attachments.append(&mut response.attachments);
-        }
-
-        Ok(match response.content {
+        let attachments = std::mem::take(&mut response.attachments);
+        let value = match response.content {
             VizierResponseContent::ToolResponse { response } => response,
             VizierResponseContent::Message { content, .. } => serde_json::Value::String(content),
             other => serde_json::to_value(other).unwrap_or_default(),
-        })
+        };
+        Ok((value, attachments))
     }
 }
 
@@ -271,7 +321,7 @@ impl SandboxBridge for RouterBridge {
         let flagged = entry.ends_turn;
 
         let started = Instant::now();
-        let (call_id, calls, result) = self.dispatch(tool.clone(), arguments.to_string()).await;
+        let (call_id, calls, result) = self.dispatch(tool.clone(), arguments.clone()).await;
         let duration_ms = started.elapsed().as_millis() as u64;
         let ends_turn = flagged && result.as_ref().is_ok_and(|value| !is_deferred(value));
 
@@ -415,6 +465,7 @@ mod tests {
             background_depth: 0,
             subagent_depth: 0,
             consultation_chain: vec![],
+            gate: crate::plugins::hooks::Gate::open_for_tests(),
             loaded_images: Default::default(),
             deadline: None,
             client: None,

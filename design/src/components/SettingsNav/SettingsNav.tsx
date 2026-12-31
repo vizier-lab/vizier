@@ -4,7 +4,7 @@ import { cx } from "../../lib/cx";
 import { NavItem } from "../NavItem/NavItem";
 import { NavSection } from "../NavSection/NavSection";
 
-export type SettingsPage = "profile" | "appearance" | "shortcuts" | "api-keys" | "agent-changes" | "providers" | "users" | "roles" | "cleanup" | "channels" | "addons" | "mcp" | "secrets";
+export type SettingsPage = "profile" | "appearance" | "shortcuts" | "api-keys" | "agent-changes" | "providers" | "users" | "roles" | "cleanup" | "channels" | "addons" | "mcp" | "secrets" | "plugins";
 
 const GROUPS: { label: string; pages: { page: SettingsPage; label: string; icon: IconName }[] }[] = [
   {
@@ -23,6 +23,7 @@ const GROUPS: { label: string; pages: { page: SettingsPage; label: string; icon:
       { page: "providers", label: "Providers", icon: "cloud" },
       { page: "users", label: "Users", icon: "users" },
       { page: "roles", label: "Roles", icon: "shield" },
+      { page: "plugins", label: "Plugins", icon: "package" },
       { page: "cleanup", label: "Cleanup", icon: "broom" },
     ],
   },
@@ -49,13 +50,16 @@ export type SettingsNavProps = {
   /** Cleanup of old conversations, under Administration, for people whose role has it, even
    * when they see nothing else there. */
   showCleanup?: boolean;
+  /** Installing plugins, for people whose role has it. */
+  showPlugins?: boolean;
 } & HTMLAttributes<HTMLElement>;
 
 /** The Settings rail. */
-export function SettingsNav({ active, hrefFor, showAdministration = true, showIntegrations = true, showGlobalSecrets = true, showCleanup = true, className, ...rest }: SettingsNavProps) {
+export function SettingsNav({ active, hrefFor, showAdministration = true, showIntegrations = true, showGlobalSecrets = true, showCleanup = true, showPlugins = true, className, ...rest }: SettingsNavProps) {
   const shown = (group: string, page: SettingsPage) => {
     if (page === "cleanup") return showCleanup;
     if (page === "secrets") return showGlobalSecrets;
+    if (page === "plugins") return showPlugins;
     if (group === "Administration") return showAdministration;
     if (group === "Connections") return showIntegrations;
     return true;

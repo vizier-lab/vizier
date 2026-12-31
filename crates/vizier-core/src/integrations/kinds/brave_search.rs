@@ -26,12 +26,12 @@ impl IntegrationKind for BraveSearchKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "Brave Search",
-            description: "Search the web and the news with Brave Search",
-            icon: "brave_search",
+            name: "Brave Search".into(),
+            description: "Search the web and the news with Brave Search".into(),
+            icon: "brave_search".into(),
             fields: vec![
                 KindField::new("api_key", "API key", FieldType::Secret).required(),
-                KindField::new("safesearch", "Safe search", FieldType::Bool).default(json!(true)),
+                KindField::new("safesearch", "Safe search", FieldType::Bool).default(json!(true)).sent_to(false),
             ],
         }
     }
@@ -61,7 +61,8 @@ impl IntegrationKind for BraveSearchKind {
                 .tool(BraveSearch::<WebOnlySearch>::new(&config, health.clone()))
                 .tool(BraveSearch::<NewsOnlySearch>::new(&config, health)),
             mcp: None,
-            addon: Some(self.id()),
+            addon: Some("brave_search".into()),
+            hooks: vec![],
         }
     }
 }

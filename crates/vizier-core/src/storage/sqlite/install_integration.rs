@@ -9,7 +9,7 @@ use crate::{
     },
     schema::{
         AgentId, EventAction, EventDraft, GlobalServer, InstallAction, InstallEvent, InstallEventDraft,
-        InstallSubject, IntegrationFamily, KindOff, MCP_KIND, Requester,
+        InstallSubject, IntegrationFamily, KindOff, MCP_KIND, Requester, policy::PolicySubject,
     },
     storage::{
         install_integration::InstallIntegrationStorage,
@@ -17,6 +17,7 @@ use crate::{
         sql::{Connection, OptionalExtension, params},
         sqlite::{
             SqlStorage,
+            connection_policy::{check_not_required, check_rename_of_required, delete_policy},
             integration::{check_mcp_name, parse_time, record},
         },
     },
@@ -139,6 +140,9 @@ impl InstallIntegrationStorage for SqlStorage {
         let conn = self.conn.lock()?;
         let tx = conn.transaction()?;
         tx.lock_key(LOCK)?;
+        if !on {
+            check_not_required(&tx, &PolicySubject::addon(kind), name)?;
+        }
         let changed = if on {
             tx.execute("DELETE FROM integration_kind_off WHERE kind = ?1", [kind])?
         } else {
@@ -191,6 +195,11 @@ impl InstallIntegrationStorage for SqlStorage {
             return Err(IntegrationConflict::NameInUseOnAgents { count: count as usize, name: server.name.clone() }.into());
         }
 
+        check_rename_of_required(&tx, &server.id, &server.name)?;
+        if !server.enabled {
+            check_not_required(&tx, &PolicySubject::server(&server.id), &server.name)?;
+        }
+
         let (settings, _) = protect_integration_settings(
             &self.cipher,
             SERVER_TABLE,
@@ -231,6 +240,9 @@ impl InstallIntegrationStorage for SqlStorage {
         let Some((name, agents)) = server_name_and_agents(&tx, id)? else {
             return Ok(vec![]);
         };
+        let policy = PolicySubject::server(id);
+        check_not_required(&tx, &policy, &name)?;
+        delete_policy(&tx, &policy)?;
         let event = EventDraft::new(Requester::User(by.to_string()), EventAction::Disconnected);
         record(&tx, &agents, Some(id), &name, IntegrationFamily::Mcp, &event)?;
         tx.execute("DELETE FROM global_mcp_connection WHERE server_id = ?1", [id])?;

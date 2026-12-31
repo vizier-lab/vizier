@@ -121,10 +121,15 @@ pub enum ErrorKind {
     AgentUnavailable,
     /// The model is not allowed for the role this work runs under.
     ModelNotAllowed,
+    /// A plugin did not let the message through, so the agent never read it.
+    Denied,
 }
 
 /// The phrase an error carries when a role does not allow the model.
 pub const MODEL_NOT_ALLOWED: &str = "is not allowed for this role";
+
+/// The phrase an error carries when a plugin stopped a message.
+pub const NOT_LET_THROUGH: &str = "did not let this message through";
 
 impl ErrorKind {
     /// Classify an error string into the appropriate `ErrorKind`.
@@ -134,6 +139,8 @@ impl ErrorKind {
     pub fn classify(err_str: &str) -> Self {
         if err_str.contains(MODEL_NOT_ALLOWED) {
             ErrorKind::ModelNotAllowed
+        } else if err_str.contains(NOT_LET_THROUGH) {
+            ErrorKind::Denied
         } else if err_str.contains("timed out") && err_str.contains("Tool") {
             ErrorKind::ToolTimeout
         } else if err_str.contains("thinking depth") || err_str.contains(PROMPT_TIMED_OUT) {
@@ -156,6 +163,7 @@ impl ErrorKind {
             ErrorKind::ProviderUnavailable => "provider_unavailable",
             ErrorKind::AgentUnavailable => "agent_unavailable",
             ErrorKind::ModelNotAllowed => "model_not_allowed",
+            ErrorKind::Denied => "denied",
         }
     }
 
@@ -169,6 +177,7 @@ impl ErrorKind {
             ErrorKind::ProviderUnavailable => "Provider Unavailable",
             ErrorKind::AgentUnavailable => "Agent Unavailable",
             ErrorKind::ModelNotAllowed => "Model Not Allowed",
+            ErrorKind::Denied => "Not Let Through",
         }
     }
 }

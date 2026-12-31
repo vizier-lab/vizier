@@ -94,16 +94,16 @@ fn marked_settings(kind: &str, fields: &[vizier_core::integrations::kind::KindFi
     for field in fields {
         match field.field_type {
             FieldType::Secret => {
-                settings.insert(field.key.into(), json!(format!("MARKER-{kind}-{}", field.key)));
+                settings.insert(field.key.to_string(), json!(format!("MARKER-{kind}-{}", field.key)));
             }
             FieldType::SecretMap => {
-                settings.insert(field.key.into(), json!({ "ORDINARY-NAME": format!("MARKER-{kind}-{}", field.key) }));
+                settings.insert(field.key.to_string(), json!({ "ORDINARY-NAME": format!("MARKER-{kind}-{}", field.key) }));
             }
             FieldType::String | FieldType::Code => {
-                settings.insert(field.key.into(), json!(format!("ORDINARY-{kind}-{}", field.key)));
+                settings.insert(field.key.to_string(), json!(format!("ORDINARY-{kind}-{}", field.key)));
             }
             FieldType::StringList => {
-                settings.insert(field.key.into(), json!([format!("ORDINARY-{kind}-{}", field.key)]));
+                settings.insert(field.key.to_string(), json!([format!("ORDINARY-{kind}-{}", field.key)]));
             }
             _ => {}
         }

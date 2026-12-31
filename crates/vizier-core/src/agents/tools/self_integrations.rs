@@ -151,6 +151,24 @@ impl Base {
             .collect())
     }
 
+    /// What an administrator put on this agent, as the tools show it.
+    async fn managed(&self) -> Result<Vec<Value>, VizierError> {
+        let connections = service::agent_connections(&self.deps, &self.agent_id).await.map_err(tool_error)?;
+        Ok(connections
+            .into_iter()
+            .filter_map(|connection| {
+                let policy = connection.policy?;
+                Some(json!({
+                    "kind": connection.integration.kind,
+                    "name": connection.integration.name,
+                    "enabled": connection.integration.enabled,
+                    "tool_category": connection.integration.kind,
+                    "set_by_administrator": policy,
+                }))
+            })
+            .collect())
+    }
+
     /// One integration as the tools show it: settings redacted, status, its tool category.
     fn view(&self, integration: &Integration, statuses: &std::collections::HashMap<String, IntegrationStatus>) -> Value {
         let kind = self.deps.integration_kinds.get(&integration.kind);
@@ -194,6 +212,9 @@ impl Base {
 
     /// The agent's own integration `id`; another agent's or a legacy row reads as missing.
     async fn find(&self, id: &str) -> Result<Integration, VizierError> {
+        if id.starts_with(crate::integrations::policy::POLICY_ID) {
+            return Err(VizierError("an administrator gave you this addon; a person can change it from your Addons page".into()));
+        }
         self.deps
             .storage
             .get_integration(id)
@@ -288,6 +309,12 @@ impl VizierTool for ListIntegrations {
         let statuses = service::agent_statuses(&self.0.deps, &self.0.agent_id).await;
         let integrations: Vec<Value> = own.iter().map(|i| self.0.view(i, &statuses)).collect();
         let mut out = json!({ "integrations": integrations });
+        if families.contains(&IntegrationFamily::Addon) {
+            let managed = self.0.managed().await?;
+            if !managed.is_empty() {
+                out["set_by_administrator"] = managed.into();
+            }
+        }
         if families.contains(&IntegrationFamily::Mcp) {
             let servers =
                 service::agent_global_servers(&self.0.deps, &self.0.agent_id, true).await.map_err(tool_error)?;

@@ -13,6 +13,8 @@ const paths = (list: Route[]): string[] => list.flatMap((r) => [...(r.path ? [`/
 const NOT_PAGES = [
     '/login',
     '/onboarding',
+    '/settings/plugins/install/:install?',
+    '/settings/plugins/:plugin',
     '/share/:shareId',
     '/companion',
     '/connect',
@@ -39,6 +41,8 @@ const NOT_PAGES = [
     '/:agentId/details',
     '/settings',
     '/settings/appearance/:schemeId',
+    '/settings/addons/:kind',
+    '/settings/mcp/:server',
     '/settings/password',
     '/settings/providers/add',
     '/settings/roles/:roleId',

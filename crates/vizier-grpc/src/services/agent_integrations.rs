@@ -161,6 +161,21 @@ impl AgentIntegrations for AgentIntegrationsRpcs {
         .await
     }
 
+    async fn set_agent_default_addon(
+        &self,
+        request: Request<proto::SetAgentDefaultAddonRequest>,
+    ) -> Result<Response<proto::SetAgentDefaultAddonResponse>, Status> {
+        let (user, message) = self.0.caller(request, "set_agent_default_addon").await?;
+        serve(service::set_default_addon(
+            &self.0.svc,
+            &user,
+            &message.agent_id,
+            &message.kind,
+            message.on,
+        ))
+        .await
+    }
+
     async fn remove_agent_integration(
         &self,
         request: Request<proto::RemoveAgentIntegrationRequest>,

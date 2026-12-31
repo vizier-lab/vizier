@@ -5,7 +5,7 @@
 //! Only a person whose role says so decides this. An agent never does, not even one acting for
 //! such a person: a rule the administrator relies on must not be one prompt away.
 
-use std::sync::Arc;
+use std::{collections::BTreeSet, sync::Arc};
 
 use serde_json::Value;
 
@@ -14,15 +14,19 @@ use crate::{
     dependencies::VizierDependencies,
     integrations::{
         kind::IntegrationKind,
+        policy::{self, Problem},
         references::{self, Target},
         resolve,
         service::{Actor, ServiceError, ServiceResult, changed_keys},
     },
     schema::{
         AgentId, GlobalServer, InstallAction, InstallEventDraft, IntegrationChanged, IntegrationFamily, MCP_KIND,
+        policy::{Availability, ConnectionPolicy, PolicyRule, PolicySubjectKind},
     },
     secrets::{reference::Scope, validate_name, validate_value},
     storage::{
+        agent::AgentStorage,
+        connection_policy::ConnectionPolicyStorage,
         global_secret::GlobalSecretStorage, install_integration::InstallIntegrationStorage,
         integration::IntegrationStorage, secret::SecretWrite,
     },
@@ -52,7 +56,7 @@ pub async fn set_kind_on(deps: &VizierDependencies, actor: &Actor<'_>, kind: &st
     let kind = deps.integration_kinds.get(kind).ok_or(ServiceError::NotFound)?;
     let changed = deps
         .storage
-        .set_kind_on(kind.id(), kind.listing().name, on, by)
+        .set_kind_on(kind.id(), &kind.listing().name, on, by)
         .await
         .map_err(ServiceError::Storage)?;
     if !changed {
@@ -69,6 +73,116 @@ pub async fn set_kind_on(deps: &VizierDependencies, actor: &Actor<'_>, kind: &st
     // Like a grant change, with an empty id: no single integration changed.
     publish(deps, "", kind.family(), affected);
     Ok(true)
+}
+
+/// Decide which agents have an addon or a global server and which of its settings are theirs to
+/// choose, in place of what was decided before. Returns the agents it may change something for.
+pub async fn set_policy(
+    deps: &VizierDependencies,
+    actor: &Actor<'_>,
+    mut policy: ConnectionPolicy,
+) -> ServiceResult<Vec<AgentId>> {
+    let by = administrator(actor)?;
+    let agents: BTreeSet<AgentId> =
+        deps.storage.list_agents().await.map_err(ServiceError::Storage)?.into_iter().map(|(id, _)| id).collect();
+    policy.chosen.agents.retain(|id| agents.contains(id));
+    if policy.chosen.agents.is_empty() {
+        policy.chosen.rule = PolicyRule::default();
+    }
+    let before = deps
+        .storage
+        .list_policies()
+        .await
+        .map_err(ServiceError::Storage)?
+        .into_iter()
+        .find(|known| known.subject == policy.subject)
+        .unwrap_or_else(|| ConnectionPolicy::new(policy.subject.clone()));
+    if before == policy {
+        return Ok(vec![]);
+    }
+
+    let (name, family) = match policy.subject.kind {
+        PolicySubjectKind::Addon => {
+            let kind = addon_kind(deps, &policy.subject.id)?;
+            for (was, is) in [(&before.all, &policy.all), (&before.chosen.rule, &policy.chosen.rule)] {
+                references::check(actor, Target::Install, kind.as_ref(), Some(&values(was)), &values(is))?;
+            }
+            policy::check(kind.as_ref(), &policy).map_err(|problem| refused(kind.as_ref(), problem))?;
+            (kind.listing().name.into_owned(), kind.family())
+        }
+        PolicySubjectKind::Server => {
+            if !policy.all.settings.is_empty() || !policy.chosen.rule.settings.is_empty() {
+                return Err(ServiceError::Invalid("a global server's settings are set on the server itself".into()));
+            }
+            (stored(deps, &policy.subject.id).await?.name, IntegrationFamily::Mcp)
+        }
+    };
+
+    let availability = |p: &ConnectionPolicy| (p.all.availability, p.chosen.rule.availability, p.chosen.agents.clone());
+    let action = if availability(&before) == availability(&policy) {
+        InstallAction::Edited
+    } else {
+        match policy.all.availability.max(policy.chosen.rule.availability) {
+            Availability::Required => InstallAction::Required,
+            Availability::Default => InstallAction::OnByDefault,
+            Availability::Available => InstallAction::MadeAvailable,
+        }
+    };
+    let mut event = InstallEventDraft::new(by, action);
+    event.fields = changed_keys(&settings(&before.all), &settings(&policy.all));
+    event.fields.extend(changed_keys(&settings(&before.chosen.rule), &settings(&policy.chosen.rule)));
+    event.fields.sort();
+    event.fields.dedup();
+    deps.storage.set_policy(&policy, &name, &event).await.map_err(ServiceError::from_storage)?;
+
+    let affected: Vec<AgentId> = if before.all == policy.all {
+        before.chosen.agents.union(&policy.chosen.agents).cloned().collect()
+    } else {
+        agents.into_iter().collect()
+    };
+    publish(deps, "", family, affected.clone());
+    Ok(affected)
+}
+
+/// The kind of an addon a policy can be about.
+pub fn addon_kind(deps: &VizierDependencies, id: &str) -> ServiceResult<Arc<dyn IntegrationKind>> {
+    let kind = deps.integration_kinds.get(id).ok_or(ServiceError::NotFound)?;
+    if kind.family() != IntegrationFamily::Addon {
+        return Err(ServiceError::Invalid("only addons and global MCP servers can be required or given settings".into()));
+    }
+    Ok(kind)
+}
+
+fn settings(rule: &PolicyRule) -> Value {
+    serde_json::to_value(&rule.settings).unwrap_or_default()
+}
+
+fn values(rule: &PolicyRule) -> Value {
+    rule.settings.iter().map(|(field, held)| (field.clone(), held.value.clone())).collect::<serde_json::Map<_, _>>().into()
+}
+
+pub(crate) fn refused(kind: &dyn IntegrationKind, problem: Problem) -> ServiceError {
+    match problem {
+        Problem::UnknownField(field) => ServiceError::Invalid(format!("{} has no setting '{field}'", kind.listing().name)),
+        Problem::NotASecretReference(field) => ServiceError::Invalid(format!(
+            "{field} is a secret: save it under Global secrets and refer to it as ${{global:secret:NAME}}"
+        )),
+        Problem::NeedsSettings(fields) => ServiceError::NeedsSettings { name: kind.listing().name.into_owned(), fields },
+        Problem::Refused(message) => ServiceError::Invalid(message),
+    }
+}
+
+/// The global secrets a policy refers to.
+pub fn secrets_of_policy(deps: &VizierDependencies, policy: &ConnectionPolicy) -> Vec<String> {
+    let Some(kind) = deps.integration_kinds.get(&policy.subject.id) else { return vec![] };
+    let mut names: Vec<String> = [&policy.all, &policy.chosen.rule]
+        .into_iter()
+        .flat_map(|rule| resolve::references(kind.as_ref(), &values(rule)))
+        .map(|secret| secret.name)
+        .collect();
+    names.sort();
+    names.dedup();
+    names
 }
 
 /// The longest description of a global server, in characters.
@@ -230,6 +344,15 @@ async fn secret_changed(deps: &VizierDependencies, name: &str) {
         }
         Err(e) => tracing::warn!("could not list who uses a global secret after it changed: {e}"),
     }
+    let policies = match deps.storage.list_policies().await {
+        Ok(policies) => policies,
+        Err(e) => return tracing::warn!("could not list which policies use a global secret after it changed: {e}"),
+    };
+    if policies.iter().any(|policy| secrets_of_policy(deps, policy).iter().any(|used| used == name))
+        && let Ok(agents) = deps.storage.list_agents().await
+    {
+        publish(deps, "", IntegrationFamily::Addon, agents.into_iter().map(|(id, _)| id).collect());
+    }
 }
 
 async fn stored(deps: &VizierDependencies, id: &str) -> ServiceResult<GlobalServer> {
@@ -253,7 +376,6 @@ mod tests {
         access::Caller,
         config::VizierConfig,
         integrations::service::{NewIntegration, create},
-        storage::agent::AgentStorage,
         tests_support::agent_config,
     };
 

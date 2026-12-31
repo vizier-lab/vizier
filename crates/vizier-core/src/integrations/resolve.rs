@@ -14,6 +14,7 @@ use crate::{
     integrations::{
         IntegrationKinds,
         kind::{IntegrationKind, secret_strings, secret_strings_mut},
+        policy::Held,
     },
     schema::Integration,
     secrets::{
@@ -87,6 +88,55 @@ pub async fn resolve(
         }
     }
     Ok(out)
+}
+
+/// Put what a policy holds into the settings, its global secrets filled in. `false` when it can't be
+/// used: a secret is gone or doesn't fit. The agent's people are told only that it isn't set up,
+/// since the policy isn't theirs to mend.
+pub async fn fill_held(
+    storage: &VizierStorage,
+    kinds: &IntegrationKinds,
+    integration: &mut Integration,
+    held: &Held,
+) -> Result<bool> {
+    let Some(kind) = kinds.get(&integration.kind) else { return Ok(true) };
+    let mut given = serde_json::Value::Object(held.values.clone());
+    let wanted = references(kind.as_ref(), &given);
+    let mut values = HashMap::new();
+    for secret in &wanted {
+        let value = storage
+            .get_global_secret(&secret.name)
+            .await
+            .with_context(|| format!("cannot read the global secret {}", secret.name))?;
+        // Only a global one may stand in a policy, whatever is stored.
+        let Some(value) = value.filter(|_| secret.scope == Scope::Global) else {
+            tracing::warn!(integration = %integration.id, secret = %secret.name, "not used: a policy refers to a secret that doesn't exist");
+            return Ok(false);
+        };
+        values.insert(secret.clone(), value);
+    }
+    for (field, text) in secret_strings_mut(kind.as_ref(), &mut given) {
+        let filled = reference::fill(text, |secret| {
+            let value = values.get(secret).cloned().unwrap_or_default();
+            kind.check_secret_value(&value).map(|()| value)
+        });
+        match filled {
+            Ok(filled) => *text = filled,
+            Err(problem) => {
+                tracing::warn!(integration = %integration.id, field, "not used: a policy's secret doesn't fit: {problem}");
+                return Ok(false);
+            }
+        }
+    }
+    if let (Some(settings), serde_json::Value::Object(given)) = (integration.settings.as_object_mut(), given) {
+        settings.extend(given);
+    }
+    if kind.validate(&integration.name, &integration.settings).is_err() {
+        tracing::warn!(integration = %integration.id, kind = kind.id(), "not used: the kind refuses the settings a policy gives it");
+        return Ok(false);
+    }
+    integration.secret_values = integration.secret_values.iter().cloned().chain(values.into_values()).collect::<Vec<_>>().into();
+    Ok(true)
 }
 
 /// The value `secret` names for this integration, or `None` if there is none it may use.
@@ -227,7 +277,7 @@ mod tests {
         for kind in kinds.all() {
             for field in kind.listing().fields {
                 let mut settings = settings_beside_secret(kind.id());
-                settings[field.key] = match (field.field_type, kind.id()) {
+                settings[field.key.as_ref()] = match (field.field_type, kind.id()) {
                     (FieldType::Secret, "shell") => json!("A=1\nTOKEN=${secret:TOKEN}"),
                     (FieldType::Secret, _) => json!("${secret:TOKEN}"),
                     (FieldType::SecretMap, _) => json!({"K": "x ${secret:TOKEN} ${secret:TOKEN}"}),

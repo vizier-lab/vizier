@@ -14,6 +14,7 @@ service AgentIntegrations {
   rpc ListAgentIntegrationEvents(ListAgentIntegrationEventsRequest) returns (ListAgentIntegrationEventsResponse);
   rpc ListAgentIntegrations(ListAgentIntegrationsRequest) returns (ListAgentIntegrationsResponse);
   rpc RemoveAgentIntegration(RemoveAgentIntegrationRequest) returns (RemoveAgentIntegrationResponse);
+  rpc SetAgentDefaultAddon(SetAgentDefaultAddonRequest) returns (SetAgentDefaultAddonResponse);
   rpc SetAgentGlobalServer(SetAgentGlobalServerRequest) returns (SetAgentGlobalServerResponse);
   rpc SetAgentIntegrationAttachment(SetAgentIntegrationAttachmentRequest) returns (SetAgentIntegrationAttachmentResponse);
   rpc SetAgentIntegrationGrants(SetAgentIntegrationGrantsRequest) returns (SetAgentIntegrationGrantsResponse);
@@ -49,6 +50,7 @@ message CreateAgentIntegrationResponseData {
   bool can_edit = 10;
   LegacyLinked legacy_linked = 11;
   IntegrationStatus status = 12;
+  PolicyNote policy = 13;
 }
 
 message GetAgentIntegrationGrantsRequest {
@@ -149,6 +151,38 @@ message RemoveAgentIntegrationResponseData {
   string outcome = 2;
 }
 
+message SetAgentDefaultAddonRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Addon kind id
+  string kind = 2;
+  bool on = 3;
+}
+
+message SetAgentDefaultAddonResponse {
+  // One of the agent's integrations as its page shows it.
+  SetAgentDefaultAddonResponseData data = 1;
+}
+
+// One of the agent's integrations as its page shows it.
+message SetAgentDefaultAddonResponseData {
+  Requester creator = 1;
+  // The agent's name, or the username.
+  optional string creator_name = 2;
+  bool enabled = 3;
+  IntegrationFamily.Enum family = 4;
+  string id = 5;
+  string kind = 6;
+  // Required settings that are missing; the integration contributes nothing until set.
+  repeated string missing = 7;
+  string name = 8;
+  google.protobuf.Struct settings = 9;
+  bool can_edit = 10;
+  LegacyLinked legacy_linked = 11;
+  PolicyNote policy = 12;
+  IntegrationStatus status = 13;
+}
+
 message SetAgentGlobalServerRequest {
   // Agent ID
   string agent_id = 1;
@@ -173,6 +207,7 @@ message SetAgentGlobalServerResponseData {
   // The agent has a server of its own by this name, so connecting is refused.
   bool name_taken = 5;
   IntegrationStatus status = 6;
+  Availability.Enum availability = 7;
 }
 
 message SetAgentIntegrationAttachmentRequest {

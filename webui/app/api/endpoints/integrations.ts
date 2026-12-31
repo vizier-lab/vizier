@@ -15,6 +15,18 @@ export type IntegrationState =
     | { state: 'turned_off' }
     | { state: 'unknown' }
 
+/** What an administrator decided about a connection. It never names a secret. */
+export type PolicyNote = {
+    availability: 'available' | 'default' | 'required'
+    /** Settings only an administrator can change. */
+    locked: string[]
+    /** Settings with a value from an administrator that can be replaced here. */
+    defaults: string[]
+    /** The values given, without the secret ones. */
+    values: Record<string, unknown>
+    turned_off_here: boolean
+}
+
 export type IntegrationItem = {
     id: string
     kind: string
@@ -26,6 +38,7 @@ export type IntegrationItem = {
     missing?: string[]
     status: IntegrationState
     can_edit: boolean
+    policy?: PolicyNote | null
     legacy_linked?: { agents: { agent_id: string; name: string }[]; others: number }
 }
 
@@ -35,7 +48,7 @@ export type IntegrationList = {
     items: IntegrationItem[]
 }
 
-export type KindField = { key: string; label: string; type: string; required?: boolean; default?: unknown; options?: string[] }
+export type KindField = { key: string; label: string; type: string; required?: boolean; default?: unknown; options?: string[]; /** Decides where a secret goes. */ sent_to?: boolean }
 export type Kind = {
     id: string
     family: IntegrationFamily
@@ -73,6 +86,8 @@ export type AgentGlobalServer = {
     description: string
     connected: boolean
     status?: IntegrationState | null
+    /** Absent on a server older than this. */
+    availability?: 'available' | 'default' | 'required'
     /** The agent has a server of its own by this name. */
     name_taken: boolean
 }
@@ -88,6 +103,9 @@ export const updateIntegration = (id: string, body: { name?: string; settings?: 
     api.put<IntegrationItem>(`/integrations/${encodeURIComponent(id)}`, body)
 export const removeIntegration = (agentId: string, id: string) =>
     api.delete<{ outcome: 'deleted' | 'unlinked' }>(`${base(agentId)}/${encodeURIComponent(id)}`)
+/** Turn an addon that an administrator put on every agent off for this one, or on again. */
+export const setDefaultAddon = (agentId: string, kind: string, on: boolean) =>
+    api.post<IntegrationItem>(`${base(agentId)}/policy/${encodeURIComponent(kind)}`, { on })
 export const integrationKinds = (family: IntegrationFamily) => api.get<Kind[]>(`/integrations/kinds?family=${family}`)
 export const listAgentGlobalServers = (agentId: string) => api.get<AgentGlobalServers>(`/agents/${encodeURIComponent(agentId)}/global-servers`)
 export const connectGlobalServer = (agentId: string, id: string, connected: boolean) =>

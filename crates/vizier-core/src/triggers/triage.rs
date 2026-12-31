@@ -4,6 +4,8 @@
 //! Failing open is deliberate: a failed or malformed answer counts every event in it as
 //! important, marked as not triaged, so an outage can spend the run limit but never hide an event.
 
+use std::sync::Arc;
+
 use serde_json::Value;
 
 use crate::{
@@ -11,7 +13,12 @@ use crate::{
     config::provider::ProviderId,
     dependencies::VizierDependencies,
     llm::types::{AssistantPart, CompletionRequest, Message, ToolChoice},
-    schema::{NotificationTone, RunChoice, TriageConfig, Trigger, TriggerEvent, trigger::MAX_EVENTS_PER_RUN},
+    plugins::hooks::{Gate, MessageKind, Who},
+    schema::{
+        NotificationTone, RunChoice, TriageConfig, Trigger, TriggerEvent, VizierChannelId, VizierSession,
+        trigger::MAX_EVENTS_PER_RUN,
+    },
+    secrets::SecretRedactor,
     storage::{
         agent::AgentStorage,
         trigger::{TriggerStorage, Verdict},
@@ -32,6 +39,13 @@ pub(super) async fn run_pending(deps: &VizierDependencies, trigger: &Trigger) {
     let Some(config) = &trigger.triage else {
         return;
     };
+    let guarded = match crate::plugins::asks::gate_of(deps, &trigger.agent_id).await {
+        Ok(guarded) => guarded,
+        Err(e) => {
+            tracing::warn!(trigger = %trigger.slug, "triage waits: it can't tell what guards the agent: {e:#}");
+            return;
+        }
+    };
     let when_full = deps
         .triggers
         .kinds
@@ -46,6 +60,18 @@ pub(super) async fn run_pending(deps: &VizierDependencies, trigger: &Trigger) {
                 return;
             }
         };
+        // What a plugin stops doesn't reach the model that sorts. It isn't lost for that: it goes
+        // on to the agent's own run, which is judged too and says why it doesn't take it.
+        let (pending, stopped) = passed(&guarded, trigger, pending).await;
+        if !stopped.is_empty()
+            && let Err(e) = deps.storage.record_verdicts(&trigger.id, &stopped, when_full).await
+        {
+            tracing::warn!(trigger = %trigger.slug, "could not record what plugins stopped: {e}");
+            return;
+        }
+        if pending.is_empty() {
+            continue;
+        }
         let since = crate::time::now() - chrono::Duration::hours(1);
         match deps.storage.triage_calls_since(&trigger.id, since).await {
             // The limit is spent: events wait for the window to reopen (the minute tick retries).
@@ -101,6 +127,39 @@ pub(super) async fn run_pending(deps: &VizierDependencies, trigger: &Trigger) {
             return;
         }
     }
+}
+
+/// The events the triage model may read, as it may read them, and verdicts for the others.
+async fn passed(
+    (gate, redactor): &(Gate, Arc<SecretRedactor>),
+    trigger: &Trigger,
+    events: Vec<TriggerEvent>,
+) -> (Vec<TriggerEvent>, Vec<Verdict>) {
+    let who = Who {
+        session: VizierSession(trigger.agent_id.clone(), VizierChannelId::System, None),
+        asker: Default::default(),
+        redactor: redactor.clone(),
+        leaves_no_record: false,
+    };
+    let (mut pass, mut stopped) = (vec![], vec![]);
+    for mut event in events {
+        let text = event.payload.as_ref().map(Value::to_string).unwrap_or_default();
+        match gate.message(&who, MessageKind::Event, &text, vec![]).await {
+            Ok(passed) => {
+                if !passed.changed.is_empty() {
+                    event.payload = Some(serde_json::from_str(&passed.value).unwrap_or(Value::String(passed.value)));
+                }
+                pass.push(event);
+            }
+            Err(denied) => stopped.push(Verdict {
+                event_id: event.id,
+                important: true,
+                reason: denied.to_string(),
+                untriaged: true,
+            }),
+        }
+    }
+    (pass, stopped)
 }
 
 fn untriaged(events: &[TriggerEvent]) -> Vec<Verdict> {

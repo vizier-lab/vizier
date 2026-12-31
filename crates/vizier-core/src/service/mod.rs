@@ -25,6 +25,7 @@ pub mod skills;
 pub mod users;
 pub mod roles;
 pub mod api_keys;
+pub mod plugins;
 pub mod profile;
 pub mod platform_links;
 pub mod rail;

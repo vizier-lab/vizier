@@ -2,18 +2,20 @@ import { Button, EmptyState, EntryList, EntryRow, Skeleton } from '@vizier/desig
 import { useCallback, useEffect, useState } from 'react'
 import {
     createGlobalServer,
-    deleteGlobalServer,
+    getPolicy,
     listGlobalServers,
+    setPolicy,
     updateGlobalServer,
     type GlobalServer,
 } from '../api/endpoints/installIntegrations'
 import { PERMISSIONS, useCan } from '../lib/access'
-import { deleteServerQuestion, missingSecrets, turnOffQuestion } from '../lib/installIntegrations'
+import { liftQuestion, missingSecrets, turnOffQuestion } from '../lib/installIntegrations'
+import { withAvailability, type Availability } from '../lib/policy'
 import { ServerDialog } from '../screens/integrations/ServerForm'
 import { GlobalSecretsProvider } from '../screens/secrets/SecretsProvider'
-import { LoadFailed, NoAccess, UsageSwitch, useQuestion } from '../screens/settings/integrations/InstallPage'
+import { LoadFailed, NoAccess, UsagePick, UsageSwitch, useQuestion } from '../screens/settings/integrations/InstallPage'
 import { questionFor, useInstallKinds } from '../screens/settings/integrations/useInstallKinds'
-import { Section, Sections } from '../screens/shared/Entries'
+import { Section, Sections, useGo } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 
@@ -23,9 +25,10 @@ export default function SettingsMcp() {
     const { kinds, failed: kindsFailed, reload: reloadKinds, save, isSaving } = useInstallKinds(allowed)
     const [servers, setServers] = useState<GlobalServer[]>()
     const [serversFailed, setServersFailed] = useState(false)
-    const [editing, setEditing] = useState<GlobalServer | 'new' | null>(null)
+    const [editing, setEditing] = useState<'new' | null>(null)
     const [busy, setBusy] = useState<string>()
     const { ask, dialog } = useQuestion()
+    const go = useGo()
 
     const load = useCallback(async () => {
         setServersFailed(false)
@@ -40,28 +43,21 @@ export default function SettingsMcp() {
     }, [allowed, load])
     if (!allowed) return <NoAccess title="MCP servers" />
 
-    const put = (server: GlobalServer) => setServers((all) => all?.map((s) => (s.id === server.id ? server : s)))
-
-    const turn = async (server: GlobalServer, enabled: boolean) => {
+    /** Off, or which way agents have it. */
+    const give = async (server: GlobalServer, availability: Availability) => {
         setBusy(server.id)
-        put({ ...server, enabled })
+        const subject = { kind: 'server' as const, id: server.id }
         try {
-            put(await updateGlobalServer(server.id, { enabled }))
+            if (availability !== 'off' && !server.enabled) await updateGlobalServer(server.id, { enabled: true })
+            if (availability !== 'off' || server.availability !== 'available') {
+                await setPolicy(subject, withAvailability(await getPolicy(subject), availability === 'off' ? 'available' : availability))
+            }
+            if (availability === 'off') await updateGlobalServer(server.id, { enabled: false })
         } catch (e) {
-            put(server)
             toast.error(`${server.name} was not changed`, e instanceof Error ? e.message : undefined)
         } finally {
+            await load()
             setBusy(undefined)
-        }
-    }
-    const remove = async (server: GlobalServer) => {
-        try {
-            // Asked already; the count may have grown since, which the server would ask about again.
-            await deleteGlobalServer(server.id, true)
-            setServers((all) => all?.filter((s) => s.id !== server.id))
-            setEditing(null)
-        } catch (e) {
-            toast.error(`${server.name} was not deleted`, e instanceof Error ? e.message : undefined)
         }
     }
 
@@ -73,7 +69,6 @@ export default function SettingsMcp() {
             Add server
         </Button>
     )
-    const open = editing === 'new' ? null : editing
 
     return (
         <PageFrame title="MCP servers" width="column" actions={ready && servers.length > 0 ? add : undefined}>
@@ -108,16 +103,20 @@ export default function SettingsMcp() {
                                         fact={server.enabled && server.missing_secrets.length > 0 ? 'Not working' : undefined}
                                         tone={server.enabled && server.missing_secrets.length > 0 ? 'failed' : undefined}
                                         off={!server.enabled}
-                                        onSelect={() => setEditing(server)}
+                                        {...go(`/settings/mcp/${encodeURIComponent(server.id)}`)}
                                         action={
-                                            <UsageSwitch
+                                            <UsagePick
                                                 agents={server.agents}
-                                                on={server.enabled}
+                                                value={server.enabled ? server.availability : 'off'}
                                                 what={server.name}
                                                 page="mcp"
-                                                label={`${server.name} on`}
                                                 busy={busy === server.id}
-                                                onChange={(on) => ask(on ? null : turnOffQuestion({ ...server, family: 'mcp' }), () => void turn(server, on))}
+                                                onChange={(value) =>
+                                                    ask(
+                                                        value !== 'off' ? null : server.availability === 'required' ? liftQuestion(server) : turnOffQuestion({ ...server, family: 'mcp' }),
+                                                        () => void give(server, value)
+                                                    )
+                                                }
                                             />
                                         }
                                     />
@@ -152,13 +151,10 @@ export default function SettingsMcp() {
             <GlobalSecretsProvider>
                 <ServerDialog
                     editing={editing}
-                    shared={{ agents: open?.agents.length ?? 0 }}
-                    failure={open ? missingSecrets(open) : undefined}
+                    shared={{ agents: 0 }}
                     onClose={() => setEditing(null)}
-                    onRemove={() => open && ask(deleteServerQuestion(open), () => void remove(open), true)}
                     onSave={async (values) => {
-                        if (open) await updateGlobalServer(open.id, values)
-                        else await createGlobalServer(values)
+                        await createGlobalServer(values)
                         await load()
                         setEditing(null)
                     }}

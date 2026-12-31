@@ -8,13 +8,45 @@ import "google/protobuf/struct.proto";
 import "vizier/v1/types.proto";
 
 service InstallIntegrations {
+  rpc CheckConnectionPolicy(CheckConnectionPolicyRequest) returns (CheckConnectionPolicyResponse);
   rpc CreateGlobalServer(CreateGlobalServerRequest) returns (CreateGlobalServerResponse);
   rpc DeleteGlobalServer(DeleteGlobalServerRequest) returns (DeleteGlobalServerResponse);
+  rpc GetConnectionPolicy(GetConnectionPolicyRequest) returns (GetConnectionPolicyResponse);
   rpc ListGlobalServers(ListGlobalServersRequest) returns (ListGlobalServersResponse);
   rpc ListInstallIntegrationEvents(ListInstallIntegrationEventsRequest) returns (ListInstallIntegrationEventsResponse);
   rpc ListInstallKinds(ListInstallKindsRequest) returns (ListInstallKindsResponse);
+  rpc SetConnectionPolicy(SetConnectionPolicyRequest) returns (SetConnectionPolicyResponse);
   rpc SetInstallKind(SetInstallKindRequest) returns (SetInstallKindResponse);
   rpc UpdateGlobalServer(UpdateGlobalServerRequest) returns (UpdateGlobalServerResponse);
+}
+
+message CheckConnectionPolicyRequest {
+  PolicySubjectKind.Enum subject_kind = 1;
+  // Addon kind id, or global server id
+  string subject = 2;
+  PolicyRule all = 3;
+  ChosenRule chosen = 4;
+}
+
+message CheckConnectionPolicyResponse {
+  // What saving a policy would do.
+  CheckConnectionPolicyResponseData data = 1;
+}
+
+// What saving a policy would do.
+message CheckConnectionPolicyResponseData {
+  // How many agents have it through the policy.
+  uint64 agents_covered = 1;
+  // How many of them don't have it now.
+  uint64 agents_gained = 2;
+  // Settings agents can't change, with those locked because a secret is shared.
+  repeated string locked = 3;
+  // How many of them have a server of their own by the same name.
+  uint64 names_in_the_way = 4;
+  // Required settings that need a value first.
+  repeated string needs_settings = 5;
+  // Why it can't be saved as it is.
+  optional string problem = 6;
 }
 
 message CreateGlobalServerRequest {
@@ -34,7 +66,7 @@ message CreateGlobalServerResponse {
 
 // A global server as the people who set them up see it, its secrets masked.
 message CreateGlobalServerResponseData {
-  // The agents connected to it, by name.
+  // The agents that have it, by name, connected by their owner or given by an administrator.
   repeated UsingAgent agents = 1;
   string description = 2;
   bool enabled = 3;
@@ -43,6 +75,9 @@ message CreateGlobalServerResponseData {
   google.protobuf.Struct settings = 6;
   // The global secrets it refers to that don't exist. It doesn't work until they do.
   repeated string missing_secrets = 7;
+  // How many agents that is.
+  uint64 agents_covered = 8;
+  Availability.Enum availability = 9;
 }
 
 message DeleteGlobalServerRequest {
@@ -60,6 +95,28 @@ message DeleteGlobalServerResponseData {
   uint64 affected_agents = 1;
 }
 
+message GetConnectionPolicyRequest {
+  PolicySubjectKind.Enum subject_kind = 1;
+  // Addon kind id, or global server id
+  string subject = 2;
+}
+
+message GetConnectionPolicyResponse {
+  // What an administrator decided about one addon or global server.
+  GetConnectionPolicyResponseData data = 1;
+}
+
+// What an administrator decided about one addon or global server.
+message GetConnectionPolicyResponseData {
+  PolicyRule all = 1;
+  ChosenRule chosen = 2;
+  // How many agents have a setup of their own under it, which is kept.
+  uint64 own_setups = 3;
+  // The addon's kind id, or the server's id.
+  string subject = 4;
+  PolicySubjectKind.Enum subject_kind = 5;
+}
+
 message ListGlobalServersRequest {
 }
 
@@ -69,7 +126,7 @@ message ListGlobalServersResponse {
 
 // A global server as the people who set them up see it, its secrets masked.
 message ListGlobalServersResponseData {
-  // The agents connected to it, by name.
+  // The agents that have it, by name, connected by their owner or given by an administrator.
   repeated UsingAgent agents = 1;
   string description = 2;
   bool enabled = 3;
@@ -78,6 +135,9 @@ message ListGlobalServersResponseData {
   google.protobuf.Struct settings = 6;
   // The global secrets it refers to that don't exist. It doesn't work until they do.
   repeated string missing_secrets = 7;
+  // How many agents that is.
+  uint64 agents_covered = 8;
+  Availability.Enum availability = 9;
 }
 
 message ListInstallIntegrationEventsRequest {
@@ -105,7 +165,8 @@ message ListInstallKindsResponse {
 }
 
 message ListInstallKindsResponseData {
-  // The agents that have it and have it on themselves, by name: who turning it off affects.
+  // The agents that have it, by name, set up themselves or given by an administrator: who
+  // turning it off affects.
   repeated UsingAgent agents = 1;
   string description = 2;
   IntegrationFamily.Enum family = 3;
@@ -117,6 +178,33 @@ message ListInstallKindsResponseData {
   optional string turned_off_at = 8;
   // The username of whoever turned it off.
   optional string turned_off_by = 9;
+  // How many agents that is.
+  uint64 agents_covered = 10;
+  Availability.Enum availability = 11;
+}
+
+message SetConnectionPolicyRequest {
+  PolicySubjectKind.Enum subject_kind = 1;
+  // Addon kind id, or global server id
+  string subject = 2;
+  PolicyRule all = 3;
+  ChosenRule chosen = 4;
+}
+
+message SetConnectionPolicyResponse {
+  // What an administrator decided about one addon or global server.
+  SetConnectionPolicyResponseData data = 1;
+}
+
+// What an administrator decided about one addon or global server.
+message SetConnectionPolicyResponseData {
+  PolicyRule all = 1;
+  ChosenRule chosen = 2;
+  // How many agents have a setup of their own under it, which is kept.
+  uint64 own_setups = 3;
+  // The addon's kind id, or the server's id.
+  string subject = 4;
+  PolicySubjectKind.Enum subject_kind = 5;
 }
 
 message SetInstallKindRequest {
@@ -130,7 +218,8 @@ message SetInstallKindResponse {
 }
 
 message SetInstallKindResponseData {
-  // The agents that have it and have it on themselves, by name: who turning it off affects.
+  // The agents that have it, by name, set up themselves or given by an administrator: who
+  // turning it off affects.
   repeated UsingAgent agents = 1;
   string description = 2;
   IntegrationFamily.Enum family = 3;
@@ -142,6 +231,9 @@ message SetInstallKindResponseData {
   optional string turned_off_at = 8;
   // The username of whoever turned it off.
   optional string turned_off_by = 9;
+  // How many agents that is.
+  uint64 agents_covered = 10;
+  Availability.Enum availability = 11;
 }
 
 message UpdateGlobalServerRequest {
@@ -161,7 +253,7 @@ message UpdateGlobalServerResponse {
 
 // A global server as the people who set them up see it, its secrets masked.
 message UpdateGlobalServerResponseData {
-  // The agents connected to it, by name.
+  // The agents that have it, by name, connected by their owner or given by an administrator.
   repeated UsingAgent agents = 1;
   string description = 2;
   bool enabled = 3;
@@ -170,4 +262,7 @@ message UpdateGlobalServerResponseData {
   google.protobuf.Struct settings = 6;
   // The global secrets it refers to that don't exist. It doesn't work until they do.
   repeated string missing_secrets = 7;
+  // How many agents that is.
+  uint64 agents_covered = 8;
+  Availability.Enum availability = 9;
 }

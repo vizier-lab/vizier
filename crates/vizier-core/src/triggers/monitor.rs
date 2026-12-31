@@ -57,9 +57,9 @@ impl TriggerKind for MonitorKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "Monitor",
-            description: "A short script checks something on an interval and starts a run only when it finds something",
-            icon: "activity",
+            name: "Monitor".into(),
+            description: "A short script checks something on an interval and starts a run only when it finds something".into(),
+            icon: "activity".into(),
             fields: vec![
                 KindField::new("script", "Script (Python)", FieldType::Code).required(),
                 KindField::new("interval_secs", "Seconds between checks", FieldType::Number)

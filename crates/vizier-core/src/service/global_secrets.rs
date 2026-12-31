@@ -2,7 +2,9 @@
 //! them. They read like an agent's ([`super::secrets`]): no result carries a value, only its mask.
 //! Writes go through [`crate::integrations::install`].
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+
+use serde_json::Value;
 
 use super::{
     ServiceError, Services,
@@ -13,8 +15,9 @@ use crate::{
     access::{Caller, perm},
     auth::Principal,
     integrations::install,
+    secrets::reference,
     schema::{InstallAction, MCP_KIND, Requester, SecretAction},
-    storage::{global_secret::GlobalSecretStorage, install_integration::InstallIntegrationStorage},
+    storage::{connection_policy::ConnectionPolicyStorage, global_secret::GlobalSecretStorage, install_integration::InstallIntegrationStorage, plugin::PluginStorage},
 };
 
 fn require(who: &Principal) -> Result<(), ServiceError> {
@@ -38,6 +41,33 @@ async fn uses(s: &Services) -> Result<HashMap<String, Vec<SecretUse>>, ServiceEr
                 kind: MCP_KIND.into(),
                 name: server.name.clone(),
                 agents: Some(server.agents.len()),
+            });
+        }
+    }
+    for policy in s.deps().storage.list_policies().await.map_err(storage)? {
+        let Some(kind) = s.deps().integration_kinds.get(&policy.subject.id) else { continue };
+        for name in install::secrets_of_policy(s.deps(), &policy) {
+            out.entry(name).or_default().push(SecretUse {
+                id: policy.subject.id.clone(),
+                kind: policy.subject.id.clone(),
+                name: kind.listing().name.into_owned(),
+                agents: None,
+            });
+        }
+    }
+    for plugin in s.deps().storage.list_plugins().await.map_err(storage)? {
+        let texts = plugin.settings.values().flat_map(|value| match value {
+            Value::Object(map) => map.values().filter_map(Value::as_str).collect(),
+            other => other.as_str().into_iter().collect::<Vec<_>>(),
+        });
+        let mut names: BTreeSet<String> = texts.flat_map(reference::find).map(|secret| secret.name).collect();
+        names.extend(plugin.source.secret().map(str::to_string));
+        for name in names {
+            out.entry(name).or_default().push(SecretUse {
+                id: plugin.id.clone(),
+                kind: "plugin".into(),
+                name: plugin.current.manifest.name.clone(),
+                agents: None,
             });
         }
     }

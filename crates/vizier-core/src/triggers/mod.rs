@@ -608,7 +608,7 @@ mod tests {
             crate::schema::IntegrationFamily::Addon
         }
         fn listing(&self) -> crate::integrations::kind::KindListing {
-            crate::integrations::kind::KindListing { name: "Mail", description: "", icon: "", fields: vec![] }
+            crate::integrations::kind::KindListing { name: "Mail".into(), description: "".into(), icon: "".into(), fields: vec![] }
         }
         fn trigger_kinds(&self) -> Vec<Arc<dyn TriggerKind>> {
             vec![Arc::new(NewMail)]
@@ -632,7 +632,7 @@ mod tests {
             "mail_new_message"
         }
         fn listing(&self) -> crate::integrations::kind::KindListing {
-            crate::integrations::kind::KindListing { name: "New mail", description: "", icon: "", fields: vec![] }
+            crate::integrations::kind::KindListing { name: "New mail".into(), description: "".into(), icon: "".into(), fields: vec![] }
         }
         fn validate(&self, _: &Value) -> Result<(), String> {
             Ok(())

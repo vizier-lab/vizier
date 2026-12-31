@@ -4276,6 +4276,65 @@
         }
       }
     },
+    "/agents/{agent_id}/integrations/policy/{kind}": {
+      "post": {
+        "tags": [
+          "agent_integrations"
+        ],
+        "operationId": "set_agent_default_addon",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "Addon kind id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDefaultAddon"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The addon an administrator turned on by default is turned off for this agent, or on again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_IntegrationItem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not manage this agent's addons"
+          },
+          "404": {
+            "description": "Agent or addon not found"
+          },
+          "409": {
+            "description": "set_by_administrator: the addon is required"
+          }
+        }
+      }
+    },
     "/agents/{agent_id}/integrations/{integration_id}": {
       "delete": {
         "tags": [
@@ -8010,6 +8069,15 @@
                 "null"
               ]
             }
+          },
+          {
+            "name": "for_agent",
+            "in": "query",
+            "description": "Answer with what this agent's owner's role allows",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8061,6 +8129,15 @@
                 "string",
                 "null"
               ]
+            }
+          },
+          {
+            "name": "for_agent",
+            "in": "query",
+            "description": "Answer with what this agent's owner's role allows",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -8336,6 +8413,241 @@
           },
           "503": {
             "description": "No node runs the scheduler"
+          }
+        }
+      }
+    },
+    "/collections": {
+      "get": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "list_collections",
+        "responses": {
+          "200": {
+            "description": "Every collection, with how many agents use it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_CollectionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "create_collection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_CollectionDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A value that breaks a rule; the message names the field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/collections/{id}": {
+      "get": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "get_collection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Collection id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The collection, with who uses it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_CollectionDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Collection not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "update_collection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Collection id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "path",
+            "description": "Go on even though agents use the collection or the model being removed.",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_CollectionDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A value that breaks a rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Collection not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Agents use a model being removed; `data` lists them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Value"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "delete_collection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Collection id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "path",
+            "description": "Go on even though agents use the collection or the model being removed.",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Collection not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Agents use the collection; `data` lists them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Value"
+                }
+              }
+            }
           }
         }
       }
@@ -8999,6 +9311,168 @@
         }
       }
     },
+    "/install-integrations/policies/{subject_kind}/{subject}": {
+      "get": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "get_connection_policy",
+        "parameters": [
+          {
+            "name": "subject_kind",
+            "in": "path",
+            "description": "`addon` or `server`",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PolicySubjectKind"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "path",
+            "description": "Addon kind id, or global server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Which agents have it and which settings are decided for them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PolicyView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations"
+          },
+          "404": {
+            "description": "No such addon or server"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "set_connection_policy",
+        "parameters": [
+          {
+            "name": "subject_kind",
+            "in": "path",
+            "description": "`addon` or `server`",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PolicySubjectKind"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "path",
+            "description": "Addon kind id, or global server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved; agents have it from their next turn. What they set up themselves is kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PolicyView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations, and settings:secrets to share a secret"
+          },
+          "404": {
+            "description": "No such addon or server"
+          },
+          "409": {
+            "description": "needs_setting, turned_off, or name_in_use_on_agents"
+          },
+          "422": {
+            "description": "An unknown setting, a value the addon refuses, or a secret that isn't a reference to a global one"
+          }
+        }
+      }
+    },
+    "/install-integrations/policies/{subject_kind}/{subject}/check": {
+      "post": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "check_connection_policy",
+        "parameters": [
+          {
+            "name": "subject_kind",
+            "in": "path",
+            "description": "`addon` or `server`",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PolicySubjectKind"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "path",
+            "description": "Addon kind id, or global server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What saving it would do. Nothing is changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PolicyCheck"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations"
+          },
+          "404": {
+            "description": "No such addon or server"
+          }
+        }
+      }
+    },
     "/install-integrations/servers": {
       "get": {
         "tags": [
@@ -9214,7 +9688,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The icon",
+            "description": "The icon. A plugin may bring a PNG, WebP or JPEG",
             "content": {
               "image/svg+xml": {}
             }
@@ -9817,6 +10291,598 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/plugins": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "list_plugins",
+        "responses": {
+          "200": {
+            "description": "The installed plugins by name, how each does and what it adds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_PluginView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          }
+        }
+      }
+    },
+    "/plugins/installs": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "list_plugin_installs",
+        "responses": {
+          "200": {
+            "description": "The installs and updates of the last day, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "start_plugin_install",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartInstall"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The package is being fetched. Nothing of it is run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such plugin to update"
+          },
+          "422": {
+            "description": "The source can't be used: `credentials_in_url` or `refused`"
+          }
+        }
+      }
+    },
+    "/plugins/installs/{id}": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "get_plugin_install",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Install id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How far it is, with the review once the package was read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such install"
+          }
+        }
+      }
+    },
+    "/plugins/installs/{id}/approve": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "approve_plugin_install",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Install id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveInstall"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "It is built and turned on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such install"
+          },
+          "409": {
+            "description": "`changed_since_review`, or `blocked` when something it needs is missing"
+          }
+        }
+      }
+    },
+    "/plugins/installs/{id}/cancel": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "cancel_plugin_install",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Install id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is stopped. An installed version isn't touched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such install"
+          }
+        }
+      }
+    },
+    "/plugins/installs/{id}/check": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "check_plugin_install",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Install id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What it needs was looked for again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such install"
+          }
+        }
+      }
+    },
+    "/plugins/installs/{id}/output": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "get_plugin_install_output",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Install id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "`next` of the part before",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What building it printed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_OutputPart"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          }
+        }
+      }
+    },
+    "/plugins/installs/{id}/retry": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "retry_plugin_install",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Install id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It begins again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such install"
+          },
+          "409": {
+            "description": "It is still going on"
+          }
+        }
+      }
+    },
+    "/plugins/{id}": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "get_plugin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One installed plugin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PluginDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such plugin"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "update_plugin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Turned on or off, or its settings and limits changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PluginDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such plugin"
+          },
+          "409": {
+            "description": "`needs_confirming` with what turning it off affects; send it again with `confirm`. `plugin_missing` when it needs another plugin"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "remove_plugin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "query",
+            "description": "The token of a `needs_confirming` answer",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed with its files. What agents set up for it is kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PluginRemoved"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such plugin"
+          },
+          "409": {
+            "description": "`needs_confirming` with what this affects; send it again with `confirm`"
+          }
+        }
+      }
+    },
+    "/plugins/{id}/go-back": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "go_back_plugin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The version before is in force again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PluginDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such plugin"
+          },
+          "409": {
+            "description": "There is no version before, or another plugin needs this one"
+          }
+        }
+      }
+    },
+    "/plugins/{id}/output": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "get_plugin_output",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "node",
+            "in": "query",
+            "description": "The node that runs it; the first one if left out",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "`next` of the part before",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What it printed lately, without secrets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_OutputPart"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          }
+        }
+      }
+    },
+    "/plugins/{id}/restart": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "operationId": "restart_plugin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its programs are started again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PluginDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:plugins"
+          },
+          "404": {
+            "description": "No such plugin"
           }
         }
       }
@@ -11744,6 +12810,13 @@
                 "$ref": "#/components/schemas/AgentSpeechPlaces",
                 "description": "Where the agent's listening and speaking run. `device`: in the desktop app of the person\ntalking, so nothing else can hear or speak for it."
               },
+              "stopped_work": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/StoppedWork"
+                },
+                "description": "Work that cannot run because of a role limit or a missing collection."
+              },
               "stt": {
                 "type": "boolean"
               },
@@ -11812,9 +12885,14 @@
               "name",
               "description",
               "connected",
-              "name_taken"
+              "name_taken",
+              "availability"
             ],
             "properties": {
+              "availability": {
+                "$ref": "#/components/schemas/Availability",
+                "description": "`required`: only an administrator can disconnect it. `default`: every agent has it unless it\nis disconnected."
+              },
               "connected": {
                 "type": "boolean"
               },
@@ -12094,6 +13172,13 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "stopped_work": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/StoppedWork"
+                },
+                "description": "Work that cannot run because of a role limit or a missing collection."
               }
             }
           },
@@ -12930,6 +14015,80 @@
               "removed": {
                 "type": "integer",
                 "minimum": 0
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_CollectionDetailResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "One collection with who uses it and what it cannot reach.",
+            "required": [
+              "id",
+              "name",
+              "models",
+              "agents",
+              "providers",
+              "used_by",
+              "roles",
+              "unavailable"
+            ],
+            "properties": {
+              "agents": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "id": {
+                "$ref": "#/components/schemas/ProviderId"
+              },
+              "models": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CollectionModel"
+                }
+              },
+              "name": {
+                "type": "string"
+              },
+              "providers": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RoleRef"
+                }
+              },
+              "unavailable": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RealModel"
+                },
+                "description": "Real models in it that no connected provider offers."
+              },
+              "used_by": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UsedByAgent"
+                }
               }
             }
           },
@@ -14014,6 +15173,13 @@
               "trigger_items"
             ],
             "properties": {
+              "collections": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The names of the collections that go along with the agent."
+              },
               "definition_bytes": {
                 "type": "integer",
                 "format": "int64",
@@ -14159,6 +15325,8 @@
               "name",
               "description",
               "enabled",
+              "availability",
+              "agents_covered",
               "settings",
               "agents",
               "missing_secrets"
@@ -14169,7 +15337,16 @@
                 "items": {
                   "$ref": "#/components/schemas/UsingAgent"
                 },
-                "description": "The agents connected to it, by name."
+                "description": "The agents that have it, by name, connected by their owner or given by an administrator."
+              },
+              "agents_covered": {
+                "type": "integer",
+                "description": "How many agents that is.",
+                "minimum": 0
+              },
+              "availability": {
+                "$ref": "#/components/schemas/Availability",
+                "description": "Which agents have it without being connected by anyone."
               },
               "description": {
                 "type": "string"
@@ -14222,6 +15399,7 @@
               "agent",
               "parts",
               "model",
+              "collections",
               "integrations",
               "secrets",
               "schedules",
@@ -14233,6 +15411,13 @@
               "agent": {
                 "$ref": "#/components/schemas/CreateAgentRequest",
                 "description": "The new agent's settings, filled in from the file, with a free ID."
+              },
+              "collections": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PlannedCollection"
+                },
+                "description": "Collections the file carries, before anything is made."
               },
               "file": {
                 "$ref": "#/components/schemas/FileFacts"
@@ -14400,6 +15585,8 @@
               "description",
               "icon",
               "on",
+              "availability",
+              "agents_covered",
               "agents"
             ],
             "properties": {
@@ -14408,7 +15595,16 @@
                 "items": {
                   "$ref": "#/components/schemas/UsingAgent"
                 },
-                "description": "The agents that have it and have it on themselves, by name: who turning it off affects."
+                "description": "The agents that have it, by name, set up themselves or given by an administrator: who\nturning it off affects."
+              },
+              "agents_covered": {
+                "type": "integer",
+                "description": "How many agents that is.",
+                "minimum": 0
+              },
+              "availability": {
+                "$ref": "#/components/schemas/Availability",
+                "description": "What agents have it without setting it up themselves."
               },
               "description": {
                 "type": "string"
@@ -14442,6 +15638,97 @@
                   "null"
                 ],
                 "description": "The username of whoever turned it off."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_InstallView": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "is_update",
+              "source",
+              "state",
+              "started_by",
+              "updated_at"
+            ],
+            "properties": {
+              "commit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fingerprint": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Exactly these files are approved."
+              },
+              "id": {
+                "type": "string"
+              },
+              "is_update": {
+                "type": "boolean"
+              },
+              "plugin_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Known once the package was read."
+              },
+              "problem": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/InstallProblem"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "review": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ReviewView"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "source": {
+                "$ref": "#/components/schemas/PluginSource"
+              },
+              "started_by": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/components/schemas/InstallState"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
               }
             }
           },
@@ -14592,6 +15879,17 @@
                     "oneOf": [
                       {
                         "$ref": "#/components/schemas/LegacyLinked"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "policy": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/PolicyNote",
+                        "description": "What an administrator decided about it, if anything."
                       },
                       {
                         "type": "null"
@@ -15275,6 +16573,10 @@
                 ],
                 "format": "date"
               },
+              "routed": {
+                "type": "boolean",
+                "description": "A collection model that has rules: the model it runs on depends on the message."
+              },
               "status": {
                 "$ref": "#/components/schemas/ModelStatus"
               }
@@ -15367,6 +16669,49 @@
                   "null"
                 ],
                 "description": "Pass as `before` for the next page; absent on the last one."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_OutputPart": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A part of some output.",
+            "required": [
+              "text",
+              "next",
+              "cut"
+            ],
+            "properties": {
+              "cut": {
+                "type": "boolean",
+                "description": "Something before this part is no longer kept."
+              },
+              "next": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Pass as `after` for what comes next.",
+                "minimum": 0
+              },
+              "text": {
+                "type": "string"
               }
             }
           },
@@ -15593,6 +16938,294 @@
             "properties": {
               "alive": {
                 "type": "boolean"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_PluginDetail": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "plugin",
+              "installed_by",
+              "installed_at",
+              "current",
+              "fields",
+              "settings",
+              "missing",
+              "limits",
+              "one_for_each_agent",
+              "programs",
+              "needs",
+              "hooks",
+              "nodes"
+            ],
+            "properties": {
+              "author": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "current": {
+                "$ref": "#/components/schemas/PluginVersionView"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Markdown."
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/KindField"
+                },
+                "description": "The settings for the whole install."
+              },
+              "homepage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HookView"
+                }
+              },
+              "installed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "installed_by": {
+                "type": "string"
+              },
+              "license": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limits": {
+                "$ref": "#/components/schemas/PluginLimits"
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Required settings nobody has set."
+              },
+              "needs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NeededView"
+                }
+              },
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PluginNode"
+                },
+                "description": "How it does on each node that runs plugins."
+              },
+              "one_for_each_agent": {
+                "type": "boolean",
+                "description": "The program of its own each agent has, rather than one for all of them."
+              },
+              "plugin": {
+                "$ref": "#/components/schemas/PluginView"
+              },
+              "previous": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PluginVersionView",
+                    "description": "The version going back returns to."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "programs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProgramCheck"
+                }
+              },
+              "settings": {
+                "type": "object",
+                "description": "What they are set to, secrets by their reference."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_PluginRemoved": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_PolicyCheck": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What saving a policy would do.",
+            "required": [
+              "agents_covered",
+              "agents_gained",
+              "names_in_the_way",
+              "locked",
+              "needs_settings"
+            ],
+            "properties": {
+              "agents_covered": {
+                "type": "integer",
+                "description": "How many agents have it through the policy.",
+                "minimum": 0
+              },
+              "agents_gained": {
+                "type": "integer",
+                "description": "How many of them don't have it now.",
+                "minimum": 0
+              },
+              "locked": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Settings agents can't change, with those locked because a secret is shared."
+              },
+              "names_in_the_way": {
+                "type": "integer",
+                "description": "How many of them have a server of their own by the same name.",
+                "minimum": 0
+              },
+              "needs_settings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Required settings that need a value first."
+              },
+              "problem": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Why it can't be saved as it is."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_PolicyView": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What an administrator decided about one addon or global server.",
+            "required": [
+              "subject_kind",
+              "subject",
+              "all",
+              "chosen",
+              "own_setups"
+            ],
+            "properties": {
+              "all": {
+                "$ref": "#/components/schemas/PolicyRule",
+                "description": "For all agents, there now or later."
+              },
+              "chosen": {
+                "$ref": "#/components/schemas/ChosenRule",
+                "description": "For agents picked by hand. It wins over `all`, setting by setting."
+              },
+              "own_setups": {
+                "type": "integer",
+                "description": "How many agents have a setup of their own under it, which is kept.",
+                "minimum": 0
+              },
+              "subject": {
+                "type": "string",
+                "description": "The addon's kind id, or the server's id."
+              },
+              "subject_kind": {
+                "$ref": "#/components/schemas/PolicySubjectKind"
               }
             }
           },
@@ -17435,6 +19068,13 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "stopped_work": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoppedWork"
+                  },
+                  "description": "Work that cannot run because of a role limit or a missing collection."
                 }
               }
             }
@@ -17607,6 +19247,63 @@
                 "unread": {
                   "type": "integer",
                   "format": "int64",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_CollectionResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One row of `GET /collections`.",
+              "required": [
+                "id",
+                "name",
+                "models",
+                "agents",
+                "providers"
+              ],
+              "properties": {
+                "agents": {
+                  "type": "integer",
+                  "description": "How many agents use the collection.",
+                  "minimum": 0
+                },
+                "id": {
+                  "$ref": "#/components/schemas/ProviderId"
+                },
+                "models": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionModel"
+                  }
+                },
+                "name": {
+                  "type": "string"
+                },
+                "providers": {
+                  "type": "integer",
+                  "description": "How many connected providers it draws on.",
                   "minimum": 0
                 }
               }
@@ -17894,6 +19591,8 @@
                 "name",
                 "description",
                 "enabled",
+                "availability",
+                "agents_covered",
                 "settings",
                 "agents",
                 "missing_secrets"
@@ -17904,7 +19603,16 @@
                   "items": {
                     "$ref": "#/components/schemas/UsingAgent"
                   },
-                  "description": "The agents connected to it, by name."
+                  "description": "The agents that have it, by name, connected by their owner or given by an administrator."
+                },
+                "agents_covered": {
+                  "type": "integer",
+                  "description": "How many agents that is.",
+                  "minimum": 0
+                },
+                "availability": {
+                  "$ref": "#/components/schemas/Availability",
+                  "description": "Which agents have it without being connected by anyone."
                 },
                 "description": {
                   "type": "string"
@@ -17961,6 +19669,8 @@
                 "description",
                 "icon",
                 "on",
+                "availability",
+                "agents_covered",
                 "agents"
               ],
               "properties": {
@@ -17969,7 +19679,16 @@
                   "items": {
                     "$ref": "#/components/schemas/UsingAgent"
                   },
-                  "description": "The agents that have it and have it on themselves, by name: who turning it off affects."
+                  "description": "The agents that have it, by name, set up themselves or given by an administrator: who\nturning it off affects."
+                },
+                "agents_covered": {
+                  "type": "integer",
+                  "description": "How many agents that is.",
+                  "minimum": 0
+                },
+                "availability": {
+                  "$ref": "#/components/schemas/Availability",
+                  "description": "What agents have it without setting it up themselves."
                 },
                 "description": {
                   "type": "string"
@@ -18003,6 +19722,100 @@
                     "null"
                   ],
                   "description": "The username of whoever turned it off."
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_InstallView": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "is_update",
+                "source",
+                "state",
+                "started_by",
+                "updated_at"
+              ],
+              "properties": {
+                "commit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fingerprint": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Exactly these files are approved."
+                },
+                "id": {
+                  "type": "string"
+                },
+                "is_update": {
+                  "type": "boolean"
+                },
+                "plugin_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Known once the package was read."
+                },
+                "problem": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/InstallProblem"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "review": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ReviewView"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "source": {
+                  "$ref": "#/components/schemas/PluginSource"
+                },
+                "started_by": {
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/components/schemas/InstallState"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
                 }
               }
             }
@@ -18495,6 +20308,10 @@
                   ],
                   "format": "date"
                 },
+                "routed": {
+                  "type": "boolean",
+                  "description": "A collection model that has rules: the model it runs on depends on the message."
+                },
                 "status": {
                   "$ref": "#/components/schemas/ModelStatus"
                 }
@@ -18534,6 +20351,93 @@
                   "type": "string"
                 },
                 "username": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_PluginView": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "summary",
+                "version",
+                "source",
+                "enabled",
+                "health",
+                "adds",
+                "agents",
+                "for_agents",
+                "needed_by"
+              ],
+              "properties": {
+                "adds": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PluginTrait"
+                  },
+                  "description": "What it may do and adds, what matters most first."
+                },
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UsingAgent"
+                  },
+                  "description": "The agents that have it, by name."
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "for_agents": {
+                  "type": "boolean",
+                  "description": "Whether agents can have it, as an addon."
+                },
+                "health": {
+                  "$ref": "#/components/schemas/PluginHealth",
+                  "description": "How it does, on the node where it does worst."
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "needed_by": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The installed plugins that need it."
+                },
+                "source": {
+                  "$ref": "#/components/schemas/PluginSource"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "version": {
                   "type": "string"
                 }
               }
@@ -20501,6 +22405,13 @@
             "$ref": "#/components/schemas/AgentSpeechPlaces",
             "description": "Where the agent's listening and speaking run. `device`: in the desktop app of the person\ntalking, so nothing else can hear or speak for it."
           },
+          "stopped_work": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoppedWork"
+            },
+            "description": "Work that cannot run because of a role limit or a missing collection."
+          },
           "stt": {
             "type": "boolean"
           },
@@ -20550,9 +22461,14 @@
           "name",
           "description",
           "connected",
-          "name_taken"
+          "name_taken",
+          "availability"
         ],
         "properties": {
+          "availability": {
+            "$ref": "#/components/schemas/Availability",
+            "description": "`required`: only an administrator can disconnect it. `default`: every agent has it unless it\nis disconnected."
+          },
           "connected": {
             "type": "boolean"
           },
@@ -20950,6 +22866,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "stopped_work": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoppedWork"
+            },
+            "description": "Work that cannot run because of a role limit or a missing collection."
           }
         }
       },
@@ -20965,6 +22888,44 @@
             "type": "string"
           },
           "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AlsoUsed": {
+        "type": "object",
+        "description": "Another real model that worked on a reply, with its token counts.",
+        "required": [
+          "provider",
+          "model",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "properties": {
+          "cache_creation_input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cached_input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "model": {
+            "type": "string"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "provider": {
             "type": "string"
           }
         }
@@ -21134,6 +23095,32 @@
           "schedule": {
             "type": "string",
             "description": "The schedule's name."
+          }
+        }
+      },
+      "ApproveInstall": {
+        "type": "object",
+        "required": [
+          "fingerprint"
+        ],
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "description": "Of the files that were reviewed."
+          },
+          "limits": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settings": {
+            "type": "object",
+            "description": "The settings for the whole install."
           }
         }
       },
@@ -21557,6 +23544,26 @@
           "public"
         ]
       },
+      "Availability": {
+        "type": "string",
+        "description": "Whether agents have it.",
+        "enum": [
+          "available",
+          "default",
+          "required"
+        ]
+      },
+      "Blocker": {
+        "type": "string",
+        "description": "Why it can't be installed as it is.",
+        "enum": [
+          "vizier",
+          "system",
+          "programs",
+          "plugins",
+          "builds_not_allowed"
+        ]
+      },
       "BreakdownRow": {
         "type": "object",
         "required": [
@@ -21878,6 +23885,26 @@
           }
         }
       },
+      "Cause": {
+        "type": "string",
+        "description": "Why a model was passed over or failed.",
+        "enum": [
+          "rate_limited",
+          "unavailable",
+          "key_rejected",
+          "no_credit",
+          "missing",
+          "too_long",
+          "refused",
+          "request_error",
+          "out_of_time",
+          "no_images",
+          "no_references",
+          "bad_size",
+          "paused",
+          "not_connected"
+        ]
+      },
       "ChangeKind": {
         "type": "string",
         "description": "What a dream did to one document.",
@@ -21900,6 +23927,38 @@
           },
           "new_password": {
             "type": "string"
+          }
+        }
+      },
+      "Changes": {
+        "type": "object",
+        "description": "What an update changes.",
+        "required": [
+          "from",
+          "more",
+          "less",
+          "commands"
+        ],
+        "properties": {
+          "commands": {
+            "type": "boolean",
+            "description": "The commands that build or run it are others than before."
+          },
+          "from": {
+            "type": "string",
+            "description": "The version installed now."
+          },
+          "less": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginTrait"
+            }
+          },
+          "more": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginTrait"
+            }
           }
         }
       },
@@ -22115,6 +24174,29 @@
             "description": "What the agent receives when this option is chosen. Never travels inside a control id."
           }
         }
+      },
+      "ChosenRule": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PolicyRule"
+          },
+          {
+            "type": "object",
+            "required": [
+              "agents"
+            ],
+            "properties": {
+              "agents": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/String"
+                },
+                "uniqueItems": true
+              }
+            }
+          }
+        ],
+        "description": "The rule for agents picked by hand. It wins over the one for all agents, field by field."
       },
       "CleanupNextRuns": {
         "type": "object",
@@ -22667,6 +24749,190 @@
           }
         ],
         "description": "A client tool call as a socket receives it."
+      },
+      "CollectionBody": {
+        "type": "object",
+        "description": "The body of create and update.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CollectionModel"
+            }
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "CollectionDetailResponse": {
+        "type": "object",
+        "description": "One collection with who uses it and what it cannot reach.",
+        "required": [
+          "id",
+          "name",
+          "models",
+          "agents",
+          "providers",
+          "used_by",
+          "roles",
+          "unavailable"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProviderId"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionModel"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "providers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleRef"
+            }
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RealModel"
+            },
+            "description": "Real models in it that no connected provider offers."
+          },
+          "used_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsedByAgent"
+            }
+          }
+        }
+      },
+      "CollectionKind": {
+        "type": "string",
+        "description": "Whether a collection model answers in words or draws pictures.",
+        "enum": [
+          "chat",
+          "image"
+        ]
+      },
+      "CollectionModel": {
+        "type": "object",
+        "description": "One named entry in a collection: a usual model, ordered fallbacks and ordered rules.",
+        "required": [
+          "name",
+          "steps"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Given by the server once and kept when a client sends it back."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CollectionKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reader": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RealModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RealModel"
+            }
+          }
+        }
+      },
+      "CollectionRequirement": {
+        "type": "object",
+        "description": "One collection carried with the file, under a reference only the file means.",
+        "required": [
+          "ref",
+          "name",
+          "models"
+        ],
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionModel"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          }
+        }
+      },
+      "CollectionResponse": {
+        "type": "object",
+        "description": "One row of `GET /collections`.",
+        "required": [
+          "id",
+          "name",
+          "models",
+          "agents",
+          "providers"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many agents use the collection.",
+            "minimum": 0
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProviderId"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionModel"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "providers": {
+            "type": "integer",
+            "description": "How many connected providers it draws on.",
+            "minimum": 0
+          }
+        }
       },
       "ConnectCodeRequest": {
         "type": "object",
@@ -25167,7 +27433,8 @@
           "prompt_timeout",
           "rate_limited",
           "provider_unavailable",
-          "agent_unavailable"
+          "agent_unavailable",
+          "model_not_allowed"
         ]
       },
       "EventAction": {
@@ -25348,6 +27615,13 @@
           "trigger_items"
         ],
         "properties": {
+          "collections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the collections that go along with the agent."
+          },
           "definition_bytes": {
             "type": "integer",
             "format": "int64",
@@ -25471,7 +27745,8 @@
           "secret_map",
           "select",
           "number",
-          "code"
+          "code",
+          "model"
         ]
       },
       "FileFacts": {
@@ -25554,6 +27829,8 @@
           "name",
           "description",
           "enabled",
+          "availability",
+          "agents_covered",
           "settings",
           "agents",
           "missing_secrets"
@@ -25564,7 +27841,16 @@
             "items": {
               "$ref": "#/components/schemas/UsingAgent"
             },
-            "description": "The agents connected to it, by name."
+            "description": "The agents that have it, by name, connected by their owner or given by an administrator."
+          },
+          "agents_covered": {
+            "type": "integer",
+            "description": "How many agents that is.",
+            "minimum": 0
+          },
+          "availability": {
+            "$ref": "#/components/schemas/Availability",
+            "description": "Which agents have it without being connected by anyone."
           },
           "description": {
             "type": "string"
@@ -25707,6 +27993,21 @@
           }
         }
       },
+      "HeldSetting": {
+        "type": "object",
+        "required": [
+          "hold",
+          "value"
+        ],
+        "properties": {
+          "hold": {
+            "$ref": "#/components/schemas/Hold"
+          },
+          "value": {
+            "description": "For a secret, a reference to a global one: `${global:secret:NAME}`."
+          }
+        }
+      },
       "HistoryQuery": {
         "type": "object",
         "properties": {
@@ -25750,6 +28051,77 @@
           }
         }
       },
+      "Hold": {
+        "type": "string",
+        "enum": [
+          "default",
+          "locked"
+        ]
+      },
+      "HookView": {
+        "type": "object",
+        "description": "Where a plugin steps into what agents do.",
+        "required": [
+          "id",
+          "at",
+          "guard",
+          "after",
+          "denies_on_failure"
+        ],
+        "properties": {
+          "after": {
+            "type": "boolean",
+            "description": "It holds nothing up: it runs when the work has gone on."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Point"
+          },
+          "denies_on_failure": {
+            "type": "boolean",
+            "description": "The step is stopped when it fails."
+          },
+          "guard": {
+            "type": "boolean",
+            "description": "It only looks, and may stop what it sees."
+          },
+          "id": {
+            "type": "string"
+          },
+          "tells_agent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What agents are told about it."
+          },
+          "tools": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The tools it is asked about; absent for all of them."
+          }
+        }
+      },
+      "ImageGenCollection": {
+        "type": "object",
+        "description": "An image collection model chosen for image generation.",
+        "required": [
+          "id",
+          "model"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
       "ImageGenProvider": {
         "type": "string",
         "enum": [
@@ -25768,6 +28140,18 @@
       "ImageGenToolSettings": {
         "type": "object",
         "properties": {
+          "collection": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ImageGenCollection",
+                "description": "When set, used instead of `provider` and `model`; `model` names an image collection model."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "model": {
             "type": [
               "string",
@@ -25817,6 +28201,7 @@
           "agent",
           "parts",
           "model",
+          "collections",
           "integrations",
           "secrets",
           "schedules",
@@ -25828,6 +28213,13 @@
           "agent": {
             "$ref": "#/components/schemas/CreateAgentRequest",
             "description": "The new agent's settings, filled in from the file, with a free ID."
+          },
+          "collections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedCollection"
+            },
+            "description": "Collections the file carries, before anything is made."
           },
           "file": {
             "$ref": "#/components/schemas/FileFacts"
@@ -26093,7 +28485,14 @@
           "turned_off",
           "created",
           "edited",
-          "deleted"
+          "deleted",
+          "made_available",
+          "on_by_default",
+          "required",
+          "installed",
+          "updated",
+          "went_back",
+          "removed"
         ]
       },
       "InstallEventItem": {
@@ -26169,6 +28568,8 @@
           "description",
           "icon",
           "on",
+          "availability",
+          "agents_covered",
           "agents"
         ],
         "properties": {
@@ -26177,7 +28578,16 @@
             "items": {
               "$ref": "#/components/schemas/UsingAgent"
             },
-            "description": "The agents that have it and have it on themselves, by name: who turning it off affects."
+            "description": "The agents that have it, by name, set up themselves or given by an administrator: who\nturning it off affects."
+          },
+          "agents_covered": {
+            "type": "integer",
+            "description": "How many agents that is.",
+            "minimum": 0
+          },
+          "availability": {
+            "$ref": "#/components/schemas/Availability",
+            "description": "What agents have it without setting it up themselves."
           },
           "description": {
             "type": "string"
@@ -26214,14 +28624,124 @@
           }
         }
       },
+      "InstallProblem": {
+        "type": "object",
+        "description": "Why an install stopped, for a person and for a client.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "`manifest`, `unsafe_package`, `credentials_in_url`, `fetch_failed`, `build_failed`, …"
+          },
+          "field": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a manifest: which field is wrong."
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "InstallState": {
+        "type": "string",
+        "description": "How far an install or update got.",
+        "enum": [
+          "fetching",
+          "review",
+          "building",
+          "checking",
+          "ready",
+          "failed",
+          "cancelled"
+        ]
+      },
       "InstallSubject": {
         "type": "string",
         "description": "What an install-wide change was made to.",
         "enum": [
           "kind",
           "server",
-          "secret"
+          "secret",
+          "plugin"
         ]
+      },
+      "InstallView": {
+        "type": "object",
+        "required": [
+          "id",
+          "is_update",
+          "source",
+          "state",
+          "started_by",
+          "updated_at"
+        ],
+        "properties": {
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fingerprint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Exactly these files are approved."
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_update": {
+            "type": "boolean"
+          },
+          "plugin_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Known once the package was read."
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InstallProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/PluginSource"
+          },
+          "started_by": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/InstallState"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "IntegrationDeleted": {
         "type": "object",
@@ -26360,6 +28880,17 @@
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/LegacyLinked"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "policy": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PolicyNote",
+                    "description": "What an administrator decided about it, if anything."
                   },
                   {
                     "type": "null"
@@ -26807,6 +29338,13 @@
           "required": {
             "type": "boolean"
           },
+          "sent_to": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether this decides where the kind's secrets are sent, such as a server's address. Such a\nfield is locked together with a secret an administrator shares. Absent when nobody has said."
+          },
           "type": {
             "$ref": "#/components/schemas/FieldType"
           }
@@ -27123,7 +29661,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "`role_shell`, `role_functions`, `role_secrets`, `role_integrations`,\n`role_public_webhooks`, `kind_unavailable` or `kind_turned_off`."
+            "description": "`role_shell`, `role_functions`, `role_secrets`, `role_integrations`,\n`role_public_webhooks`, `kind_unavailable`, `kind_turned_off` or `set_by_administrator`."
           },
           "what": {
             "type": "string",
@@ -28371,6 +30909,10 @@
             ],
             "format": "date"
           },
+          "routed": {
+            "type": "boolean",
+            "description": "A collection model that has rules: the model it runs on depends on the message."
+          },
           "status": {
             "$ref": "#/components/schemas/ModelStatus"
           }
@@ -28413,6 +30955,63 @@
               "null"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "NeededView": {
+        "type": "object",
+        "description": "Another plugin it builds on.",
+        "required": [
+          "id",
+          "wanted",
+          "met",
+          "optional"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "installed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The version installed."
+          },
+          "met": {
+            "type": "boolean",
+            "description": "It is installed in a version that will do, and on."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The installed plugin's name."
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginSource",
+                "description": "Where its author says it can be had."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wanted": {
+            "type": "string",
+            "description": "The versions that will do."
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -28601,6 +31200,30 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "OutputPart": {
+        "type": "object",
+        "description": "A part of some output.",
+        "required": [
+          "text",
+          "next",
+          "cut"
+        ],
+        "properties": {
+          "cut": {
+            "type": "boolean",
+            "description": "Something before this part is no longer kept."
+          },
+          "next": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Pass as `after` for what comes next.",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string"
           }
         }
       },
@@ -28897,6 +31520,87 @@
         ],
         "description": "A note about the file as a whole."
       },
+      "PlannedCollection": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CollectionRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/PlannedCollectionState"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "unavailable": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RealModel"
+                },
+                "description": "Real models in the collection that no connected provider offers here."
+              }
+            }
+          }
+        ],
+        "description": "A collection the file names, as the import page shows it."
+      },
+      "PlannedCollectionState": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "One of that name has the models the file uses; its id is this.",
+            "required": [
+              "id",
+              "state"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/ProviderId"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "here"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "None has that name, and the person may make and use it.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "will_create"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "It cannot be made or used here; `reason` says why.",
+            "required": [
+              "reason",
+              "state"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Whether a collection the file names is here already or will be made."
+      },
       "PlannedIntegration": {
         "allOf": [
           {
@@ -28958,6 +31662,765 @@
             }
           }
         ]
+      },
+      "PluginDetail": {
+        "type": "object",
+        "required": [
+          "plugin",
+          "installed_by",
+          "installed_at",
+          "current",
+          "fields",
+          "settings",
+          "missing",
+          "limits",
+          "one_for_each_agent",
+          "programs",
+          "needs",
+          "hooks",
+          "nodes"
+        ],
+        "properties": {
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "$ref": "#/components/schemas/PluginVersionView"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Markdown."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KindField"
+            },
+            "description": "The settings for the whole install."
+          },
+          "homepage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hooks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HookView"
+            }
+          },
+          "installed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "installed_by": {
+            "type": "string"
+          },
+          "license": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PluginLimits"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Required settings nobody has set."
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeededView"
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginNode"
+            },
+            "description": "How it does on each node that runs plugins."
+          },
+          "one_for_each_agent": {
+            "type": "boolean",
+            "description": "The program of its own each agent has, rather than one for all of them."
+          },
+          "plugin": {
+            "$ref": "#/components/schemas/PluginView"
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginVersionView",
+                "description": "The version going back returns to."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgramCheck"
+            }
+          },
+          "settings": {
+            "type": "object",
+            "description": "What they are set to, secrets by their reference."
+          }
+        }
+      },
+      "PluginHealth": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "off"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Its files are brought and built on this node.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "starting"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "ready"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "It stopped by itself and is started again after a pause.",
+            "required": [
+              "failures",
+              "detail",
+              "state"
+            ],
+            "properties": {
+              "detail": {
+                "type": "string"
+              },
+              "failures": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "restarting"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "It can't be used until somebody does something.",
+            "required": [
+              "detail",
+              "state"
+            ],
+            "properties": {
+              "detail": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "failed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Programs it needs aren't there.",
+            "required": [
+              "programs",
+              "state"
+            ],
+            "properties": {
+              "programs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "unmet"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A plugin it needs isn't ready.",
+            "required": [
+              "plugin",
+              "state"
+            ],
+            "properties": {
+              "plugin": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "waiting"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What a plugin is doing on one node."
+      },
+      "PluginLimits": {
+        "type": "object",
+        "description": "What a plugin may spend on models each day, across all agents.",
+        "properties": {
+          "daily_calls": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "daily_cost": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "US dollars."
+          }
+        }
+      },
+      "PluginNode": {
+        "type": "object",
+        "description": "[`PluginHealth`] as a node last reported it.",
+        "required": [
+          "node",
+          "fingerprint",
+          "health",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "health": {
+            "$ref": "#/components/schemas/PluginHealth"
+          },
+          "node": {
+            "type": "string"
+          }
+        }
+      },
+      "PluginPatch": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "From a `needs_confirming` answer: do it although it affects others."
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "limits": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settings": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The settings for the whole install, replaced as a whole."
+          }
+        }
+      },
+      "PluginRemoved": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "PluginSource": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A Git repository, at a branch, tag or commit, or as it stands.",
+            "required": [
+              "url",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "git"
+                ]
+              },
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "secret": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The name of the global secret to sign in with."
+              },
+              "subfolder": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The folder of the repository the plugin is in."
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A zip or .tar.gz at an address.",
+            "required": [
+              "url",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "archive"
+                ]
+              },
+              "secret": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "subfolder": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A zip or .tar.gz someone uploaded, by its file name.",
+            "required": [
+              "file",
+              "kind"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "upload"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A folder on the machine running Vizier, copied.",
+            "required": [
+              "path",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "folder"
+                ]
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A folder on the machine running Vizier, used in place while its author works on it.",
+            "required": [
+              "path",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "link"
+                ]
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "Where a plugin comes from."
+      },
+      "PluginTrait": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TraitKind"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PluginVersionView": {
+        "type": "object",
+        "description": "A version somebody approved.",
+        "required": [
+          "version",
+          "fingerprint",
+          "approved_by",
+          "approved_at"
+        ],
+        "properties": {
+          "approved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approved_by": {
+            "type": "string"
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The commit of its repository."
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "PluginView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "version",
+          "source",
+          "enabled",
+          "health",
+          "adds",
+          "agents",
+          "for_agents",
+          "needed_by"
+        ],
+        "properties": {
+          "adds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginTrait"
+            },
+            "description": "What it may do and adds, what matters most first."
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsingAgent"
+            },
+            "description": "The agents that have it, by name."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "for_agents": {
+            "type": "boolean",
+            "description": "Whether agents can have it, as an addon."
+          },
+          "health": {
+            "$ref": "#/components/schemas/PluginHealth",
+            "description": "How it does, on the node where it does worst."
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needed_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The installed plugins that need it."
+          },
+          "source": {
+            "$ref": "#/components/schemas/PluginSource"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "Point": {
+        "type": "string",
+        "description": "Where in an agent's work a hook is asked.",
+        "enum": [
+          "message",
+          "before_tool",
+          "after_tool",
+          "reply",
+          "handover"
+        ]
+      },
+      "PolicyCheck": {
+        "type": "object",
+        "description": "What saving a policy would do.",
+        "required": [
+          "agents_covered",
+          "agents_gained",
+          "names_in_the_way",
+          "locked",
+          "needs_settings"
+        ],
+        "properties": {
+          "agents_covered": {
+            "type": "integer",
+            "description": "How many agents have it through the policy.",
+            "minimum": 0
+          },
+          "agents_gained": {
+            "type": "integer",
+            "description": "How many of them don't have it now.",
+            "minimum": 0
+          },
+          "locked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Settings agents can't change, with those locked because a secret is shared."
+          },
+          "names_in_the_way": {
+            "type": "integer",
+            "description": "How many of them have a server of their own by the same name.",
+            "minimum": 0
+          },
+          "needs_settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Required settings that need a value first."
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it can't be saved as it is."
+          }
+        }
+      },
+      "PolicyNote": {
+        "type": "object",
+        "description": "What an agent's people are told about the policy on one of its connections. It names no\nsecret, not even the reference to one.",
+        "required": [
+          "availability",
+          "locked",
+          "defaults",
+          "values",
+          "turned_off_here"
+        ],
+        "properties": {
+          "availability": {
+            "$ref": "#/components/schemas/Availability"
+          },
+          "defaults": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Settings an administrator gave a value that can be replaced here."
+          },
+          "locked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Settings only an administrator can change."
+          },
+          "turned_off_here": {
+            "type": "boolean",
+            "description": "It is on by default and was turned off for this agent."
+          },
+          "values": {
+            "type": "object",
+            "description": "The values given, without the secret ones."
+          }
+        }
+      },
+      "PolicyRule": {
+        "type": "object",
+        "properties": {
+          "availability": {
+            "$ref": "#/components/schemas/Availability"
+          },
+          "settings": {
+            "type": "object",
+            "description": "By field key. A field that isn't here is each agent's own.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/HeldSetting"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PolicySubjectKind": {
+        "type": "string",
+        "enum": [
+          "addon",
+          "server"
+        ]
+      },
+      "PolicyView": {
+        "type": "object",
+        "description": "What an administrator decided about one addon or global server.",
+        "required": [
+          "subject_kind",
+          "subject",
+          "all",
+          "chosen",
+          "own_setups"
+        ],
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/PolicyRule",
+            "description": "For all agents, there now or later."
+          },
+          "chosen": {
+            "$ref": "#/components/schemas/ChosenRule",
+            "description": "For agents picked by hand. It wins over `all`, setting by setting."
+          },
+          "own_setups": {
+            "type": "integer",
+            "description": "How many agents have a setup of their own under it, which is kept.",
+            "minimum": 0
+          },
+          "subject": {
+            "type": "string",
+            "description": "The addon's kind id, or the server's id."
+          },
+          "subject_kind": {
+            "$ref": "#/components/schemas/PolicySubjectKind"
+          }
+        }
       },
       "Preset": {
         "type": "string",
@@ -29206,6 +32669,82 @@
           "pixel"
         ]
       },
+      "ProgramCheck": {
+        "type": "object",
+        "description": "One program a plugin needs, as this machine has it.",
+        "required": [
+          "name",
+          "command",
+          "state",
+          "optional",
+          "build",
+          "run"
+        ],
+        "properties": {
+          "build": {
+            "type": "boolean",
+            "description": "Needed to build it."
+          },
+          "command": {
+            "type": "string",
+            "description": "The command looked for."
+          },
+          "help": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "install": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How its author says to install it on this system."
+          },
+          "name": {
+            "type": "string"
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "run": {
+            "type": "boolean",
+            "description": "Needed whenever it runs."
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProgramState"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The version found, once checked."
+          },
+          "wanted": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ProgramState": {
+        "type": "string",
+        "enum": [
+          "found",
+          "unchecked",
+          "missing",
+          "wrong_version"
+        ]
+      },
       "PromoteFileRequest": {
         "type": "object",
         "required": [
@@ -29306,7 +32845,8 @@
         "enum": [
           "catalogue",
           "builtin",
-          "custom"
+          "custom",
+          "collection"
         ]
       },
       "ProviderResponse": {
@@ -29925,6 +33465,22 @@
           }
         }
       },
+      "RealModel": {
+        "type": "object",
+        "description": "A model of a connected provider, as a choice names it.",
+        "required": [
+          "provider",
+          "model"
+        ],
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        }
+      },
       "RecallOrigin": {
         "type": "string",
         "description": "How recalled passages reached the turn.",
@@ -30265,6 +33821,194 @@
           }
         }
       },
+      "ReviewScript": {
+        "type": "object",
+        "description": "A script its build commands call, for a person to read.",
+        "required": [
+          "path",
+          "text",
+          "cut",
+          "downloads"
+        ],
+        "properties": {
+          "cut": {
+            "type": "boolean",
+            "description": "It is longer than what is shown."
+          },
+          "downloads": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "The lines, from 1, that seem to bring more from the internet. It may do so elsewhere too."
+          },
+          "path": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "ReviewView": {
+        "type": "object",
+        "description": "What a person sees before approving an install or update.",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "summary",
+          "adds",
+          "network",
+          "fields",
+          "limits",
+          "one_for_each_agent",
+          "hooks",
+          "programs",
+          "needs",
+          "commands",
+          "build_timeout",
+          "scripts",
+          "blocked_by"
+        ],
+        "properties": {
+          "adds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginTrait"
+            }
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blocked_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Blocker"
+            },
+            "description": "Why it can't be approved as it is."
+          },
+          "build_timeout": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How long building it may take, in seconds.",
+            "minimum": 0
+          },
+          "changes": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Changes",
+                "description": "For an update: what differs from the installed version."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "The commands that build it, run once after approval."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Markdown."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KindField"
+            }
+          },
+          "homepage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hooks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HookView"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "license": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PluginLimits"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it asks a model, if it does."
+          },
+          "name": {
+            "type": "string"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeededView"
+            }
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The hosts it says it talks to. Vizier doesn't hold it to them."
+          },
+          "one_for_each_agent": {
+            "type": "boolean"
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgramCheck"
+            }
+          },
+          "runs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The command that runs it, or the address of its service."
+          },
+          "scripts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewScript"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "RevisionActor": {
         "oneOf": [
           {
@@ -30516,6 +34260,22 @@
           }
         }
       },
+      "RoleRef": {
+        "type": "object",
+        "description": "A role that allows the collection.",
+        "required": [
+          "role_id",
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role_id": {
+            "type": "string"
+          }
+        }
+      },
       "RoleResponse": {
         "type": "object",
         "required": [
@@ -30532,6 +34292,16 @@
           },
           "is_system": {
             "type": "boolean"
+          },
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "`null` is every provider."
           },
           "name": {
             "type": "string"
@@ -30621,6 +34391,122 @@
             "format": "int64"
           }
         }
+      },
+      "RouteInfo": {
+        "type": "object",
+        "description": "How a reply through a collection chose its real model.",
+        "required": [
+          "collection",
+          "model",
+          "chosen"
+        ],
+        "properties": {
+          "chosen": {
+            "$ref": "#/components/schemas/RealModel",
+            "description": "What the rules picked, before any fallback."
+          },
+          "collection": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "description": "The collection model's id."
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RouteReason",
+                "description": "Absent when the usual model answered."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "RouteReason": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "when",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "rule"
+                ]
+              },
+              "topic": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "when": {
+                "$ref": "#/components/schemas/RuleWhen"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "from",
+              "cause",
+              "kind"
+            ],
+            "properties": {
+              "cause": {
+                "$ref": "#/components/schemas/Cause"
+              },
+              "from": {
+                "$ref": "#/components/schemas/RealModel"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "fallback"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Why a rule or a fallback led to a model, as `route.reason` sends it."
+      },
+      "Rule": {
+        "type": "object",
+        "description": "One rule: a condition, its topic when it has one, and the real model to use.",
+        "required": [
+          "when",
+          "use"
+        ],
+        "properties": {
+          "topic": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "use": {
+            "$ref": "#/components/schemas/RealModel"
+          },
+          "when": {
+            "$ref": "#/components/schemas/RuleWhen"
+          }
+        }
+      },
+      "RuleWhen": {
+        "type": "string",
+        "description": "When a rule applies.",
+        "enum": [
+          "topic",
+          "images",
+          "long_chat",
+          "references"
+        ]
       },
       "RunDetail": {
         "type": "object",
@@ -32152,6 +36038,17 @@
           }
         }
       },
+      "SetDefaultAddon": {
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        }
+      },
       "SetGrants": {
         "type": "object",
         "description": "A grants request: each family given is turned on or off; one left out stays as it is.",
@@ -32184,6 +36081,18 @@
         "properties": {
           "on": {
             "type": "boolean"
+          }
+        }
+      },
+      "SetPolicy": {
+        "type": "object",
+        "description": "A policy, whole: what is left out is decided by nobody.",
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/PolicyRule"
+          },
+          "chosen": {
+            "$ref": "#/components/schemas/ChosenRule"
           }
         }
       },
@@ -32803,6 +36712,60 @@
           "unreadable"
         ]
       },
+      "StartInstall": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginSource",
+                "description": "Where a new plugin comes from, or where an installed one comes from now on."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "update": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The installed plugin to bring another version of."
+          }
+        }
+      },
+      "StoppedWork": {
+        "type": "object",
+        "description": "One piece of an agent's work that cannot run because of a role limit or a missing collection.",
+        "required": [
+          "work",
+          "provider",
+          "model",
+          "name",
+          "reason"
+        ],
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The collection model's name, or the model id for a real model."
+          },
+          "provider": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "`not_allowed` or `missing`."
+          },
+          "work": {
+            "type": "string",
+            "description": "`chat`, `learning`, `scheduled`, `triggers`, `read_image`, `triage` or `image_gen`."
+          }
+        }
+      },
       "String": {
         "type": "string"
       },
@@ -33375,6 +37338,26 @@
           }
         ],
         "description": "One frame on a conversation's socket."
+      },
+      "TraitKind": {
+        "type": "string",
+        "description": "Something a plugin may do or adds. What gives it more reach comes first.",
+        "enum": [
+          "model",
+          "calls_tool",
+          "files",
+          "notes",
+          "network",
+          "ability",
+          "guard",
+          "hook",
+          "program",
+          "plugin",
+          "setting",
+          "channel",
+          "webui",
+          "tool"
+        ]
       },
       "TriageConfig": {
         "type": "object",
@@ -34834,6 +38817,52 @@
           }
         }
       },
+      "UsedByAgent": {
+        "type": "object",
+        "description": "An agent that uses a collection, with the collection models and kinds of work that do.",
+        "required": [
+          "id",
+          "name",
+          "models",
+          "work"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsedModel"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "work": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "UsedModel": {
+        "type": "object",
+        "description": "One collection model as an agent uses it.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "UsingAgent": {
         "type": "object",
         "description": "An agent that uses something. Whoever sets up integrations for everyone sees all of them by\nname, also those they cannot open.",
@@ -35540,6 +39569,13 @@
           "total_cache_creation_input_tokens"
         ],
         "properties": {
+          "also_used": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlsoUsed"
+            },
+            "description": "Every other real model that did work for the reply, with its tokens."
+          },
           "cache_creation_input_tokens": {
             "type": "integer",
             "format": "int64",
@@ -35597,6 +39633,17 @@
               "null"
             ],
             "description": "The provider and model that answered, for the usage view's cost estimate."
+          },
+          "route": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RouteInfo",
+                "description": "How the real model was chosen for a reply through a collection."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "total_cache_creation_input_tokens": {
             "type": "integer",

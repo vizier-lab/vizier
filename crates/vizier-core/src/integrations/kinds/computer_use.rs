@@ -28,9 +28,9 @@ impl IntegrationKind for ComputerUseKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "Companion",
-            description: "See the windows you share, show you where to look, and click and type for you, in the desktop app's companion mode",
-            icon: ID,
+            name: "Companion".into(),
+            description: "See the windows you share, show you where to look, and click and type for you, in the desktop app's companion mode".into(),
+            icon: ID.into(),
             fields: vec![
                 KindField::new(SWITCHES[0], "Click and type", FieldType::Bool).default(json!(true)),
                 KindField::new(SWITCHES[1], "Borrow your mouse and keyboard", FieldType::Bool).default(json!(true)),
@@ -81,7 +81,7 @@ mod tests {
         let listed = kinds.by_family(Some(IntegrationFamily::Addon));
         assert!(listed.iter().any(|k| k.id() == ID), "listed on a plain server");
         let fields = ComputerUseKind.listing().fields;
-        assert_eq!(fields.iter().map(|f| f.key).collect::<Vec<_>>(), SWITCHES);
+        assert_eq!(fields.iter().map(|f| f.key.as_ref()).collect::<Vec<_>>(), SWITCHES);
         for good in [Value::Null, json!({}), json!({ "click_and_type": false, "borrow_input": true })] {
             assert!(ComputerUseKind.validate("Companion", &good).is_ok(), "{good}");
         }

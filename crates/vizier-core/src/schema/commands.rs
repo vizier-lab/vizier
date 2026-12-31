@@ -142,6 +142,33 @@ pub enum CommandRequest {
     /// Create an agent from a file, or with `dry_run` only say what it would take. Answered with
     /// an [`crate::agent_file::ImportPlan`] for a dry run and an [`AgentImportAnswer`] otherwise.
     AgentImport(AgentImportCommand),
+    /// Look after the installed plugins. Answered with a [`PluginAnswer`] as JSON.
+    Plugin(PluginCommand),
+}
+
+/// One request of `vizier plugin`.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PluginCommand {
+    List,
+    Start(crate::service::plugins::StartInstall),
+    /// Like `Start`, with an archive on the daemon's machine, by its absolute path.
+    StartArchive { path: std::path::PathBuf, update: Option<String> },
+    Install { id: String },
+    Approve { id: String, body: crate::service::plugins::ApproveInstall },
+    Cancel { id: String },
+    BuildOutput { id: String, after: u64 },
+    Set { id: String, enabled: bool, confirm: Option<String> },
+    Back { id: String },
+    Remove { id: String, confirm: Option<String> },
+    Logs { id: String, after: u64 },
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PluginAnswer {
+    Done(serde_json::Value),
+    Refused { message: String, code: Option<String>, data: Option<serde_json::Value> },
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

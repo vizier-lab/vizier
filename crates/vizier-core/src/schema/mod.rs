@@ -11,6 +11,8 @@ mod global_config;
 mod history;
 pub mod prune;
 pub mod integration;
+pub mod plugin;
+pub mod policy;
 pub mod learning;
 pub mod metrics;
 pub mod notification;
@@ -48,7 +50,7 @@ pub use detached::{
     DetachedScriptState, new_detached_id,
 };
 pub use commands::{
-    AgentExportAnswer, AgentExportCommand, AgentImportAnswer, AgentImportCommand,
+    AgentExportAnswer, AgentExportCommand, AgentImportAnswer, AgentImportCommand, PluginAnswer, PluginCommand,
     AgentCommand, AgentCommandResult, AgentHealthStatus, AgentModelInfo, AgentRunState,
     AgentSummary, ChannelHealth, ChannelPlatform, ChannelState, CommandRequest, CommandResponse,
     MemoryOpRequest, MemoryOpResponse, SpeechFailure, SpokenAudio,
@@ -90,7 +92,7 @@ pub use request::{
     ReactionAction, ReactionEntry, RequestSender, SEND_NOW, SideChat, SideChatTurn, VizierAttachment,
     VizierAttachmentContent, VizierRequest, VizierRequestContent, attachments_note,
 };
-pub use response::{AlsoUsed, ErrorKind, MODEL_NOT_ALLOWED, RouteInfo, RouteReason, VizierResponse, VizierResponseContent, VizierResponseStats};
+pub use response::{AlsoUsed, ErrorKind, MODEL_NOT_ALLOWED, NOT_LET_THROUGH, RouteInfo, RouteReason, VizierResponse, VizierResponseContent, VizierResponseStats};
 pub use revision::{
     CoreRevision, CoreRevisionSummary, DiffHunk, DiffLine, MemoryRevision, MemoryRevisionSummary,
     PaginatedCoreRevisions, PaginatedMemoryRevisions, RevisionActor, RevisionDiff, RevisionOrigin,

@@ -149,11 +149,13 @@ pub async fn agent_process(
 
     let mut session_queues = HashMap::<VizierSession, SessionQueue>::new();
     let titling = TitlingSessions::default();
+    let (to_title, mut titles_due) = tokio::sync::mpsc::unbounded_channel::<(VizierSession, VizierRequest)>();
     let jobs = SessionJobs {
         agent: agent.clone(),
         agent_config: agent_config.clone(),
         deps: deps.clone(),
         indexer: indexer.clone(),
+        to_title,
     };
 
     tracing::info!(agent_id = %agent_id, "agent process loop started");
@@ -275,14 +277,10 @@ pub async fn agent_process(
                 if records_session_activity(&request.content)
                     && !matches!(request.content, VizierRequestContent::DetachedDelivery(_))
                 {
-                    detail_tasks.spawn(refresh_session_detail(
-                        agent.clone(),
-                        deps.storage.clone(),
-                        session.clone(),
-                        request.clone(),
-                        titling.clone(),
-                        deps.transport.clone(),
-                    ));
+                    let (storage, session) = (deps.storage.clone(), session.clone());
+                    detail_tasks.spawn(async move {
+                        session_detail(&storage, &session).await;
+                    });
                 }
 
                 // A side chat answers beside the conversation, never in its queue: a long turn
@@ -505,6 +503,16 @@ pub async fn agent_process(
                 }
             }
             Some(_) = detail_tasks.join_next(), if !detail_tasks.is_empty() => {}
+            Some((session, request)) = titles_due.recv() => {
+                detail_tasks.spawn(title_session(
+                    agent.clone(),
+                    deps.storage.clone(),
+                    session,
+                    request,
+                    titling.clone(),
+                    deps.transport.clone(),
+                ));
+            }
             Some(_) = side_chats.join_next(), if !side_chats.is_empty() => {}
         }
     }
@@ -774,13 +782,34 @@ fn session_title(mut title: String) -> String {
     title
 }
 
-/// Keeps the session's detail in step with an arriving request: created, titled with the
-/// topic slug, if it does not exist yet; given a generated title once it has enough requests.
+fn slug_title(session: &VizierSession) -> String {
+    session.2.clone().unwrap_or("DEFAULT".to_string())
+}
+
+/// The session's detail, created with the topic slug for a title if it does not exist yet.
 ///
-/// Both decisions read storage, never a count kept in memory: such a count grew with every
-/// session ever seen and restarted from zero with the process, so the first message after a
-/// restart re-created the detail and reset its title to the slug (#49).
-async fn refresh_session_detail(
+/// Read from storage, never from a count kept in memory: such a count grew with every session
+/// ever seen and restarted from zero with the process, so the first message after a restart
+/// re-created the detail and reset its title to the slug (#49).
+async fn session_detail(storage: &VizierStorage, session: &VizierSession) -> Option<VizierSessionDetail> {
+    let VizierSession(agent_id, channel, topic) = session.clone();
+    match storage.get_session_detail_by_topic(agent_id.clone(), channel.clone(), topic.clone()).await {
+        Ok(Some(existing)) => Some(existing),
+        Ok(None) => {
+            let detail = VizierSessionDetail { agent_id, channel, topic, title: slug_title(session), is_thinking: true };
+            let _ = storage.save_session_detail(detail.clone()).await;
+            Some(detail)
+        }
+        Err(err) => {
+            tracing::warn!(agent_id = %agent_id, "failed to read session detail: {err}");
+            None
+        }
+    }
+}
+
+/// Gives a conversation without a title one, from a request as the hooks on messages passed it:
+/// a model reads it for that.
+async fn title_session(
     agent: Arc<VizierAgent>,
     storage: Arc<VizierStorage>,
     session: VizierSession,
@@ -788,35 +817,10 @@ async fn refresh_session_detail(
     titling: TitlingSessions,
     transport: VizierTransport,
 ) {
+    let Some(existing) = session_detail(&storage, &session).await else { return };
     let VizierSession(agent_id, channel, topic) = session.clone();
-    let slug_title = topic.clone().unwrap_or("DEFAULT".to_string());
+    let slug_title = slug_title(&session);
     let titled_session = session.clone();
-
-    let existing = match storage
-        .get_session_detail_by_topic(agent_id.clone(), channel.clone(), topic.clone())
-        .await
-    {
-        Ok(existing) => existing,
-        Err(err) => {
-            tracing::warn!(agent_id = %agent_id, "failed to read session detail: {err}");
-            return;
-        }
-    };
-    // A session without a detail row is new: record it, then title it from this first request.
-    let existing = match existing {
-        Some(existing) => existing,
-        None => {
-            let detail = VizierSessionDetail {
-                agent_id: agent_id.clone(),
-                channel: channel.clone(),
-                topic: topic.clone(),
-                title: slug_title.clone(),
-                is_thinking: true,
-            };
-            let _ = storage.save_session_detail(detail.clone()).await;
-            detail
-        }
-    };
 
     // Titled already, by generation or by someone renaming it. A conversation created empty
     // carries the placeholder until its first request.
@@ -837,9 +841,13 @@ async fn refresh_session_detail(
 **only response the summarize title**"#,
         request_prompt
     );
+    let Ok((secret_redactor, gate)) = agent.redactor_and_gate().await else {
+        return;
+    };
     let ctx = ToolContext {
         handoff: Default::default(),
         direct_message: None,
+        gate,
         loaded_images: Default::default(),
         client: None,
         questions: crate::questions::QuestionsHandle::new(
@@ -857,7 +865,7 @@ async fn refresh_session_detail(
         deadline: None,
         run_choice: None,
         dream_sources: vec![],
-        secret_redactor: agent.secret_redactor().await,
+        secret_redactor,
         detached: false,
         parent_detached_id: None,
         custom: Default::default(),
@@ -909,6 +917,8 @@ struct SessionJobs {
     agent_config: AgentConfig,
     deps: VizierDependencies,
     indexer: Option<VizierIndexer>,
+    /// Messages that passed the hooks, for the title of their conversation.
+    to_title: tokio::sync::mpsc::UnboundedSender<(VizierSession, VizierRequest)>,
 }
 
 /// How a session's turn ended, as seen from its task.
@@ -1210,6 +1220,7 @@ fn start_session_job(
     let deps = jobs.deps.clone();
     let storage = deps.storage.clone();
     let indexer = jobs.indexer.clone();
+    let to_title = jobs.to_title.clone();
     let turn_session = session.clone();
     let turn_response_tx = response_tx.clone();
     let learns = counts_as_activity(&request.content);
@@ -1261,6 +1272,7 @@ fn start_session_job(
                     &deps,
                     turn,
                     Some(steer),
+                    &to_title,
                 )
                 .await
             }
@@ -1375,9 +1387,17 @@ async fn run_checkpoint(
 
     let messages = agent.replay(&history).await;
     let reactions = crate::agents::agent::system_prompt::reactions::reaction_digest(&history, 0);
+    let (secret_redactor, gate) = match agent.redactor_and_gate().await {
+        Ok(given) => given,
+        Err(e) => {
+            send_text(response_tx, format!("Failed to create checkpoint: {e}")).await;
+            return;
+        }
+    };
     let ctx = ToolContext {
         handoff: Default::default(),
         direct_message: None,
+        gate,
         loaded_images: Default::default(),
         client: None,
         questions: crate::questions::QuestionsHandle::new(
@@ -1395,7 +1415,7 @@ async fn run_checkpoint(
         deadline: None,
         run_choice: None,
         dream_sources: vec![],
-        secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
+        secret_redactor,
         detached: false,
         parent_detached_id: None,
         custom: Default::default(),
@@ -1413,6 +1433,10 @@ async fn run_checkpoint(
             return;
         }
     };
+
+    if let Some(handover) = &handover {
+        ctx.gate.handover(&(&ctx).into(), handover);
+    }
 
     // Save checkpoint
     if let Err(e) = storage
@@ -1714,6 +1738,7 @@ pub async fn handle_request(
     // The session's queue, for a chat turn to read waiting messages from at its round
     // boundaries.
     steer: Option<steer::SteerInbox>,
+    to_title: &tokio::sync::mpsc::UnboundedSender<(VizierSession, VizierRequest)>,
 ) -> Result<()> {
     let mut hooks = VizierSessionHooks::new().hook(DebugHook(session.clone()));
 
@@ -1742,6 +1767,27 @@ pub async fn handle_request(
             return Ok(());
         };
         request.content = VizierRequestContent::DetachedDelivery(text);
+    }
+
+    // Before anything reads it: recall and skill matching send it to a model too.
+    if let Some(denied) = agent.judge_request(&session, &mut request).await? {
+        // Nobody asked the agent for an answer, so nobody is told.
+        if matches!(request.content, VizierRequestContent::SilentRead(_)) {
+            return Ok(());
+        }
+        let message = denied.for_sender();
+        let refused = VizierResponse {
+            timestamp: crate::time::now(),
+            content: VizierResponseContent::Error { kind: ErrorKind::Denied, message: message.clone() },
+            ..Default::default()
+        };
+        if let Err(e) = storage.save_session_history(session.clone(), SessionHistoryContent::Response(refused)).await {
+            tracing::warn!(agent_id = %session.0, "that a message was denied can't be saved: {e}");
+        }
+        anyhow::bail!(message);
+    }
+    if !matches!(request.content, VizierRequestContent::DetachedDelivery(_)) {
+        let _ = to_title.send((session.clone(), request.clone()));
     }
 
     match &request.content {

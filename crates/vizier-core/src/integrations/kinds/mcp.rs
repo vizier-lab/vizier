@@ -92,9 +92,9 @@ impl IntegrationKind for McpKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
-            name: "MCP server",
-            description: "Tools from a Model Context Protocol server",
-            icon: "mcp",
+            name: "MCP server".into(),
+            description: "Tools from a Model Context Protocol server".into(),
+            icon: "mcp".into(),
             fields: vec![
                 KindField::new("transport", "Transport", FieldType::Select)
                     .options(vec!["local", "http"])

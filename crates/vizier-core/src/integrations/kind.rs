@@ -1,9 +1,9 @@
 //! The one trait every integration kind implements. Tool build, reader start,
 //! redaction and the Addons catalogue all go through it; none of them branch on a kind id.
 
-use std::sync::Arc;
+use std::{borrow::Cow, sync::Arc};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::{
@@ -30,7 +30,7 @@ pub struct ConversationNames {
 pub type NamesFuture =
     std::pin::Pin<Box<dyn std::future::Future<Output = Option<ConversationNames>> + Send>>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum FieldType {
@@ -48,32 +48,42 @@ pub enum FieldType {
     Number,
     /// A script, edited as code.
     Code,
+    /// A model to ask: `{provider, model}`, chosen from the ones people have. Nothing is the
+    /// agent's own.
+    Model,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct KindField {
-    pub key: &'static str,
-    pub label: &'static str,
+    #[cfg_attr(feature = "utoipa", schema(value_type = String))]
+    pub key: Cow<'static, str>,
+    #[cfg_attr(feature = "utoipa", schema(value_type = String))]
+    pub label: Cow<'static, str>,
     #[serde(rename = "type")]
     pub field_type: FieldType,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub required: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub options: Vec<&'static str>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "utoipa", schema(value_type = Vec<String>))]
+    pub options: Vec<Cow<'static, str>>,
     /// The server fills it in, so a form never asks for it.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub generated: bool,
     /// Rarely needed, so a form may keep it folded away.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub advanced: bool,
+    /// Whether this decides where the kind's secrets are sent, such as a server's address. Such a
+    /// field is locked together with a secret an administrator shares. Absent when nobody has said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sent_to: Option<bool>,
 }
 
 impl KindField {
-    pub fn new(key: &'static str, label: &'static str, field_type: FieldType) -> Self {
-        Self { key, label, field_type, required: false, default: None, options: vec![], generated: false, advanced: false }
+    pub fn new(key: impl Into<Cow<'static, str>>, label: impl Into<Cow<'static, str>>, field_type: FieldType) -> Self {
+        Self { key: key.into(), label: label.into(), field_type, required: false, default: None, options: vec![], generated: false, advanced: false, sent_to: None }
     }
 
     pub fn generated(mut self) -> Self {
@@ -83,6 +93,11 @@ impl KindField {
 
     pub fn advanced(mut self) -> Self {
         self.advanced = true;
+        self
+    }
+
+    pub fn sent_to(mut self, decides: bool) -> Self {
+        self.sent_to = Some(decides);
         self
     }
 
@@ -96,8 +111,8 @@ impl KindField {
         self
     }
 
-    pub fn options(mut self, options: Vec<&'static str>) -> Self {
-        self.options = options;
+    pub fn options<T: Into<Cow<'static, str>>>(mut self, options: Vec<T>) -> Self {
+        self.options = options.into_iter().map(Into::into).collect();
         self
     }
 }
@@ -107,10 +122,13 @@ impl KindField {
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct KindListing {
-    pub name: &'static str,
-    pub description: &'static str,
+    #[cfg_attr(feature = "utoipa", schema(value_type = String))]
+    pub name: Cow<'static, str>,
+    #[cfg_attr(feature = "utoipa", schema(value_type = String))]
+    pub description: Cow<'static, str>,
     /// An embedded icon, served from `/integrations/kinds/{id}/icon`.
-    pub icon: &'static str,
+    #[cfg_attr(feature = "utoipa", schema(value_type = String))]
+    pub icon: Cow<'static, str>,
     pub fields: Vec<KindField>,
 }
 
@@ -121,7 +139,9 @@ pub struct Contribution {
     /// One MCP server, keyed by the integration's name.
     pub mcp: Option<(String, Arc<McpServer>)>,
     /// Set for an addon: its tools are listed under this category instead of their own.
-    pub addon: Option<&'static str>,
+    pub addon: Option<Cow<'static, str>>,
+    /// What it wants to see of the agent's work.
+    pub hooks: Vec<crate::plugins::hooks::AgentHook>,
 }
 
 /// What a kind needs to build tools for one agent.
@@ -138,7 +158,7 @@ pub struct AgentToolContext {
 
 pub trait IntegrationKind: Send + Sync {
     /// The `integration.kind` value: `discord`, `telegram`, `brave_search`, `mcp`.
-    fn id(&self) -> &'static str;
+    fn id(&self) -> &str;
 
     /// The trigger kinds this addon contributes, each named
     /// `<addon id>_<name>`. Usable only on agents that have the addon. Default: none.
@@ -193,7 +213,7 @@ pub trait IntegrationKind: Send + Sync {
         self.listing()
             .fields
             .iter()
-            .filter(|field| field.required && is_empty(settings.get(field.key)))
+            .filter(|field| field.required && is_empty(settings.get(field.key.as_ref())))
             .map(|field| field.key.to_string())
             .collect()
     }
@@ -208,13 +228,13 @@ pub trait IntegrationKind: Send + Sync {
         for field in self.listing().fields {
             match field.field_type {
                 FieldType::Secret => {
-                    if let Some(Value::String(s)) = map.get(field.key) {
+                    if let Some(Value::String(s)) = map.get(field.key.as_ref()) {
                         let masked = shown_secret(s);
-                        map.insert(field.key.into(), Value::String(masked));
+                        map.insert(field.key.to_string(), Value::String(masked));
                     }
                 }
                 FieldType::SecretMap => {
-                    if let Some(Value::Object(secrets)) = map.get_mut(field.key) {
+                    if let Some(Value::Object(secrets)) = map.get_mut(field.key.as_ref()) {
                         for value in secrets.values_mut() {
                             if let Value::String(s) = value {
                                 *value = Value::String(shown_secret(s));
@@ -238,33 +258,33 @@ pub trait IntegrationKind: Send + Sync {
         let old = old.as_object().unwrap_or(&empty);
         for field in self.listing().fields {
             match field.field_type {
-                FieldType::Secret => match map.get(field.key) {
+                FieldType::Secret => match map.get(field.key.as_ref()) {
                     None => {
-                        if let Some(value) = old.get(field.key) {
-                            map.insert(field.key.into(), value.clone());
+                        if let Some(value) = old.get(field.key.as_ref()) {
+                            map.insert(field.key.to_string(), value.clone());
                         }
                     }
                     Some(Value::Null) => {
-                        map.remove(field.key);
+                        map.remove(field.key.as_ref());
                     }
-                    Some(Value::String(s)) if is_masked(s) => match old.get(field.key) {
+                    Some(Value::String(s)) if is_masked(s) => match old.get(field.key.as_ref()) {
                         Some(value) => {
-                            map.insert(field.key.into(), value.clone());
+                            map.insert(field.key.to_string(), value.clone());
                         }
                         None => {
-                            map.remove(field.key);
+                            map.remove(field.key.as_ref());
                         }
                     },
                     Some(_) => {}
                 },
-                FieldType::SecretMap => match map.get_mut(field.key) {
+                FieldType::SecretMap => match map.get_mut(field.key.as_ref()) {
                     None => {
-                        if let Some(value) = old.get(field.key) {
-                            map.insert(field.key.into(), value.clone());
+                        if let Some(value) = old.get(field.key.as_ref()) {
+                            map.insert(field.key.to_string(), value.clone());
                         }
                     }
                     Some(Value::Object(secrets)) => {
-                        let previous = old.get(field.key).and_then(|v| v.as_object());
+                        let previous = old.get(field.key.as_ref()).and_then(|v| v.as_object());
                         secrets.retain(|key, value| match value {
                             Value::String(s) if is_masked(s) => {
                                 match previous.and_then(|p| p.get(key)) {
@@ -290,6 +310,16 @@ pub trait IntegrationKind: Send + Sync {
     /// The tools this integration adds to one agent. Called only for an enabled integration
     /// with nothing `missing`.
     fn contribute(&self, integration: &Integration, ctx: &AgentToolContext) -> Contribution;
+
+    /// Grows when what [`Self::contribute`] gives may differ for the same settings.
+    fn version(&self) -> u64 {
+        0
+    }
+
+    /// Why it can't be used on this node now, for a person.
+    fn trouble(&self) -> Option<String> {
+        None
+    }
 
     /// The reader for a channel connection attached to `agent_id`, and the platform its
     /// health is reported as.
@@ -329,7 +359,7 @@ fn secret_label(field: &KindField, entry: Option<&str>) -> String {
 pub fn secret_strings<'a>(kind: &dyn IntegrationKind, settings: &'a Value) -> Vec<(String, &'a str)> {
     let mut out = vec![];
     for field in kind.listing().fields {
-        match (field.field_type, settings.get(field.key)) {
+        match (field.field_type, settings.get(field.key.as_ref())) {
             (FieldType::Secret, Some(Value::String(text))) => out.push((secret_label(&field, None), text.as_str())),
             (FieldType::SecretMap, Some(Value::Object(map))) => {
                 let texts = map.iter().filter_map(|(name, value)| Some((name, value.as_str()?)));
@@ -346,7 +376,7 @@ pub fn secret_strings_mut<'a>(kind: &dyn IntegrationKind, settings: &'a mut Valu
     let fields = kind.listing().fields;
     let mut out = vec![];
     for (key, value) in settings.as_object_mut().into_iter().flatten() {
-        let Some(field) = fields.iter().find(|field| field.key == key) else { continue };
+        let Some(field) = fields.iter().find(|field| field.key == key.as_str()) else { continue };
         match (field.field_type, value) {
             (FieldType::Secret, Value::String(text)) => out.push((secret_label(field, None), text)),
             (FieldType::SecretMap, Value::Object(map)) => {

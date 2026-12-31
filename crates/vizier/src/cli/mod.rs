@@ -9,6 +9,7 @@ mod fleet;
 pub mod config_resolve;
 mod logo;
 mod onboard;
+mod plugin;
 mod roles;
 mod run;
 mod server;
@@ -38,6 +39,8 @@ enum Commands {
     Onboard(onboard::OnboardArgs),
     /// Manage skills (install, list, uninstall, update)
     Skill(skill::SkillArgs),
+    /// Install, update and remove plugins
+    Plugin(plugin::PluginArgs),
     /// Manage and inspect agents
     Agent(agent::AgentArgs),
     /// Move a workspace between storage backends
@@ -55,6 +58,7 @@ pub fn start() -> Result<()> {
         Commands::Shutdown(args) => shutdown::shutdown(args.clone())?,
         Commands::Cleanup(args) => cleanup::cleanup(args.clone())?,
         Commands::Skill(args) => skill::skill(args.clone())?,
+        Commands::Plugin(args) => plugin::plugin(args.clone())?,
         Commands::Agent(args) => agent::agent(args.clone())?,
         Commands::Storage(args) => storage::storage(args.clone())?,
         Commands::Fleet(args) => fleet::fleet(args.clone())?,

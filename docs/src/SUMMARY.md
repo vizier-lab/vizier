@@ -45,6 +45,7 @@
 - [Functions](./configuration/custom-tools.md)
 - [MCP Servers](./configuration/mcp.md)
 - [Integrations for Everyone](./configuration/install-integrations.md)
+- [Give Agents a Connection](./configuration/policy.md)
 - [Voice, Images & Embeddings](./configuration/tools-embedding.md)
 - [Usage and Spend](./configuration/usage.md)
 - [Live Voice](./configuration/live-voice.md)

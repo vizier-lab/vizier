@@ -269,3 +269,47 @@ async fn install_integrations_keep_names_apart_on_each_agent() {
     let (status, reply) = e.call("ines", "PUT", &path, rename).await;
     assert_eq!((status, &reply["data"]["error"]), (409, &json!("name_in_use_on_agents")), "{reply}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn install_integrations_required_stay_whatever_an_owner_sends() {
+    let e = env().await;
+    let set_by_administrator = || (409, "set_by_administrator".to_string());
+    let own = json!({ "kind": "brave_search", "name": "Brave", "settings": { "api_key": "own-key", "safesearch": false }, "enabled": true });
+    let own = e.ok("alice", "POST", AGENT, Some(own)).await;
+    let one = format!("/integrations/{}", own["id"].as_str().unwrap());
+    let held = json!({ "safesearch": { "hold": "locked", "value": false } });
+    let policy = json!({ "all": { "availability": "required", "settings": held } });
+    // It can't be required while it needs a key that nobody shared.
+    assert!(e.call("ines", "PUT", "/install-integrations/policies/addon/brave_search", Some(policy)).await.0 >= 400);
+    let policy = json!({ "all": { "availability": "required" } });
+    assert_eq!(e.call("alice", "PUT", "/install-integrations/policies/addon/http", Some(policy.clone())).await.0, 403);
+    e.ok("ines", "PUT", "/install-integrations/policies/addon/http", Some(policy.clone())).await;
+    let locked = json!({ "all": { "settings": held } });
+    e.ok("ines", "PUT", "/install-integrations/policies/addon/brave_search", Some(locked)).await;
+
+    let http = json!({ "kind": "http", "name": "HTTP", "settings": {}, "enabled": true });
+    let refusals = [
+        ("POST", format!("{AGENT}/policy/http"), json!({ "on": false })),
+        ("PUT", one, json!({ "settings": { "safesearch": true } })),
+    ];
+    for (method, path, body) in refusals {
+        assert_eq!(e.refused("alice", method, &path, Some(body.clone())).await, set_by_administrator(), "{method} {path} {body}");
+    }
+    // Setting up what is left to them is fine, once.
+    e.ok("alice", "POST", AGENT, Some(http.clone())).await;
+    assert_eq!(e.refused("alice", "POST", AGENT, Some(http)).await.0, 409);
+    let off = Some(json!({ "on": false }));
+    assert_eq!(e.refused("ines", "PUT", "/install-integrations/kinds/http", off).await, set_by_administrator());
+
+    let wiki = e.add_server("wiki").await;
+    e.ok("ines", "PUT", &format!("/install-integrations/policies/server/{wiki}"), Some(policy)).await;
+    let listed = e.ok("ines", "GET", "/install-integrations/servers", None).await;
+    assert_eq!(listed[0]["agents"].as_array().unwrap().len(), 2, "every agent has it: {listed}");
+    let mine = format!("/agents/research/global-servers/{wiki}");
+    assert_eq!(e.refused("alice", "PUT", &mine, Some(json!({ "connected": false }))).await, set_by_administrator());
+    let server = |name: &str| json!({ "kind": "mcp", "name": name, "settings": { "transport": "http", "uri": URL }, "enabled": false });
+    assert_eq!(e.refused("alice", "POST", AGENT, Some(server("wiki"))).await, set_by_administrator());
+    let other = e.ok("alice", "POST", AGENT, Some(server("notes"))).await;
+    let other = format!("/integrations/{}", other["id"].as_str().unwrap());
+    assert_eq!(e.refused("alice", "PUT", &other, Some(json!({ "name": "wiki" }))).await, set_by_administrator());
+}

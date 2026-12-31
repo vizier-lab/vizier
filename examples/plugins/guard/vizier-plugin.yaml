@@ -1,0 +1,27 @@
+manifest: 1
+id: guard
+name: Data Guard
+version: 0.1.0
+summary: Keeps the words you name out of messages, tool calls and replies.
+description: README.md
+author: Vizier
+license: MIT
+vizier: '>=0.20'
+
+run: { scripts: true }
+
+settings:
+  - key: refused
+    label: Stop anything that says
+    type: string_list
+    default: []
+  - key: removed
+    label: Take out of replies
+    type: string_list
+    default: []
+
+hooks:
+  - { id: messages, at: message, guard: true, on_failure: deny, script: guard.py }
+  - { id: calls, at: before_tool, guard: true, on_failure: deny, script: guard.py }
+  - { id: results, at: after_tool, guard: true, on_failure: deny, script: guard.py }
+  - { id: replies, at: reply, guard: true, on_failure: deny, script: guard.py }

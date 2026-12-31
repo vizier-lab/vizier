@@ -51,7 +51,7 @@ pub use api_version::ApiVersion;
 /// The API version this build serves, reported in `/utils/capabilities`. Raise `minor` in the
 /// same change that adds to the API, and refresh `api.lock.json` with `just api-lock`;
 /// `tests/api_lock.rs` refuses anything else (`docs/architecture/desktop.md`).
-pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 15 };
+pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 16 };
 
 /// The whole HTTP surface (REST API, WebSocket, OpenAPI and Swagger UI, the embedded WebUI)
 /// over a running engine, for a host that serves it itself.
@@ -332,6 +332,25 @@ where
         api::v1::install_integrations::update_server,
         api::v1::install_integrations::delete_server,
         api::v1::install_integrations::list_events,
+        api::v1::install_integrations::get_policy,
+        api::v1::install_integrations::set_policy,
+        api::v1::install_integrations::check_policy,
+        api::v1::plugins::list_plugins,
+        api::v1::plugins::get_plugin,
+        api::v1::plugins::update_plugin,
+        api::v1::plugins::remove_plugin,
+        api::v1::plugins::restart_plugin,
+        api::v1::plugins::go_back_plugin,
+        api::v1::plugins::get_plugin_output,
+        api::v1::plugins::list_plugin_installs,
+        api::v1::plugins::start_plugin_install,
+        api::v1::plugins::get_plugin_install,
+        api::v1::plugins::approve_plugin_install,
+        api::v1::plugins::check_plugin_install,
+        api::v1::plugins::cancel_plugin_install,
+        api::v1::plugins::retry_plugin_install,
+        api::v1::plugins::get_plugin_install_output,
+        api::v1::agents::integrations::set_default,
         api::v1::global_secrets::list,
         api::v1::global_secrets::events,
         api::v1::global_secrets::set,

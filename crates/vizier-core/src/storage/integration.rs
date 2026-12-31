@@ -23,6 +23,10 @@ pub enum IntegrationConflict {
     NameInUse { server_id: String, name: String },
     /// Agents connected to this global MCP server have one of their own by the new name.
     NameInUseOnAgents { count: usize, name: String },
+    /// An administrator requires it on agents, so it can't be turned off, removed or replaced.
+    Required { id: String, name: String },
+    /// It is turned off for the install, so no agent can be required to have it.
+    TurnedOff { id: String, name: String },
 }
 
 impl IntegrationConflict {
@@ -34,6 +38,8 @@ impl IntegrationConflict {
             Self::AddonInstalled { .. } => "addon_installed",
             Self::NameInUse { .. } => "name_in_use",
             Self::NameInUseOnAgents { .. } => "name_in_use_on_agents",
+            Self::Required { .. } => "set_by_administrator",
+            Self::TurnedOff { .. } => "turned_off",
         }
     }
 
@@ -45,7 +51,9 @@ impl IntegrationConflict {
             | Self::PlatformInUseOnAgent { integration_id, name }
             | Self::NameInUseOnAgent { integration_id, name }
             | Self::AddonInstalled { integration_id, name }
-            | Self::NameInUse { server_id: integration_id, name } => (integration_id, name),
+            | Self::NameInUse { server_id: integration_id, name }
+            | Self::Required { id: integration_id, name }
+            | Self::TurnedOff { id: integration_id, name } => (integration_id, name),
             Self::NameInUseOnAgents { name, .. } => ("", name),
         }
     }
@@ -73,6 +81,8 @@ impl std::fmt::Display for IntegrationConflict {
             Self::NameInUseOnAgents { count, .. } => {
                 write!(f, "{count} connected agents already have a server named '{name}'")
             }
+            Self::Required { .. } => write!(f, "{name} is required by an administrator"),
+            Self::TurnedOff { .. } => write!(f, "{name} is turned off; turn it on first"),
         }
     }
 }

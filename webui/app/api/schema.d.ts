@@ -874,6 +874,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{agent_id}/integrations/policy/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["set_agent_default_addon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agent_id}/integrations/{integration_id}": {
         parameters: {
             query?: never;
@@ -1742,6 +1758,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_collections"];
+        put?: never;
+        post: operations["create_collection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_collection"];
+        put: operations["update_collection"];
+        post?: never;
+        delete: operations["delete_collection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/embedding-models/local": {
         parameters: {
             query?: never;
@@ -1912,6 +1960,38 @@ export interface paths {
         get?: never;
         put: operations["set_install_kind"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/install-integrations/policies/{subject_kind}/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_connection_policy"];
+        put: operations["set_connection_policy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/install-integrations/policies/{subject_kind}/{subject}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["check_connection_policy"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2168,6 +2248,198 @@ export interface paths {
         get: operations["ping"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_plugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_plugin_installs"];
+        put?: never;
+        post: operations["start_plugin_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_plugin_install"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve_plugin_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel_plugin_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["check_plugin_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs/{id}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_plugin_install_output"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installs/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retry_plugin_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_plugin"];
+        put: operations["update_plugin"];
+        post?: never;
+        delete: operations["remove_plugin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{id}/go-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["go_back_plugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{id}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_plugin_output"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{id}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restart_plugin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2679,6 +2951,8 @@ export interface components {
                  *     talking, so nothing else can hear or speak for it.
                  */
                 speech: components["schemas"]["AgentSpeechPlaces"];
+                /** @description Work that cannot run because of a role limit or a missing collection. */
+                stopped_work?: components["schemas"]["StoppedWork"][];
                 stt: boolean;
                 stt_settings?: components["schemas"]["SttToolSettings"] | null;
                 system_prompt?: string | null;
@@ -2697,6 +2971,11 @@ export interface components {
              *     or a setting, on purpose: only those who set up global servers may see them.
              */
             data?: {
+                /**
+                 * @description `required`: only an administrator can disconnect it. `default`: every agent has it unless it
+                 *     is disconnected.
+                 */
+                availability: components["schemas"]["Availability"];
                 connected: boolean;
                 description: string;
                 id: string;
@@ -2773,6 +3052,8 @@ export interface components {
                 owner_username?: string | null;
                 profile?: components["schemas"]["AgentProfile"] | null;
                 shared_to?: string[];
+                /** @description Work that cannot run because of a role limit or a missing collection. */
+                stopped_work?: components["schemas"]["StoppedWork"][];
             };
             message?: string | null;
             /** Format: int32 */
@@ -3017,6 +3298,23 @@ export interface components {
                 /** Format: int64 */
                 bytes: number;
                 removed: number;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_CollectionDetailResponse: {
+            /** @description One collection with who uses it and what it cannot reach. */
+            data?: {
+                agents: number;
+                id: components["schemas"]["ProviderId"];
+                models: components["schemas"]["CollectionModel"][];
+                name: string;
+                providers: number;
+                roles: components["schemas"]["RoleRef"][];
+                /** @description Real models in it that no connected provider offers. */
+                unavailable: components["schemas"]["RealModel"][];
+                used_by: components["schemas"]["UsedByAgent"][];
             };
             message?: string | null;
             /** Format: int32 */
@@ -3304,6 +3602,8 @@ export interface components {
         APIResponse_ExportSummary: {
             /** @description What the Export page shows before anything is packed. */
             data?: {
+                /** @description The names of the collections that go along with the agent. */
+                collections?: string[];
                 /**
                  * Format: int64
                  * @description The size of the Vizierfile with every item in it: at most what the definition takes.
@@ -3362,8 +3662,12 @@ export interface components {
         APIResponse_GlobalServerView: {
             /** @description A global server as the people who set them up see it, its secrets masked. */
             data?: {
-                /** @description The agents connected to it, by name. */
+                /** @description The agents that have it, by name, connected by their owner or given by an administrator. */
                 agents: components["schemas"]["UsingAgent"][];
+                /** @description How many agents that is. */
+                agents_covered: number;
+                /** @description Which agents have it without being connected by anyone. */
+                availability: components["schemas"]["Availability"];
                 description: string;
                 enabled: boolean;
                 id: string;
@@ -3381,6 +3685,8 @@ export interface components {
             data?: {
                 /** @description The new agent's settings, filled in from the file, with a free ID. */
                 agent: components["schemas"]["CreateAgentRequest"];
+                /** @description Collections the file carries, before anything is made. */
+                collections: components["schemas"]["PlannedCollection"][];
                 file: components["schemas"]["FileFacts"];
                 integrations: components["schemas"]["PlannedIntegration"][];
                 /** @description What is left out, and why. */
@@ -3424,8 +3730,15 @@ export interface components {
         };
         APIResponse_InstallKind: {
             data?: {
-                /** @description The agents that have it and have it on themselves, by name: who turning it off affects. */
+                /**
+                 * @description The agents that have it, by name, set up themselves or given by an administrator: who
+                 *     turning it off affects.
+                 */
                 agents: components["schemas"]["UsingAgent"][];
+                /** @description How many agents that is. */
+                agents_covered: number;
+                /** @description What agents have it without setting it up themselves. */
+                availability: components["schemas"]["Availability"];
                 description: string;
                 family: components["schemas"]["IntegrationFamily"];
                 icon: string;
@@ -3437,6 +3750,27 @@ export interface components {
                 turned_off_at?: string | null;
                 /** @description The username of whoever turned it off. */
                 turned_off_by?: string | null;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_InstallView: {
+            data?: {
+                commit?: string | null;
+                /** @description Exactly these files are approved. */
+                fingerprint?: string | null;
+                id: string;
+                is_update: boolean;
+                /** @description Known once the package was read. */
+                plugin_id?: string | null;
+                problem?: components["schemas"]["InstallProblem"] | null;
+                review?: components["schemas"]["ReviewView"] | null;
+                source: components["schemas"]["PluginSource"];
+                started_by: string;
+                state: components["schemas"]["InstallState"];
+                /** Format: date-time */
+                updated_at: string;
             };
             message?: string | null;
             /** Format: int32 */
@@ -3474,6 +3808,7 @@ export interface components {
             data?: components["schemas"]["IntegrationView"] & {
                 can_edit: boolean;
                 legacy_linked?: components["schemas"]["LegacyLinked"] | null;
+                policy?: components["schemas"]["PolicyNote"] | null;
                 status: components["schemas"]["IntegrationStatus"];
             };
             message?: string | null;
@@ -3638,6 +3973,8 @@ export interface components {
                 pricing?: components["schemas"]["EntryPricingView"] | null;
                 /** Format: date */
                 release_date?: string | null;
+                /** @description A collection model that has rules: the model it runs on depends on the message. */
+                routed?: boolean;
                 status: components["schemas"]["ModelStatus"];
             };
             message?: string | null;
@@ -3665,6 +4002,22 @@ export interface components {
                 items: components["schemas"]["NotificationItem"][];
                 /** @description Pass as `before` for the next page; absent on the last one. */
                 next?: string | null;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_OutputPart: {
+            /** @description A part of some output. */
+            data?: {
+                /** @description Something before this part is no longer kept. */
+                cut: boolean;
+                /**
+                 * Format: int64
+                 * @description Pass as `after` for what comes next.
+                 */
+                next: number;
+                text: string;
             };
             message?: string | null;
             /** Format: int32 */
@@ -3732,6 +4085,83 @@ export interface components {
         APIResponse_PingResponse: {
             data?: {
                 alive: boolean;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_PluginDetail: {
+            data?: {
+                author?: string | null;
+                current: components["schemas"]["PluginVersionView"];
+                /** @description Markdown. */
+                description?: string | null;
+                /** @description The settings for the whole install. */
+                fields: components["schemas"]["KindField"][];
+                homepage?: string | null;
+                hooks: components["schemas"]["HookView"][];
+                /** Format: date-time */
+                installed_at: string;
+                installed_by: string;
+                license?: string | null;
+                limits: components["schemas"]["PluginLimits"];
+                /** @description Required settings nobody has set. */
+                missing: string[];
+                needs: components["schemas"]["NeededView"][];
+                /** @description How it does on each node that runs plugins. */
+                nodes: components["schemas"]["PluginNode"][];
+                /** @description The program of its own each agent has, rather than one for all of them. */
+                one_for_each_agent: boolean;
+                plugin: components["schemas"]["PluginView"];
+                previous?: components["schemas"]["PluginVersionView"] | null;
+                programs: components["schemas"]["ProgramCheck"][];
+                /** @description What they are set to, secrets by their reference. */
+                settings: Record<string, never>;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_PluginRemoved: {
+            data?: {
+                id: string;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_PolicyCheck: {
+            /** @description What saving a policy would do. */
+            data?: {
+                /** @description How many agents have it through the policy. */
+                agents_covered: number;
+                /** @description How many of them don't have it now. */
+                agents_gained: number;
+                /** @description Settings agents can't change, with those locked because a secret is shared. */
+                locked: string[];
+                /** @description How many of them have a server of their own by the same name. */
+                names_in_the_way: number;
+                /** @description Required settings that need a value first. */
+                needs_settings: string[];
+                /** @description Why it can't be saved as it is. */
+                problem?: string | null;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_PolicyView: {
+            /** @description What an administrator decided about one addon or global server. */
+            data?: {
+                /** @description For all agents, there now or later. */
+                all: components["schemas"]["PolicyRule"];
+                /** @description For agents picked by hand. It wins over `all`, setting by setting. */
+                chosen: components["schemas"]["ChosenRule"];
+                /** @description How many agents have a setup of their own under it, which is kept. */
+                own_setups: number;
+                /** @description The addon's kind id, or the server's id. */
+                subject: string;
+                subject_kind: components["schemas"]["PolicySubjectKind"];
             };
             message?: string | null;
             /** Format: int32 */
@@ -4248,6 +4678,8 @@ export interface components {
                 owner_username?: string | null;
                 profile?: components["schemas"]["AgentProfile"] | null;
                 shared_to?: string[];
+                /** @description Work that cannot run because of a role limit or a missing collection. */
+                stopped_work?: components["schemas"]["StoppedWork"][];
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -4297,6 +4729,20 @@ export interface components {
                 href: string;
                 /** Format: int64 */
                 unread: number;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_CollectionResponse: {
+            data?: {
+                /** @description How many agents use the collection. */
+                agents: number;
+                id: components["schemas"]["ProviderId"];
+                models: components["schemas"]["CollectionModel"][];
+                name: string;
+                /** @description How many connected providers it draws on. */
+                providers: number;
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -4365,8 +4811,12 @@ export interface components {
         };
         APIResponse_Vec_GlobalServerView: {
             data?: {
-                /** @description The agents connected to it, by name. */
+                /** @description The agents that have it, by name, connected by their owner or given by an administrator. */
                 agents: components["schemas"]["UsingAgent"][];
+                /** @description How many agents that is. */
+                agents_covered: number;
+                /** @description Which agents have it without being connected by anyone. */
+                availability: components["schemas"]["Availability"];
                 description: string;
                 enabled: boolean;
                 id: string;
@@ -4381,8 +4831,15 @@ export interface components {
         };
         APIResponse_Vec_InstallKind: {
             data?: {
-                /** @description The agents that have it and have it on themselves, by name: who turning it off affects. */
+                /**
+                 * @description The agents that have it, by name, set up themselves or given by an administrator: who
+                 *     turning it off affects.
+                 */
                 agents: components["schemas"]["UsingAgent"][];
+                /** @description How many agents that is. */
+                agents_covered: number;
+                /** @description What agents have it without setting it up themselves. */
+                availability: components["schemas"]["Availability"];
                 description: string;
                 family: components["schemas"]["IntegrationFamily"];
                 icon: string;
@@ -4394,6 +4851,27 @@ export interface components {
                 turned_off_at?: string | null;
                 /** @description The username of whoever turned it off. */
                 turned_off_by?: string | null;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_InstallView: {
+            data?: {
+                commit?: string | null;
+                /** @description Exactly these files are approved. */
+                fingerprint?: string | null;
+                id: string;
+                is_update: boolean;
+                /** @description Known once the package was read. */
+                plugin_id?: string | null;
+                problem?: components["schemas"]["InstallProblem"] | null;
+                review?: components["schemas"]["ReviewView"] | null;
+                source: components["schemas"]["PluginSource"];
+                started_by: string;
+                state: components["schemas"]["InstallState"];
+                /** Format: date-time */
+                updated_at: string;
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -4519,6 +4997,8 @@ export interface components {
                 pricing?: components["schemas"]["EntryPricingView"] | null;
                 /** Format: date */
                 release_date?: string | null;
+                /** @description A collection model that has rules: the model it runs on depends on the message. */
+                routed?: boolean;
                 status: components["schemas"]["ModelStatus"];
             }[];
             message?: string | null;
@@ -4529,6 +5009,29 @@ export interface components {
             data?: {
                 user_id: string;
                 username: string;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_PluginView: {
+            data?: {
+                /** @description What it may do and adds, what matters most first. */
+                adds: components["schemas"]["PluginTrait"][];
+                /** @description The agents that have it, by name. */
+                agents: components["schemas"]["UsingAgent"][];
+                enabled: boolean;
+                /** @description Whether agents can have it, as an addon. */
+                for_agents: boolean;
+                /** @description How it does, on the node where it does worst. */
+                health: components["schemas"]["PluginHealth"];
+                id: string;
+                name: string;
+                /** @description The installed plugins that need it. */
+                needed_by: string[];
+                source: components["schemas"]["PluginSource"];
+                summary: string;
+                version: string;
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -5077,6 +5580,8 @@ export interface components {
              *     talking, so nothing else can hear or speak for it.
              */
             speech: components["schemas"]["AgentSpeechPlaces"];
+            /** @description Work that cannot run because of a role limit or a missing collection. */
+            stopped_work?: components["schemas"]["StoppedWork"][];
             stt: boolean;
             stt_settings?: components["schemas"]["SttToolSettings"] | null;
             system_prompt?: string | null;
@@ -5090,6 +5595,11 @@ export interface components {
          *     or a setting, on purpose: only those who set up global servers may see them.
          */
         AgentGlobalServer: {
+            /**
+             * @description `required`: only an administrator can disconnect it. `default`: every agent has it unless it
+             *     is disconnected.
+             */
+            availability: components["schemas"]["Availability"];
             connected: boolean;
             description: string;
             id: string;
@@ -5203,6 +5713,8 @@ export interface components {
             owner_username?: string | null;
             profile?: components["schemas"]["AgentProfile"] | null;
             shared_to?: string[];
+            /** @description Work that cannot run because of a role limit or a missing collection. */
+            stopped_work?: components["schemas"]["StoppedWork"][];
         };
         /**
          * @description A setting that saves but probably isn't what was meant. Never blocks a
@@ -5211,6 +5723,19 @@ export interface components {
         AgentWarning: {
             code: string;
             message: string;
+        };
+        /** @description Another real model that worked on a reply, with its token counts. */
+        AlsoUsed: {
+            /** Format: int64 */
+            cache_creation_input_tokens?: number;
+            /** Format: int64 */
+            cached_input_tokens?: number;
+            /** Format: int64 */
+            input_tokens: number;
+            model: string;
+            /** Format: int64 */
+            output_tokens: number;
+            provider: string;
         };
         /** @description One question's part of an answer. */
         Answer: {
@@ -5282,6 +5807,13 @@ export interface components {
             instruction: string;
             /** @description The schedule's name. */
             schedule: string;
+        };
+        ApproveInstall: {
+            /** @description Of the files that were reviewed. */
+            fingerprint: string;
+            limits?: components["schemas"]["PluginLimits"] | null;
+            /** @description The settings for the whole install. */
+            settings?: Record<string, never>;
         };
         ApproveRequest: {
             /** @description The triage model, when the trigger has triage: `[provider, model]`. */
@@ -5410,6 +5942,16 @@ export interface components {
          * @enum {string}
          */
         Audience: "specific" | "signed_in" | "public";
+        /**
+         * @description Whether agents have it.
+         * @enum {string}
+         */
+        Availability: "available" | "default" | "required";
+        /**
+         * @description Why it can't be installed as it is.
+         * @enum {string}
+         */
+        Blocker: "vizier" | "system" | "programs" | "plugins" | "builds_not_allowed";
         BreakdownRow: {
             /** Format: int64 */
             calls: number;
@@ -5516,6 +6058,11 @@ export interface components {
             sources: components["schemas"]["SourceStatus"][];
         };
         /**
+         * @description Why a model was passed over or failed.
+         * @enum {string}
+         */
+        Cause: "rate_limited" | "unavailable" | "key_rejected" | "no_credit" | "missing" | "too_long" | "refused" | "request_error" | "out_of_time" | "no_images" | "no_references" | "bad_size" | "paused" | "not_connected";
+        /**
          * @description What a dream did to one document.
          * @enum {string}
          */
@@ -5523,6 +6070,15 @@ export interface components {
         ChangePasswordRequest: {
             current_password: string;
             new_password: string;
+        };
+        /** @description What an update changes. */
+        Changes: {
+            /** @description The commands that build or run it are others than before. */
+            commands: boolean;
+            /** @description The version installed now. */
+            from: string;
+            less: components["schemas"]["PluginTrait"][];
+            more: components["schemas"]["PluginTrait"][];
         };
         /** @description One of an agent's platform readers, as its health reports it. */
         ChannelHealth: {
@@ -5592,6 +6148,10 @@ export interface components {
             label: string;
             /** @description What the agent receives when this option is chosen. Never travels inside a control id. */
             value: string;
+        };
+        /** @description The rule for agents picked by hand. It wins over the one for all agents, field by field. */
+        ChosenRule: components["schemas"]["PolicyRule"] & {
+            agents: components["schemas"]["String"][];
         };
         /** @description When each cleanup runs next; `None` for one that is off. */
         CleanupNextRuns: {
@@ -5767,6 +6327,54 @@ export interface components {
              *     one's tools in remote mode.
              */
             lent?: boolean;
+        };
+        /** @description The body of create and update. */
+        CollectionBody: {
+            models?: components["schemas"]["CollectionModel"][] | null;
+            name: string;
+        };
+        /** @description One collection with who uses it and what it cannot reach. */
+        CollectionDetailResponse: {
+            agents: number;
+            id: components["schemas"]["ProviderId"];
+            models: components["schemas"]["CollectionModel"][];
+            name: string;
+            providers: number;
+            roles: components["schemas"]["RoleRef"][];
+            /** @description Real models in it that no connected provider offers. */
+            unavailable: components["schemas"]["RealModel"][];
+            used_by: components["schemas"]["UsedByAgent"][];
+        };
+        /**
+         * @description Whether a collection model answers in words or draws pictures.
+         * @enum {string}
+         */
+        CollectionKind: "chat" | "image";
+        /** @description One named entry in a collection: a usual model, ordered fallbacks and ordered rules. */
+        CollectionModel: {
+            /** @description Given by the server once and kept when a client sends it back. */
+            id?: string;
+            kind?: components["schemas"]["CollectionKind"];
+            name: string;
+            reader?: components["schemas"]["RealModel"] | null;
+            rules?: components["schemas"]["Rule"][];
+            steps: components["schemas"]["RealModel"][];
+        };
+        /** @description One collection carried with the file, under a reference only the file means. */
+        CollectionRequirement: {
+            models: components["schemas"]["CollectionModel"][];
+            name: string;
+            ref: string;
+        };
+        /** @description One row of `GET /collections`. */
+        CollectionResponse: {
+            /** @description How many agents use the collection. */
+            agents: number;
+            id: components["schemas"]["ProviderId"];
+            models: components["schemas"]["CollectionModel"][];
+            name: string;
+            /** @description How many connected providers it draws on. */
+            providers: number;
         };
         ConnectCodeRequest: {
             /** @description As typed: case, spaces and dashes don't matter. */
@@ -6481,7 +7089,7 @@ export interface components {
             state: string;
         };
         /** @enum {string} */
-        ErrorKind: "completion" | "tool_timeout" | "prompt_timeout" | "rate_limited" | "provider_unavailable" | "agent_unavailable";
+        ErrorKind: "completion" | "tool_timeout" | "prompt_timeout" | "rate_limited" | "provider_unavailable" | "agent_unavailable" | "model_not_allowed";
         /** @enum {string} */
         EventAction: "created" | "edited" | "enabled" | "disabled" | "deleted" | "unlinked" | "grant_on" | "grant_off" | "connected" | "disconnected";
         EventItem: components["schemas"]["IntegrationEvent"] & {
@@ -6538,6 +7146,8 @@ export interface components {
         };
         /** @description What the Export page shows before anything is packed. */
         ExportSummary: {
+            /** @description The names of the collections that go along with the agent. */
+            collections?: string[];
             /**
              * Format: int64
              * @description The size of the Vizierfile with every item in it: at most what the definition takes.
@@ -6592,7 +7202,7 @@ export interface components {
             turns: number;
         };
         /** @enum {string} */
-        FieldType: "secret" | "string" | "bool" | "string_list" | "secret_map" | "select" | "number" | "code";
+        FieldType: "secret" | "string" | "bool" | "string_list" | "secret_map" | "select" | "number" | "code" | "model";
         /** @description What a file holds, shown at the top of the import page. */
         FileFacts: {
             /** Format: int64 */
@@ -6620,8 +7230,12 @@ export interface components {
         };
         /** @description A global server as the people who set them up see it, its secrets masked. */
         GlobalServerView: {
-            /** @description The agents connected to it, by name. */
+            /** @description The agents that have it, by name, connected by their owner or given by an administrator. */
             agents: components["schemas"]["UsingAgent"][];
+            /** @description How many agents that is. */
+            agents_covered: number;
+            /** @description Which agents have it without being connected by anyone. */
+            availability: components["schemas"]["Availability"];
             description: string;
             enabled: boolean;
             id: string;
@@ -6664,6 +7278,11 @@ export interface components {
             model?: string | null;
             runs: components["schemas"]["SpeechPlace"];
         };
+        HeldSetting: {
+            hold: components["schemas"]["Hold"];
+            /** @description For a secret, a reference to a global one: `${global:secret:NAME}`. */
+            value: unknown;
+        };
         HistoryQuery: {
             /** Format: date-time */
             before?: string | null;
@@ -6688,8 +7307,32 @@ export interface components {
             since_seq?: number | null;
         };
         /** @enum {string} */
+        Hold: "default" | "locked";
+        /** @description Where a plugin steps into what agents do. */
+        HookView: {
+            /** @description It holds nothing up: it runs when the work has gone on. */
+            after: boolean;
+            at: components["schemas"]["Point"];
+            /** @description The step is stopped when it fails. */
+            denies_on_failure: boolean;
+            /** @description It only looks, and may stop what it sees. */
+            guard: boolean;
+            id: string;
+            /** @description What agents are told about it. */
+            tells_agent?: string | null;
+            /** @description The tools it is asked about; absent for all of them. */
+            tools?: string[] | null;
+        };
+        /** @description An image collection model chosen for image generation. */
+        ImageGenCollection: {
+            id: string;
+            model: string;
+        };
+        /** @enum {string} */
         ImageGenProvider: "openai" | "openrouter" | "xai" | "huggingface" | "hyperbolic" | "bedrock" | "venice" | "together" | "byteplus_agent_plan" | "dummyplug";
         ImageGenToolSettings: {
+            /** @default null */
+            collection: components["schemas"]["ImageGenCollection"] | null;
             /** @default null */
             model: string | null;
             /** @default openai */
@@ -6711,6 +7354,8 @@ export interface components {
         ImportPlan: {
             /** @description The new agent's settings, filled in from the file, with a free ID. */
             agent: components["schemas"]["CreateAgentRequest"];
+            /** @description Collections the file carries, before anything is made. */
+            collections: components["schemas"]["PlannedCollection"][];
             file: components["schemas"]["FileFacts"];
             integrations: components["schemas"]["PlannedIntegration"][];
             /** @description What is left out, and why. */
@@ -6779,7 +7424,7 @@ export interface components {
         /** @enum {string} */
         IndexerKind: "sqlite";
         /** @enum {string} */
-        InstallAction: "turned_on" | "turned_off" | "created" | "edited" | "deleted";
+        InstallAction: "turned_on" | "turned_off" | "created" | "edited" | "deleted" | "made_available" | "on_by_default" | "required" | "installed" | "updated" | "went_back" | "removed";
         InstallEventItem: {
             action: components["schemas"]["InstallAction"];
             actor_name: string;
@@ -6802,8 +7447,15 @@ export interface components {
             next?: number | null;
         };
         InstallKind: {
-            /** @description The agents that have it and have it on themselves, by name: who turning it off affects. */
+            /**
+             * @description The agents that have it, by name, set up themselves or given by an administrator: who
+             *     turning it off affects.
+             */
             agents: components["schemas"]["UsingAgent"][];
+            /** @description How many agents that is. */
+            agents_covered: number;
+            /** @description What agents have it without setting it up themselves. */
+            availability: components["schemas"]["Availability"];
             description: string;
             family: components["schemas"]["IntegrationFamily"];
             icon: string;
@@ -6816,11 +7468,40 @@ export interface components {
             /** @description The username of whoever turned it off. */
             turned_off_by?: string | null;
         };
+        /** @description Why an install stopped, for a person and for a client. */
+        InstallProblem: {
+            /** @description `manifest`, `unsafe_package`, `credentials_in_url`, `fetch_failed`, `build_failed`, … */
+            code: string;
+            /** @description For a manifest: which field is wrong. */
+            field?: string | null;
+            message: string;
+        };
+        /**
+         * @description How far an install or update got.
+         * @enum {string}
+         */
+        InstallState: "fetching" | "review" | "building" | "checking" | "ready" | "failed" | "cancelled";
         /**
          * @description What an install-wide change was made to.
          * @enum {string}
          */
-        InstallSubject: "kind" | "server" | "secret";
+        InstallSubject: "kind" | "server" | "secret" | "plugin";
+        InstallView: {
+            commit?: string | null;
+            /** @description Exactly these files are approved. */
+            fingerprint?: string | null;
+            id: string;
+            is_update: boolean;
+            /** @description Known once the package was read. */
+            plugin_id?: string | null;
+            problem?: components["schemas"]["InstallProblem"] | null;
+            review?: components["schemas"]["ReviewView"] | null;
+            source: components["schemas"]["PluginSource"];
+            started_by: string;
+            state: components["schemas"]["InstallState"];
+            /** Format: date-time */
+            updated_at: string;
+        };
         IntegrationDeleted: {
             affected_agents: components["schemas"]["String"][];
         };
@@ -6858,6 +7539,7 @@ export interface components {
         IntegrationItem: components["schemas"]["IntegrationView"] & {
             can_edit: boolean;
             legacy_linked?: components["schemas"]["LegacyLinked"] | null;
+            policy?: components["schemas"]["PolicyNote"] | null;
             status: components["schemas"]["IntegrationStatus"];
         };
         IntegrationList: {
@@ -6968,6 +7650,11 @@ export interface components {
             label: string;
             options?: string[];
             required?: boolean;
+            /**
+             * @description Whether this decides where the kind's secrets are sent, such as a server's address. Such a
+             *     field is locked together with a secret an administrator shares. Absent when nobody has said.
+             */
+            sent_to?: boolean | null;
             type: components["schemas"]["FieldType"];
         };
         /**
@@ -7061,7 +7748,7 @@ export interface components {
             name: string;
             /**
              * @description `role_shell`, `role_functions`, `role_secrets`, `role_integrations`,
-             *     `role_public_webhooks`, `kind_unavailable` or `kind_turned_off`.
+             *     `role_public_webhooks`, `kind_unavailable`, `kind_turned_off` or `set_by_administrator`.
              */
             reason: string;
             /** @description `shell`, `function`, `secret`, `integration`, `trigger` or `schedule`. */
@@ -7450,6 +8137,8 @@ export interface components {
             pricing?: components["schemas"]["EntryPricingView"] | null;
             /** Format: date */
             release_date?: string | null;
+            /** @description A collection model that has rules: the model it runs on depends on the message. */
+            routed?: boolean;
             status: components["schemas"]["ModelStatus"];
         };
         MonitorHealth: {
@@ -7462,6 +8151,21 @@ export interface components {
             last_error?: string | null;
             /** Format: date-time */
             next_check_at?: string | null;
+        };
+        /** @description Another plugin it builds on. */
+        NeededView: {
+            id: string;
+            /** @description The version installed. */
+            installed?: string | null;
+            /** @description It is installed in a version that will do, and on. */
+            met: boolean;
+            /** @description The installed plugin's name. */
+            name?: string | null;
+            optional: boolean;
+            source?: components["schemas"]["PluginSource"] | null;
+            /** @description The versions that will do. */
+            wanted: string;
+            why?: string | null;
         };
         /** @enum {string} */
         NoLinkReason: "no_web_page" | "deleted";
@@ -7531,6 +8235,17 @@ export interface components {
             mime_type: string;
             /** Format: int64 */
             size: number;
+        };
+        /** @description A part of some output. */
+        OutputPart: {
+            /** @description Something before this part is no longer kept. */
+            cut: boolean;
+            /**
+             * Format: int64
+             * @description Pass as `after` for what comes next.
+             */
+            next: number;
+            text: string;
         };
         /**
          * @description What happens to events that arrive while a run is in progress.
@@ -7625,6 +8340,24 @@ export interface components {
             model: string;
             provider: components["schemas"]["ProviderId"];
         };
+        /** @description A collection the file names, as the import page shows it. */
+        PlannedCollection: components["schemas"]["CollectionRequirement"] & components["schemas"]["PlannedCollectionState"] & {
+            /** @description Real models in the collection that no connected provider offers here. */
+            unavailable?: components["schemas"]["RealModel"][];
+        };
+        /** @description Whether a collection the file names is here already or will be made. */
+        PlannedCollectionState: {
+            id: components["schemas"]["ProviderId"];
+            /** @enum {string} */
+            state: "here";
+        } | {
+            /** @enum {string} */
+            state: "will_create";
+        } | {
+            reason: string;
+            /** @enum {string} */
+            state: "unavailable";
+        };
         /** @description An integration the file names, as the import page shows it. */
         PlannedIntegration: components["schemas"]["IntegrationRequirement"] & components["schemas"]["RequirementState"];
         /** @description A secret the file names, as the import page shows it. */
@@ -7637,6 +8370,211 @@ export interface components {
             telegram: number;
         } | {
             whatsapp: string;
+        };
+        PluginDetail: {
+            author?: string | null;
+            current: components["schemas"]["PluginVersionView"];
+            /** @description Markdown. */
+            description?: string | null;
+            /** @description The settings for the whole install. */
+            fields: components["schemas"]["KindField"][];
+            homepage?: string | null;
+            hooks: components["schemas"]["HookView"][];
+            /** Format: date-time */
+            installed_at: string;
+            installed_by: string;
+            license?: string | null;
+            limits: components["schemas"]["PluginLimits"];
+            /** @description Required settings nobody has set. */
+            missing: string[];
+            needs: components["schemas"]["NeededView"][];
+            /** @description How it does on each node that runs plugins. */
+            nodes: components["schemas"]["PluginNode"][];
+            /** @description The program of its own each agent has, rather than one for all of them. */
+            one_for_each_agent: boolean;
+            plugin: components["schemas"]["PluginView"];
+            previous?: components["schemas"]["PluginVersionView"] | null;
+            programs: components["schemas"]["ProgramCheck"][];
+            /** @description What they are set to, secrets by their reference. */
+            settings: Record<string, never>;
+        };
+        /** @description What a plugin is doing on one node. */
+        PluginHealth: {
+            /** @enum {string} */
+            state: "off";
+        } | {
+            /** @enum {string} */
+            state: "preparing";
+        } | {
+            /** @enum {string} */
+            state: "starting";
+        } | {
+            /** @enum {string} */
+            state: "ready";
+        } | {
+            detail: string;
+            /** Format: int32 */
+            failures: number;
+            /** @enum {string} */
+            state: "restarting";
+        } | {
+            detail: string;
+            /** @enum {string} */
+            state: "failed";
+        } | {
+            programs: string[];
+            /** @enum {string} */
+            state: "unmet";
+        } | {
+            plugin: string;
+            /** @enum {string} */
+            state: "waiting";
+        };
+        /** @description What a plugin may spend on models each day, across all agents. */
+        PluginLimits: {
+            /** Format: int32 */
+            daily_calls?: number | null;
+            /**
+             * Format: double
+             * @description US dollars.
+             */
+            daily_cost?: number | null;
+        };
+        /** @description [`PluginHealth`] as a node last reported it. */
+        PluginNode: {
+            /** Format: date-time */
+            at: string;
+            fingerprint: string;
+            health: components["schemas"]["PluginHealth"];
+            node: string;
+        };
+        PluginPatch: {
+            /** @description From a `needs_confirming` answer: do it although it affects others. */
+            confirm?: string | null;
+            enabled?: boolean | null;
+            limits?: components["schemas"]["PluginLimits"] | null;
+            /** @description The settings for the whole install, replaced as a whole. */
+            settings?: Record<string, never> | null;
+        };
+        PluginRemoved: {
+            id: string;
+        };
+        /** @description Where a plugin comes from. */
+        PluginSource: {
+            /** @enum {string} */
+            kind: "git";
+            reference?: string | null;
+            /** @description The name of the global secret to sign in with. */
+            secret?: string | null;
+            /** @description The folder of the repository the plugin is in. */
+            subfolder?: string | null;
+            url: string;
+        } | {
+            /** @enum {string} */
+            kind: "archive";
+            secret?: string | null;
+            subfolder?: string | null;
+            url: string;
+        } | {
+            file: string;
+            /** @enum {string} */
+            kind: "upload";
+        } | {
+            /** @enum {string} */
+            kind: "folder";
+            path: string;
+        } | {
+            /** @enum {string} */
+            kind: "link";
+            path: string;
+        };
+        PluginTrait: {
+            kind: components["schemas"]["TraitKind"];
+            name: string;
+        };
+        /** @description A version somebody approved. */
+        PluginVersionView: {
+            /** Format: date-time */
+            approved_at: string;
+            approved_by: string;
+            /** @description The commit of its repository. */
+            commit?: string | null;
+            fingerprint: string;
+            version: string;
+        };
+        PluginView: {
+            /** @description What it may do and adds, what matters most first. */
+            adds: components["schemas"]["PluginTrait"][];
+            /** @description The agents that have it, by name. */
+            agents: components["schemas"]["UsingAgent"][];
+            enabled: boolean;
+            /** @description Whether agents can have it, as an addon. */
+            for_agents: boolean;
+            /** @description How it does, on the node where it does worst. */
+            health: components["schemas"]["PluginHealth"];
+            id: string;
+            name: string;
+            /** @description The installed plugins that need it. */
+            needed_by: string[];
+            source: components["schemas"]["PluginSource"];
+            summary: string;
+            version: string;
+        };
+        /**
+         * @description Where in an agent's work a hook is asked.
+         * @enum {string}
+         */
+        Point: "message" | "before_tool" | "after_tool" | "reply" | "handover";
+        /** @description What saving a policy would do. */
+        PolicyCheck: {
+            /** @description How many agents have it through the policy. */
+            agents_covered: number;
+            /** @description How many of them don't have it now. */
+            agents_gained: number;
+            /** @description Settings agents can't change, with those locked because a secret is shared. */
+            locked: string[];
+            /** @description How many of them have a server of their own by the same name. */
+            names_in_the_way: number;
+            /** @description Required settings that need a value first. */
+            needs_settings: string[];
+            /** @description Why it can't be saved as it is. */
+            problem?: string | null;
+        };
+        /**
+         * @description What an agent's people are told about the policy on one of its connections. It names no
+         *     secret, not even the reference to one.
+         */
+        PolicyNote: {
+            availability: components["schemas"]["Availability"];
+            /** @description Settings an administrator gave a value that can be replaced here. */
+            defaults: string[];
+            /** @description Settings only an administrator can change. */
+            locked: string[];
+            /** @description It is on by default and was turned off for this agent. */
+            turned_off_here: boolean;
+            /** @description The values given, without the secret ones. */
+            values: Record<string, never>;
+        };
+        PolicyRule: {
+            availability?: components["schemas"]["Availability"];
+            /** @description By field key. A field that isn't here is each agent's own. */
+            settings?: {
+                [key: string]: components["schemas"]["HeldSetting"];
+            };
+        };
+        /** @enum {string} */
+        PolicySubjectKind: "addon" | "server";
+        /** @description What an administrator decided about one addon or global server. */
+        PolicyView: {
+            /** @description For all agents, there now or later. */
+            all: components["schemas"]["PolicyRule"];
+            /** @description For agents picked by hand. It wins over `all`, setting by setting. */
+            chosen: components["schemas"]["ChosenRule"];
+            /** @description How many agents have a setup of their own under it, which is kept. */
+            own_setups: number;
+            /** @description The addon's kind id, or the server's id. */
+            subject: string;
+            subject_kind: components["schemas"]["PolicySubjectKind"];
         };
         /**
          * @description A named set of grants. Shares store grants; the preset is read back from them.
@@ -7730,6 +8668,27 @@ export interface components {
         };
         /** @enum {string} */
         ProfileStyle: "sigil" | "bauhaus" | "ring" | "pixel";
+        /** @description One program a plugin needs, as this machine has it. */
+        ProgramCheck: {
+            /** @description Needed to build it. */
+            build: boolean;
+            /** @description The command looked for. */
+            command: string;
+            help?: string | null;
+            /** @description How its author says to install it on this system. */
+            install?: string | null;
+            name: string;
+            optional: boolean;
+            /** @description Needed whenever it runs. */
+            run: boolean;
+            state: components["schemas"]["ProgramState"];
+            /** @description The version found, once checked. */
+            version?: string | null;
+            wanted?: string | null;
+            why?: string | null;
+        };
+        /** @enum {string} */
+        ProgramState: "found" | "unchecked" | "missing" | "wrong_version";
         PromoteFileRequest: {
             filename: string;
             name?: string | null;
@@ -7762,7 +8721,7 @@ export interface components {
         /** @enum {string} */
         ProviderKind: "cloud" | "local" | "media";
         /** @enum {string} */
-        ProviderOrigin: "catalogue" | "builtin" | "custom";
+        ProviderOrigin: "catalogue" | "builtin" | "custom" | "collection";
         /** @description A connected provider: saved credentials or a key in the environment, never the secrets. */
         ProviderResponse: {
             /** @description AWS Bedrock: the access key id is an identifier, not a secret. */
@@ -7947,6 +8906,11 @@ export interface components {
             /** @default null */
             provider: components["schemas"]["ProviderId"] | null;
         };
+        /** @description A model of a connected provider, as a choice names it. */
+        RealModel: {
+            model: string;
+            provider: string;
+        };
         /**
          * @description How recalled passages reached the turn.
          * @enum {string}
@@ -8043,6 +9007,51 @@ export interface components {
             name: string;
             tool: string;
         };
+        /** @description A script its build commands call, for a person to read. */
+        ReviewScript: {
+            /** @description It is longer than what is shown. */
+            cut: boolean;
+            /** @description The lines, from 1, that seem to bring more from the internet. It may do so elsewhere too. */
+            downloads: number[];
+            path: string;
+            text: string;
+        };
+        /** @description What a person sees before approving an install or update. */
+        ReviewView: {
+            adds: components["schemas"]["PluginTrait"][];
+            author?: string | null;
+            /** @description Why it can't be approved as it is. */
+            blocked_by: components["schemas"]["Blocker"][];
+            /**
+             * Format: int64
+             * @description How long building it may take, in seconds.
+             */
+            build_timeout: number;
+            changes?: components["schemas"]["Changes"] | null;
+            /** @description The commands that build it, run once after approval. */
+            commands: string[][];
+            /** @description Markdown. */
+            description?: string | null;
+            fields: components["schemas"]["KindField"][];
+            homepage?: string | null;
+            hooks: components["schemas"]["HookView"][];
+            id: string;
+            license?: string | null;
+            limits: components["schemas"]["PluginLimits"];
+            /** @description Why it asks a model, if it does. */
+            model?: string | null;
+            name: string;
+            needs: components["schemas"]["NeededView"][];
+            /** @description The hosts it says it talks to. Vizier doesn't hold it to them. */
+            network: string[];
+            one_for_each_agent: boolean;
+            programs: components["schemas"]["ProgramCheck"][];
+            /** @description The command that runs it, or the address of its service. */
+            runs?: string | null;
+            scripts: components["schemas"]["ReviewScript"][];
+            summary: string;
+            version: string;
+        };
         /** @description Who performed a save. */
         RevisionActor: {
             /** @enum {string} */
@@ -8103,10 +9112,17 @@ export interface components {
             fallback: boolean;
             roles: components["schemas"]["RoleView"][];
         };
+        /** @description A role that allows the collection. */
+        RoleRef: {
+            name: string;
+            role_id: string;
+        };
         RoleResponse: {
             /** Format: date-time */
             created_at: string;
             is_system: boolean;
+            /** @description `null` is every provider. */
+            models?: string[] | null;
             name: string;
             permissions: string[];
             role_id: string;
@@ -8138,6 +9154,38 @@ export interface components {
             /** Format: int64 */
             restored_from: number;
         };
+        /** @description How a reply through a collection chose its real model. */
+        RouteInfo: {
+            /** @description What the rules picked, before any fallback. */
+            chosen: components["schemas"]["RealModel"];
+            collection: string;
+            /** @description The collection model's id. */
+            model: string;
+            reason?: components["schemas"]["RouteReason"] | null;
+        };
+        /** @description Why a rule or a fallback led to a model, as `route.reason` sends it. */
+        RouteReason: {
+            /** @enum {string} */
+            kind: "rule";
+            topic?: string | null;
+            when: components["schemas"]["RuleWhen"];
+        } | {
+            cause: components["schemas"]["Cause"];
+            from: components["schemas"]["RealModel"];
+            /** @enum {string} */
+            kind: "fallback";
+        };
+        /** @description One rule: a condition, its topic when it has one, and the real model to use. */
+        Rule: {
+            topic?: string | null;
+            use: components["schemas"]["RealModel"];
+            when: components["schemas"]["RuleWhen"];
+        };
+        /**
+         * @description When a rule applies.
+         * @enum {string}
+         */
+        RuleWhen: "topic" | "images" | "long_chat" | "references";
         /** @description A run, its events and its conversation. */
         RunDetail: {
             events: components["schemas"]["TriggerEvent"][];
@@ -8577,6 +9625,9 @@ export interface components {
         SetCustomToolEnabledRequest: {
             enabled: boolean;
         };
+        SetDefaultAddon: {
+            on: boolean;
+        };
         /** @description A grants request: each family given is turned on or off; one left out stays as it is. */
         SetGrants: {
             addon?: boolean | null;
@@ -8585,6 +9636,11 @@ export interface components {
         };
         SetInstallKind: {
             on: boolean;
+        };
+        /** @description A policy, whole: what is left out is decided by nobody. */
+        SetPolicy: {
+            all?: components["schemas"]["PolicyRule"];
+            chosen?: components["schemas"]["ChosenRule"];
         };
         SetSecretRequest: {
             /** @description The value to store. Never returned by any route. */
@@ -8786,6 +9842,22 @@ export interface components {
          * @enum {string}
          */
         SsoSessionState: "configured" | "signed-in" | "expired" | "unreadable";
+        StartInstall: {
+            source?: components["schemas"]["PluginSource"] | null;
+            /** @description The installed plugin to bring another version of. */
+            update?: string | null;
+        };
+        /** @description One piece of an agent's work that cannot run because of a role limit or a missing collection. */
+        StoppedWork: {
+            model: string;
+            /** @description The collection model's name, or the model id for a real model. */
+            name: string;
+            provider: string;
+            /** @description `not_allowed` or `missing`. */
+            reason: string;
+            /** @description `chat`, `learning`, `scheduled`, `triggers`, `read_image`, `triage` or `image_gen`. */
+            work: string;
+        };
         String: string;
         /** @enum {string} */
         SttProvider: "openai" | "openrouter" | "elevenlabs" | "groq" | "mistral" | "huggingface" | "gemini" | "whisper" | "dummyplug";
@@ -8972,6 +10044,11 @@ export interface components {
         };
         /** @description One frame on a conversation's socket. */
         TopicFrame: components["schemas"]["VizierResponse"] | components["schemas"]["ServerFrame"];
+        /**
+         * @description Something a plugin may do or adds. What gives it more reach comes first.
+         * @enum {string}
+         */
+        TraitKind: "model" | "calls_tool" | "files" | "notes" | "network" | "ability" | "guard" | "hook" | "program" | "plugin" | "setting" | "channel" | "webui" | "tool";
         /** @description Optional triage by a model the person chose. */
         TriageConfig: {
             /** Format: int32 */
@@ -9449,6 +10526,18 @@ export interface components {
             stt: number;
             tts: number;
         };
+        /** @description An agent that uses a collection, with the collection models and kinds of work that do. */
+        UsedByAgent: {
+            id: string;
+            models: components["schemas"]["UsedModel"][];
+            name: string;
+            work: string[];
+        };
+        /** @description One collection model as an agent uses it. */
+        UsedModel: {
+            id: string;
+            name: string;
+        };
         /**
          * @description An agent that uses something. Whoever sets up integrations for everyone sees all of them by
          *     name, also those they cannot open.
@@ -9706,6 +10795,8 @@ export interface components {
             };
         };
         VizierResponseStats: {
+            /** @description Every other real model that did work for the reply, with its tokens. */
+            also_used?: components["schemas"]["AlsoUsed"][];
             /** Format: int64 */
             cache_creation_input_tokens: number;
             /** Format: int64 */
@@ -9724,6 +10815,7 @@ export interface components {
             model?: string | null;
             /** @description The provider and model that answered, for the usage view's cost estimate. */
             provider?: string | null;
+            route?: components["schemas"]["RouteInfo"] | null;
             /** Format: int64 */
             total_cache_creation_input_tokens: number;
             /** Format: int64 */
@@ -12640,6 +13732,56 @@ export interface operations {
             };
         };
     };
+    set_agent_default_addon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+                /** @description Addon kind id */
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDefaultAddon"];
+            };
+        };
+        responses: {
+            /** @description The addon an administrator turned on by default is turned off for this agent, or on again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_IntegrationItem"];
+                };
+            };
+            /** @description The caller may not manage this agent's addons */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Agent or addon not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description set_by_administrator: the addon is required */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     remove_agent_integration: {
         parameters: {
             query?: never;
@@ -15227,7 +16369,10 @@ export interface operations {
     };
     list_catalogue_providers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Answer with what this agent's owner's role allows */
+                for_agent?: string;
+            };
             header?: never;
             path: {
                 q: string | null;
@@ -15252,7 +16397,10 @@ export interface operations {
     };
     list_catalogue_models: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Answer with what this agent's owner's role allows */
+                for_agent?: string;
+            };
             header?: never;
             path: {
                 /** @description Provider id */
@@ -15532,6 +16680,190 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_collections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every collection, with how many agents use it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_CollectionResponse"];
+                };
+            };
+        };
+    };
+    create_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CollectionDetailResponse"];
+                };
+            };
+            /** @description A value that breaks a rule; the message names the field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    get_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Collection id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The collection, with who uses it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CollectionDetailResponse"];
+                };
+            };
+            /** @description Collection not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    update_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Collection id */
+                id: string;
+                /** @description Go on even though agents use the collection or the model being removed. */
+                confirm: boolean;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionBody"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CollectionDetailResponse"];
+                };
+            };
+            /** @description A value that breaks a rule */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Collection not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agents use a model being removed; `data` lists them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Value"];
+                };
+            };
+        };
+    };
+    delete_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Collection id */
+                id: string;
+                /** @description Go on even though agents use the collection or the model being removed. */
+                confirm: boolean;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Collection not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agents use the collection; `data` lists them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Value"];
+                };
             };
         };
     };
@@ -16059,6 +17391,145 @@ export interface operations {
             };
         };
     };
+    get_connection_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `addon` or `server` */
+                subject_kind: components["schemas"]["PolicySubjectKind"];
+                /** @description Addon kind id, or global server id */
+                subject: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Which agents have it and which settings are decided for them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PolicyView"];
+                };
+            };
+            /** @description Needs settings:integrations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such addon or server */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_connection_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `addon` or `server` */
+                subject_kind: components["schemas"]["PolicySubjectKind"];
+                /** @description Addon kind id, or global server id */
+                subject: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPolicy"];
+            };
+        };
+        responses: {
+            /** @description Saved; agents have it from their next turn. What they set up themselves is kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PolicyView"];
+                };
+            };
+            /** @description Needs settings:integrations, and settings:secrets to share a secret */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such addon or server */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description needs_setting, turned_off, or name_in_use_on_agents */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unknown setting, a value the addon refuses, or a secret that isn't a reference to a global one */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    check_connection_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `addon` or `server` */
+                subject_kind: components["schemas"]["PolicySubjectKind"];
+                /** @description Addon kind id, or global server id */
+                subject: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPolicy"];
+            };
+        };
+        responses: {
+            /** @description What saving it would do. Nothing is changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PolicyCheck"];
+                };
+            };
+            /** @description Needs settings:integrations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such addon or server */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_global_servers: {
         parameters: {
             query?: never;
@@ -16265,7 +17736,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The icon */
+            /** @description The icon. A plugin may bring a PNG, WebP or JPEG */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -16734,6 +18205,589 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["APIResponse_String"];
                 };
+            };
+        };
+    };
+    list_plugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installed plugins by name, how each does and what it adds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_PluginView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_plugin_installs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installs and updates of the last day, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    start_plugin_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartInstall"];
+            };
+        };
+        responses: {
+            /** @description The package is being fetched. Nothing of it is run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such plugin to update */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The source can't be used: `credentials_in_url` or `refused` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_plugin_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Install id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How far it is, with the review once the package was read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such install */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_plugin_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Install id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveInstall"];
+            };
+        };
+        responses: {
+            /** @description It is built and turned on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such install */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `changed_since_review`, or `blocked` when something it needs is missing */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel_plugin_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Install id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is stopped. An installed version isn't touched */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such install */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    check_plugin_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Install id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What it needs was looked for again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such install */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_plugin_install_output: {
+        parameters: {
+            query?: {
+                /** @description `next` of the part before */
+                after?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Install id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What building it printed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_OutputPart"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    retry_plugin_install: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Install id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It begins again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallView"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such install */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It is still going on */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_plugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Plugin id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One installed plugin */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PluginDetail"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such plugin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_plugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Plugin id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginPatch"];
+            };
+        };
+        responses: {
+            /** @description Turned on or off, or its settings and limits changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PluginDetail"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such plugin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `needs_confirming` with what turning it off affects; send it again with `confirm`. `plugin_missing` when it needs another plugin */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_plugin: {
+        parameters: {
+            query?: {
+                /** @description The token of a `needs_confirming` answer */
+                confirm?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Plugin id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed with its files. What agents set up for it is kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PluginRemoved"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such plugin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `needs_confirming` with what this affects; send it again with `confirm` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    go_back_plugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Plugin id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version before is in force again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PluginDetail"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such plugin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description There is no version before, or another plugin needs this one */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_plugin_output: {
+        parameters: {
+            query?: {
+                /** @description The node that runs it; the first one if left out */
+                node?: string;
+                /** @description `next` of the part before */
+                after?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Plugin id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What it printed lately, without secrets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_OutputPart"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restart_plugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Plugin id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its programs are started again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PluginDetail"];
+                };
+            };
+            /** @description Needs settings:plugins */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such plugin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

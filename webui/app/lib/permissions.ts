@@ -12,6 +12,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
             { permission: 'settings:providers', label: 'Set up model providers' },
             { permission: 'settings:integrations', label: 'Set up what every agent may use', detail: 'Can run commands on the server' },
             { permission: 'settings:secrets', label: 'Manage global secrets', detail: 'Credentials that global MCP servers use' },
+            { permission: 'settings:plugins', label: 'Install plugins', detail: 'Can run any program on the server' },
             { permission: 'settings:cleanup', label: 'Clean up old conversations and files', detail: 'Deletes everyone’s conversations' },
             { permission: 'agents:view_all', label: 'See every agent' },
             { permission: 'agents:manage_all', label: 'Manage every agent as its owner' },

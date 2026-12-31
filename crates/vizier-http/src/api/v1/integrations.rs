@@ -247,19 +247,27 @@ pub async fn list_kinds(State(state): State<HTTPState>, Query(query): Query<Fami
     path = "/integrations/kinds/{id}/icon",
     params(("id" = String, Path, description = "Kind id")),
     responses(
-        (status = 200, description = "The icon", content_type = "image/svg+xml"),
+        (status = 200, description = "The icon. A plugin may bring a PNG, WebP or JPEG", content_type = "image/svg+xml"),
         (status = 404, description = "No such kind")
     )
 )]
 pub async fn kind_icon(State(state): State<HTTPState>, Path(id): Path<String>) -> Response {
-    let Some(icon) = service::kind_icon(&svc(&state), &id) else {
-        return StatusCode::NOT_FOUND.into_response();
+    let services = svc(&state);
+    let icon = match vizier_core::service::plugins::icon(&services, &id).await {
+        Some((bytes, kind)) => Some((bytes.to_vec(), kind)),
+        None => {
+            // A plugin that agents can't have is no kind, and still has a place in lists.
+            let is_plugin = || services.deps().plugins.installed().iter().any(|plugin| plugin.id == id);
+            let name = service::kind_icon(&services, &id)
+                .or_else(|| is_plugin().then(|| vizier_core::plugins::kind::ICON.to_string()));
+            name.and_then(|name| icon_svg(&name)).map(|bytes| (bytes, "image/svg+xml"))
+        }
     };
-    match Icons::get(&format!("{}.svg", icon)) {
-        Some(file) => {
-            let mut response = (StatusCode::OK, file.data.into_owned()).into_response();
+    match icon {
+        Some((bytes, kind)) => {
+            let mut response = (StatusCode::OK, bytes).into_response();
             let headers = response.headers_mut();
-            headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/svg+xml"));
+            headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
             headers.insert(
                 header::CONTENT_SECURITY_POLICY,
                 HeaderValue::from_static("default-src 'none'; style-src 'unsafe-inline'"),

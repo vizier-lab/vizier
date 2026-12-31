@@ -27,6 +27,7 @@ pub mod files;
 pub mod hooks;
 pub mod global_secrets;
 pub mod install_integrations;
+pub mod plugins;
 pub mod cleanup;
 pub mod integrations;
 pub mod notifications;
@@ -333,6 +334,7 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
             agents().layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
         .nest("/integrations", integrations::integrations(state.clone()))
+        .nest("/plugins", plugins::plugins(state.clone()))
         .nest("/install-integrations", install_integrations::install_integrations(state.clone()))
         .merge(global_secrets::global_secrets(state.clone()))
         .nest("/cleanup", cleanup::cleanup(state.clone()))

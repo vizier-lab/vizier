@@ -28,6 +28,8 @@ pub mod perm {
     pub const SETTINGS_INTEGRATIONS: &str = "settings:integrations";
     /// Manage the secrets global MCP servers use.
     pub const SETTINGS_SECRETS: &str = "settings:secrets";
+    /// Install plugins, which run programs on the server, and decide about them.
+    pub const SETTINGS_PLUGINS: &str = "settings:plugins";
     /// Set the cleanup of old conversations and files, and run it now. It deletes everyone's.
     pub const SETTINGS_CLEANUP: &str = "settings:cleanup";
     /// Add the Metavizier addon, and have an agent that has it manage agents for you.

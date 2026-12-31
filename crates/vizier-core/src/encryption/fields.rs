@@ -537,9 +537,11 @@ pub fn decrypt_integration_settings(
     kind: &str,
     settings: &Value,
 ) -> Result<Value> {
-    let Some(secret_paths) = paths.secret_paths(kind) else {
-        return decrypt_whole_settings(cipher, table, id, settings);
-    };
+    let known = paths.secret_paths(kind);
+    if known.is_none() || paths.may_change(kind) {
+        return decrypt_found_settings(cipher, table, id, &known.unwrap_or_default(), settings);
+    }
+    let secret_paths = known.unwrap_or_default();
 
     // Whole-blob fallback from a release that did not know this kind: decrypt first, then apply
     // the field-level paths to the recovered JSON.
@@ -583,12 +585,42 @@ pub fn decrypt_integration_settings(
     Ok(Value::Object(out))
 }
 
-fn decrypt_whole_settings(cipher: &SecretCipher, table: &str, id: &str, settings: &Value) -> Result<Value> {
-    let Value::String(raw) = settings else {
-        bail!("integration '{id}' settings were not protected");
+/// Settings of a kind that isn't there any more, or that had other fields when they were saved: a
+/// plugin was removed or updated. What is protected is told by the values. One that `declared`
+/// doesn't name and that can't be opened is left as it is: nothing uses it as a secret, and
+/// somebody may have typed a text that only looks protected.
+fn decrypt_found_settings(cipher: &SecretCipher, table: &str, id: &str, declared: &[String], settings: &Value) -> Result<Value> {
+    let mut out = match settings {
+        Value::String(raw) => {
+            let json = decrypt_value(cipher, table, id, "settings", raw)?;
+            serde_json::from_str(&json).unwrap_or(Value::String(json))
+        }
+        other => other.clone(),
     };
-    let json = decrypt_value(cipher, table, id, "settings", raw)?;
-    Ok(serde_json::from_str(&json).unwrap_or(Value::String(json)))
+    let open = |field: &str, path: &str, text: &mut String| -> Result<()> {
+        if SecretCipher::is_protected(text) {
+            match decrypt_value(cipher, table, id, field, text) {
+                Ok(plain) => *text = plain,
+                Err(e) if declared.iter().any(|declared| declared == path) => return Err(e),
+                Err(_) => {}
+            }
+        }
+        Ok(())
+    };
+    for (key, value) in out.as_object_mut().into_iter().flatten() {
+        match value {
+            Value::String(text) => open(key, key, text)?,
+            Value::Object(values) => {
+                for (name, value) in values.iter_mut() {
+                    if let Value::String(text) = value {
+                        open(&format!("{key}.{name}"), &format!("{key}.*"), text)?;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------- triggers
@@ -751,6 +783,39 @@ mod tests {
         assert_eq!(decrypt_global_secret(&c, "TOKEN", &stored).unwrap(), "install-token");
         assert!(decrypt_global_secret(&c, "OTHER", &stored).is_err());
         assert!(decrypt_agent_secret(&c, "TOKEN", "value", &stored).is_err());
+    }
+
+    #[test]
+    fn settings_stay_readable_when_their_kind_goes_or_changes() {
+        /// A plugin whose secret fields are the ones given, or one that was removed.
+        struct Plugin(Option<&'static [&'static str]>);
+        impl IntegrationSecretPaths for Plugin {
+            fn secret_paths(&self, _: &str) -> Option<Vec<String>> {
+                self.0.map(|paths| paths.iter().map(|path| path.to_string()).collect())
+            }
+            fn may_change(&self, _: &str) -> bool {
+                true
+            }
+        }
+        let c = cipher();
+        let settings = json!({ "key": "k-1", "env": { "TOKEN": "t-1" }, "tone": "calm", "odd": "enc:v1:typed" });
+        let save = |paths: &'static [&'static str]| {
+            protect_integration_settings(&c, "integration", &Plugin(Some(paths)), "i", "echo", &settings, ProtectMode::Write).unwrap().0
+        };
+        let read = |now: Plugin, stored: &Value| decrypt_integration_settings(&c, "integration", &now, "i", "echo", stored).unwrap();
+        let stored = save(&["key", "env.*"]);
+        assert!(!stored.to_string().contains("k-1") && !stored.to_string().contains("t-1"));
+        for now in [None, Some(&[][..]), Some(&["key", "env.*"]), Some(&["tone"])] {
+            assert_eq!(read(Plugin(now), &stored), settings, "{now:?}");
+        }
+        assert_eq!(read(Plugin(None), &save(&[])), settings, "one without secrets");
+
+        // Saved while it was gone, and read once it is back.
+        let (whole, _) =
+            protect_integration_settings(&c, "integration", &Plugin(None), "i", "echo", &settings, ProtectMode::Write).unwrap();
+        assert_eq!(read(Plugin(Some(&["key"])), &whole), settings);
+        // A secret of another row is still refused.
+        assert!(decrypt_integration_settings(&c, "integration", &Plugin(Some(&["key"])), "other", "echo", &stored).is_err());
     }
 
     #[test]

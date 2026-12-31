@@ -25,6 +25,11 @@ pub use key::{KeyPolicy, KeyRequest, KeySource, default_key_path, load_or_genera
 /// storage protect the whole settings JSON in one envelope.
 pub trait IntegrationSecretPaths: Send + Sync {
     fn secret_paths(&self, kind: &str) -> Option<Vec<String>>;
+
+    /// Whether its fields may be others than when a row was saved, as a plugin's may.
+    fn may_change(&self, _kind: &str) -> bool {
+        false
+    }
 }
 
 /// A path provider that declares no secret fields. Used by `SqlStorage::new` for tests and

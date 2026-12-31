@@ -8,6 +8,7 @@ export const PERMISSIONS = {
     providers: 'settings:providers',
     integrations: 'settings:integrations',
     globalSecrets: 'settings:secrets',
+    plugins: 'settings:plugins',
     users: 'users:manage',
     roles: 'roles:manage',
     createAgent: 'agents:create',
