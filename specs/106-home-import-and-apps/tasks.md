@@ -183,7 +183,7 @@
 
 - [X] T067 [P] Update `docs/src/getting-started/moving-an-agent.md` to the new export and import screens, and search `docs/src/` for the old four steps and "Import agent" in the plus dialog
 - [ ] T068 Compare every new screen with the mockup in light and dark, and phone versions; fix differences
-- [ ] T069 Lint hygiene: zero clippy warnings in both Cargo workspaces, `just web-check`, `just test-scripts`; no spec ids or commented-out code in comments
+- [X] T069 Lint hygiene: zero clippy warnings in both Cargo workspaces, `just web-check`, `just test-scripts`; no spec ids or commented-out code in comments
 - [ ] T070 Walk `specs/106-home-import-and-apps/quickstart.md` on the running desktop app with `dummyplug` agents, and §1.4 in a browser
 - [ ] T071 With a live provider, if the user has one connected: check the name suggestion, the version line and a sidebar described from the guide
 
