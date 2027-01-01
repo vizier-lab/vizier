@@ -77,13 +77,16 @@ pub async fn record_owner(s: &Services, who: &Principal, file_id: &str) -> Resul
         .map_err(|e| ServiceError::Internal(format!("Failed to upload file: {e}")))
 }
 
-/// May `who` read upload `file_id`: they sent it, it is in a conversation they may open, or it
-/// is the picture of an agent they may see. An upload none of this is known of is nobody's.
+/// May `who` read upload `file_id`: they sent it, it is in a conversation they may open, it
+/// is the picture of an agent they may see, or it is somebody's profile photo. An upload none of this is known of is nobody's.
 pub async fn may_read(s: &Services, who: &Principal, file_id: &str) -> Result<bool, ServiceError> {
     let internal = |e: anyhow::Error| ServiceError::Internal(e.to_string());
     let storage = &s.deps().storage;
     let access = storage.upload_access(file_id).await.map_err(internal)?;
     if access.owner.as_deref() == Some(who.user_id.as_str()) {
+        return Ok(true);
+    }
+    if access.person_photo {
         return Ok(true);
     }
     for session in &access.sessions {

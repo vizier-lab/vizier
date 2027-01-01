@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cx } from "../../lib/cx";
+import type { Look } from "../../lib/face";
 import { Avatar } from "../Avatar/Avatar";
 import { Button } from "../Button/Button";
 import { IntegrationLogo } from "../IntegrationLogo/IntegrationLogo";
@@ -24,6 +25,8 @@ export type ConnectConfirmProps = {
   account?: ConnectAccount;
   /** ready: the signed-in Vizier user it would be connected to. */
   username?: string;
+  /** ready: that user's name and face. */
+  person?: { userId: string; name: string; look?: Look | null; photoSrc?: string };
   /** ready: the person's current account on this platform, which confirming unlinks. */
   replaces?: ConnectAccount | null;
   /** What went wrong, in the server's words. */
@@ -75,6 +78,7 @@ export function ConnectConfirm({
   state,
   account,
   username,
+  person,
   replaces,
   message,
   busy,
@@ -102,7 +106,7 @@ export function ConnectConfirm({
             <div className="flex flex-col gap-6">
               <span className="type-small text-faint">to your Vizier user</span>
               <Tile
-                leading={<Avatar name={username} size="sm" />}
+                leading={<Avatar name={username} userId={person?.userId} look={person?.look} src={person?.photoSrc} size="sm" square={!!person} />}
                 trailing={
                   onSignOut && (
                     <Button variant="ghost" size="sm" onClick={onSignOut}>
@@ -111,7 +115,8 @@ export function ConnectConfirm({
                   )
                 }
               >
-                <span className="truncate type-ui-strong text-fg">{username}</span>
+                <span className="truncate type-ui-strong text-fg">{person?.name || username}</span>
+                {person && person.name !== username && <span className="truncate type-mono-xs text-muted">@{username}</span>}
               </Tile>
             </div>
           )}

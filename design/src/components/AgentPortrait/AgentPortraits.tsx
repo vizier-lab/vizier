@@ -15,11 +15,15 @@ const Showing = createContext(false);
 /** Whether faces and names show a portrait here, so a tooltip with only the name can stay away. */
 export const usePortraits = () => useContext(Showing);
 
-/** The whole of what says this agent: a face inside its tile, or a face and its name, count as one. */
-function agentAt(target: EventTarget | null): HTMLElement | null {
-  let found = target instanceof Element ? target.closest<HTMLElement>("[data-agent]") : null;
-  if (!found?.dataset.agent || found.closest("[data-no-portrait]")) return null;
-  for (let up = found.parentElement?.closest<HTMLElement>("[data-agent]"); up?.dataset.agent === found.dataset.agent; up = up?.parentElement?.closest<HTMLElement>("[data-agent]")) found = up!;
+const MARKED = "[data-agent], [data-person]";
+/** Which agent or person an element says; the two kinds of id never mean the same one. */
+const says = (el?: HTMLElement | null) => (el?.dataset.agent ? `agent ${el.dataset.agent}` : el?.dataset.person ? `person ${el.dataset.person}` : undefined);
+
+/** The whole of what says this one: a face inside its tile, or a face and its name, count as one. */
+function markedAt(target: EventTarget | null): HTMLElement | null {
+  let found = target instanceof Element ? target.closest<HTMLElement>(MARKED) : null;
+  if (!found || !says(found) || found.closest("[data-no-portrait]")) return null;
+  for (let up = found.parentElement?.closest<HTMLElement>(MARKED); up && says(up) === says(found); up = up.parentElement?.closest<HTMLElement>(MARKED)) found = up;
   return found;
 }
 
@@ -39,23 +43,26 @@ function place(face: HTMLElement) {
 export type AgentPortraitsProps = {
   /** An agent's `AgentPortrait`; nothing for an id that is not one the person can see. */
   cardFor: (agentId: string) => ReactNode;
+  /** A person's `PersonPortrait`; nothing for someone who has none. */
+  personFor?: (userId: string) => ReactNode;
   children: ReactNode;
 };
 
 /**
- * Shows an agent's portrait beside any face or name of it below this: once the pointer rests there,
- * or when the keyboard reaches something that is the agent. Everything marked `data-agent` counts,
- * which `Sigil` and `AgentName` are by themselves; `data-no-portrait` on a parent leaves out a place
+ * Shows the portrait of an agent or a person beside any face or name of theirs below this: once the pointer rests there,
+ * or when the keyboard reaches something that is them. Everything marked `data-agent` counts, which
+ * `Sigil` and `AgentName` are by themselves, and `data-person`, as an `Avatar` with an account is; `data-no-portrait` on a parent leaves out a place
  * where a face is being chosen. While one shows, the next face swaps it at once. It holds nothing to
  * press, so it never takes the pointer; a press, a scroll or Escape puts it away. Touch gets none.
  */
-export function AgentPortraits({ cardFor, children }: AgentPortraitsProps) {
+export function AgentPortraits({ cardFor, personFor, children }: AgentPortraitsProps) {
+  const portrait = (face: HTMLElement) => (face.dataset.agent ? cardFor(face.dataset.agent) : personFor?.(face.dataset.person!));
   const card = useHoverCard({
-    find: agentAt,
-    focusable: "[data-agent]",
+    find: markedAt,
+    focusable: MARKED,
     rest: (face) => (face.matches("a, button") ? PORTRAIT_REST_TILE : PORTRAIT_REST),
-    place: (face) => (cardFor(face.dataset.agent!) ? place(face) : null),
-    card: (face) => cardFor(face.dataset.agent!),
+    place: (face) => (portrait(face) ? place(face) : null),
+    card: portrait,
   });
   return (
     <Showing.Provider value>

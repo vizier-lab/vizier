@@ -1,0 +1,48 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service People {
+  rpc GetPersonCard(GetPersonCardRequest) returns (GetPersonCardResponse);
+  rpc ListPeople(ListPeopleRequest) returns (ListPeopleResponse);
+}
+
+message GetPersonCardRequest {
+  // The person
+  string user_id = 1;
+}
+
+message GetPersonCardResponse {
+  GetPersonCardResponseData data = 1;
+}
+
+message GetPersonCardResponseData {
+  SharedAgents agents = 1;
+  Person person = 2;
+}
+
+message ListPeopleRequest {
+  // User ids, comma-separated, at most 100
+  string ids = 1;
+}
+
+message ListPeopleResponse {
+  repeated ListPeopleResponseData data = 1;
+}
+
+// What anyone signed in may know of a person. Everything else of a profile is the person's own.
+message ListPeopleResponseData {
+  optional string bio = 1;
+  Look look = 2;
+  // The display name, or the username without one.
+  string name = 3;
+  // The address of the photo shown instead of the drawn face.
+  optional string photo = 4;
+  optional string role_name = 5;
+  string user_id = 6;
+  string username = 7;
+}

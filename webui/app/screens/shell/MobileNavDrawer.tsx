@@ -9,6 +9,7 @@ import { useNotifications } from '../../stores/notifications'
 import { useSession } from '../../stores/session'
 import { activeAccount, useAccounts } from '../../stores/accounts'
 import { useMenuAccounts } from '../accounts/menuAccounts'
+import { menuPerson } from './menuPerson'
 
 /**
  * The phone's menu: the app, not the agent. Home, Chat, Settings and Theme, and the
@@ -48,6 +49,14 @@ export function MobileNavDrawer() {
             </nav>
             <div className="h-px shrink-0 bg-border" />
             <div className="flex flex-col gap-2">
+                <NavItem
+                    icon="smile"
+                    label="Change your avatar"
+                    onSelect={() => {
+                        setOpen(false)
+                        navigate('/settings/profile?avatar')
+                    }}
+                />
                 <NavItem icon="settings" label="Settings" href="/settings/profile" active={pathname.startsWith('/settings')} />
                 {canSwitch && <NavItem icon="theme" label="Theme" onSelect={toggleMode} />}
             </div>
@@ -60,8 +69,7 @@ export function MobileNavDrawer() {
             {/* The desktop owner is signed in by opening the app: the design's Sign out is hidden. */}
             <div className={transport.authMode === 'desktop' ? 'contents [&_button[aria-label="Sign out"]]:hidden' : 'contents'}>
                 <UserMenu
-                    name={user?.username ?? ''}
-                    role={user?.role_name}
+                    {...menuPerson(user)}
                     className="-mx-20 -mb-20 px-10"
                     onOpenProfile={() => navigate('/settings/profile')}
                     accounts={menu ?? undefined}

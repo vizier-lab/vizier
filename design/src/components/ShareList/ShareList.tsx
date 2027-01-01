@@ -2,6 +2,7 @@ import { useRef, useState, type HTMLAttributes } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { useDismiss } from "../../lib/dismiss";
+import type { Look } from "../../lib/face";
 import { Avatar } from "../Avatar/Avatar";
 import { Badge } from "../Badge/Badge";
 import { Button } from "../Button/Button";
@@ -26,7 +27,13 @@ const labelOf = (preset: SharePreset | "custom" | undefined) =>
   preset === "custom" ? "Custom" : (SHARE_PRESETS.find((p) => p.value === preset)?.label ?? "Chat");
 
 export type SharePerson = {
+  /** Their username, which changes to the list name them by. */
   name: string;
+  /** What they are called, when it isn't the username. */
+  displayName?: string;
+  userId?: string;
+  look?: Look | null;
+  photoSrc?: string;
   owner?: boolean;
   /** Shown instead of a level when the list has no preset menu. */
   permission?: string;
@@ -53,9 +60,12 @@ export function ShareList({ people, onRemove, onShare, onPresetChange, className
       <ul className="flex flex-col gap-10">
         {people.map((p) => (
           <li key={p.name} className="flex items-center gap-10">
-            <Avatar name={p.name} size="sm" square />
+            <Avatar name={p.name} userId={p.userId} look={p.look} src={p.photoSrc} size="sm" square />
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate type-ui text-fg">{p.name}</span>
+              <span data-person={p.userId} className="max-w-full self-start truncate type-ui text-fg">
+                {p.displayName || p.name}
+                {p.displayName && p.displayName !== p.name && <span className="type-mono-xs text-faint"> @{p.name}</span>}
+              </span>
               {p.note && <span className="type-small text-faint">{p.note}</span>}
             </span>
             {p.owner ? (

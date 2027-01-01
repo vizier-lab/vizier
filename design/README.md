@@ -351,4 +351,6 @@ To approve, change `tags: ["needs-review"]` to `["approved"]` in the story file 
 ## Licence
 
 MIT. The bundled fonts (Schibsted Grotesk, JetBrains Mono) keep their own OFL
-licences, carried by their Fontsource packages.
+licences, carried by their Fontsource packages. The drawn faces are Lorelei by
+Lisa Wischofsky (CC0 1.0), drawn with DiceBear (MIT); the WebUI ships both notes in
+`public/licenses/dicebear.txt`.

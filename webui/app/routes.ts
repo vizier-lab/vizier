@@ -19,6 +19,8 @@ export default [
 
     // Signed in
     layout('layouts/RequireAuth.tsx', [
+        // Once, for an account that is new; outside the app shell.
+        route('welcome', 'routes/welcome.tsx'),
         layout('layouts/AppShell.tsx', [
             index('routes/home.tsx'),
             route('agents/new', 'routes/agent-new.tsx'),

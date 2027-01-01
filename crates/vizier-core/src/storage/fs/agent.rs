@@ -37,6 +37,21 @@ impl AgentStorage for FileSystemStorage {
         Ok(agents)
     }
 
+    async fn agents_in_common(
+        &self,
+        a: &crate::storage::agent::AgentViewer,
+        b: &crate::storage::agent::AgentViewer,
+    ) -> Result<Vec<(String, String)>> {
+        let theirs = self.agents_visible_to(&b.user_id, b.all).await?;
+        Ok(self
+            .agents_visible_to(&a.user_id, a.all)
+            .await?
+            .into_iter()
+            .filter(|(id, _)| theirs.iter().any(|(other, _)| other == id))
+            .map(|(id, config)| (id, config.name))
+            .collect())
+    }
+
     async fn get_agent(&self, agent_id: &str) -> Result<Option<AgentConfig>> {
         let path = build_path(&self.workspace, &[AGENTS_PATH, &format!("{}.json", agent_id)]);
 

@@ -181,6 +181,9 @@ impl CleanupStorage for SqlStorage {
         if files > 0 {
             return Ok(true);
         }
+        if super::upload::is_person_photo(&conn, file_id)? {
+            return Ok(true);
+        }
         // Ids are random, so the id alone anywhere in a stored value is a use of it.
         let pattern = format!("%{}%", file_id.replace(['%', '_'], ""));
         for sql in [

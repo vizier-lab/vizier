@@ -6,6 +6,7 @@ import { assetSrc } from '../lib/fileUrls'
 import { useMobile } from '../lib/useMobile'
 import { useAgentFacts } from '../screens/shared/useAgentFacts'
 import { useModelNames } from '../lib/modelNames'
+import { usePerson } from '../stores/people'
 import { useAgents } from '../stores/agents'
 
 /**
@@ -22,6 +23,8 @@ export default function AgentDetails() {
     const names = useModelNames(model?.provider, model?.model)
     const facts = useAgentFacts(mobile ? agentId : undefined)
 
+    const owner = usePerson(agent?.owner_id)
+
     if (!mobile) return <Navigate to={`/${agentId}/config`} replace />
 
     const hidden = hiddenAgentPages(agent)
@@ -37,6 +40,7 @@ export default function AgentDetails() {
                         description={agent?.description?.trim() || undefined}
                         model={names.label}
                         owner={agent?.owner_username}
+                        ownerName={owner?.name}
                         capabilities={facts?.capabilities}
                         managesAgents={facts?.managesAgents}
                     />

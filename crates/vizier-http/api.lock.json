@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 18
+    "minor": 19
   },
   "openapi": {
     "components": {
@@ -4225,6 +4225,40 @@
           ],
           "type": "object"
         },
+        "APIResponse_PersonCard": {
+          "properties": {
+            "data": {
+              "properties": {
+                "agents": {
+                  "$ref": "#/components/schemas/SharedAgents"
+                },
+                "person": {
+                  "$ref": "#/components/schemas/Person"
+                }
+              },
+              "required": [
+                "person",
+                "agents"
+              ],
+              "type": "object"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
         "APIResponse_PingResponse": {
           "properties": {
             "data": {
@@ -5767,6 +5801,105 @@
           ],
           "type": "object"
         },
+        "APIResponse_UserProfileResponse": {
+          "properties": {
+            "data": {
+              "properties": {
+                "alias": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "bio": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "discord_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "discord_username": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "look": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Look"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "photo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "telegram_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "telegram_username": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "user_id": {
+                  "type": "string"
+                },
+                "welcome": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "user_id",
+                "alias",
+                "welcome"
+              ],
+              "type": "object"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
         "APIResponse_Value": {
           "properties": {
             "data": {},
@@ -7062,11 +7195,42 @@
           ],
           "type": "object"
         },
-        "APIResponse_Vec_PersonMatch": {
+        "APIResponse_Vec_Person": {
           "properties": {
             "data": {
               "items": {
                 "properties": {
+                  "bio": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "look": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Look"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "photo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "role_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "user_id": {
                     "type": "string"
                   },
@@ -7076,7 +7240,65 @@
                 },
                 "required": [
                   "user_id",
-                  "username"
+                  "username",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_Vec_PersonMatch": {
+          "properties": {
+            "data": {
+              "items": {
+                "properties": {
+                  "look": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Look"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "photo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "username",
+                  "name"
                 ],
                 "type": "object"
               },
@@ -10042,6 +10264,13 @@
             "specific",
             "signed_in",
             "public"
+          ],
+          "type": "string"
+        },
+        "AvatarKind": {
+          "enum": [
+            "drawn",
+            "photo"
           ],
           "type": "string"
         },
@@ -14534,6 +14763,24 @@
               "properties": {
                 "type": {
                   "enum": [
+                    "person_changed"
+                  ],
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user_id",
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "type": {
+                  "enum": [
                     "resync"
                   ],
                   "type": "string"
@@ -15984,6 +16231,79 @@
           ],
           "type": "object"
         },
+        "Look": {
+          "properties": {
+            "beard": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "earrings": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "eyebrows": {
+              "type": "string"
+            },
+            "eyes": {
+              "type": "string"
+            },
+            "freckles": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "glasses": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ground": {
+              "type": "string"
+            },
+            "hair": {
+              "type": "string"
+            },
+            "hair_accessories": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "hair_color": {
+              "type": "string"
+            },
+            "head": {
+              "type": "string"
+            },
+            "mouth": {
+              "type": "string"
+            },
+            "nose": {
+              "type": "string"
+            },
+            "skin": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hair",
+            "eyes",
+            "eyebrows",
+            "mouth",
+            "head",
+            "nose",
+            "ground",
+            "hair_color",
+            "skin"
+          ],
+          "type": "object"
+        },
         "MediaCall": {
           "properties": {
             "at": {
@@ -17078,8 +17398,39 @@
           ],
           "type": "object"
         },
-        "PersonMatch": {
+        "Person": {
           "properties": {
+            "bio": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "look": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Look"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "photo": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "role_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "user_id": {
               "type": "string"
             },
@@ -17089,7 +17440,58 @@
           },
           "required": [
             "user_id",
-            "username"
+            "username",
+            "name"
+          ],
+          "type": "object"
+        },
+        "PersonCard": {
+          "properties": {
+            "agents": {
+              "$ref": "#/components/schemas/SharedAgents"
+            },
+            "person": {
+              "$ref": "#/components/schemas/Person"
+            }
+          },
+          "required": [
+            "person",
+            "agents"
+          ],
+          "type": "object"
+        },
+        "PersonMatch": {
+          "properties": {
+            "look": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Look"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "photo": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "user_id": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "user_id",
+            "username",
+            "name"
           ],
           "type": "object"
         },
@@ -18387,6 +18789,20 @@
           "properties": {},
           "required": [
             "title"
+          ],
+          "type": "object"
+        },
+        "RequestSender": {
+          "properties": {
+            "limited": {
+              "type": "boolean"
+            },
+            "user_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "user_id"
           ],
           "type": "object"
         },
@@ -20674,6 +21090,56 @@
           ],
           "type": "object"
         },
+        "SharedAgent": {
+          "properties": {
+            "agent_id": {
+              "type": "string"
+            },
+            "avatar_url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "profile": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AgentProfile"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "agent_id",
+            "name"
+          ],
+          "type": "object"
+        },
+        "SharedAgents": {
+          "properties": {
+            "recent": {
+              "items": {
+                "$ref": "#/components/schemas/SharedAgent"
+              },
+              "type": "array"
+            },
+            "total": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "total",
+            "recent"
+          ],
+          "type": "object"
+        },
         "SharingResponse": {
           "properties": {
             "shared_to": {
@@ -22550,6 +23016,94 @@
           },
           "type": "object"
         },
+        "UpdateUserProfileRequest": {
+          "properties": {
+            "alias": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "avatar": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AvatarKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "bio": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "discord_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "discord_username": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "display_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "look": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Look"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "notes": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "photo_upload": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "telegram_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "telegram_username": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "welcome_done": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
         "UploadForm": {
           "properties": {
             "file": {
@@ -23027,6 +23581,86 @@
           ],
           "type": "object"
         },
+        "UserProfileResponse": {
+          "properties": {
+            "alias": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "bio": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "discord_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "discord_username": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "display_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "look": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Look"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "notes": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "photo": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "telegram_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "telegram_username": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "user_id": {
+              "type": "string"
+            },
+            "welcome": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "user_id",
+            "alias",
+            "welcome"
+          ],
+          "type": "object"
+        },
         "UsingAgent": {
           "properties": {
             "agent_id": {
@@ -23256,6 +23890,17 @@
                 "string",
                 "null"
               ]
+            },
+            "sender": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RequestSender"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "readOnly": true
             },
             "spoken": {
               "type": "boolean"
@@ -30641,6 +31286,48 @@
           }
         }
       },
+      "/auth/users/me/profile": {
+        "get": {
+          "operationId": "get_my_profile",
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_UserProfileResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "put": {
+          "operationId": "update_my_profile",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateUserProfileRequest"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_UserProfileResponse"
+                  }
+                }
+              }
+            },
+            "413": {},
+            "422": {}
+          }
+        }
+      },
       "/auth/users/me/rail": {
         "get": {
           "operationId": "get_rail",
@@ -32550,6 +33237,60 @@
                 }
               }
             }
+          }
+        }
+      },
+      "/people": {
+        "get": {
+          "operationId": "list_people",
+          "parameters": [
+            {
+              "in": "query",
+              "name": "ids",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_Vec_Person"
+                  }
+                }
+              }
+            },
+            "400": {}
+          }
+        }
+      },
+      "/people/{user_id}/card": {
+        "get": {
+          "operationId": "get_person_card",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "user_id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_PersonCard"
+                  }
+                }
+              }
+            },
+            "404": {}
           }
         }
       },

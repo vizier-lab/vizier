@@ -25,6 +25,8 @@
     "react-dom": "^19"
   },
   "dependencies": {
+    "@dicebear/core": "11.2.1",
+    "@dicebear/styles": "11.2.1",
     "@fontsource-variable/jetbrains-mono": "5.3.0",
     "@fontsource-variable/schibsted-grotesk": "5.3.0",
     "@tiptap/core": "3.32.0",

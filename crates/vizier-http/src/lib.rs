@@ -51,7 +51,7 @@ pub use api_version::ApiVersion;
 /// The API version this build serves, reported in `/utils/capabilities`. Raise `minor` in the
 /// same change that adds to the API, and refresh `api.lock.json` with `just api-lock`;
 /// `tests/api_lock.rs` refuses anything else (`docs/architecture/desktop.md`).
-pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 18 };
+pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 19 };
 
 /// The whole HTTP surface (REST API, WebSocket, OpenAPI and Swagger UI, the embedded WebUI)
 /// over a running engine, for a host that serves it itself.
@@ -248,6 +248,10 @@ where
         api::v1::connections::redeem,
         api::v1::connections::unlink,
         api::v1::connections::clear_unverified,
+        api::v1::auth::get_my_profile,
+        api::v1::auth::update_my_profile,
+        api::v1::people::list,
+        api::v1::people::card,
         api::v1::rail::get,
         api::v1::rail::put,
         api::v1::agents::list_agents,
@@ -503,6 +507,14 @@ where
             vizier_core::service::platform_links::UnverifiedAccount,
             vizier_core::service::platform_links::ConnectionChange,
             vizier_core::service::platform_links::Connections,
+            api::v1::auth::UserProfileResponse,
+            api::v1::auth::UpdateUserProfileRequest,
+            vizier_core::storage::user::Look,
+            vizier_core::service::profile::AvatarKind,
+            vizier_core::service::people::Person,
+            vizier_core::service::people::PersonCard,
+            vizier_core::service::people::SharedAgents,
+            vizier_core::service::people::SharedAgent,
             vizier_core::service::rail::RailArrangement,
             vizier_core::storage::rail::RailEntry,
             vizier_core::service::rail::RailResponse,
@@ -622,6 +634,9 @@ where
             crate::models::response::APIResponse<api::v1::auth::LoginResponse>,
             crate::models::response::APIResponse<vizier_core::service::platform_links::Connections>,
             crate::models::response::APIResponse<vizier_core::service::rail::RailResponse>,
+            crate::models::response::APIResponse<api::v1::auth::UserProfileResponse>,
+            crate::models::response::APIResponse<Vec<vizier_core::service::people::Person>>,
+            crate::models::response::APIResponse<vizier_core::service::people::PersonCard>,
             crate::models::response::APIResponse<vizier_core::service::platform_links::ConnectPreview>,
             crate::models::response::APIResponse<vizier_core::service::platform_links::ConnectResult>,
             crate::models::response::APIResponse<api::v1::auth::CreateApiKeyResponse>,

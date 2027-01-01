@@ -132,6 +132,7 @@ pub struct AppOrigin {
 /// `VizierRequest::user` is a label for the agent: unlinked platform people share one, and a
 /// username can change. Whatever acts with a person's access reads this instead.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct RequestSender {
     pub user_id: String,
     /// The message came with a credential that reaches less than its owner does: a scoped API key.
@@ -543,7 +544,7 @@ pub struct VizierRequest {
     /// never shown to the model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(skip)]
-    #[cfg_attr(feature = "utoipa", schema(ignore))]
+    #[cfg_attr(feature = "utoipa", schema(read_only))]
     pub sender: Option<RequestSender>,
     /// A request that belongs to a blocking piece and must not survive a restart.
     /// Blocking pieces are never journaled or resumed; only their conversation history

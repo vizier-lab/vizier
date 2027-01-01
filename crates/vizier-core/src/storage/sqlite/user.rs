@@ -1,12 +1,12 @@
 use crate::time::Timestamp;
-use crate::storage::sql::params;
+use crate::storage::sql::{OptionalExtension, params, params_from_iter};
 use anyhow::Result;
 use chrono::{DateTime, Local};
 use uuid::Uuid;
 
 use crate::storage::{
     sqlite::SqlStorage,
-    user::{ApiKey, Role, User, UserProfile, UserStorage, Visit},
+    user::{ApiKey, ProfileChange, ProfilePatch, Role, User, UserProfile, UserStorage, Visit},
 };
 
 fn role_from_row(data: String, models: Option<String>) -> Result<Role> {
@@ -15,6 +15,29 @@ fn role_from_row(data: String, models: Option<String>) -> Result<Role> {
         role.models = serde_json::from_str(&models)?;
     }
     Ok(role)
+}
+
+/// What a change of a profile and the deletion of its account both lock.
+pub(super) fn profile_key(user_id: &str) -> String {
+    format!("user_profile:{user_id}")
+}
+
+fn read_profile(conn: &crate::storage::sql::Connection, user_id: &str) -> Result<Option<UserProfile>> {
+    let data = conn
+        .query_row("SELECT data FROM user_profile WHERE user_id = ?1", params![user_id], |row| {
+            row.get::<_, String>(0)
+        })
+        .optional()?;
+    Ok(data.map(|data| serde_json::from_str(&data)).transpose()?)
+}
+
+fn write_profile(conn: &crate::storage::sql::Connection, user_id: &str, profile: &UserProfile) -> Result<()> {
+    conn.execute(
+        "INSERT INTO user_profile (user_id, data) VALUES (?1, ?2) \
+         ON CONFLICT (user_id) DO UPDATE SET data = excluded.data",
+        params![user_id, serde_json::to_string(profile)?],
+    )?;
+    Ok(())
 }
 
 fn parse_time(text: Option<String>) -> Option<Timestamp> {
@@ -150,6 +173,8 @@ impl UserStorage for SqlStorage {
         conn.execute("DELETE FROM platform_link WHERE user_id = ?1", params![user_id])?;
         conn.execute("DELETE FROM upload_owner WHERE user_id = ?1", params![user_id])?;
         conn.execute("DELETE FROM platform_link_event WHERE user_id = ?1", params![user_id])?;
+        conn.lock_key(&profile_key(user_id))?;
+        conn.execute("DELETE FROM user_profile WHERE user_id = ?1", params![user_id])?;
         let deleted = conn.execute(r#"DELETE FROM "user" WHERE user_id = ?1"#, params![user_id])?;
         if deleted == 0 {
             return Err(anyhow::anyhow!("User not found"));
@@ -362,29 +387,59 @@ impl UserStorage for SqlStorage {
     }
 
     async fn get_user_profile(&self, user_id: &str) -> Result<Option<UserProfile>> {
-        let conn = self.conn.lock()?;
-        let mut stmt = conn.prepare("SELECT data FROM user_profile WHERE user_id = ?1")?;
-        let mut rows = stmt.query_map(params![user_id], |row| {
-            let data: String = row.get(0)?;
-            Ok(data)
-        })?;
-
-        match rows.next() {
-            Some(Ok(data)) => Ok(Some(serde_json::from_str(&data)?)),
-            Some(Err(e)) => Err(e.into()),
-            None => Ok(None),
-        }
+        read_profile(&self.conn.lock()?, user_id)
     }
 
     async fn upsert_user_profile(&self, user_id: &str, profile: &UserProfile) -> Result<()> {
-        let data = serde_json::to_string(profile)?;
+        write_profile(&self.conn.lock()?, user_id, profile)
+    }
+
+    async fn change_user_profile(&self, user_id: &str, patch: ProfilePatch) -> Result<ProfileChange> {
         let conn = self.conn.lock()?;
-        conn.execute(
-            "INSERT INTO user_profile (user_id, data) VALUES (?1, ?2) \
-             ON CONFLICT (user_id) DO UPDATE SET data = excluded.data",
-            params![user_id, data],
+        let tx = conn.unchecked_transaction()?;
+        tx.lock_key(&profile_key(user_id))?;
+        let accounts: i64 = tx.query_row(
+            r#"SELECT COUNT(*) FROM "user" WHERE user_id = ?1"#,
+            params![user_id],
+            |row| row.get(0),
         )?;
-        Ok(())
+        if accounts == 0 {
+            return Err(anyhow::anyhow!("User not found"));
+        }
+        let before = read_profile(&tx, user_id)?.unwrap_or_else(|| UserProfile::blank(user_id));
+        let mut after = before.clone();
+        after.user_id = user_id.to_string();
+        after.apply(patch);
+        write_profile(&tx, user_id, &after)?;
+        tx.commit()?;
+        Ok(ProfileChange { before, after })
+    }
+
+    async fn people(&self, ids: Option<&[String]>) -> Result<Vec<(User, Option<UserProfile>)>> {
+        if ids.is_some_and(|ids| ids.is_empty()) {
+            return Ok(vec![]);
+        }
+        let ids = ids.unwrap_or_default();
+        let mut sql = String::from(
+            r#"SELECT u.data, p.data FROM "user" u LEFT JOIN user_profile p ON p.user_id = u.user_id"#,
+        );
+        if !ids.is_empty() {
+            let marks: Vec<String> = (1..=ids.len()).map(|n| format!("?{n}")).collect();
+            sql.push_str(&format!(" WHERE u.user_id IN ({})", marks.join(", ")));
+        }
+        let conn = self.conn.lock()?;
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt
+            .query_map(params_from_iter(ids.iter()), |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
+            })?
+            .collect::<crate::storage::sql::Result<Vec<_>>>()?;
+        rows.into_iter()
+            .map(|(user, profile)| {
+                let profile = profile.map(|data| serde_json::from_str(&data)).transpose()?;
+                Ok((serde_json::from_str(&user)?, profile))
+            })
+            .collect()
     }
 
     async fn create_api_key(
@@ -550,7 +605,7 @@ mod tests {
             discord_username: None,
             telegram_id: None,
             telegram_username: None,
-            alias: vec![],
+            ..Default::default()
         };
         s.upsert_user_profile("u1", &profile).await.unwrap();
         profile.alias = vec!["annie".into()];
@@ -578,8 +633,40 @@ mod tests {
         assert!(s.list_api_keys("u1").await.unwrap().is_empty());
     }
 
+    #[tokio::test]
+    async fn profile_changes_keep_each_other_and_go_with_the_account() {
+        let (s, _dir) = setup();
+        let ana = s.create_user("ana", "hash", "r").await.unwrap();
+        let bob = s.create_user("bob", "hash", "r").await.unwrap();
+        let name = ProfilePatch { display_name: Some(Some("Ana".into())), ..Default::default() };
+        let bio = ProfilePatch { bio: Some(Some("Hi.".into())), ..Default::default() };
+        let (a, b) = tokio::join!(s.change_user_profile(&ana.user_id, name), s.change_user_profile(&ana.user_id, bio));
+        a.unwrap();
+        b.unwrap();
+        let got = s.get_user_profile(&ana.user_id).await.unwrap().unwrap();
+        assert_eq!((got.display_name.as_deref(), got.bio.as_deref()), (Some("Ana"), Some("Hi.")));
+
+        let clear = ProfilePatch { bio: Some(None), ..Default::default() };
+        let change = s.change_user_profile(&ana.user_id, clear).await.unwrap();
+        assert_eq!(change.before.bio.as_deref(), Some("Hi."));
+        assert_eq!((change.after.display_name.as_deref(), change.after.bio), (Some("Ana"), None));
+
+        let found = s.people(Some(&[ana.user_id.clone(), "nobody".into()])).await.unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].1.as_ref().unwrap().display_name.as_deref(), Some("Ana"));
+        assert!(s.people(Some(&[])).await.unwrap().is_empty());
+        let everyone = s.people(None).await.unwrap();
+        assert!(everyone.iter().any(|(u, p)| u.user_id == bob.user_id && p.is_none()));
+
+        s.delete_user(&ana.user_id).await.unwrap();
+        assert!(s.get_user_profile(&ana.user_id).await.unwrap().is_none());
+        assert!(s.change_user_profile(&ana.user_id, ProfilePatch::default()).await.is_err());
+        assert!(s.get_user_profile(&ana.user_id).await.unwrap().is_none());
+    }
+
     crate::postgres_tests!(
         users_roles_and_visits_round_trip,
+        profile_changes_keep_each_other_and_go_with_the_account,
         profiles_upsert_and_api_keys_resolve_by_hash,
     );
 }

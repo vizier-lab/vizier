@@ -49,7 +49,7 @@ Where you read a Discord or Telegram conversation in the WebUI, a connected pers
 
 ## Unlink
 
-On **Settings › Profile › Connected accounts**, open an account's menu and choose **Unlink**. Its next message reads as Unregistered User. Deleting a Vizier user removes their connections.
+On **Settings › Profile › Connected accounts**, open an account's menu and choose **Unlink**. Its next message reads as Unregistered User, and agents no longer get your [profile](./user-profile.md) with it. Deleting a Vizier user removes their connections.
 
 ## Upgrading
 

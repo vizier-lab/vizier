@@ -13,7 +13,7 @@ use crate::{
     },
     storage::{
         share::ShareStorage,
-        user::{Role, User, UserStorage},
+        user::{Look, Role, User, UserProfile, UserStorage},
     },
 };
 
@@ -58,6 +58,7 @@ pub async fn verify_credentials(
 pub struct CurrentUser {
     pub role_name: String,
     pub has_password: bool,
+    pub profile: UserProfile,
 }
 
 pub async fn current(services: &Services, principal: &Principal) -> CurrentUser {
@@ -75,7 +76,11 @@ pub async fn current(services: &Services, principal: &Principal) -> CurrentUser 
         .ok()
         .flatten()
         .is_some_and(|u| password::has_password(&u));
-    CurrentUser { role_name, has_password }
+    let profile = match super::profile::get(services, principal).await {
+        Ok(profile) => profile,
+        Err(_) => UserProfile::blank(&principal.user_id),
+    };
+    CurrentUser { role_name, has_password, profile }
 }
 
 /// Changes the caller's own password. Needs `settings:password`. The desktop app's window is
@@ -106,16 +111,18 @@ pub async fn change_password(
 }
 
 /// Every user with their role's name. Needs `users:manage`.
-pub async fn list(services: &Services, principal: &Principal) -> Result<Vec<(User, Option<String>)>, ServiceError> {
+pub async fn list(services: &Services, principal: &Principal) -> Result<Vec<UserResponse>, ServiceError> {
     access::require(principal, "users:manage")?;
     let storage = &services.deps().storage;
-    let users = storage.list_users().await.map_err(|e| fail("Failed to list users", e))?;
-    let mut out = Vec::new();
-    for user in users {
-        let role_name = storage.get_role(&user.role_id).await.ok().flatten().map(|r| r.name);
-        out.push((user, role_name));
-    }
-    Ok(out)
+    let people = storage.people(None).await.map_err(|e| fail("Failed to list users", e))?;
+    let roles = storage.list_roles().await.map_err(|e| fail("Failed to list users", e))?;
+    Ok(people
+        .into_iter()
+        .map(|(user, profile)| {
+            let role_name = roles.iter().find(|r| r.role_id == user.role_id).map(|r| r.name.clone());
+            UserResponse::new(user, role_name, profile)
+        })
+        .collect())
 }
 
 pub async fn create(
@@ -163,6 +170,7 @@ pub async fn create(
         .create_user(username, &hash, &role_id)
         .await
         .map_err(|e| fail("Failed to create user", e))?;
+    super::profile::welcome(storage, &user.user_id).await;
     let role_name = storage.get_role(&user.role_id).await.ok().flatten().map(|r| r.name);
     Ok((user, role_name))
 }
@@ -216,6 +224,9 @@ pub async fn update(
             .await
             .map_err(|e| fail("Failed to update password", e))?;
     }
+    if username.is_some() || role_id.is_some() {
+        super::people::changed(services, user_id);
+    }
     Ok(())
 }
 
@@ -233,13 +244,18 @@ pub async fn delete(services: &Services, principal: &Principal, user_id: &str) -
     {
         return Err(bad("Cannot delete system user"));
     }
+    let photo = storage.get_user_profile(user_id).await.ok().flatten().and_then(|p| p.photo);
     // `delete_user` also removes the person's shares and their place in other audiences, in
     // the same transaction.
     storage
         .delete_user(user_id)
         .await
         .map_err(|e| fail("Failed to delete user", e))?;
+    if let Some(photo) = photo {
+        super::profile_photo::discard(services, &photo).await;
+    }
     remove_agent_shares(services, user_id).await;
+    super::people::changed(services, user_id);
     Ok(())
 }
 
@@ -275,11 +291,22 @@ pub struct UserResponse {
     pub role_id: String,
     pub role_name: Option<String>,
     pub created_at: DateTime<Local>,
+    /// The display name, or the username without one.
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look: Option<Look>,
+    /// The address of the photo shown instead of the drawn face.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photo: Option<String>,
 }
 
-impl From<(User, Option<String>)> for UserResponse {
-    fn from((user, role_name): (User, Option<String>)) -> Self {
+impl UserResponse {
+    pub fn new(user: User, role_name: Option<String>, profile: Option<UserProfile>) -> Self {
+        let profile = profile.unwrap_or_default();
         Self {
+            name: profile.display_name.unwrap_or_else(|| user.username.clone()),
+            look: profile.look,
+            photo: profile.photo.as_deref().map(super::people::photo_url),
             user_id: user.user_id,
             username: user.username,
             role_id: user.role_id,
@@ -298,7 +325,7 @@ fn role_of(user: &UserResponse) -> &str {
 
 impl Listing<UserResponse> for UserListing {
     fn matches(&self, item: &UserResponse, q: &str) -> bool {
-        item.username.to_lowercase().contains(q)
+        item.username.to_lowercase().contains(q) || item.name.to_lowercase().contains(q)
     }
 
     fn filter_keys(&self, items: &[UserResponse]) -> Vec<String> {

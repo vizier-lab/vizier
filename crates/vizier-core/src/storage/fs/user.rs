@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::{
     storage::{
         fs::FileSystemStorage,
-        user::{ApiKey, Role, User, UserProfile, UserStorage},
+        user::{ApiKey, ProfileChange, ProfilePatch, Role, User, UserProfile, UserStorage},
     },
     utils::build_path,
 };
@@ -348,6 +348,25 @@ impl UserStorage for FileSystemStorage {
         std::fs::write(path, serde_json::to_string_pretty(&store)?)?;
 
         Ok(())
+    }
+
+    async fn change_user_profile(&self, user_id: &str, patch: ProfilePatch) -> Result<ProfileChange> {
+        let before = self.get_user_profile(user_id).await?.unwrap_or_else(|| UserProfile::blank(user_id));
+        let mut after = before.clone();
+        after.apply(patch);
+        self.upsert_user_profile(user_id, &after).await?;
+        Ok(ProfileChange { before, after })
+    }
+
+    async fn people(&self, ids: Option<&[String]>) -> Result<Vec<(User, Option<UserProfile>)>> {
+        let mut found = vec![];
+        for user in self.list_users().await? {
+            if ids.is_none_or(|ids| ids.contains(&user.user_id)) {
+                let profile = self.get_user_profile(&user.user_id).await?;
+                found.push((user, profile));
+            }
+        }
+        Ok(found)
     }
 
     async fn create_api_key(

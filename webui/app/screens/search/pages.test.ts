@@ -13,6 +13,7 @@ const paths = (list: Route[]): string[] => list.flatMap((r) => [...(r.path ? [`/
 const NOT_PAGES = [
     '/login',
     '/onboarding',
+    '/welcome',
     '/share/:shareId',
     '/companion',
     '/connect',

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Outlet } from 'react-router'
+import { Navigate, Outlet, useLocation } from 'react-router'
 import { setupStatus } from '../api/endpoints/auth'
 import { transport } from '../api/transport'
 import { Disconnected } from '../screens/accounts/Disconnected'
 import { SignInAgainPage } from '../screens/accounts/SignInAgain'
+import { welcomeFirst } from '../lib/welcome'
 import { activeAccount, useAccounts } from '../stores/accounts'
 import { useSession } from '../stores/session'
 
@@ -15,6 +16,7 @@ export default function RequireAuth() {
     const { token, user, loading, load } = useSession()
     const [needsSetup, setNeedsSetup] = useState<boolean | null>(null)
     const account = useAccounts((s) => activeAccount(s))
+    const first = welcomeFirst(user, useLocation())
 
     // The desktop app signs its person in itself, on this computer or on a server: there is no
     // token in the window and no login page.
@@ -38,11 +40,11 @@ export default function RequireAuth() {
         if (account.status === 'signed_out') return <SignInAgainPage account={account} />
         if (!user && CANNOT_SERVE.has(account.status)) return <Disconnected account={account} />
     }
-    if (desktop || remote) return loading || !user ? null : <Outlet />
+    if (desktop || remote) return loading || !user ? null : first ? <Navigate to={first} replace /> : <Outlet />
     if (!token) {
         if (needsSetup === null) return null
         return <Navigate to={needsSetup ? '/onboarding' : '/login'} replace />
     }
     if (loading || !user) return null
-    return <Outlet />
+    return first ? <Navigate to={first} replace /> : <Outlet />
 }

@@ -315,6 +315,15 @@ message Audience {
   }
 }
 
+// Which face is shown.
+message AvatarKind {
+  enum Enum {
+    AVATAR_KIND_UNSPECIFIED = 0;
+    drawn = 1;
+    photo = 2;
+  }
+}
+
 // One piece of a byte stream: the first carries the header, the others the bytes in order.
 message BlobChunk {
   oneof part {
@@ -1386,6 +1395,28 @@ message LocalSpeech {
   }
 }
 
+// A drawn face: the name of every part and color, so a later change to how a face is picked
+// never changes one that was saved. Which parts exist is the client's knowledge.
+message Look {
+  optional string beard = 1;
+  optional string earrings = 2;
+  string eyebrows = 3;
+  string eyes = 4;
+  optional string freckles = 5;
+  optional string glasses = 6;
+  // The color behind the face, as `#rrggbb`.
+  string ground = 7;
+  string hair = 8;
+  optional string hair_accessories = 9;
+  // `#rrggbb`.
+  string hair_color = 10;
+  string head = 11;
+  string mouth = 12;
+  string nose = 13;
+  // `#rrggbb`.
+  string skin = 14;
+}
+
 // The one axis discovery varies on (data-model §1). It is also the storage key and the API
 // query value.
 message MediaCapability {
@@ -1581,6 +1612,19 @@ message PeriodTotals {
   uint64 calls = 1;
   optional double cost_usd = 2;
   uint64 tokens = 3;
+}
+
+// What anyone signed in may know of a person. Everything else of a profile is the person's own.
+message Person {
+  optional string bio = 1;
+  Look look = 2;
+  // The display name, or the username without one.
+  string name = 3;
+  // The address of the photo shown instead of the drawn face.
+  optional string photo = 4;
+  optional string role_name = 5;
+  string user_id = 6;
+  string username = 7;
 }
 
 // A note about the file as a whole.
@@ -2034,6 +2078,21 @@ message SetupState {
   // store yet, so the panel cannot always resolve it.
   optional string name = 5;
   SetupPhase.Enum phase = 6;
+}
+
+// An agent both people may use.
+message SharedAgent {
+  string agent_id = 1;
+  optional string avatar_url = 2;
+  string name = 3;
+  AgentProfile profile = 4;
+}
+
+message SharedAgents {
+  // At most four of them: those the viewer talked to last, then by name.
+  repeated SharedAgent recent = 1;
+  // How many agents both the viewer and the person may use.
+  uint64 total = 2;
 }
 
 message ShellConfig {

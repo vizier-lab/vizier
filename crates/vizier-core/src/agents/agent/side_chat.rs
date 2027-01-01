@@ -9,7 +9,7 @@ use anyhow::Result;
 use tokio::time::Instant;
 use tracing::Instrument;
 
-use super::system_prompt::context::{context_md, with_context};
+use super::system_prompt::{context::{context_md_with, with_context}, person};
 use super::system_prompt::side_chat::{SIDE_CHAT_MD, SIDE_CHAT_NO_TOOLS};
 use crate::agents::agent::model::{self, RouteInput, usage::{TurnId, UsageScope}};
 use crate::agents::agent::{
@@ -83,11 +83,12 @@ impl VizierAgent {
         }
 
         // The question, frontmattered like any turn's message, wrapped with the context
-        // block (empty — no memory passages, no skills, no reactions — as the contract
-        // pins) plus the side-chat framing.
+        // block (who is writing, but no memory passages, skills or reactions) plus the side-chat framing.
+        let writer = person::opening(&self.storage, &req).await;
+        let context = context_md_with(&[], writer, &[], &[], None, None, None);
         let message = with_context(
             Message::User(vec![Part::Text(req.to_prompt()?)]),
-            format!("{}\n\n{SIDE_CHAT_MD}", context_md(&[], &[], None, None)),
+            format!("{context}\n\n{SIDE_CHAT_MD}"),
         );
 
         // One round, bounded by the agent's `prompt_timeout`: the same deadline the host

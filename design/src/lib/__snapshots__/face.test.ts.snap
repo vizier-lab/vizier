@@ -1,0 +1,26 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`drawing > draws the same picture for the same face 1`] = `
+[
+  "233237e28007157c",
+  "f2a464fef91a86f8",
+  "b01845b9a32bfeb7",
+  "2c28bbe4174d444d",
+  "b24931250ee86a16",
+]
+`;
+
+exports[`the face nobody chose > never changes for the same account 1`] = `
+{
+  "": "variant13 variant17 variant12 happy03 variant03 variant06 variant02 - - - -",
+  "0b9d1a7e-5f0e-4f0e-9a51-0e6f3a1c2d3e": "variant11 variant24 variant10 happy05 variant01 variant06 - - - - -",
+  "4c1f7e02-8a3d-4b6e-b1d2-7f9e0a5c6b8d": "variant26 variant23 variant09 happy04 variant01 variant03 - - - - -",
+  "bayu": "variant06 variant10 variant12 happy13 variant02 variant04 - - - - -",
+  "ines": "variant48 variant21 variant03 happy05 variant01 variant03 - - - - -",
+  "ken": "variant21 variant14 variant02 happy04 variant04 variant04 - - - - -",
+  "putri": "variant17 variant20 variant05 happy10 variant01 variant02 - - - - -",
+  "sari": "variant14 variant11 variant07 happy06 variant04 variant05 - - - - -",
+  "tom": "variant32 variant23 variant10 happy01 variant04 variant03 - - variant02 - -",
+  "é👩‍💻": "variant26 variant23 variant12 happy10 variant02 variant03 - - - - -",
+}
+`;

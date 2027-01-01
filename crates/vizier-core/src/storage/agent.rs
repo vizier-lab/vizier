@@ -5,6 +5,13 @@ use crate::schema::{
     RollbackResponse,
 };
 
+/// Someone whose agents are looked up: `all` when their role lets them see every agent.
+#[derive(Debug, Clone)]
+pub struct AgentViewer {
+    pub user_id: String,
+    pub all: bool,
+}
+
 #[async_trait::async_trait]
 pub trait AgentStorage {
     async fn list_agents(&self) -> Result<Vec<(String, AgentConfig)>>;
@@ -20,6 +27,9 @@ pub trait AgentStorage {
         }
         Ok(agents)
     }
+    /// The id and name of every agent both people may use, without reading the agents' settings.
+    /// It answers as `access::can_view_agent` would for each of the two.
+    async fn agents_in_common(&self, a: &AgentViewer, b: &AgentViewer) -> Result<Vec<(String, String)>>;
     async fn get_agent(&self, agent_id: &str) -> Result<Option<AgentConfig>>;
     async fn create_agent(&self, agent_id: &str, config: &AgentConfig) -> Result<()>;
     async fn update_agent(&self, agent_id: &str, config: &AgentConfig) -> Result<()>;

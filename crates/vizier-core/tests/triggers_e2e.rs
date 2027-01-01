@@ -617,6 +617,7 @@ async fn a_direct_message_on_any_platform_acts_for_the_linked_person_and_a_group
         telegram_id: Some("4242".into()),
         telegram_username: None,
         alias: vec![],
+        ..Default::default()
     };
     deps.storage.upsert_user_profile(&owner, &profile).await.unwrap();
 

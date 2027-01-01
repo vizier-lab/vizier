@@ -120,7 +120,36 @@ pub struct User {
     pub created_at: Timestamp,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// A drawn face: the name of every part and color, so a later change to how a face is picked
+/// never changes one that was saved. Which parts exist is the client's knowledge.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct Look {
+    pub hair: String,
+    pub eyes: String,
+    pub eyebrows: String,
+    pub mouth: String,
+    pub head: String,
+    pub nose: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glasses: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beard: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub earrings: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub freckles: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hair_accessories: Option<String>,
+    /// The color behind the face, as `#rrggbb`.
+    pub ground: String,
+    /// `#rrggbb`.
+    pub hair_color: String,
+    /// `#rrggbb`.
+    pub skin: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct UserProfile {
     pub user_id: String,
     pub discord_id: Option<String>,
@@ -129,9 +158,79 @@ pub struct UserProfile {
     pub telegram_username: Option<String>,
     #[serde(default)]
     pub alias: Vec<String>,
+    /// Shown instead of the username.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bio: Option<String>,
+    /// For the person and the agents they talk to. Never shown to another person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+    /// The saved drawn face; `None` is the one drawn from the account's id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<Look>,
+    /// The upload id of the photo shown instead of the drawn face.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo: Option<String>,
+    /// The new account has not answered "This is you" yet.
+    #[serde(default)]
+    pub welcome: bool,
+}
+
+/// What to change of a profile; `None` keeps the stored value.
+#[derive(Debug, Clone, Default)]
+pub struct ProfilePatch {
+    pub alias: Option<Vec<String>>,
+    pub display_name: Option<Option<String>>,
+    pub bio: Option<Option<String>>,
+    pub notes: Option<Option<String>>,
+    pub look: Option<Look>,
+    pub photo: Option<Option<String>>,
+    pub welcome: Option<bool>,
+    /// Forget what was typed by hand for this platform (#82).
+    pub clear_platform: Option<crate::schema::ChannelPlatform>,
+}
+
+/// A profile on both sides of a change.
+#[derive(Debug, Clone)]
+pub struct ProfileChange {
+    pub before: UserProfile,
+    pub after: UserProfile,
 }
 
 impl UserProfile {
+    pub fn blank(user_id: &str) -> Self {
+        Self { user_id: user_id.to_string(), ..Default::default() }
+    }
+
+    pub fn apply(&mut self, patch: ProfilePatch) {
+        let ProfilePatch { alias, display_name, bio, notes, look, photo, welcome, clear_platform } = patch;
+        if let Some(alias) = alias {
+            self.alias = alias;
+        }
+        if let Some(display_name) = display_name {
+            self.display_name = display_name;
+        }
+        if let Some(bio) = bio {
+            self.bio = bio;
+        }
+        if let Some(notes) = notes {
+            self.notes = notes;
+        }
+        if let Some(look) = look {
+            self.look = Some(look);
+        }
+        if let Some(photo) = photo {
+            self.photo = photo;
+        }
+        if let Some(welcome) = welcome {
+            self.welcome = welcome;
+        }
+        if let Some(platform) = clear_platform {
+            self.clear_platform(platform);
+        }
+    }
+
     /// Forget the id and username typed by hand for `platform`, which a proven link replaces;
     /// `false` when there were none. Tracked for removal in #82.
     pub fn clear_platform(&mut self, platform: crate::schema::ChannelPlatform) -> bool {
@@ -239,6 +338,11 @@ pub trait UserStorage {
 
     async fn get_user_profile(&self, user_id: &str) -> Result<Option<UserProfile>>;
     async fn upsert_user_profile(&self, user_id: &str, profile: &UserProfile) -> Result<()>;
+    /// Apply `patch` to the stored profile in one transaction, so two changes of different fields
+    /// both stay. An error when the account is gone: a late save must not bring its data back.
+    async fn change_user_profile(&self, user_id: &str, patch: ProfilePatch) -> Result<ProfileChange>;
+    /// People with their profiles: those of `ids` that exist, or everyone.
+    async fn people(&self, ids: Option<&[String]>) -> Result<Vec<(User, Option<UserProfile>)>>;
 
     async fn create_api_key(
         &self,
@@ -336,6 +440,16 @@ mod tests {
     fn the_workspace_permissions_are_gone() {
         assert!(!AVAILABLE_PERMISSIONS.contains(&"workspaces:create"));
         assert!(!AVAILABLE_PERMISSIONS.contains(&"all_workspaces:manage"));
+    }
+
+    #[test]
+    fn a_profile_stored_before_names_and_faces_reads_as_empty() {
+        let old = r#"{"user_id":"u1","discord_id":null,"discord_username":null,
+            "telegram_id":null,"telegram_username":null,"alias":["Rin"]}"#;
+        let p: UserProfile = serde_json::from_str(old).unwrap();
+        assert_eq!(p.alias, ["Rin"]);
+        assert!(p.display_name.is_none() && p.bio.is_none() && p.notes.is_none());
+        assert!(p.look.is_none() && p.photo.is_none() && !p.welcome);
     }
 
     #[test]

@@ -54,6 +54,8 @@ pub enum InboxFrame {
     /// One agent's setup changed. `owner_id` is never sent.
     Setup { state: SetupState },
     SetupCleared { agent_id: String },
+    /// A person's name, bio or face changed, or their account is gone: read them again if shown.
+    PersonChanged { user_id: String },
     /// What the client holds may be out of date: reload the first page and the counts.
     Resync,
 }
@@ -127,6 +129,8 @@ pub fn judge(
             setup_state::can_see_setup(principal, agents, agent_id, None)
                 .then(|| InboxFrame::SetupCleared { agent_id: agent_id.clone() })
         }
+        // An id alone tells nothing about a person, so everyone may hear it.
+        InboxEvent::PersonChanged { user_id } => Some(InboxFrame::PersonChanged { user_id: user_id.clone() }),
         InboxEvent::Stale { user, agent_id } => {
             let for_me = user.as_deref().is_none_or(mine);
             let in_view = agent_id.as_deref().is_none_or(can_view);

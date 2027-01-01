@@ -73,7 +73,8 @@ Proto has no `null`, and it cannot tell an empty list from an absent one. So:
 
 - a field REST leaves out, or sends as `null`, is unset;
 - an empty list is the same as no list. In `Auth/UpdateRail`, an empty `agents` means
-  "leave it as it is", not "save an empty order";
+  "leave it as it is", not "save an empty order". In `Auth/UpdateMyProfile`, an empty `alias`
+  keeps the other names; clear them over REST;
 - a list operation asked for a `limit` returns a page over REST (`items`, `total`, `counts`).
   Over gRPC it returns the page's `items`;
 - free-form JSON (an integration's settings, a tool's input) is a `google.protobuf.Value`.

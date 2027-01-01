@@ -97,15 +97,16 @@ pub fn context_md(
     invoked: Option<&Skill>,
     reactions: Option<&str>,
 ) -> String {
-    context_md_with(&[], memory, skills, invoked, reactions, None)
+    context_md_with(&[], None, memory, skills, invoked, reactions, None)
 }
 
 /// [`context_md`], plus what only some turns have: `client_context` first (what the client that
-/// sent the message can render), and a spoken turn's
+/// sent the message can render), who is writing (`person::opening`), and a spoken turn's
 /// reply note.
 #[allow(clippy::too_many_arguments)]
 pub fn context_md_with(
     client_context: &[String],
+    person: Option<String>,
     memory: &[MemoryPassageResult],
     skills: &[Skill],
     invoked: Option<&Skill>,
@@ -124,6 +125,7 @@ pub fn context_md_with(
     // (`specs/055-live-voice` FR-017, T076 follow-up).
     let mut sections = spoken_note(spoken).into_iter().collect::<Vec<_>>();
     sections.extend(client_context_note(client_context));
+    sections.extend(person);
 
     // Volatile app facts sit next to the request, never in the cacheable system prompt.
 
@@ -306,7 +308,7 @@ mod tests {
     #[test]
     fn client_context_is_the_first_section_after_the_header() {
         let notes = vec!["This client renders mermaid diagrams and LaTeX.".to_string()];
-        let rendered = context_md_with(&notes, &[], &[], None, None, None);
+        let rendered = context_md_with(&notes, None, &[], &[], None, None, None);
 
         assert!(rendered.starts_with(&format!("{CONTEXT_HEADER}## Client Context")), "{rendered}");
         let client = rendered.find("## Client Context").unwrap();
@@ -396,7 +398,7 @@ mod tests {
     #[test]
     fn a_spoken_turn_gets_its_own_instruction_section() {
         let note = "Answer for listening: keep it short.";
-        let rendered = context_md_with(&[], &[], &[], None, None, Some(note));
+        let rendered = context_md_with(&[], None, &[], &[], None, None, Some(note));
 
         // Its own section, ahead of everything, and framed as an instruction.
         assert!(rendered.starts_with("# Context\n## How to answer\n"), "{rendered}");
@@ -411,7 +413,7 @@ mod tests {
     #[test]
     fn the_instruction_leads_and_the_client_block_is_unchanged() {
         let notes = vec!["This client renders mermaid diagrams and LaTeX.".to_string()];
-        let rendered = context_md_with(&notes, &[], &[], None, None, Some("Keep it short."));
+        let rendered = context_md_with(&notes, None, &[], &[], None, None, Some("Keep it short."));
         let instruction = rendered.find("## How to answer").unwrap();
         let client = rendered.find("## Client Context").unwrap();
         assert!(instruction < client, "{rendered}");
@@ -423,14 +425,14 @@ mod tests {
     #[test]
     fn a_typed_turn_is_byte_identical_to_before() {
         let notes = vec!["This client renders mermaid diagrams and LaTeX.".to_string()];
-        let typed = context_md_with(&notes, &[], &[], None, None, None);
+        let typed = context_md_with(&notes, None, &[], &[], None, None, None);
         assert!(!typed.contains("## How to answer"), "{typed}");
         // The same block the four-argument wrapper produces: nothing new for a turn that is not
         // spoken.
-        assert_eq!(typed, context_md_with(&notes, &[], &[], None, None, None));
+        assert_eq!(typed, context_md_with(&notes, None, &[], &[], None, None, None));
         assert!(typed.starts_with("# Context\n## Client Context"), "{typed}");
         // An empty note is no section either.
-        assert_eq!(context_md_with(&notes, &[], &[], None, None, Some("  ")), typed);
+        assert_eq!(context_md_with(&notes, None, &[], &[], None, None, Some("  ")), typed);
     }
 
     fn skill(name: &str) -> Skill {

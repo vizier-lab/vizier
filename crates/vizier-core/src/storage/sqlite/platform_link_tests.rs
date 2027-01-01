@@ -224,6 +224,7 @@ async fn linking_forgets_what_was_typed_by_hand_for_that_platform_only() {
         telegram_id: Some("9".into()),
         telegram_username: Some("old_t".into()),
         alias: vec!["Rin".into()],
+        ..Default::default()
     };
     storage.upsert_user_profile(&rin, &typed).await.unwrap();
 

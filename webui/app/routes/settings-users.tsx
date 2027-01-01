@@ -1,4 +1,4 @@
-import { Avatar, Button, Dialog, EntryList, EntryRow, Notice, Select, Skeleton, SortSelect, TextField } from '@vizier/design'
+import { Button, Dialog, EntryList, EntryRow, Notice, Select, Skeleton, SortSelect, TextField } from '@vizier/design'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { paged } from '../api/client'
@@ -7,6 +7,7 @@ import { longDate } from '../lib/format'
 import { usePagedList } from '../lib/usePagedList'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { DeleteButton, FindBar, NothingMatched, PageEmpty, Pager, needsSearch } from '../screens/shared/Entries'
+import { PersonFace, PersonName } from '../screens/shared/PersonFace'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { useSession } from '../stores/session'
 import { toast } from '../stores/toasts'
@@ -69,13 +70,14 @@ export default function SettingsUsers() {
         return (
             <EntryRow
                 key={user.user_id}
-                lead={<Avatar name={user.username} size="xs" square aria-hidden />}
+                lead={<PersonFace person={user} size="xs" aria-hidden />}
                 name={
                     <>
-                        {user.username}
+                        <PersonName person={user} />
                         {self && <span className="font-normal text-faint"> (you)</span>}
                     </>
                 }
+                detail={<span className="type-mono-xs">@{user.username}</span>}
                 fact={user.role_name ?? roleOptions(user).find((o) => o.value === user.role_id)?.label}
             >
                 {owner ? (

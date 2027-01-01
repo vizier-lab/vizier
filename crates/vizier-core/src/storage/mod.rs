@@ -350,6 +350,21 @@ impl UserStorage for VizierStorage {
         self.0.upsert_user_profile(user_id, profile).await
     }
 
+    async fn change_user_profile(
+        &self,
+        user_id: &str,
+        patch: crate::storage::user::ProfilePatch,
+    ) -> Result<crate::storage::user::ProfileChange> {
+        self.0.change_user_profile(user_id, patch).await
+    }
+
+    async fn people(
+        &self,
+        ids: Option<&[String]>,
+    ) -> Result<Vec<(crate::storage::user::User, Option<crate::storage::user::UserProfile>)>> {
+        self.0.people(ids).await
+    }
+
     async fn create_api_key(
         &self,
         user_id: &str,
@@ -392,6 +407,14 @@ impl AgentStorage for VizierStorage {
 
     async fn agents_visible_to(&self, user_id: &str, all: bool) -> Result<Vec<(String, AgentConfig)>> {
         self.0.agents_visible_to(user_id, all).await
+    }
+
+    async fn agents_in_common(
+        &self,
+        a: &agent::AgentViewer,
+        b: &agent::AgentViewer,
+    ) -> Result<Vec<(String, String)>> {
+        self.0.agents_in_common(a, b).await
     }
 
     async fn get_agent(&self, agent_id: &str) -> Result<Option<AgentConfig>> {

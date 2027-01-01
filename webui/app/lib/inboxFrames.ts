@@ -15,6 +15,8 @@ export type InboxFrame =
     | { type: 'read'; id?: number; read: boolean; counts: NotificationCounts }
     | { type: 'setup'; state: SetupState }
     | { type: 'setup_cleared'; agent_id: string }
+    /** Someone's name, bio or face changed, or their account is gone. */
+    | { type: 'person_changed'; user_id: string }
     | { type: 'resync' }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object'
@@ -49,6 +51,8 @@ export function parseFrame(data: unknown): InboxFrame | null {
                 : null
         case 'setup_cleared':
             return typeof data.agent_id === 'string' ? (data as unknown as InboxFrame) : null
+        case 'person_changed':
+            return typeof data.user_id === 'string' ? { type: 'person_changed', user_id: data.user_id } : null
         case 'resync':
             return { type: 'resync' }
         default:

@@ -7836,6 +7836,60 @@
         }
       }
     },
+    "/auth/users/me/profile": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "get_my_profile",
+        "responses": {
+          "200": {
+            "description": "The caller's own profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_UserProfileResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "update_my_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The profile as now stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_UserProfileResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`photo_too_large`"
+          },
+          "422": {
+            "description": "`too_long`, `bad_look`, `bad_photo`, `photo_not_found` or `connect_required`; nothing was changed"
+          }
+        }
+      }
+    },
     "/auth/users/me/rail": {
       "get": {
         "tags": [
@@ -10126,6 +10180,74 @@
         }
       }
     },
+    "/people": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "operationId": "list_people",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "description": "User ids, comma-separated, at most 100",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Those who exist, in no particular order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_Person"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "More than 100 ids"
+          }
+        }
+      }
+    },
+    "/people/{user_id}/card": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "operationId": "get_person_card",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "The person",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The person, and the agents both they and the caller may use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PersonCard"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such person"
+          }
+        }
+      }
+    },
     "/ping": {
       "get": {
         "tags": [
@@ -11335,7 +11457,7 @@
           {
             "name": "q",
             "in": "query",
-            "description": "Prefix match on username (≥ 2 characters)",
+            "description": "Prefix match on username or display name (≥ 2 characters)",
             "required": true,
             "schema": {
               "type": "string"
@@ -16065,6 +16187,40 @@
           }
         }
       },
+      "APIResponse_PersonCard": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "person",
+              "agents"
+            ],
+            "properties": {
+              "agents": {
+                "$ref": "#/components/schemas/SharedAgents"
+              },
+              "person": {
+                "$ref": "#/components/schemas/Person"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_PingResponse": {
         "type": "object",
         "required": [
@@ -17690,6 +17846,109 @@
           }
         }
       },
+      "APIResponse_UserProfileResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "user_id",
+              "alias",
+              "welcome"
+            ],
+            "properties": {
+              "alias": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "bio": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "discord_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "discord_username": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "look": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Look",
+                    "description": "The saved drawn face. Absent means the one drawn from the id."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "notes": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "What the agents this person talks to are told. Nobody else sees it."
+              },
+              "photo": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The address of the photo shown instead of the drawn face."
+              },
+              "telegram_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "telegram_username": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "user_id": {
+                "type": "string"
+              },
+              "welcome": {
+                "type": "boolean",
+                "description": "The new account has not answered \"This is you\" yet."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Value": {
         "type": "object",
         "required": [
@@ -19068,6 +19327,79 @@
           }
         }
       },
+      "APIResponse_Vec_Person": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "What anyone signed in may know of a person. Everything else of a profile is the person's own.",
+              "required": [
+                "user_id",
+                "username",
+                "name"
+              ],
+              "properties": {
+                "bio": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "look": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Look",
+                      "description": "The saved drawn face. Absent means the one drawn from the id."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The display name, or the username without one."
+                },
+                "photo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The address of the photo shown instead of the drawn face."
+                },
+                "role_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "user_id": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Vec_PersonMatch": {
         "type": "object",
         "required": [
@@ -19078,12 +19410,34 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "A matching user for naming in `specific` audience (`GET /shares/people?q=`).\nReturns only `user_id` and `username` (no email or role leaks).",
+              "description": "A matching user for naming in `specific` audience (`GET /shares/people?q=`).\nOnly what identifies them and how they are shown.",
               "required": [
                 "user_id",
-                "username"
+                "username",
+                "name"
               ],
               "properties": {
+                "look": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Look"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The display name, or the username without one."
+                },
+                "photo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The address of the photo shown instead of the drawn face."
+                },
                 "user_id": {
                   "type": "string"
                 },
@@ -22259,6 +22613,14 @@
           "specific",
           "signed_in",
           "public"
+        ]
+      },
+      "AvatarKind": {
+        "type": "string",
+        "description": "Which face is shown.",
+        "enum": [
+          "drawn",
+          "photo"
         ]
       },
       "BreakdownRow": {
@@ -26749,6 +27111,36 @@
           }
         }
       },
+      "ImagesMade": {
+        "type": "object",
+        "description": "One image generation call made for a reply.",
+        "required": [
+          "provider",
+          "model",
+          "count"
+        ],
+        "properties": {
+          "cost_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The estimate at the time of the reply; absent when the model has no known price."
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "model": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        }
+      },
       "ImportForm": {
         "type": "object",
         "description": "The import form: the file, and for a create the person's choices as JSON.",
@@ -27020,6 +27412,25 @@
                 "enum": [
                   "setup_cleared"
                 ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A person's name, bio or face changed, or their account is gone: read them again if shown.",
+            "required": [
+              "user_id",
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "person_changed"
+                ]
+              },
+              "user_id": {
+                "type": "string"
               }
             }
           },
@@ -28579,6 +28990,83 @@
           }
         }
       },
+      "Look": {
+        "type": "object",
+        "description": "A drawn face: the name of every part and color, so a later change to how a face is picked\nnever changes one that was saved. Which parts exist is the client's knowledge.",
+        "required": [
+          "hair",
+          "eyes",
+          "eyebrows",
+          "mouth",
+          "head",
+          "nose",
+          "ground",
+          "hair_color",
+          "skin"
+        ],
+        "properties": {
+          "beard": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "earrings": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eyebrows": {
+            "type": "string"
+          },
+          "eyes": {
+            "type": "string"
+          },
+          "freckles": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "glasses": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ground": {
+            "type": "string",
+            "description": "The color behind the face, as `#rrggbb`."
+          },
+          "hair": {
+            "type": "string"
+          },
+          "hair_accessories": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hair_color": {
+            "type": "string",
+            "description": "`#rrggbb`."
+          },
+          "head": {
+            "type": "string"
+          },
+          "mouth": {
+            "type": "string"
+          },
+          "nose": {
+            "type": "string"
+          },
+          "skin": {
+            "type": "string",
+            "description": "`#rrggbb`."
+          }
+        }
+      },
       "MediaCall": {
         "type": "object",
         "description": "One media record made by a tool call, priced (spec 065 R10, `GET …/usage/calls`).",
@@ -29761,14 +30249,102 @@
           }
         }
       },
-      "PersonMatch": {
+      "Person": {
         "type": "object",
-        "description": "A matching user for naming in `specific` audience (`GET /shares/people?q=`).\nReturns only `user_id` and `username` (no email or role leaks).",
+        "description": "What anyone signed in may know of a person. Everything else of a profile is the person's own.",
         "required": [
           "user_id",
-          "username"
+          "username",
+          "name"
         ],
         "properties": {
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "look": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Look",
+                "description": "The saved drawn face. Absent means the one drawn from the id."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "The display name, or the username without one."
+          },
+          "photo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The address of the photo shown instead of the drawn face."
+          },
+          "role_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "PersonCard": {
+        "type": "object",
+        "required": [
+          "person",
+          "agents"
+        ],
+        "properties": {
+          "agents": {
+            "$ref": "#/components/schemas/SharedAgents"
+          },
+          "person": {
+            "$ref": "#/components/schemas/Person"
+          }
+        }
+      },
+      "PersonMatch": {
+        "type": "object",
+        "description": "A matching user for naming in `specific` audience (`GET /shares/people?q=`).\nOnly what identifies them and how they are shown.",
+        "required": [
+          "user_id",
+          "username",
+          "name"
+        ],
+        "properties": {
+          "look": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Look"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "The display name, or the username without one."
+          },
+          "photo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The address of the photo shown instead of the drawn face."
+          },
           "user_id": {
             "type": "string"
           },
@@ -31185,6 +31761,22 @@
         ],
         "properties": {
           "title": {
+            "type": "string"
+          }
+        }
+      },
+      "RequestSender": {
+        "type": "object",
+        "description": "The Vizier user who sent a message, as the code that authenticated them says.\n\n`VizierRequest::user` is a label for the agent: unlinked platform people share one, and a\nusername can change. Whatever acts with a person's access reads this instead.",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "limited": {
+            "type": "boolean",
+            "description": "The message came with a credential that reaches less than its owner does: a scoped API key."
+          },
+          "user_id": {
             "type": "string"
           }
         }
@@ -33644,6 +34236,59 @@
           }
         }
       },
+      "SharedAgent": {
+        "type": "object",
+        "description": "An agent both people may use.",
+        "required": [
+          "agent_id",
+          "name"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SharedAgents": {
+        "type": "object",
+        "required": [
+          "total",
+          "recent"
+        ],
+        "properties": {
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedAgent"
+            },
+            "description": "At most four of them: those the viewer talked to last, then by name."
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many agents both the viewer and the person may use.",
+            "minimum": 0
+          }
+        }
+      },
       "SharingResponse": {
         "type": "object",
         "required": [
@@ -35680,6 +36325,102 @@
           }
         }
       },
+      "UpdateUserProfileRequest": {
+        "type": "object",
+        "description": "What to change; an absent field keeps what is stored.",
+        "properties": {
+          "alias": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "avatar": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AvatarKind",
+                "description": "Which face is shown. `drawn` deletes the photo."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "At most 120 characters. Empty clears it."
+          },
+          "discord_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discord_username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "At most 60 characters. Empty clears it, and the username is shown."
+          },
+          "look": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Look",
+                "description": "The drawn face to keep. Kept too while a photo is shown."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the agents this person talks to are told, at most 2,000 characters. Empty clears it."
+          },
+          "photo_upload": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id of a picture the caller uploaded, for a new photo: square, 64 to 1,024 px, a PNG,\nJPEG or WebP of at most 2 MB."
+          },
+          "telegram_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "telegram_username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "welcome_done": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`true` ends the new account's first step for good."
+          }
+        }
+      },
       "UploadForm": {
         "type": "object",
         "description": "The upload form.",
@@ -36187,6 +36928,90 @@
           }
         }
       },
+      "UserProfileResponse": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "alias",
+          "welcome"
+        ],
+        "properties": {
+          "alias": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discord_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discord_username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "look": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Look",
+                "description": "The saved drawn face. Absent means the one drawn from the id."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the agents this person talks to are told. Nobody else sees it."
+          },
+          "photo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The address of the photo shown instead of the drawn face."
+          },
+          "telegram_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "telegram_username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "welcome": {
+            "type": "boolean",
+            "description": "The new account has not answered \"This is you\" yet."
+          }
+        }
+      },
       "UsingAgent": {
         "type": "object",
         "description": "An agent that uses something. Whoever sets up integrations for everyone sees all of them by\nname, also those they cannot open.",
@@ -36437,6 +37262,18 @@
               "null"
             ],
             "description": "The slug of the task this request is a scheduled run of.\n\nSet by the scheduler and by nothing else, which is what makes it safe where the\nrequest content kind is not: the dream cycle sends `Unattended` too and must not be\nattributed to the scheduler. `Default` leaves it `None` for every other construction\nsite, so no interactive turn's frontmatter changes."
+          },
+          "sender": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestSender",
+                "description": "Who sent this, when they were authenticated. Set only by the code that authenticated\nthem, journaled so a resumed turn keeps it, cleared from client input on receipt, and\nnever shown to the model."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true
           },
           "spoken": {
             "type": "boolean",
@@ -36939,6 +37776,13 @@
               "null"
             ],
             "description": "The turn ended because this turn-ending tool succeeded, not because the model answered."
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImagesMade"
+            },
+            "description": "The images generated while working on the reply."
           },
           "input_tokens": {
             "type": "integer",

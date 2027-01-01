@@ -1,3 +1,4 @@
+import type { Look } from '@vizier/design'
 import { api } from '../client'
 
 export type CurrentUser = {
@@ -7,6 +8,12 @@ export type CurrentUser = {
     permissions: string[]
     /** False for a desktop owner who skipped the password. */
     has_password?: boolean
+    /** The display name, or the username without one. These four are absent on an older server. */
+    name?: string
+    look?: Look | null
+    photo?: string | null
+    /** The new account has not answered "This is you" yet. */
+    welcome?: boolean
 }
 
 export const login = (username: string, password: string) =>
@@ -16,7 +23,7 @@ export const currentUser = () => api.get<CurrentUser>('/auth/users/me')
 
 export const setupStatus = () => api.get<{ needs_setup: boolean }>('/auth/setup-status')
 
-export type UserSummary = { user_id: string; username: string; role_id: string; role_name?: string | null; created_at: string }
+export type UserSummary = { user_id: string; username: string; role_id: string; role_name?: string | null; created_at: string; name?: string; look?: Look | null; photo?: string | null }
 
 /** Everyone, for pickers (sharing). The Users page pages its own list. */
 export const listUsers = () => api.get<UserSummary[]>('/auth/users')
@@ -36,9 +43,29 @@ export type Profile = {
     telegram_id?: string | null
     telegram_username?: string | null
     alias: string[]
+    display_name?: string | null
+    bio?: string | null
+    /** What the agents this person talks to are told. Nobody else sees it. */
+    notes?: string | null
+    look?: Look | null
+    /** The address of the photo shown instead of the drawn face. */
+    photo?: string | null
+    welcome?: boolean
+}
+/** An absent field keeps what is stored; an empty text clears it. */
+export type ProfileChange = {
+    alias?: string[]
+    display_name?: string
+    bio?: string
+    notes?: string
+    look?: Look
+    avatar?: 'drawn' | 'photo'
+    /** The id of an uploaded picture, for a new photo. */
+    photo_upload?: string
+    welcome_done?: boolean
 }
 export const myProfile = () => api.get<Profile>('/auth/users/me/profile')
-export const saveMyProfile = (body: Partial<Omit<Profile, 'user_id'>>) => api.put<Profile>('/auth/users/me/profile', body)
+export const saveMyProfile = (body: ProfileChange) => api.put<Profile>('/auth/users/me/profile', body)
 export const changePassword = (current_password: string, new_password: string) =>
     api.post<string>('/auth/change-password', { current_password, new_password })
 

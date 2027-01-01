@@ -179,6 +179,7 @@ fn record_event(
 
 /// Forget what the person typed by hand for `platform`: the proven link replaces it (#82).
 fn clear_hand_typed(conn: &sql::Connection, user_id: &str, platform: ChannelPlatform) -> Result<()> {
+    conn.lock_key(&super::user::profile_key(user_id))?;
     let data = conn
         .query_row(
             "SELECT data FROM user_profile WHERE user_id = ?1",

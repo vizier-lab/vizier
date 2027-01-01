@@ -8,6 +8,7 @@ import { getGrants, listIntegrations, setGrant } from '../api/endpoints/integrat
 import { canEditAgent, maySelfManage, usePermissions } from '../lib/access'
 import { NO_SELF_MANAGE, type AgentDraft, type SelfManage } from '../lib/agentDraft'
 import { configChanged, faceChanged, fromDetail, problems, toInput } from '../lib/agentForm'
+import { assetSrc } from '../lib/fileUrls'
 import { useHere } from '../lib/returnTo'
 import { AgentSettings, foldOf, sectionForTab, sectionOf } from '../screens/agents/settings/AgentSettings'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
@@ -16,6 +17,7 @@ import { PageFrame } from '../screens/shared/PageFrame'
 import { forgetAgentFacts } from '../screens/shared/useAgentFacts'
 import { useAction } from '../stores/actions'
 import { useAgents } from '../stores/agents'
+import { usePeopleOf } from '../stores/people'
 import { toast } from '../stores/toasts'
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -212,6 +214,7 @@ function Sharing({ agentId }: { agentId: string }) {
     }, [agentId])
 
     const nameOf = (s: ShareView) => s.username ?? users.find((u) => u.user_id === s.user_id)?.username ?? s.user_id
+    const faces = usePeopleOf((shares ?? []).map((s) => s.user_id))
     const idOf = (name: string) => shares?.find((s) => nameOf(s) === name)?.user_id ?? name
     const change = async (change: Parameters<typeof updateSharing>[1]) => {
         try {
@@ -225,7 +228,15 @@ function Sharing({ agentId }: { agentId: string }) {
     if (!shares) return <Skeleton variant="rows" lines={2} />
     return (
         <ShareList
-            people={shares.map((s) => ({ name: nameOf(s), preset: s.preset, note: unavailableNote(s.unavailable) }))}
+            people={shares.map((s) => ({
+                name: nameOf(s),
+                displayName: faces[s.user_id]?.name,
+                // An account that is gone has no card, only the name it left.
+                userId: faces[s.user_id] === null ? undefined : s.user_id,
+                look: faces[s.user_id]?.look,
+                photoSrc: assetSrc(faces[s.user_id]?.photo),
+                preset: s.preset, note: unavailableNote(s.unavailable),
+            }))}
             onRemove={(name) => void change({ remove: [idOf(name)] })}
             onPresetChange={(name, preset) => void change({ set: [{ user_id: idOf(name), preset }] })}
             onShare={(username, preset) => {

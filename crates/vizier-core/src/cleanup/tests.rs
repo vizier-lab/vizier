@@ -507,6 +507,25 @@ async fn an_upload_a_message_points_at_is_kept() {
     assert!(deps.file_manager.exists(&upload.id).await);
 }
 
+#[tokio::test]
+async fn a_profile_photo_is_kept() {
+    use crate::storage::user::{ProfilePatch, UserStorage};
+    let (deps, dir) = setup().await;
+    let photo = deps.file_manager.upload("me.png", b"x".to_vec()).await.unwrap();
+    age_upload(dir.path(), &photo.id, 2);
+    let role = deps.storage.create_role("r", vec![], false).await.unwrap();
+    let user = deps.storage.create_user("rin", "", &role.role_id).await.unwrap();
+    let patch = ProfilePatch { photo: Some(Some(photo.id.clone())), ..Default::default() };
+    deps.storage.change_user_profile(&user.user_id, patch).await.unwrap();
+
+    run_now(&deps, files(30)).await;
+    assert!(deps.file_manager.exists(&photo.id).await);
+
+    deps.storage.delete_user(&user.user_id).await.unwrap();
+    run_now(&deps, files(30)).await;
+    assert!(!deps.file_manager.exists(&photo.id).await, "nobody has it any more");
+}
+
 #[test]
 fn a_stored_attachment_names_its_upload() {
     use crate::storage::sqlite::cleanup::upload_id;

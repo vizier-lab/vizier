@@ -285,6 +285,7 @@ async fn hand_typed_ids_are_refused_shown_unverified_and_removable() {
                 telegram_id: None,
                 telegram_username: None,
                 alias: vec![],
+                ..Default::default()
             },
         )
         .await

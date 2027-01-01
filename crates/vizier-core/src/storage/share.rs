@@ -251,8 +251,8 @@ pub trait ShareStorage {
 
     async fn count_active_by_creator(&self, creator_id: &str) -> Result<usize>;
 
-    /// Enabled people whose username starts with `prefix` (case-insensitive), by username,
-    /// as `(user_id, username)`. Nothing else about them is read.
+    /// People whose username or display name starts with `prefix` (case-insensitive), by
+    /// username, as `(user_id, username)`.
     async fn search_people(&self, prefix: &str, limit: usize) -> Result<Vec<(String, String)>>;
 
     /// Delete an author's shares, and the person's place in other shares' audiences (the

@@ -252,3 +252,40 @@ async fn an_artifact_does_not_open_the_file_it_was_made_from() {
     assert_ne!(env.send(read("dan")).await.0, 200);
     assert_eq!(env.readers(&id).await, ["bob"]);
 }
+
+/// A face is for everyone signed in, and only while it is the person's photo.
+#[tokio::test]
+async fn a_profile_photo_is_seen_by_everyone_signed_in() {
+    let env = env().await;
+    let png = |side: u32| {
+        let mut bytes = std::io::Cursor::new(vec![]);
+        image::RgbImage::new(side, side).write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+        base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes.into_inner())
+    };
+    let (status, sent) =
+        env.json("bob", "POST", "/api/v1/files/upload", json!({ "file": png(128), "filename": "me.png" })).await;
+    assert_eq!(status, 201);
+    let upload = sent["data"]["file_id"].as_str().unwrap().to_string();
+
+    let profile = "/api/v1/auth/users/me/profile";
+    let change = json!({ "avatar": "photo", "photo_upload": upload });
+    let (status, refused) = env.json("eve", "PUT", profile, change.clone()).await;
+    assert_eq!((status, &refused["code"]), (422, &json!("photo_not_found")), "{refused}");
+
+    let (status, saved) = env.json("bob", "PUT", profile, change).await;
+    assert_eq!(status, 200, "{saved}");
+    let photo = saved["data"]["photo"].as_str().unwrap().rsplit('/').next().unwrap().to_string();
+    assert_ne!(photo, upload, "the photo is a picture of its own, without what the upload carried");
+    assert_eq!(env.readers(&photo).await, PEOPLE);
+    let bare = Request::builder().uri(format!("/api/v1/files/{photo}")).body(Body::empty()).unwrap();
+    assert_eq!(env.send(bare).await.0, 401);
+
+    let (_, seen) = env.json("dan", "GET", &format!("/api/v1/people?ids={},nobody", env.ids["bob"]), Value::Null).await;
+    assert_eq!(seen["data"].as_array().unwrap().len(), 1, "{seen}");
+    assert_eq!(seen["data"][0]["photo"], saved["data"]["photo"]);
+    assert!(seen["data"][0].get("notes").is_none());
+
+    let (status, _) = env.json("bob", "PUT", profile, json!({ "avatar": "drawn" })).await;
+    assert_eq!(status, 200);
+    assert!(env.readers(&photo).await.is_empty(), "a photo taken down is gone");
+}

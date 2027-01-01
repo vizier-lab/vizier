@@ -130,7 +130,7 @@ pub struct PeopleQuery {
     tag = "shares",
     operation_id = "search_share_people",
     path = "/shares/people",
-    params(("q" = String, Query, description = "Prefix match on username (≥ 2 characters)")),
+    params(("q" = String, Query, description = "Prefix match on username or display name (≥ 2 characters)")),
     responses(
         (status = 200, description = "Matching people", body = APIResponse<Vec<PersonMatch>>),
         (status = 400, description = "Query too short"),

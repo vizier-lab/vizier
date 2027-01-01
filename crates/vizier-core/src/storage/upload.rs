@@ -1,5 +1,5 @@
-//! Who an upload belongs to: the person who sent it, the conversations it was put in and the
-//! agents that wear it as their picture. `service::files::may_read` decides from this.
+//! Who an upload belongs to: the person who sent it, the conversations it was put in, the
+//! agents that wear it as their picture and whether it is a person's photo. `service::files::may_read` decides from this.
 
 use anyhow::Result;
 
@@ -16,6 +16,8 @@ pub struct UploadAccess {
     pub sessions: Vec<VizierSession>,
     /// The agents whose picture it is.
     pub faces: Vec<AgentId>,
+    /// It is somebody's profile photo, which everyone signed in may see.
+    pub person_photo: bool,
 }
 
 /// Conversation links are not written here: storage makes them in the same transaction as the

@@ -581,19 +581,24 @@ pub async fn read(
 }
 
 /// A matching user for naming in `specific` audience (`GET /shares/people?q=`).
-/// Returns only `user_id` and `username` (no email or role leaks).
+/// Only what identifies them and how they are shown.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct PersonMatch {
     pub user_id: String,
     pub username: String,
+    /// The display name, or the username without one.
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<crate::storage::user::Look>,
+    /// The address of the photo shown instead of the drawn face.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo: Option<String>,
 }
 
-/// Find people by the start of their username, for naming them in a `specific` share.
+/// Find people by the start of their username or display name, for naming them in a `specific` share.
 /// Needs a share permission (or the system role) and at least 2 characters; at most
-/// [`MAX_PEOPLE_MATCHES`] matches, each with the id and username and nothing else. (Accounts
-/// have no display name and no disabled state in this version, so there is nothing more to
-/// show or to filter.) The per-person rate limit is applied by the HTTP layer.
+/// [`MAX_PEOPLE_MATCHES`] matches. The per-person rate limit is applied by the HTTP layer.
 pub async fn search_people(
     s: &Services,
     who: &Principal,
@@ -613,7 +618,19 @@ pub async fn search_people(
         .search_people(query, MAX_PEOPLE_MATCHES)
         .await
         .map_err(|e| storage_error("Failed to search people", e))?;
-    Ok(found.into_iter().map(|(user_id, username)| PersonMatch { user_id, username }).collect())
+    let ids: Vec<String> = found.iter().map(|(id, _)| id.clone()).collect();
+    let people = super::people::by_ids(s, &ids).await?;
+    Ok(ids
+        .iter()
+        .filter_map(|id| people.iter().find(|p| &p.user_id == id))
+        .map(|p| PersonMatch {
+            user_id: p.user_id.clone(),
+            username: p.username.clone(),
+            name: p.name.clone(),
+            look: p.look.clone(),
+            photo: p.photo.clone(),
+        })
+        .collect())
 }
 
 /// A share item in a list (`GET /shares`).
@@ -1296,9 +1313,18 @@ mod service_tests {
         assert_eq!(search_people(&w.s, &w.owner, "o").await.unwrap_err().status(), 400);
         assert_eq!(search_people(&w.s, &w.owner, "  o ").await.unwrap_err().status(), 400);
         assert_eq!(search_people(&w.s, &w.plain, "ot").await.unwrap_err().status(), 403);
-        // Prefix, case-insensitive; only the id and the username come back.
+        // Prefix, case-insensitive.
         let found = search_people(&w.s, &w.owner, "OT").await.unwrap();
-        assert_eq!(found, vec![PersonMatch { user_id: w.other.user_id.clone(), username: "other".into() }]);
+        assert_eq!(
+            found,
+            vec![PersonMatch {
+                user_id: w.other.user_id.clone(),
+                username: "other".into(),
+                name: "other".into(),
+                look: None,
+                photo: None,
+            }]
+        );
         // Not a substring search, and not a wildcard one.
         assert!(search_people(&w.s, &w.owner, "ther").await.unwrap().is_empty());
         assert!(search_people(&w.s, &w.owner, "o%").await.unwrap().is_empty());

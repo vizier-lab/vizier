@@ -1570,6 +1570,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/users/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_my_profile"];
+        put: operations["update_my_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/users/me/rail": {
         parameters: {
             query?: never;
@@ -2202,6 +2218,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["list_overview_waiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/people/{user_id}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_person_card"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3824,6 +3872,15 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_PersonCard: {
+            data?: {
+                agents: components["schemas"]["SharedAgents"];
+                person: components["schemas"]["Person"];
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_PingResponse: {
             data?: {
                 alive: boolean;
@@ -4284,6 +4341,28 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_UserProfileResponse: {
+            data?: {
+                alias: string[];
+                bio?: string | null;
+                discord_id?: string | null;
+                discord_username?: string | null;
+                display_name?: string | null;
+                look?: components["schemas"]["Look"] | null;
+                /** @description What the agents this person talks to are told. Nobody else sees it. */
+                notes?: string | null;
+                /** @description The address of the photo shown instead of the drawn face. */
+                photo?: string | null;
+                telegram_id?: string | null;
+                telegram_username?: string | null;
+                user_id: string;
+                /** @description The new account has not answered "This is you" yet. */
+                welcome: boolean;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_Value: {
             data?: unknown;
             message?: string | null;
@@ -4638,8 +4717,29 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_Vec_Person: {
+            data?: {
+                bio?: string | null;
+                look?: components["schemas"]["Look"] | null;
+                /** @description The display name, or the username without one. */
+                name: string;
+                /** @description The address of the photo shown instead of the drawn face. */
+                photo?: string | null;
+                role_name?: string | null;
+                user_id: string;
+                username: string;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_Vec_PersonMatch: {
             data?: {
+                look?: components["schemas"]["Look"] | null;
+                /** @description The display name, or the username without one. */
+                name: string;
+                /** @description The address of the photo shown instead of the drawn face. */
+                photo?: string | null;
                 user_id: string;
                 username: string;
             }[];
@@ -5574,6 +5674,11 @@ export interface components {
          * @enum {string}
          */
         Audience: "specific" | "signed_in" | "public";
+        /**
+         * @description Which face is shown.
+         * @enum {string}
+         */
+        AvatarKind: "drawn" | "photo";
         BreakdownRow: {
             /** Format: int64 */
             calls: number;
@@ -6928,6 +7033,18 @@ export interface components {
             /** @default null */
             size: string | null;
         };
+        /** @description One image generation call made for a reply. */
+        ImagesMade: {
+            /**
+             * Format: double
+             * @description The estimate at the time of the reply; absent when the model has no known price.
+             */
+            cost_usd?: number | null;
+            /** Format: int64 */
+            count: number;
+            model: string;
+            provider: string;
+        };
         /** @description The import form: the file, and for a create the person's choices as JSON. */
         ImportForm: {
             /** @description `ImportChoices` as JSON; only for a create. */
@@ -7002,6 +7119,10 @@ export interface components {
             agent_id: string;
             /** @enum {string} */
             type: "setup_cleared";
+        } | {
+            /** @enum {string} */
+            type: "person_changed";
+            user_id: string;
         } | {
             /** @enum {string} */
             type: "resync";
@@ -7466,6 +7587,29 @@ export interface components {
         LoginResponse: {
             token: string;
         };
+        /**
+         * @description A drawn face: the name of every part and color, so a later change to how a face is picked
+         *     never changes one that was saved. Which parts exist is the client's knowledge.
+         */
+        Look: {
+            beard?: string | null;
+            earrings?: string | null;
+            eyebrows: string;
+            eyes: string;
+            freckles?: string | null;
+            glasses?: string | null;
+            /** @description The color behind the face, as `#rrggbb`. */
+            ground: string;
+            hair: string;
+            hair_accessories?: string | null;
+            /** @description `#rrggbb`. */
+            hair_color: string;
+            head: string;
+            mouth: string;
+            nose: string;
+            /** @description `#rrggbb`. */
+            skin: string;
+        };
         /** @description One media record made by a tool call, priced (spec 065 R10, `GET …/usage/calls`). */
         MediaCall: {
             /** Format: date-time */
@@ -7825,11 +7969,32 @@ export interface components {
             /** Format: int64 */
             tokens: number;
         };
+        /** @description What anyone signed in may know of a person. Everything else of a profile is the person's own. */
+        Person: {
+            bio?: string | null;
+            look?: components["schemas"]["Look"] | null;
+            /** @description The display name, or the username without one. */
+            name: string;
+            /** @description The address of the photo shown instead of the drawn face. */
+            photo?: string | null;
+            role_name?: string | null;
+            user_id: string;
+            username: string;
+        };
+        PersonCard: {
+            agents: components["schemas"]["SharedAgents"];
+            person: components["schemas"]["Person"];
+        };
         /**
          * @description A matching user for naming in `specific` audience (`GET /shares/people?q=`).
-         *     Returns only `user_id` and `username` (no email or role leaks).
+         *     Only what identifies them and how they are shown.
          */
         PersonMatch: {
+            look?: components["schemas"]["Look"] | null;
+            /** @description The display name, or the username without one. */
+            name: string;
+            /** @description The address of the photo shown instead of the drawn face. */
+            photo?: string | null;
             user_id: string;
             username: string;
         };
@@ -8259,6 +8424,17 @@ export interface components {
         };
         RenameTopicRequest: {
             title: string;
+        };
+        /**
+         * @description The Vizier user who sent a message, as the code that authenticated them says.
+         *
+         *     `VizierRequest::user` is a label for the agent: unlinked platform people share one, and a
+         *     username can change. Whatever acts with a person's access reads this instead.
+         */
+        RequestSender: {
+            /** @description The message came with a credential that reaches less than its owner does: a scoped API key. */
+            limited?: boolean;
+            user_id: string;
         };
         /**
          * @description Who wanted a task to exist.
@@ -8972,6 +9148,19 @@ export interface components {
             snapshot: Record<string, never>;
             title: string;
         };
+        /** @description An agent both people may use. */
+        SharedAgent: {
+            agent_id: string;
+            avatar_url?: string | null;
+            name: string;
+            profile?: components["schemas"]["AgentProfile"] | null;
+        };
+        SharedAgents: {
+            /** @description At most four of them: those the viewer talked to last, then by name. */
+            recent: components["schemas"]["SharedAgent"][];
+            /** @description How many agents both the viewer and the person may use. */
+            total: number;
+        };
         SharingResponse: {
             /** @description The ids of everyone the agent is shared with. */
             shared_to: string[];
@@ -9631,6 +9820,29 @@ export interface components {
             /** @description Shares to create or change, each at a preset. */
             set?: components["schemas"]["SetShare"][];
         };
+        /** @description What to change; an absent field keeps what is stored. */
+        UpdateUserProfileRequest: {
+            alias?: string[] | null;
+            avatar?: components["schemas"]["AvatarKind"] | null;
+            /** @description At most 120 characters. Empty clears it. */
+            bio?: string | null;
+            discord_id?: string | null;
+            discord_username?: string | null;
+            /** @description At most 60 characters. Empty clears it, and the username is shown. */
+            display_name?: string | null;
+            look?: components["schemas"]["Look"] | null;
+            /** @description What the agents this person talks to are told, at most 2,000 characters. Empty clears it. */
+            notes?: string | null;
+            /**
+             * @description The id of a picture the caller uploaded, for a new photo: square, 64 to 1,024 px, a PNG,
+             *     JPEG or WebP of at most 2 MB.
+             */
+            photo_upload?: string | null;
+            telegram_id?: string | null;
+            telegram_username?: string | null;
+            /** @description `true` ends the new account's first step for good. */
+            welcome_done?: boolean | null;
+        };
         /** @description The upload form. */
         UploadForm: {
             /**
@@ -9793,6 +10005,23 @@ export interface components {
             id: string;
             name: string;
         };
+        UserProfileResponse: {
+            alias: string[];
+            bio?: string | null;
+            discord_id?: string | null;
+            discord_username?: string | null;
+            display_name?: string | null;
+            look?: components["schemas"]["Look"] | null;
+            /** @description What the agents this person talks to are told. Nobody else sees it. */
+            notes?: string | null;
+            /** @description The address of the photo shown instead of the drawn face. */
+            photo?: string | null;
+            telegram_id?: string | null;
+            telegram_username?: string | null;
+            user_id: string;
+            /** @description The new account has not answered "This is you" yet. */
+            welcome: boolean;
+        };
         /**
          * @description An agent that uses something. Whoever sets up integrations for everyone sees all of them by
          *     name, also those they cannot open.
@@ -9894,6 +10123,7 @@ export interface components {
              *     site, so no interactive turn's frontmatter changes.
              */
             scheduled_task?: string | null;
+            readonly sender?: components["schemas"]["RequestSender"] | null;
             /**
              * @description The request came from speech in a live voice session that reads its reply aloud.
              *
@@ -10065,6 +10295,8 @@ export interface components {
             duration: string;
             /** @description The turn ended because this turn-ending tool succeeded, not because the model answered. */
             ended_by_tool?: string | null;
+            /** @description The images generated while working on the reply. */
+            images?: components["schemas"]["ImagesMade"][];
             /** Format: int64 */
             input_tokens: number;
             model?: string | null;
@@ -15443,6 +15675,64 @@ export interface operations {
             };
         };
     };
+    get_my_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's own profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_UserProfileResponse"];
+                };
+            };
+        };
+    };
+    update_my_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description The profile as now stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_UserProfileResponse"];
+                };
+            };
+            /** @description `photo_too_large` */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_long`, `bad_look`, `bad_photo`, `photo_not_found` or `connect_required`; nothing was changed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_rail: {
         parameters: {
             query?: never;
@@ -17308,6 +17598,66 @@ export interface operations {
             };
         };
     };
+    list_people: {
+        parameters: {
+            query: {
+                /** @description User ids, comma-separated, at most 100 */
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Those who exist, in no particular order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_Person"];
+                };
+            };
+            /** @description More than 100 ids */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_person_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The person */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person, and the agents both they and the caller may use */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PersonCard"];
+                };
+            };
+            /** @description No such person */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ping: {
         parameters: {
             query?: never;
@@ -18184,7 +18534,7 @@ export interface operations {
     search_share_people: {
         parameters: {
             query: {
-                /** @description Prefix match on username (≥ 2 characters) */
+                /** @description Prefix match on username or display name (≥ 2 characters) */
                 q: string;
             };
             header?: never;

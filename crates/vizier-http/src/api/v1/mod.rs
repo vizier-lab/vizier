@@ -20,6 +20,7 @@ pub mod catalogue;
 pub mod agent_changes;
 pub mod collections;
 pub mod connections;
+pub mod people;
 pub mod rail;
 pub mod search;
 pub mod embedding;
@@ -93,6 +94,17 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
             "/auth/users/me/rail",
             get(rail::get)
                 .put(rail::put)
+                .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
+        )
+        // People as anyone signed in sees them.
+        .route(
+            "/people",
+            get(people::list)
+                .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
+        )
+        .route(
+            "/people/{user_id}/card",
+            get(people::card)
                 .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
         // Setup routes (public - only works when no users exist)

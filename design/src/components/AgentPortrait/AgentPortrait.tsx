@@ -36,6 +36,8 @@ export type AgentPortraitProps = {
   model?: string;
   /** The person who owns the agent, without the @; shown as "@rani" under its name. */
   owner?: string;
+  /** What the owner is called, shown in place of the username. */
+  ownerName?: string;
   /** What it can do, as a row of icons below the rule. */
   capabilities?: readonly AgentCapability[];
   /** Metavizier: it looks after other agents, and a crown in the live colour sits beside its name. */
@@ -49,7 +51,7 @@ export type AgentPortraitProps = {
  * icons and its model. Always the size of a trading card (5:7), whatever it says.
  * It is only read, never pressed; `AgentPortraits` shows it beside a small face or a name.
  */
-export function AgentPortrait({ agentId, name, imageSrc, description, model, owner, capabilities, managesAgents, className, ...rest }: AgentPortraitProps) {
+export function AgentPortrait({ agentId, name, imageSrc, description, model, owner, ownerName, capabilities, managesAgents, className, ...rest }: AgentPortraitProps) {
   const color = useAgentNameColor(agentId);
   const style = useSigilProfile(agentId)?.style ?? "sigil";
   const dots = !imageSrc && style === "sigil";
@@ -89,7 +91,7 @@ export function AgentPortrait({ agentId, name, imageSrc, description, model, own
               <span aria-hidden className="shrink-0 type-mono-xs text-faint">
                 ·
               </span>
-              <span className="min-w-0 flex-1 truncate type-small text-muted">@{owner}</span>
+              <span className="min-w-0 flex-1 truncate type-small text-muted">{ownerName ?? `@${owner}`}</span>
             </>
           )}
         </div>

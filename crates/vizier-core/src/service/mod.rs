@@ -27,6 +27,8 @@ pub mod users;
 pub mod roles;
 pub mod api_keys;
 pub mod profile;
+mod profile_photo;
+pub mod people;
 pub mod platform_links;
 pub mod rail;
 pub mod search;

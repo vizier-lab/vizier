@@ -16,7 +16,7 @@ The role permission is the **only** control over who can create shares of any au
 
 Chosen at creation, one per share, and never widened afterwards:
 
-- **Specific people**: named users of the instance.
+- **Specific people**: named users of the instance, found by the start of their name or username.
 - **Anyone signed in** on this instance.
 - **Anyone with the link**: no sign-in needed.
 

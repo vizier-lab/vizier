@@ -258,19 +258,25 @@ impl ShareStorage for SqlStorage {
 
     async fn search_people(&self, prefix: &str, limit: usize) -> Result<Vec<(String, String)>> {
         // `LIKE` wildcards in what the person typed are literal characters.
-        let escaped = prefix
-            .to_lowercase()
-            .replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_");
+        let pattern = |text: &str| {
+            let literal = text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+            format!("{literal}%")
+        };
         let conn = self.conn.lock()?;
         let mut stmt = conn.prepare(
-            r#"SELECT user_id, username FROM "user"
-               WHERE LOWER(username) LIKE ?1 ESCAPE '\'
-               ORDER BY username LIMIT ?2"#,
+            // SQLite lowers only ASCII, so a name is also matched as it was typed (?3).
+            &format!(
+                r#"SELECT u.user_id, u.username FROM "user" u
+                   LEFT JOIN user_profile p ON p.user_id = u.user_id
+                   WHERE LOWER(u.username) LIKE ?1 ESCAPE '\'
+                      OR LOWER({name}) LIKE ?1 ESCAPE '\'
+                      OR {name} LIKE ?3 ESCAPE '\'
+                   ORDER BY u.username LIMIT ?2"#,
+                name = conn.dialect().json_text("p.data", &["display_name"])
+            ),
         )?;
         let rows = stmt
-            .query_map(params![format!("{escaped}%"), limit as i64], |row| {
+            .query_map(params![pattern(&prefix.to_lowercase()), limit as i64, pattern(prefix)], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
             })?
             .collect::<crate::storage::sql::Result<Vec<_>>>()?;
@@ -515,6 +521,17 @@ mod tests {
         // `_` and `%` are not wildcards.
         assert_eq!(names(s.search_people("al_", 10).await.unwrap()), ["al_x"]);
         assert!(s.search_people("%", 10).await.unwrap().is_empty());
+        // A display name counts as well, and only from its start.
+        let bob = s.get_user("bob").await.unwrap().unwrap().user_id;
+        let patch = crate::storage::user::ProfilePatch {
+            display_name: Some(Some("Élodie 50%".into())),
+            ..Default::default()
+        };
+        s.change_user_profile(&bob, patch).await.unwrap();
+        assert_eq!(names(s.search_people("Élo", 10).await.unwrap()), ["bob"]);
+        assert_eq!(names(s.search_people("bo", 10).await.unwrap()), ["bob"]);
+        assert!(s.search_people("50", 10).await.unwrap().is_empty());
+        assert!(s.search_people("Él%", 10).await.unwrap().is_empty());
         assert!(s.search_people("a'; DROP TABLE \"user\";--", 10).await.unwrap().is_empty());
     }
 

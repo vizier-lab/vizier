@@ -42,7 +42,9 @@ POST /api/v1/auth/login
 | Method | Path | Permission | Description |
 |--------|------|------------|-------------|
 | `GET` | `/auth/users/me` | any | Current user, role, permissions |
-| `GET` / `PUT` | `/auth/users/me/profile` | any | Profile used to build the agent's owner prompt: `alias[]`. The old `discord_*` and `telegram_*` fields are read-only; a new value is refused with `422 connect_required` |
+| `GET` / `PUT` | `/auth/users/me/profile` | any | Your [profile](../configuration/user-profile.md): `alias[]`, `display_name`, `bio`, `notes`, `look` (the drawn face), `avatar` (`drawn` or `photo`, with `photo_upload`: the id of a file you uploaded), `welcome_done`. An absent field keeps what is stored, an empty text clears it, and a refused one (`too_long`, `bad_look`, `bad_photo`, `photo_not_found`, `photo_too_large`) changes nothing. The old `discord_*` and `telegram_*` fields are read-only; a new value is refused with `422 connect_required` |
+| `GET` | `/people?ids=a,b` | any | The name, username, role, bio and face of up to 100 people. Unknown ids are left out |
+| `GET` | `/people/{user_id}/card` | any | One person, and the agents you both can use: how many, and the four you talked to last |
 | `GET` / `PUT` | `/auth/users/me/rail` | any | Your rail's order and folders: `{agents}`, a list of tiles and folders. `GET` answers `arrangement: null` until one is saved; `PUT` without `agents` is refused. `422 rail_invalid`, `422 rail_empty_update`. See [Arranging the Rail](../configuration/rail.md) |
 | `GET` | `/auth/users/me/connections` | any | `links` (connected accounts), `unverified` (old hand-typed ids), `events` (recent changes). See [Connected Accounts](../configuration/channel-identities.md) |
 | `POST` | `/auth/users/me/connections/preview` | any | `{ "code" }`: what confirming would connect, without using the code |
@@ -177,7 +179,7 @@ Under `/agents/{id}/channel/{channel_id}`. The WebUI uses `channel_id = "vizier-
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/topics` | Topics in this channel (`topic_id`, `title`, `is_thinking`) |
-| `GET` | `/topic/{topic_id}/history?before=<ts>&limit=<n>` | History entries (requests, responses, tool calls, commands, checkpoints) |
+| `GET` | `/topic/{topic_id}/history?before=<ts>&limit=<n>` | History entries (requests, responses, tool calls, commands, checkpoints). A request sent by a signed-in person has `sender.user_id`, the id to ask [`/people`](#account) about; `user` is the username they had then, which may since belong to someone else |
 | `GET` | `/topic/{topic_id}/detail` | Session detail |
 | `DELETE` | `/topic/{topic_id}` | Delete the session and its history |
 | `ANY` | `/topic/{topic_id}/chat` | **WebSocket** upgrade |
