@@ -14,9 +14,9 @@ type Reacts = Record<string, string[]>;
 /** Only the agent can react here, so the pill has no face. Not a button: there is nothing to press. */
 function ReactPill({ reacts }: { reacts: Reacts }) {
   return (
-    <div className="absolute -bottom-13 left-8 flex w-max items-center gap-4">
+    <div className="absolute -bottom-16 left-8 flex w-max items-center gap-4">
       {Object.keys(reacts).map((emoji) => (
-        <span key={emoji} role="img" title="Aria" aria-label={`${emoji} from Aria`} className="inline-flex h-23 animate-rise-in items-center rounded-pill border border-border-strong bg-surface px-8 type-small motion-reduce:animate-none">
+        <span key={emoji} role="img" title="Aria" aria-label={`${emoji} from Aria`} className="inline-flex h-29 min-w-36 animate-rise-in items-center justify-center rounded-pill border border-border-strong bg-surface px-8 text-[17px] leading-none motion-reduce:animate-none">
           {emoji}
         </span>
       ))}
@@ -26,7 +26,7 @@ function ReactPill({ reacts }: { reacts: Reacts }) {
 
 const Said = ({ time, text, reacts }: { time: string; text: string; reacts?: Reacts }) => (
   // Built for real, UserMessage takes `reactions` and puts them on its own bubble.
-  <UserMessage name="You" seed="you" time={time} className={reacts && "[&_[data-bubble]]:relative [&_[data-bubble]]:mb-13"}>
+  <UserMessage name="You" seed="you" time={time} className={reacts && "[&_[data-bubble]]:relative [&_[data-bubble]]:mb-16"}>
     <p>{text}</p>
     {reacts && <ReactPill reacts={reacts} />}
   </UserMessage>
