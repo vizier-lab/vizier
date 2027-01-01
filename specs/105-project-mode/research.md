@@ -31,7 +31,7 @@
 
 **Rationale**: scripts are the only way an agent reaches tools, so this one place is enough. A hook (`on_nested_tool_call`) was considered, but hooks rewrite a call and hold no turn context.
 
-**Classifier**: none. A model can be talked round by what it reads, adds delay to each call and gives different answers on different days. One may later turn an allow into an ask, never the reverse.
+**Classifier**: none at first; changed by R15. The objections still shape it: a model can be talked round by what it reads, adds delay and gives different answers on different days, so the rules decide first and it gets only what they leave open.
 
 ## R5. Tools that reach the host another way
 
@@ -114,3 +114,39 @@ A commit alone does not prove a requirement; it is shown beside the evidence. Th
 **Decision**: the system prompt says when to propose. `project_propose_spec` ends the turn with a card, and is no longer offered in that session once used. Declining is remembered for the session.
 
 **Rationale**: "at most once" is then held by the engine, not by the model's memory. A session stands for a task here.
+
+## R15. Auto: a reviewer in the person's place
+
+**Problem**: under `balanced` nearly every command asks. The more that asks, the less each question is read.
+
+**What others found**
+
+| Source | Finding |
+|---|---|
+| Anthropic, March 2026 | People accept 93% of prompts. Its classifier sees the person's messages and the tool calls, not the agent's prose or tool results. 0.4% of 10,000 real calls wrongly stopped; **17% of 52 real overeager actions missed** |
+| Anthropic, August 2026 | With dangerous commands swapped in for 1,053 paid testers, people caught 13.6% and auto mode 89%. Exfiltration is never approved. On by default for most plans since |
+| OpenAI Codex, April 2026 | The reviewer acts only at the sandbox's edge. People are stopped about 200 times less often; 90.3% of overeager actions caught, on synthetic cases. “Should not be treated as a guarantee of security” |
+| Cursor, June 2026 | Allow list and sandbox first, a small model for the rest. About 4% of reviewed actions blocked; 7% of chats interrupted |
+| Ji et al., arXiv 2604.04978 v2 | Independent, on deliberately vague requests: **81% of actions beyond the request were not stopped**. 36.8% of state changes went through file edits the classifier never sees |
+
+All but the last are vendors measuring their own product. The last used one model, 128 prompts and four invented operations tasks, and its authors say it does not carry over to everyday use. Together they support Auto as a better use of attention than approving each command. They do not support it as a security boundary.
+
+**Decision**: a built-in preset, `auto`. The rules of R4 run first and unchanged. What they would ask goes to a model call made by the engine ([contract](contracts/action-review.md)), which answers `allow`, `refuse` or `ask`.
+
+- **Not shown the agent's case.** Neither its replies nor a command's `intent`, and no tool results: that is where a hostile page speaks. OpenAI does show these; we follow Anthropic.
+- **The person's words are checked by code.** For what leaves the machine or the project, an allow must quote the person, and the engine looks the quote up. The known failure is a model that finds something shaped like approval. This stops invented approval, not approval that is read too widely.
+- **Some things stay with the person**: secrets, the settings, raising rights, git's own files, and the project's `ask` rules.
+- **A person's own `allow` rules keep working**, broad ones too. Claude Code sets rules such as `python *` aside in auto mode, since they skip the classifier. Here the person decided that any command may be allowed for good, so the docs warn instead.
+- **Failure asks.** Trigger triage fails open, as an outage must not hide an event. This fails to the person.
+- **A file never turns it on.** `auto` widens, so R6 covers it.
+- **It is what a new project is offered**, decided by the person who asked for this feature, before figures of our own. The file is still created by them, and the choice says what Auto can't promise.
+
+**Where the call is made**: the engine. The desktop app has no provider keys on a server account, and `/btw` carries the whole agent, allows five questions a minute and would show the reviewer everything it must not see. Trigger triage already makes this kind of call. The engine's part is about an action of a client tool, not about projects, so apps or Companion mode could use it later.
+
+**Gap we share**: edits in the project are not reviewed, here or under `balanced`, and the tests run without asking, so an agent can write a program and have the tests run it. The reviewer is given the project files a command starts, which covers part of this. An OS sandbox is what would close it.
+
+**Left out**: a fast first pass before a slower one (few actions reach the reviewer, so measure first); project rules in plain words for the reviewer (`allow`, `ask` and `deny` cover the need so far); reviewing what tools return for hidden instructions.
+
+**Alternatives**: a longer list of harmless commands (helps `ls`, not `node build.mjs`); a sandbox first (the better boundary, but different on each system and much more work, and it still needs someone to answer at its edge).
+
+**Sources**: <https://www.anthropic.com/engineering/claude-code-auto-mode>, <https://claude.com/blog/auto-mode-default-in-claude-code>, <https://alignment.openai.com/auto-review>, <https://developers.openai.com/codex/concepts/sandboxing/auto-review.md>, <https://cursor.com/blog/auto-review>, <https://arxiv.org/abs/2604.04978>

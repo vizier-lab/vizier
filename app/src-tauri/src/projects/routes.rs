@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{
-    Refused, changes,
+    Refused, SETTINGS_LOCAL, changes,
     git::{Git, status, worktree},
     host::{Answer, Event, ProjectsHost},
     instructions,
@@ -88,6 +88,11 @@ struct Branch {
     create: bool,
     #[serde(default)]
     worktree: bool,
+}
+
+#[derive(Deserialize)]
+struct Chosen {
+    preset: String,
 }
 
 #[derive(Deserialize)]
@@ -253,6 +258,14 @@ impl Routes<'_> {
                 self.host.tell(Event::changed(id, vec![]));
                 Ok(Value::Null)
             }
+            ("POST", ["settings", "preset"]) => {
+                let Chosen { preset } = input(body)?;
+                approvals::choose(self.store, id, &place()?, &preset)?;
+                self.host.tell(Event::changed(id, vec![SETTINGS_LOCAL.into()]));
+                Ok(Value::Null)
+            }
+            ("GET", ["reviews"]) => Ok(json!(self.store.reviews(id, topic)?)),
+            ("POST", ["reviews", review, "allow"]) => self.host.overrule(self.store, &project, topic, review),
             ("GET", ["approvals"]) => Ok(json!(self.store.pending(id, topic)?)),
             ("POST", ["approvals", approval]) => {
                 let Answered { answer } = input(body)?;
@@ -413,6 +426,7 @@ impl Routes<'_> {
             "worktree": place.cwd != place.root,
             "changed": status.map(|s| git.changed(&s)).unwrap_or_default(),
             "preset": settings.preset,
+            "presets": settings.presets,
             "settings": settings.change,
             "instructions": instructions::read(&place.cwd).map(|i| i.file).into_iter().collect::<Vec<_>>(),
         }))

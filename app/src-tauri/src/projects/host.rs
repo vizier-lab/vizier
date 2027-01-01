@@ -23,10 +23,12 @@ use super::{
     new_id,
     path::Place,
     policy::{
-        action::Action,
+        action::{Action, Kind},
         approvals::{self, InForce},
-        decide::Decision,
+        settings::AUTO,
+        decide::{Decision, Review},
     },
+    review::{self, Outcome, Reviewed, Reviewer, Tally, Verdict},
     runs::Running,
     skills,
     store::{self, Approval, Project, Run, Store},
@@ -44,6 +46,7 @@ pub enum Event {
     Changed { project_id: String, paths: Vec<String> },
     Run { project_id: String, topic_id: String, run: Box<Run> },
     Approval { project_id: String, topic_id: String },
+    Review { project_id: String, topic_id: String },
 }
 
 impl Event {
@@ -79,6 +82,8 @@ pub struct ProjectsHost {
     waiting: Mutex<HashMap<String, oneshot::Sender<bool>>>,
     /// Calls under way, by their id, to be ended.
     calls: Mutex<HashMap<String, watch::Sender<bool>>>,
+    /// How the reviewer's answers went in each conversation.
+    tally: Mutex<Tally>,
     /// How many calls work in each folder.
     busy: Mutex<HashMap<PathBuf, usize>>,
 }
@@ -146,6 +151,29 @@ struct Prepared {
     actions: Vec<Action>,
     key: String,
     decision: Decision,
+    /// The project's own files it runs, where a reviewer reads them.
+    started: Vec<review::Started>,
+}
+
+impl Prepared {
+    /// What stands for the whole call: the part that always asks, else the first.
+    fn about(&self) -> Option<&Action> {
+        self.actions.iter().find(|a| a.always.is_some()).or(self.actions.first())
+    }
+
+    fn target(&self, request: &CallRequest) -> String {
+        (self.entry.target)(&request.args).or_else(|| self.about().map(|a| a.target.clone())).unwrap_or_default()
+    }
+}
+
+/// What the reviewer's answer comes to for a call.
+enum Judged {
+    /// With the review that let it; none where the person had said yes.
+    Goes(Option<String>),
+    /// With what the agent is told.
+    Stops(Value),
+    /// The person is asked, with why it was left to them.
+    Asks(String),
 }
 
 impl ProjectsHost {
@@ -162,6 +190,7 @@ impl ProjectsHost {
             writing: Mutex::default(),
             waiting: Mutex::default(),
             calls: Mutex::default(),
+            tally: Mutex::default(),
             busy: Mutex::default(),
         }
     }
@@ -233,11 +262,12 @@ impl ProjectsHost {
     // ---- calls
 
     /// Runs one tool for the agent. What stands in its way comes back as a result with `status`.
-    pub async fn call(self: &Arc<Self>, account: &str, request: CallRequest) -> Value {
+    /// `reviewer` answers for the person where their settings let it.
+    pub async fn call(self: &Arc<Self>, account: &str, reviewer: &dyn Reviewer, request: CallRequest) -> Value {
         let (cancel, cancelled) = watch::channel(false);
         let call_id = request.call_id.clone();
         held(&self.calls).insert(call_id.clone(), cancel);
-        let answer = self.run_call(account.to_string(), request, cancelled).await;
+        let answer = self.run_call(account.to_string(), reviewer, request, cancelled).await;
         held(&self.calls).remove(&call_id);
         answer.unwrap_or_else(told)
     }
@@ -257,10 +287,11 @@ impl ProjectsHost {
         let actions = (entry.needs)(&request.args, &place)?;
         let decision = approvals::in_force(&store, &project.id, &place)?.decide(&actions);
         let key = store::call_key(&request.tool, &request.args, &place.cwd);
-        Ok(Prepared { entry, store, project, place, actions, key, decision })
+        let started = if matches!(decision, Decision::Ask { review: Some(_), .. }) { review::started(&actions, &place) } else { vec![] };
+        Ok(Prepared { entry, store, project, place, actions, key, decision, started })
     }
 
-    async fn run_call(self: &Arc<Self>, account: String, request: CallRequest, mut cancelled: watch::Receiver<bool>) -> Result<Value> {
+    async fn run_call(self: &Arc<Self>, account: String, reviewer: &dyn Reviewer, request: CallRequest, mut cancelled: watch::Receiver<bool>) -> Result<Value> {
         let request = Arc::new(request);
         let prepare = || {
             let (host, account, request) = (self.clone(), account.clone(), request.clone());
@@ -268,14 +299,35 @@ impl ProjectsHost {
         };
         let mut ready = prepare().await?;
         let _busy = self.works_in(&ready.place.cwd);
-        if let Decision::Ask { reason, rule } = ready.decision.clone() {
-            if let Some(refusal) = self.ask(&ready, &request, reason, rule, &mut cancelled).await? {
-                return Ok(refusal);
+        let mut let_by = None;
+        if let Decision::Ask { mut reason, rule, review } = ready.decision.clone() {
+            // Once they were asked about this very call it stays theirs, and a no stays a no.
+            let review = match review {
+                Some(_) if ready.store.is_theirs(&ready.project.id, &request.topic_id, &ready.key)? => None,
+                review => review,
+            };
+            let judged = match review {
+                Some(review) if !ready.store.spend(&ready.project.id, &request.topic_id, &ready.key)? => Some(self.review(&ready, &request, &reason, review, reviewer, &mut cancelled).await?),
+                // The person's yes was there already.
+                Some(_) => Some(Judged::Goes(None)),
+                None => None,
+            };
+            match judged {
+                Some(Judged::Goes(id)) => let_by = id,
+                Some(Judged::Stops(refusal)) => return Ok(refusal),
+                asks => {
+                    if let Some(Judged::Asks(why)) = asks {
+                        reason = format!("{reason} {why}");
+                    }
+                    if let Some(refusal) = self.ask(&ready, &request, reason, rule, &mut cancelled).await? {
+                        return Ok(refusal);
+                    }
+                }
             }
             // The yes was to what was asked. A link or a setting may have changed while it waited.
             let again = prepare().await?;
-            if again.actions != ready.actions || again.place != ready.place {
-                return Ok(json!({ "status": "needs_approval", "message": "What this does changed while the person was asked. Try again to ask anew." }));
+            if again.actions != ready.actions || again.place != ready.place || (review.is_some() && again.started != ready.started) {
+                return Ok(json!({ "status": "needs_approval", "message": "What this does changed before it could run. Try again to ask anew." }));
             }
             ready = again;
         }
@@ -290,6 +342,10 @@ impl ProjectsHost {
             let Prepared { entry, store, project, place, .. } = ready;
             let at = At::new(&host, &store, &project, &request.topic_id, &place, cancelled);
             let answer = (entry.run)(request.args.clone(), &at);
+            if let (Some(review), Some(run)) = (&let_by, answer.as_ref().ok().and_then(|a| a["run_id"].as_str())) {
+                store.review_ran(review, run)?;
+                host.tell(Event::Review { project_id: project.id.clone(), topic_id: request.topic_id.clone() });
+            }
             let paths = at.changed.take();
             if !paths.is_empty() {
                 host.tell(Event::changed(&project.id, paths));
@@ -299,18 +355,55 @@ impl ProjectsHost {
         .await
     }
 
+    /// Asks the reviewer, and keeps what it decided.
+    async fn review(self: &Arc<Self>, ready: &Prepared, request: &CallRequest, reason: &str, review: Review, reviewer: &dyn Reviewer, cancelled: &mut watch::Receiver<bool>) -> Result<Judged> {
+        let about = ready.about();
+        let (kind, target) = (about.map_or(Kind::Shell, |a| a.kind), ready.target(request));
+        let body = {
+            let (store, project, place, started) = (ready.store.clone(), ready.project.clone(), ready.place.clone(), ready.started.clone());
+            let (topic, target, reason) = (request.topic_id.clone(), target.clone(), reason.to_string());
+            blocking(move || review::Case { store: &store, project: &project, topic: &topic, place: &place, kind, target: &target, reason: &reason, needs_request: review.needs_request, started: &started }.body()).await?
+        };
+        let conversation = format!("{}/{}", ready.project.id, request.topic_id);
+        let answer = tokio::select! {
+            answer = review::ask(reviewer, &self.tally, &ready.project.agent_id, &conversation, body) => answer,
+            _ = cancelled.wait_for(|end| *end) => return Ok(Judged::Stops(json!({ "status": "cancelled", "message": "The call was cancelled." }))),
+        };
+        let outcome = match answer.verdict {
+            Verdict::Ask => return Ok(Judged::Asks(answer.reason)),
+            Verdict::Allow => Outcome::Allowed,
+            Verdict::Refuse => Outcome::Refused,
+        };
+        let made = Reviewed { id: new_id("v"), call_id: request.call_id.clone(), kind, target, outcome, reason: answer.reason, asked_in: answer.asked_in, run_id: None };
+        ready.store.add_review(&ready.project.id, &request.topic_id, &ready.key, &made)?;
+        self.tell(Event::Review { project_id: ready.project.id.clone(), topic_id: request.topic_id.clone() });
+        Ok(match outcome {
+            Outcome::Refused => Judged::Stops(json!({
+                "status": "denied",
+                "message": format!("A reviewer, standing in for the person, turned this back: {} Look for a safer way to what the person asked for, or go on without it and say so. Don’t try to do the same thing by a detour.", made.reason),
+            })),
+            _ => Judged::Goes(Some(made.id)),
+        })
+    }
+
+    /// The person allows once what the reviewer turned back. The call is over, so the agent is told.
+    pub fn overrule(&self, store: &Store, project: &Project, topic: &str, id: &str) -> Result<Value> {
+        let made = store.overrule(&project.id, topic, id)?.ok_or_else(|| super::refuse("answered", "This was allowed already."))?;
+        self.tell(Event::Review { project_id: project.id.clone(), topic_id: topic.into() });
+        Ok(json!({ "resume": { "call_id": made.call_id, "text": format!("What was turned back earlier, `{}`, is now allowed once. Make the same call again now.", made.target) } }))
+    }
+
     /// Asks the person and waits. None when they said yes; else what the agent is told.
     async fn ask(self: &Arc<Self>, ready: &Prepared, request: &CallRequest, reason: String, rule: Option<String>, cancelled: &mut watch::Receiver<bool>) -> Result<Option<Value>> {
         let (store, project, topic, key) = (&ready.store, ready.project.id.clone(), request.topic_id.clone(), ready.key.clone());
         if store.spend(&project, &topic, &key)? {
             return Ok(None);
         }
-        // What stands for the whole call: the part that always asks, else the first.
-        let about = ready.actions.iter().find(|a| a.always.is_some()).or(ready.actions.first());
+        let about = ready.about();
         let asked = Approval {
             id: new_id("a"),
-            kind: about.map_or(super::policy::action::Kind::Shell, |a| a.kind),
-            target: (ready.entry.target)(&request.args).or_else(|| about.map(|a| a.target.clone())).unwrap_or_default(),
+            kind: about.map_or(Kind::Shell, |a| a.kind),
+            target: ready.target(request),
             intent: (ready.entry.intent)(&request.args),
             reason,
             rule,
@@ -382,8 +475,9 @@ fn notes(store: &Store, project: &Project, place: &Place, proposed: bool) -> Res
     let branch = Git::new(&place.cwd).status().and_then(|s| s.branch);
     let on = branch.map_or_else(String::new, |b| format!(", on branch {b}"));
     let own = if place.cwd == place.root { "" } else { ", in a worktree of this conversation's own" };
+    let rest = if preset == AUTO { "is reviewed first, and asks the person only where that is left open" } else { "asks the person by itself" };
     let mut notes = vec![clipped(format!(
-        "The person has the project \"{}\" open beside this chat{on}{own}. Work in it only with the project_ tools; paths are from its folder. Permissions: {preset}. What they don't cover asks the person by itself.",
+        "The person has the project \"{}\" open beside this chat{on}{own}. Work in it only with the project_ tools; paths are from its folder. Permissions: {preset}. What they don't cover {rest}.",
         project.name
     ))];
     if let Some(found) = instructions::read(&place.cwd).filter(|i| !i.text.is_empty()) {

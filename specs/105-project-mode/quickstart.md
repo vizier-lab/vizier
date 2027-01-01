@@ -79,3 +79,13 @@ Start any local page and have the agent open it. The tab shows it with the compo
 ## 10. Live model (not dummyplug)
 
 Ask for a typo fix: no spec is proposed. Ask for a change across several modules: a spec is proposed once; decline, and it is not proposed again in that session.
+
+## 11. Auto
+
+`app/src-tauri/tests/projects.rs` does most of this with a stand-in model. By hand, choose **Auto** from the first button of the **Project** tab, and give the agent a reviewer under **Config → Model → Action review**:
+
+1. `run_command` `ls`, reviewer says allow: it runs without a card, and its line says it was reviewed.
+2. `run_command` `git push`, reviewer says allow with words the person never typed: the card appears.
+3. Reviewer says refuse: the agent gets `denied` with the reason. Press **Allow once** on the line: the agent is told and the same call runs once.
+4. Reviewer answers nonsense, or not within 20 seconds: the card appears and says why.
+5. `run_command` `cat .env`: the card appears and the reviewer is never called.

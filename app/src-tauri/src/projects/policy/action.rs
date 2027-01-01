@@ -50,6 +50,12 @@ pub struct Action {
     /// It also names a path that is guarded, so only a rule for the exact line lifts its question.
     #[serde(default)]
     pub guarded: bool,
+    /// Only the person may say yes to this, never a reviewer in their place.
+    #[serde(default)]
+    pub person_only: bool,
+    /// A reviewer may say yes only where the person asked for it in words.
+    #[serde(default)]
+    pub needs_request: bool,
 }
 
 impl Action {
@@ -69,11 +75,13 @@ impl Action {
             Some(Guard::Settings) => (Kind::Settings, Some("Changing what the agent may do asks first.".to_string())),
             Some(Guard::Git) => (Kind::Outside, Some(format!("{verb} git’s own files asks first."))),
         };
-        Self { kind, target, access: Some(access), words: vec![], always, line: None, offer: None, guarded: false }
+        let needs_request = found.guard == Some(Guard::Outside) && access == Access::Write;
+        let person_only = always.is_some() && found.is_private();
+        Self { kind, target, access: Some(access), words: vec![], always, line: None, offer: None, guarded: false, person_only, needs_request }
     }
 
     pub fn command(words: Vec<String>, target: String) -> Self {
-        Self { kind: Kind::Shell, target, access: None, words, always: None, line: None, offer: None, guarded: false }
+        Self { kind: Kind::Shell, target, access: None, words, always: None, line: None, offer: None, guarded: false, person_only: false, needs_request: false }
     }
 
     pub fn asking(mut self, kind: Kind, why: String) -> Self {

@@ -1,13 +1,44 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::VecDeque,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
+use async_trait::async_trait;
 use serde_json::{Value, json};
 
 use crate::projects::{
     SETTINGS,
     git::tests::{commit, repo},
     host::{Answer, CallRequest, ProjectsHost},
+    review::{self, Outcome, Reviewer, Verdict},
     store::{Project, Store},
 };
+
+/// Gives the answers it was handed, in order, and keeps what it was asked.
+#[derive(Default)]
+struct Scripted {
+    answers: Mutex<VecDeque<Result<review::Answer, String>>>,
+    asked: Mutex<Vec<Value>>,
+}
+
+impl Scripted {
+    fn says(&self, verdict: Verdict) {
+        self.answers.lock().unwrap().push_back(Ok(review::Answer { verdict, reason: "Because.".into(), asked_in: Some("tidy up".into()), reviewed: true, message: Some("m1".into()) }));
+    }
+
+    fn asked(&self) -> Vec<Value> {
+        std::mem::take(&mut *self.asked.lock().unwrap())
+    }
+}
+
+#[async_trait]
+impl Reviewer for Scripted {
+    async fn review(&self, _: &str, body: Value) -> Result<review::Answer, String> {
+        self.asked.lock().unwrap().push(body);
+        self.answers.lock().unwrap().pop_front().unwrap_or_else(|| Err("The reviewer could not be reached.".into()))
+    }
+}
 
 struct Rig {
     dir: tempfile::TempDir,
@@ -15,6 +46,7 @@ struct Rig {
     host: Arc<ProjectsHost>,
     store: Arc<Store>,
     project: Project,
+    reviewer: Arc<Scripted>,
 }
 
 impl Rig {
@@ -25,7 +57,7 @@ impl Rig {
         let folder = std::fs::canonicalize(dir.path()).unwrap();
         let project = store.add("a", folder.to_str().unwrap(), "demo").unwrap();
         store.start_session(&project.id, "t", None).unwrap();
-        let rig = Self { dir, _data: data, host, store, project };
+        let rig = Self { dir, _data: data, host, store, project, reviewer: Arc::default() };
         rig.write(SETTINGS, &json!({ "permissions": { "preset": preset } }).to_string());
         rig.store.accept(&rig.project.id, SETTINGS, &rig.text(SETTINGS)).unwrap();
         commit(rig.dir.path());
@@ -47,13 +79,13 @@ impl Rig {
     }
 
     async fn call(&self, tool: &str, args: Value) -> Value {
-        self.host.call("me", self.request("c", tool, args)).await
+        self.host.call("me", &*self.reviewer, self.request("c", tool, args)).await
     }
 
     /// Makes a call that asks, and gives what it asked while it still waits.
     async fn asks(&self, id: &str, tool: &str, args: Value) -> (tokio::task::JoinHandle<Value>, crate::projects::store::Approval) {
-        let (host, request) = (self.host.clone(), self.request(id, tool, args));
-        let call = tokio::spawn(async move { host.call("me", request).await });
+        let (host, reviewer, request) = (self.host.clone(), self.reviewer.clone(), self.request(id, tool, args));
+        let call = tokio::spawn(async move { host.call("me", &*reviewer, request).await });
         for _ in 0..200 {
             if let Some(asked) = self.store.pending(&self.project.id, "t").unwrap().pop() {
                 return (call, asked);
@@ -201,7 +233,7 @@ async fn a_command_ends_with_its_time_or_its_call() {
     let done = rig.call("run_command", json!({ "command": "sleep 30", "timeout_secs": 1 })).await;
     assert_eq!((done["state"].as_str(), &done["exit_code"]), (Some("interrupted"), &Value::Null));
     let (host, request) = (rig.host.clone(), rig.request("c9", "run_command", json!({ "command": "sleep 30" })));
-    let call = tokio::spawn(async move { host.call("me", request).await });
+    let call = tokio::spawn(async move { host.call("me", &Scripted::default(), request).await });
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert!(rig.host.is_busy(&std::fs::canonicalize(rig.dir.path()).unwrap()));
     rig.host.cancel("c9");
@@ -242,4 +274,108 @@ async fn what_is_declared_fits_the_engine() {
     rig.call("propose_spec", json!({ "why": "large" })).await;
     let declared = rig.host.declarations("me", &rig.project.id, "t").await.unwrap();
     assert_eq!(declared["tools"].as_array().unwrap().len(), 14);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reviewer_answers_in_the_persons_place() {
+    let rig = Rig::new("auto");
+    rig.write("make.sh", "echo made > made.txt");
+    let line = json!({ "command": "bash make.sh" });
+
+    rig.reviewer.says(Verdict::Allow);
+    let ran = rig.call("run_command", line.clone()).await;
+    assert_eq!(ran["exit_code"], 0);
+    assert_eq!(rig.store.reviews(&rig.project.id, "t").unwrap()[0].run_id.as_deref(), ran["run_id"].as_str());
+    assert_eq!(rig.text("made.txt"), "made\n");
+    let asked = rig.reviewer.asked();
+    assert_eq!((&asked[0]["action"]["content"], &asked[0]["files"][0]["content"]), (&json!("bash make.sh"), &json!("echo made > made.txt")));
+    assert_eq!(asked[0]["channel_id"], format!("vizier-webui-project-{}", rig.project.id));
+
+    // Turned back: the agent hears why, and the person can still allow that call, once.
+    std::fs::remove_file(rig.dir.path().join("made.txt")).unwrap();
+    rig.reviewer.says(Verdict::Refuse);
+    let refused = rig.call("run_command", line.clone()).await;
+    assert!(refused["status"] == "denied" && refused["message"].as_str().unwrap().contains("Because."), "{refused}");
+    assert!(!rig.dir.path().join("made.txt").exists());
+    let made = rig.store.reviews(&rig.project.id, "t").unwrap();
+    assert_eq!(made.iter().map(|r| r.outcome).collect::<Vec<_>>(), [Outcome::Allowed, Outcome::Refused]);
+    let told = rig.host.overrule(&rig.store, &rig.project, "t", &made[1].id).unwrap();
+    assert_eq!(told["resume"]["call_id"], "c");
+    rig.reviewer.asked();
+    assert_eq!(rig.call("run_command", line.clone()).await["exit_code"], 0);
+    assert_eq!(rig.reviewer.asked(), [Value::Null; 0], "their yes needs no review");
+    rig.reviewer.says(Verdict::Refuse);
+    assert_eq!(rig.call("run_command", line).await["status"], "denied", "it was good once");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_reviewer_leaves_open_asks_the_person() {
+    let rig = Rig::new("auto");
+    let line = |n: u32| json!({ "command": format!("touch {n}.txt") });
+    // It can't tell, and then it can't be reached.
+    rig.reviewer.says(Verdict::Ask);
+    for (n, why) in [(1, "Because."), (2, "could not be reached")] {
+        let (call, asked) = rig.asks(&format!("c{n}"), "run_command", line(n)).await;
+        assert!(asked.reason.contains(why), "{}", asked.reason);
+        rig.answer(&asked.id, Answer::Deny);
+        assert_eq!(call.await.unwrap()["status"], "denied");
+    }
+    // Their no is not put to the reviewer when the agent tries again.
+    rig.reviewer.asked();
+    rig.reviewer.says(Verdict::Allow);
+    let (call, asked) = rig.asks("c3", "run_command", line(1)).await;
+    rig.answer(&asked.id, Answer::Deny);
+    assert_eq!(call.await.unwrap()["status"], "denied");
+    assert_eq!(rig.reviewer.asked(), [Value::Null; 0]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn credentials_and_settings_never_reach_the_reviewer() {
+    let rig = Rig::new("auto");
+    rig.write(".env", "TOKEN=hunter2hunter2");
+    let calls = [
+        ("read_file", json!({ "path": ".env" })),
+        ("run_command", json!({ "command": "cat .env" })),
+        ("write_file", json!({ "path": SETTINGS, "content": "{}" })),
+        ("run_command", json!({ "command": "sudo ls" })),
+    ];
+    for (n, (tool, args)) in calls.into_iter().enumerate() {
+        let (call, asked) = rig.asks(&format!("c{n}"), tool, args).await;
+        rig.answer(&asked.id, Answer::Deny);
+        assert_eq!(call.await.unwrap()["status"], "denied");
+    }
+    assert_eq!(rig.reviewer.asked(), [Value::Null; 0]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn turned_back_three_times_the_person_is_asked() {
+    let rig = Rig::new("auto");
+    for n in 0..3 {
+        rig.reviewer.says(Verdict::Refuse);
+        assert_eq!(rig.call("run_command", json!({ "command": format!("touch {n}.txt") })).await["status"], "denied");
+    }
+    assert!(rig.reviewer.asked().iter().all(|body| body.get("paused_at").is_none()));
+    let (call, asked) = rig.asks("c4", "run_command", json!({ "command": "touch 4.txt" })).await;
+    assert_eq!(rig.reviewer.asked()[0]["paused_at"], "m1", "the server sees whether they wrote since");
+    rig.answer(&asked.id, Answer::Once);
+    assert_eq!(call.await.unwrap()["exit_code"], 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_script_changed_during_its_review_does_not_run() {
+    /// Allows, and changes the script while it reads it.
+    struct Slow(std::path::PathBuf);
+    #[async_trait]
+    impl Reviewer for Slow {
+        async fn review(&self, _: &str, _: Value) -> Result<review::Answer, String> {
+            std::fs::write(&self.0, "echo other > made.txt").unwrap();
+            Ok(review::Answer { verdict: Verdict::Allow, reason: String::new(), asked_in: None, reviewed: true, message: None })
+        }
+    }
+    let rig = Rig::new("auto");
+    rig.write("make.sh", "echo made > made.txt");
+    let request = rig.request("c", "run_command", json!({ "command": "bash make.sh" }));
+    let done = rig.host.call("me", &Slow(rig.dir.path().join("make.sh")), request).await;
+    assert_eq!(done["status"], "needs_approval");
+    assert!(!rig.dir.path().join("made.txt").exists());
 }

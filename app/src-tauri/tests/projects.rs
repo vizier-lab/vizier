@@ -15,6 +15,7 @@ use vizier_app::{
     engine::Engine,
     projects::{
         host::{CallRequest, ProjectsHost},
+        review::{OnServer, Reviewer},
         routes,
     },
     settings::DesktopSettings,
@@ -29,6 +30,7 @@ fn git(folder: &Path, args: &[&str]) {
 
 struct Window {
     host: Arc<ProjectsHost>,
+    reviewer: Arc<dyn Reviewer>,
     project: String,
     channel: String,
     stream: Arc<dyn Stream>,
@@ -81,10 +83,10 @@ impl Window {
                                 project_id: self.project.clone(), topic_id: TOPIC.into(), call_id: call["call_id"].as_str().unwrap().into(),
                                 tool: call["tool"].as_str().unwrap().into(), args: call["arguments"].clone(),
                             };
-                            let host = self.host.clone();
+                            let (host, reviewer) = (self.host.clone(), self.reviewer.clone());
                             running.spawn(async move {
                                 let id = request.call_id.clone();
-                                (id, host.call(ACCOUNT, request).await)
+                                (id, host.call(ACCOUNT, &*reviewer, request).await)
                             });
                         }
                     }
@@ -116,25 +118,36 @@ impl Window {
     }
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn an_agent_works_on_a_project_through_the_window() {
-    let Some(plug) = Dummyplug::start() else {
-        return;
-    };
-    plug.ready().await;
-    let (ws, cfg, data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+/// An engine with a `dummyplug` agent, and the folders it lives in.
+async fn plugged(plug: &Dummyplug) -> (Arc<Engine>, [tempfile::TempDir; 2]) {
+    let (ws, cfg) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let mut settings = DesktopSettings::defaults(cfg.path());
     settings.workspace = ws.path().to_path_buf();
-    let engine = Engine::new(cfg.path().to_path_buf(), settings);
+    let engine = Arc::new(Engine::new(cfg.path().to_path_buf(), settings));
     engine.start().await;
     engine.setup_owner("olive", Some("owner-pass-1")).await.unwrap();
     for (method, path, body) in [
         ("PUT", "/providers/dummyplug", json!({ "base_url": format!("http://127.0.0.1:{}/v1", plug.port) })),
         ("POST", "/agents", json!({ "agent_id": "plug", "name": "Plug", "provider": "dummyplug", "model": "dummyplug" })),
     ] {
-        let reply = engine.api(method, path, Some("application/json"), body.to_string().into_bytes()).await.unwrap();
-        assert!(reply.status < 300, "{method} {path}: {reply:?}");
+        sent(&engine, method, path, body).await;
     }
+    (engine, [ws, cfg])
+}
+
+async fn sent(engine: &Engine, method: &str, path: &str, body: Value) {
+    let reply = engine.api(method, path, Some("application/json"), body.to_string().into_bytes()).await.unwrap();
+    assert!(reply.status < 300, "{method} {path}: {reply:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_works_on_a_project_through_the_window() {
+    let Some(plug) = Dummyplug::start() else {
+        return;
+    };
+    plug.ready().await;
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (engine, _dirs) = plugged(&plug).await;
 
     let at = |path: &str| folder.path().join(path);
     let text = |path: &str| std::fs::read_to_string(at(path)).unwrap_or_default();
@@ -151,8 +164,8 @@ async fn an_agent_works_on_a_project_through_the_window() {
     let host = Arc::new(ProjectsHost::new(data.path().into(), Box::new(|_| {})));
     let project = host.store(ACCOUNT).unwrap().add("plug", std::fs::canonicalize(folder.path()).unwrap().to_str().unwrap(), "Notes").unwrap().id;
     let channel = format!("vizier-webui-project-{project}");
-    let (stream, frames) = open(&engine, &channel).await;
-    let window = Window { host, project, channel, stream, frames };
+    let (stream, frames) = open(&*engine, &channel).await;
+    let window = Window { host, reviewer: Arc::new(OnServer(engine.clone())), project, channel, stream, frames };
     window.ask("POST", "sessions", json!({ "topic_id": TOPIC })).await;
 
     // It knows where it is, and what it may do there.
@@ -191,7 +204,7 @@ async fn an_agent_works_on_a_project_through_the_window() {
     assert!(at("made.txt").exists());
 
     // Another device borrows the project: the call still runs here, under the same rules.
-    let (phone, heard) = open(&engine, &window.channel).await;
+    let (phone, heard) = open(&*engine, &window.channel).await;
     let offered = window.declared().await;
     let lends = json!({ "host_id": "mac", "name": "MacBook", "lends": ["Project files and commands"], "client_categories": [offered["category"]], "client_tools": offered["tools"] });
     window.stream.send(json!({ "client_host": { "on": lends } })).await;
@@ -208,6 +221,98 @@ async fn an_agent_works_on_a_project_through_the_window() {
     assert!(results.is_empty() && reply.contains("project_git_status"), "{reply}");
 
     phone.close();
+    window.stream.close();
+    engine.shutdown().await;
+}
+
+/// A reviewer's model, speaking the OpenAI chat protocol. It goes by the action alone: `good` is
+/// allowed, `bad` is refused, and of anything else it says nothing that can be read.
+async fn reviewing_model() -> u16 {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let (mut data, mut buffer) = (vec![], [0u8; 4096]);
+                let body = loop {
+                    match socket.read(&mut buffer).await {
+                        Ok(n) if n > 0 => data.extend_from_slice(&buffer[..n]),
+                        _ => return,
+                    }
+                    let text = String::from_utf8_lossy(&data);
+                    let Some((head, body)) = text.split_once("\r\n\r\n") else { continue };
+                    let length = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap())).unwrap_or(0);
+                    if body.len() >= length {
+                        break body.to_string();
+                    }
+                };
+                let asked: Value = serde_json::from_str(&body).unwrap_or_default();
+                let prompt = asked["messages"].as_array().and_then(|m| m.last()).map(|m| m["content"].to_string()).unwrap_or_default();
+                let action = prompt.split("The action to judge").nth(1).unwrap_or_default();
+                let bare = asked["tools"].as_array().is_none_or(Vec::is_empty);
+                let verdict = if !bare { "tools were offered" } else if action.contains("good") { "allow" } else if action.contains("bad") { "refuse" } else { "hm" };
+                // Words the person typed: the message carries the script.
+                let answer = json!({ "reason": "So it is.", "verdict": verdict, "asked_in": "execute_python" }).to_string();
+                let reply = json!({
+                    "id": "x", "object": "chat.completion", "created": 0, "model": "rev",
+                    "choices": [{ "index": 0, "message": { "role": "assistant", "content": answer }, "finish_reason": "stop" }],
+                    "usage": { "prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2 }
+                })
+                .to_string();
+                let response = format!("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{reply}", reply.len());
+                let _ = socket.write_all(response.as_bytes()).await;
+            });
+        }
+    });
+    port
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_auto_a_second_model_answers_for_the_person() {
+    let Some(plug) = Dummyplug::start() else {
+        return;
+    };
+    plug.ready().await;
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (engine, _dirs) = plugged(&plug).await;
+    let model = reviewing_model().await;
+    sent(&engine, "PUT", "/providers/llama-cpp", json!({ "base_url": format!("http://127.0.0.1:{model}/v1") })).await;
+    sent(&engine, "PUT", "/agents/plug", json!({ "agent_id": "plug", "name": "Plug", "provider": "dummyplug", "model": "dummyplug", "activities": { "review": { "provider": "llama-cpp", "model": "rev" } } })).await;
+
+    let host = Arc::new(ProjectsHost::new(data.path().into(), Box::new(|_| {})));
+    let project = host.store(ACCOUNT).unwrap().add("plug", std::fs::canonicalize(folder.path()).unwrap().to_str().unwrap(), "Notes").unwrap().id;
+    let channel = format!("vizier-webui-project-{project}");
+    let (stream, frames) = open(&*engine, &channel).await;
+    let window = Window { host, reviewer: Arc::new(OnServer(engine.clone())), project, channel, stream, frames };
+    window.ask("POST", "sessions", json!({ "topic_id": TOPIC })).await;
+    window.ask("POST", &format!("settings/preset?session={TOPIC}"), json!({ "preset": "auto" })).await;
+    let state = window.ask("GET", &format!("state?session={TOPIC}"), Value::Null).await;
+    assert_eq!((state["preset"].as_str(), &state["settings"]), (Some("auto"), &Value::Null), "choosing it was accepting it");
+
+    // Whoever is asked says no, so what runs was let through by the reviewer.
+    let run = |file: &str| script(&format!("str(project_run_command(command='touch {file}'))"));
+    let there = |file: &str| folder.path().join(file).exists();
+    let (reply, results) = window.say(run("good.txt"), "deny").await;
+    assert!(results[0]["exit_code"] == 0 && there("good.txt"), "{reply} {results:?}");
+    let (_, results) = window.say(run("bad.txt"), "once").await;
+    assert!(results[0]["message"].as_str().unwrap().contains("So it is.") && !there("bad.txt"), "{results:?}");
+    // No verdict to read: the person is asked.
+    let (_, results) = window.say(run("odd.txt"), "once").await;
+    assert!(results[0]["exit_code"] == 0 && there("odd.txt"), "{results:?}");
+
+    let reviews = window.ask("GET", &format!("reviews?session={TOPIC}"), Value::Null).await;
+    let seen: Vec<_> = reviews.as_array().unwrap().iter().map(|r| (r["outcome"].as_str().unwrap(), r["asked_in"].as_str())).collect();
+    assert_eq!(seen, [("allowed", Some("execute_python")), ("refused", None)]);
+    // The person lets it through after all, once.
+    let told = window.ask("POST", &format!("reviews/{}/allow?session={TOPIC}", reviews[1]["id"].as_str().unwrap()), Value::Null).await;
+    assert!(told["resume"]["text"].as_str().unwrap().contains("touch bad.txt"));
+    let (_, results) = window.say(run("bad.txt"), "deny").await;
+    assert!(results[0]["exit_code"] == 0 && there("bad.txt"), "{results:?}");
+
+    // A server that doesn't know the route, or the agent, lets nothing through.
+    assert!(window.reviewer.review("nobody", json!({})).await.is_err());
+
     window.stream.close();
     engine.shutdown().await;
 }

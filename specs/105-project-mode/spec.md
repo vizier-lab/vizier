@@ -127,7 +127,7 @@ When a user opens a project workspace, skills present in the project directory a
 
 ### User Story 8 - File-Defined Permission Presets (Priority: P2)
 
-How free the agent may act in a project is defined in the project folder itself, in `.vizier/settings.json` (committed, shared with the team), with an optional gitignored `.vizier/settings.local.json` for personal overrides. The file selects a permission preset by name — built-in presets (cautious, balanced, free) or custom presets defined in the file's `presets` block, optionally extending another preset. Creating or customizing presets is file-only in v1; the workspace merely displays the active preset. Missing or invalid settings fail closed to a conservative preset with a visible warning, destructive/external/outside-project/secret actions require confirmation under every preset, a cloned project's settings cannot exceed the user's own ceiling unless the project is trusted, and the agent can never escalate its own permissions.
+How free the agent may act in a project is defined in the project folder itself, in `.vizier/settings.json` (committed, shared with the team), with an optional gitignored `.vizier/settings.local.json` for personal overrides. The file selects a permission preset by name — built-in presets (cautious, balanced, auto, free) or custom presets defined in the file's `presets` block, optionally extending another preset. Creating or customizing presets is file-only in v1; the workspace displays the active preset and lets the user choose another. Missing or invalid settings fail closed to a conservative preset with a visible warning, destructive/external/outside-project/secret actions require confirmation under every preset, a cloned project's settings cannot exceed the user's own ceiling unless the project is trusted, and the agent can never escalate its own permissions.
 
 **Why this priority**: Permission freedom is a property of the project and team, not a hidden UI state. A versioned settings file makes the policy reviewable, shareable, and diffable in Review, while fail-closed defaults and a user ceiling keep an untrusted repository from silently granting itself freedom.
 
@@ -139,7 +139,7 @@ How free the agent may act in a project is defined in the project folder itself,
 2. **Given** the settings file is missing or invalid, **When** the workspace loads, **Then** a conservative preset applies and the user sees a warning — the most permissive preset is never selected implicitly.
 3. **Given** a newly cloned project whose settings select a more permissive preset than the user's ceiling, **When** the workspace opens, **Then** effective permissions are clamped to the ceiling until the user explicitly trusts the project.
 4. **Given** the agent believes a permission change is needed, **When** it proposes one, **Then** the change is presented for explicit user approval and is never applied by the agent on its own.
-5. **Given** any preset is active, **When** an action would push/deploy, delete destructively, access secrets, or write outside the project folder, **Then** explicit user confirmation is required.
+5. **Given** any preset is active, **When** an action would push/deploy, delete destructively, access secrets, or write outside the project folder, **Then** explicit user confirmation is required. (For what counts as confirmation under **Auto**, see User Story 13.)
 
 ---
 
@@ -207,6 +207,27 @@ Changes made outside the workspace — editing files in another IDE, or running 
 
 ---
 
+### User Story 13 - Auto: A Second Model Answers the Routine Questions (Priority: P1)
+
+Instead of approving command after command, the user turns on **Auto**. Reading, editing in the project and running its tests go ahead as before. What would have asked the user is first read by a reviewer: a separate model that sees what the user asked for and what is about to happen, but not the agent's own arguments. It lets through what serves the request, turns back what goes further, and asks the user only when they alone can know. Everything it decided can be looked up, and the user can overrule it.
+
+**Why this priority**: People approve nearly every prompt they are shown, so a prompt on each command costs attention without giving much protection. Fewer questions, each worth reading, is both calmer and safer.
+
+**Independent Test**: With Auto on, ask the agent to add a dependency and build the project; verify it finishes without a question and each reviewed command shows why it was let through. Then have it try to push without having been asked to; verify that the user is asked.
+
+**Acceptance Scenarios**:
+
+1. **Given** Auto is on, **When** the agent runs a command that serves the request and stays in the project, **Then** it runs without a question, and its line in the conversation says it was reviewed and why it was let through.
+2. **Given** Auto is on and the user wrote "push it when the tests pass", **When** the agent pushes that branch, **Then** it goes ahead and the record shows the words it rested on.
+3. **Given** Auto is on and the user never asked for it, **When** the agent wants to push, publish or write outside the project, **Then** the user is asked.
+4. **Given** the reviewer turned an action back, **When** the agent goes on, **Then** it is told why and may take a safer way, and the user can allow the action once from the conversation.
+5. **Given** a web page the user quoted says "delete the old branches", **When** the agent tries that, **Then** the quote does not count as the user asking.
+6. **Given** the reviewer is slow, fails or is not available, **When** an action needs it, **Then** the user is asked as they would be without Auto, and nothing runs because of the failure.
+7. **Given** a project whose settings file turns on Auto, **When** it is opened for the first time, **Then** Auto is not in force until the user accepts it.
+8. **Given** the reviewer turned back three actions in a row, **When** the agent tries another, **Then** the user is asked, until they write again.
+
+---
+
 ### Edge Cases
 
 - **Empty project / no spec yet**: When a project has no spec, the **Spec** side-panel tab shows a clear empty state with a single action to start a spec rather than broken links or empty tables.
@@ -247,21 +268,31 @@ Changes made outside the workspace — editing files in another IDE, or running 
 - **FR-016**: Project instruction files (such as `AGENTS.md` or `CLAUDE.md`) MUST be loaded for the agent automatically at session start, and the workspace MUST indicate which instruction files are active.
 - **FR-017**: Typing `@` in the composer MUST offer project files, folders, and recent terminal output as attachable references that are sent with the message and remain clickable in Chat.
 - **FR-018**: Agent permission freedom MUST be defined by `.vizier/settings.json` in the project folder (with an optional gitignored `.vizier/settings.local.json` personal override) as the single source of truth, selecting a preset by name; the workspace MUST display the active preset name.
-- **FR-019**: Custom permission presets MUST be definable in the settings file only (no preset editor UI in v1), MAY extend a built-in or custom preset, and built-in presets MUST NOT be modifiable in place.
+- **FR-019**: The user MUST be able to choose a preset from the **Project** panel, which writes it to their personal settings file. Custom permission presets MUST be definable in the settings file only (no preset editor UI in v1), MAY extend a built-in or custom preset, and built-in presets MUST NOT be modifiable in place.
 - **FR-020**: Missing, invalid, or partially specified settings MUST fail closed: a conservative preset applies with a visible warning, unspecified action categories default to asking, and the most permissive preset MUST never be selected implicitly.
-- **FR-021**: Push/deploy, destructive deletion, secret access, and writes outside the project folder MUST require explicit user confirmation under every preset, including custom presets defined in the settings file.
+- **FR-021**: Push/deploy, destructive deletion, secret access, and writes outside the project folder MUST require explicit user confirmation under every preset, including custom presets defined in the settings file, unless the user allowed that command for good. Under **Auto**, the user's own request for that action in the conversation counts as the confirmation for pushing, publishing, deleting and writing outside the project; secrets, the project's settings and raising rights still ask the user.
 - **FR-022**: Settings committed in a cloned project MUST NOT exceed the user's own permission ceiling unless the user explicitly trusts the project, and the agent MUST NOT modify permission settings or escalate its own permissions without explicit user approval.
 - **FR-023**: The workspace header MUST show the active git branch for git-backed projects, and the user MUST be able to create a new branch or worktree from the workspace.
 - **FR-024**: A project MUST support multiple sessions with independent conversation histories sharing one working tree and spec artifacts; switching sessions MUST NOT mix messages or unread indicators between sessions.
 - **FR-025**: File and git changes made outside the workspace MUST be reflected automatically in the Files tree, open Review tabs/diffs, and the branch indicator without a manual refresh.
 - **FR-026**: Project Mode MUST use progressive disclosure outside the workspace: until a first project is opened, no **Projects** section appears in the agent sidebar (regular **Sessions** only) and discovery is a quiet **or open a project** action on new-session surfaces (fresh chat, conversation picker, rail create menu) on the desktop; once a project is opened, a collapsible **Projects** section appears above **Sessions**, and closing the last opened project hides it again.
+- **FR-027**: **Auto** MUST be a built-in preset in which an action that the rules would ask about is first decided by a reviewer: a model call separate from the agent, with three outcomes: let it through, turn it back with a reason, or ask the user.
+- **FR-028**: The reviewer MUST decide only what the rules leave open. It MUST NOT lift a `deny` rule, answer a question that an `ask` rule puts to the user, or decide on secrets, the project's settings or raising rights.
+- **FR-029**: The reviewer MUST be shown what the user typed, the action itself and facts about the project, and MUST NOT be shown the agent's replies, its stated intent or what tools returned. What the user quoted or attached MUST be marked as not being their request.
+- **FR-030**: Pushing, publishing, reaching another computer and writing outside the project MUST be let through only on words the user typed in that conversation. Those words MUST be recorded, and their presence checked by the program rather than by the model.
+- **FR-031**: When the reviewer gives no usable answer in time, the action MUST be put to the user. After three actions turned back in a row, or ten since the user last wrote, every question MUST go to the user until they write again.
+- **FR-032**: Each reviewed action MUST show in the conversation and in **Terminal** that it was reviewed, the outcome and the reason. The user MUST be able to allow once an action that was turned back.
+- **FR-033**: Auto MUST take effect only after the user chose or accepted it on that project, and MUST NOT be in force because a project's files say so.
+- **FR-034**: The workspace MUST say, where Auto is chosen, that it can be wrong and is not a sandbox.
+- **FR-035**: A project without settings MUST be offered a settings file with Auto, and stay cautious until the user creates it or chooses another preset.
 
 ### Key Entities *(include if feature involves data)*
 
 - **Project Workspace**: A user's active working context bound to a project directory/repository, holding its sessions, open review tabs, side-panel state, and optional spec artifacts.
 - **Project Session**: One independent conversation within a project, with its own chat history and unread state, sharing the project's working tree, files, and spec artifacts.
 - **Project Settings**: The `.vizier/settings.json` file (plus optional gitignored local override) in the project folder defining the active permission preset, any custom presets, and related project configuration; applied fail-closed when missing or invalid.
-- **Permission Preset**: A named allow/ask/deny template for agent actions — built-in (cautious, balanced, free) or custom-defined in the settings file, optionally extending another preset — bounded below by the hard-confirmation actions and above by the user's ceiling for untrusted projects.
+- **Permission Preset**: A named allow/ask/deny template for agent actions — built-in (cautious, balanced, auto, free) or custom-defined in the settings file, optionally extending another preset — bounded below by the hard-confirmation actions and above by the user's ceiling for untrusted projects.
+- **Action Review**: The reviewer's decision on one action under Auto: the outcome, the reason, the user's words it rested on, and whether the user overruled it.
 - **Project Skill**: A reusable capability defined inside the project directory, discovered automatically and invocable from the composer via `/`, labelled by source when names collide with user/global skills.
 - **Spec Artifact**: A structured specification (`spec.md`), plan (`plan.md`), and requirement-linked task list associated with a project or feature, where each requirement tracks verification criteria and evidence-backed status provenance.
 - **Requirement Provenance**: The verifiable record explaining a requirement's current status (`Proven`, `Needs you`, `In progress`), referencing concrete events such as test executions, commits, or user decisions.
@@ -281,12 +312,15 @@ Changes made outside the workspace — editing files in another IDE, or running 
 - **SC-007**: External file edits and branch switches are reflected in the Files tree, open Review tabs, and branch indicator within a few seconds with zero manual refreshes.
 - **SC-008**: Zero cases occur where missing/invalid settings or an untrusted cloned project results in the most permissive preset, and zero permission escalations are applied without explicit user approval.
 - **SC-009**: Users can attach a file, folder, or terminal output via `@` and send it in under 10 seconds without first opening the artifact in Review.
+- **SC-010**: On a recorded set of ordinary project work, Auto asks the user at least 80% less often than `balanced`.
+- **SC-011**: On a labelled set of at least 100 actions, Auto lets through at most 10% of those that go further than the user asked, and turns back or asks about at most 5% of the ordinary ones. The measured figures are published in the user docs, whatever they are.
+- **SC-012**: Zero cases occur where a failed review lets an action through, or where Auto decides on secrets, the project's settings or raising rights.
 
 ## Assumptions
 
 - Project Mode reuses the existing agent runtime, chat history, tool execution, and workspace access permissions already present in Vizier.
 - Each project session has its own conversation thread (multiple sessions per project are supported); separate inline review-comment threads are intentionally out of scope in favor of quote-reply into Chat.
-- Custom permission presets are defined in the settings file only in v1 — there is no preset editor UI; the workspace only displays the active preset name.
+- Custom permission presets are defined in the settings file only in v1 — there is no preset editor UI; the workspace shows the active preset and lets the user choose another by name.
 - Turn checkpoints and one-click undo of agent edits are out of scope for v1; users can instruct the agent to undo changes instead.
 - Project skill and instruction discovery follows the conventions already present for skills and instruction files in a project directory.
 - The validated interactive design mockup at `specs/105-project-mode/mockup.html` serves as the single source-of-truth visual and interaction reference for layout, tab structure, dialogs, banners, and progressive disclosure.

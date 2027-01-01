@@ -13,10 +13,18 @@ use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
-use super::{epoch_millis, new_id, policy::action::Kind, refuse, sha256};
+use super::{
+    epoch_millis, new_id,
+    policy::action::Kind,
+    refuse,
+    review::Reviewed,
+    sha256,
+};
 
 /// Runs kept for each conversation, besides those that prove something.
 const MAX_RUNS: u32 = 200;
+/// What the reviewer decided, kept for each conversation.
+const MAX_REVIEWS: u32 = 500;
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS project (
@@ -36,6 +44,11 @@ CREATE TABLE IF NOT EXISTS project_approval (
     call_id TEXT NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL, reason TEXT NOT NULL, rule TEXT,
     state TEXT NOT NULL, created_at INTEGER NOT NULL, answered_at INTEGER, intent TEXT);
 CREATE INDEX IF NOT EXISTS project_approval_topic ON project_approval (project_id, topic, state);
+CREATE TABLE IF NOT EXISTS project_review (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL, topic TEXT NOT NULL, call_key TEXT NOT NULL,
+    call_id TEXT NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL, outcome TEXT NOT NULL,
+    reason TEXT NOT NULL, asked_in TEXT, run_id TEXT, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS project_review_topic ON project_review (project_id, topic, created_at);
 CREATE TABLE IF NOT EXISTS project_run (
     id TEXT PRIMARY KEY, project_id TEXT NOT NULL, topic TEXT NOT NULL, by TEXT NOT NULL, command TEXT NOT NULL,
     cwd TEXT NOT NULL, state TEXT NOT NULL, exit_code INTEGER, output TEXT NOT NULL DEFAULT '',
@@ -179,6 +192,11 @@ fn approval(row: &Row<'_>) -> rusqlite::Result<Approval> {
     Ok(Approval { id: row.get(0)?, kind: from_word(row.get(1)?)?, target: row.get(2)?, reason: row.get(3)?, rule: row.get(4)?, call_id: row.get(5)?, intent: row.get(6)? })
 }
 
+const REVIEW: &str = "id, call_id, kind, target, outcome, reason, asked_in, run_id";
+fn reviewed(row: &Row<'_>) -> rusqlite::Result<Reviewed> {
+    Ok(Reviewed { id: row.get(0)?, call_id: row.get(1)?, kind: from_word(row.get(2)?)?, target: row.get(3)?, outcome: from_word(row.get(4)?)?, reason: row.get(5)?, asked_in: row.get(6)?, run_id: row.get(7)? })
+}
+
 const RUN: &str = "id, by, command, state, exit_code, output, truncated, duration_ms, topic, cwd, head, checks, started_at";
 fn run(row: &Row<'_>) -> rusqlite::Result<Run> {
     Ok(Run {
@@ -289,6 +307,7 @@ impl Store {
         let mut db = self.db();
         let work = db.transaction()?;
         work.execute("DELETE FROM project_session WHERE project_id = ?1 AND topic = ?2", [project_id, topic])?;
+        work.execute("DELETE FROM project_review WHERE project_id = ?1 AND topic = ?2", [project_id, topic])?;
         work.execute("UPDATE project_approval SET state = 'cancelled' WHERE project_id = ?1 AND topic = ?2 AND state IN ('pending', 'allowed')", [project_id, topic])?;
         work.execute(
             "DELETE FROM project_run WHERE project_id = ?1 AND topic = ?2 AND state != 'running' AND id NOT IN (SELECT run_id FROM project_evidence WHERE run_id IS NOT NULL)",
@@ -380,6 +399,15 @@ impl Store {
         Ok(Some(db.query_row(&format!("SELECT {APPROVAL} FROM project_approval WHERE id = ?1"), [id], approval)?))
     }
 
+    /// Whether this very call is the person's to answer: they were asked about it and have not
+    /// answered yet, or said no.
+    pub fn is_theirs(&self, project_id: &str, topic: &str, call_key: &str) -> Result<bool> {
+        Ok(self
+            .db()
+            .prepare_cached("SELECT 1 FROM project_approval WHERE project_id = ?1 AND topic = ?2 AND call_key = ?3 AND state IN ('pending', 'denied')")?
+            .exists([project_id, topic, call_key])?)
+    }
+
     /// Spends a yes given to this very call. It is good once.
     pub fn spend(&self, project_id: &str, topic: &str, call_key: &str) -> Result<bool> {
         let spent = self.db().execute(
@@ -387,6 +415,49 @@ impl Store {
             [project_id, topic, call_key],
         )?;
         Ok(spent > 0)
+    }
+
+    // ---- reviews
+
+    pub fn add_review(&self, project_id: &str, topic: &str, call_key: &str, made: &Reviewed) -> Result<()> {
+        let db = self.db();
+        db.execute(
+            "INSERT INTO project_review (id, project_id, topic, call_key, call_id, kind, target, outcome, reason, asked_in, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![made.id, project_id, topic, call_key, made.call_id, word(made.kind), made.target, word(made.outcome), made.reason, made.asked_in, epoch_millis()],
+        )?;
+        db.execute(
+            "DELETE FROM project_review WHERE project_id = ?1 AND topic = ?2 AND id NOT IN (SELECT id FROM project_review WHERE project_id = ?1 AND topic = ?2 ORDER BY created_at DESC, rowid DESC LIMIT ?3)",
+            params![project_id, topic, MAX_REVIEWS],
+        )?;
+        Ok(())
+    }
+
+    pub fn reviews(&self, project_id: &str, topic: &str) -> Result<Vec<Reviewed>> {
+        self.rows(&format!("SELECT {REVIEW} FROM project_review WHERE project_id = ?1 AND topic = ?2 ORDER BY created_at, rowid"), [project_id, topic], reviewed)
+    }
+
+    pub fn review_ran(&self, id: &str, run_id: &str) -> Result<()> {
+        self.db().execute("UPDATE project_review SET run_id = ?2 WHERE id = ?1", [id, run_id])?;
+        Ok(())
+    }
+
+    /// The person allows once what the reviewer refused: a yes for that very call, as if it had
+    /// been asked. None when it was not refused, or was allowed already.
+    pub fn overrule(&self, project_id: &str, topic: &str, id: &str) -> Result<Option<Reviewed>> {
+        let mut db = self.db();
+        let work = db.transaction()?;
+        let changed = work.execute("UPDATE project_review SET outcome = 'overruled' WHERE id = ?1 AND project_id = ?2 AND topic = ?3 AND outcome = 'refused'", [id, project_id, topic])?;
+        if changed == 0 {
+            return Ok(None);
+        }
+        work.execute(
+            "INSERT INTO project_approval (id, project_id, topic, call_key, call_id, kind, target, reason, state, created_at, answered_at)
+             SELECT ?2, project_id, topic, call_key, call_id, kind, target, reason, 'allowed', ?3, ?3 FROM project_review WHERE id = ?1",
+            params![id, new_id("a"), epoch_millis()],
+        )?;
+        let made = work.query_row(&format!("SELECT {REVIEW} FROM project_review WHERE id = ?1"), [id], reviewed)?;
+        work.commit()?;
+        Ok(Some(made))
     }
 
     // ---- runs
@@ -481,6 +552,7 @@ pub fn call_key(tool: &str, args: &serde_json::Value, cwd: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::projects::review::Outcome;
 
     fn store() -> (tempfile::TempDir, Store) {
         let dir = tempfile::tempdir().unwrap();
@@ -532,6 +604,7 @@ mod tests {
         assert_eq!(store.ask("p", "t", "k", &asking("1")).unwrap().id, "1");
         assert_eq!(store.ask("p", "t", "k", &asking("2")).unwrap().id, "1", "the same question");
         assert!(!store.spend("p", "t", "k").unwrap());
+        assert!(store.is_theirs("p", "t", "k").unwrap() && !store.is_theirs("p", "t", "other").unwrap());
         assert!(store.answer("p", "other", "1", true).unwrap().is_none());
         assert!(store.answer("p", "t", "1", true).unwrap().is_some());
         assert!(store.answer("p", "t", "1", false).unwrap().is_none(), "answered already");
@@ -539,6 +612,22 @@ mod tests {
         assert!(!store.spend("p", "other", "k").unwrap());
         assert!(store.spend("p", "t", "k").unwrap());
         assert!(!store.spend("p", "t", "k").unwrap());
+    }
+
+    #[test]
+    fn what_was_refused_can_be_allowed_once() {
+        let (_dir, store) = store();
+        let made = |id: &str, outcome| Reviewed { id: id.into(), call_id: "c".into(), kind: Kind::Shell, target: "ls".into(), outcome, reason: "x".into(), asked_in: None, run_id: None };
+        store.add_review("p", "t", "k", &made("1", Outcome::Refused)).unwrap();
+        store.add_review("p", "t", "k2", &made("2", Outcome::Allowed)).unwrap();
+        assert!(store.overrule("p", "other", "1").unwrap().is_none());
+        assert!(store.overrule("p", "t", "2").unwrap().is_none(), "it was never refused");
+        assert_eq!(store.overrule("p", "t", "1").unwrap().unwrap().outcome, Outcome::Overruled);
+        assert!(store.overrule("p", "t", "1").unwrap().is_none(), "once");
+        assert!(!store.spend("p", "t", "k2").unwrap());
+        assert!(store.spend("p", "t", "k").unwrap() && !store.spend("p", "t", "k").unwrap());
+        store.end_session("p", "t").unwrap();
+        assert_eq!(store.reviews("p", "t").unwrap(), []);
     }
 
     #[test]

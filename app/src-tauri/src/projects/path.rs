@@ -31,6 +31,23 @@ pub struct Found {
     pub guard: Option<Guard>,
 }
 
+/// Folders outside a project that hold credentials.
+const KEY_FOLDERS: &[&str] = &[".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".config/gh", ".config/gcloud", "keychains"];
+
+impl Found {
+    /// Credentials, the settings or git's own files: nobody but the person lets an agent there.
+    pub fn is_private(&self) -> bool {
+        match self.guard {
+            None => false,
+            Some(Guard::Secret | Guard::Settings | Guard::Git) => true,
+            Some(Guard::Outside) => {
+                let path = format!("{}/", slashed(&self.path).to_lowercase());
+                self.path.file_name().is_some_and(|name| is_secret(&name.to_string_lossy())) || KEY_FOLDERS.iter().any(|folder| path.contains(&format!("/{folder}/")))
+            }
+        }
+    }
+}
+
 /// The folder a conversation works in, and the project's own. Both canonical; the same one unless
 /// the conversation has a worktree.
 #[derive(Debug, Clone, PartialEq, Eq)]

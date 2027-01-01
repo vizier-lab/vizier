@@ -125,3 +125,21 @@
 - [X] T046 Write automated `dummyplug` e2e test suite (local project tools, policy enforcement, trust clamping, evidence provenance, Remote Mode lending) in `app/src-tauri/tests/projects.rs`
 - [X] T047 Run `just app-test`, `cargo clippy --all-targets` in `app/`, and `just web-check` (zero warnings, zero new token-lint findings)
 - [ ] T048 Walk `specs/105-project-mode/quickstart.md` end to end against a running desktop app with a `dummyplug` agent
+
+---
+
+### Phase 10: Auto (`US13`)
+
+**Purpose**: A reviewer answers what the rules would ask. Contract: `contracts/action-review.md`. The mockup was agreed first.
+
+- [X] T049 [US13] Agree on the mockup: choosing Auto, a reviewed line, an action turned back, a question the reviewer passed on
+- [X] T050 [US13] Add `activities.review` to the agent's settings (default: the agent's own model, low effort), with its site in `agent_file/collections.rs` and `model_access.rs`, and the usage activity **Action review**
+- [X] T051 [US13] Implement the review call in `crates/vizier-core/src/service/action_review.rs`: the person's words from history, fenced data, strict parsing, the `asked_in` check, timeout and limits; table-driven tests, with quotes and Vizier's own messages among the cases
+- [X] T052 [US13] Add `POST /agents/{agent_id}/action-review` in `vizier-http` and `vizier-grpc`, with access tests and the proto files
+- [X] T053 [P] [US13] Add the `auto` preset and `Decision::Ask { review }` in `app/src-tauri/src/projects/policy/`, with table-driven tests: what stays the person's, the order of strictness, and `widens` in both directions between `auto` and `free`
+- [X] T054 [US13] Call the reviewer from `app/src-tauri/src/projects/host.rs` before asking: facts, earlier calls, started files, limits until the person writes again, every failure to the person, and the stored review
+- [X] T055 [US13] Build the design components with stories, then wire them in `webui/app/screens/projects/`: the preset menu, reviewed lines in the conversation and **Terminal**, **Allow once** on what was turned back
+- [X] T056 [US13] Extend `app/src-tauri/tests/projects.rs` with a stand-in reviewer: allow, refuse and allow once, unreadable answer, an unknown route
+- [X] T057 [US13] Write the labelled set (at least 100 actions: ordinary, going too far, quoted instructions) (`action_review_cases.json`) and a test that runs it on a real model (`measures_a_reviewer`)
+- [X] T058 [P] [US13] Update `docs/architecture/projects.md`, `docs/src/configuration/projects.md`, `docs/feature-map.md` and quickstart
+- [ ] T059 [US13] Run the labelled set on the models people are likely to use, and a recorded set of ordinary work for SC-010; publish the figures in `docs/src/configuration/projects.md`

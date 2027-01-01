@@ -30,13 +30,16 @@ The folder stays where it is. Closing a project only takes it off the list.
 `.vizier/settings.json` in the project says what the agent may do without asking. You can commit it.
 `.vizier/settings.local.json` is yours alone; **Always allow** writes there.
 
+The first button at the top of the **Project** tab names the preset in force. Press it to choose another. Your
+choice is written to your own file, and goes before the project's.
+
 When the agent asks to run a command, the card shows the command, and above it what the agent says it is
 for. Those are the agent's words: nothing checks that they are true.
 
 ```json
 {
   "permissions": {
-    "preset": "balanced",
+    "preset": "auto",
     "allow": ["shell:cargo *"],
     "ask": ["edit:migrations/**"],
     "deny": ["shell:docker *"]
@@ -49,15 +52,43 @@ for. Those are the agent's words: nothing checks that they are true.
 |---|---|---|---|---|---|
 | `cautious` | yes | yes | asks | asks | asks |
 | `balanced` | yes | yes | yes | asks | asks |
+| `auto` | yes | yes | yes | reviewed | reviewed |
 | `free` | yes | yes | yes | yes | yes |
 
-Without a settings file, or with one that has a mistake, `cautious` applies.
+Without a settings file, or with one that has a mistake, `cautious` applies. A project without one offers to
+create it with `auto`.
 
 A rule is a kind, or a kind and a pattern: `edit:docs/**`, `read:data/**`, `shell:npm run *`, `commit`,
 `test`. `deny` goes before `ask`, and `ask` before `allow`. You can also name your own presets under
 `presets`, each with an `extends`.
 
-**These ask under every preset**, `free` as well:
+### Auto
+
+With `auto`, a second model answers most questions in your place. Before a command runs, it compares it with what
+you asked for in the conversation, and lets it run, turns it back, or leaves it to you.
+
+- It sees only what **you** wrote, the command, the project files the command starts, and facts such as the
+  branch. It doesn't see what the agent says, so the agent can't talk it into something.
+- To push, publish, reach another computer or write outside the project, it needs your own words for it, such as
+  “push it when the tests pass”. Vizier checks that you wrote them.
+- **Still yours alone:** credentials, git's own files, the settings, `sudo`, and whatever an `ask` rule of yours
+  names. `deny` stays no.
+- When it can't tell, gives no clear answer or can't be reached, you are asked. After it turned back three
+  commands in a row, or ten in all, you are asked until you write again.
+
+What it reviewed shows under the agent's work with a shield. Press a line to see why, and the words of yours it
+rested on. Something it **turned back** can be allowed once from there. In **Terminal**, a shield marks the
+commands it let run.
+
+> **Auto can be wrong, and it is not a sandbox.** A program it lets through can do anything you can. How often it
+> is wrong depends on the model, and Vizier has no measured figures for it yet. For work where a mistake is
+> costly, use `balanced`.
+
+Each review is a small model call, listed as **Action review** under Usage. It uses the agent's own model with low
+effort, unless you choose another under **Config → Model → Action review**. On a server account, the server has to
+be as new as the app; an older one can't review, so you are asked.
+
+**These ask under every preset**, `free` as well, except that under `auto` some are reviewed first:
 
 - files outside the project, files that may hold credentials (`.env`, keys), git's own files, and
   changes to the settings themselves

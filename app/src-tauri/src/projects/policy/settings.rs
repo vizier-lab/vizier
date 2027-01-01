@@ -25,18 +25,22 @@ pub struct Base {
     edit: Answer,
     shell: Answer,
     commit: Answer,
+    /// A reviewer answers in the person's place, where it may.
+    pub reviews: bool,
 }
 
 const fn base(edit: Answer, shell: Answer, commit: Answer) -> Base {
-    Base { edit, shell, commit }
+    Base { edit, shell, commit, reviews: false }
 }
 
 pub const CAUTIOUS: &str = "cautious";
 pub const BALANCED: &str = "balanced";
+pub const AUTO: &str = "auto";
 
 const BUILT_IN: &[(&str, Base)] = &[
     (CAUTIOUS, base(Answer::Ask, Answer::Ask, Answer::Ask)),
     (BALANCED, base(Answer::Allow, Answer::Ask, Answer::Ask)),
+    (AUTO, Base { reviews: true, ..base(Answer::Allow, Answer::Ask, Answer::Ask) }),
     ("free", base(Answer::Allow, Answer::Allow, Answer::Allow)),
 ];
 
@@ -55,8 +59,9 @@ impl Base {
         }
     }
 
-    fn stricter(self, other: Self) -> Self {
-        base(self.edit.max(other.edit), self.shell.max(other.shell), self.commit.max(other.commit))
+    /// Whether it lets anything through that `held` puts to the person.
+    pub fn looser_than(&self, held: &Self) -> bool {
+        self.edit < held.edit || self.shell < held.shell || self.commit < held.commit || (self.reviews && !held.reviews)
     }
 }
 
@@ -330,17 +335,24 @@ impl Policy {
             policy.tests.extend(file.tests.iter().cloned());
             warnings.extend(file.warnings.iter().map(|w| format!("{path}: {w}")));
         }
-        if let Some((name, base)) = bases.first() {
-            (policy.preset, policy.base) = (name.clone(), *base);
-        }
-        if let Some((name, base)) = bases.get(1) {
-            let both = policy.base.stricter(*base);
-            if both == *base {
-                policy.preset = name.clone();
-            }
-            policy.base = both;
+        // The person's own choice, where they made one. Looser than the project's, it waits to be
+        // accepted like any other change.
+        if let Some((name, base)) = bases.pop() {
+            (policy.preset, policy.base) = (name, base);
         }
         Ok((policy, warnings))
+    }
+
+    /// Every preset there is to choose, the project's own last.
+    pub fn names(shared: Option<&str>, local: Option<&str>) -> Vec<String> {
+        let own = [shared, local].into_iter().flatten().filter_map(|text| File::parse(text).ok()).flat_map(|file| file.presets.into_keys());
+        let mut names: Vec<String> = BUILT_IN.iter().map(|(name, _)| name.to_string()).collect();
+        for name in own {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        names
     }
 
     pub fn is_test(&self, action: &Action) -> bool {
@@ -368,6 +380,9 @@ impl Policy {
     /// What this lets through that `held` does not, in words.
     pub fn widens(&self, held: &Policy) -> Vec<String> {
         let mut out = vec![];
+        if self.base.reviews && !held.base.reviews {
+            out.push("Lets a second model answer most questions in your place".into());
+        }
         for (kind, words) in [(Kind::Edit, "Changes files"), (Kind::Shell, "Runs any command"), (Kind::Commit, "Commits")] {
             if self.base.answer(kind) < held.base.answer(kind) {
                 out.push(format!("{words} without asking"));
@@ -444,9 +459,9 @@ mod tests {
     }
 
     #[test]
-    fn a_personal_preset_can_only_tighten() {
+    fn a_personal_preset_is_the_one_that_holds() {
         let preset = |name: &str| format!(r#"{{"permissions":{{"preset":"{name}"}}}}"#);
-        for (shared, local, says) in [("balanced", "free", "balanced"), ("free", "cautious", "cautious"), ("balanced", "balanced", "balanced")] {
+        for (shared, local, says) in [("balanced", "auto", "auto"), ("free", "cautious", "cautious"), ("auto", "auto", "auto")] {
             let policy = Policy::read(Some(&preset(shared)), Some(&preset(local))).0;
             assert_eq!((policy.preset.as_str(), policy.base), (says, Base::of(says).unwrap()), "{shared} + {local}");
         }
@@ -463,6 +478,11 @@ mod tests {
             read(r#"{"permissions":{"preset":"balanced","allow":["shell:just *"]},"commands":{"test":["cargo test"]}}"#).widens(&held),
             ["Allows shell:just * without asking", "Runs cargo test as a test, without asking"]
         );
+        // Neither of these two is the looser one throughout.
+        let (auto, free) = (Policy::built_in(AUTO), Policy::built_in("free"));
+        assert_eq!(auto.widens(&held), ["Lets a second model answer most questions in your place"]);
+        assert_eq!((auto.widens(&free).len(), free.widens(&auto).len()), (1, 2));
+        assert!(auto.base.looser_than(&free.base) && free.base.looser_than(&auto.base) && !held.base.looser_than(&auto.base));
         // `free` runs commands already, and still asks about these.
         assert_eq!(
             read(r#"{"permissions":{"preset":"free","allow":["shell:ls","exact:rm -rf x","always:git push *"]}}"#).widens(&Policy::built_in("free")),

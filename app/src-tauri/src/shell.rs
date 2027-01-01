@@ -306,8 +306,10 @@ async fn project_tools(project_id: String, topic_id: String, shell: State<'_, Sh
 
 #[tauri::command]
 async fn project_tool_call(project_id: String, topic_id: String, call_id: String, tool: String, args: Value, shell: State<'_, Shell>) -> Result<Value, IpcError> {
-    let account = shell.sessions.backend().browser_profile_key();
-    Ok(shell.projects.call(&account, projects::host::CallRequest { project_id, topic_id, call_id, tool, args }).await)
+    let backend = shell.sessions.backend();
+    let account = backend.browser_profile_key();
+    let reviewer = projects::review::OnServer(backend);
+    Ok(shell.projects.call(&account, &reviewer, projects::host::CallRequest { project_id, topic_id, call_id, tool, args }).await)
 }
 
 #[tauri::command]

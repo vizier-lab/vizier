@@ -31,9 +31,21 @@ SQLite creates both with `IF NOT EXISTS`, since installs made after the removal 
 | `action` | JSON, see below |
 | `reason` | which rule asked, in words |
 | `state` | `pending` → `allowed` / `denied` / `cancelled`; `allowed` → `used` |
-| `answered_by`, `created_at`, `answered_at` | |
+| `created_at`, `answered_at` | |
 
 An `allowed` row is good for one identical action in the same session. Deleting the session cancels its pending rows.
+
+**`project_review`**: what the reviewer decided under `auto`
+
+| Field | |
+|---|---|
+| `id`, `project_id`, `session`, `call_id`, `call_key` | |
+| `kind`, `target`, `reason` | |
+| `outcome` | `allowed` or `refused`; `refused` → `overruled` once, by **Allow once** |
+| `asked_in` | the person's words it rested on |
+| `run_id` | the command that ran on it |
+
+**Allow once** also writes an `allowed` `project_approval` row for the same call, as a late yes does. A review that left the action to the person is not kept: the question is. The newest 500 of a session are kept, and go with it.
 
 **`project_run`**: one command
 
@@ -67,7 +79,7 @@ The last 200 runs of a session are kept, and any run that is evidence. Output pa
 
 **Action**: `{ kind, target, detail }`. Kinds: `read`, `edit`, `test`, `shell`, `commit`, `external`, `destructive`, `outside`, `secret`, `settings`.
 
-**Decision**: `allow`, `ask { reason }` or `deny { reason }`.
+**Decision**: `allow`, `review { reason, needs_request }`, `ask { reason }` or `deny { reason }`.
 
 **Requirement status**: see research R8. Order when several fit: `Needs you`, `Not true now`, `Proven`, `Building`, `Agreed`, `Draft`.
 

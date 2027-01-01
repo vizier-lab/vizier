@@ -46,16 +46,19 @@ An unknown key is a warning. An unknown preset, a loop in `extends`, an unreadab
 
 ## Built-in presets
 
-| | cautious | balanced | free |
-|---|---|---|---|
-| `read` | allow | allow | allow |
-| `test` | allow | allow | allow |
-| `edit` | ask | allow | allow |
-| `shell` | ask | ask | allow |
-| `commit` | ask | ask | allow |
-| `external` | ask | ask | ask |
+| | cautious | balanced | auto | free |
+|---|---|---|---|---|
+| `read` | allow | allow | allow | allow |
+| `test` | allow | allow | allow | allow |
+| `edit` | ask | allow | allow | allow |
+| `shell` | ask | ask | review | allow |
+| `commit` | ask | ask | review | allow |
+| `external` | ask | ask | review | ask |
+| always asked | ask | ask | review, or ask (below) | ask |
 
-`free` applies only when the person chose it. With no file, or an invalid one, `cautious` applies and the workspace says so; for a missing file it offers to create one with `balanced`.
+`review` stands between `allow` and `ask`, and the strictest of several still wins. So neither `auto` nor `free` is the wider one throughout, and changing to either is shown for acceptance.
+
+`free` applies only when the person chose it. With no file, or an invalid one, `cautious` applies and the workspace says so; for a missing file it offers to create one with `auto`.
 
 ## Always asked, under every preset
 
@@ -68,17 +71,29 @@ A `read`, `edit`, `shell` or `commit` rule does not lift these; a `deny` rule do
 - **leaving the machine**: `git push`, publishing (`cargo publish`, `npm publish`), `gh`, `ssh`, `scp`, `rsync` to a host, deploy tools in the built-in table
 - **raising rights**: `sudo`, `doas`, `su`
 
+### Under `auto`
+
+| | |
+|---|---|
+| Reviewed | **destructive**, and a line that is **unclear** |
+| Reviewed, and let through only on the person's own words | **outside**, **leaving the machine** |
+| The person, always | **secret**, **settings**, **raising rights**, paths in `.git/`, anything an `ask` rule covers |
+
+An unclear line that names one of the last row's is the person's too. What the reviewer sees and answers: [action-review.md](action-review.md).
+
 ## Order
 
 1. `deny` rule → deny, even with an approval
 2. A matching unused approval → allow, and mark it used
-3. Always asked, and not lifted by an `always` or `exact` rule → ask
+3. Always asked, and not lifted by an `always` or `exact` rule → ask, or review under `auto`
 4. `ask` rule → ask
 5. `allow` rule → allow
 6. The preset's answer for the kind
 7. Otherwise ask
 
-A local file's rules are read with the shared file's; the stricter wins, except that a local `allow` may lift a preset's ask.
+A review comes last, once nothing in the call was denied or asked. Three refusals in a row, or ten or 60 reviews in all, since the person last wrote: everything asks the person until they write again. A call the person was asked about, or said no to, is never reviewed.
+
+A local file's rules are read with the shared file's; the stricter wins, except that a local `allow` may lift a preset's ask, and a local `preset` takes the shared one's place. Both widen, so both are accepted first; choosing a preset in the workspace is accepting it.
 
 ## Reading a command
 

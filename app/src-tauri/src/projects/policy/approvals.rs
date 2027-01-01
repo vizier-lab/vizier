@@ -36,6 +36,8 @@ pub struct InForce {
     held: Policy,
     /// The preset that holds, for people.
     pub preset: String,
+    /// Every preset there is to choose.
+    pub presets: Vec<String>,
     pub change: Option<SettingsChange>,
     /// The personal file says something nobody accepted.
     local_waits: bool,
@@ -75,10 +77,8 @@ pub fn in_force(store: &Store, project_id: &str, place: &Place) -> Result<InForc
             .and_then(|_| widened(SETTINGS, shared, held.clone(), Policy::read(shared, local_held).0))
             .or_else(|| if local_waits { widened(SETTINGS_LOCAL, local, Policy::read(shared.or(Some(CEILING)), local_held).0, now.clone()) } else { None }),
     };
-    let looser = now.base.answer(super::action::Kind::Edit) < held.base.answer(super::action::Kind::Edit)
-        || now.base.answer(super::action::Kind::Shell) < held.base.answer(super::action::Kind::Shell)
-        || now.base.answer(super::action::Kind::Commit) < held.base.answer(super::action::Kind::Commit);
-    Ok(InForce { preset: if looser { held.preset.clone() } else { now.preset.clone() }, now, held, change, local_waits, warnings })
+    let presets = Policy::names(shared, local);
+    Ok(InForce { presets, preset: if now.base.looser_than(&held.base) { held.preset.clone() } else { now.preset.clone() }, now, held, change, local_waits, warnings })
 }
 
 impl InForce {
@@ -102,9 +102,32 @@ pub fn accept(store: &Store, project_id: &str, place: &Place, sha: &str) -> Resu
     Err(refuse("changed_on_disk", "The settings changed again. Look at them before you accept."))
 }
 
-/// The person's “Always allow”: one more rule in their own settings, accepted as it is written.
+/// The person's “Always allow”: one more rule in their own settings.
 pub fn always_allow(store: &Store, project_id: &str, place: &Place, rule: &str) -> Result<()> {
     Rule::parse(rule).map_err(|e| refuse("invalid", e))?;
+    change_own(store, project_id, place, |permissions| {
+        let allow = permissions.entry("allow").or_insert_with(|| json!([])).as_array_mut()?;
+        if !allow.iter().any(|r| r == rule) {
+            allow.push(rule.into());
+        }
+        Some(())
+    })
+}
+
+/// The preset the person chose, in their own settings.
+pub fn choose(store: &Store, project_id: &str, place: &Place, preset: &str) -> Result<()> {
+    let (shared, local) = (text(&file(place, SETTINGS)), text(&file(place, SETTINGS_LOCAL)));
+    if !Policy::names(shared.as_deref(), local.as_deref()).iter().any(|name| name == preset) {
+        return Err(refuse("invalid", format!("There is no preset “{preset}”.")));
+    }
+    change_own(store, project_id, place, |permissions| {
+        permissions.insert("preset".into(), preset.into());
+        Some(())
+    })
+}
+
+/// Changes the person's own settings for them, and accepts the file as it is written.
+fn change_own(store: &Store, project_id: &str, place: &Place, change: impl FnOnce(&mut serde_json::Map<String, Value>) -> Option<()>) -> Result<()> {
     let path = file(place, SETTINGS_LOCAL);
     let now = text(&path);
     if now.is_some() && now != store.accepted(project_id, SETTINGS_LOCAL)? {
@@ -114,12 +137,9 @@ pub fn always_allow(store: &Store, project_id: &str, place: &Place, rule: &str) 
         Some(text) => serde_json::from_str(text).map_err(|_| refuse("invalid", format!("{SETTINGS_LOCAL} is not valid JSON.")))?,
         None => json!({}),
     };
-    let unusable = || refuse("invalid", format!("{SETTINGS_LOCAL} can’t take another rule."));
+    let unusable = || refuse("invalid", format!("{SETTINGS_LOCAL} can’t take this change."));
     let permissions = settings.as_object_mut().ok_or_else(unusable)?.entry("permissions").or_insert_with(|| json!({}));
-    let allow = permissions.as_object_mut().ok_or_else(unusable)?.entry("allow").or_insert_with(|| json!([])).as_array_mut().ok_or_else(unusable)?;
-    if !allow.iter().any(|r| r == rule) {
-        allow.push(rule.into());
-    }
+    permissions.as_object_mut().and_then(change).ok_or_else(unusable)?;
     let text = format!("{settings:#}\n");
     write_file(&path, text.as_bytes())?;
     // Theirs alone: it stays out of the project's commits.
@@ -226,6 +246,27 @@ mod tests {
         assert_eq!((rig.ls(), rig.now().change), (Decision::Allow, None));
         let status = Git::new(rig.dir.path()).status().unwrap();
         assert!(status.files.iter().all(|f| f.path != SETTINGS_LOCAL), "it is kept out of git");
+    }
+
+    #[test]
+    fn a_project_cannot_turn_the_reviewer_on_and_the_person_can() {
+        let rig = Rig::new();
+        rig.write(SETTINGS, r#"{"permissions":{"preset":"auto"}}"#);
+        assert_eq!((rig.now().preset.as_str(), rig.now().change.unwrap().widens.len()), ("balanced", 1));
+        assert!(matches!(rig.ls(), Decision::Ask { review: None, .. }));
+
+        rig.write(SETTINGS, BALANCED);
+        choose(&rig.store, "p", &rig.place, "auto").unwrap();
+        assert_eq!((rig.now().preset.as_str(), rig.now().change), ("auto", None));
+        assert!(matches!(rig.ls(), Decision::Ask { review: Some(_), .. }));
+        // A rule written later keeps the choice, and another choice keeps the rule.
+        always_allow(&rig.store, "p", &rig.place, "shell:ls").unwrap();
+        choose(&rig.store, "p", &rig.place, "balanced").unwrap();
+        assert_eq!((rig.now().preset.as_str(), rig.ls()), ("balanced", Decision::Allow));
+        assert!(choose(&rig.store, "p", &rig.place, "nope").is_err());
+        // Not over something in the file that they have not seen.
+        rig.write(SETTINGS_LOCAL, FREE);
+        assert!(choose(&rig.store, "p", &rig.place, "auto").is_err());
     }
 
     #[test]

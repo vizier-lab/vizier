@@ -2,7 +2,7 @@
 //! this cannot read with certainty is unclear, and an unclear line asks under every preset.
 
 use super::action::{Access, Action, Kind};
-use crate::projects::path::Place;
+use crate::projects::path::{Guard, Place};
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 struct Word {
@@ -30,8 +30,39 @@ pub fn read(line: &str, place: &Place) -> Vec<Action> {
     let mut actions = parts(line, place);
     for action in &mut actions {
         action.line = Some(line.trim().into());
+        // Where the line could not be taken apart, its words still say what it is about.
+        if (action.words.is_empty() && action.access.is_none()) || cfg!(windows) || action.always.as_deref() == Some(&cannot_check(RUNS_MORE)) {
+            action.person_only |= names_private(line, place);
+            action.needs_request |= names_leaving(line);
+        }
     }
     actions
+}
+
+/// The pieces of a line that may be a name, however it is quoted or nested.
+fn pieces(line: &str) -> Vec<&str> {
+    line.split(|c: char| c.is_whitespace() || "'\"`;|&()<>{}=,$".contains(c)).filter(|p| !p.is_empty()).collect()
+}
+
+fn names_private(line: &str, place: &Place) -> bool {
+    pieces(line).into_iter().any(|piece| {
+        let name = piece.rsplit('/').next().unwrap_or_default().to_lowercase();
+        if RAISES.contains(&name.as_str()) || (name.starts_with(".env") && name != ".env.example") || (name.starts_with('.') && name.contains(['*', '?', '['])) {
+            return true;
+        }
+        let found = place.find(piece);
+        // Code is full of names such as `event.key`; only a file that is there holds anything.
+        found.is_private() && (found.guard != Some(Guard::Secret) || found.path.exists())
+    })
+}
+
+fn names_leaving(line: &str) -> bool {
+    let pieces = pieces(line);
+    pieces.iter().enumerate().any(|(at, piece)| {
+        let program = program_of(piece);
+        let next = pieces.get(at + 1).copied().unwrap_or_default();
+        LEAVES.contains(&program.as_str()) || (program == "git" && next == "push") || PUBLISHES.iter().any(|(name, subs)| *name == program && subs.contains(&next))
+    })
 }
 
 fn parts(line: &str, place: &Place) -> Vec<Action> {
@@ -257,6 +288,8 @@ const RUNNERS: &[&str] = &[
 ];
 const SHELLS: &[&str] = &["sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh", "pwsh", "powershell"];
 const INTERPRETERS: &[(&str, &[&str])] = &[("python", &["-c"]), ("node", &["-e", "--eval", "-p", "--print"]), ("deno", &["eval"]), ("bun", &["-e", "--eval"]), ("ruby", &["-e"]), ("perl", &["-e", "-E"]), ("php", &["-r"])];
+/// Programs that only read the files they name.
+const READS: &[&str] = &["ls", "cat", "head", "tail", "wc", "stat", "file", "diff", "cmp", "grep", "rg", "du", "tree", "less", "more", "which", "realpath"];
 const RAISES: &[&str] = &["sudo", "doas", "su", "pkexec", "runas"];
 const LEAVES: &[&str] = &[
     "gh", "glab", "ssh", "scp", "sftp", "ftp", "telnet", "nc", "ncat", "netcat", "vercel", "netlify", "fly", "flyctl", "heroku", "wrangler", "kubectl", "helm", "terraform", "tofu", "pulumi", "aws", "gcloud", "az", "ansible", "ansible-playbook", "serverless", "sls",
@@ -336,12 +369,12 @@ fn actions_of(simple: &Simple, place: &Place) -> Result<Vec<Action>, Unclear> {
 
     let command = Action::command(texts.clone(), line.clone());
     let asked = always(&program, &args)?;
-    let guarded = args.iter().filter(|a| !is_stream(a)).flat_map(|a| paths_in(a)).find_map(|text| {
-        let found = place.find(text);
-        // The command may write what it names, so it is asked about as a change.
-        found.guard.map(|_| Action::path(&found, Access::Write))
-    });
-    actions.push(match (asked, guarded) {
+    // The command may write what it names, so it is asked about as a change.
+    let named: Vec<Action> = args.iter().filter(|a| !is_stream(a)).flat_map(|a| paths_in(a)).map(|text| place.find(text)).filter(|found| found.guard.is_some()).map(|found| Action::path(&found, Access::Write)).collect();
+    let person_only = RAISES.contains(&program.as_str()) || named.iter().any(|a| a.person_only);
+    let needs_request = matches!(asked, Some((Kind::External, _))) || (named.iter().any(|a| a.needs_request) && !READS.contains(&program.as_str()));
+    let guarded = named.into_iter().next();
+    let action = match (asked, guarded) {
         (Some((kind, why)), guarded) => {
             let offer = if kind == Kind::External { offer(&texts, |second| !second.starts_with('-')) } else { None };
             Action { offer, guarded: guarded.is_some(), ..command.asking(kind, format!("`{line}` {why}, so it asks first.")) }
@@ -349,7 +382,8 @@ fn actions_of(simple: &Simple, place: &Place) -> Result<Vec<Action>, Unclear> {
         (None, Some(Action { kind, always: Some(why), .. })) => Action { guarded: true, ..command.asking(kind, format!("In `{line}`: {why}")) },
         _ if program == "git" && git_command(&args).is_some_and(|(sub, _)| sub == "commit") => Action { kind: Kind::Commit, ..command },
         _ => command,
-    });
+    };
+    actions.push(Action { person_only, needs_request, ..action });
     Ok(actions)
 }
 

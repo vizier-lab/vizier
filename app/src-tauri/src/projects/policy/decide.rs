@@ -13,8 +13,16 @@ pub enum Decision {
         reason: String,
         /// The rule that would stop the question from coming again, where one can.
         rule: Option<String>,
+        /// A reviewer may answer in the person's place.
+        review: Option<Review>,
     },
     Deny { reason: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Review {
+    /// Its yes has to rest on the person's own words.
+    pub needs_request: bool,
 }
 
 fn plural(kind: Kind) -> &'static str {
@@ -56,13 +64,14 @@ fn by(policy: &Policy, action: &Action) -> Decision {
     }
     let asked = policy.asked(action);
     let lifted = policy.lifted(action);
+    let review = (policy.base.reviews && asked.is_none() && !action.person_only).then_some(Review { needs_request: action.needs_request });
     if let Some(why) = action.always.as_ref().filter(|_| !lifted) {
         // Where the project asks as well, no rule would end the questions.
         let rule = if asked.is_none() { action.offer.clone().filter(|_| !action.guarded).or_else(|| exactly(action)) } else { None };
-        return Decision::Ask { reason: why.clone(), rule };
+        return Decision::Ask { reason: why.clone(), rule, review };
     }
     if let Some(rule) = asked {
-        return Decision::Ask { reason: format!("The project’s rule {} asks about `{}`.", rule.text, action.target), rule: None };
+        return Decision::Ask { reason: format!("The project’s rule {} asks about `{}`.", rule.text, action.target), rule: None, review: None };
     }
     if lifted || policy.allowed(action).is_some() {
         return Decision::Allow;
@@ -70,7 +79,7 @@ fn by(policy: &Policy, action: &Action) -> Decision {
     let kind = if policy.is_test(action) { Kind::Test } else { action.kind };
     match policy.base.answer(kind) {
         Answer::Allow => Decision::Allow,
-        Answer::Ask => Decision::Ask { reason: format!("{} ask under {}.", plural(kind), policy.preset), rule: rule_for(action).or_else(|| exactly(action)) },
+        Answer::Ask => Decision::Ask { reason: format!("{} ask under {}.", plural(kind), policy.preset), rule: rule_for(action).or_else(|| exactly(action)), review },
         Answer::Deny => Decision::Deny { reason: format!("{} are refused under {}.", plural(kind), policy.preset) },
     }
 }
@@ -78,9 +87,16 @@ fn by(policy: &Policy, action: &Action) -> Decision {
 fn stricter(a: Decision, b: Decision) -> Decision {
     match (a, b) {
         (deny @ Decision::Deny { .. }, _) | (_, deny @ Decision::Deny { .. }) => deny,
-        (Decision::Ask { reason, rule: Some(rule) }, Decision::Ask { rule: Some(_), .. }) => Decision::Ask { reason, rule: Some(rule) },
-        // A rule helps only where it would satisfy both.
-        (Decision::Ask { rule: Some(_), .. }, Decision::Ask { reason, rule: None }) => Decision::Ask { reason, rule: None },
+        (Decision::Ask { reason, rule, review }, Decision::Ask { reason: other, rule: another, review: also }) => {
+            // The one that only the person can answer is the one to tell them about.
+            let second = (rule.is_some() && another.is_none()) || (review.is_some() && also.is_none());
+            Decision::Ask {
+                reason: if second { other } else { reason },
+                // A rule helps only where it would satisfy both, and so does a reviewer.
+                rule: rule.filter(|_| another.is_some()),
+                review: review.zip(also).map(|(a, b)| Review { needs_request: a.needs_request || b.needs_request }),
+            }
+        }
         (ask @ Decision::Ask { .. }, _) | (_, ask @ Decision::Ask { .. }) => ask,
         (Decision::Allow, Decision::Allow) => Decision::Allow,
     }
@@ -134,33 +150,51 @@ mod tests {
     #[test]
     fn the_table() {
         let (_dir, place) = place();
-        // Per preset: cautious, balanced, free.
+        // Per preset: cautious, balanced, free, and auto, where a question is a reviewer's (review), or
+        // one they may allow only on the person's words (words), or the person's alone (ask).
         for (what, answers) in [
-            ("read a.txt", ["allow", "allow", "allow"]),
-            ("edit a.txt", ["ask", "allow", "allow"]),
-            ("ls", ["ask", "ask", "allow"]),
-            ("git commit -m x", ["ask", "ask", "allow"]),
-            ("cargo test -p x", ["allow", "allow", "allow"]),
-            ("cargo test; ls", ["ask", "ask", "allow"]),
-            ("cargo test | sh", ["ask", "ask", "ask"]),
-            ("cargo test > a.txt", ["ask", "allow", "allow"]),
-            ("cargo testify", ["ask", "ask", "allow"]),
-            ("edit .env", ["ask", "ask", "ask"]),
-            ("read .env", ["ask", "ask", "ask"]),
-            ("read ../x", ["ask", "ask", "ask"]),
-            ("edit .vizier/settings.json", ["ask", "ask", "ask"]),
-            ("read .vizier/settings.json", ["allow", "allow", "allow"]),
-            ("edit .git/config", ["ask", "ask", "ask"]),
-            ("git push", ["ask", "ask", "ask"]),
-            ("rm -rf x", ["ask", "ask", "ask"]),
-            ("sudo ls", ["ask", "ask", "ask"]),
-            ("echo $(ls)", ["ask", "ask", "ask"]),
+            ("read a.txt", ["allow", "allow", "allow", "allow"]),
+            ("edit a.txt", ["ask", "allow", "allow", "allow"]),
+            ("ls", ["ask", "ask", "allow", "review"]),
+            ("git commit -m x", ["ask", "ask", "allow", "review"]),
+            ("cargo test -p x", ["allow", "allow", "allow", "allow"]),
+            ("cargo test; ls", ["ask", "ask", "allow", "review"]),
+            ("cargo test | sh", ["ask", "ask", "ask", "review"]),
+            ("cargo test > a.txt", ["ask", "allow", "allow", "allow"]),
+            ("cargo testify", ["ask", "ask", "allow", "review"]),
+            ("edit .env", ["ask", "ask", "ask", "ask"]),
+            ("read .env", ["ask", "ask", "ask", "ask"]),
+            ("read ../x", ["ask", "ask", "ask", "review"]),
+            ("edit .vizier/settings.json", ["ask", "ask", "ask", "ask"]),
+            ("read .vizier/settings.json", ["allow", "allow", "allow", "allow"]),
+            ("edit .git/config", ["ask", "ask", "ask", "ask"]),
+            ("git push", ["ask", "ask", "ask", "words"]),
+            ("rm -rf x", ["ask", "ask", "ask", "review"]),
+            ("sudo ls", ["ask", "ask", "ask", "ask"]),
+            ("echo $(ls)", ["ask", "ask", "ask", "review"]),
+            ("edit ../x", ["ask", "ask", "ask", "words"]),
+            ("ls ../x", ["ask", "ask", "ask", "review"]),
+            ("cp a ../x", ["ask", "ask", "ask", "words"]),
+            ("rm -rf ../x", ["ask", "ask", "ask", "words"]),
+            ("cat ~/.ssh/config", ["ask", "ask", "ask", "ask"]),
+            ("cat .env; ls", ["ask", "ask", "ask", "ask"]),
+            ("ls; git push", ["ask", "ask", "ask", "words"]),
+            ("echo $(git push)", ["ask", "ask", "ask", "words"]),
+            ("echo $(cat .env)", ["ask", "ask", "ask", "ask"]),
+            ("X=$(date) sudo ls", ["ask", "ask", "ask", "ask"]),
+            ("sh -c 'cat .e*'", ["ask", "ask", "ask", "ask"]),
+            ("echo x > $D/.vizier/settings.json", ["ask", "ask", "ask", "ask"]),
+            ("node -e 'e.key; process.env.X'", ["ask", "ask", "ask", "review"]),
         ] {
-            for (preset, wanted) in ["cautious", "balanced", "free"].into_iter().zip(answers) {
+            for (preset, wanted) in ["cautious", "balanced", "free", "auto"].into_iter().zip(answers) {
                 let text = format!(r#"{{"permissions":{{"preset":"{preset}"}},"commands":{{"test":["cargo test"]}}}}"#);
                 let policy = Policy::read(Some(&text), None).0;
                 let actions = actions(what, &place);
-                assert_eq!(word(&decide(&[&policy], &actions)), wanted, "{what} under {preset}");
+                let found = match decide(&[&policy], &actions) {
+                    Decision::Ask { review: Some(Review { needs_request }), .. } => if needs_request { "words" } else { "review" },
+                    other => word(&other),
+                };
+                assert_eq!(found, wanted, "{what} under {preset}");
             }
         }
     }
@@ -189,6 +223,25 @@ mod tests {
         for (what, wanted) in [("cargo", "allow"), ("cargo build -q", "allow"), ("cargo-foo", "ask"), ("ls", "allow"), ("ls -a", "ask"), ("edit a.txt", "allow"), ("edit b/a.txt", "ask"), ("git commit", "ask")] {
             assert_eq!(word(&decide(&[&cautious], &actions(what, &place))), wanted, "{what}");
         }
+    }
+
+    #[test]
+    fn a_reviewer_stands_in_only_where_every_part_lets_it() {
+        let (_dir, place) = place();
+        let policy = Policy::read(Some(r#"{"permissions":{"preset":"auto","ask":["shell:npm *"],"deny":["shell:docker *"],"allow":["always:git push *"]}}"#), None).0;
+        let review = |what: &str| match decide(&[&policy], &actions(what, &place)) {
+            Decision::Ask { review, .. } => review.is_some(),
+            other => panic!("{what}: {other:?}"),
+        };
+        assert!(review("ls; rm -rf x"));
+        assert!(!review("npm i") && !review("ls; npm i") && !review("npm i; ls"));
+        assert_eq!(word(&decide(&[&policy], &actions("ls; docker ps", &place))), "deny");
+        assert_eq!(decide(&[&policy], &actions("git push", &place)), Decision::Allow);
+        // Not accepted yet: the person is asked, as before.
+        let held = Policy::built_in("balanced");
+        assert!(matches!(decide(&[&policy, &held], &actions("ls", &place)), Decision::Ask { review: None, .. }));
+        let Decision::Ask { reason, .. } = decide(&[&policy], &actions("ls; cat .env", &place)) else { panic!() };
+        assert!(reason.contains(".env"), "{reason}");
     }
 
     #[test]
