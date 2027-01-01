@@ -8,6 +8,8 @@ import { useAgents } from '../../stores/agents'
 import { useNotifications } from '../../stores/notifications'
 import { hasBothVariants, useAppearance } from '../../stores/appearance'
 import { useSession } from '../../stores/session'
+import type { CurrentUser } from '../../api/endpoints/auth'
+import { menuPerson } from './menuPerson'
 import { hiddenEssentialPages, hiddenMenuPages } from '../../lib/access'
 import { assetSrc } from '../../lib/fileUrls'
 import { appIdOf } from '../../lib/apps/draft'
@@ -187,8 +189,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 }}
                 user={
                     <RailUserMenu
-                        name={user?.username ?? ''}
-                        role={user?.role_name}
+                        user={user}
                         // The desktop owner is signed in by opening the app: there is nothing to sign out of.
                         onSignOut={
                             transport.authMode === 'desktop'
@@ -208,14 +209,16 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
 }
 
 /** The rail's avatar; in the desktop app it also switches accounts. */
-function RailUserMenu({ name, role, onSignOut }: { name: string; role?: string; onSignOut?: () => void }) {
+function RailUserMenu({ user, onSignOut }: { user: CurrentUser | null; onSignOut?: () => void }) {
+    const navigate = useNavigate()
     const menu = useMenuAccounts()
     const active = useAccounts((s) => activeAccount(s))
     return (
         <UserMenu
-            name={name}
-            role={role}
+            {...menuPerson(user)}
             collapsed
+            onOpenProfile={() => navigate('/settings/profile')}
+            onChangeAvatar={() => navigate('/settings/profile?avatar')}
             accounts={menu ?? undefined}
             onSignOut={onSignOut}
             signOutLabel={active?.kind === 'server' ? `Sign out of ${active.label}` : undefined}

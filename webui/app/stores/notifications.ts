@@ -19,6 +19,7 @@ import { applyAllRead, applyRead, belongs, mergePage, samePath, type ViewFilter 
 
 export type { ViewFilter }
 import { useAgents } from './agents'
+import { usePeople } from './people'
 import { islandChat } from './companion'
 
 const PAGE = 20
@@ -293,6 +294,8 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
                 set(patch)
                 useAgents.getState().replaceSetups(frame.setups)
                 if (fetchPage) void get().catchUp()
+                // The first one opens the page; a later one follows a gap.
+                if (s.primed) usePeople.getState().refreshAll()
                 void get().loadChats(true)
                 break
             }
@@ -318,7 +321,11 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
             case 'setup_cleared':
                 useAgents.getState().clearSetup(frame.agent_id)
                 break
+            case 'person_changed':
+                usePeople.getState().changed(frame.user_id)
+                break
             case 'resync':
+                usePeople.getState().refreshAll()
                 set({ staleTick: s.staleTick + 1 })
                 void get().catchUp()
                 void get().loadChats()

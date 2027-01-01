@@ -7,6 +7,7 @@ import { settingsPageOf } from '../lib/settingsPage'
 import { useMobile } from '../lib/useMobile'
 import { useNav } from '../stores/nav'
 import { useAgents } from '../stores/agents'
+import { usePeople, usePerson } from '../stores/people'
 import { useConnectivity } from '../stores/connectivity'
 import { useApps } from '../stores/apps'
 import { useCapabilities } from '../stores/capabilities'
@@ -42,6 +43,7 @@ import { useRecordRecent } from '../screens/search/useRecordRecent'
 import { getInstanceZone } from '../api/endpoints/timezone'
 import { SideInsetContext, useSideInset } from '../lib/sideInset'
 import { setInstanceZone } from '../lib/timezone'
+import { LivePersonPortrait } from '../screens/shared/LivePersonPortrait'
 import { LivePortrait } from '../screens/shared/LivePortrait'
 import { faceProfiles } from '../lib/faces'
 import { BackdropHost } from '../screens/shared/PageBackdrop'
@@ -56,9 +58,13 @@ export default function AppShell() {
     const agents = useAgents((s) => s.agents)
     const profiles = useMemo(() => faceProfiles(agents), [agents])
     const cardFor = (id: string) => agents.some((a) => a.agent_id === id) && <LivePortrait agentId={id} />
+    // Read when a face is rested on, so a person changing doesn't draw the whole app again.
+    const personFor = (id: string) => usePeople.getState().known[id] && <LivePersonPortrait userId={id} />
+    // One's own face is in the rail from the session; its card needs the rest.
+    usePerson(useSession((s) => s.user?.user_id))
     return (
         <SigilProfilesProvider profiles={profiles}>
-            <AgentPortraits cardFor={cardFor}>
+            <AgentPortraits cardFor={cardFor} personFor={personFor}>
                 <PicturePreviews>
                     <Shell />
                 </PicturePreviews>

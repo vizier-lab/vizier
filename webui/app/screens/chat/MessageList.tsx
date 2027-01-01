@@ -16,7 +16,6 @@ import {
     LoadMore,
     PromptRuler,
     ReactionMark,
-    UserMessage,
     WorkDivider,
 } from '@vizier/design'
 import { startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
@@ -49,6 +48,7 @@ import { prose, quote, referencesOf } from '../../lib/references'
 import { isWaiting } from '../../lib/browser/cards'
 import { usePrices } from '../../lib/prices'
 import { blockDurationMs, groupHistory, lastBlockOf, onlyReacted, orderTurnsBySent, outcomeDurationMs } from '../../lib/trail'
+import { PersonMessage } from './PersonMessage'
 import { shownSender } from '../../lib/connect'
 import { useAction } from '../../stores/actions'
 import { useApps } from '../../stores/apps'
@@ -405,13 +405,17 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         const about = referencesOf(request.metadata)
         const from = byPlatformName && request.user ? shownSender(request) : undefined
         const marks = reactedBy(e.reactions)
+        // A web conversation is its own person's: an older message in it names no account.
+        const account = request.sender?.user_id ?? (byPlatformName ? undefined : me?.user_id)
         return (
-            <UserMessage
+            <PersonMessage
+                account={account}
+                own={account !== undefined && account === me?.user_id}
                 data-prompt-uid={e.uid}
                 data-history-uid={e.uid}
                 className="scroll-mt-24"
-                name={from?.name ?? 'You'}
-                seed={from?.seed ?? (request.user || me?.username)}
+                name={from?.name}
+                username={from?.seed ?? (request.user || me?.username)}
                 sender={from?.sender}
                 time={time(request.timestamp)}
                 from={sentBy(request.app_origin?.app_id ?? sentByPage(content))}
@@ -444,7 +448,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                         {rewriteEntityLinks(agent.id, text)}
                     </Markdown>
                 )}
-            </UserMessage>
+            </PersonMessage>
         )
     }
 
@@ -748,9 +752,9 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         // has the line that says the agent stopped.
         if (c.Command && c.Command !== 'abort' && isCommand(c.Command)) {
             arrive(
-                <UserMessage key={`cmd-${e.uid}`} seed={me?.username} time={time(e.timestamp)}>
+                <PersonMessage key={`cmd-${e.uid}`} account={me?.user_id} own username={me?.username} time={time(e.timestamp)}>
                     <Markdown size="document" slashWords>{`/${c.Command}`}</Markdown>
-                </UserMessage>,
+                </PersonMessage>,
                 `cmd-${e.uid}`
             )
         }
@@ -790,12 +794,14 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
 
     state.queued.forEach((q) =>
         send(
-            <UserMessage
+            <PersonMessage
+                account={me?.user_id}
+                own
                 key={`q-${q.id}`}
                 data-prompt-uid={waitingUid(q.id)}
                 className="scroll-mt-24"
                 queued={{ sending: q.sending, failed: q.nowFailed, onSendNow: onSendNow && canSendNow(q) ? () => onSendNow(q.sentAt) : undefined }}
-                seed={me?.username}
+                username={me?.username}
                 references={q.references?.length ? <SentReferences references={q.references} files={state.files} onShow={showEntry} /> : undefined}
                 attachments={
                     q.recording ? (
@@ -813,7 +819,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             >
                 {/* A voice message's words are its player's transcript. */}
                 {!q.recording && q.text !== '' && <Markdown size="document" slashWords>{q.text}</Markdown>}
-            </UserMessage>,
+            </PersonMessage>,
             `q-${q.id}`,
             q.text
         )

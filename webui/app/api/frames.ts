@@ -323,6 +323,8 @@ export interface VizierRequestMessage {
   // Set by the server only, for a Discord or Telegram sender: whether their account is connected
   // to the Vizier user named in `user`. Absent for every other request.
   verified?: boolean | null
+  // Set by the server only: the account that sent it. A username can change hands, this can't.
+  sender?: { user_id: string; limited?: boolean } | null
 }
 
 // VizierAttachment - matches backend VizierAttachment

@@ -7,6 +7,7 @@ import { transport } from '../api/transport'
 import { AuthFrame, AuthHeading } from '../layouts/AuthFrame'
 import { useServerLine } from '../layouts/AuthLayout'
 import { builtChatPlatforms, clearStashedCode, codeFromHash, joinNames, platformName, stashCode, stashedCode } from '../lib/connect'
+import { assetSrc } from '../lib/fileUrls'
 import { useConnect } from '../screens/settings/useConnect'
 import { useCapabilities } from '../stores/capabilities'
 import { useSession } from '../stores/session'
@@ -65,6 +66,7 @@ export default function Connect() {
                         <AuthHeading title={connectConfirmTitle(flow)} />
                         <ConnectConfirm
                             {...flow}
+                            person={user ? { userId: user.user_id, name: user.name ?? user.username, look: user.look, photoSrc: assetSrc(user.photo) } : undefined}
                             onCancel={leave}
                             // The code stays, so signing in as someone else comes back to it.
                             onSignOut={desktop ? undefined : signOut}

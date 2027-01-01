@@ -1,4 +1,5 @@
 // Typed client for contracts/share-api.md. Every call goes through the shared transport (`api`).
+import type { Look } from '@vizier/design'
 import { api, queryString } from './client'
 import type { Removals, Snapshot } from '../lib/share/schema'
 import { SHARE_LIMITS } from '../lib/share/limits'
@@ -57,6 +58,9 @@ export interface SharedConversation {
 export interface PersonMatch {
     user_id: string
     username: string
+    name?: string
+    look?: Look | null
+    photo?: string | null
 }
 
 export const FALLBACK_TITLE = 'Shared conversation'

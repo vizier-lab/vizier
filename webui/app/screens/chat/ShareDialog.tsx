@@ -4,6 +4,7 @@
 // in-memory snapshot.
 import { Button, Checkbox, Dialog, Modal, Notice, Radio, Skeleton, SwitchRow } from '@vizier/design'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { PersonFace, PersonName } from '../shared/PersonFace'
 import { ApiError } from '../../api/client'
 import { transport } from '../../api/transport'
 import { buildCreateRequest, createShare, revokeShare, searchPeople, sharePath, type Audience, type CreatedShare, type PersonMatch, type ShareListItem } from '../../api/shares'
@@ -632,9 +633,9 @@ export function ShareDialog({ open, onClose, agentId, topicId, title, agentName,
                                                 <input
                                                     ref={searchRef}
                                                     type="search"
-                                                    aria-label="Add people by username"
+                                                    aria-label="Add people by name or username"
                                                     aria-controls={peopleMatches.length > 0 ? `${pickerId}-matches` : undefined}
-                                                    placeholder="Search username (at least 2 characters)…"
+                                                    placeholder="Search name or username (at least 2 characters)…"
                                                     value={peopleQuery}
                                                     onChange={(e) => setPeopleQuery(e.target.value)}
                                                     onKeyDown={onSearchKeyDown}
@@ -672,9 +673,11 @@ export function ShareDialog({ open, onClose, agentId, topicId, title, agentName,
                                                                     data-person-match={match.user_id}
                                                                     onClick={() => addPerson(match)}
                                                                     onKeyDown={(e) => onMatchKeyDown(e, index)}
-                                                                    className="w-full px-10 py-6 text-left type-ui-xs text-fg hover:bg-hover"
+                                                                    className="flex w-full items-center gap-8 px-10 py-6 text-left type-ui-xs text-fg hover:bg-hover"
                                                                 >
-                                                                    {match.username}
+                                                                    <PersonFace person={match} size="xs" aria-hidden />
+                                                                    <span className="min-w-0 truncate">{match.name ?? match.username}</span>
+                                                                    <span className="min-w-0 truncate type-mono-xs text-muted">@{match.username}</span>
                                                                 </button>
                                                             </li>
                                                         ))}
@@ -689,7 +692,8 @@ export function ShareDialog({ open, onClose, agentId, topicId, title, agentName,
                                                             key={p.user_id}
                                                             className="inline-flex items-center gap-4 rounded-xs border border-border-strong bg-raised px-6 py-2 type-ui-xs text-fg"
                                                         >
-                                                            {p.username}
+                                                            <PersonFace person={p} size="xs" aria-hidden />
+                                                            <PersonName person={p} />
                                                             <button
                                                                 type="button"
                                                                 aria-label={`Remove ${p.username}`}
