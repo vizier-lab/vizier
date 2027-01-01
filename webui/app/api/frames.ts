@@ -350,6 +350,13 @@ export interface RouteInfo {
   reason?: RouteReason | null
 }
 
+export interface ImagesMade {
+  provider: string
+  model: string
+  count: number
+  cost_usd?: number | null
+}
+
 export interface AlsoUsed {
   provider: string
   model: string
@@ -378,6 +385,8 @@ export interface VizierResponseStats {
   // How a collection chose the model, and tokens used by other real models.
   route?: RouteInfo | null
   also_used?: AlsoUsed[]
+  // The images generated for this reply.
+  images?: ImagesMade[]
   // The turn-ending tool whose call was this turn's answer.
   ended_by_tool?: string | null
 }

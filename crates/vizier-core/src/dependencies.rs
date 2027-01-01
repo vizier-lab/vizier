@@ -1824,6 +1824,7 @@ mod usage_migration_tests {
             content: VizierResponseContent::Message {
                 content: "hi".into(),
                 stats: Some(VizierResponseStats {
+                    images: Vec::new(),
                     total_input_tokens: input,
                     total_cached_input_tokens: input / 2,
                     total_output_tokens: output,

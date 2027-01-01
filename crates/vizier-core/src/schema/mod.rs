@@ -90,7 +90,7 @@ pub use request::{
     ReactionAction, ReactionEntry, RequestSender, SEND_NOW, SideChat, SideChatTurn, VizierAttachment,
     VizierAttachmentContent, VizierRequest, VizierRequestContent, attachments_note,
 };
-pub use response::{AlsoUsed, ErrorKind, MODEL_NOT_ALLOWED, RouteInfo, RouteReason, VizierResponse, VizierResponseContent, VizierResponseStats};
+pub use response::{AlsoUsed, ErrorKind, ImagesMade, MODEL_NOT_ALLOWED, RouteInfo, RouteReason, VizierResponse, VizierResponseContent, VizierResponseStats};
 pub use revision::{
     CoreRevision, CoreRevisionSummary, DiffHunk, DiffLine, MemoryRevision, MemoryRevisionSummary,
     PaginatedCoreRevisions, PaginatedMemoryRevisions, RevisionActor, RevisionDiff, RevisionOrigin,

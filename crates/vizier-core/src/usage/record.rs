@@ -106,6 +106,12 @@ impl MediaMeter {
         took: std::time::Duration,
     ) {
         let event = media_event(self, scope, kind, reported, measured, took);
+        if kind == UsageKind::Image
+            && let Some(tally) = &scope.images
+            && let Ok(mut images) = tally.lock()
+        {
+            images.push(event.clone());
+        }
         spawn_record(self.storage.clone(), event);
     }
 }

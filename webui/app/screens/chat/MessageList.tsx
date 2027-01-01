@@ -2,6 +2,7 @@ import {
     Skeleton,
     AgentHeader,
     AgentReply,
+    ReplyCost,
     IconButton,
     DeliveryLine,
     TrailItem,
@@ -33,9 +34,9 @@ import {
     requestAttachments,
     requestSpoken,
     requestText,
-    alsoUsedCost,
     routeFact,
-    statsLine,
+    replyFooter,
+    type ReplyFooter,
     time,
 } from '../../lib/messages'
 import { parseDelivery } from '../../lib/detached'
@@ -173,6 +174,31 @@ function lobotomyAt(entries: ChatMessage[], checkpoint: ChatMessage) {
 const TURN = 'flex flex-col gap-20 [&>[data-said]+[data-work]]:-mt-12 [&>[data-work]+[data-said]]:-mt-12 [&>[data-work]+[data-work]]:-mt-12'
 
 /** Whether a turn has more than one part, so each trail shows its own time and the reply the whole. */
+function ReplyStats({ footer }: { footer: ReplyFooter }) {
+    const note = [
+        footer.model,
+        footer.duration && `Took ${footer.duration}.`,
+        footer.estimated ? 'Estimated from list prices.' : 'No price is known for this model.',
+    ].filter(Boolean)
+    return (
+        <>
+            {footer.model && (
+                <>
+                    <span className="truncate">{footer.model}</span>
+                    <span aria-hidden>·</span>
+                </>
+            )}
+            <ReplyCost label={footer.label} sections={footer.sections} total={footer.total} note={note.join(' · ')} />
+            {footer.duration && (
+                <>
+                    <span aria-hidden>·</span>
+                    <span className="flex-none">{footer.duration}</span>
+                </>
+            )}
+        </>
+    )
+}
+
 function inParts(turn: Turn) {
     return turn.blocks.length > 1
 }
@@ -437,14 +463,13 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         if (stats?.provider && stats.model) prices.load(stats.provider, stats.model)
         for (const extra of stats?.also_used ?? []) prices.load(extra.provider, extra.model)
         const price = stats?.provider && stats.model ? prices.prices[`${stats.provider}/${stats.model}`] : undefined
-        const alsoCost = stats ? alsoUsedCost(stats, prices.prices) : 0
         const names = stats ? statsNames[statsNameKey(stats)] : undefined
         const fact = routeFact(stats, names?.actual)
         return (
             <div key={`reply-${turn.key}`} data-history-uid={outcome?.uid} className="flex flex-col gap-8">
                 {(text != null || attachments.length > 0) && (
                     <AgentReply
-                        stats={stats ? statsLine(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined, alsoCost, names) : undefined}
+                        stats={stats ? <ReplyStats footer={replyFooter(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined, prices.prices, names)} /> : undefined}
                         route={fact}
                         onReply={refer && text ? () => replyTo(text, outcome?.uid) : undefined}
                         onCopy={text != null ? () => void navigator.clipboard?.writeText(text) : undefined}

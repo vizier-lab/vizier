@@ -48,7 +48,7 @@ use crate::{
     schema::{
         AgentActivity, AgentConfig, AgentId, ErrorKind, IntegrationStatus, MemoryPassageResult, SessionHistory,
         SessionHistoryContent, Skill, VizierAttachment, VizierAttachmentContent, VizierRequest,
-        VizierRequestContent, VizierResponse, VizierResponseContent, VizierResponseStats,
+        ImagesMade, VizierRequestContent, VizierResponse, VizierResponseContent, VizierResponseStats,
         PruneStats, SpeechFailure, SpokenAudio, VizierSession, message_for_model,
         messages_for_model, prune_for_model, seal_tool_calls, RunChoice, VizierChannelId,
     },
@@ -1659,6 +1659,7 @@ impl VizierAgent {
         // Every return but the answered one drops this, marking the turn's answered rounds as
         // spent on a failed turn; an aborted task drops it too.
         let guard = model.guard();
+        let images = crate::agents::agent::model::usage::ImageTally::default();
         let mut history = history.clone();
         let mut full_history = history.clone();
         let mut turn_depth = turn_depth;
@@ -1910,7 +1911,8 @@ impl VizierAgent {
                 let traced_args = args.clone();
                 // What this call's media calls are recorded under.
                 let media = UsageScope::turn(Some(ctx.session.clone()), guard.turn(), turn_depth as u32)
-                    .for_media(Some(call_id.to_string()));
+                    .for_media(Some(call_id.to_string()))
+                    .with_images(images.clone());
                 let asked_before = ctx.questions.asked();
                 let call = traced_tool_call(
                     &function_name,
@@ -2165,6 +2167,7 @@ impl VizierAgent {
 
         guard.succeeded();
         let totals = model.current_totals();
+        let images = priced_images(&self.deps.catalogue, &images);
         Ok((
             output,
             VizierResponseStats {
@@ -2185,6 +2188,7 @@ impl VizierAgent {
                 model: Some(model.info().model.clone()),
                 route: model.route_info(),
                 also_used: model.also_used(),
+                images,
             },
             attachments,
             full_history,
@@ -2811,6 +2815,7 @@ impl VizierAgent {
                     model: Some(model.info().model.clone()),
                     route: model.route_info(),
                     also_used: model.also_used(),
+                    images: Vec::new(),
                 },
             ))
         })
@@ -2820,6 +2825,29 @@ impl VizierAgent {
         }
         outcome
     }
+}
+
+fn priced_images(
+    catalogue: &crate::catalogue::Catalogue,
+    tally: &crate::agents::agent::model::usage::ImageTally,
+) -> Vec<ImagesMade> {
+    let events = tally.lock().map(|mut t| std::mem::take(&mut *t)).unwrap_or_default();
+    let mut pricer = crate::usage::Pricer::with_entries(catalogue, HashMap::new());
+    events
+        .into_iter()
+        .map(|e| {
+            let (cost_usd, _) = pricer.priced(
+                e.kind,
+                &e.provider,
+                &e.model,
+                e.variant.as_deref(),
+                e.local,
+                &e.units,
+                &e.tokens,
+            );
+            ImagesMade { count: e.units.images, provider: e.provider, model: e.model, cost_usd }
+        })
+        .collect()
 }
 
 /// The model is not asked for a title or other extra work when a request carries no message.

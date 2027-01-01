@@ -1110,6 +1110,15 @@ message ImageGenToolSettings {
   ImageGenCollection collection = 4;
 }
 
+// One image generation call made for a reply.
+message ImagesMade {
+  // The estimate at the time of the reply; absent when the model has no known price.
+  optional double cost_usd = 1;
+  uint64 count = 2;
+  string model = 3;
+  string provider = 4;
+}
+
 // A frame of the stream, as the JSON the WebSocket carries. Typed once the frame types are in the OpenAPI document.
 message InboxEvent {
   google.protobuf.Value json = 1;
@@ -2535,6 +2544,8 @@ message VizierResponseStats {
   // Every other real model that did work for the reply, with its tokens.
   repeated AlsoUsed also_used = 16;
   RouteInfo route = 17;
+  // The images generated while working on the reply.
+  repeated ImagesMade images = 18;
 }
 
 message WaitingKind {

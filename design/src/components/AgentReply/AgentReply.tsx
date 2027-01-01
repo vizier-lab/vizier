@@ -52,7 +52,11 @@ export function AgentReply({ children, state = "default", error, reactions, stat
               answered by {route.model}
             </span>
           )}
-          {stats && <span className="min-w-0 truncate type-mono-xs text-faint">{stats}</span>}
+          {stats && (
+            <span className="flex min-w-0 items-center gap-6 type-mono-xs whitespace-nowrap text-faint">
+              {typeof stats === "string" ? <span className="truncate">{stats}</span> : stats}
+            </span>
+          )}
           <div className="ml-auto flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
             {onReply && <IconButton variant="ghost" size="sm" icon="reply" aria-label="Reply to this message" title="Reply" onClick={onReply} />}
             {onCopy && <IconButton variant="ghost" size="sm" icon="copy" aria-label="Copy reply" onClick={onCopy} />}

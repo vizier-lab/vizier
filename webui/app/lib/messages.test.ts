@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VizierAttachment, VizierRequestContent, VizierResponseContent } from '../api/frames'
-import { isAudioReply, replyAttachments, replySpoken, replyText, requestAttachments, requestSpoken, requestText } from './messages'
+import { isAudioReply, replyAttachments, replySpoken, replyText, requestAttachments, requestSpoken, requestText, replyFooter } from './messages'
 
 const audio: VizierAttachment = { filename: 'audio_reply_1.wav', content: { local: '/api/v1/files/1' } }
 const file: VizierAttachment = { filename: 'report.pdf', content: { local: '/api/v1/files/2' } }
@@ -63,5 +63,34 @@ describe('voice messages', () => {
 
     it('has no text yet while the transcript is not ready', () => {
         expect(requestText({ audio_chat: [audio, null] })).toBe('')
+    })
+})
+
+describe("a reply's footer", () => {
+    const stats = { total_input_tokens: 1000, total_output_tokens: 10, total_cached_input_tokens: 0, total_cache_creation_input_tokens: 0 } as Parameters<typeof replyFooter>[0]
+    const price = { input: 40, output: 0 }
+    const image = { provider: 'venice', model: 'seedream-v5-5-edit', count: 1, cost_usd: 0.03 }
+
+    it('puts one total on the line and the images in their own section', () => {
+        const footer = replyFooter({ ...stats, images: [image, image] }, price)
+        expect(footer.label).toBe('~$0.10')
+        expect(footer.sections[1]).toEqual({ title: 'Image generation', rows: [{ label: 'venice/seedream-v5-5-edit', amount: '×2', cost: '$0.060' }] })
+    })
+
+    it('marks a total that leaves an unpriced image out', () => {
+        const footer = replyFooter({ ...stats, images: [{ ...image, cost_usd: null }] }, price)
+        expect(footer.label).toBe('~$0.04+')
+        expect(footer.total?.label).toBe('Total without unpriced')
+        expect(footer.sections[1].rows[0].cost).toBe('unpriced')
+    })
+
+    it('has no image section without images', () => {
+        expect(replyFooter(stats, price).sections.map((s) => s.title)).toEqual(['Text'])
+    })
+
+    it('shows token counts when nothing has a price', () => {
+        const footer = replyFooter(stats)
+        expect(footer.label).toBe('1k in · 10 out')
+        expect(footer.total).toBeUndefined()
     })
 })
