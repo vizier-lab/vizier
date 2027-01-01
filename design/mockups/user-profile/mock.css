@@ -1,0 +1,9 @@
+@import "../../src/styles.css";
+@source "../../src";
+@source ".";
+
+/* The shell is as tall as the window; here the screen picker takes some of it. */
+.stage > * { height: 100% !important; }
+
+
+@custom-variant short (@media (max-height: 860px));
