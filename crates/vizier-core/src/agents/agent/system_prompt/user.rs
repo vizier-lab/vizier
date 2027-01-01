@@ -20,10 +20,17 @@ pub fn owner_md(username: &str, profile: Option<&UserProfile>, links: &[Platform
             None => format!("{platform}: id {id:?}, verified link"),
         });
     }
-    if let Some(profile) = profile
-        && !profile.alias.is_empty()
-    {
-        parts.push(format!("alias: {:?}", profile.alias));
+    // Never the notes: every visitor's turn carries this block.
+    if let Some(profile) = profile {
+        if let Some(name) = &profile.display_name {
+            parts.push(format!("name: {name:?}"));
+        }
+        if let Some(bio) = &profile.bio {
+            parts.push(format!("bio: {bio:?}"));
+        }
+        if !profile.alias.is_empty() {
+            parts.push(format!("alias: {:?}", profile.alias));
+        }
     }
 
     format!(
@@ -51,6 +58,7 @@ mod tests {
             telegram_id: None,
             telegram_username: None,
             alias: vec!["Rin".into()],
+            ..Default::default()
         }
     }
 
@@ -84,6 +92,19 @@ mod tests {
         assert!(text.contains("telegram: id \"55120\", verified link"), "{text}");
         assert!(text.contains("alias: [\"Rin\"]"), "{text}");
         assert!(!text.contains("999") && !text.contains("typed_by_hand"), "{text}");
+    }
+
+    #[test]
+    fn the_owners_name_and_bio_are_told_and_their_notes_never() {
+        let profile = UserProfile {
+            display_name: Some("Rin \"R\" Ito".into()),
+            bio: Some("Builds things.".into()),
+            notes: Some("SECRET".into()),
+            ..profile()
+        };
+        let text = owner_md("rin", Some(&profile), &[]);
+        assert!(text.contains(r#"name: "Rin \"R\" Ito""#) && text.contains(r#"bio: "Builds things.""#), "{text}");
+        assert!(!text.contains("SECRET") && !text.contains("notes"), "{text}");
     }
 
     #[test]

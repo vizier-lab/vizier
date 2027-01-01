@@ -3,11 +3,12 @@
 //! The default is nobody, so a kind of turn nobody has thought about is refused rather than
 //! trusted. Once a turn has no single asker it never gets one back.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use parking_lot::Mutex;
 
+use crate::agents::agent::system_prompt::person;
 use crate::schema::{VizierRequest, VizierRequestContent};
 
 /// Why there is no person to act for.
@@ -47,11 +48,13 @@ struct State {
     who: Result<String, NoAsker>,
     /// Question sets answered in this turn, and by whom.
     answers: HashMap<String, String>,
+    /// Everyone whose words this turn has read, so each is introduced once.
+    met: HashSet<String>,
 }
 
 impl Default for State {
     fn default() -> Self {
-        Self { who: Err(NoAsker::Nobody), answers: HashMap::new() }
+        Self { who: Err(NoAsker::Nobody), answers: HashMap::new(), met: HashSet::new() }
     }
 }
 
@@ -67,7 +70,8 @@ impl Asker {
         if let (Ok(user_id), VizierRequestContent::QuestionAnswer(answer)) = (&who, &request.content) {
             answers.insert(answer.set_id.clone(), user_id.clone());
         }
-        Self(Arc::new(Mutex::new(State { who, answers })))
+        let met = person::writer(request).map(str::to_string).into_iter().collect();
+        Self(Arc::new(Mutex::new(State { who, answers, met })))
     }
 
     /// A request the running turn read at a round boundary. Anything but another message of the
@@ -86,6 +90,12 @@ impl Asker {
             Ok(_) | Err(NoAsker::NotLinked | NoAsker::Several) => state.who = Err(NoAsker::Several),
             Err(reason @ (NoAsker::Nobody | NoAsker::Limited)) => state.who = Err(reason),
         }
+    }
+
+    /// The person who wrote `request`, when this turn has not read a message of theirs yet.
+    pub fn newcomer(&self, request: &VizierRequest) -> Option<String> {
+        let writer = person::writer(request)?;
+        self.0.lock().met.insert(writer.to_string()).then(|| writer.to_string())
     }
 
     /// The user id of the one person asking.

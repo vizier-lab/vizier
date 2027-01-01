@@ -3193,6 +3193,7 @@ async fn connect_code_links_once_and_agents_read_the_vizier_username() {
                 telegram_id: None,
                 telegram_username: None,
                 alias: vec![],
+                ..Default::default()
             },
         )
         .await
@@ -6750,4 +6751,122 @@ async fn an_agent_reacts_to_what_its_person_wrote() {
         None,
     );
     assert!(!chat(transport, &task, "tools").await.contains("react_to_message"));
+}
+
+/// Passes bytes on to dummyplug and keeps what was sent, so a test reads every word a model got.
+async fn listening_in(to: &str) -> (String, std::sync::Arc<std::sync::Mutex<Vec<u8>>>) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let (host, path) = to.trim_start_matches("http://").split_once('/').unwrap_or((to.trim_start_matches("http://"), ""));
+    let host = host.to_string();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/{path}", listener.local_addr().unwrap());
+    let heard = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+    let sent = heard.clone();
+    tokio::spawn(async move {
+        while let Ok((client, _)) = listener.accept().await {
+            let server = tokio::net::TcpStream::connect(&host).await.unwrap();
+            let (mut from_client, mut to_client) = client.into_split();
+            let (mut from_server, mut to_server) = server.into_split();
+            let sent = sent.clone();
+            tokio::spawn(async move {
+                let mut buffer = vec![0; 1 << 16];
+                while let Ok(n @ 1..) = from_client.read(&mut buffer).await {
+                    sent.lock().unwrap().extend_from_slice(&buffer[..n]);
+                    if to_server.write_all(&buffer[..n]).await.is_err() {
+                        break;
+                    }
+                }
+                let _ = to_server.shutdown().await;
+            });
+            tokio::spawn(async move {
+                let _ = tokio::io::copy(&mut from_server, &mut to_client).await;
+                let _ = to_client.shutdown().await;
+            });
+        }
+    });
+    (url, heard)
+}
+
+/// A person's notes reach the agent on their own messages and nobody else's, and are kept nowhere.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_is_told_about_the_one_person_it_answers() {
+    use vizier_core::storage::user::ProfilePatch;
+    let Some((dummyplug, runtime, _dir)) = detached_harness().await else {
+        return;
+    };
+    let storage = &runtime.deps().storage;
+    let transport = runtime.transport();
+    let (url, heard) = listening_in(&dummyplug.base_url()).await;
+    storage
+        .upsert_provider(&ProviderEntry {
+            id: ProviderId::DUMMYPLUG,
+            credentials: ProviderCredentials { base_url: Some(url), ..Default::default() },
+        })
+        .await
+        .unwrap();
+
+    let role = storage.create_role("people", vec![], false).await.unwrap();
+    let mut ids = vec![];
+    for (username, name, notes) in [("ana", "Ana Owner", "ANA-NOTES"), ("budi", "Budi Visitor", "BUDI-NOTES")] {
+        let id = storage.create_user(username, "", &role.role_id).await.unwrap().user_id;
+        let patch = ProfilePatch { display_name: Some(Some(name.into())), notes: Some(Some(notes.into())), ..Default::default() };
+        storage.change_user_profile(&id, patch).await.unwrap();
+        ids.push(id);
+    }
+    let (ana, budi) = (ids[0].as_str(), ids[1].as_str());
+    update_agent(&runtime, "plug", AgentConfig { owner_id: Some(ana.into()), ..agent_config("plug") }).await;
+    let session = web_session("who");
+
+    let own = chat_as(transport, &session, "context", Some(ana)).await;
+    assert!(own.contains("## Who is writing") && own.contains(r#"- notes: "ANA-NOTES""#), "{own}");
+
+    let visitor = chat_as(transport, &session, "context", Some(budi)).await;
+    assert!(visitor.contains(r#"- name: "Budi Visitor""#) && visitor.contains("BUDI-NOTES"), "{visitor}");
+    assert!(!visitor.contains("ANA-NOTES"), "the owner's notes reached a visitor: {visitor}");
+
+    let patch = ProfilePatch { notes: Some(Some("NEWER-NOTES".into())), ..Default::default() };
+    storage.change_user_profile(budi, patch).await.unwrap();
+    let edited = chat_as(transport, &session, "context", Some(budi)).await;
+    assert!(edited.contains("NEWER-NOTES") && !edited.contains("BUDI-NOTES"), "{edited}");
+
+    for (what, request) in [
+        ("nobody known", VizierRequestContent::Chat("context".into())),
+        ("a scheduled run", VizierRequestContent::Unattended("context".into())),
+    ] {
+        let sender = matches!(request, VizierRequestContent::Unattended(_)).then(|| RequestSender { user_id: ana.into(), limited: false });
+        let request = VizierRequest { user: "e2e".into(), content: request, sender, ..Default::default() };
+        let told = send(transport, &session, request).await;
+        assert!(!told.contains("## Who is writing") && !told.contains("-NOTES"), "{what}: {told}");
+    }
+
+    // Budi joins while Ana's turn runs: the model hears who Budi is, and only Ana's notes.
+    let shared = web_session("together");
+    heard.lock().unwrap().clear();
+    let (tx, first) = transport.reply_channel().await.unwrap();
+    let from = |id: &str, text: String| VizierRequest {
+        user: "e2e".into(),
+        content: VizierRequestContent::Chat(text),
+        sender: Some(RequestSender { user_id: id.into(), limited: false }),
+        ..Default::default()
+    };
+    transport.send_request(shared.clone(), from(ana, slow_tool(2000)), Some(tx)).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let (tx, joined) = transport.reply_channel().await.unwrap();
+    transport.send_request(shared.clone(), from(budi, "me too".into()), Some(tx)).await.unwrap();
+    assert_eq!(ending(joined).await, Ending::Steered);
+    assert_eq!(ending(first).await, Ending::Reply("**Read mid-turn**:\nme too".into()));
+    let said = String::from_utf8_lossy(&heard.lock().unwrap()).into_owned();
+    assert!(said.contains("ANA-NOTES") && said.contains("Budi Visitor"), "the turn's model calls were heard");
+    assert!(!said.contains("NEWER-NOTES"), "two people's notes met in one turn");
+
+    for conversation in [&session, &shared] {
+        // `context` repeats the block in its reply, which is the agent's own words.
+        let asked: Vec<_> = history_of(&runtime, conversation)
+            .await
+            .into_iter()
+            .filter(|h| !matches!(h.content, SessionHistoryContent::Response(_)))
+            .collect();
+        assert!(!format!("{asked:?}").contains("-NOTES"), "notes were stored with the conversation");
+    }
+    runtime.shutdown().await.unwrap();
 }

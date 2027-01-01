@@ -62,6 +62,12 @@ pub trait SessionStorage {
         Ok(Vec::new())
     }
 
+    /// The agents this person has talked to in the WebUI, the one with the newest message first.
+    async fn agents_by_last_message(&self, username: &str) -> Result<Vec<String>> {
+        let _ = username;
+        Ok(vec![])
+    }
+
     /// The agent's conversations on channels people talk on, newest first, each once. With `q`,
     /// only those whose title contains it (any topic's) or that have it in what was said, not in
     /// tool output, case-insensitively.
@@ -133,6 +139,10 @@ impl SessionStorage for VizierStorage {
 
     async fn conversation_rows(&self, agent_id: &str, q: Option<&str>) -> Result<Vec<ConversationRow>> {
         self.0.conversation_rows(agent_id, q).await
+    }
+
+    async fn agents_by_last_message(&self, username: &str) -> Result<Vec<String>> {
+        self.0.agents_by_last_message(username).await
     }
 
     async fn thinking_agents(&self) -> Result<std::collections::HashSet<String>> {

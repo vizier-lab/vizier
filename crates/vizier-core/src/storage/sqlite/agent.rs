@@ -10,7 +10,7 @@ use crate::{
         RevisionOrigin, RevisionTrigger, RollbackResponse, Share, ShareGrant,
     },
     storage::{
-        agent::AgentStorage,
+        agent::{AgentStorage, AgentViewer},
         diff::diff_lines,
         sqlite::{
             SqlStorage,
@@ -301,6 +301,28 @@ impl AgentStorage for SqlStorage {
             "WHERE owner_id = ?1 OR agent_id IN (SELECT agent_id FROM agent_share WHERE user_id = ?1)",
             vec![text(user_id)],
         )
+    }
+
+    async fn agents_in_common(&self, a: &AgentViewer, b: &AgentViewer) -> Result<Vec<(String, String)>> {
+        let mut args: Vec<SqlValue> = vec![];
+        let mut limits: Vec<String> = vec![];
+        for person in [a, b] {
+            if person.all {
+                continue;
+            }
+            args.push(text(&person.user_id));
+            let n = args.len();
+            limits.push(format!(
+                "(owner_id = ?{n} OR agent_id IN \
+                 (SELECT agent_id FROM agent_share WHERE user_id = ?{n} AND grant_name = 'chat'))"
+            ));
+        }
+        let filter = if limits.is_empty() { String::new() } else { format!("WHERE {}", limits.join(" AND ")) };
+        let conn = self.conn.lock()?;
+        conn.query_all(&format!("SELECT agent_id, name FROM agent_config {filter}"), args)?
+            .iter()
+            .map(|row| Ok((row.get(0)?, row.get(1)?)))
+            .collect()
     }
 
     async fn get_agent(&self, agent_id: &str) -> Result<Option<AgentConfig>> {

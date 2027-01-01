@@ -68,5 +68,6 @@ pub async fn first_user(
         .create_user(username, &hash, &role.role_id)
         .await
         .map_err(|e| fail("Failed to create user", e))?;
+    super::profile::welcome(storage, &user.user_id).await;
     Ok((user, role))
 }

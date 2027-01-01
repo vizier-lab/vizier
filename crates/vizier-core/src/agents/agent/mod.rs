@@ -22,6 +22,7 @@ use crate::{
                 context::{changed_client_context, context_md, context_md_with, with_context},
                 identity::identity_md,
                 init_workspace,
+                person,
                 reactions::reaction_digest,
                 sandbox::sandbox_md,
                 scheduled_run::scheduled_run_md,
@@ -1280,6 +1281,7 @@ impl VizierAgent {
         // Nothing about it is stored — see `VizierRequest`.
         let context = context_md_with(
             &req.client_context,
+            person::opening(&self.storage, &req).await,
             &memory,
             &skills,
             invoked.as_ref().map(|invoked| &invoked.skill),
@@ -1617,6 +1619,9 @@ impl VizierAgent {
                     ),
                 });
             parts.extend(changed_client_context(client_told, &request.client_context).map(Part::Text));
+            if let Some(user_id) = asker.newcomer(request) {
+                parts.extend(person::joining(&self.storage, &user_id).await.map(Part::Text));
+            }
             parts.push(Part::Text(text.clone()));
             if let Some(item) = taken[steered.index].take()
                 && let Some(tx) = item.response_tx

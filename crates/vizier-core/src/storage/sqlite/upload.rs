@@ -38,6 +38,16 @@ pub(crate) fn link_upload(conn: &Connection, session: &VizierSession, file_id: &
     Ok(())
 }
 
+/// Whether the upload is somebody's profile photo.
+pub(super) fn is_person_photo(conn: &Connection, file_id: &str) -> Result<bool> {
+    let photos: i64 = conn.query_row(
+        &format!("SELECT COUNT(*) FROM user_profile WHERE {} = ?1", conn.dialect().json_text("data", &["photo"])),
+        params![file_id],
+        |row| row.get(0),
+    )?;
+    Ok(photos > 0)
+}
+
 pub(crate) fn link_attachment(
     conn: &Connection,
     session: &VizierSession,
@@ -104,7 +114,8 @@ impl UploadStorage for SqlStorage {
         )? {
             faces.push(row.get(0)?);
         }
-        Ok(UploadAccess { owner, sessions, faces })
+        let person_photo = is_person_photo(&conn, file_id)?;
+        Ok(UploadAccess { owner, sessions, faces, person_photo })
     }
 
     async fn forget_upload(&self, file_id: &str) -> Result<()> {

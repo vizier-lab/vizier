@@ -176,6 +176,8 @@ pub enum InboxEvent {
         owner_id: Option<String>,
     },
     SetupCleared { agent_id: String },
+    /// A person's name, bio or face changed, or their account is gone.
+    PersonChanged { user_id: String },
     /// Rows may have changed (a conversation deleted, a title arrived): the clients concerned
     /// reload. `user` limits it to one person, `agent_id` to the viewers of one agent.
     Stale {

@@ -2,6 +2,7 @@ pub mod boot;
 pub mod consultation;
 pub mod context;
 pub mod identity;
+pub mod person;
 pub mod reactions;
 pub mod sandbox;
 pub mod scheduled_run;

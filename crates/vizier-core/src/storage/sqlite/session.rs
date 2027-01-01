@@ -119,6 +119,22 @@ impl SessionStorage for SqlStorage {
         Ok(out)
     }
 
+    async fn agents_by_last_message(&self, username: &str) -> Result<Vec<String>> {
+        let prefix = format!("http__{username}__");
+        let conn = self.conn.lock()?;
+        conn.query_all(
+            &format!(
+                "SELECT agent_id FROM session_history WHERE substr(channel, 1, {}) = ?1 \
+                 GROUP BY agent_id ORDER BY MAX(timestamp) DESC",
+                prefix.chars().count()
+            ),
+            params![prefix],
+        )?
+        .iter()
+        .map(|row| Ok(row.get(0)?))
+        .collect()
+    }
+
     async fn save_session_detail(&self, session: VizierSessionDetail) -> Result<()> {
         let id = session_detail_id(&session.agent_id, &session.channel, &session.topic);
         let conn = self.conn.lock()?;

@@ -381,6 +381,7 @@ impl Engine {
             .create_user(username, &hash, &role.role_id)
             .await
             .map_err(|e| internal(&e))?;
+        vizier_core::service::profile::welcome(&storage, &user.user_id).await;
         let key = canonical(Path::new(&runtime.deps().config.workspace));
         self.bind(&mut running, &key, user.user_id).await;
         Ok(())

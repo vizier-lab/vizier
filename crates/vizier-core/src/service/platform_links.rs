@@ -11,7 +11,7 @@ use crate::{
     service::{ServiceError, Services, users::fail},
     storage::{
         platform_link::{LinkAction, PlatformLink, PlatformLinkStorage, RedeemOutcome},
-        user::{UserProfile, UserStorage},
+        user::{ProfilePatch, UserProfile, UserStorage},
     },
 };
 
@@ -284,16 +284,17 @@ pub async fn clear_unverified(
 ) -> Result<(), ServiceError> {
     let storage = &services.deps().storage;
     let failed = |e| fail("Failed to remove the unverified account", e);
-    let Some(mut profile) = storage
+    let Some(profile) = storage
         .get_user_profile(&principal.user_id)
         .await
         .map_err(failed)?
     else {
         return Ok(());
     };
-    if profile.clear_platform(platform) {
+    if profile.clone().clear_platform(platform) {
+        let patch = ProfilePatch { clear_platform: Some(platform), ..Default::default() };
         storage
-            .upsert_user_profile(&principal.user_id, &profile)
+            .change_user_profile(&principal.user_id, patch)
             .await
             .map_err(failed)?;
     }
