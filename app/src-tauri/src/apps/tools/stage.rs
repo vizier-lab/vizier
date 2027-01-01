@@ -17,7 +17,7 @@ use vizier_core::{
 use super::{AppTool, Ctx, Reply, problem, refusal};
 use crate::apps::{
     assets::{AssetRef, PAGE_PATH, PathRefusal, clean_path, digest, is_text_type, media_type},
-    limits::MAX_NAME_CHARS,
+    limits::{MAX_ICON_BYTES, MAX_NAME_CHARS},
     manifest::{self, Keyed, Manifest, ManifestPatch, Migration, PageTool},
     staged::{Staged, StagedSave, effective_manifest},
     store::Saved,
@@ -375,14 +375,18 @@ you save. The person's data is kept. Nothing is saved until app_save.";
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DetailsInput {
-    /// A new name for the app, which the person gave it.
+    /// A new name for the app: a short one that says what it is for.
     #[serde(default)]
     pub name: Option<String>,
-    /// A new icon name for the app.
+    /// A new icon for the app: one of the names app_guide lists under Icons.
     #[serde(default)]
     pub icon: Option<String>,
     #[serde(default)]
     pub description: Option<String>,
+    /// True only when the person asked in the chat for this name or icon. Without it, a name or
+    /// icon the person set themselves is kept.
+    #[serde(default)]
+    pub asked_by_person: bool,
 }
 
 pub struct Details;
@@ -390,28 +394,81 @@ pub struct Details;
 impl AppTool for Details {
     type Input = DetailsInput;
     const NAME: &'static str = "details";
-    const DESCRIPTION: &'static str = "Stage a new name, icon or description for this app. Nothing is saved \
-until app_save.";
+    const DESCRIPTION: &'static str = "Give this app a name, icon or description. An app with no saved \
+version yet takes its name and icon at once; otherwise nothing is saved until app_save.";
 
     fn run(input: DetailsInput, ctx: Ctx<'_>) -> Result<Reply> {
         let trimmed = |text: Option<String>| text.map(|t| t.trim().to_string());
-        let name = trimmed(input.name).map(|n| n.chars().take(MAX_NAME_CHARS).collect::<String>());
-        let (icon, description) = (trimmed(input.icon), trimmed(input.description));
+        let mut name = trimmed(input.name)
+            .map(|n| n.chars().take(MAX_NAME_CHARS).collect::<String>())
+            .filter(|n| !n.is_empty());
+        let (mut icon, description) = (trimmed(input.icon), trimmed(input.description));
         if name.is_none() && icon.is_none() && description.is_none() {
             return Ok(refusal("invalid", vec![problem("no_change", "pass a name, an icon or a description")]).into());
         }
-        stage(&ctx, |mut staged| {
-            if name.is_some() {
-                staged.details.name = name;
+        if icon.as_ref().is_some_and(|i| i.len() > MAX_ICON_BYTES) {
+            return Ok(refusal("invalid", vec![problem("icon_too_long", "the icon is a short name")]).into());
+        }
+
+        let app = ctx.app()?;
+        if app.locked {
+            return Ok(json!({ "status": "locked" }).into());
+        }
+        let mut kept = vec![];
+        if !input.asked_by_person {
+            if app.name_by_person && name.take().is_some() {
+                kept.push("name");
             }
-            if icon.is_some() {
-                staged.details.icon = icon;
+            if app.icon_by_person && icon.take().is_some() {
+                kept.push("icon");
             }
-            if description.is_some() {
-                staged.details.description = description;
-            }
-            Ok(Ok(staged))
-        })
+        }
+
+        // A draft shows its name and icon while the first version is still being built.
+        let mut applied = vec![];
+        if app.latest_version == 0 && (name.is_some() || icon.is_some()) {
+            let _held = ctx.store.staging_guard();
+            let (new_name, new_icon) = (name.take(), icon.take());
+            applied.extend(new_name.is_some().then_some("name"));
+            applied.extend(new_icon.is_some().then_some("icon"));
+            ctx.store.update(ctx.app_id, |app| {
+                if let Some(name) = new_name {
+                    app.name = name;
+                }
+                if let Some(icon) = new_icon {
+                    app.icon = Some(icon).filter(|i| !i.is_empty());
+                    app.picture = None;
+                }
+            })?;
+        }
+
+        let mut reply = if name.is_some() || icon.is_some() || description.is_some() {
+            stage(&ctx, |mut staged| {
+                if name.is_some() {
+                    staged.details.name = name;
+                }
+                if icon.is_some() {
+                    staged.details.icon = icon;
+                }
+                if description.is_some() {
+                    staged.details.description = description;
+                }
+                Ok(Ok(staged))
+            })?
+        } else if applied.is_empty() {
+            json!({ "status": "kept" }).into()
+        } else {
+            json!({ "status": "applied" }).into()
+        };
+        if !applied.is_empty() {
+            reply.value["applied"] = json!(applied);
+            reply.changed = Some("details");
+        }
+        if !kept.is_empty() {
+            reply.value["kept"] = json!(kept);
+            reply.value["why_kept"] = json!("the person set these; pass asked_by_person only if they asked for the change");
+        }
+        Ok(reply)
     }
 }
 
@@ -419,16 +476,35 @@ until app_save.";
 #[serde(deny_unknown_fields)]
 pub struct NoInput {}
 
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SaveInput {
+    /// One short line saying what changed for the person, such as "Add a monthly total". It is
+    /// shown in the app's version history.
+    #[serde(default)]
+    pub summary: Option<String>,
+}
+
+/// The longest line kept about a version.
+const MAX_SUMMARY_CHARS: usize = 120;
+
+/// A summary as one line, or none when it says nothing.
+fn one_line(summary: Option<String>) -> Option<String> {
+    let words = summary?.split_whitespace().collect::<Vec<_>>().join(" ");
+    let line: String = words.chars().take(MAX_SUMMARY_CHARS).collect();
+    Some(line).filter(|line| !line.is_empty())
+}
+
 pub struct Save;
 
 impl AppTool for Save {
-    type Input = NoInput;
+    type Input = SaveInput;
     const NAME: &'static str = "save";
     const DESCRIPTION: &'static str = "Save everything staged as one new version of the app and run staged \
-migrations. Read app_read(part=\"staged\") first if unsure what will be saved. Before your first change, \
-call app_guide. Then try it with app_test_open.";
+migrations. Pass `summary`, one short line on what changed. Read app_read(part=\"staged\") first if unsure \
+what will be saved. Before your first change, call app_guide. Then try it with app_test_open.";
 
-    fn run(_: NoInput, ctx: Ctx<'_>) -> Result<Reply> {
+    fn run(input: SaveInput, ctx: Ctx<'_>) -> Result<Reply> {
         let _held = ctx.store.staging_guard();
         let app = ctx.app()?;
         let Some(staged) = ctx.store.staged(&app.id)? else {
@@ -440,7 +516,7 @@ call app_guide. Then try it with app_test_open.";
         }
         let base = snapshot(&ctx, staged.base_version)?.ok_or_else(|| anyhow!("the staged change's base version is missing"))?;
         let files = files_changed(&base, &staged_snapshot(&staged));
-        let saved = match ctx.store.save_staged(&app.id)? {
+        let saved = match ctx.store.save_staged(&app.id, one_line(input.summary))? {
             StagedSave::Done(saved) => saved,
             StagedSave::NothingStaged => return Ok(json!({ "status": "nothing_staged" }).into()),
             StagedSave::NoPage => {

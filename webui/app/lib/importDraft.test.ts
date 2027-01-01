@@ -6,7 +6,7 @@ import { ApiError } from '../api/client'
 const inspectImport = vi.fn()
 vi.mock('../api/endpoints/agentFile', () => ({ inspectImport: (f: File, init?: UploadInit) => inspectImport(f, init) }))
 
-import { choicesOf, draftOf, heldParts, leftOutItems, modelNotes, nothingToSetUp, requirementOf, setUpOf, startingDecisions, stepOf, stillMissing, unreadableReason, useImport } from './importDraft'
+import { choicesOf, draftOf, heldParts, leftOutItems, modelNotes, requirementOf, setUpOf, startingDecisions, stepOf, stillMissing, unreadableReason, useImport } from './importDraft'
 
 const plan: ImportPlan = {
     file: { form: 'archive', bytes: 4800, vizier_version: '0.18.0' },
@@ -90,9 +90,8 @@ describe('importDraft', () => {
         expect(setUp.problems['collections.Gone']).toContain('does not allow it')
         expect(modelNotes(withCollections, draft.form).join('\n')).toContain('Team')
         expect(modelNotes(withCollections, draft.form).join('\n')).toContain('Gone')
-        expect(stepOf(withCollections, 'collections.Gone')).toBe('setup')
+        expect(stepOf(withCollections, 'collections.Gone')).toBe('choose')
         expect(requirementOf(withCollections, 'collections.Gone')).toBe('Gone')
-        expect(nothingToSetUp(setUp)).toBe(false)
     })
 
     it('says why a file wasn’t opened', () => {
@@ -154,8 +153,7 @@ describe('what an import still needs', () => {
         const setUp = setUpOf(needy, draftOf(needy), startingDecisions(needy))
         expect(Object.keys(setUp.problems)).toEqual(all)
         expect(setUp.ready.map((r) => r.name)).toEqual(['linear'])
-        expect(nothingToSetUp(setUp)).toBe(false)
-        expect(nothingToSetUp(setUpOf(plan, draftOf(plan), startingDecisions(plan)))).toBe(true)
+        expect(setUpOf(plan, draftOf(plan), startingDecisions(plan)).problems).toEqual({})
     })
 
     it('asks nothing for what is left behind, nor for a secret only that would read', () => {
@@ -198,7 +196,7 @@ describe('what an import still needs', () => {
     })
 
     it('finds the step and the row a refusal is about', () => {
-        expect(stepOf(needy, 'requirements.Brave.api_key')).toBe('setup')
+        expect(stepOf(needy, 'requirements.Brave.api_key')).toBe('choose')
         expect(requirementOf(needy, 'requirements.Brave.api_key')).toBe('Brave')
         expect(requirementOf(needy, 'requirements.HOOK')).toBe('HOOK')
         expect(stepOf(needy, 'triggers.new-booking')).toBe('choose')

@@ -50,6 +50,7 @@ export function AgentSwitcherSheet({ current }: { current?: string }) {
             key={`app:${entry.id}`}
             name={entry.app.name}
             icon={entry.app.icon}
+            picture={entry.app.picture}
             detail={appDetail(entry.app)}
             noDriver={!entry.app.driver}
             count={entry.count}

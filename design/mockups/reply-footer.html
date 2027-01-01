@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reply footer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}
+body{margin:0;padding:32px 24px 80px;font:400 14px/1.5 "Schibsted Grotesk",ui-sans-serif,system-ui,sans-serif;
+--panel:light-dark(#fff,#0b0b0c);--surface:light-dark(#f4f4f5,#151518);--raised:light-dark(#e9e9ec,#1c1c20);
+--border:light-dark(#e4e4e7,#242428);--strong:light-dark(#d4d4d8,#303036);--focus:light-dark(#3f3f46,#d6d6dc);
+--text:light-dark(#111114,#ededef);--muted:light-dark(#5b5b66,#a0a0aa);--faint:light-dark(#6e6e78,#8b8b96);
+--pop:0 12px 32px -8px light-dark(rgb(0 0 0/.22),rgb(0 0 0/.6));--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+background:var(--panel);color:var(--text)}
+::selection{background:#6b6b76;color:#fff}
+main{max-width:720px;margin:0 auto}
+h1{font-size:17px;margin:0 0 4px}h2{font-size:13px;margin:40px 0 4px}p.note{margin:0 0 16px;color:var(--muted);font-size:13px;max-width:62ch}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+.top{display:flex;justify-content:space-between;align-items:start;gap:16px}
+.theme{border:1px solid var(--strong);border-radius:6px;padding:4px 10px;font-size:12.5px;flex:none}
+.reply{margin:0 0 20px}.reply>div:first-child{margin-bottom:4px}
+.meta{display:flex;align-items:center;gap:12px;min-height:34px;min-width:0}
+.mono{font:400 10.5px/1.4 var(--mono);color:var(--faint);font-variant-numeric:tabular-nums}
+.line{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}
+.line .model{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tap{height:24px;padding:0 6px;margin:0 -6px;border-radius:6px;flex:none;display:inline-flex;align-items:center;gap:6px}
+.tap:hover,.tap[aria-expanded=true]{background:var(--raised);color:var(--text)}
+svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.react svg{width:16px;height:16px}.react{color:var(--muted);display:flex;width:28px;height:28px;align-items:center;justify-content:center;flex:none}
+.pop{position:fixed;margin:0;inset:auto;width:min(320px,calc(100vw - 16px));padding:12px;border:1px solid var(--strong);border-radius:10px;background:light-dark(#fff,#151518);color:var(--text);box-shadow:var(--pop)}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.head b{font-size:13px;font-weight:500}.x[hidden]{visibility:hidden;display:flex!important}.x{width:24px;height:24px;border-radius:6px;color:var(--muted);display:flex;align-items:center;justify-content:center}.x:hover{background:var(--raised)}
+table{width:100%;border-collapse:collapse}
+td{padding:3px 0;vertical-align:baseline}td:nth-child(2){text-align:right;padding-right:16px}td:last-child{text-align:right;width:1%;white-space:nowrap}
+td{font:400 11.5px/1.5 var(--mono);font-variant-numeric:tabular-nums;color:var(--muted)}td:first-child{font:400 13px/1.5 "Schibsted Grotesk",sans-serif}
+tr.group td{padding-top:10px;font:500 10.5px/1.5 var(--mono);color:var(--faint);letter-spacing:.06em;text-transform:uppercase;text-align:left}
+tr.total td{border-top:1px solid var(--border);padding-top:8px;color:var(--text)}
+.foot{margin:8px 0 0;font-size:12.5px;color:var(--faint)}
+.inline{margin:2px 0 0;max-width:320px}
+.phone{width:343px;max-width:100%;border:1px solid var(--border);border-radius:12px;padding:12px}
+</style></head><body><main>
+<div class="top"><div><h1>Reply footer</h1><p class="note">Same turn in all three: 6.4M tokens in (6.3M cached), 34.1k out, one image, 1m 12s. Prices are illustrative.</p></div>
+<button class="theme" id="theme">Light / dark</button></div>
+
+<h2>A. Total on the line, receipt on hover (recommended)</h2>
+<p class="note">The line keeps three facts: who answered, what it cost, how long it took. Hover the price to see where it went. Press to keep it open; on a phone, tap.</p>
+<div id="a"></div>
+
+<h2>B. Same receipt, unfolded under the line</h2>
+<p class="note">No floating box. It pushes the conversation down when open.</p>
+<div id="b"></div>
+
+<h2>C. Everything on the line</h2>
+<p class="note">Nothing to press, but the longest. A long model name is cut first.</p>
+<div id="c"></div>
+
+<h2>A in other states</h2>
+<div id="s"></div>
+<h2>A on a phone (343px)</h2>
+<div class="phone" id="p"></div>
+</main>
+<script>
+const ic={react:'<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 1-7-7.9M8.5 14s1.200 2 3.500 2 3.500-2 3.500-2M9 9.500h0M15 9.500h0M18 3v6M15 6h6"/></svg>',
+x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>'};
+const MODEL='DeepSeek V4.1 Flash 1214 Unrestricted';
+const row=(a,b,c,cls='')=>`<tr class="${cls}"><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
+const group=t=>`<tr class="group"><td colspan="3">${t}</td></tr>`;
+function table({img=1,unpriced=false}={}){return `<table>${group('Text')}${row('Input','100k','$0.008')}${row('Cached input','6.3M','$0.024')}${row('Output','34.1k','$0.010')}${img?group('Image generation')+row('seedream-v5-5-edit','×'+img,unpriced?'unpriced':'$'+(0.03*img).toFixed(3)):''}${row(unpriced?'Total without images':'Total','',unpriced?'~$0.04':'~$'+(0.041+0.03*img).toFixed(2),'total')}</table><p class="foot">Venice AI · DeepSeek V4.1 Flash 1214 Unrestricted<br>Took 1m 12s. Estimated from list prices.</p>`}
+let n=0;
+function meta(label,o={}){const id='r'+(++n);return {id,html:`<span class="react" title="Add reaction">${ic.react}</span><span class="line mono"><span class="model">${o.model||'Venice AI/'+MODEL}</span><span>·</span><button class="tap mono" data-pop="${id}" aria-expanded="false" aria-controls="${id}">${label}</button><span>·</span><span>1m 12s</span></span>`}}
+const text='<div>Selesai. Gambarnya sudah saya rapikan, cek di atas.</div>';
+function A(el,label,o){const m=meta(label,o);el.insertAdjacentHTML('beforeend',`<div class="reply">${text}<div class="meta">${m.html}</div><div class="pop" popover id="${m.id}" role="dialog" aria-label="Cost of this reply"><div class="head"><b>Cost of this reply</b><button class="x" popovertarget="${m.id}" popovertargetaction="hide" aria-label="Close">${ic.x}</button></div>${table(o)}</div></div>`)}
+const withImg='~$0.07';
+A(document.getElementById('a'),withImg,{});
+const b=meta(withImg);document.getElementById('b').innerHTML=`<div class="reply">${text}<div class="meta">${b.html}</div><div class="inline" id="${b.id}" hidden>${table()}</div></div>`;
+document.getElementById('c').innerHTML=`<div class="reply">${text}<div class="meta"><span class="react">${ic.react}</span><span class="line mono"><span class="model">Venice AI/${MODEL}</span><span style="flex:none">· 6.4M in · 34.1k out · text ~$0.04 · 1 image ~$0.03 · total ~$0.07 · 1m 12s</span></span></div></div>`;
+const s=document.getElementById('s');
+s.insertAdjacentHTML('beforeend','<p class="note">No image: the box has no image section.</p>');A(s,'~$0.04',{img:0});
+s.insertAdjacentHTML('beforeend','<p class="note">Three images: same line, the box counts them.</p>');A(s,'~$0.13',{img:3});
+s.insertAdjacentHTML('beforeend','<p class="note">Image model with no known price: the line says the total is partial.</p>');A(s,'~$0.04+',{unpriced:true});
+A(document.getElementById('p'),withImg,{});
+// Hover or focus shows the receipt; a press (or a tap, where there is no hover) keeps it open and adds the close.
+let open=null,wait=0;
+const btn=p=>document.querySelector(`[data-pop="${p.id}"]`);
+function place(t,p){const r=t.getBoundingClientRect(),h=p.offsetHeight;
+ p.style.left=Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-8))+'px';
+ p.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-6-h):r.bottom+6)+'px'}
+function hide(){clearTimeout(wait);if(!open)return;const p=open;open=null;btn(p).setAttribute('aria-expanded','false');p.hidePopover()}
+function show(t,pin){const p=document.getElementById(t.dataset.pop);clearTimeout(wait);
+ if(open&&open!==p)hide();
+ if(!open){p.showPopover();open=p;delete p.dataset.pinned;t.setAttribute('aria-expanded','true')}
+ if(pin)p.dataset.pinned=1;
+ p.querySelector('.x').hidden=!p.dataset.pinned;place(t,p)}
+const later=(fn,ms)=>{clearTimeout(wait);wait=setTimeout(fn,ms)};
+const leave=()=>{if(open&&!open.dataset.pinned)later(hide,150)};
+for(const t of document.querySelectorAll('[data-pop]')){const p=document.getElementById(t.dataset.pop);
+ if(!p.hasAttribute('popover')){t.onclick=()=>{p.hidden=!p.hidden;t.setAttribute('aria-expanded',!p.hidden)};continue}
+ p.setAttribute('popover','manual');
+ p.querySelector('.x').removeAttribute('popovertarget');p.querySelector('.x').onclick=hide;
+ t.onpointerenter=e=>{if(e.pointerType!=='touch')later(()=>show(t),120)};
+ t.onpointerleave=e=>{if(e.pointerType!=='touch')leave()};
+ p.onpointerenter=()=>clearTimeout(wait);p.onpointerleave=e=>{if(e.pointerType!=='touch')leave()};
+ t.onfocus=()=>{if(t.matches(':focus-visible'))show(t)};
+ t.onblur=e=>{if(!p.contains(e.relatedTarget))leave()};
+ t.onclick=()=>{if(open===p&&p.dataset.pinned)hide();else show(t,true)}}
+addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
+addEventListener('pointerdown',e=>{if(open&&!open.contains(e.target)&&!btn(open).contains(e.target))hide()});
+addEventListener('scroll',()=>open&&place(btn(open),open),true);
+document.getElementById('theme').onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='light'?'dark':'light'};
+if(location.hash==='#shot'){setTimeout(()=>show(document.querySelector('#a [data-pop]')),50)}
+</script></body></html>

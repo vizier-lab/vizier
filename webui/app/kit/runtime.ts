@@ -34,7 +34,7 @@ type Boot = {
 /** What every page may use. */
 export const PAGE_ABILITIES = ['state', 'send', 'files', 'worker'] as const
 /** What an app's frame may use besides, when the server offers it. */
-export const APP_ABILITIES = ['db', 'chat', 'conversation', 'tools'] as const
+export const APP_ABILITIES = ['db', 'chat', 'conversation', 'tools', 'sidebar'] as const
 
 declare global {
     interface Window {
@@ -148,6 +148,7 @@ function install() {
     let conversation = app?.conversation ?? ''
     const dataListeners = new Set<(tables: string[]) => void>()
     const conversationListeners = new Set<(id: string) => void>()
+    const sidebarListeners = new Set<(event: unknown) => void>()
 
     const ask = (type: string, body: Record<string, unknown>, transfer?: Transferable[]) =>
         new Promise((resolve, reject) => {
@@ -211,6 +212,9 @@ function install() {
             }
             case 'db.changed':
                 for (const fn of dataListeners) fn(Array.isArray(data.tables) ? (data.tables as string[]) : [])
+                break
+            case 'sidebar.event':
+                for (const fn of sidebarListeners) fn(data.event)
                 break
             case 'conversation':
                 if (typeof data.id !== 'string' || data.id === conversation) break
@@ -280,6 +284,18 @@ function install() {
               },
           })
         : undefined
+    const sidebar = offered.has('sidebar')
+        ? Object.freeze({
+              /** What the sidebar holds, all of it each time; `null` takes it away. */
+              set(description: unknown) {
+                  post('sidebar.set', { value: description ?? null })
+              },
+              onEvent(fn: (event: unknown) => void) {
+                  sidebarListeners.add(fn)
+                  return () => sidebarListeners.delete(fn)
+              },
+          })
+        : undefined
     const openConversation = offered.has('conversation')
         ? Object.freeze({
               get id() {
@@ -317,6 +333,7 @@ function install() {
         ...(db ? { db } : {}),
         ...(chat ? { chat } : {}),
         ...(tools ? { tools } : {}),
+        ...(sidebar ? { sidebar } : {}),
         ...(openConversation ? { conversation: openConversation } : {}),
     })
     Object.defineProperty(window, 'vizier', { value: bridge, configurable: false, writable: false })

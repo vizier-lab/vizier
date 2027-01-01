@@ -2,13 +2,15 @@
 //! notification navigation, native save/open, and the rule for which URLs stay in the window.
 
 use std::{
+    collections::HashMap,
+    future::Future,
     path::{Path, PathBuf},
     sync::Mutex,
     time::{Duration, Instant},
 };
 
 use futures_util::StreamExt;
-use tokio::io::AsyncWriteExt;
+use tokio::{io::AsyncWriteExt, sync::oneshot};
 
 use crate::{backend::{Backend, ByteStream}, ipc};
 
@@ -139,8 +141,99 @@ pub async fn save_posted(
         let content_type = reply.headers.first().map(|(_, value)| value.as_str());
         return ipc::api_reply(reply.status, content_type, &reply.body).map(Some).map_err(|e| e.message);
     }
-    tokio::fs::write(dest, reply.body).await.map_err(|e| e.to_string())?;
+    let partial = Partial::beside(dest);
+    tokio::fs::write(&partial.path, reply.body).await.map_err(|e| e.to_string())?;
+    partial.keep(dest).await.map_err(|e| e.to_string())?;
     Ok(None)
+}
+
+/// What the window is told about a save.
+#[derive(Debug, serde::Serialize)]
+#[serde(untagged)]
+pub enum Saved {
+    Done { status: &'static str, folder: Option<String> },
+    Cancelled { status: &'static str },
+    /// The server's refusal, whole, so its code reads as it does in a browser.
+    Refused(ipc::ApiReply),
+}
+
+impl Saved {
+    pub fn done(dest: &Path) -> Self {
+        let folder = dest.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned());
+        Self::Done { status: "saved", folder }
+    }
+
+    pub fn cancelled() -> Self {
+        Self::Cancelled { status: "cancelled" }
+    }
+}
+
+/// The saves the window can still call off, by the ticket it sent with each.
+#[derive(Default)]
+pub struct Saves(Mutex<HashMap<String, oneshot::Sender<()>>>);
+
+/// Fires when the save is called off; taken before the save dialog opens so an early cancel counts.
+pub struct Ticket {
+    id: String,
+    cancelled: oneshot::Receiver<()>,
+}
+
+impl Saves {
+    pub fn ticket(&self, id: String) -> Ticket {
+        let (cancel, cancelled) = oneshot::channel();
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), cancel);
+        Ticket { id, cancelled }
+    }
+
+    pub fn cancel(&self, id: &str) {
+        if let Some(cancel) = self.0.lock().unwrap_or_else(|e| e.into_inner()).remove(id) {
+            let _ = cancel.send(());
+        }
+    }
+
+    /// Runs `work` unless it is called off first, which drops it; `None` then.
+    pub async fn run<T>(&self, mut ticket: Ticket, work: impl Future<Output = T>) -> Option<T> {
+        let done = tokio::select! {
+            biased;
+            Ok(()) = &mut ticket.cancelled => None,
+            done = work => Some(done),
+        };
+        self.forget(ticket);
+        done
+    }
+
+    pub fn forget(&self, ticket: Ticket) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).remove(&ticket.id);
+    }
+}
+
+/// A file written beside its destination, so one that breaks off or is called off never replaces
+/// a good file. Removed on drop unless it was kept.
+struct Partial {
+    path: PathBuf,
+    kept: bool,
+}
+
+impl Partial {
+    fn beside(dest: &Path) -> Self {
+        let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let path = dest.with_file_name(format!(".{name}.{}.part", uuid::Uuid::new_v4().simple()));
+        Self { path, kept: false }
+    }
+
+    async fn keep(mut self, dest: &Path) -> std::io::Result<()> {
+        tokio::fs::rename(&self.path, dest).await?;
+        self.kept = true;
+        Ok(())
+    }
+}
+
+impl Drop for Partial {
+    fn drop(&mut self) {
+        if !self.kept {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
 }
 
 /// Streams a GET of `/api/v1{path}` to `dest` (the save dialog's choice).
@@ -152,18 +245,9 @@ pub async fn save_file(backend: &dyn Backend, path: &str, dest: &Path) -> Result
     if !(200..300).contains(&reply.status) {
         return Err(format!("the file could not be read (status {})", reply.status));
     }
-    // Beside it until it is whole, so a download that breaks off never replaces a good file.
-    let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let partial = dest.with_file_name(format!(".{name}.{}.part", uuid::Uuid::new_v4().simple()));
-    let written = async {
-        write_stream(reply.body, &partial).await?;
-        tokio::fs::rename(&partial, dest).await
-    };
-    if let Err(e) = written.await {
-        let _ = tokio::fs::remove_file(&partial).await;
-        return Err(e.to_string());
-    }
-    Ok(())
+    let partial = Partial::beside(dest);
+    write_stream(reply.body, &partial.path).await.map_err(|e| e.to_string())?;
+    partial.keep(dest).await.map_err(|e| e.to_string())
 }
 
 async fn write_stream(mut body: ByteStream, dest: &Path) -> std::io::Result<()> {
@@ -299,6 +383,36 @@ pub mod parity {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_cancelled_save_leaves_nothing_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("a.vz");
+        let saves = Saves::default();
+        let ticket = saves.ticket("t".into());
+        let (started, has_started) = oneshot::channel();
+        let work = async {
+            let partial = Partial::beside(&dest);
+            tokio::fs::write(&partial.path, b"half").await.unwrap();
+            started.send(()).unwrap();
+            std::future::pending::<()>().await;
+            partial.keep(&dest).await.unwrap();
+        };
+        let (done, ()) = tokio::join!(saves.run(ticket, work), async {
+            has_started.await.unwrap();
+            saves.cancel("t");
+        });
+        assert!(done.is_none());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_save_called_off_before_it_starts_does_not_run() {
+        let saves = Saves::default();
+        let ticket = saves.ticket("t".into());
+        saves.cancel("t");
+        assert!(saves.run(ticket, async {}).await.is_none());
+    }
 
     #[cfg(debug_assertions)]
     #[test]

@@ -1,6 +1,7 @@
 // Agent apps live on the person's own computer: the desktop app answers `/apps` itself, for
 // whichever account is active.
 import { api, queryString } from '../client'
+import { transport } from '../transport'
 
 export type AppDriver = { agent_id: string; name: string }
 
@@ -9,6 +10,8 @@ export type AppSummary = {
     id: string
     name: string
     icon: string | null
+    /** The person's own picture, a `data:` URL, shown instead of the icon. */
+    picture?: string | null
     draft: boolean
     /** The agent driving it, when it has one the person may use. */
     driver: AppDriver | null
@@ -42,6 +45,8 @@ export type AppDetail = AppSummary & {
 
 export type AppVersionSummary = {
     version: number
+    /** What the version changed, in the driver's words. */
+    summary?: string | null
     base_version: number | null
     size: number
     created_at: number
@@ -52,7 +57,7 @@ export type AppVersionSummary = {
 export type AppDriverOption = { agent_id: string; name: string; current: boolean }
 
 /** A page drawn in a conversation, to put on the rail: its source and its saved state. */
-export type AppFromPage = { agent_id: string; html: string; state?: unknown; name?: string; icon?: string }
+export type AppFromPage = { agent_id: string; html: string; state?: unknown; name?: string; icon?: string; picture?: string }
 
 export type NewApp = { driver?: string; name?: string; icon?: string }
 
@@ -60,6 +65,8 @@ export type AppUpdate = {
     name?: string
     /** Empty takes the icon away, so the app shows its name's first letter. */
     icon?: string
+    /** A PNG in base64, shown instead of the icon. */
+    picture?: string
     description?: string
     locked?: boolean
     /** The conversation the app reopens on, and `agent_id` whose it is. */
@@ -114,6 +121,14 @@ export const appFileContent = (appId: string, fileId: string) =>
 
 export const appTables = (appId: string) => api.get<AppTable[]>(`${base(appId)}/db/tables`)
 
+export type AppExportSummary = { filename: string; rows: number; files: number; bytes_without_data: number; bytes_with_data: number }
+
+export const appExportSummary = (appId: string) => api.get<AppExportSummary>(`${base(appId)}/export/summary`)
+
+/** Through the system's save dialog, as the app's own file. */
+export const saveAppExport = (appId: string, filename: string, data: boolean, signal?: AbortSignal) =>
+    transport.saveFile(`${base(appId)}/export?data=${data ? 1 : 0}`, filename, undefined, signal)
+
 /** Where the whole database downloads from. */
 export const appDatabasePath = (appId: string) => `${base(appId)}/db/download`
 
@@ -138,3 +153,5 @@ export const startAppTest = (appId: string) => api.post<AppTest>(`${base(appId)}
 export const stopAppTest = (appId: string) => api.delete<null>(`${base(appId)}/test`)
 export const appTestQuery = (appId: string, sql: string, params: unknown[], mode: 'read' | 'write') =>
     api.post<AppQueryResult>(`${base(appId)}/test/db/query`, { sql, params, mode })
+
+export const duplicateApp = (appId: string, name: string, data: boolean) => api.post<AppDetail>(`${base(appId)}/duplicate`, { name, data })

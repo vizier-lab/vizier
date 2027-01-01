@@ -179,21 +179,85 @@ export function alsoUsedCost(stats: VizierResponseStats, prices?: Record<string,
     }, 0)
 }
 
-export function statsLine(
+/** What a reply's footer line and its cost breakdown say. */
+export interface ReplyFooter {
+    model?: string
+    /** The cost, or the token counts when nothing has a price. */
+    label: string
+    sections: { title: string; rows: { label: string; amount: string; cost?: string }[] }[]
+    total?: { label: string; cost: string }
+    duration?: string
+    estimated: boolean
+}
+
+/** A breakdown's rows are often fractions of a cent, finer than a total needs. */
+const rowCost = (usd: number) => (usd <= 0 ? '$0' : usd < 0.001 ? '<$0.001' : `$${usd.toFixed(3)}`)
+
+export function replyFooter(
     stats: VizierResponseStats & { provider?: string; model?: string },
     price?: Price | null,
     totalMs?: number,
-    extraCost = 0,
+    prices?: Record<string, Price | null>,
     names?: { provider?: string; model?: string }
-): string {
-    const parts: string[] = []
+): ReplyFooter {
     const provider = names?.provider ?? stats.provider
     const model = names?.model ?? stats.model
-    if (model) parts.push(provider ? `${provider}/${model}` : model)
-    parts.push(`${abbreviate(stats.total_input_tokens)} in`, `${abbreviate(stats.total_output_tokens)} out`)
-    if (price || extraCost) parts.push(formatCost((price ? estimateCost(stats, price) : 0) + extraCost))
-    if (totalMs !== undefined) parts.push(duration(totalMs))
-    return parts.join(' · ')
+    const cached = stats.total_cached_input_tokens ?? 0
+    const written = stats.total_cache_creation_input_tokens ?? 0
+    const part = (label: string, tokens: number, rate: number | undefined) => ({
+        label,
+        amount: abbreviate(tokens),
+        cost: rate === undefined ? undefined : rowCost((tokens * rate) / 1_000_000),
+    })
+    const text = [part('Input', Math.max(0, stats.total_input_tokens - cached - written), price?.input)]
+    if (cached) text.push(part('Cached input', cached, price ? (price.cache_read ?? price.input) : undefined))
+    if (written) text.push(part('Cache write', written, price ? (price.cache_write ?? price.input) : undefined))
+    text.push(part('Output', stats.total_output_tokens, price?.output))
+
+    let textCost = price ? estimateCost(stats, price) : undefined
+    for (const other of stats.also_used ?? []) {
+        const otherPrice = prices?.[`${other.provider}/${other.model}`]
+        const usd = otherPrice ? alsoUsedCost({ ...stats, also_used: [other] }, prices) : undefined
+        if (usd !== undefined) textCost = (textCost ?? 0) + usd
+        text.push({
+            label: `${other.provider}/${other.model}`,
+            amount: abbreviate(other.input_tokens + other.output_tokens),
+            cost: usd === undefined ? undefined : rowCost(usd),
+        })
+    }
+
+    const images = new Map<string, { count: number; usd?: number }>()
+    for (const image of stats.images ?? []) {
+        const key = `${image.provider}/${image.model}`
+        const before = images.get(key) ?? { count: 0, usd: 0 }
+        images.set(key, {
+            count: before.count + image.count,
+            usd: before.usd === undefined || image.cost_usd == null ? undefined : before.usd + image.cost_usd,
+        })
+    }
+    const priced = [...images.values()].flatMap((i) => (i.usd === undefined ? [] : [i.usd]))
+    const unpriced = priced.length < images.size
+    const known = textCost !== undefined || priced.length > 0
+    const sum = (textCost ?? 0) + priced.reduce((total, usd) => total + usd, 0)
+    const partial = known && (unpriced || textCost === undefined)
+
+    const sections: ReplyFooter['sections'] = [{ title: 'Text', rows: text }]
+    if (images.size) {
+        sections.push({
+            title: 'Image generation',
+            rows: [...images].map(([label, i]) => ({ label, amount: `×${count(i.count)}`, cost: i.usd === undefined ? 'unpriced' : rowCost(i.usd) })),
+        })
+    }
+    return {
+        model: model ? (provider ? `${provider}/${model}` : model) : undefined,
+        label: known
+            ? `${formatCost(sum)}${partial ? '+' : ''}`
+            : `${abbreviate(stats.total_input_tokens)} in · ${abbreviate(stats.total_output_tokens)} out`,
+        sections,
+        total: known ? { label: partial ? 'Total without unpriced' : 'Total', cost: formatCost(sum) } : undefined,
+        duration: totalMs === undefined ? undefined : duration(totalMs),
+        estimated: known,
+    }
 }
 
 export const time = (timestamp?: string) =>

@@ -3,15 +3,18 @@
 
 use std::{
     collections::HashMap,
-    path::PathBuf,
-    sync::{Arc, Mutex},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, atomic::AtomicBool},
 };
 
 use anyhow::Result;
+use serde_json::Value;
 
 use super::{
+    bundle::{self, BundleError, Preview},
     frame::{AppFrames, Served},
-    routes::{Agents, Answer, Routes},
+    routes::{Agents, Answer, Changed, Routes},
+    staging::Staging,
     store::AppStore,
 };
 use crate::{
@@ -25,11 +28,14 @@ pub struct AppsHost {
     pub frames: AppFrames,
     /// One store per account, so its lock covers every writer.
     stores: Mutex<HashMap<String, Arc<AppStore>>>,
+    /// App files the window is handing over.
+    pub incoming: Staging,
 }
 
 impl AppsHost {
     pub fn new(base: PathBuf) -> Self {
         Self {
+            incoming: Staging::new(base.join("apps-incoming")),
             base,
             frames: AppFrames::default(),
             stores: Mutex::default(),
@@ -82,10 +88,20 @@ impl AppsHost {
         .map_err(|e| IpcError::other(e.to_string()))
     }
 
-    /// Save the whole database of the app a `/apps/{id}/db/download` path names; `None` for any
-    /// other path. Blocks.
-    pub fn download(&self, account_key: &str, path: &str, dest: &std::path::Path) -> Option<Result<()>> {
-        let id = path.strip_prefix("/apps/")?.strip_suffix("/db/download")?;
+    /// What the shell saves from this machine: the database of `/apps/{id}/db/download`, and the
+    /// app file of `/apps/{id}/export?data=0|1`, which is not written once `cancelled` is set.
+    /// `None` for any other path. Blocks.
+    pub fn download(&self, account_key: &str, path: &str, dest: &Path, cancelled: &AtomicBool) -> Option<Result<()>> {
+        let (bare, query) = path.split_once('?').unwrap_or((path, ""));
+        let rest = bare.strip_prefix("/api/v1").unwrap_or(bare).strip_prefix("/apps/")?;
+        if let Some(id) = rest.strip_suffix("/export") {
+            let with_data = url::form_urlencoded::parse(query.as_bytes()).any(|(k, v)| k == "data" && v == "1");
+            return Some((|| {
+                let store = self.store(account_key)?;
+                store.export(id, with_data, dest, cancelled).map_err(|e| anyhow::anyhow!("{e}"))
+            })());
+        }
+        let id = rest.strip_suffix("/db/download")?;
         Some((|| {
             let store = self.store(account_key)?;
             anyhow::ensure!(store.get(id)?.is_some(), "app not found");
@@ -95,6 +111,39 @@ impl AppsHost {
             }
             store.database(id)?.snapshot_to(dest)
         })())
+    }
+
+    /// What the app file handed over as `id` holds. Nothing of it is run. Blocks.
+    pub fn inspect_file(&self, id: &str) -> Result<Preview, BundleError> {
+        bundle::inspect(&self.incoming.path(id)?)
+    }
+
+    /// Add the app handed over as `id`, driven by `driver` or the first agent that can be.
+    pub async fn add_file(
+        self: &Arc<Self>,
+        backend: &dyn Backend,
+        id: &str,
+        driver: Option<String>,
+    ) -> Result<(Value, Changed), String> {
+        let agents = agents(backend).await;
+        if let (Some(driver), Some(agents)) = (&driver, &agents)
+            && !agents.iter().any(|(agent, _)| agent == driver)
+        {
+            return Err("that agent can't drive apps".into());
+        }
+        let (host, key, id) = (self.clone(), backend.browser_profile_key(), id.to_string());
+        tokio::task::spawn_blocking(move || {
+            let driver = driver.or_else(|| Some(agents.as_ref()?.first()?.0.clone()));
+            let path = host.incoming.path(&id).map_err(|e| e.to_string())?;
+            let store = host.store(&key).map_err(|e| e.to_string())?;
+            let app = store.add_from(&path, driver.as_deref()).map_err(|e| e.to_string())?;
+            host.incoming.discard(&id);
+            let routes = Routes { store: &store, frames: &host.frames, agents: agents.as_ref() };
+            let answer = routes.handle("GET", &format!("/apps/{}", app.id), &[]);
+            Ok((answer.reply.body["data"].clone(), Changed { app_id: app.id, what: "created" }))
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
 
     /// A GET of an app frame's document or file from this account's apps; `None` when the
@@ -219,7 +268,7 @@ mod tests {
             crate::apps::assets::AssetRef { sha256: song, media_type: "audio/mpeg".into(), size: 10 },
         );
         store.put_staged(&app.id, &staged).unwrap();
-        store.save_staged(&app.id).unwrap();
+        store.save_staged(&app.id, None).unwrap();
 
         let (ticket, _) = host.frames.mint(&app.id, 1);
         let document = host.frame("acct", &format!("/{ticket}/"), None).unwrap();

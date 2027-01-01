@@ -22,6 +22,12 @@ pub const MAX_DATABASE_BYTES: u64 = 256 * 1024 * 1024;
 pub const MAX_FILES_BYTES: u64 = 256 * 1024 * 1024;
 /// The largest single file an app takes.
 pub const MAX_APP_FILE_BYTES: u64 = 25 * 1024 * 1024;
+/// The most an app file may unpack to, so a small file cannot fill the disk.
+pub const MAX_UNPACKED_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+/// The largest picture of an app.
+pub const MAX_PICTURE_BYTES: u64 = 1024 * 1024;
+/// The largest description of an app file, which holds its manifest.
+pub const MAX_HEADER_BYTES: u64 = 2 * 1024 * 1024;
 /// Messages an app's page may send to its chat in a minute.
 pub const PAGE_SENDS_PER_MINUTE: usize = 20;
 /// How soon after the person's press or key a page may send.

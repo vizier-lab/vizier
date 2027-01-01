@@ -3,6 +3,7 @@ import {
     createApp,
     createAppFromPage,
     deleteApp,
+    duplicateApp,
     getApp,
     listApps,
     setAppDriver,
@@ -40,6 +41,7 @@ type AppsStore = {
     update: (appId: string, patch: AppUpdate) => Promise<AppDetail>
     runVersion: (appId: string, version: number) => Promise<AppDetail>
     setDriver: (appId: string, agentId: string | null) => Promise<AppDetail>
+    duplicate: (appId: string, name: string, data: boolean) => Promise<AppDetail>
     /** Delete the app for good. The caller leaves its page. */
     remove: (appId: string) => Promise<void>
     /** An app was removed, here or in another view of it. */
@@ -55,6 +57,7 @@ const summaryOf = (detail: AppDetail): AppSummary => ({
     id: detail.id,
     name: detail.name,
     icon: detail.icon,
+    picture: detail.picture,
     draft: detail.draft,
     driver: detail.driver,
     badge: detail.badge,
@@ -117,6 +120,7 @@ export const useApps = create<AppsStore>()((set, get) => {
         update: async (appId, change) => hold(await updateApp(appId, change)),
         runVersion: async (appId, version) => hold(await setAppVersion(appId, version)),
         setDriver: async (appId, agentId) => hold(await setAppDriver(appId, agentId)),
+        duplicate: async (appId, name, data) => hold(await duplicateApp(appId, name, data)),
         remove: async (appId) => {
             removing.add(appId)
             try {

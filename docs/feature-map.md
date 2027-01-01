@@ -22,7 +22,7 @@ Path prefixes used below:
 | Top of a page (dots, agent color in chat, content fading under the title) | — | — | `design/src/components/PageCrown/`, `design/src/components/PageBar/`, `webui/app/screens/shared/TopOverlay.tsx` | — |
 | Full file preview (picture at its own size, strip of files; documents) | — | — | `design/src/components/FilePreview/` (`FittedPreview`), `webui/app/screens/shared/FilePreviewModal.tsx`, `webui/app/lib/pictures.ts` (`useThumbs`) | `DESIGN.md` |
 | Picture cards (light from the picture, one being drawn, preview on hover) | — | — | `design/src/components/{PictureLight,DotField,PicturePreview,FileCard}/`, `webui/app/screens/shared/FileStrip.tsx`, `webui/app/lib/sessionFiles.ts` (`drawingIn`), `webui/app/layouts/AppShell.tsx` | — |
-| Agent export / import (`.vz`, Vizierfile) | `core/agent_file/`, `core/service/agent_file.rs` | `http/api/v1/agents/agent_file.rs` | `ui/agent-export.tsx`, `ui/agent-import.tsx`, `webui/app/screens/agents/{export,import}/`, `webui/app/lib/{exportChoice,importDraft,importDrop}.ts`, `design/src/components/AgentFileCard/` | `cli/agent_file.rs` |
+| Agent export / import (`.vz`, Vizierfile) | `core/agent_file/`, `core/service/agent_file.rs` | `http/api/v1/agents/agent_file.rs` | `ui/agent-export.tsx`, `ui/agent-import.tsx`, `webui/app/screens/agents/{export,import}/`, `webui/app/lib/{exportChoice,importDraft,importDrop,importKind}.ts`, `webui/app/screens/shell/openImportFile.ts`, `design/src/components/AgentFileCard/` | `cli/agent_file.rs` |
 | Subagents & detached scripts | `core/agents/subagents.rs`, `core/agents/subagents/files.rs`, `core/agents/detached/`, `core/agents/handoff.rs` | `http/api/v1/agents/subagents.rs`, `http/api/v1/agents/detached.rs` | `ui/chat.tsx` | `arch/tools.md` |
 | Consultations (agent-to-agent) | `core/consultations/` | — | — | `arch/consultations.md` |
 | Questions & sensitive input | `core/questions/` | `http/topic.rs` | `ui/chat.tsx` | `arch/tools.md` |
@@ -54,6 +54,7 @@ Path prefixes used below:
 
 | Feature | Core | HTTP | WebUI | CLI / Arch |
 |---|---|---|---|---|
+| Home (greeting, faces, what waits, message box) | `core/service/overview.rs` | `http/api/v1/overview/` | `ui/home.tsx`, `webui/app/screens/home/`, `webui/app/lib/home.ts` | — |
 | Chat, topics & conversations | `core/service/topics.rs`, `core/service/conversations.rs`, `core/storage/history.rs`, `core/storage/turn.rs`, `core/storage/conversation_pin.rs` | `http/topic.rs`, `http/api/v1/agents/conversations.rs`, `http/api/v1/rail.rs` | `ui/chat.tsx`, `ui/chat-read.tsx`, `ui/home.tsx` | `arch/webui.md`, `arch/sessions.md` |
 | Reactions (people on replies, agents on messages) | `core/channels/reactions.rs`, `core/storage/reaction.rs`, `core/agents/tools/react.rs`, `core/agents/agent/system_prompt/reactions.rs` | `http/channel.rs` (`webui_reaction`) | `webui/app/screens/chat/Reactions.tsx`, `webui/app/screens/chat/MessageList.tsx`, `design/src/components/ReactionMark/` | `arch/tools.md` |
 | Chat replies to words or files, unsent drafts | `core/schema/request.rs` (`shown_metadata`: the agent reads `replying_to`) | — | `webui/app/lib/references.ts`, `webui/app/screens/shared/references.tsx`, `webui/app/screens/chat/QuoteSelection.tsx`, `webui/app/stores/chatDrafts.ts` | — |
@@ -90,7 +91,7 @@ Path prefixes used below:
 |---|---|---|---|---|
 | Auth, users, roles & permissions | `core/auth/`, `core/access.rs`, `core/storage/user.rs` | `http/auth/`, `http/api/v1/auth.rs` | `ui/login.tsx`, `ui/onboarding.tsx`, `ui/layouts/AuthFrame.tsx` (every sign-in screen), `design/` `DotBoard`, `ui/settings-users.tsx`, `ui/settings-roles.tsx`, `ui/settings-role.tsx`, `ui/settings-api-keys.tsx`, `ui/settings-profile.tsx` | `arch/desktop.md` |
 | Encryption at rest | `core/encryption/` | — | — | `arch/storage.md` |
-| Usage, spend & overview | `core/usage/`, `core/service/overview.rs`, `core/storage/sqlite/usage.rs` | `http/api/v1/overview/` | `ui/usage.tsx` | `arch/observability.md` |
+| Usage, spend & overview | `core/usage/`, `core/service/overview.rs`, `core/storage/sqlite/usage.rs` | `http/api/v1/overview/` | `ui/usage.tsx`, `ui/screens/chat/MessageList.tsx` (a reply's cost) | `arch/observability.md` |
 | Telemetry & tracing | `core/telemetry.rs`, `core/time.rs` | `http/health.rs` | — | `cli/telemetry_init.rs`, `arch/observability.md`, `arch/time.md` |
 
 ## Editions, Storage & Fleet
@@ -102,6 +103,11 @@ Path prefixes used below:
 | Config & CLI server bootstrap | `core/config/`, `core/setup.rs`, `core/dependencies.rs` | `http/lib.rs`, `http/state.rs`, `http/embedded.rs` | — | `cli/run.rs`, `cli/server.rs`, `cli/onboard.rs`, `cli/shutdown.rs`, `cli/config_resolve.rs`, `arch/config.md` |
 | Desktop app (Tauri) & browser | | `http/api/v1/` | `ui/app.tsx`, `ui/settings-desktop.tsx` | `app/desktop.rs`, `app/engine.rs`, `app/ipc.rs`, `app/web_access.rs`, `app/browser/`, `arch/desktop.md` |
 | Apps (desktop only) | | | `ui/screens/apps/`, `ui/lib/apps/`, `ui/lib/clientTools/{apps,appTest}.ts`, `ui/stores/apps.ts`, `ui/kit/drive.ts` | `app/apps/`, `app/shell.rs`, `app/src-tauri/assets/app-guide.md`, `arch/apps.md` |
+| New app from a description, driver-suggested name and icon | | | `ui/routes/new-app.tsx`, `ui/screens/apps/useFirstMessage.ts`, `ui/stores/appFirstMessage.ts` | `app/apps/{routes.rs,tools/stage.rs,commands.rs}` |
+| App sidebar (the page describes it, Vizier draws it) | | | `ui/screens/apps/AppSidebarPane.tsx`, `ui/lib/apps/sidebar.ts`, `ui/stores/appSidebar.ts`, `ui/layouts/AppShell.tsx`, `ui/screens/shell/{ShellRail,MobileNavDrawer}.tsx`, `design/src/components/AppSidebar/`, `ui/kit/runtime.ts` | `app/apps/{frame.rs,tools/test.rs}`, `arch/apps.md` |
+| App icon or picture | | | `ui/screens/apps/{NameAndIcon,AppLook}.tsx`, `design/src/components/IconPicker/`, `design/src/icons/apps.ts` | `app/apps/routes.rs`, `app/src-tauri/assets/app-icons.txt` (`scripts/app-icons.test.mjs`) |
+| App duplicate, version lines, export before removing | | | `ui/screens/apps/{DuplicateApp,VersionHistory,RemoveApp}.tsx` | `app/apps/{bundle,routes,staged}.rs` |
+| App export and import (`.vzapp`) | | | `ui/screens/apps/ExportApp.tsx`, `ui/routes/import-app.tsx`, `ui/stores/appImport.ts` | `app/apps/{bundle,staging,host}.rs`, `app/shell.rs` |
 | Agent access (the app's switches for the browser and Companion) | `core/integrations/kinds/{web_browser,computer_use}.rs` (old addons) | | `ui/settings-agent-access.tsx`, `webui/app/stores/agentAccess.ts`, `webui/app/lib/integrations.ts` (`APP_FEATURE_KINDS`) | `app/agent_access.rs`, `app/settings.rs`, `arch/desktop.md` |
 | Companion mode (the island, the agent on the person's screen) | | | `ui/routes/companion.tsx`, `ui/screens/companion/`, `ui/lib/companion.ts`, `ui/lib/clientTools/computer.ts`, `ui/stores/companion.ts`, `ui/screens/chat/useCompanionToggle.ts`, `design/src/components/Island/` | `app/companion/` (`steps.rs`: a list of steps, `find.rs`: a control by name, `changes.rs`: what changed), `arch/companion.md` |
 | Remote mode (the app's tools on the person's other devices) | `core/agents/client/{host,connection,relay}.rs` | `http/topic.rs` | `ui/stores/remote.ts`, `ui/stores/ending.ts` (asks before it ends), `ui/screens/chat/useRemoteToggle.tsx`, `ui/lib/clientTools.ts` (`device`), `ui/lib/clientTools/running.ts`, `design/` `RemotePanel`, `HostLine` | `app/remote.rs`, `app/awake.rs`, `app/browser/cancel.rs`, `arch/desktop.md`, `arch/tools.md` |

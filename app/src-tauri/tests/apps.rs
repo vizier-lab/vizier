@@ -104,7 +104,7 @@ async fn drive(backend: &dyn Backend, data: &std::path::Path) {
         .open(backend, "plug", "vizier-webui", "t1", move |f| sink.lock().unwrap().push(f))
         .await
         .expect("topic opens");
-    let window = Window {
+    let mut window = Window {
         backend,
         host: host.clone(),
         app: app.clone(),
@@ -148,7 +148,24 @@ async fn drive(backend: &dyn Backend, data: &std::path::Path) {
     assert_eq!(done["result"]["status"], "locked");
     assert_eq!(store.get(&app).unwrap().unwrap().current_version, 1);
 
-    window.topics.close(window.topic);
+    // A draft nobody named: the driver names it, until the person does.
+    let unnamed = store.create("", None, Some("plug")).unwrap().id;
+    window.app = unnamed.clone();
+    let (reply, _) = window.say("context".into(), true).await;
+    assert!(reply.contains("no name yet"), "{reply}");
+    let (reply, results) = window.script("str(app_details(name='Recipes', icon='book'))", true).await;
+    assert_eq!(results.last().unwrap()["status"], "applied", "{reply}");
+    assert_eq!(store.get(&unnamed).unwrap().unwrap().name, "Recipes");
+    store
+        .update(&unnamed, |app| {
+            app.name = "Mine".into();
+            app.name_by_person = true;
+        })
+        .unwrap();
+    let (reply, results) = window.script("str(app_details(name='Theirs'))", true).await;
+    assert_eq!(results.last().unwrap()["kept"], json!(["name"]), "{reply}");
+    assert_eq!(store.get(&unnamed).unwrap().unwrap().name, "Mine");
+
     window.topics.close(window.topic);
 }
 

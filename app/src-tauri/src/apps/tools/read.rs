@@ -19,6 +19,8 @@ use crate::apps::{
 };
 
 const GUIDE: &str = include_str!("../../../assets/app-guide.md");
+/// Every icon an app can take; `scripts/app-icons.test.mjs` keeps it like the picker's.
+const ICONS: &str = include_str!("../../../assets/app-icons.txt");
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -50,9 +52,9 @@ part=\"elements\" or \"examples\" describe what the page is drawn with.";
 
     fn run(input: GuideInput, _: Ctx<'_>) -> Result<Reply> {
         let text = match input.part {
-            GuidePart::Guide => GUIDE,
-            GuidePart::Elements => ui_pages::ELEMENTS,
-            GuidePart::Examples => ui_pages::EXAMPLES,
+            GuidePart::Guide => format!("{GUIDE}\n## Icons\n\nThe names `icon` takes, by group:\n\n{ICONS}"),
+            GuidePart::Elements => ui_pages::ELEMENTS.to_string(),
+            GuidePart::Examples => ui_pages::EXAMPLES.to_string(),
         };
         Ok(json!({ "guide": text }).into())
     }

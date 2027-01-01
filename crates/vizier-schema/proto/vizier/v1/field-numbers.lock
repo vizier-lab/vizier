@@ -1396,6 +1396,10 @@ ImageGenToolSettings.model 1
 ImageGenToolSettings.provider 2
 ImageGenToolSettings.size 3
 ImageGenToolSettings.collection 4
+ImagesMade.cost_usd 1
+ImagesMade.count 2
+ImagesMade.model 3
+ImagesMade.provider 4
 InboxEvent.json 1
 IndexerConfig.kind 1
 IndexerKind.Enum.sqlite 1
@@ -3234,6 +3238,7 @@ VizierResponseStats.total_output_tokens 14
 VizierResponseStats.total_tokens 15
 VizierResponseStats.also_used 16
 VizierResponseStats.route 17
+VizierResponseStats.images 18
 WaitingKind.Enum.question 1
 WaitingKind.Enum.secret 2
 WaitingKind.Enum.failed 3

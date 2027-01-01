@@ -258,7 +258,7 @@ function Export({ agentId, name }: { agentId: string; name: string }) {
     return (
         <>
             <div>
-                <Button icon="download" onClick={open}>
+                <Button icon="upload" onClick={open}>
                     Export…
                 </Button>
             </div>

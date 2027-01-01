@@ -9,6 +9,7 @@ import {
     type Envelope,
     type InboxHandle,
     type InboxOptions,
+    type SaveResult,
     type Transport,
     type TopicHandle,
     type TopicOptions,
@@ -106,24 +107,34 @@ export const http: Transport = {
     },
     frameUrl: (path) => `${API_BASE}${relativeToApi(path)}`,
     appFrameUrl: (path) => `${API_BASE}${relativeToApi(path)}`,
-    async saveFile(path, filename, body) {
+    async saveFile(path, filename, body, signal) {
         const token = getToken()
-        const res =
-            body === undefined
-                ? await this.fetchFile(path)
-                : await fetch(`${API_BASE}${path}`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-                      body: JSON.stringify(body),
-                  })
-        // An error's body is not the file: saved under the file's name, it would look like a download.
-        if (!res.ok) settle(res.status, await res.json().catch(() => undefined), path)
-        const href = URL.createObjectURL(await res.blob())
+        let file: Blob
+        try {
+            const res =
+                body === undefined
+                    ? await this.fetchFile(path, { signal })
+                    : await fetch(`${API_BASE}${path}`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                          body: JSON.stringify(body),
+                          signal,
+                      })
+            // An error's body is not the file: saved under the file's name, it would look like a download.
+            if (!res.ok) settle(res.status, await res.json().catch(() => undefined), path)
+            file = await res.blob()
+        } catch (e) {
+            if (signal?.aborted) return { status: 'cancelled' }
+            throw e
+        }
+        if (signal?.aborted) return { status: 'cancelled' }
+        const href = URL.createObjectURL(file)
         const a = document.createElement('a')
         a.href = href
         a.download = filename
         a.click()
         URL.revokeObjectURL(href)
+        return { status: 'saved' }
     },
     async saveText(text, filename) {
         const href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))

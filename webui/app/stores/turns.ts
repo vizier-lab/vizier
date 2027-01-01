@@ -154,7 +154,7 @@ function recall(key: string): Omit<Snapshot, 'userId'> | undefined {
  */
 const away = new Map<string, (() => void)[]>()
 
-const busy = (topic?: TopicState) => !!topic && (topic.phase !== 'idle' || topic.queued.length > 0)
+export const busy = (topic?: TopicState) => !!topic && (topic.phase !== 'idle' || topic.queued.length > 0)
 
 /** Run `undo` when a conversation left busy closes, or now if it is not being held. */
 export function whenClosed(agentId: string, topicId: string, undo: () => void) {

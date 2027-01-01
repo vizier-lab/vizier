@@ -2942,6 +2942,31 @@ async fn media_usage_is_recorded_for_every_kind() {
     assert!(!images.is_empty() && images.iter().all(|g| g.kind == UsageKind::Image));
 }
 
+/// The reply's statistics name the images its turn made, for the footer's cost breakdown.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_replys_stats_list_the_images_it_made() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else {
+        return;
+    };
+    create_media_agent(&runtime, "media").await;
+    let session = media_session("media-stats");
+    let script = python("image_generate(prompt=\"a fox\")");
+    let rx = send_message(runtime.transport(), &session, &script, false).await;
+    let stats = tokio::time::timeout(TURN_TIMEOUT, async {
+        while let Ok(response) = rx.recv_async().await {
+            if let VizierResponseContent::Message { stats, .. } = response.content {
+                return stats.expect("a reply carries stats");
+            }
+        }
+        panic!("the reply stream closed");
+    })
+    .await
+    .expect("the reply came in time");
+    assert_eq!(stats.images.len(), 1, "{:?}", stats.images);
+    assert_eq!(stats.images[0].count, 1);
+    assert_eq!(stats.images[0].cost_usd, Some(0.0), "dummyplug draws for free");
+}
+
 /// Spec 067 quickstart §2: a wake starts a turn in another conversation of the same agent, the
 /// work happens there with that conversation's history in view, and the answer lands there.
 #[tokio::test(flavor = "multi_thread")]

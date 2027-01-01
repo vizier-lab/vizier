@@ -54,6 +54,8 @@ struct Shell {
     quitting: std::sync::atomic::AtomicBool,
     /// Files the window is sending.
     uploads: Arc<Uploads>,
+    /// Files being saved, which the window may call off.
+    saves: desktop::Saves,
 }
 
 impl Shell {
@@ -266,6 +268,43 @@ async fn upload_finish(id: u64, shell: State<'_, Shell>) -> Result<Value, IpcErr
 #[tauri::command]
 fn upload_cancel(id: u64, shell: State<'_, Shell>) {
     shell.uploads.cancel(id);
+}
+
+#[tauri::command]
+fn app_file_begin(size: u64, shell: State<'_, Shell>) -> Result<String, String> {
+    shell.apps.incoming.begin(size).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn app_file_part(request: Request<'_>, shell: State<'_, Shell>) -> Result<(), String> {
+    let id = request.headers().get("x-upload-id").and_then(|v| v.to_str().ok());
+    let (Some(id), InvokeBody::Raw(bytes)) = (id, request.body()) else {
+        return Err("a part is raw bytes with an x-upload-id".into());
+    };
+    shell.apps.incoming.append(id, bytes).map_err(|e| e.to_string())
+}
+
+/// What an app file holds, checked without running any of it.
+#[tauri::command]
+async fn app_file_inspect(id: String, shell: State<'_, Shell>) -> Result<Value, String> {
+    let apps = shell.apps.clone();
+    let preview = tauri::async_runtime::spawn_blocking(move || apps.inspect_file(&id))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    serde_json::to_value(preview).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn app_file_add(id: String, driver: Option<String>, app: AppHandle, shell: State<'_, Shell>) -> Result<Value, String> {
+    let (detail, changed) = shell.apps.add_file(&*shell.sessions.backend(), &id, driver).await?;
+    let _ = app.emit("apps://changed", json!({ "app_id": changed.app_id, "what": changed.what }));
+    Ok(detail)
+}
+
+#[tauri::command]
+fn app_file_discard(id: String, shell: State<'_, Shell>) {
+    shell.apps.incoming.discard(&id);
 }
 
 #[tauri::command]
@@ -706,9 +745,11 @@ async fn save_file(
     path: String,
     filename: String,
     body: Option<String>,
+    ticket: String,
     app: AppHandle,
     shell: State<'_, Shell>,
-) -> Result<Option<ipc::ApiReply>, String> {
+) -> Result<desktop::Saved, String> {
+    let ticket = shell.saves.ticket(ticket);
     let picker = app.clone();
     let name = desktop::safe_filename(&filename);
     let dest = tauri::async_runtime::spawn_blocking(move || {
@@ -716,24 +757,48 @@ async fn save_file(
     })
     .await
     .map_err(|e| e.to_string())?;
-    match dest {
-        Some(dest) => {
-            let backend = shell.sessions.backend();
-            if let Some(json) = body {
-                return desktop::save_posted(&*backend, &path, json, &dest).await;
-            }
-            let (apps, key, asked, to) = (shell.apps.clone(), backend.browser_profile_key(), path.clone(), dest.clone());
-            let local = tauri::async_runtime::spawn_blocking(move || apps.download(&key, &asked, &to))
-                .await
-                .map_err(|e| e.to_string())?;
-            match local {
-                Some(saved) => saved.map_err(|e| e.to_string()),
-                None => desktop::save_file(&*backend, &path, &dest).await,
-            }
-            .map(|()| None)
+    let Some(dest) = dest else {
+        shell.saves.forget(ticket);
+        return Ok(desktop::Saved::cancelled());
+    };
+    let backend = shell.sessions.backend();
+    let work = async {
+        if let Some(json) = body {
+            let refused = desktop::save_posted(&*backend, &path, json, &dest).await?;
+            return Ok(refused.map(desktop::Saved::Refused));
         }
-        None => Ok(None),
+        let (apps, key, asked, to) = (shell.apps.clone(), backend.browser_profile_key(), path.clone(), dest.clone());
+        // Dropped with this future, which is how a save called off reaches the blocking write.
+        let stop = SetOnDrop::default();
+        let cancelled = stop.0.clone();
+        let local = tauri::async_runtime::spawn_blocking(move || apps.download(&key, &asked, &to, &cancelled))
+            .await
+            .map_err(|e| e.to_string())?;
+        match local {
+            Some(saved) => saved.map_err(|e| e.to_string())?,
+            None => desktop::save_file(&*backend, &path, &dest).await?,
+        }
+        Ok::<_, String>(None)
+    };
+    Ok(match shell.saves.run(ticket, work).await {
+        Some(refused) => refused?.unwrap_or_else(|| desktop::Saved::done(&dest)),
+        None => desktop::Saved::cancelled(),
+    })
+}
+
+#[derive(Default)]
+struct SetOnDrop(Arc<std::sync::atomic::AtomicBool>);
+
+impl Drop for SetOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, std::sync::atomic::Ordering::Release);
     }
+}
+
+/// Calls off the save that was started with this ticket.
+#[tauri::command]
+fn save_cancel(ticket: String, shell: State<'_, Shell>) {
+    shell.saves.cancel(&ticket);
 }
 
 /// Saves text the WebUI made itself (an exported theme), which has no server path for `save_file`.
@@ -960,13 +1025,13 @@ pub fn run() {
 
     #[cfg(debug_assertions)]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        api, upload_begin, upload_part, upload_finish, upload_cancel, app_tool_declarations, app_tool_call, app_test_picture, project_tools, project_tool_call, project_tool_cancel, project_pick_folder, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
+        api, upload_begin, upload_part, upload_finish, upload_cancel, app_file_begin, app_file_part, app_file_inspect, app_file_add, app_file_discard, app_tool_declarations, app_tool_call, app_test_picture, project_tools, project_tool_call, project_tool_cancel, project_pick_folder, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
         desktop_account_sign_in, desktop_account_switch, desktop_account_remember_route, desktop_account_sign_out,
         desktop_account_remove, desktop_account_apps, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
         desktop_local_setup, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart, desktop_quit,
         desktop_theme, desktop_settings_get,
-        desktop_settings_set, shortcut::host::desktop_shortcut_get, shortcut::host::desktop_shortcut_set, desktop_ready, desktop_take_import, save_file, save_text, open_file, notify, update_check,
+        desktop_settings_set, shortcut::host::desktop_shortcut_get, shortcut::host::desktop_shortcut_set, desktop_ready, desktop_take_import, save_file, save_cancel, save_text, open_file, notify, update_check,
         update_install, runtime_debug_stop_scheduler, desktop_parity_capture,
         remote::commands::remote_host, remote::commands::remote_awake, remote::commands::remote_hosting,
         browser::commands::browser_call, browser::commands::browser_cancel, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
@@ -984,13 +1049,13 @@ pub fn run() {
     ]);
     #[cfg(not(debug_assertions))]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        api, upload_begin, upload_part, upload_finish, upload_cancel, app_tool_declarations, app_tool_call, app_test_picture, project_tools, project_tool_call, project_tool_cancel, project_pick_folder, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
+        api, upload_begin, upload_part, upload_finish, upload_cancel, app_file_begin, app_file_part, app_file_inspect, app_file_add, app_file_discard, app_tool_declarations, app_tool_call, app_test_picture, project_tools, project_tool_call, project_tool_cancel, project_pick_folder, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
         desktop_account_sign_in, desktop_account_switch, desktop_account_remember_route, desktop_account_sign_out,
         desktop_account_remove, desktop_account_apps, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
         desktop_local_setup, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart, desktop_quit,
         desktop_theme, desktop_settings_get,
-        desktop_settings_set, shortcut::host::desktop_shortcut_get, shortcut::host::desktop_shortcut_set, desktop_ready, desktop_take_import, save_file, save_text, open_file, notify, update_check,
+        desktop_settings_set, shortcut::host::desktop_shortcut_get, shortcut::host::desktop_shortcut_set, desktop_ready, desktop_take_import, save_file, save_cancel, save_text, open_file, notify, update_check,
         update_install,
         remote::commands::remote_host, remote::commands::remote_awake, remote::commands::remote_hosting,
         browser::commands::browser_call, browser::commands::browser_cancel, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
@@ -1045,6 +1110,7 @@ pub fn run() {
                 import: Default::default(),
                 quitting: Default::default(),
                 uploads: Arc::default(),
+                saves: Default::default(),
             });
 
             // Engine state and web access changes go to the window as events.

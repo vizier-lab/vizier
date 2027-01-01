@@ -1,5 +1,7 @@
 import { newTopicId } from '../lib/newTopic'
 import { useEffect } from 'react'
+import { useSidebarView } from '../screens/apps/AppSidebarPane'
+import { useAppSidebar } from '../stores/appSidebar'
 import { useLocation, useNavigate } from 'react-router'
 import { isDesktop } from '../api/transport'
 import { allows, canEditAgent, canManageTasks, canManageTriggers, canWriteMemory } from '../lib/access'
@@ -31,15 +33,20 @@ export function useAppActions({ agentId, view, mobile }: { agentId?: string; vie
     const appsOn = useCapabilities((s) => s.apps)
     const canSwitchTheme = useAppearance((s) => hasBothVariants(s.paint))
     const collapsed = useNav((s) => s.sidebarCollapsed)
+    const appId = view === 'app' ? pathname.split('/')[2] : undefined
+    const appSidebar = useSidebarView(appId)
     const { setOpen, pickAgent } = useOmnisearch.getState()
 
     useAction('search', { run: () => setOpen(!useOmnisearch.getState().open) })
     useAction('new-chat-with', agents.some((a) => allows(a, 'chat')) && { detail: 'pick an agent', run: () => pickAgent('chat') })
     useAction('create-agent', can('agents:create') && { run: () => navigate(withNewAgent(pathname + search)) })
     useAction('new-app', appsOn && { run: () => useApps.getState().name({ title: '' }) })
+    const appToggle = !mobile && !!appSidebar.description && !appSidebar.cramped
     useAction(
         'toggle-sidebar',
-        !mobile && view === 'agent' && { title: collapsed ? 'Show the sidebar' : 'Hide the sidebar', run: () => useNav.getState().toggleSidebar() }
+        !mobile && view === 'agent'
+            ? { title: collapsed ? 'Show the sidebar' : 'Hide the sidebar', run: () => useNav.getState().toggleSidebar() }
+            : appToggle && { title: appSidebar.open ? 'Hide the sidebar' : 'Show the sidebar', run: () => useAppSidebar.getState().toggle(appId!) }
     )
     useAction('mark-read', { run: () => void useNotifications.getState().markAll() })
     useAction('switch-theme', canSwitchTheme && { run: () => useAppearance.getState().toggleMode() })

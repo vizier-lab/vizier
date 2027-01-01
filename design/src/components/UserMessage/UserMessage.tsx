@@ -23,7 +23,7 @@ export type UserMessageProps = {
   /** The skill it invoked: shown as a chip above the text. */
   skill?: string;
   /** An app's page sent it for the person: "from <app>" under the bubble. */
-  from?: { name: string; icon?: string | null };
+  from?: { name: string; icon?: string | null; picture?: string | null };
   /** What it is about, over the text: `ReferenceLine`s. */
   references?: ReactNode;
   /** Under the bubble, on its side: a Delivery, an AudioPlayer. With no words there is no bubble. */
@@ -123,7 +123,11 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
       {queued?.failed && <SendNowFailed />}
       {from && (
         <span className="flex max-w-full items-center gap-6 type-mono-xs text-rank-text">
-          <Icon name={iconNames.includes(from.icon as IconName) ? (from.icon as IconName) : "app-window"} size={11} />
+          {from.picture ? (
+            <img src={from.picture} alt="" className="size-12 rounded-xs object-cover" />
+          ) : (
+            <Icon name={iconNames.includes(from.icon as IconName) ? (from.icon as IconName) : "app-window"} size={11} />
+          )}
           <span className="truncate">from {from.name}</span>
         </span>
       )}

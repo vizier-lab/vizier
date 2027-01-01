@@ -14245,6 +14245,34 @@
           },
           "type": "object"
         },
+        "ImagesMade": {
+          "properties": {
+            "cost_usd": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "count": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "model": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "provider",
+            "model",
+            "count"
+          ],
+          "type": "object"
+        },
         "ImportForm": {
           "properties": {
             "choices": {
@@ -23694,6 +23722,12 @@
                 "string",
                 "null"
               ]
+            },
+            "images": {
+              "items": {
+                "$ref": "#/components/schemas/ImagesMade"
+              },
+              "type": "array"
             },
             "input_tokens": {
               "format": "int64",

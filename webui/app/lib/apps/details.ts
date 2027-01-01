@@ -3,35 +3,26 @@
 import { iconNames, type IconName } from '@vizier/design'
 import type { AppDetail, AppUpdate } from '../../api/endpoints/apps'
 
-/** The icons the name-and-icon dialogs offer; with the "no icon" cell they make six rows. */
-const OFFERED: IconName[] = [
-    'square-check', 'list-checks', 'list', 'table', 'calendar', 'clock', 'activity', 'chart-column',
-    'chart-line', 'pie-chart', 'gauge', 'calculator', 'percent', 'coins', 'piggy-bank', 'wallet',
-    'receipt', 'ticket', 'credit-card', 'shopping-cart', 'package', 'truck', 'gift', 'briefcase',
-    'dumbbell', 'heart-pulse', 'utensils', 'sprout', 'book', 'graduation-cap', 'notebook-pen', 'file',
-    'folder', 'lightbulb', 'music', 'languages', 'image', 'newspaper', 'plane', 'database',
-]
+/** What stands for an app. `picture` is a `data:` URL, shown instead of the icon. */
+export type Look = { icon: string | null; picture: string | null }
 
 /** The icon a name draws, or none: an unknown name shows the app's first letter. */
-const drawn = (name: string | null | undefined): IconName | null =>
+export const drawn = (name: string | null | undefined): IconName | null =>
     name && iconNames.includes(name as IconName) ? (name as IconName) : null
 
-/** The cells of the picker, always including the icon the app has now. */
-export function iconChoices(current: string | null | undefined): { icons: IconName[]; value: IconName | null } {
-    const value = drawn(current)
-    const icons = value && !OFFERED.includes(value) ? [value, ...OFFERED.slice(0, -1)] : OFFERED
-    return { icons, value }
-}
+export const lookOf = (app: { icon?: string | null; picture?: string | null }): Look => ({ icon: drawn(app.icon), picture: app.picture ?? null })
 
-/** What saving the dialog changes; null when nothing does. An empty icon takes the icon away. */
-export function renamePatch(
-    app: { name: string; icon?: string | null },
-    name: string,
-    icon: IconName | null
-): AppUpdate | null {
+/** The bytes of a `data:` URL, as the app's routes take them. */
+export const base64Of = (url: string) => url.slice(url.indexOf(',') + 1)
+
+/** What saving the dialog changes; null when nothing does. An empty icon takes the icon or picture away. */
+export function renamePatch(app: { name: string; icon?: string | null; picture?: string | null }, name: string, look: Look): AppUpdate | null {
     const patch: AppUpdate = {}
+    const before = lookOf(app)
     if (name.trim() !== app.name) patch.name = name.trim()
-    if (icon !== drawn(app.icon)) patch.icon = icon ?? ''
+    if (look.picture) {
+        if (look.picture !== before.picture) patch.picture = base64Of(look.picture)
+    } else if (before.picture || drawn(look.icon) !== before.icon) patch.icon = drawn(look.icon) ?? ''
     return Object.keys(patch).length ? patch : null
 }
 

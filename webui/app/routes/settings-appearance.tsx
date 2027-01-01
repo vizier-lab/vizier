@@ -67,7 +67,7 @@ export default function SettingsAppearance() {
                             <Button icon="copy" onClick={() => navigate(`/settings/appearance/new?from=${encodeURIComponent(scheme.id)}`)}>
                                 Duplicate
                             </Button>
-                            <Button icon="download" onClick={exportScheme}>
+                            <Button icon="upload" onClick={exportScheme}>
                                 Export
                             </Button>
                             {schemeId !== DEFAULT_SCHEME_ID && (
@@ -106,7 +106,7 @@ export default function SettingsAppearance() {
                                     if (file) void importFile(file)
                                 }}
                             />
-                            <Button icon="upload" onClick={() => importer.current?.click()}>
+                            <Button icon="download" onClick={() => importer.current?.click()}>
                                 Import
                             </Button>
                         </div>

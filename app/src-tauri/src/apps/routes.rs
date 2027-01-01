@@ -7,9 +7,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{
+    bundle::{self, BundleError},
     database::{AppDatabase, QueryMode, StateSaved},
     frame::ABILITIES,
-    limits::{MAX_DESCRIPTION_CHARS, MAX_ICON_BYTES, MAX_NAME_CHARS, PAGE_QUERY},
+    limits::{MAX_DESCRIPTION_CHARS, MAX_ICON_BYTES, MAX_NAME_CHARS, MAX_PICTURE_BYTES, PAGE_QUERY},
     manifest::Manifest,
     store::{AppRecord, AppStore, AppTopic, Change, Saved},
     testrun::{Opened, TEST_VERSION},
@@ -85,6 +86,20 @@ fn input<T: serde::de::DeserializeOwned>(body: &[u8]) -> Result<T, Fail> {
     serde_json::from_slice(body).map_err(|e| Fail::Invalid(format!("the request is not readable: {e}")))
 }
 
+/// A picture the window sent, once it is a PNG of a size an app keeps.
+fn png(base64: &str) -> Result<Vec<u8>, Fail> {
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(base64.as_bytes())
+        .map_err(|e| Fail::Invalid(format!("the picture is not base64: {e}")))?;
+    if bytes.len() as u64 > MAX_PICTURE_BYTES {
+        return Err(refused(422, "too_large", "the picture is larger than 1 MiB"));
+    }
+    if !bundle::is_png(&bytes) {
+        return Err(Fail::Invalid("the picture is not a PNG".into()));
+    }
+    Ok(bytes)
+}
+
 fn checked(value: &str, what: &str, max: usize, required: bool) -> Result<String, Fail> {
     let value = value.trim();
     if value.chars().count() > max || (required && value.is_empty()) {
@@ -115,6 +130,9 @@ struct FromPage {
     name: String,
     #[serde(default)]
     icon: Option<String>,
+    /// A PNG in base64, shown instead of the icon.
+    #[serde(default)]
+    picture: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -123,6 +141,9 @@ struct Update {
     name: Option<String>,
     #[serde(default)]
     icon: Option<String>,
+    /// A PNG in base64; empty drops the picture.
+    #[serde(default)]
+    picture: Option<String>,
     #[serde(default)]
     description: Option<String>,
     #[serde(default)]
@@ -132,6 +153,13 @@ struct Update {
     last_topic: Option<String>,
     #[serde(default)]
     agent_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Duplicate {
+    name: String,
+    /// Whether the rows and kept files go along.
+    data: bool,
 }
 
 #[derive(Deserialize)]
@@ -224,7 +252,16 @@ impl Routes<'_> {
                 Ok((entries, None))
             }
             ("GET", ["apps", id]) => Ok((self.detail(&self.own(id)?)?, None)),
+            ("GET", ["apps", id, "export", "summary"]) => {
+                self.own(id)?;
+                match self.store.export_summary(id) {
+                    Ok(summary) => Ok((serde_json::to_value(summary)?, None)),
+                    Err(BundleError::Refused(why)) => Err(refused(422, "not_saved", why)),
+                    Err(BundleError::Other(e)) => Err(Fail::Internal(e)),
+                }
+            }
             ("PATCH", ["apps", id]) => self.update(id, input(body)?),
+            ("POST", ["apps", id, "duplicate"]) => self.duplicate(id, input(body)?),
             ("DELETE", ["apps", id]) => {
                 if !self.store.remove(id)? {
                     return Err(Fail::NotFound("app"));
@@ -296,6 +333,7 @@ impl Routes<'_> {
                     if let Some(v) = self.store.version(id, n)? {
                         versions.push(json!({
                             "version": v.version,
+                            "summary": v.summary,
                             "base_version": v.base_version,
                             "size": v.page_size,
                             "created_at": v.saved_at,
@@ -370,12 +408,20 @@ impl Routes<'_> {
         Some(json!({ "agent_id": id, "name": name }))
     }
 
+    /// The app's picture as the window shows it; a picture that can't be read is none.
+    fn picture(&self, app: &AppRecord) -> Option<String> {
+        let sha256 = app.picture.as_ref()?;
+        let bytes = self.store.blob(&app.id, sha256).ok().flatten()?;
+        Some(bundle::picture_url(&bytes))
+    }
+
     fn summary(&self, app: &AppRecord) -> Value {
         let driver = self.driver(app);
         json!({
             "id": app.id,
             "name": app.name,
             "icon": app.icon,
+            "picture": self.picture(app),
             "draft": app.current_version == 0,
             "status": if driver.is_some() { "ready" } else { "no_driver" },
             "driver": driver,
@@ -428,7 +474,12 @@ impl Routes<'_> {
     }
 
     fn create(&self, request: NewApp) -> Reply {
-        let (name, icon) = Self::details(&request.name, request.icon)?;
+        // Left unnamed, the driver suggests a name.
+        let name = checked(&request.name, "the name", MAX_NAME_CHARS, false)?;
+        let icon = match request.icon {
+            Some(icon) => Some(checked(&icon, "the icon", MAX_ICON_BYTES, false)?).filter(|i| !i.is_empty()),
+            None => None,
+        };
         if let Some(driver) = &request.driver {
             self.may_drive(driver)?;
         }
@@ -440,6 +491,8 @@ impl Routes<'_> {
     /// Add to rail: a page becomes an app's first version, with its saved state.
     fn add_to_rail(&self, request: FromPage) -> Reply {
         let (name, icon) = Self::details(&request.name, request.icon)?;
+        let picture = request.picture.as_deref().filter(|p| !p.is_empty()).map(png).transpose()?;
+        let icon = icon.filter(|_| picture.is_none());
         let app = self.store.create(&name, icon.as_deref(), Some(&request.agent_id))?;
         let saved = (|| -> Result<Saved> {
             let page_sha256 = self.store.put_blob(&app.id, request.html.as_bytes())?;
@@ -453,8 +506,16 @@ impl Routes<'_> {
                     page_sha256,
                     manifest,
                     refuse_if_locked: false,
+                    summary: None,
                 },
             )?;
+            if let Some(bytes) = &picture {
+                let sha256 = self.store.put_blob(&app.id, bytes)?;
+                self.store.update(&app.id, |app| {
+                    app.picture = Some(sha256);
+                    app.icon_by_person = true;
+                })?;
+            }
             if let Some(state) = &request.state {
                 self.store.database(&app.id)?.save_state(state, None)?;
             }
@@ -479,6 +540,16 @@ impl Routes<'_> {
         }
     }
 
+    fn duplicate(&self, id: &str, request: Duplicate) -> Reply {
+        self.own(id)?;
+        let name = checked(&request.name, "the name", MAX_NAME_CHARS, true)?;
+        match self.store.duplicate(id, &name, request.data) {
+            Ok(app) => Ok((self.detail(&app)?, changed(&app.id, "created"))),
+            Err(BundleError::Refused(why)) => Err(refused(422, "not_saved", why)),
+            Err(BundleError::Other(e)) => Err(Fail::Internal(e)),
+        }
+    }
+
     /// The person's changes ignore the lock.
     fn update(&self, id: &str, request: Update) -> Reply {
         let app = self.own(id)?;
@@ -487,6 +558,12 @@ impl Routes<'_> {
         let description = request
             .description
             .map(|d| checked(&d, "the description", MAX_DESCRIPTION_CHARS, false))
+            .transpose()?;
+        // `Some(None)` drops the picture.
+        let picture = request
+            .picture
+            .as_deref()
+            .map(|p| (!p.is_empty()).then(|| png(p)).transpose())
             .transpose()?;
         if request.locked.is_some() && app.current_version == 0 {
             return Err(refused(422, "draft_cannot_lock", "a draft cannot be locked: it has no version yet"));
@@ -498,14 +575,42 @@ impl Routes<'_> {
             }
             _ => return Err(Fail::Invalid("last_topic is not a conversation of the app".into())),
         };
+        // What the person chose also beats what the driver had staged before.
+        let _staging = self.store.staging_guard();
+        if (name.is_some() || icon.is_some() || picture.is_some())
+            && let Some(mut staged) = self.store.staged(id)?
+        {
+            if name.is_some() {
+                staged.details.name = None;
+            }
+            if icon.is_some() || picture.is_some() {
+                staged.details.icon = None;
+            }
+            self.store.put_staged(id, &staged)?;
+        }
+        let picture = match picture {
+            Some(Some(bytes)) => Some(Some(self.store.put_blob(id, &bytes)?)),
+            Some(None) => Some(None),
+            None => None,
+        };
         let app = self
             .store
             .update(id, |app| {
                 if let Some(name) = name {
                     app.name = name;
+                    app.name_by_person = true;
                 }
                 if let Some(icon) = icon {
                     app.icon = Some(icon).filter(|i| !i.is_empty());
+                    app.icon_by_person = true;
+                    app.picture = None;
+                }
+                if let Some(picture) = picture {
+                    if picture.is_some() {
+                        app.icon = None;
+                    }
+                    app.picture = picture;
+                    app.icon_by_person = true;
                 }
                 if let Some(description) = description {
                     app.description = description;

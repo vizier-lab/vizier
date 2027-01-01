@@ -2,8 +2,9 @@
 // chat with the agent driving it, resizable and open or hidden. On a phone the app takes the
 // screen and the chat comes up as a sheet.
 
-import { AppHeader, IconButton, SlideOver, SplitInsets, TestingControl, focusMessageField } from '@vizier/design'
+import { AppHeader, AppSidebarHeader, IconButton, SlideOver, SplitInsets, TestingControl, focusMessageField } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { AppDetail } from '../../api/endpoints/apps'
 import { sideChannel } from '../../api/endpoints/chat'
 import { pageTools, toolDefinitions } from '../../lib/apps/pageTools'
@@ -17,21 +18,31 @@ import { useMobile } from '../../lib/useMobile'
 import { useApps } from '../../stores/apps'
 import { topicKey } from '../../stores/connection'
 import { toast } from '../../stores/toasts'
-import { useTurns, whenClosed } from '../../stores/turns'
+import { busy, useTurns, whenClosed } from '../../stores/turns'
 import { ChatView, type ChatChrome } from '../chat/ChatView'
 import { AppChatHeader } from './AppChatHeader'
 import { AppMenu } from './AppMenu'
+import { ExportApp } from './ExportApp'
 import { ConnectionBanner } from '../shared/ConnectionBanner'
 import { AppPage } from './AppPage'
+import { useSidebarView } from './AppSidebarPane'
+import { currentLabel } from '../../lib/apps/sidebar'
+import { useAppSidebar } from '../../stores/appSidebar'
 import { stopTest, useTestRuns } from '../../lib/apps/testRun'
 import { DraftEmpty } from './DraftEmpty'
+import { DuplicateApp } from './DuplicateApp'
 import { NoDriver } from './NoDriver'
 import { RemoveApp } from './RemoveApp'
-import { RenameApp } from './RenameApp'
+import { NameAndIcon } from './NameAndIcon'
 import { Tables } from './Tables'
+import { useFirstMessage } from './useFirstMessage'
 import { VersionHistory } from './VersionHistory'
 
 const DEFAULT_WIDTH = 380
+/** The rail, an app's sidebar, the least the page keeps and the gaps between them. */
+const ROOM_FOR_SIDEBAR = 900
+/** The least the chat beside the page takes. */
+const CHAT_ROOM = 332
 const widthKey = (appId: string) => `vizier.app.chatWidth.${appId}`
 const openKey = (appId: string) => `vizier.app.chatOpen.${appId}`
 
@@ -54,6 +65,9 @@ export function AppView({ app, topicId, onNavigate }: Props) {
         void useTurns.getState().open(driverId, topicId, sideChannel(app.id))
         return () => useTurns.getState().close(driverId, topicId)
     }, [driverId, topicId, app.id])
+
+    // Whether the conversation has the app's tools; `null` while they are being offered.
+    const [offered, setOffered] = useState<{ key: string; ok: boolean }>()
 
     // While the app is open its conversation is offered the app's tools and the page's own, and
     // told what the app is now. Both are read again whenever the app changes.
@@ -79,8 +93,12 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 registerClientCategory(declared.category),
                 setTopicNotes(key, declared.notes),
             ]
+            setOffered({ key, ok: true })
         }
-        const failed = (e: unknown) => console.warn('app: its tools could not be offered', e)
+        const failed = (e: unknown) => {
+            console.warn('app: its tools could not be offered', e)
+            if (!stopped) setOffered((held) => (held?.key === key && held.ok ? held : { key, ok: false }))
+        }
         void offer().catch(failed)
         let unlisten: (() => void) | undefined
         void desktop
@@ -96,6 +114,13 @@ export function AppView({ app, topicId, onNavigate }: Props) {
             whenClosed(driverId, topicId, dropTools)
         }
     }, [driverId, topicId, app.id, app.current_version]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    useFirstMessage({
+        appId: app.id,
+        agentId: driverId,
+        topicId,
+        offered: driverId && offered?.key === topicKey(driverId, topicId) ? offered.ok : null,
+    })
 
     const [width, setWidth] = useState(() => read<number>(widthKey(app.id), DEFAULT_WIDTH))
     useEffect(() => setWidth(read<number>(widthKey(app.id), DEFAULT_WIDTH)), [app.id])
@@ -115,7 +140,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
     const menuAnchor = useRef<HTMLSpanElement>(null)
     const [sheet, setSheet] = useState(false)
     // Which of the app menu's dialogs is open.
-    const [dialog, setDialog] = useState<'rename' | 'data' | 'remove' | null>(null)
+    const [dialog, setDialog] = useState<'rename' | 'data' | 'remove' | 'duplicate' | 'export' | 'export-data' | null>(null)
     const closeDialog = () => setDialog(null)
     useEffect(() => {
         setHistory(false)
@@ -134,6 +159,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
     // Each press mounts the page's frame again.
     const [reloads, setReloads] = useState(0)
 
+    const building = useTurns((s) => !!driverId && busy(s.topics[topicKey(driverId, topicId)]))
     const subline = app.draft
         ? 'draft · nothing built yet'
         : `v${app.current_version} · ${app.locked ? 'locked' : `edited ${relativeTime(app.updated_at)}`}`
@@ -147,9 +173,55 @@ export function AppView({ app, topicId, onNavigate }: Props) {
         return () => cancelAnimationFrame(frame)
     }, [app.draft, app.id, topicId, sheet, mobile, chatOpen])
 
+    // The sidebar gives way first when the window can't hold it beside the page and the chat.
+    const setCramped = useAppSidebar((s) => s.setCramped)
+    useEffect(() => {
+        const fit = () => setCramped(window.innerWidth < ROOM_FOR_SIDEBAR + (chatOpen ? CHAT_ROOM : 0))
+        fit()
+        window.addEventListener('resize', fit)
+        return () => {
+            window.removeEventListener('resize', fit)
+            setCramped(false)
+        }
+    }, [chatOpen, setCramped])
+
+    const sidebar = useSidebarView(app.id)
+    const menuHost = useAppSidebar((s) => s.menuHost)
+    const inSidebar = !mobile && sidebar.shown && !!menuHost
+    const where = sidebar.description ? currentLabel(sidebar.description) : undefined
+    const title = !where ? app.name : inSidebar ? where : `${app.name} · ${where}`
+
+    const menu = (
+        <AppMenu
+            name={app.name}
+            icon={app.icon}
+            picture={app.picture}
+            subline={subline}
+            version={app.current_version}
+            draft={app.draft}
+            locked={app.locked}
+            anchorRef={menuAnchor}
+            onOpen={() => setHistory(false)}
+            onRename={() => setDialog('rename')}
+            onVersions={() => setHistory(true)}
+            onData={() => setDialog('data')}
+            onDuplicate={() => setDialog('duplicate')}
+            onExport={() => setDialog('export')}
+            onLock={() => setLocked(!app.locked)}
+            onRemove={() => setDialog('remove')}
+            trigger={
+                inSidebar
+                    ? ({ open, toggle }) => (
+                          <AppSidebarHeader name={app.name} subline={subline} icon={app.icon} picture={app.picture} open={open} onClick={toggle} />
+                      )
+                    : undefined
+            }
+        />
+    )
+
     const panel = (
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-            <AppHeader name={app.name}>
+            <AppHeader name={title}>
                 {test && (
                     <TestingControl
                         label={mobile ? 'Testing' : test.test.staged ? 'Testing a change' : `Testing v${test.test.version}`}
@@ -157,6 +229,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                         onStop={() => stopTest(app.id)}
                     />
                 )}
+                {app.draft && <IconButton variant="ghost" icon="pencil" aria-label="Name and icon" title="Name and icon" onClick={() => setDialog('rename')} />}
                 {!app.draft && !test && (
                     <IconButton variant="ghost" icon="refresh" aria-label="Reload app" title="Reload app" onClick={() => setReloads((n) => n + 1)} />
                 )}
@@ -178,22 +251,9 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                         onClick={toggleChat}
                     />
                 )}
-                <AppMenu
-                    name={app.name}
-                    icon={app.icon}
-                    subline={subline}
-                    version={app.current_version}
-                    draft={app.draft}
-                    locked={app.locked}
-                    anchorRef={menuAnchor}
-                    onOpen={() => setHistory(false)}
-                    onRename={() => setDialog('rename')}
-                    onVersions={() => setHistory(true)}
-                    onData={() => setDialog('data')}
-                    onLock={() => setLocked(!app.locked)}
-                    onRemove={() => setDialog('remove')}
-                />
+                {!inSidebar && menu}
             </AppHeader>
+            {inSidebar && createPortal(menu, menuHost)}
             {!mobile && <ConnectionBanner />}
             <VersionHistory
                 appId={app.id}
@@ -202,10 +262,12 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 open={history}
                 onClose={() => setHistory(false)}
             />
-            <RenameApp app={app} open={dialog === 'rename'} onClose={closeDialog} />
-            <RemoveApp app={app} open={dialog === 'remove'} onClose={closeDialog} />
+            <NameAndIcon app={app} open={dialog === 'rename'} onClose={closeDialog} />
+            <RemoveApp app={app} open={dialog === 'remove'} onClose={closeDialog} onExport={() => setDialog('export-data')} />
+            <DuplicateApp app={app} open={dialog === 'duplicate'} onClose={closeDialog} />
+            <ExportApp app={app} open={dialog === 'export' || dialog === 'export-data'} data={dialog === 'export-data'} onClose={closeDialog} />
             <Tables app={app} open={dialog === 'data'} onClose={closeDialog} />
-            {app.draft ? <DraftEmpty driverName={driver?.name} /> : <AppPage app={app} topicId={topicId} reloads={reloads} />}
+            {app.draft ? <DraftEmpty driverName={driver?.name} building={building} /> : <AppPage app={app} topicId={topicId} reloads={reloads} />}
         </div>
     )
 

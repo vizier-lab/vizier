@@ -1,5 +1,6 @@
 export { Rail, railKey, folderKey, type RailProps, type RailAgent, type RailApp, type RailItem, type RailSection, type RailEntry, type RailGesture, type RailCreateChoice } from "./Rail";
 export { RailFolderRow, type RailFolderRowProps } from "./RailFolderRow";
+export { RailCreateDialog } from "./RailCreateDialog";
 export { RailTileMenu, type RailTileMenuProps } from "./RailTileMenu";
 export { SidebarAgent, type SidebarAgentProps } from "./SidebarAgent";
 export { AgentMenu, type AgentMenuProps } from "./AgentMenu";

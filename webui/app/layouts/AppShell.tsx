@@ -20,6 +20,8 @@ import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
 import { ImportDrop } from '../screens/agents/import/ImportDrop'
 import { NewAgent } from '../screens/agents/NewAgent'
 import { NameApp } from '../screens/apps/NameApp'
+import { AppSidebarPane, useSidebarView } from '../screens/apps/AppSidebarPane'
+import { currentLabel } from '../lib/apps/sidebar'
 import { OpenProjectDialog } from '../screens/projects/OpenProject'
 import { SettingsSidebar } from '../screens/settings/SettingsSidebar'
 import { AgentSidebar } from '../screens/shell/AgentSidebar'
@@ -193,6 +195,12 @@ function Shell() {
         navigate(href)
     }
 
+    const appId = view === 'app' ? params.appId : undefined
+    const appSidebar = useSidebarView(appId)
+    const appName = useApps((s) => (appId ? s.details[appId]?.name : undefined))
+    // A phone's bar names the app and where in it you are.
+    const appTitle = appName && appSidebar.description ? [appName, currentLabel(appSidebar.description)].filter(Boolean).join(' · ') : 'Apps'
+
     const admin = can('settings:providers') || can('users:manage') || can('roles:manage')
     const settingsPage = settingsPageOf(pathname)
     const sidebar =
@@ -200,8 +208,10 @@ function Shell() {
             <AgentSidebar agentId={routeAgent} />
         ) : view === 'settings' ? (
             <SettingsSidebar active={settingsPage} admin={admin} />
+        ) : appId && appSidebar.description ? (
+            <AppSidebarPane appId={appId} header className="w-256 bg-shell pt-32 pr-12 pb-32" />
         ) : undefined
-    const sidebarKey = view === 'agent' ? `agent:${routeAgent}` : view
+    const sidebarKey = view === 'agent' ? `agent:${routeAgent}` : appId ? `app:${appId}` : view
 
     // A new screen settles into place: it dims and lifts a
     // little, it doesn't slide in from nowhere.
@@ -232,7 +242,7 @@ function Shell() {
                     : { onBack: () => navigate(detailsPath(routeAgent)), backLabel: `Back to ${agentName}`, title: agentName }
                 : {
                       onMenu: () => setNavOpen(true),
-                      title: view === 'settings' ? 'Settings' : view === 'app' ? 'Apps' : 'Vizier',
+                      title: view === 'settings' ? 'Settings' : view === 'app' ? appTitle : 'Vizier',
                   }
         return (
             <div className="flex h-dvh min-w-0 flex-col bg-panel pb-safe text-fg" style={installed ? { height: '100lvh' } : undefined} onClick={onClick}>
@@ -277,7 +287,7 @@ function Shell() {
                 rail={<ShellRail pathname={pathname} view={view} routeAgent={routeAgent} />}
                 sidebar={sidebar}
                 sidebarKey={sidebarKey}
-                collapsed={view === 'agent' && sidebarCollapsed}
+                collapsed={(view === 'agent' && sidebarCollapsed) || (view === 'app' && !appSidebar.shown)}
                 // An app draws its own two panels.
                 bare={view === 'app'}
                 side={

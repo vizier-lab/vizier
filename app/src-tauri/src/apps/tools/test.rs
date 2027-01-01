@@ -41,6 +41,31 @@ pub enum Action {
     Select,
     Key,
     Scroll,
+    /// Use the app's sidebar, which is not part of the page: give `event`.
+    Sidebar,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum SidebarEventKind {
+    Select,
+    Add,
+    Search,
+    Context,
+    Filter,
+}
+
+/// A use of the sidebar, with the ids app_test_read gave.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct SidebarEvent {
+    #[serde(rename = "type")]
+    pub kind: SidebarEventKind,
+    /// The row, add, context or filter; none for search.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// search and context: the text or option. filter: true or false for a switch, else the option.
+    #[serde(default)]
+    pub value: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -70,6 +95,9 @@ pub struct ActInput {
     /// scroll: which way.
     #[serde(default)]
     pub direction: Option<Direction>,
+    /// sidebar: what to do in it.
+    #[serde(default)]
+    pub event: Option<SidebarEvent>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -103,8 +131,8 @@ window_tool!(TestOpen, "test_open", NoInput, "Try the app: show what is staged, 
 in the person's open app over a copy of the data, under a Testing bar they can stop. Nothing done in the \
 test is kept, and app_query still reads the real data. Close it with app_test_close.");
 window_tool!(TestRead, "test_read", ReadInput, "Outline the tested page: its text and the elements you can \
-act on, each with a ref.");
-window_tool!(TestAct, "test_act", ActInput, "Click, type, select, press a key or scroll in the tested page. \
+act on, each with a ref; and its sidebar, if it has one.");
+window_tool!(TestAct, "test_act", ActInput, "Click, type, select, press a key or scroll in the tested page, or use its sidebar. \
 The events are made by script: hover, drag and drop and file pickers do not respond.");
 window_tool!(TestWait, "test_wait", WaitInput, "Wait for the tested page to stop changing, or for a text to \
 appear.");

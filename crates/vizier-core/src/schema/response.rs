@@ -42,6 +42,21 @@ pub struct VizierResponseStats {
     /// Every other real model that did work for the reply, with its tokens.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub also_used: Vec<AlsoUsed>,
+    /// The images generated while working on the reply.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<ImagesMade>,
+}
+
+/// One image generation call made for a reply.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct ImagesMade {
+    pub provider: String,
+    pub model: String,
+    pub count: u64,
+    /// The estimate at the time of the reply; absent when the model has no known price.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_usd: Option<f64>,
 }
 
 /// Why a rule or a fallback led to a model, as `route.reason` sends it.

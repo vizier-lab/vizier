@@ -1,10 +1,10 @@
 import { EntryList, EntryRow, Icon, SettingsSection } from '@vizier/design'
 import type { ExportSelection, ExportSummary } from '../../../api/endpoints/agentFile'
 import { AUTOMATION_GROUPS, CONNECTION_GROUPS, EXPORT_PARTS, itemsOf, pickedOf, withSettings, type ExportGroup } from '../../../lib/exportChoice'
-import { GROUPS } from './groups'
-import { PARTS } from './MemoryStep'
+import { GROUPS, othersNote, PARTS, SERVER_KEYS_NOTE } from './groups'
 
-type Step = 'memory' | 'connections' | 'automation'
+/** A list the overview opens to change what goes. */
+export type ExportList = ExportGroup | 'memory'
 
 const Fact = ({ children }: { children?: string }) => (
     <span className="inline-flex items-center gap-12">
@@ -13,10 +13,10 @@ const Fact = ({ children }: { children?: string }) => (
     </span>
 )
 
-/** Everything the file will hold; each line leads back to where it is chosen. */
-export function ReviewStep({ summary, choice, onStep }: { summary: ExportSummary; choice: ExportSelection; onStep: (step: Step) => void }) {
+/** Everything the file will hold; each line opens the list it is chosen from. */
+export function Overview({ agentName, summary, choice, onOpen }: { agentName: string; summary: ExportSummary; choice: ExportSelection; onOpen: (list: ExportList) => void }) {
     const parts = EXPORT_PARTS.filter((p) => choice.parts.includes(p)).map((p) => PARTS[p].name)
-    const row = (group: ExportGroup, step: Step) => {
+    const row = (group: ExportGroup) => {
         const items = itemsOf(summary, group)
         if (items.length === 0) return null
         const on = items.filter((i) => pickedOf(choice, group).includes(i.id))
@@ -26,20 +26,20 @@ export function ReviewStep({ summary, choice, onStep }: { summary: ExportSummary
                 name={GROUPS[group].title}
                 detail={on.slice(0, 5).map((i) => i.name).join(', ')}
                 fact={<Fact>{on.length === 0 ? 'None' : on.length === items.length ? `All ${items.length}` : `${on.length} of ${items.length}`}</Fact>}
-                onSelect={() => onStep(step)}
+                onSelect={() => onOpen(group)}
             />
         )
     }
-    const automation = summary.schedule_items.length + summary.trigger_items.length > 0
+    const collections = summary.collections ?? []
+    const settings = withSettings(choice)
+    const servers = settings && itemsOf(summary, 'mcp').some((i) => choice.integrations.includes(i.id))
     return (
         <>
             <SettingsSection title="Always">
                 <EntryList aria-label="Always">
                     <EntryRow name="Agent" detail="Settings, prompt, skills and functions" />
                     {summary.secrets > 0 && <EntryRow name="Secrets" detail="Their names, never their values" fact={String(summary.secrets)} />}
-                    {(summary.collections ?? []).length > 0 && (
-                        <EntryRow name="Collections" detail={(summary.collections ?? []).join(', ')} fact={String((summary.collections ?? []).length)} />
-                    )}
+                    {collections.length > 0 && <EntryRow name="Collections" detail={collections.join(', ')} fact={String(collections.length)} />}
                 </EntryList>
             </SettingsSection>
             <SettingsSection title="Memory and files">
@@ -48,21 +48,27 @@ export function ReviewStep({ summary, choice, onStep }: { summary: ExportSummary
                         name={parts.length === 0 ? 'None' : `${parts.length} of ${EXPORT_PARTS.length}`}
                         detail={parts.map((p, i) => (i === 0 ? p : p.toLowerCase())).join(', ')}
                         fact={<Fact />}
-                        onSelect={() => onStep('memory')}
+                        onSelect={() => onOpen('memory')}
                     />
                 </EntryList>
+                {choice.parts.includes('history') && summary.other_authors > 0 && (
+                    <p role="status" className="type-small text-muted">
+                        {othersNote(agentName, summary.other_authors)}
+                    </p>
+                )}
             </SettingsSection>
             {summary.integration_items.length > 0 && (
                 <SettingsSection
                     title="Connections"
-                    description={choice.integrations.length === 0 ? undefined : withSettings(choice) ? 'With their settings, without keys.' : 'Names only, without settings or keys.'}
+                    description={choice.integrations.length === 0 ? undefined : settings ? 'With their settings, without keys.' : 'Names only, without settings or keys.'}
                 >
-                    <EntryList aria-label="Connections">{CONNECTION_GROUPS.map((g) => row(g, 'connections'))}</EntryList>
+                    <EntryList aria-label="Connections">{CONNECTION_GROUPS.map(row)}</EntryList>
+                    {servers && <p className="type-small text-muted">{SERVER_KEYS_NOTE}</p>}
                 </SettingsSection>
             )}
-            {automation && (
+            {AUTOMATION_GROUPS.some((g) => itemsOf(summary, g).length > 0) && (
                 <SettingsSection title="Automation">
-                    <EntryList aria-label="Automation">{AUTOMATION_GROUPS.map((g) => row(g, 'automation'))}</EntryList>
+                    <EntryList aria-label="Automation">{AUTOMATION_GROUPS.map(row)}</EntryList>
                 </SettingsSection>
             )}
         </>

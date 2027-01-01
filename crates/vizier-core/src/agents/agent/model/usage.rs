@@ -1,6 +1,7 @@
 //! What a model call is for, so `VizierModel` can record it,
 //! and the guard that marks a turn failed when it ends without an answer.
 
+use crate::schema::usage::UsageEvent;
 use std::sync::Arc;
 
 
@@ -68,7 +69,11 @@ pub struct UsageScope {
     pub round: Option<u32>,
     /// The `execute_python` call a media call was made from.
     pub call_id: Option<String>,
+    /// Collects the images made under this scope, for the reply's footer.
+    pub images: Option<ImageTally>,
 }
+
+pub type ImageTally = Arc<std::sync::Mutex<Vec<UsageEvent>>>;
 
 tokio::task_local! {
     /// The scope an embedding reads when its caller cannot pass one: the memory and skill
@@ -92,6 +97,7 @@ impl UsageScope {
             turn: Some(turn.clone()),
             round: Some(round),
             call_id: None,
+            images: None,
         }
     }
 
@@ -103,6 +109,7 @@ impl UsageScope {
             turn: None,
             round: None,
             call_id: None,
+            images: None,
         }
     }
 
@@ -115,6 +122,10 @@ impl UsageScope {
         }
     }
 
+    pub fn with_images(self, tally: ImageTally) -> Self {
+        Self { images: Some(tally), ..self }
+    }
+
     pub fn handover(session: Option<VizierSession>) -> Self {
         Self {
             session,
@@ -122,6 +133,7 @@ impl UsageScope {
             turn: None,
             round: None,
             call_id: None,
+            images: None,
         }
     }
 
@@ -132,16 +144,17 @@ impl UsageScope {
             turn: None,
             round: None,
             call_id: None,
+            images: None,
         }
     }
 
     /// A trigger's triage call, recorded under the agent the trigger belongs to.
     pub fn triage() -> Self {
-        Self { session: None, purpose: UsagePurpose::Triage, turn: None, round: None, call_id: None }
+        Self { session: None, purpose: UsagePurpose::Triage, turn: None, round: None, call_id: None, images: None }
     }
 
     pub fn action_review(session: Option<VizierSession>) -> Self {
-        Self { session, purpose: UsagePurpose::ActionReview, turn: None, round: None, call_id: None }
+        Self { session, purpose: UsagePurpose::ActionReview, turn: None, round: None, call_id: None, images: None }
     }
 
     /// A collection's reader judging a message, counted under the turn's activity.
@@ -152,6 +165,7 @@ impl UsageScope {
             turn: None,
             round: None,
             call_id: None,
+            images: None,
         }
     }
 

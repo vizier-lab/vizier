@@ -428,7 +428,29 @@ export type AppToolCall = { appId: string; agentId: string; topicId: string; too
 /** A tool's result, with the files it hands to the conversation. */
 export type AppToolAnswer = { result: unknown; files: { name: string; content: string }[] }
 
+/** What an app file holds, read without running any of it. */
+export type AppFilePreview = {
+    name: string
+    description: string
+    icon: string | null
+    /** A `data:` URL. */
+    picture: string | null
+    tools: { name: string; description: string }[]
+    data: { rows: number; files: number; bytes: number } | null
+    vizier_version: string
+}
+
+/** App files being taken in. Apps live on this computer, so no server is asked. */
+export interface DesktopAppFiles {
+    /** Hands the file to the app and reads what it holds. */
+    inspect(file: Blob, signal?: AbortSignal): Promise<{ id: string; preview: AppFilePreview }>
+    /** Adds it as a new app, all or nothing, and answers with that app. */
+    add<T>(id: string, driver?: string): Promise<T>
+    discard(id: string): Promise<void>
+}
+
 export interface DesktopShell {
+    appImport: DesktopAppFiles
     projects: DesktopProjects
     browser: DesktopBrowser
     companion: DesktopCompanion
@@ -485,6 +507,10 @@ export type UploadInit = { onProgress?: (p: UploadProgress) => void; signal?: Ab
 export const aborted = () => new DOMException('Cancelled', 'AbortError')
 export const isAborted = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
 
+/** What became of a save. `folder` is the name of the chosen folder, where it can be known: a
+ * browser saves to its downloads and doesn't say. */
+export type SaveResult = { status: 'saved'; folder?: string } | { status: 'cancelled' }
+
 export interface Transport {
     readonly authMode: AuthMode
     /**
@@ -503,8 +529,9 @@ export interface Transport {
     /** A URL for an app's frame: the ticket path from `/apps/{id}/frame-ticket`, a folder whose
      * files the page imports by relative address. It carries no credential. */
     appFrameUrl(path: string): string
-    /** With a `body`, the file is asked for with a POST of it. */
-    saveFile(path: string, filename: string, body?: unknown): Promise<void>
+    /** With a `body`, the file is asked for with a POST of it. Closing the save dialog or
+     * aborting `signal` answers `cancelled`, which is not an error. */
+    saveFile(path: string, filename: string, body?: unknown, signal?: AbortSignal): Promise<SaveResult>
     /** Saves text made here, not fetched from a server path. Cancelling a save dialog is not an error. */
     saveText(text: string, filename: string): Promise<void>
     openFile(path: string, filename: string): Promise<void>

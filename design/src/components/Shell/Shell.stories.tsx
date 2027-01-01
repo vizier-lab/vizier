@@ -39,12 +39,12 @@ const APPS: RailApp[] = [
   { kind: "app", appId: "habits", name: "Habits", icon: "square-check", href: "#habits" },
   { kind: "app", appId: "pr-board", name: "PR board", icon: "git-pull-request", href: "#pr", count: 3 },
   { kind: "app", appId: "budget", name: "Budget", icon: "wallet", href: "#budget", noDriver: true },
+  { kind: "app", appId: "recipes", name: "Recipes", picture: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'%3E%3Crect width='2' height='2' fill='%23b9791f'/%3E%3C/svg%3E", href: "#recipes" },
   { kind: "app", appId: "new", name: "Untitled app", href: "#new-app", draft: true },
 ];
 
 const CREATE = [
   { id: "agent", label: "New agent", hint: "Its own memory, tools and chats", icon: "agent" as const, onSelect: () => {} },
-  { id: "import", label: "Import agent", hint: "From a file exported from Vizier", icon: "upload" as const, onSelect: () => {} },
   { id: "app", label: "New app", hint: "Describe it, an agent builds it", icon: "layout" as const, onSelect: () => {} },
 ];
 
@@ -101,7 +101,7 @@ function arranged(entries: Stored[], g: RailGesture, nextId: () => string): Stor
   return entries.flatMap((e) => (e.type === "folder" && folderKey(e.id) === g.folder ? e.keys.map((key): Stored => ({ type: "tile", key })) : [e]));
 }
 
-function AppsDemo({ start }: { start?: { agents?: Stored[]; apps?: Stored[] } }) {
+function AppsDemo({ start, receiving }: { start?: { agents?: Stored[]; apps?: Stored[] }; receiving?: boolean }) {
   const [agentList, setAgentList] = useState<Stored[]>(start?.agents ?? AGENTS.map((a) => ({ type: "tile", key: `agent:${a.agentId}` })));
   const [appList, setAppList] = useState<Stored[]>(start?.apps ?? APPS.map((a) => ({ type: "tile", key: railKey(a) })));
   const [opened, setOpened] = useState<string[]>([]);
@@ -132,6 +132,9 @@ function AppsDemo({ start }: { start?: { agents?: Stored[]; apps?: Stored[] } })
           onToggleFolder={(id) => setOpened((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]))}
           agentMenu={{ activePage: "memory", onNew: () => {}, onSelect: () => {} }}
           createChoices={CREATE}
+          onImport={() => {}}
+          importLabel="Import agent or app"
+          receiving={receiving}
           settingsHref="#settings"
           user={<UserMenu name="admin" onSignOut={() => {}} collapsed />}
         />
@@ -395,10 +398,12 @@ export const CreateDialog: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Create" }));
     const dialog = await canvas.findByRole("dialog");
     await expect(dialog).toHaveTextContent("New agent");
-    await expect(dialog).toHaveTextContent("Import agent");
     await expect(dialog).toHaveTextContent("New app");
   },
 };
+
+/** A file held over the rail lights Import, the tile that would take it, not the "+". */
+export const FileOverTheRail: Story = { args: { rail: null, children: null }, render: () => <AppsDemo receiving /> };
 
 /** The agent card of someone else's agent: the person's level beside its name, explained on hover. */
 export const SharedAgentCard: Story = {

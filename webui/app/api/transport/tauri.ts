@@ -14,13 +14,16 @@ import {
     type AccountsView,
     type AgentAccess,
     type AuthMode,
+    type AppFilePreview,
     type DesktopAccounts,
+    type DesktopAppFiles,
     type DesktopBrowser,
     type DesktopCompanion, type DesktopProjects,
     type DesktopShell,
     type DesktopSpeech,
     type DesktopState,
     type Envelope,
+    type SaveResult,
     type SpeechStatus,
     type InboxHandle,
     type InboxOptions,
@@ -54,6 +57,33 @@ async function call<T>(method: string, path: string, bytes: Uint8Array | ArrayBu
 
 /** How much of a file one call to the shell carries: enough to be quick, little enough to hold. */
 const PART = 4 * 1024 * 1024
+
+/** The shell refuses with a sentence, which is what the person is shown. */
+const said = <T,>(answer: Promise<T>): Promise<T> =>
+    answer.catch((e: unknown) => {
+        throw typeof e === 'string' ? new Error(e) : e
+    })
+
+const tauriAppFiles: DesktopAppFiles = {
+    async inspect(file, signal) {
+        const id = await said(invoke<string>('app_file_begin', { size: file.size }))
+        try {
+            for (let sent = 0; sent < file.size; sent += PART) {
+                signal?.throwIfAborted()
+                const bytes = await file.slice(sent, sent + PART).arrayBuffer()
+                await said(invoke('app_file_part', new Uint8Array(bytes), { headers: { 'x-upload-id': id } }))
+            }
+            const preview = await said(invoke<AppFilePreview>('app_file_inspect', { id }))
+            signal?.throwIfAborted()
+            return { id, preview }
+        } catch (e) {
+            void invoke('app_file_discard', { id })
+            throw e
+        }
+    },
+    add: <T,>(id: string, driver?: string) => said(invoke<T>('app_file_add', { id, driver: driver ?? null })),
+    discard: (id) => invoke('app_file_discard', { id }),
+}
 
 type OneFile = { field: string; file: File; fields: [string, string][] }
 
@@ -360,6 +390,7 @@ export const tauriShell: DesktopShell = {
     },
     accounts: tauriAccounts,
     projects: tauriProjects,
+    appImport: tauriAppFiles,
     appVersion: () => getVersion(),
     state: () => invoke<DesktopState>('desktop_state'),
     onState: (fn) => listen<DesktopState>('desktop://state', (e) => fn(e.payload)),
@@ -428,14 +459,24 @@ export const tauri: Transport = {
     // An app frame has a scheme of its own, which serves only frame folders, so a page reaches
     // its own files and nothing else of the API.
     appFrameUrl: (path) => `${appBase()}${path.replace(/^\/ui-frames/, '')}`,
-    async saveFile(path, filename, body) {
-        const refused = await invoke<{ status: number; body: Envelope<never> | null } | null>('save_file', {
-            path: `${API_BASE}${path}`,
-            filename,
-            body: body === undefined ? null : JSON.stringify(body),
-        })
-        // An answer that isn't the file comes back whole, so its code reads as it does in a browser.
-        if (refused) settle(refused.status, refused.body, path)
+    async saveFile(path, filename, body, signal) {
+        if (signal?.aborted) return { status: 'cancelled' }
+        const ticket = crypto.randomUUID()
+        const cancel = () => void invoke('save_cancel', { ticket })
+        signal?.addEventListener('abort', cancel, { once: true })
+        try {
+            const answer = await invoke<SaveResult | { status: number; body: Envelope<never> | null }>('save_file', {
+                path: `${API_BASE}${path}`,
+                filename,
+                body: body === undefined ? null : JSON.stringify(body),
+                ticket,
+            })
+            // An answer that isn't the file comes back whole, so its code reads as it does in a browser.
+            if (typeof answer.status === 'number') settle(answer.status, (answer as { body: Envelope<never> }).body, path)
+            return answer as SaveResult
+        } finally {
+            signal?.removeEventListener('abort', cancel)
+        }
     },
     saveText: (text, filename) => invoke('save_text', { text, filename }),
     openFile: (path, filename) => invoke('open_file', { path: `${API_BASE}${path}`, filename }),
