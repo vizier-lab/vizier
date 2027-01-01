@@ -1,7 +1,7 @@
 {
-  "etag": "\"05afcea9d71c6ddff27bc4c22c192df5\"",
-  "fetched_at": "2026-12-30T06:23:22Z",
-  "models": 10886,
+  "etag": "\"43b09a1403d7af1b11db2f4c598eaeff\"",
+  "fetched_at": "2027-01-01T16:29:44Z",
+  "models": 10907,
   "no_logo": [
     "abacusai",
     "affine",
@@ -55,6 +55,7 @@
     "rekaai",
     "relace",
     "ricursiveai",
+    "salesforce",
     "sao10k",
     "sdaia",
     "sentence-transformers",

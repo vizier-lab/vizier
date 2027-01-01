@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.20.6] - 2027-01-01
+
+### 🚀 Features
+
+- *(collections)* Semantic topic pre-classifier before the reader
+- *(app)* Add project mode (#302)
+- *(usage)* Show what a reply's images cost in the chat
+- *(app)* Home, one Import for agents and apps, and better apps (#303)
+- Let agents react to messages in personal chats (#304)
+- Give people a profile with a face, a card and notes for agents (#305)
+
+### 🐛 Bug Fixes
+
+- *(providers)* Retry empty completions and fix collection routing edge cases
+- *(notifications)* Open app conversation notifications in the app
 ## [0.20.5] - 2026-12-30
 
 ### 🚀 Features
@@ -9,6 +24,10 @@ All notable changes to this project will be documented in this file.
 - *(design)* Enrich the agent portrait with capabilities, id, owner and the metavizier crown
 - *(webui)* Show the enriched agent portrait in guided, config, details and hover
 - *(providers)* Add model collections with fallback and routing (#300)
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.20.5
 ## [0.20.4] - 2026-12-29
 
 ### 🚀 Features
