@@ -152,7 +152,7 @@ A person says "thanks, that's all" or "noted, I'll tell the team". The agent rea
 - **Scope of channels**: personal chats in the WebUI, desktop app and HTTP API only. Discord and Telegram already have agent reactions and are unchanged. **WhatsApp is out of scope**: agents have no reaction action there and incoming reactions are ignored today, so adding them is more than trivial.
 - **No new action for people**: nobody gains a new way to react. In particular, the HTTP API gets no new way for a person to react to their own messages.
 - **Rooms later**: shared rooms (a later feature) will need people and agents reacting to each other's messages, and will have to show which agent reacted. The record (FR-017) allows it; no room behaviour or screen is part of this feature.
-- **Availability**: every agent can react by default in personal chats. It can be turned off the way other agent actions can.
+- **Availability**: every agent can react in personal chats. There is no setting to turn it off, as there is none for the other actions every agent has.
 - **No limit on count**: restraint is asked of the agent, not enforced.
 - **Notifications**: a reaction raises no notification of its own, and a reaction-only turn raises no "new reply" notification.
 - **Shared and exported conversations** draw no reactions today, and that is unchanged.
