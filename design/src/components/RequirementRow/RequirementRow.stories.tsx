@@ -43,6 +43,22 @@ export const NotTrueNow: Story = { args: { status: "broken", why: "stream.rs cha
 
 export const NoCheck: Story = { args: { status: "draft", check: undefined, why: "The check has not run yet.", files: [] } };
 
+/** A spec in plain words: each case on its own, and the checks a step away. */
+export const Scenarios: Story = {
+  args: {
+    id: "FR-001",
+    status: "building",
+    children: "The app opens in the theme the person last chose.",
+    check: undefined,
+    files: [],
+    onHowChecked: () => {},
+    scenarios: [
+      { id: "FR-001.1", status: "proven", text: "Given a person chose dark, when they open the app again, then it opens dark.", why: "Proven at 14:02" },
+      { id: "FR-001.2", status: "waiting", text: "Given a person never chose a theme, when they open the app, then it matches their computer.", why: "Only you can say", action: <Button size="sm">It holds</Button> },
+    ],
+  },
+};
+
 const ALL: RequirementStatus[] = ["draft", "agreed", "building", "proven", "waiting", "broken"];
 
 /** Every status, closed. Press one to open it. */
