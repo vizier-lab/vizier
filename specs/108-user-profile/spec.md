@@ -27,7 +27,7 @@ Checked in the code on this branch:
 
 A person opens their profile, sets the name they go by, and draws a face or uploads a photo. From then on, people on this Vizier see that name and face wherever the person appears. Anyone who has chosen nothing already has a calm drawn face of their own.
 
-**Why this priority**: It is the feature's core. The card, the new-user step and the admin reset all show or change what this story creates.
+**Why this priority**: It is the feature's core. The card and the new-user step show or change what this story creates.
 
 **Independent Test**: Sign in as one person, change name and avatar, sign in as another and confirm the new name and face appear wherever the first person is shown.
 
@@ -102,20 +102,17 @@ Right after the first account is created, and at the first sign-in of someone an
 
 ---
 
-### User Story 5 - Getting there, and putting things right (Priority: P3)
+### User Story 5 - Getting there quickly (Priority: P3)
 
-The menu on one's face in the rail opens the profile or the avatar editor directly. An administrator can reset someone's name, bio and avatar when they should not be there.
+The menu on one's face in the rail opens the profile or the avatar editor directly.
 
-**Why this priority**: Convenience and moderation; neither blocks the rest.
+**Why this priority**: Convenience; the profile page is already reachable from Settings.
 
-**Independent Test**: Use both menu entries; as an administrator reset another person's profile and confirm what changed and what did not.
+**Independent Test**: Open the menu and use both entries.
 
 **Acceptance Scenarios**:
 
 1. **Given** the rail menu, **When** "Your profile" or "Change your avatar" is chosen, **Then** the profile page or the avatar editor opens.
-2. **Given** Settings > Users, **When** an administrator resets a person and confirms, **Then** the name becomes the username, the bio is empty, the avatar is the default face and any photo is deleted.
-3. **Given** the same reset, **Then** the person's notes, other names, linked accounts and password are unchanged.
-4. **Given** an administrator, **When** they look anywhere in the product, **Then** they can neither set another person's name, bio or avatar nor read their notes.
 
 ### Edge Cases
 
@@ -169,7 +166,7 @@ The menu on one's face in the rail opens the profile or the avatar editor direct
 - **FR-021**: A photo MUST be chosen from the device and cropped to a square with the cropper agents already use. The stored picture is a still image of at most 1024×1024 and 2 MB in PNG, JPEG or WebP.
 - **FR-022**: The server MUST check that an upload really is such an image, whatever its name says, and MUST keep no location or camera details from the original.
 - **FR-023**: Photos MUST live in the instance's file storage (the blob store, local or remote), be readable by every signed-in person on this Vizier, and by nobody who is not signed in.
-- **FR-024**: Replacing or removing a photo, resetting a profile and deleting an account MUST delete the photo that is no longer used. An administrator MUST NOT be able to point someone's avatar at a file, and a person MUST NOT be able to use another person's private file as their own.
+- **FR-024**: Replacing or removing a photo and deleting an account MUST delete the photo that is no longer used. An administrator MUST NOT be able to point someone's avatar at a file, and a person MUST NOT be able to use another person's private file as their own.
 
 **Where people appear**
 
@@ -189,19 +186,18 @@ The menu on one's face in the rail opens the profile or the avatar editor direct
 - **FR-032**: The agent row MUST cover only agents both viewer and person may use (on one's own card, all one may use): at most four faces, those the viewer talked to last, followed by the total. With none in common there is no row. The agents are not clickable.
 - **FR-033**: The viewer MUST receive at most those four agents and the count, never the list, and nothing that differs according to agents the viewer may not use.
 
-**Profile page, new-user step, menu, administrator**
+**Profile page, new-user step, menu, deletion**
 
 - **FR-034**: The profile page MUST follow the approved design: the live card in its own column with Change avatar under it, kept in view; where there is no room, the card hidden and a small face with a pencil beside Name. Connected accounts and password stay on the page.
 - **FR-035**: The "This is you" step MUST appear once per account, only for accounts created after this feature: after the first account is created (in the browser and on the desktop app's own computer) and at the first sign-in of an added person. It offers the face with Shuffle, undo and Customize, and the name prefilled with the username. Continue saves; Skip keeps the defaults; either one ends it for good. Bio and notes are not asked. The Add user form does not change.
 - **FR-036**: The rail menu MUST offer "Your profile" and "Change your avatar".
-- **FR-037**: Someone who manages users MUST be able to reset another person's name, bio and avatar, after confirming. It MUST NOT touch notes, other names, linked accounts, role or password.
-- **FR-038**: Deleting an account MUST delete its name, bio, notes, other names, drawn face and photo.
+- **FR-037**: Deleting an account MUST delete its name, bio, notes, other names, drawn face and photo.
 
 **Desktop app and other servers**
 
-- **FR-039**: In the desktop app, profiles belong to the account in view: each server, and the computer itself, has its own, and switching accounts never shows one server's names or faces for another's.
-- **FR-040**: Connected to a server without profiles, the app MUST behave as it did before this feature: today's avatars, no card, no new-user step, no avatar editor and no new fields or menu items that would fail.
-- **FR-041**: An older app connected to a newer server MUST keep working. A person added there sees the new-user step at their first sign-in from a client that has it.
+- **FR-038**: In the desktop app, profiles belong to the account in view: each server, and the computer itself, has its own, and switching accounts never shows one server's names or faces for another's.
+- **FR-039**: Connected to a server without profiles, the app MUST behave as it did before this feature: today's avatars, no card, no new-user step, no avatar editor and no new fields or menu items that would fail.
+- **FR-040**: An older app connected to a newer server MUST keep working. A person added there sees the new-user step at their first sign-in from a client that has it.
 
 ### Key Entities
 
@@ -225,7 +221,7 @@ The menu on one's face in the rail opens the profile or the avatar editor direct
 
 ## Out of Scope
 
-Online status, a profile banner, a time zone per person, clickable agents on the card, self sign-up, username changes, rooms and person mentions (Spaces, 109), and profiles on chat platforms (Discord and Telegram keep their own names and pictures).
+Online status, a profile banner, a time zone per person, clickable agents on the card, an administrator resetting or editing someone's profile, self sign-up, username changes, rooms and person mentions (Spaces, 109), and profiles on chat platforms (Discord and Telegram keep their own names and pictures).
 
 ## Assumptions
 
@@ -235,6 +231,6 @@ Online status, a profile banner, a time zone per person, clickable agents on the
 - "May use an agent" means the person may chat with it.
 - Agents the viewer has never talked to fill the four places after those talked to, in name order.
 - Bio and name reach an agent for the person it is answering and for its owner; agents do not get a directory of everyone.
-- Any administrator with user management may reset anyone but themselves, the first owner included; their own profile they simply edit.
+- An administrator who finds an unsuitable name, bio or photo asks the person to change it, or deletes the account.
 - If an administrator renames a username through the management interface, the profile and default face stay with the account.
 - Depends on the existing image cropper, hover-card behaviour and agent portrait look in the component library, and on the existing file storage and access rules.

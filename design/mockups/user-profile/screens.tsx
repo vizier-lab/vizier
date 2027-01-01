@@ -113,7 +113,7 @@ function Users() {
         {people.map((p) => (
           <EntryRow key={p.id} lead={<span data-person={p.id} className="flex"><Face src={faceOf(p)} size={22} /></span>} name={<span data-person={p.id}>{p.name}{p.id === "danu" && <span className="font-normal text-faint"> (you)</span>}</span>} detail={<span className="type-mono-xs">@{p.id}</span>} fact={p.role}>
             <p className="type-small text-faint">Joined 3 December 2026</p>
-            {p.id !== "danu" && <div className="flex gap-8"><Button size="sm">Reset name, bio and avatar</Button><Button size="sm" variant="danger">Delete {p.id}</Button></div>}
+            {p.id !== "danu" && <div className="flex gap-8"><Button size="sm" variant="danger">Delete {p.id}</Button></div>}
           </EntryRow>
         ))}
       </EntryList>
@@ -164,7 +164,7 @@ export const SCREENS: Record<string, { group: string; tab: string; note: string;
   u3: { group: "Your profile", tab: "Use a photo", note: "The cropper agents already use, here with a sample picture. Save picture, then Save avatar.", draw: () => <><ProfilePage /><Over close="u1"><Editor cropping /></Over></> },
   h2: { group: "Card on hover", tab: "Your chat", note: "Rest on a face or a name: people and agents both have a card.", draw: () => <Chat /> },
   h1: { group: "Card on hover", tab: "In a room", note: "How it looks once Spaces is here (109). Rest on rina, bayu, Milo or an @mention.", draw: () => <Chat room /> },
-  h3: { group: "Card on hover", tab: "Users", note: "Settings › Users. Open a row: an administrator can reset a name, bio or avatar that shouldn’t be there.", draw: () => <Users /> },
+  h3: { group: "Card on hover", tab: "Users", note: "Settings › Users. Rest on a face or a name for the card.", draw: () => <Users /> },
   h4: { group: "Card on hover", tab: "All kinds", note: "Full, with a bio, with nothing filled in, with no agents in common, with 1,000; beside two agents’ cards.", draw: () => <CardKinds /> },
   m1: { group: "Elsewhere", tab: "Your menu", note: "The menu on your face in the rail. Today it only has Sign out.", draw: () => <Chat still /> },
   f1: { group: "Elsewhere", tab: "Default faces", note: "What everyone gets before they choose, next to today’s.", draw: () => <Faces /> },
