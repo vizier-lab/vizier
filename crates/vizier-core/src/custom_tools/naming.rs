@@ -28,7 +28,7 @@ pub fn reserved(name: &str) -> Option<&'static str> {
     if super::calls::is_builtin(name) {
         return Some("a Python builtin or sandbox helper");
     }
-    if ["think", "execute_python", "list_tool_functions", "describe_tool_function"].contains(&name) {
+    if ["think", "react_to_message", "execute_python", "list_tool_functions", "describe_tool_function"].contains(&name) {
         return Some("a sandbox tool");
     }
     if crate::agents::tools::retired_hint(name).is_some() {
@@ -57,7 +57,7 @@ mod tests {
 
     #[test]
     fn builtins_sandbox_tools_and_retired_names_are_reserved() {
-        for name in ["len", "print", "list_tools", "execute_python", "parallel_subagents"] {
+        for name in ["len", "print", "list_tools", "execute_python", "react_to_message", "parallel_subagents"] {
             assert!(reserved(name).is_some(), "{name}");
         }
         assert!(reserved("weekly_digest").is_none());

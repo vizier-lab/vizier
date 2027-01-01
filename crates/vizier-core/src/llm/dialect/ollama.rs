@@ -105,9 +105,6 @@ impl Dialect for Ollama {
                 provider_data: None,
             });
         }
-        if content.is_empty() {
-            return Err(LlmError::Decode("no content provided".into()));
-        }
 
         let prompt = body
             .get("prompt_eval_count")

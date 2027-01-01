@@ -1019,6 +1019,7 @@ mod tests {
             interactive: false,
             asker: Default::default(),
             run_choice: None,
+            reactions: Default::default(),
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             detached: false,

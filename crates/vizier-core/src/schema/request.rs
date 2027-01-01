@@ -28,11 +28,41 @@ pub enum ReactionAction {
     Removed,
 }
 
+/// Who a reaction is from. Agent ids and usernames are separate namespaces and can be equal.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ReactorKind {
+    #[default]
+    Person,
+    Agent,
+}
+
+impl ReactorKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Person => "person",
+            Self::Agent => "agent",
+        }
+    }
+
+    pub fn from_stored(text: &str) -> Self {
+        match text {
+            "agent" => Self::Agent,
+            _ => Self::Person,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ReactionEntry {
+    /// The person's name, or the agent's id.
     pub user_id: String,
     pub emoji: String,
+    /// Whether a person or an agent reacted.
+    #[serde(default)]
+    pub kind: ReactorKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user_name: Option<String>,
 }
@@ -639,6 +669,19 @@ impl VizierRequest {
         }
 
         Ok(prompt)
+    }
+
+    /// Whether a person wrote this as a message, rather than a machine or a click.
+    pub fn is_person_message(&self) -> bool {
+        self.scheduled_task.is_none()
+            && self.trigger.is_none()
+            && matches!(
+                self.content,
+                VizierRequestContent::Chat(_)
+                    | VizierRequestContent::AudioChat(..)
+                    | VizierRequestContent::Prompt(_)
+                    | VizierRequestContent::AudioPrompt(..)
+            )
     }
 
     /// When the message arrived, in the instance's local time to the second. The server stamps

@@ -322,6 +322,7 @@ fn choice(config: &AgentConfig) -> RunChoice {
 async fn judge(s: &Services, agent_id: &str, config: &AgentConfig, session: VizierSession, prompt: String) -> anyhow::Result<String> {
     let model = VizierModel::for_choice(&agent_id.to_string(), s.deps(), config, choice(config), ForWhom::Owner).await?;
     let request = CompletionRequest {
+        accept_empty: false,
         messages: vec![Message::system(SYSTEM), Message::user_text(prompt).map_err(|e| anyhow::anyhow!("{e}"))?],
         tools: vec![],
         tool_choice: Some(ToolChoice::None),

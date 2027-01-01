@@ -240,8 +240,10 @@ export type ReactionAction = 'added' | 'removed'
 export interface ReactionEntry {
   user_id: string
   emoji: string
-  // Display name at the time of reacting, when the channel resolved one. Unused by the WebUI.
+  // Display name at the time of reacting, when one was known.
   user_name?: string
+  // Absent means a person.
+  kind?: 'person' | 'agent'
 }
 
 // Client → server: change one of the person's own reactions on an agent reply.
@@ -486,6 +488,8 @@ export type TurnBlock =
 
 // One exchange: what was asked, what the agent did on the way, and what came back.
 export interface Turn {
+  /** The agent reacted to a message in it. */
+  reacted?: boolean
   key: string
   // Absent for an agent-initiated turn — a scheduled task or a dream cycle.
   request?: ChatMessage

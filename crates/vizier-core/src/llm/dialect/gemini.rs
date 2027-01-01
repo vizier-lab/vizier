@@ -127,11 +127,6 @@ impl Dialect for Gemini {
                 ));
             }
         }
-        if content.is_empty() {
-            return Err(LlmError::Decode(
-                "response contained no message or tool call (empty)".into(),
-            ));
-        }
 
         let u = body.get("usageMetadata");
         let get = |k: &str| {
@@ -585,6 +580,7 @@ mod tests {
     fn encodes_function_calls_results_and_signatures() {
         let m = ResolvedModel::test("gemini-x");
         let req = CompletionRequest {
+            accept_empty: false,
             messages: vec![
                 Message::system("sys"),
                 Message::user_text("go").unwrap(),
@@ -634,6 +630,7 @@ mod tests {
             ..ResolvedModel::test("gemini")
         };
         let req = CompletionRequest {
+            accept_empty: false,
             messages: vec![
                 Message::user_text("go").unwrap(),
                 Message::Assistant(vec![AssistantPart::ToolCall {

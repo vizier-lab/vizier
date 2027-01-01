@@ -97,6 +97,7 @@ pub fn build_request(
     user.push_str(&format!("Message: {fence}\n{message}\n{fence}"));
 
     CompletionRequest {
+        accept_empty: false,
         messages: vec![Message::system(system), Message::user_text(user).expect("a user message")],
         tools: vec![],
         tool_choice: Some(ToolChoice::None),

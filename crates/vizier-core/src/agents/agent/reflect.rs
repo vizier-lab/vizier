@@ -57,7 +57,7 @@ impl VizierAgent {
         let snapshot = self.current_tools().await;
         // Every definition the chat's turns send, though fewer may be called: a shorter list
         // would break the cached prefix.
-        let tools = snapshot.tools().await?;
+        let tools = snapshot.tools(chat).await?;
         let mut history = self
             .prepare_system_prompts(&snapshot.categories, chat)
             .await;
@@ -82,6 +82,7 @@ impl VizierAgent {
             consultation_chain: vec![],
             deadline: None,
             run_choice: Some(model.choice().clone()),
+            reactions: Default::default(),
             dream_sources: vec![chat.clone()],
             secret_redactor: snapshot.integrations.redactor(),
             detached: false,

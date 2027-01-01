@@ -8191,9 +8191,17 @@ export interface components {
         Rank: "most_active" | "mine" | "live" | "failed";
         ReactionEntry: {
             emoji: string;
+            /** @description Whether a person or an agent reacted. */
+            kind?: components["schemas"]["ReactorKind"];
+            /** @description The person's name, or the agent's id. */
             user_id: string;
             user_name?: string | null;
         };
+        /**
+         * @description Who a reaction is from. Agent ids and usernames are separate namespaces and can be equal.
+         * @enum {string}
+         */
+        ReactorKind: "person" | "agent";
         ReadImageToolSettings: {
             /** @default null */
             model: string | null;

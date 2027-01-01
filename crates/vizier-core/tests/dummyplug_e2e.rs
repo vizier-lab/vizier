@@ -262,7 +262,7 @@ async fn dummyplug_agent_answers_through_the_runtime() {
 
     // §1: the sandbox tools, and only those (code mode).
     let tools = chat(transport, &session, "tools").await;
-    for name in ["think", "execute_python", "list_tool_functions", "describe_tool_function"] {
+    for name in ["think", "react_to_message", "execute_python", "list_tool_functions", "describe_tool_function"] {
         assert!(tools.contains(&format!("`{name}`")), "`tools` lists {name}: {tools}");
     }
 
@@ -6660,4 +6660,94 @@ async fn a_question_carries_a_file_and_so_does_its_reply() {
     assert_eq!(files_in(&runtime, &worker.worker_session()).await.len(), 2);
 
     runtime.shutdown().await.unwrap();
+}
+
+fn react(arguments: serde_json::Value, quiet: bool) -> String {
+    serde_json::json!({ "tool": "react_to_message", "arguments": arguments, "quiet": quiet }).to_string()
+}
+
+/// An agent reacts to its person's messages: live, in history, by name, taken back, and as the
+/// whole answer.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_reacts_to_what_its_person_wrote() {
+    use vizier_core::schema::{ReactorKind, SessionHistory};
+    use vizier_core::transport::SessionFrame;
+
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else {
+        return;
+    };
+    let transport = runtime.transport();
+    let session = web_session("reactions");
+    let history = || async {
+        runtime.deps().storage.list_session_history(session.clone(), None, None, None).await.unwrap()
+    };
+    let asked = |entries: &[SessionHistory]| -> Vec<SessionHistory> {
+        entries.iter().filter(|e| matches!(e.content, SessionHistoryContent::Request(_))).cloned().collect()
+    };
+    let emojis = |entry: &SessionHistory| entry.reactions.iter().map(|r| r.emoji.clone()).collect::<Vec<_>>();
+    let mut events = transport.subscribe_session_events();
+
+    // The message that started the turn, shown before the reply.
+    let reply = chat(transport, &session, &react(serde_json::json!({ "emoji": "👀" }), false)).await;
+    assert!(reply.contains("\"status\":\"ok\""), "{reply}");
+    let first = asked(&history().await)[0].clone();
+    assert_eq!(first.reactions.len(), 1);
+    assert_eq!((first.reactions[0].kind, first.reactions[0].user_id.as_str()), (ReactorKind::Agent, "plug"));
+    let mut live = None;
+    while let Ok(event) = events.try_recv() {
+        match event.frame {
+            SessionFrame::Reactions { history_uid, reactions } => live = Some((history_uid, reactions)),
+            SessionFrame::Response(r) if matches!(r.content, VizierResponseContent::Message { .. }) => break,
+            _ => {}
+        }
+    }
+    assert_eq!(live, Some((first.uid.clone(), first.reactions.clone())));
+
+    // A reaction and nothing else: one empty reply, no error, and the next turn is an ordinary one.
+    // A message is named by its second, so this one is sent in another.
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    assert_eq!(chat(transport, &session, &react(serde_json::json!({ "emoji": "🎉" }), true)).await, "");
+    let entries = history().await;
+    assert_eq!(emojis(&asked(&entries)[1]), ["🎉"]);
+    let replies = entries.iter().filter(|e| matches!(e.content, SessionHistoryContent::Response(_))).count();
+    assert_eq!(replies, 2);
+
+    // An earlier message, by its `sent_at`, taken back.
+    let SessionHistoryContent::Request(request) = &first.content else { unreachable!() };
+    let back = serde_json::json!({ "emoji": "👀", "remove": true, "sent_at": request.sent_at() });
+    let reply = chat(transport, &session, &react(back, false)).await;
+    assert!(reply.contains("\"removed\":true"), "{reply}");
+    let after = asked(&history().await);
+    assert!(after[0].reactions.is_empty());
+    assert_eq!(emojis(&after[1]), ["🎉"]);
+
+    // Having taken one back is not an answer: an empty finish fails as it always did.
+    let (tx, rx) = transport.reply_channel().await.unwrap();
+    let quiet = react(serde_json::json!({ "emoji": "✅", "remove": true }), true);
+    let request = VizierRequest {
+        timestamp: vizier_core::time::now(),
+        user: "e2e".into(),
+        content: VizierRequestContent::Chat(quiet),
+        metadata: serde_json::json!({}),
+        ..Default::default()
+    };
+    transport.send_request(session.clone(), request, Some(tx)).await.unwrap();
+    let failed = tokio::time::timeout(TURN_TIMEOUT, async {
+        loop {
+            match rx.recv_async().await.unwrap().content {
+                VizierResponseContent::Error { .. } => return true,
+                VizierResponseContent::Message { .. } => return false,
+                _ => {}
+            }
+        }
+    });
+    assert!(failed.await.unwrap(), "an empty finish with no reaction standing is a failure");
+
+    // Nobody to react to: the tool is not offered.
+    let task = VizierSession(
+        "plug".into(),
+        VizierChannelId::Task("t".into(), vizier_core::time::now()),
+        None,
+    );
+    assert!(!chat(transport, &task, "tools").await.contains("react_to_message"));
 }

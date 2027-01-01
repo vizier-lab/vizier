@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { AudioPlayer, sampleLevels } from "../AudioPlayer";
 import { DeliveryBundle, DeliveryDocument, DeliveryPictures, DeliveryRow } from "../Delivery/Delivery";
 import { MentionChip } from "../MentionChip/MentionChip";
+import { ReactionMark } from "../ReactionMark/ReactionMark";
 import { UserMessage } from "./UserMessage";
 import PICTURE from "../../stories/flame-after.svg?url";
 
@@ -116,3 +117,12 @@ export const PlatformSenders: Story = {
     </div>
   ),
 };
+
+/** An agent reacted to it. */
+export const Reacted: Story = { args: { children: "I've booked it.", reactions: <ReactionMark emoji="👍" who="Aria" /> } };
+
+/** No words, so no bubble: the reaction sits under the attachments. */
+export const ReactedFilesOnly: Story = { args: { ...FilesOnly.args, reactions: <ReactionMark emoji="👀" who="Aria" /> } };
+
+/** On the left, the reaction is on the bubble's other corner. */
+export const ReactedOtherPerson: Story = { args: { ...OtherPerson.args, reactions: <ReactionMark emoji="✅" who="Aria" /> } };

@@ -87,7 +87,7 @@ pub use request::{
     AppOrigin,
     AppScheduledAsk,
     AttachmentResolver, Borrower, ClientEvent, ModelImage, ModelOverride, NoopAttachmentResolver, PlatformMessageId,
-    ReactionAction, ReactionEntry, RequestSender, SEND_NOW, SideChat, SideChatTurn, VizierAttachment,
+    ReactionAction, ReactionEntry, ReactorKind, RequestSender, SEND_NOW, SideChat, SideChatTurn, VizierAttachment,
     VizierAttachmentContent, VizierRequest, VizierRequestContent, attachments_note,
 };
 pub use response::{AlsoUsed, ErrorKind, ImagesMade, MODEL_NOT_ALLOWED, RouteInfo, RouteReason, VizierResponse, VizierResponseContent, VizierResponseStats};

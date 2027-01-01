@@ -155,11 +155,6 @@ impl Dialect for OpenAiResponses {
                 _ => {}
             }
         }
-        if content.is_empty() {
-            return Err(LlmError::Decode(
-                "response contained no message or tool call (empty)".into(),
-            ));
-        }
 
         let usage = body.get("usage");
         let get = |p: &str| {
@@ -460,6 +455,7 @@ mod tests {
         let m = ResolvedModel::test("gpt-5");
         let body = encode(
             CompletionRequest {
+                accept_empty: false,
                 messages: vec![
                     Message::system("sys"),
                     Message::user_text("hi").unwrap(),

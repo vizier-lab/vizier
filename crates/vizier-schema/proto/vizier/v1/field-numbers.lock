@@ -2352,6 +2352,9 @@ Rank.Enum.failed 4
 ReactionEntry.emoji 1
 ReactionEntry.user_id 2
 ReactionEntry.user_name 3
+ReactionEntry.kind 4
+ReactorKind.Enum.person 1
+ReactorKind.Enum.agent 2
 ReadAllNotificationsRequest.category 1
 ReadAllNotificationsResponse.data 1
 ReadAllNotificationsResponseData.all 1

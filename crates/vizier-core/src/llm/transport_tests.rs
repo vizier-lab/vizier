@@ -146,6 +146,27 @@ async fn server_errors_are_retried_and_a_400_is_not() {
     assert_eq!(state.lock().unwrap().seen.len(), 1);
 }
 
+/// Nothing said and nothing called is a failure to try again, unless the request takes it as the
+/// answer.
+#[tokio::test]
+async fn an_empty_reply_is_retried_unless_it_is_accepted() {
+    let empty = || reply(200, json!({"choices": [{"message": {"role": "assistant", "content": ""}, "finish_reason": "stop"}]}));
+    let (url, state) = server(vec![empty(), ok_chat()]).await;
+    let r = chat_model(&url, retry(3)).complete_until(hello(), None).await.unwrap();
+    assert_eq!(r.content, vec![AssistantPart::Text("hi".into())]);
+    assert_eq!(state.lock().unwrap().seen.len(), 2);
+
+    let (url, _) = server(vec![empty()]).await;
+    let err = chat_model(&url, retry(1)).complete_until(hello(), None).await.unwrap_err();
+    assert!(super::model::is_empty_response(&err.0), "{err}");
+
+    let (url, state) = server(vec![empty(), ok_chat()]).await;
+    let request = CompletionRequest { accept_empty: true, ..hello() };
+    let r = chat_model(&url, retry(3)).complete_until(request, None).await.unwrap();
+    assert_eq!(r.content, vec![AssistantPart::Text(String::new())]);
+    assert_eq!(state.lock().unwrap().seen.len(), 1);
+}
+
 /// A provider that refuses the effort still answers, and isn't asked with it again: not by this
 /// model, and not by one built later, whose offer is then empty.
 #[tokio::test]

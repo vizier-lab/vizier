@@ -290,6 +290,7 @@ pub async fn check(deps: &VizierDependencies, mut resolved: ResolvedModel) -> Te
         let model = crate::llm::build(resolved, deps.http.clone(), no_retry);
         let req = match Message::user_text("ping") {
             Ok(m) => CompletionRequest {
+                accept_empty: false,
                 messages: vec![m],
                 tools: vec![],
                 tool_choice: None,
@@ -393,6 +394,7 @@ async fn check_sso(deps: &VizierDependencies, resolved: ResolvedModel) -> TestRe
     );
     let req = match Message::user_text("ping") {
         Ok(m) => CompletionRequest {
+            accept_empty: false,
             messages: vec![m],
             tools: vec![],
             tool_choice: None,

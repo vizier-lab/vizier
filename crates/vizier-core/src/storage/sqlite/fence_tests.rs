@@ -613,6 +613,30 @@ fn chat_request(text: &str) -> VizierRequest {
 }
 
 /// The steered entries of a session, in stored order: their text and `mid_turn`.
+/// An agent's own reactions are fenced on it; a person's never are.
+#[tokio::test]
+async fn stale_agent_reaction_refused() {
+    use crate::schema::ReactorKind;
+    use crate::storage::reaction::{ReactionStorage, Reactor};
+    let n = nodes();
+    let scope = Scope::Agent("x".into());
+    n.a_then_b(&scope).await;
+    let uid = n.a.save_session_history(session("x"), request("hi")).await.unwrap();
+    let agent = Reactor { kind: ReactorKind::Agent, id: "x".into(), name: None };
+    let person = Reactor { kind: ReactorKind::Person, ..agent.clone() };
+    n.a.add_reaction(&uid, &agent, "👀").await.unwrap();
+    n.b_takes_over(&scope).await;
+
+    n.assert_refused(&scope, n.a.add_reaction(&uid, &agent, "✅").await);
+    n.assert_refused(&scope, n.a.remove_reaction(&uid, &agent, "👀").await);
+    assert_eq!(n.b.list_reactions(&uid).await.unwrap().len(), 1);
+
+    n.a.add_reaction(&uid, &person, "👍").await.unwrap();
+    n.b.remove_reaction(&uid, &agent, "👀").await.unwrap();
+    n.b.add_reaction(&uid, &agent, "✅").await.unwrap();
+    assert_eq!(n.b.list_reactions(&uid).await.unwrap().len(), 2);
+}
+
 async fn steered(storage: &SqlStorage, s: &VizierSession) -> Vec<(String, bool)> {
     storage
         .list_session_history(s.clone(), None, None, None)
@@ -924,4 +948,5 @@ crate::postgres_tests!(
     steer_turns_skips_cancelled_and_running_rows,
     stale_steer_refused,
     stale_ui_page_write_refused,
+    stale_agent_reaction_refused,
 );

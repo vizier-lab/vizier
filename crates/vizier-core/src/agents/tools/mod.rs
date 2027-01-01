@@ -78,6 +78,7 @@ pub mod metavizier;
 #[cfg(feature = "addon-documents")]
 pub mod office;
 pub(crate) mod python;
+pub(crate) mod react;
 mod read_image;
 #[cfg(feature = "addon-searxng")]
 pub mod searxng;
@@ -421,6 +422,8 @@ pub struct ToolContext {
     /// What this turn runs on, which the temporary workers it hires run on too. `None` where no
     /// turn is behind the context, such as a monitor's check.
     pub run_choice: Option<crate::schema::RunChoice>,
+    /// What this turn may react to, and its reactions that still stand.
+    pub reactions: react::ReactionTurn,
 }
 
 /// A chat platform's direct message, as its channel reader stamped it.
@@ -1388,12 +1391,15 @@ impl ToolRouter {
 }
 
 impl VizierTools {
-    pub async fn tools(&self) -> Result<Vec<ToolDefinition>> {
+    /// The tools the model calls directly in `session`. Decided by the conversation alone, never
+    /// by what started a turn, so the list stays the same cached prefix from turn to turn.
+    pub async fn tools(&self, session: &VizierSession) -> Result<Vec<ToolDefinition>> {
         let mut defs: Vec<ToolDefinition> = self
             .sandbox_toolset
             .tools
             .values()
             .map(|tool| tool.tool_def())
+            .filter(|def| def.name != react::NAME || react::offered(session))
             .collect();
         // Toolsets are HashMaps, whose iteration order changes across process restarts and agent
         // respawns; a stable order keeps the tool list a cacheable prompt prefix.
@@ -1500,6 +1506,7 @@ pub struct BaseTools {
     /// Where `execute_python` sends a detached script. `None` in tests of the
     /// integration layer, which never detach.
     detached: Option<crate::agents::detached::DetachedScripts>,
+    react: react::ReactToMessage,
 }
 
 impl BaseTools {
@@ -1843,6 +1850,11 @@ impl BaseTools {
             timeout: agent_config.tools.timeout.to_string(),
             reserved: Arc::new(deps.integration_kinds.addon_ids()),
             detached: Some(deps.detached.clone()),
+            react: react::ReactToMessage {
+                agent_name: agent_config.name.clone(),
+                storage: deps.storage.clone(),
+                transport: deps.transport.clone(),
+            },
         })
     }
 }
@@ -1873,6 +1885,7 @@ pub(crate) mod tests_support {
             interactive: false,
             asker: Default::default(),
             run_choice: None,
+            reactions: Default::default(),
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             detached: false,
@@ -1906,6 +1919,7 @@ impl BaseTools {
             timeout: "30s".into(),
             reserved: Arc::new(reserved),
             detached: None,
+            react: react::ReactToMessage::for_tests(),
         }
     }
 }
@@ -1933,6 +1947,7 @@ pub fn compose(
 
     let sandbox_toolset = VizierToolSet::new()
         .tool(ThinkTool)
+        .tool(base.react.clone())
         .tool(
             ExecutePython::new(router.clone(), base.limits, &base.timeout)
                 .with_detached(base.detached.clone()),
@@ -2889,6 +2904,7 @@ mod tests {
             interactive: false,
             asker: Default::default(),
             run_choice: None,
+            reactions: Default::default(),
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             detached: false,

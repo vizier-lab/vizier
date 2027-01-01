@@ -76,7 +76,7 @@ async fn deleting_a_conversation_removes_its_matches_and_a_reaction_changes_noth
     save(&storage, "a", "drop", SessionHistoryContent::AssistantMessage("invoice gone".into())).await;
 
     storage
-        .add_reaction(&uid, &Reactor { id: "sam".into(), name: None }, "+")
+        .add_reaction(&uid, &Reactor { kind: Default::default(), id: "sam".into(), name: None }, "+")
         .await
         .unwrap();
     assert_eq!(count(&storage, &["invoice"]).await, 2);

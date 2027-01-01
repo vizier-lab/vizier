@@ -99,7 +99,7 @@ impl VizierAgent {
         let response = model
             .complete_until(
                 // The host turn's pruned prefix, so an aside shares its cache.
-                pruned_completion_request(&messages, &message, &snapshot.tools().await?, true).0,
+                pruned_completion_request(&messages, &message, &snapshot.tools(&session).await?, true).0,
                 Some(now + prompt_timeout),
                 &UsageScope::turn(Some(session.clone()), &TurnId::new(), 1),
             )

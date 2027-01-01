@@ -408,6 +408,7 @@ mod tests {
             asker: Default::default(),
             secret_redactor: Default::default(),
             run_choice: None,
+            reactions: Default::default(),
             dream_sources,
             detached: false,
             parent_detached_id: None,
