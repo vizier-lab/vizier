@@ -22,6 +22,7 @@ import { useAction } from '../../stores/actions'
 import { useAgents } from '../../stores/agents'
 import { useNav } from '../../stores/nav'
 import { useOmnisearch } from '../../stores/omnisearch'
+import { useProjects } from '../../stores/projects'
 import { useSession } from '../../stores/session'
 import { NotificationsBell } from '../shared/NotificationsBell'
 import { AgentConversations } from '../shell/AgentConversations'
@@ -148,6 +149,7 @@ export function ConversationHeader({
     ) : null
 
     const mobile = useMobile()
+    const projectsOn = useProjects((s) => s.available)
     const setNavOpen = useNav((s) => s.setOpen)
     const setSwitcherOpen = useNav((s) => s.setSwitcherOpen)
     const { agents, health } = useAgents()
@@ -221,6 +223,14 @@ export function ConversationHeader({
                     liveTopics={liveTopics}
                     onSelect={select}
                     onNew={fresh}
+                    onOpenProject={
+                        projectsOn
+                            ? () => {
+                                  setOpen(false)
+                                  useProjects.getState().askToOpen(agentId)
+                              }
+                            : undefined
+                    }
                 />
             </PageBar>
         </header>

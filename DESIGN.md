@@ -460,7 +460,7 @@ Only for real objects: files in a gallery, a diagram, a notice, an agent's quest
 - **Internal Padding:** 12 to 24px
 
 ### Badges and status
-A badge is a 16px mono tag for a kind or a role. State is a 7px dot with a word beside it. Both the shape of the dot and the word carry the meaning, so it never rests on color alone.
+A badge is a 16px mono tag for a kind or a role. State is a 7px dot with a word beside it. Both the shape of the dot and the word carry the meaning, so it never rests on color alone. In a project, where many states stand side by side and a list has no room for the words, state is an icon instead, always with its words on hover and for a screen reader: a raised hand needs the person, the braille spinner works, a ticked circle is proven, a crossed one is not true now, a plain or dashed one has not begun, a pencil is not saved. What asks for an answer has the icon of what it asks: a shield for a permission, a speech bubble for a question, sliders for the settings. A list leaves out what has not begun.
 
 Progress towards an end (a download, an upload) is a solid bar with round ends that fills in emerald, as a share of a whole (usage bars, the context ring) does in its own color. With no known size, a short piece runs along it. A code to copy by eye has one well per character. Sound is drawn on a small dot-matrix display in a well, five dots high, the same in a call, a recording and an audio message; it shows the recording's own sound, or one still row of dots when that has not been read, never a made-up shape; its play, stop and speed are keys. Play is a square key, on a video too. Figures side by side (`StatGroup`) each sit in a well, in mono. While text loads, rows of dots hold its place.
 

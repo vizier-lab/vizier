@@ -52,3 +52,15 @@ export const NoEntityMatches: Story = {
   },
 };
 
+/** Typed "@" in a project: its files, its folders and the commands run lately. */
+export const ProjectItems: Story = {
+  args: {
+    label: "Files, folders and runs",
+    items: [
+      { kind: "path", id: "crates/vizier-http/src/ws.rs", name: "crates/vizier-http/src/ws.rs" },
+      { kind: "folder", id: "crates/vizier-http/", name: "crates/vizier-http/" },
+      { kind: "run", id: "r1", name: "cargo test", note: "exit 101" },
+    ],
+    query: "",
+  },
+};

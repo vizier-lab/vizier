@@ -1,6 +1,7 @@
 import { appChannel } from '../api/endpoints/apps'
 import { sideChannel } from '../api/endpoints/chat'
 import type { ConversationItem } from '../api/endpoints/conversations'
+import { projectHref, projectIdOf } from './projects'
 import { zoned } from './timezone'
 
 export type DayGroup = 'Today' | 'Yesterday' | 'Older'
@@ -53,13 +54,15 @@ export function isCurrentConversation(c: ConversationItem, here: { topic?: strin
 }
 
 /**
- * Where a conversation opens: a WebUI topic in the chat; an app's beside the app; a
+ * Where a conversation opens: a WebUI topic in the chat; an app's beside the app; a project's in it; a
  * Discord or Telegram one read-only; a consultation read-only too, at its newest
  * consultation.
  */
 export function conversationHref(agentId: string, c: ConversationItem): string {
     if (c.kind === 'webui') return `/${agentId}/chat/${encodeURIComponent(c.latest_topic)}`
     if (c.kind === 'app') {
+        const project = projectIdOf(wireChannel(c.channel))
+        if (project) return projectHref(agentId, project, c.latest_topic)
         const topic = encodeURIComponent(c.latest_topic)
         return `/${agentId}/chat/${topic}?channel=${encodeURIComponent(wireChannel(c.channel))}`
     }

@@ -1,4 +1,5 @@
 import { appChannel } from '../api/endpoints/apps'
+import { projectHref, projectIdOf } from './projects'
 import { sideChannel } from '../api/endpoints/chat'
 import type {
     ChatUnread,
@@ -43,11 +44,19 @@ function topicOf(href: string): string {
     return segmentsOf(href)[2] ?? ''
 }
 
+/** A project's conversation at its own address, when the href is a chat on the project's channel. */
+function projectPath(href: string): string | null {
+    const id = href.includes('?') && projectIdOf(new URLSearchParams(href.slice(href.indexOf('?') + 1)).get('channel'))
+    return id ? projectHref(segmentsOf(href)[0] ?? '', id, topicOf(href) || undefined) : null
+}
+
 /**
  * One spelling of an in-app path: no query, no trailing slash, nothing percent-encoded, and an
  * app conversation always as `/apps/<id>/<topic>` however it was addressed.
  */
 function canonicalPath(href: string): string {
+    const project = projectPath(href)
+    if (project) return decoded(project)
     const app = appIdOfHref(href)
     if (app) {
         const topic = topicOf(href)
@@ -62,11 +71,13 @@ export function samePath(a: string, b: string): boolean {
 }
 
 /**
- * Where a notification opens: an app's conversation beside its app, else the href as given.
+ * Where a notification opens: an app's conversation beside its app, a project's in the project, else the href as given.
  * Callers without apps keep the href, which opens the conversation in the agent's chat on its
  * own channel.
  */
 export function notificationHref(href: string): string {
+    const project = projectPath(href)
+    if (project) return project
     const app = appIdOfHref(href)
     if (!app) return href
     const topic = topicOf(href)

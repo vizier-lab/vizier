@@ -313,7 +313,7 @@ describe('a model and an effort for each activity', () => {
         const input = toInput({ ...emptyForm(), provider: 'anthropic', model: 'claude-haiku-5-5' })
         expect(input.effort).toBeNull()
         const cleared = { provider: null, model: null, effort: null }
-        expect(input.activities).toEqual({ learning: cleared, scheduled: cleared, triggers: cleared })
+        expect(input.activities).toEqual({ learning: cleared, scheduled: cleared, triggers: cleared, review: cleared })
         expect(input).not.toHaveProperty('dream_model')
     })
 
@@ -321,7 +321,7 @@ describe('a model and an effort for each activity', () => {
         const f = {
             ...emptyForm(),
             effort: 'high' as const,
-            activities: { learning: { provider: 'openai', model: 'gpt-5-mini', effort: 'low' as const }, scheduled: same, triggers: { ...same, effort: 'off' as const } },
+            activities: { learning: { provider: 'openai', model: 'gpt-5-mini', effort: 'low' as const }, scheduled: same, triggers: { ...same, effort: 'off' as const }, review: same },
         }
         const { effort, activities } = toInput(f)
         const back = fromDetail(detail({ effort, activities: activities ?? undefined }))
@@ -337,7 +337,7 @@ describe('a model and an effort for each activity', () => {
     })
 
     it('asks for the model of a provider that was chosen without one', () => {
-        const f = { ...emptyForm(), activities: { learning: same, scheduled: { ...same, provider: 'openai' }, triggers: same } }
+        const f = { ...emptyForm(), activities: { learning: same, scheduled: { ...same, provider: 'openai' }, triggers: same, review: same } }
         expect(problems(f, 'models')).toHaveProperty('activity:scheduled')
     })
 })

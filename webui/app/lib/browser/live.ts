@@ -10,6 +10,7 @@ import {
     type BrowserState,
     type BrowserTarget,
     type BrowserViewSize,
+    type SharedBrowser,
 } from '../../api/transport'
 
 export type LiveBrowser = {
@@ -21,7 +22,7 @@ export type LiveBrowser = {
     action?: { callId: string; action: string; target?: BrowserTarget | null }
     /** This window gave the browser back itself, so the change is not the person closing it. */
     releasedHere?: boolean
-}
+} & SharedBrowser
 
 /** How often to look for a browser that is not open yet. */
 const RETRY_MS = 1000
@@ -43,13 +44,28 @@ export function patchBrowser(key: BrowserKey, patch: Partial<LiveBrowser>) {
 export function applyFrame(live: LiveBrowser, frame: BrowserFrame): LiveBrowser {
     switch (frame.kind) {
         case 'frame':
+            // The last picture of a tab they already left.
+            if (live.shown && frame.tab && frame.tab !== live.shown) return live
             return { ...live, frame: { src: `data:${frame.mime ?? 'image/jpeg'};base64,${frame.jpeg}`, w: frame.w, h: frame.h } }
         case 'action':
             return { ...live, action: { callId: frame.call_id, action: frame.action, target: frame.target } }
         case 'state':
             // A closed browser keeps nothing to show.
             if (frame.state === 'closed') return { state: 'closed' }
-            return { ...live, state: frame.state, page: frame.page ?? live.page, tabs: frame.tabs ?? live.tabs, muted: frame.muted ?? live.muted }
+            return {
+                ...live,
+                state: frame.state,
+                page: frame.page ?? live.page,
+                tabs: frame.tabs ?? live.tabs,
+                muted: frame.muted ?? live.muted,
+                shared: frame.shared,
+                list: frame.list,
+                shown: frame.shown,
+                agent_tab: frame.agent_tab,
+                end: frame.end,
+                // Another tab's picture is not this one's.
+                ...(live.shown && frame.shown !== live.shown && { frame: undefined }),
+            }
     }
 }
 

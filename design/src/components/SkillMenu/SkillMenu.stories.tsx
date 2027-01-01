@@ -76,3 +76,14 @@ export const WithAgents: Story = {
   },
 };
 
+/** In a project the menu says where each skill comes from. */
+export const WithSources: Story = {
+  args: {
+    items: [
+      { name: "specify", description: "Say what must be true before any code", source: "built in" },
+      { name: "review", description: "Review the changes against the project's own rules", source: "project" },
+      { name: "review", description: "Review a diff for bugs, then for clarity", source: "global" },
+    ],
+    query: "",
+  },
+};

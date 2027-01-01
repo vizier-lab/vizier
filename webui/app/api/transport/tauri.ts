@@ -16,7 +16,7 @@ import {
     type AuthMode,
     type DesktopAccounts,
     type DesktopBrowser,
-    type DesktopCompanion,
+    type DesktopCompanion, type DesktopProjects,
     type DesktopShell,
     type DesktopSpeech,
     type DesktopState,
@@ -141,8 +141,20 @@ const tauriBrowser: DesktopBrowser = {
     handBack: (key) => invoke('browser_hand_back', { ...key }),
     mute: (key, muted) => invoke('browser_mute', { ...key, muted }),
     close: (key) => invoke('browser_close', { ...key }),
+    share: (key, size) => invoke('browser_share', { ...key, width: size?.width, height: size?.height }),
+    tab: (key, change) => invoke('browser_tab', { ...key, change }),
     saved: () => invoke('browser_saved'),
     forgetSignins: (agentId) => invoke('browser_forget_signins', { agentId }),
+    selection: (key) => invoke('browser_selection', { ...key }),
+}
+
+const tauriProjects: DesktopProjects = {
+    tools: (projectId, topicId) => invoke('project_tools', { projectId, topicId }),
+    call: (call) => invoke('project_tool_call', call),
+    cancel: (callId) => invoke('project_tool_cancel', { callId }),
+    frameUrl: (ticket, path) => `${convertFileSrc('', 'vizier-project').replace(/\/$/, '')}/${ticket}/${path.split('/').map(encodeURIComponent).join('/')}`,
+    pickFolder: () => invoke('project_pick_folder'),
+    onChanged: (fn) => listen('projects://changed', (e) => fn(e.payload)),
 }
 
 const tauriCompanion: DesktopCompanion = {
@@ -347,6 +359,7 @@ export const tauriShell: DesktopShell = {
         set: (keys) => invoke('desktop_shortcut_set', { keys }),
     },
     accounts: tauriAccounts,
+    projects: tauriProjects,
     appVersion: () => getVersion(),
     state: () => invoke<DesktopState>('desktop_state'),
     onState: (fn) => listen<DesktopState>('desktop://state', (e) => fn(e.payload)),

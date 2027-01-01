@@ -176,3 +176,10 @@ describe('workKinds', () => {
         expect(newest).toBe('memory')
     })
 })
+
+it("says what a project's tools did, and never takes them for a server's", () => {
+    expect(describeRun(report([['project_list_files'], ['project_read_file'], ['project_git_log'], ['project_edit_file']]))).toBe('Looked through the project, used git and changed files')
+    expect(kindOf('project_run_command').label).toBe('Commands')
+    // A server of that name is still the server.
+    expect(kindOf('project_x', { functions: new Map(), mcpServers: ['project'] }).key).toBe('mcp:project')
+})

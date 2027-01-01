@@ -76,6 +76,16 @@ const ADDONS: Record<AddonId, { label: string; glyph: CallGlyph; phrase: string 
     searxng: { label: 'SearXNG', glyph: { icon: 'search' }, phrase: 'searched the web' },
 }
 
+/** The desktop app's tools for a project's folder, by what the call was: `project_git_log`. */
+function projectKind(tool: string): CallKind {
+    if (tool.startsWith('git_')) return { key: 'project:git', label: 'Git', glyph: { icon: 'git-branch' }, phrase: 'used git' }
+    if (/^(run_command|read_run)$/.test(tool)) return { key: 'project:commands', label: 'Commands', glyph: { icon: 'square-terminal' }, phrase: 'ran commands' }
+    if (/^(attach_evidence|raise_question|propose_spec)$/.test(tool)) return { key: 'project:spec', label: 'Spec', glyph: { icon: 'list-checks' }, phrase: 'worked on the spec' }
+    if (tool === 'read_skill') return { key: 'project:skills', label: 'Project skills', glyph: { icon: 'skills' }, phrase: 'read a project skill' }
+    const changes = /^(write|edit)_/.test(tool)
+    return { key: changes ? 'project:edits' : 'project:files', label: changes ? 'Changed files' : 'Project files', glyph: { icon: changes ? 'pencil' : 'folder' }, phrase: changes ? 'changed files' : 'looked through the project' }
+}
+
 // Brands, by the words that name them. Checked before topics, so `github` is the logo, not a branch.
 const BRAND_WORDS: Record<string, BrandName> = {
     github: 'github',
@@ -285,6 +295,7 @@ export function kindOf(name: string, ctx: ToolContext = EMPTY_CONTEXT): CallKind
         .filter((key) => name.startsWith(key + '_'))
         .sort((a, b) => b.length - a.length)[0]
     if (server) return mcp(server, name.slice(server.length + 1))
+    if (name.startsWith('project_')) return projectKind(name.slice('project_'.length))
     // Not readable or gone since: the first word is the best guess at the server.
     const cut = name.indexOf('_')
     return cut > 0 ? mcp(name.slice(0, cut), name.slice(cut + 1)) : mcp(name, '')

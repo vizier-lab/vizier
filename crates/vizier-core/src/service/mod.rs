@@ -6,6 +6,7 @@ pub mod topics;
 pub mod agents;
 pub mod agent_file;
 pub mod agent_changes;
+pub mod action_review;
 pub mod agent_patch;
 pub mod core;
 pub mod memory;

@@ -82,11 +82,17 @@ export async function decline(ctx: HandoffContext, elsewhere = !transport.deskto
 
 /**
  * Before a message the person typed goes to the agent: if they are in the browser, give it back.
- * The message starts the agent's turn, so nothing more is sent.
+ * The message starts the agent's turn, so nothing more is sent. In a browser they share, the agent
+ * goes on from the page they are looking at, unless it is `running` and has a page of its own.
  */
-export function releaseForMessage(key: BrowserKey) {
+export function releaseForMessage(key: BrowserKey, running = false) {
     const browser = transport.desktop?.browser
-    if (!browser || liveBrowser(key)?.state !== 'driving') return
+    const live = liveBrowser(key)
+    if (browser && live?.shared) {
+        if (!running) void browser.handBack(key)
+        return
+    }
+    if (!browser || live?.state !== 'driving') return
     patchBrowser(key, { state: 'idle', releasedHere: true })
     void browser.handBack(key)
 }

@@ -1,3 +1,4 @@
+import { askForHostSkill } from '../lib/hostSkills'
 import { create } from 'zustand'
 import {
     CHANNEL,
@@ -65,7 +66,9 @@ type TurnStore = {
         /** Run as a new turn after the one in progress instead of steering it. */
         queue?: boolean,
         /** What the message is about. */
-        references?: Reference[]
+        references?: Reference[],
+        /** The skills the page brings along, which the engine does not know. */
+        hostSkills?: readonly string[]
     ) => boolean
     /** Has the agent read a waiting message at once, cutting off the step it is on. */
     sendNow: (agentId: string, topicId: string, sentAt: string | undefined) => void
@@ -385,7 +388,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
                         const call = frame.frame.client_tool_call
                         const send = (payload: object) => useConnection.getState().send(agentId, topicId, payload)
                         // Another device's message reaches only what remote mode lends, checked here as well.
-                        const allowed = !call.lent || (isHosting(agentId, topicId) && !!findClientTool(call.category, call.tool)?.device?.remote)
+                        const allowed = !call.lent || (isHosting(agentId, topicId) && !!findClientTool(call.category, call.tool, key)?.device?.remote)
                         if (!allowed) {
                             send({ client_tool_result: { call_id: call.call_id, error: 'remote_off: this computer does not lend that tool' } })
                         } else {
@@ -456,13 +459,13 @@ export const useTurns = create<TurnStore>()((set, get) => {
             if (get().meta[key] && channelOf(agentId, topicId) === channel) setMeta(key, { loaded: false })
         },
 
-        send: (agentId, topicId, text, attachments, spoken, choice, queue, references) => {
-            releaseForMessage({ agentId, topicId })
+        send: (agentId, topicId, text, attachments, spoken, choice, queue, references, hostSkills = []) => {
+            releaseForMessage({ agentId, topicId }, busy(get().topics[topicKey(agentId, topicId)]))
             const id = String(nextId++)
             // Sent whether or not a turn is running: the agent queues it the same way, and a
             // message held in this tab is gone the moment the page is left. The wait is drawn
             // until the server stores it (`sent`, or the next history read).
-            const frame = { ...request({ chat: text }, attachments, spoken, choice, references), ...(queue ? { queue: true } : {}) }
+            const frame = { ...request({ chat: askForHostSkill(text, hostSkills) }, attachments, spoken, choice, references), ...(queue ? { queue: true } : {}) }
             const sent = useConnection.getState().send(agentId, topicId, frame)
             if (sent && spoken) speakNext.add(topicKey(agentId, topicId))
             if (sent) dispatch(agentId, topicId, { type: 'send', id, text, attachments: attachments as never, spoken, references, now: frame.timestamp })
@@ -476,7 +479,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
 
         sendAudio: (agentId, topicId, attachment, choice, references, words) => {
             // A recording is a message like any other: it goes now, and waits its turn at the agent.
-            releaseForMessage({ agentId, topicId })
+            releaseForMessage({ agentId, topicId }, busy(get().topics[topicKey(agentId, topicId)]))
             const frame = { ...request({ audio_chat: [attachment, words ?? null] } as never, undefined, undefined, choice, references), expect_audio_reply: true }
             const sent = useConnection.getState().send(agentId, topicId, frame)
             if (sent) {

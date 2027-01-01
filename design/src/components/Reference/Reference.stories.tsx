@@ -9,7 +9,7 @@ const meta = {
   component: ReferenceChip,
   parameters: { vizier: { id: "D76", replaces: null } },
   args: { kind: "quote", label: QUOTE, onRemove: () => {} },
-  argTypes: { kind: { control: "inline-radio", options: ["quote", "file"] } },
+  argTypes: { kind: { control: "inline-radio", options: ["quote", "file", "artifact", "page", "path", "folder", "run"] } },
 } satisfies Meta<typeof ReferenceChip>;
 
 export default meta;
@@ -19,6 +19,24 @@ type Story = StoryObj<typeof meta>;
 export const Quote: Story = {};
 
 export const File: Story = { args: { kind: "file", label: "counts.csv" } };
+
+/** Lines quoted from a file of a project: where they are, then what they say. */
+export const FromAFile: Story = { args: { kind: "artifact", source: "stream.rs:15-17", label: "Ok(()) => true," } };
+
+/** The file changed since: the lines quoted are no longer there. */
+export const Gone: Story = { args: { kind: "artifact", source: "stream.rs:15-17", label: "Ok(()) => true,", gone: true } };
+
+/** What a message about a project can point at. */
+export const FromAProject: Story = {
+  render: () => (
+    <div className="flex flex-wrap gap-6">
+      <ReferenceChip kind="page" source="localhost:3000" label="Lost connection" onRemove={() => {}} />
+      <ReferenceChip kind="path" label="crates/vizier-http/src/ws.rs" onRemove={() => {}} />
+      <ReferenceChip kind="folder" label="crates/vizier-core/" onRemove={() => {}} />
+      <ReferenceChip kind="run" label="cargo test" onRemove={() => {}} />
+    </div>
+  ),
+};
 
 /** Offered beside selected text. */
 export const Selection: Story = { render: () => <QuoteButton /> };

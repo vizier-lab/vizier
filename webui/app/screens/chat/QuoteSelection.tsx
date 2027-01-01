@@ -8,13 +8,30 @@ type At = { left: number; top: number; reference: Reference }
 const ABOVE = 46
 const WIDTH = 140
 
+type Props = {
+    scroller: RefObject<HTMLElement | null>
+    topInset: number
+    onQuote: (reference: Reference) => void
+    /** What a selection outside a conversation quotes. Keep it stable. Left out, only an agent's messages are quoted. */
+    read?: (range: Range) => Reference | null
+    /** The button's words. */
+    label?: string
+}
+
+/** The words selected in one of the agent's messages (`data-quotable`, its uid). */
+function said(range: Range): Reference | null {
+    const from = range.commonAncestorContainer
+    const message = (from instanceof Element ? from : from.parentElement)?.closest<HTMLElement>('[data-quotable]')
+    return message ? quote(wholeWords(range), message.dataset.quotable) : null
+}
+
 /**
- * Offers a reply to the words selected in one of the agent's messages (`data-quotable`, its uid).
+ * Offers a reply to the words selected in what `scroller` holds.
  * Drawn inside the positioned box around `scroller`, so it goes with that box, and goes away once
  * the page under it moves. A phone shows its own menu over a selection: there the reply button
  * under a message does this.
  */
-export function QuoteSelection({ scroller, topInset, onQuote }: { scroller: RefObject<HTMLElement | null>; topInset: number; onQuote: (reference: Reference) => void }) {
+export function QuoteSelection({ scroller, topInset, onQuote, read = said, label }: Props) {
     const [at, setAt] = useState<At | null>(null)
 
     useEffect(() => {
@@ -24,9 +41,7 @@ export function QuoteSelection({ scroller, topInset, onQuote }: { scroller: RefO
             const selection = document.getSelection()
             if (!selection?.rangeCount || selection.isCollapsed) return setAt(null)
             const range = selection.getRangeAt(0)
-            const from = range.commonAncestorContainer
-            const said = (from instanceof Element ? from : from.parentElement)?.closest<HTMLElement>('[data-quotable]')
-            const reference = said && el.contains(said) ? quote(wholeWords(range), said.dataset.quotable) : null
+            const reference = el.contains(range.commonAncestorContainer) ? read(range) : null
             const first = range.getClientRects()[0]
             if (!reference || !first) return setAt(null)
             const box = el.getBoundingClientRect()
@@ -61,7 +76,7 @@ export function QuoteSelection({ scroller, topInset, onQuote }: { scroller: RefO
             document.removeEventListener('keydown', onKey)
             el.removeEventListener('scroll', close)
         }
-    }, [scroller, topInset])
+    }, [scroller, topInset, read])
 
     if (!at) return null
     return (
@@ -72,7 +87,9 @@ export function QuoteSelection({ scroller, topInset, onQuote }: { scroller: RefO
                     document.getSelection()?.removeAllRanges()
                     setAt(null)
                 }}
-            />
+            >
+                {label}
+            </QuoteButton>
         </div>
     )
 }

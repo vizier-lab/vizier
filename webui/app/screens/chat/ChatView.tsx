@@ -1,6 +1,6 @@
 import { isNewTopic, newTopicId, topicUsed } from '../../lib/newTopic'
 import { DeleteConversation, type DeleteTarget } from './DeleteConversation'
-import { Button, HostLine, IconButton, PageCrown, focusMessageField } from '@vizier/design'
+import { Button, HostLine, IconButton, PageCrown, focusMessageField, type SkillMenuItem } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { agentState, getAgent } from '../../api/endpoints/agents'
@@ -21,7 +21,7 @@ import { SensitiveAskDialog } from '../../components/questions/SensitiveAskDialo
 import { ConnectionBanner } from '../shared/ConnectionBanner'
 import { PageBackdrop } from '../shared/PageBackdrop'
 import { TopOverlay } from '../shared/TopOverlay'
-import { Composer } from './Composer'
+import { Composer, type ComposerMentions } from './Composer'
 import { SideChatPanel, useSideAsk } from './SideChatPanel'
 import { ErrorNotice, unsentMessage } from './ErrorNotice'
 import { MessageList } from './MessageList'
@@ -79,6 +79,19 @@ export type ChatChrome = {
     meta?: string
     /** No sharing: a snapshot reads the agent's own channel, and this one is on another. */
     unshareable?: boolean
+    /** Under what an empty conversation opens with. */
+    greetingAction?: ReactNode
+    /** Banners of the host's own, under the header. */
+    below?: ReactNode
+    /** After the messages: what waits for the person. */
+    tail?: ReactNode
+    /** Stands over the messages, between the header and the composer, which both stay. The messages keep their place under it. */
+    surface?: ReactNode
+    /** Under a stretch of the agent's work: what there is to say of the calls it made there. */
+    callNote?: (calls: ClientCallView[]) => ReactNode
+    /** More for the slash menu, and what `@` offers. */
+    skills?: SkillMenuItem[]
+    mentions?: ComposerMentions
 }
 
 /** What a custom header knows about the conversation on screen. */
@@ -102,6 +115,8 @@ export type ChatViewProps = {
     header?: (chat: ChatHeaderContext) => ReactNode
     /** Opens another conversation on the same channel: a new one, or one left after a delete. */
     onNavigate: (topicId: string) => void
+    /** The conversation on screen was deleted; `onNavigate` follows with a new one. */
+    onDeleted?: (topicId: string) => void
     chrome?: ChatChrome
     /** The host opens and closes the conversation, so it stays open while this screen is away. */
     held?: boolean
@@ -111,7 +126,7 @@ export type ChatViewProps = {
  * The ordinary conversation: header, messages, composer and everything that rides on them. Every
  * chat surface mounts this one screen, so whatever chat gains, they all gain.
  */
-export function ChatView({ agentId, channel: channelProp, topicId, header, onNavigate, chrome, held = false }: ChatViewProps) {
+export function ChatView({ agentId, channel: channelProp, topicId, header, onNavigate, onDeleted, chrome, held = false }: ChatViewProps) {
     const channel = channelProp ?? CHANNEL
     const agents = useAgents((s) => s.agents)
     const health = useAgents((s) => s.health[agentId])
@@ -427,6 +442,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         <>
                             {/* An app's own header says it, in the panel beside this. */}
                             {!header && <ConnectionBanner />}
+                            {chrome?.below}
                             <AgentStateBanner
                                 agentName={agentName}
                                 agentId={agentId}
@@ -499,6 +515,15 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                 <ReferringContext.Provider value={referring}>
                 <PromotionContext.Provider value={promotion}>
                     <OpenWork.Provider value={openWork}>
+                        {chrome?.surface && (
+                            <div
+                                className="absolute inset-0 z-1 flex min-h-0 flex-col"
+                                style={{ '--surface-top': `${stillTop ? 0 : topHeight}px`, '--surface-bottom': `${composerHeight}px` } as CSSProperties}
+                            >
+                                {chrome.surface}
+                            </div>
+                        )}
+                        <div inert={!!chrome?.surface} className={`flex min-h-0 flex-1 flex-col ${chrome?.surface ? 'invisible' : ''}`}>
                         <MessageList
                             liveReplies={onCall && call.repliesSpoken}
                             liveSpeaking={call.speaking}
@@ -514,6 +539,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                             agent={{ id: agentId, name: agentName, image: agentImage, live: ['live', 'running'].includes(agentState(health)) }}
                             greeting={chrome?.greeting ?? opening}
                             greetingMeta={chrome?.greetingMeta}
+                            greetingAction={chrome?.greetingAction}
                             hasOlder={!!meta?.loaded && !meta.exhausted}
                             loadingOlder={!!meta?.loadingOlder}
                             onLoadOlder={() => void loadOlder(agentId, topicId ?? '')}
@@ -533,7 +559,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 renderClientCalls(turn, running, clientContext)
                             }
                             trailCalls={(turns: Turn[], turn: Turn, running) =>
-                                renderTrailCalls(turns, turn, running, clientContext)
+                                renderTrailCalls(turns, turn, running, clientContext, chrome?.callNote)
                             }
                             questions={(turn: Turn) =>
                                 renderQuestions(turn, state.refusals, (answer) =>
@@ -549,8 +575,9 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 })
                             }
                             error={
-                                (state.error || state.unsent) && (
+                                (state.error || state.unsent || chrome?.tail) && (
                                     <div className="flex flex-col gap-8">
+                                        {chrome?.tail}
                                         {state.error && (
                                             <ErrorNotice
                                                 kind={state.error.kind}
@@ -581,6 +608,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 )
                             }
                         />
+                        </div>
                     </OpenWork.Provider>
                 </PromotionContext.Provider>
                 </ReferringContext.Provider>
@@ -590,7 +618,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     ref={composerBox}
                     className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
                 >
-                    <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-panel from-60% to-transparent" />
+                    <div aria-hidden className={`absolute inset-0 bg-gradient-to-t from-panel to-transparent ${chrome?.note ? 'from-85%' : 'from-60%'}`} />
                     {/* Padded like the message list, scroll bar included, so the composer lines up with the messages' column. */}
                     <div
                         className={`pointer-events-auto relative pt-24 pb-16 max-lg:pt-16 max-lg:pb-12 ${narrow ? 'pl-12 pr-[calc(12px+var(--scrollbar))]' : 'pl-24 pr-[calc(24px+var(--scrollbar))] max-lg:pl-12 max-lg:pr-[calc(12px+var(--scrollbar))]'}`}
@@ -649,6 +677,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         agentVoice={voice}
                         busy={state.phase !== 'idle'}
                         placeholder={chrome?.placeholder}
+                        skills={chrome?.skills}
+                        mentions={chrome?.mentions}
                         stopped={
                             stoppedChat
                                 ? {
@@ -690,7 +720,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 spoken,
                                 choice,
                                 queue,
-                                references
+                                references,
+                                chrome?.skills?.map((s) => s.name)
                             )
                         }
                         onSendAudio={(attachment, references, words) =>
@@ -721,7 +752,10 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                 channel={channel}
                 target={deleting}
                 onClose={() => setDeleting(null)}
-                onDeleted={() => onNavigate(newTopicId())}
+                onDeleted={(topic) => {
+                    onDeleted?.(topic)
+                    onNavigate(newTopicId())
+                }}
             />
             <SensitiveAskDialog
                 ask={Object.values(state.asks)[0] ?? null}

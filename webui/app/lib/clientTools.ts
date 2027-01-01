@@ -148,9 +148,9 @@ function declarations(registrations: ClientToolRegistration[]) {
 }
 
 /** The kinds of tool this device offers an agent, for the remote mode panel: each label once. */
-export function deviceTools(agentId: string): { label: string; remote: boolean }[] {
+export function deviceTools(agentId: string, topic?: string): { label: string; remote: boolean }[] {
   const seen = new Map<string, boolean>()
-  for (const registration of tools.values()) {
+  for (const registration of [...tools.values(), ...(topicTools.get(topic ?? '')?.values() ?? [])]) {
     if (!registration.device || !isOffered(registration, agentId)) continue
     const { label, remote } = registration.device
     seen.set(label, remote || (seen.get(label) ?? false))
@@ -159,8 +159,8 @@ export function deviceTools(agentId: string): { label: string; remote: boolean }
 }
 
 /** What remote mode lends to the person's other devices: only tools marked for it. */
-export function remoteTools(agentId: string) {
-  const lent = [...tools.values()].filter((r) => r.device?.remote === true && isOffered(r, agentId))
+export function remoteTools(agentId: string, topic?: string) {
+  const lent = [...tools.values(), ...(topicTools.get(topic ?? '')?.values() ?? [])].filter((r) => r.device?.remote === true && isOffered(r, agentId))
   return { ...declarations(lent), lends: [...new Set(lent.map((r) => r.device!.label))] }
 }
 

@@ -6185,6 +6185,7 @@ mod activity_models {
                 learning: setting(Some("x-learn"), Some(Effort::Medium)),
                 scheduled: setting(Some("x-task"), None),
                 triggers: setting(None, Some(Effort::Low)),
+                ..Default::default()
             },
             ..agent_config("plug")
         })

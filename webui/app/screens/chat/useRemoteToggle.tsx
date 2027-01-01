@@ -57,7 +57,7 @@ export function useRemoteToggle(agentId: string, topicId?: string): ComposerRemo
     }, [key])
 
     if (!isDesktop || !topicId) return undefined
-    const tools = deviceTools(agentId)
+    const tools = deviceTools(agentId, key)
     if (!hosted && !tools.some((tool) => tool.remote)) return undefined
 
     const close = () => {

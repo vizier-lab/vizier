@@ -108,7 +108,7 @@ export interface LeftOut {
 export type PlanNote =
     | { kind: 'newer_vizier'; version: string; unknown_keys: string[] }
     /** An activity has a model of its own from a provider that isn't connected here. */
-    | { kind: 'activity_not_connected'; activity: 'learning' | 'scheduled' | 'triggers'; provider: string; model: string }
+    | { kind: 'activity_not_connected'; activity: 'learning' | 'scheduled' | 'triggers' | 'review'; provider: string; model: string }
 
 export type PlannedCollectionState =
     | { state: 'here'; id: string }

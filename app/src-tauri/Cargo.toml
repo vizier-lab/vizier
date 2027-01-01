@@ -74,6 +74,9 @@ sha2 = "0.10"
 rusqlite = { version = "0.40", features = ["bundled", "hooks", "limits"] }
 schemars = "1.2.1"
 mime_guess = "2.0.5"
+# Projects: walks and searches that follow `.gitignore` as git does.
+ignore = "0.4"
+regex = "1"
 futures-util = "0.3"
 async-trait = "0.1"
 # Pure-Rust Secret Service on Linux (zbus), so no libdbus is needed to build.

@@ -71,6 +71,7 @@ Each links to the note that explains it.
 - **Time**: no `Utc::now`/`DateTime<Utc>` in new code (`Timestamp = DateTime<Local>`); text columns sorted as text are written through `time::stored`. [time.md](docs/architecture/time.md)
 - **Storage**: one `SqlStorage` over SQLite and PostgreSQL through the `Dialect` boundary; no parallel PostgreSQL trait impls. PostgreSQL schema changes are ordered files in `storage/sql/postgres/migrations/`. [storage.md](docs/architecture/storage.md)
 - **Apps** live in the desktop app (`app/src-tauri/src/apps/`), never in the engine: an agent reaches them only through client tools, so anything added to the engine for them must serve any client. [apps.md](docs/architecture/apps.md)
+- **Projects** live in the desktop app (`app/src-tauri/src/projects/`), never in the engine. A project tool states every action it takes to the policy before it runs, and refusals are results with `status`. [projects.md](docs/architecture/projects.md)
 - **Remote mode**: a client tool is lent to other devices only by its mark (`device.remote`), and only to its person (`VizierRequest.borrower` against the host record). [tools.md](docs/architecture/tools.md)
 - **Companion mode**: whether an agent may see or do something on the person's screen is decided in `app/src-tauri/src/companion/`, never in the page; only `platform/` knows the system. [companion.md](docs/architecture/companion.md)
 - **Telemetry**: content-bearing span attributes stay behind `capture_content()`; a new `VizierRequest` literal uses `..Default::default()`. Model calls take a `&UsageScope`. [observability.md](docs/architecture/observability.md)
@@ -104,7 +105,7 @@ Every UI change is designed and reviewed before UI code is written.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information for the current feature, read
-`specs/104-model-collections/plan.md`.
+`specs/105-project-mode/plan.md`.
 <!-- SPECKIT END -->
 
 - **Model collections**: every model choice in an agent file is rewritten by `agent_file/collections.rs`; add new choice sites there, and check role limits through `model_access.rs`. [providers.md](docs/architecture/providers.md)

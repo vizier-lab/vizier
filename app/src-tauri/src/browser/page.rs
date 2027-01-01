@@ -36,7 +36,10 @@ new MutationObserver(b).observe(document,{subtree:true,childList:true,attributes
 document.addEventListener('input',b,true);document.addEventListener('change',b,true);})()";
 
 const STATE: &str = "(()=>{const s=globalThis.__vz;return{url:''+location.href,title:(''+document.title).slice(0,300),\
-ready:document.readyState,m:s?s.m:0,x:Math.round(scrollX||0),y:Math.round(scrollY||0),w:innerWidth,h:innerHeight}})()";
+ready:document.readyState,m:s?s.m:0,x:Math.round(scrollX||0),y:Math.round(scrollY||0),w:innerWidth,h:innerHeight,\
+end:scrollY+innerHeight>=(document.scrollingElement||document.documentElement).scrollHeight-2}})()";
+
+const MAX_SELECTION_CHARS: usize = 4000;
 
 /// The session of the Vizier window itself, for pictures of it; a window has one observer, so
 /// it is made once.
@@ -234,7 +237,15 @@ impl Tab {
             y: v["y"].as_f64().unwrap_or(0.0),
             w: v["w"].as_f64().unwrap_or(0.0),
             h: v["h"].as_f64().unwrap_or(0.0),
+            end: v["end"].as_bool().unwrap_or(false),
         })
+    }
+
+    /// The marked text of the page itself; frames keep theirs.
+    pub async fn selection(&self) -> Result<Value, Fail> {
+        let (frame, _) = self.main_frame().await?;
+        let expression = format!("({{text:(''+getSelection()).trim().slice(0,{MAX_SELECTION_CHARS}),url:location.href,title:document.title}})");
+        self.evaluate(&frame, &expression, None).await
     }
 
     /// The page's text: the whole page, or one element's.

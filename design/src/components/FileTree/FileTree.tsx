@@ -25,6 +25,8 @@ export type FileTreeProps = {
   onToggle: (id: string, open: boolean) => void;
   selectedId?: string;
   onSelect: (node: FileTreeNode) => void;
+  /** A row was right-clicked, or Shift+F10 pressed on it: open its `ContextMenu` there. */
+  onMenu?: (node: FileTreeNode, at: { x: number; y: number }) => void;
   /** The tree's accessible name. */
   label: string;
   /** Shown when there are no nodes at all. */
@@ -47,7 +49,7 @@ function flatten(nodes: FileTreeNode[], expanded: ReadonlySet<string>, depth = 0
  * A file explorer: folders that open in place, files to choose (X93). Memory's bundles and their
  * documents. Arrow keys move, Right opens, Left closes or climbs to the parent, Enter chooses.
  */
-export function FileTree({ nodes, expanded, onToggle, selectedId, onSelect, label, empty, className, ...rest }: FileTreeProps) {
+export function FileTree({ nodes, expanded, onToggle, selectedId, onSelect, onMenu, label, empty, className, ...rest }: FileTreeProps) {
   const rows = useMemo(() => flatten(nodes, expanded), [nodes, expanded]);
   const items = rows.filter((r): r is Extract<Row, { node: FileTreeNode }> => !("loading" in r));
   const [focus, setFocus] = useState<string>();
@@ -92,6 +94,12 @@ export function FileTree({ nodes, expanded, onToggle, selectedId, onSelect, labe
         if (open) onToggle(node.id, false);
         else move(row.parent);
         break;
+      case "F10": {
+        const box = refs.current.get(node.id)?.getBoundingClientRect();
+        if (!e.shiftKey || !onMenu || !box) return;
+        onMenu(node, { x: box.left + 24, y: box.bottom });
+        break;
+      }
       case "Enter":
       case " ":
         activate(node);
@@ -138,6 +146,15 @@ export function FileTree({ nodes, expanded, onToggle, selectedId, onSelect, labe
             style={indent}
             onFocus={() => setFocus(node.id)}
             onClick={() => activate(node)}
+            onContextMenu={
+              onMenu && node.kind !== "action"
+                ? (e) => {
+                    e.preventDefault();
+                    move(node.id);
+                    onMenu(node, { x: e.clientX, y: e.clientY });
+                  }
+                : undefined
+            }
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cx(
               // The ring sits inside the row, so a scrolling pane never clips it.

@@ -29,6 +29,7 @@
 - [Companion mode](./app/companion.md)
 - [Remote mode](./app/remote-mode.md)
 - [Apps](./configuration/apps.md)
+- [Projects](./configuration/projects.md)
 
 # Using Vizier
 

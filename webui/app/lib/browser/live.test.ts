@@ -5,7 +5,7 @@ const stop = vi.fn()
 const watch = vi.fn(async (_key: unknown, _onFrame: unknown, _size?: { width: number; height: number }) => ({ watching: true, stop, resize }))
 vi.mock('../../api/transport', () => ({ transport: { desktop: { browser: { watch } } } }))
 
-const { largestView, viewBrowser, watchBrowser } = await import('./live')
+const { applyFrame, largestView, viewBrowser, watchBrowser } = await import('./live')
 
 const key = { agentId: 'a', topicId: 't' }
 
@@ -45,5 +45,19 @@ describe('the size of the picture', () => {
         expect(resize).toHaveBeenLastCalledWith({ width: 1280, height: 820 })
         stopWatching()
         viewBrowser(key, 'inline', undefined)
+    })
+})
+
+describe('a browser the person shares', () => {
+    const state = (shown: string) => ({ kind: 'state', state: 'idle', shared: true, shown, agent_tab: 't1' }) as const
+    const frame = (tab: string) => ({ kind: 'frame', jpeg: tab, w: 1, h: 1, at: '', tab }) as const
+
+    it('shows only the picture of the tab on screen', () => {
+        let live = applyFrame(applyFrame({}, state('t1')), frame('t1'))
+        expect(live.frame?.src).toContain('t1')
+        live = applyFrame(live, state('t2'))
+        expect(live.frame).toBeUndefined()
+        expect(applyFrame(live, frame('t1')).frame).toBeUndefined()
+        expect(applyFrame(live, frame('t2')).frame?.src).toContain('t2')
     })
 })

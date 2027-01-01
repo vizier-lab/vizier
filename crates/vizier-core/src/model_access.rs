@@ -96,6 +96,7 @@ pub async fn model_uses(
                 AgentActivity::Learning => "learning",
                 AgentActivity::Scheduled => "scheduled",
                 AgentActivity::Triggers => "triggers",
+                AgentActivity::Review => "review",
             }
             .to_string(),
             provider: choice.provider,

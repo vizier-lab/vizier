@@ -8,9 +8,10 @@ const turn = (category: string) =>
 const context = () => ({ agentId: 'a', topicId: 't' }) as never
 
 describe('renderClientCalls', () => {
-    it("draws nothing for an app's calls, which the trail lists", () => {
+    it("draws nothing for the calls of an app or a project, which the trail lists", () => {
         expect(renderClientCalls(turn('app'), false, context)).toBeNull()
         expect(renderClientCalls(turn('app_page'), false, context)).toBeNull()
+        expect(renderClientCalls(turn('project'), false, context)).toBeNull()
     })
 
     it('draws a chip for a tool this client does not know', () => {

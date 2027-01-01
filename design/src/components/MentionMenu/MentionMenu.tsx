@@ -6,8 +6,8 @@ import { Avatar } from "../Avatar/Avatar";
 import { HighlightMatch } from "../Picker/Picker";
 import { suggestRow, useActiveInView } from "../../lib/suggestList";
 
-/** An agent or person to mention, or an entity of the chat's agent. */
-export type MentionMenuItem = MentionMenuMember | MentionMenuEntity;
+/** An agent or person to mention, an entity of the chat's agent, or something of the open project. */
+export type MentionMenuItem = MentionMenuMember | MentionMenuEntity | MentionMenuProjectItem;
 
 export type MentionMenuMember = {
   kind: "agent" | "person";
@@ -29,12 +29,23 @@ export type MentionMenuEntity = {
   note?: string;
 };
 
+/** Something of a project: a file, a folder, or a command that ran in it. */
+export type MentionMenuProjectItem = {
+  kind: "path" | "folder" | "run";
+  /** The path, or the command's id. */
+  id: string;
+  /** The path, or the command. */
+  name: string;
+  /** Quietly on the right: how the command ended. */
+  note?: string;
+};
+
 function isMember(item: MentionMenuItem): item is MentionMenuMember {
   return item.kind === "agent" || item.kind === "person";
 }
 
 function keyOf(item: MentionMenuItem) {
-  return isMember(item) ? `${item.kind}:${item.id}` : `entity:${item.kind}:${item.name}`;
+  return "id" in item ? `${item.kind}:${item.id}` : `entity:${item.kind}:${item.name}`;
 }
 
 export type MentionMenuProps = {
@@ -112,16 +123,19 @@ function MemberRow({ item, query }: { item: MentionMenuMember; query: string }) 
   );
 }
 
-const ENTITY_ICON: Record<MentionMenuEntity["kind"], ComponentProps<typeof Icon>["name"]> = {
+const ENTITY_ICON: Record<(MentionMenuEntity | MentionMenuProjectItem)["kind"], ComponentProps<typeof Icon>["name"]> = {
   artifact: "file",
   function: "functions",
   skill: "skills",
   task: "tasks",
   memory: "memory",
+  path: "file",
+  folder: "folder",
+  run: "square-terminal",
 };
 
 /** An entity of the chat's agent: the kind's icon, the name strong, the note quiet. */
-function EntityRow({ item, query }: { item: MentionMenuEntity; query: string }) {
+function EntityRow({ item, query }: { item: MentionMenuEntity | MentionMenuProjectItem; query: string }) {
   return (
     <>
       <Icon name={ENTITY_ICON[item.kind]} size={14} tone="faint" />

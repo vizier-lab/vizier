@@ -46,6 +46,17 @@ export const LongTitle: Story = {
   ),
 };
 
+/** Beside an open panel there is little room, however wide the window: the buttons go under the title. */
+export const LittleRoom: Story = {
+  render: () => (
+    <div className="@container h-200 w-400 bg-panel">
+      <PageBar wrap actions={actions}>
+        <PageHeader size="bar" title="Survive dropped clients" />
+      </PageBar>
+    </div>
+  ),
+};
+
 /** Only the bell: no box, so it stays quiet. */
 export const OneButton: Story = {
   render: () => (

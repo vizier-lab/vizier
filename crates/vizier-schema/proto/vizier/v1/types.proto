@@ -18,6 +18,7 @@ message Activities {
   ActivitySetting learning = 1;
   ActivitySetting scheduled = 2;
   ActivitySetting triggers = 3;
+  ActivitySetting review = 4;
 }
 
 // Changes to the agent's work besides chat. What is left out stays as it is.
@@ -25,6 +26,7 @@ message ActivitiesPatch {
   ActivityPatch learning = 1;
   ActivityPatch scheduled = 2;
   ActivityPatch triggers = 3;
+  ActivityPatch review = 4;
 }
 
 // A change to one kind of work. What is left out stays as it is; `null` goes back to chat's.
@@ -862,6 +864,12 @@ message DreamStage {
     consolidation = 2;
     review = 3;
   }
+}
+
+message EarlierAction {
+  string content = 1;
+  // How it ended, in a few words.
+  string outcome = 2;
 }
 
 // How hard the model thinks before it answers. A level the model doesn't have is replaced by
@@ -1772,6 +1780,26 @@ message ResolveLink {
   string name = 2;
 }
 
+message ReviewVerdict {
+  enum Enum {
+    REVIEW_VERDICT_UNSPECIFIED = 0;
+    allow = 1;
+    refuse = 2;
+    ask = 3;
+  }
+}
+
+message ReviewedAction {
+  // Exactly what would happen: the command line, or the path.
+  string content = 1;
+  // It may be allowed only on words the person typed.
+  optional bool needs_request = 2;
+  // Why it doesn't simply go ahead.
+  string stopped_because = 3;
+  // In a few words: "Run a command".
+  string what = 4;
+}
+
 // A role that allows the collection.
 message RoleRef {
   string name = 1;
@@ -2066,6 +2094,11 @@ message SpeechPlace {
     server = 2;
     device = 3;
   }
+}
+
+message StartedFile {
+  string content = 1;
+  string path = 2;
 }
 
 // One piece of an agent's work that cannot run because of a role limit or a missing collection.
@@ -2388,6 +2421,7 @@ message UsageActivity {
     trigger_triage = 13;
     app = 14;
     reflection = 15;
+    action_review = 16;
   }
 }
 

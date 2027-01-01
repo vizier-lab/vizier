@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{
     backend::Backend,
-    ipc::{APP_FRAME_ORIGIN, AssetReply, IpcError, app_frame_ticket},
+    ipc::{APP_FRAME_ORIGIN, AssetReply, IpcError, app_frame_ticket, percent_decode},
 };
 
 pub struct AppsHost {
@@ -132,22 +132,6 @@ async fn agents(backend: &dyn Backend) -> Option<Agents> {
         .collect();
     agents.sort_by(|a, b| a.1.cmp(&b.1));
     Some(agents)
-}
-
-fn percent_decode(text: &str) -> Option<String> {
-    let mut bytes = Vec::with_capacity(text.len());
-    let mut rest = text.as_bytes();
-    while let Some((&byte, after)) = rest.split_first() {
-        if byte == b'%' {
-            let hex = std::str::from_utf8(after.get(..2)?).ok()?;
-            bytes.push(u8::from_str_radix(hex, 16).ok()?);
-            rest = &after[2..];
-        } else {
-            bytes.push(byte);
-            rest = after;
-        }
-    }
-    String::from_utf8(bytes).ok()
 }
 
 /// The one range a `Range` header asks of `len` bytes, ends included. `Ok(None)` sends the whole

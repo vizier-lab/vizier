@@ -22,6 +22,8 @@ pub enum UsagePurpose {
     Media,
     /// A trigger's triage call.
     Triage,
+    /// Judging an action before it runs.
+    ActionReview,
     /// A collection's topic reader judging a message.
     Routing,
 }
@@ -138,6 +140,10 @@ impl UsageScope {
         Self { session: None, purpose: UsagePurpose::Triage, turn: None, round: None, call_id: None }
     }
 
+    pub fn action_review(session: Option<VizierSession>) -> Self {
+        Self { session, purpose: UsagePurpose::ActionReview, turn: None, round: None, call_id: None }
+    }
+
     /// A collection's reader judging a message, counted under the turn's activity.
     pub fn routing(session: Option<VizierSession>) -> Self {
         Self {
@@ -152,6 +158,7 @@ impl UsageScope {
     pub fn activity(&self) -> UsageActivity {
         match (self.purpose, &self.session) {
             (UsagePurpose::Triage, _) => UsageActivity::TriggerTriage,
+            (UsagePurpose::ActionReview, _) => UsageActivity::ActionReview,
             (UsagePurpose::Handover, _) => UsageActivity::Compaction,
             (UsagePurpose::Vision, _) => UsageActivity::Vision,
             (UsagePurpose::Routing, Some(session)) => session.1.usage_activity(),

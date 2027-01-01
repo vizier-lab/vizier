@@ -156,10 +156,25 @@ export type BrowserTarget = { x: number; y: number; w: number; h: number }
 /** How large a card draws the page, in device pixels. */
 export type BrowserViewSize = { width: number; height: number }
 
+/** What only a browser the person shares with the agent says. */
+export type SharedBrowser = {
+    shared?: boolean
+    list?: BrowserPage[]
+    /** The tab on screen: the person's own. */
+    shown?: string
+    /** The tab the agent is in, which may be another. */
+    agent_tab?: string
+    /** The page on screen is scrolled as far down as it goes. */
+    end?: boolean
+}
+
+/** What the person does with the tabs of a browser they share. */
+export type BrowserTabChange = { action: 'open'; url: string; newTab?: boolean } | { action: 'switch' | 'close'; tab: string }
+
 export type BrowserFrame =
-    | { kind: 'frame'; mime?: string; jpeg: string; w: number; h: number; at: string }
+    | { kind: 'frame'; mime?: string; jpeg: string; w: number; h: number; at: string; tab?: string }
     | { kind: 'action'; call_id: string; action: string; target?: BrowserTarget | null }
-    | { kind: 'state'; state: BrowserState; page?: BrowserPage | null; tabs?: number; muted?: boolean }
+    | ({ kind: 'state'; state: BrowserState; page?: BrowserPage | null; tabs?: number; muted?: boolean } & SharedBrowser)
 
 /** What the person does on the card's page while driving it, or back, forward and reload. */
 export type BrowserInput = { kind: string } & Record<string, unknown>
@@ -189,9 +204,18 @@ export interface DesktopBrowser {
     /** Also how a request to take over is declined. */
     handBack(key: BrowserKey): Promise<{ page: BrowserPage | null }>
     close(key: BrowserKey): Promise<void>
+    /**
+     * The person uses this conversation's browser as their own, beside the agent, with no taking
+     * over. `size` is how large the page is shown, in CSS pixels: it is laid out to it.
+     */
+    share(key: BrowserKey, size?: BrowserViewSize): Promise<void>
+    /** Rejects with `code: message`. */
+    tab(key: BrowserKey, change: BrowserTabChange): Promise<void>
     /** The account's agents that have browsed here, the latest first. */
     saved(): Promise<SavedBrowser[]>
     forgetSignins(agentId: string): Promise<{ closed: number }>
+    /** The words marked on the page; none without a browser. */
+    selection(key: BrowserKey): Promise<{ text: string; url: string; title: string } | null>
 }
 
 /** An agent's browser as it was left, with what it is signed in to. */
@@ -379,12 +403,33 @@ export type AppTools = {
     notes: string[]
 }
 
+export type ProjectTools = {
+    tools: { name: string; category: string; description: string; input_schema: object; timeout_secs: number }[]
+    category: { name: string; description: string }
+    notes: string[]
+}
+
+/** The folders on this computer that agents work in. Reading them is an ordinary `/projects` request. */
+export interface DesktopProjects {
+    /** What a project's conversation declares, and what the project is now. */
+    tools(projectId: string, topicId: string): Promise<ProjectTools>
+    call(call: { projectId: string; topicId: string; callId: string; tool: string; args: Record<string, unknown> }): Promise<unknown>
+    /** End a running call; one that is over already is no error. */
+    cancel(callId: string): Promise<void>
+    /** Where a file of the folder a ticket opens is served, for a frame. */
+    frameUrl(ticket: string, path: string): string
+    /** Asks for a folder; null where that was called off. */
+    pickFolder(): Promise<string | null>
+    onChanged(fn: (event: unknown) => void): Promise<() => void>
+}
+
 export type AppToolCall = { appId: string; agentId: string; topicId: string; tool: string; args: Record<string, unknown> }
 
 /** A tool's result, with the files it hands to the conversation. */
 export type AppToolAnswer = { result: unknown; files: { name: string; content: string }[] }
 
 export interface DesktopShell {
+    projects: DesktopProjects
     browser: DesktopBrowser
     companion: DesktopCompanion
     speech: DesktopSpeech

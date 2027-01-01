@@ -1,11 +1,11 @@
 import { CallChip } from '@vizier/design'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import type { ClientCallView, Turn } from '../../api/frames'
 import { PAGE_TOOL_CATEGORY } from '../../lib/apps/pageTools'
 import { findClientTool, visibleClientCalls, type ClientCallContext } from '../../lib/clientTools'
 
-/** An app's tools are registered only while the app is open, and the trail already lists their calls. */
-const TRAIL_ONLY = new Set(['app', PAGE_TOOL_CATEGORY])
+/** Tools registered only while their app or project is open. The trail already lists their calls. */
+const TRAIL_ONLY = new Set(['app', PAGE_TOOL_CATEGORY, 'project'])
 
 /** A call this WebUI has no renderer for (another client's, or an extension that is gone). */
 export function ClientCallChip({ call }: { call: ClientCallView }) {
@@ -57,9 +57,17 @@ export function renderTrailCalls(
     turns: Turn[],
     turn: Turn,
     running: boolean,
-    contextFor: (call: ClientCallView) => ClientCallContext
+    contextFor: (call: ClientCallView) => ClientCallContext,
+    note?: (calls: ClientCallView[]) => ReactNode
 ): Map<number, ReactNode[]> {
     const views = new Map<number, ReactNode[]>()
+    if (note) {
+        const homes = turn.clientCalls.map((call) => trailBlockOf(turn, call))
+        for (const at of new Set(homes)) {
+            const said = note(turn.clientCalls.filter((_, i) => homes[i] === at))
+            if (said) views.set(at, [<Fragment key={`${turn.key}-note`}>{said}</Fragment>])
+        }
+    }
     const placed = turn.clientCalls.filter(inTrail)
     if (placed.length === 0) return views
     const later = turns.slice(turns.findIndex((t) => t.key === turn.key) + 1)

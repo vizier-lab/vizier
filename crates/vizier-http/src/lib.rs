@@ -51,7 +51,7 @@ pub use api_version::ApiVersion;
 /// The API version this build serves, reported in `/utils/capabilities`. Raise `minor` in the
 /// same change that adds to the API, and refresh `api.lock.json` with `just api-lock`;
 /// `tests/api_lock.rs` refuses anything else (`docs/architecture/desktop.md`).
-pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 15 };
+pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 16 };
 
 /// The whole HTTP surface (REST API, WebSocket, OpenAPI and Swagger UI, the embedded WebUI)
 /// over a running engine, for a host that serves it itself.
@@ -338,6 +338,7 @@ where
         api::v1::global_secrets::remove,
         api::v1::agents::agent_chat,
         api::v1::agents::agent_btw,
+        api::v1::agents::review_action,
         api::v1::agents::core::get_core,
         api::v1::agents::core::update_core,
         api::v1::agents::core::get_core_history,
@@ -534,6 +535,8 @@ where
             api::v1::agents::ChatResponse,
             api::v1::agents::BtwRequest,
             api::v1::agents::BtwResponse,
+            vizier_core::service::action_review::ActionReviewRequest,
+            vizier_core::service::action_review::ActionReviewResponse,
             api::v1::agents::core::UpdateCoreRequest,
             api::v1::agents::core::CoreContentResponse,
             api::v1::agents::core::CoreUpdateResponse,

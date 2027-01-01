@@ -20,7 +20,10 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Circle,
   CircleCheck,
+  CircleDashed,
+  CircleX,
   CircleCheckBig,
   CircleDot,
   Cloud,
@@ -83,6 +86,9 @@ import {
   MonitorSmartphone,
   Server,
   Shield,
+  ShieldCheck,
+  ShieldQuestionMark,
+  ShieldX,
   Slash,
   SlidersHorizontal,
   SmilePlus,
@@ -339,6 +345,14 @@ export const icons = {
   "paw": PawPrint,
   "trophy": Trophy,
   "heart": Heart,
+  // Where something of a project stands, and a permission it waits for
+  "circle": Circle,
+  "circle-dashed": CircleDashed,
+  "circle-x": CircleX,
+  "shield-question": ShieldQuestionMark,
+  // What a reviewer let through or turned back
+  "shield-check": ShieldCheck,
+  "shield-x": ShieldX,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
@@ -505,6 +519,12 @@ export const lucideNames: Record<IconName, string> = {
   "paw": "paw-print",
   "trophy": "trophy",
   "heart": "heart",
+  "circle": "circle",
+  "circle-dashed": "circle-dashed",
+  "circle-x": "circle-x",
+  "shield-question": "shield-question-mark",
+  "shield-check": "shield-check",
+  "shield-x": "shield-x",
 };
 
 export const iconNames = Object.keys(icons) as IconName[];

@@ -38,10 +38,12 @@ pub enum UsageActivity {
     App,
     /// Learning from a chat after it went quiet.
     Reflection,
+    /// Judging an action before it ran.
+    ActionReview,
 }
 
 impl UsageActivity {
-    pub const ALL: [UsageActivity; 15] = [
+    pub const ALL: [UsageActivity; 16] = [
         Self::Chat,
         Self::Project,
         Self::Workspace,
@@ -57,6 +59,7 @@ impl UsageActivity {
         Self::TriggerTriage,
         Self::App,
         Self::Reflection,
+        Self::ActionReview,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -76,6 +79,7 @@ impl UsageActivity {
             Self::TriggerTriage => "trigger_triage",
             Self::App => "app",
             Self::Reflection => "reflection",
+            Self::ActionReview => "action_review",
         }
     }
 
@@ -96,6 +100,7 @@ impl UsageActivity {
             Self::TriggerTriage => "Trigger triage",
             Self::App => "Apps",
             Self::Reflection => "Reflection",
+            Self::ActionReview => "Action review",
         }
     }
 

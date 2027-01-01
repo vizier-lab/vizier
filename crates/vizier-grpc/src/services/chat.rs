@@ -7,6 +7,7 @@ use vizier_core::service::ServiceError;
 
 use super::{Api, input, serve};
 use crate::proto::{self, chat_server::Chat};
+use vizier_core::service::action_review::ActionReviewRequest;
 use vizier_core::service::agents::BtwRequest;
 use vizier_core::service::agents::ChatRequest;
 
@@ -14,6 +15,19 @@ pub struct ChatRpcs(pub Api);
 
 #[tonic::async_trait]
 impl Chat for ChatRpcs {
+    async fn review_action(
+        &self,
+        request: Request<proto::ReviewActionRequest>,
+    ) -> Result<Response<proto::ReviewActionResponse>, Status> {
+        let (user, message) = self.0.caller(request, "review_action").await?;
+        let body: ActionReviewRequest = input(&message, &["agent_id"])?;
+        let agent_id = message.agent_id;
+        serve(async {
+            vizier_core::service::action_review::review(&self.0.svc, &user, &agent_id, body).await
+        })
+        .await
+    }
+
     async fn send_agent_btw(
         &self,
         request: Request<proto::SendAgentBtwRequest>,

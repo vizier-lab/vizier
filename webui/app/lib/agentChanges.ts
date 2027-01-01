@@ -13,6 +13,7 @@ const SETTING: Record<string, string> = {
     'activities.learning': 'learning model',
     'activities.scheduled': 'scheduled task model',
     'activities.triggers': 'trigger model',
+    'activities.review': 'action review model',
     'tools.timeout': 'tool timeout',
     'tools.tts': 'text-to-speech',
     'tools.tts_settings': 'text-to-speech settings',

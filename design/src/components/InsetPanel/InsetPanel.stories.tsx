@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import { Button } from "../Button/Button";
+import { FilterTabs } from "../FilterTabs/FilterTabs";
 import { PageBar } from "../PageBar/PageBar";
 import { PageHeader } from "../PageHeader/PageHeader";
 import { ShellFrame } from "../Shell/ShellFrame";
@@ -73,3 +74,23 @@ export const BesideAPage: Story = {
 };
 
 export const WithAFooter: Story = { render: () => <Demo footer /> };
+
+const TABS = [
+  { value: "spec", label: "Spec" },
+  { value: "files", label: "Files" },
+  { value: "terminal", label: "Terminal" },
+];
+
+function Tabbed() {
+  const [tab, setTab] = useState("files");
+  return (
+    <div className="h-400 w-380">
+      <InsetPanel title="Project" onClose={() => {}} bar={<FilterTabs aria-label="Project panel" options={TABS} value={tab} onChange={setTab} />}>
+        <p className="type-ui text-muted">What the tab holds.</p>
+      </InsetPanel>
+    </div>
+  );
+}
+
+/** A panel that holds several things has its tabs in the title's place. */
+export const WithTabs: Story = { render: () => <Tabbed /> };

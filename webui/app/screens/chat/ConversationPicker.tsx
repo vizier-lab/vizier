@@ -29,6 +29,8 @@ type Props = {
     onOpenChange: (open: boolean) => void
     onSelect: (conversation: ConversationItem) => void
     onNew: () => void
+    /** Offers a project beside a new conversation. */
+    onOpenProject?: () => void
     /** The conversation open now: `channel` and, for the WebUI, its topic. */
     current?: { topic?: string; channel?: string }
     /** Topics with a turn running, to show a live dot. */
@@ -50,6 +52,7 @@ export function ConversationPicker({
     onOpenChange,
     onSelect,
     onNew,
+    onOpenProject,
     current,
     liveTopics = [],
 }: Props) {
@@ -161,9 +164,12 @@ export function ConversationPicker({
                       : undefined
             }
             footer={
-                <PickerAction icon="plus" onClick={onNew}>
-                    New conversation
-                </PickerAction>
+                <div className="flex w-full items-center justify-between gap-12">
+                    <PickerAction icon="plus" onClick={onNew}>
+                        New conversation
+                    </PickerAction>
+                    {onOpenProject && <PickerAction onClick={onOpenProject}>Open a project</PickerAction>}
+                </div>
             }
         />
     )

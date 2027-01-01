@@ -3,15 +3,19 @@
 
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router'
-import { ChatView } from '../chat/ChatView'
+import { ChatView, type ChatChrome } from '../chat/ChatView'
 
 type Props = {
     agentId: string
     channel: string
     topicId: string
+    /** Where it comes from, in the header. */
+    meta?: string
+    /** What can be asked for by name there, and the engine does not know. */
+    skills?: ChatChrome['skills']
 }
 
-export function OutsideAppChat({ agentId, channel, topicId }: Props) {
+export function OutsideAppChat({ agentId, channel, topicId, meta = 'webui · from an app', skills }: Props) {
     const navigate = useNavigate()
     // A new conversation is an ordinary one: only the app starts chats on its own channel.
     const open = useCallback((next: string) => navigate(`/${agentId}/chat/${next}`), [agentId, navigate])
@@ -21,7 +25,7 @@ export function OutsideAppChat({ agentId, channel, topicId }: Props) {
             channel={channel}
             topicId={topicId}
             onNavigate={open}
-            chrome={{ meta: 'webui · from an app', unshareable: true }}
+            chrome={{ meta, unshareable: true, skills }}
         />
     )
 }

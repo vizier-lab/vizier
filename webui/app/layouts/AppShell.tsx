@@ -20,6 +20,7 @@ import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
 import { ImportDrop } from '../screens/agents/import/ImportDrop'
 import { NewAgent } from '../screens/agents/NewAgent'
 import { NameApp } from '../screens/apps/NameApp'
+import { OpenProjectDialog } from '../screens/projects/OpenProject'
 import { SettingsSidebar } from '../screens/settings/SettingsSidebar'
 import { AgentSidebar } from '../screens/shell/AgentSidebar'
 import { viewOf } from '../screens/shell/pages'
@@ -264,6 +265,7 @@ function Shell() {
                 <ImportDrop railOnly={view === 'app'} />
                 <NewAgent />
                 <NameApp />
+                <OpenProjectDialog />
                 <Omnisearch agentId={routeAgent} />
             </div>
         )
@@ -300,6 +302,7 @@ function Shell() {
             <ImportDrop railOnly={view === 'app'} />
             <NewAgent />
             <NameApp />
+            <OpenProjectDialog />
             <Omnisearch agentId={routeAgent} />
         </div>
     )
