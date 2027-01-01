@@ -1,21 +1,18 @@
-import { Button, PageBar, PageCrown } from '@vizier/design'
-import { useNavigate } from 'react-router'
+import { PageBar, PageCrown } from '@vizier/design'
 import { useMobile } from '../lib/useMobile'
 import { FirstRun } from '../screens/home/FirstRun'
 import { QuietHome } from '../screens/home/QuietHome'
 import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
 import { NotificationsBell } from '../screens/shared/NotificationsBell'
 import { PageBackdrop } from '../screens/shared/PageBackdrop'
-import { PageScroller, ScrollUnder } from '../screens/shared/TopOverlay'
+import { ScrollUnder } from '../screens/shared/TopOverlay'
 import { useAgents } from '../stores/agents'
 import { useSession } from '../stores/session'
 
 export default function Home() {
-    const navigate = useNavigate()
     const agents = useAgents((s) => s.agents)
     const loaded = useAgents((s) => s.loaded)
     const user = useSession((s) => s.user)
-    const canCreate = useSession((s) => s.can('agents:create'))
     const mobile = useMobile()
     const firstRun = loaded && agents.length === 0
 
@@ -43,34 +40,14 @@ export default function Home() {
     if (mobile)
         return (
             <PageBackdrop page="home" narrow>
-                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                    <QuietHome phone />
-                </div>
+                <QuietHome phone />
             </PageBackdrop>
         )
 
-    const bar = (
-        <PageBar
-            actions={
-                <>
-                    {canCreate && (
-                        <Button variant="primary" icon="plus" onClick={() => navigate('/?new=1')}>
-                            New agent
-                        </Button>
-                    )}
-                    <NotificationsBell />
-                </>
-            }
-        >
-            {null}
-        </PageBar>
-    )
     return (
         <PageBackdrop page="home">
-            <ScrollUnder bar={bar}>
-                <PageScroller>
-                    <QuietHome phone={false} />
-                </PageScroller>
+            <ScrollUnder bar={<PageBar actions={<NotificationsBell />}>{null}</PageBar>}>
+                <QuietHome phone={false} />
             </ScrollUnder>
         </PageBackdrop>
     )

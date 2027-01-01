@@ -54,6 +54,7 @@ Path prefixes used below:
 
 | Feature | Core | HTTP | WebUI | CLI / Arch |
 |---|---|---|---|---|
+| Home (greeting, faces, what waits, message box) | `core/service/overview.rs` | `http/api/v1/overview/` | `ui/home.tsx`, `webui/app/screens/home/`, `webui/app/lib/home.ts` | — |
 | Chat, topics & conversations | `core/service/topics.rs`, `core/service/conversations.rs`, `core/storage/history.rs`, `core/storage/turn.rs`, `core/storage/conversation_pin.rs` | `http/topic.rs`, `http/api/v1/agents/conversations.rs`, `http/api/v1/rail.rs` | `ui/chat.tsx`, `ui/chat-read.tsx`, `ui/home.tsx` | `arch/webui.md`, `arch/sessions.md` |
 | Chat replies to words or files, unsent drafts | `core/schema/request.rs` (`shown_metadata`: the agent reads `replying_to`) | — | `webui/app/lib/references.ts`, `webui/app/screens/shared/references.tsx`, `webui/app/screens/chat/QuoteSelection.tsx`, `webui/app/stores/chatDrafts.ts` | — |
 | Connections (Channels, MCP, Addons) | `core/integrations/`, `core/channels/`, `core/platform_links/` | `http/api/v1/integrations.rs`, `http/api/v1/install_integrations.rs`, `http/api/v1/connections.rs`, `http/api/v1/agents/integrations.rs`, `http/api/v1/agents/channel.rs`, `http/api/v1/agents/global_servers.rs` | `ui/integrations-channels.tsx`, `ui/integrations-channel.tsx`, `ui/integrations-mcp.tsx`, `ui/integrations-addons.tsx`, `ui/settings-channels.tsx`, `ui/settings-mcp.tsx`, `ui/connect.tsx` | `arch/integrations.md` |

@@ -1,7 +1,5 @@
 import { newTopicId } from '../../lib/newTopic'
-import { Rail, UserMenu, type RailAgent, type RailApp, type RailAgentPage, type RailCreateChoice, type RailEntry, type RailGesture, type RailItem, type RailSection } from '@vizier/design'
-import { useRef } from 'react'
-import { openImportFile } from './openImportFile'
+import { Rail, UserMenu, type RailAgent, type RailApp, type RailAgentPage, type RailEntry, type RailGesture, type RailItem, type RailSection } from '@vizier/design'
 import { useImportDrop } from '../../lib/importDrop'
 import { useLocation, useNavigate } from 'react-router'
 import { transport } from '../../api/transport'
@@ -19,13 +17,14 @@ import { useApps } from '../../stores/apps'
 import { useCapabilities } from '../../stores/capabilities'
 import { useNav } from '../../stores/nav'
 import { useOmnisearch } from '../../stores/omnisearch'
-import { useProjects } from '../../stores/projects'
 import { useKeys } from '../../stores/shortcuts'
 import { building, pendingAgents } from '../../lib/pendingAgents'
 import { useRail } from '../../stores/rail'
-import { newAgentOpen, withNewAgent } from '../agents/NewAgent'
+import { newAgentOpen } from '../agents/NewAgent'
 import { PAGE_PATH, navPageOf, pageOf, type ShellView } from './pages'
 import { useMenuAccounts } from '../accounts/menuAccounts'
+import { useCreateChoices } from './useCreateChoices'
+import { useImportPicker } from './useImportPicker'
 import { activeAccount, useAccounts } from '../../stores/accounts'
 
 /** The narrow strip: Home, a section of agent tiles, a section of app tiles, and at the foot the
@@ -33,7 +32,7 @@ import { activeAccount, useAccounts } from '../../stores/accounts'
 export function ShellRail({ pathname, view, routeAgent }: { pathname: string; view: ShellView; routeAgent?: string }) {
     const navigate = useNavigate()
     const { search } = useLocation()
-    const { user, signOut, can } = useSession()
+    const { user, signOut } = useSession()
     // Only a theme with both variants has anything to switch between.
     const canSwitch = useAppearance((s) => hasBothVariants(s.paint))
     const toggleMode = useAppearance((s) => s.toggleMode)
@@ -52,17 +51,12 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const themeKeys = useKeys('switch-theme')
     const settingsKeys = useKeys('open-settings')
     const apps = useApps((s) => s.apps)
-    const projectsOn = useProjects((s) => s.available)
-    const lastAgent = useNav((s) => s.lastAgent)
-    const projectAgent = routeAgent ?? agents.find((a) => a.agent_id === lastAgent)?.agent_id ?? agents[0]?.agent_id
-    const nameApp = useApps((s) => s.name)
     // A page being added: the rail shows where it would land.
     const proposed = useApps((s) => (s.naming?.page ? s.naming.title : null))
     const saved = useRail((s) => s.arrangement)
     const railLoaded = useRail((s) => s.loaded)
     const openFolders = useRail((s) => s.open)
     const toggleFolder = useRail((s) => s.toggleFolder)
-    const mayAgent = can('agents:create')
     const receiving = useImportDrop((s) => s.held?.over === 'rail')
     const pending = pendingAgents(creating, setups, (id) => agents.some((a) => a.agent_id === id))
 
@@ -132,43 +126,8 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
         : []
 
     const page = pageOf(pathname)
-    const createChoices: RailCreateChoice[] = [
-        ...(mayAgent
-            ? [
-                  {
-                      id: 'agent',
-                      label: 'New agent',
-                      hint: 'Its own memory, tools and chats',
-                      icon: 'agent' as const,
-                      onSelect: () => navigate(withNewAgent(`${pathname}${search}`)),
-                  },
-              ]
-            : []),
-        ...(appsOn
-            ? [
-                  {
-                      id: 'app',
-                      label: 'New app',
-                      hint: 'Describe it, an agent builds it',
-                      icon: 'layout' as const,
-                      onSelect: () => nameApp({ title: '' }),
-                  },
-              ]
-            : []),
-        ...(projectsOn && projectAgent
-            ? [
-                  {
-                      id: 'project',
-                      label: 'Open a project',
-                      hint: `A folder for ${agents.find((a) => a.agent_id === projectAgent)?.name ?? projectAgent} to work in`,
-                      icon: 'folder' as const,
-                      onSelect: () => useProjects.getState().askToOpen(projectAgent),
-                  },
-              ]
-            : []),
-    ]
-
-    const picker = useRef<HTMLInputElement>(null)
+    const createChoices = useCreateChoices(routeAgent)
+    const importing = useImportPicker()
 
     // What a drag, a key press or a menu asked for, applied to the section and saved. The tile of a
     // page being added has no place yet, so it takes no part.
@@ -182,19 +141,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
 
     return (
         <>
-            <input
-                ref={picker}
-                type="file"
-                hidden
-                accept=".vz,.vzapp,.Vizierfile,Vizierfile"
-                // So that choosing several is answered, not silently cut to the first.
-                multiple
-                onChange={(e) => {
-                    const files = [...(e.target.files ?? [])]
-                    e.target.value = ''
-                    if (files.length) void openImportFile(files, navigate)
-                }}
-            />
+            {importing.input}
             <Rail
                 data-imports=""
                 receiving={receiving}
@@ -208,8 +155,8 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 activeAppId={view === 'app' ? (appIdOf(pathname) ?? undefined) : undefined}
                 // The "+" offers what there is to make: an agent, and with apps an app.
                 {...(createChoices.length ? { createChoices } : {})}
-                onImport={mayAgent || appsOn ? () => picker.current?.click() : undefined}
-                importLabel={appsOn ? 'Import agent or app' : 'Import agent'}
+                onImport={importing.open}
+                importLabel={importing.label}
                 addActive={newAgentOpen(new URLSearchParams(search))}
                 settingsHref="/settings/profile"
                 settingsActive={view === 'settings'}

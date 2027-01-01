@@ -1,36 +1,34 @@
 import type { AnchorHTMLAttributes, ReactNode } from "react";
-import { Sigil } from "../../brand/Sigil/Sigil";
+import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 
 export type HomeRowProps = {
   agentId: string;
+  /** Whose it is. */
+  name: string;
   title: ReactNode;
-  /** Beside the title, under it on a phone: whose it is, and what about. */
-  detail: ReactNode;
-  /** What pressing the row is for: "Answer", "Fix". */
+  /** What pressing the line is for: "Answer", "Fix". */
   action: string;
-  /** The agent's own picture, when it has one. */
-  imageSrc?: string;
 } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "title">;
 
-/** One thing on Home that waits for the person: face, what it is, and what to do about it. */
-export function HomeRow({ agentId, title, detail, action, imageSrc, className, ...rest }: HomeRowProps) {
+/** One thing on Home that waits for the person, as a quiet line: whose, what, and what to do. */
+export function HomeRow({ agentId, name, title, action, className, ...rest }: HomeRowProps) {
   return (
-    <li className="list-none">
+    <li className="max-w-full list-none">
       <a
         className={cx(
-          "group flex min-h-42 w-full items-center gap-12 rounded-md px-8 py-6 transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-live",
+          "group flex min-h-28 max-w-full items-center gap-8 rounded-md px-10 py-6 type-small text-faint transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-live max-sm:min-h-42",
           className,
         )}
         {...rest}
       >
-        <Sigil agentId={agentId} size="sm" image={imageSrc} />
-        <span className="flex min-w-0 flex-1 items-baseline gap-8 max-sm:flex-col max-sm:items-stretch max-sm:gap-2">
-          <span className="truncate type-body text-fg">{title}</span>
-          <span className="truncate type-small text-muted">{detail}</span>
+        <span data-agent={agentId} className="shrink-0">
+          {name}
         </span>
-        <span className="inline-flex h-28 shrink-0 items-center rounded-sm border border-border-strong px-10 type-ui-medium text-fg group-hover:bg-raised">
+        <span className="truncate text-muted group-hover:text-fg">{title}</span>
+        <span className="inline-flex shrink-0 items-center gap-2 group-hover:text-fg">
           {action}
+          <Icon name="chevron-right" size={13} />
         </span>
       </a>
     </li>

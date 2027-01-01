@@ -295,7 +295,7 @@ Charts, code, the memory map and agent faces have tokens of their own (`chart-*`
 **Character:** A plain, slightly warm grotesque does nearly all the work, at sizes close together. Weight and grey, more than size, say what matters. The mono marks what a machine would recognize: ids, paths, model names, times.
 
 ### Hierarchy
-- **Display** (600, 32px): the greeting on sign-in, and Home's headline and first run. One per screen, and most screens have none.
+- **Display** (600, 32px): the greeting on sign-in and on Home, and first run. One per screen, and most screens have none.
 - **Title** (600, 20px): the question being asked in a step of guided setup. Not a page's title, and not an agent's questions in the chat, which use Heading so they sit in the prose.
 - **Bar** (600, 17px): a page's title in its top corner.
 - **Heading** (600, 15px): dialogs, side panels, empty states.
@@ -508,7 +508,7 @@ Every screen before the app (sign in, the first account, the desktop app's first
 - The GitHub mark at the top right is the one link out, in muted grey. It comes last for the keyboard.
 
 ### Home
-Home holds one thing to do at a time, centred: a headline (a greeting, or how many things wait), the waiting rows with what pressing each does, the message box, and a row of agent faces that chooses who the message goes to. One quiet line under them resumes the last conversation. It carries no lists of chats, charts or totals.
+Home is a chat not yet started. Centred: a greeting, a row of agent faces that chooses who the message goes to, and under them what waits, as at most three quiet lines (two on a phone): the agent, the matter and what pressing it does. A face with something waiting has an amber dot, a failed one a red dot. The message box is at the foot, with the padding and width it has in a chat, so it does not move between the two. A phone adds New and Import as tiles after the faces. It carries no headline about what waits, no lists of chats, charts or totals.
 
 ### Backgrounds
 A person can put a picture or one of the built-in scenes behind Home and their chats (`Backdrop`). There is none until they choose one, and words come first on every one of them.
