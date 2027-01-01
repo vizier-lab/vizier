@@ -13613,6 +13613,7 @@ dependencies = [
  "vizier-http",
  "windows 0.62.2",
  "x11rb",
+ "zip 9.1.3",
 ]
 
 [[package]]

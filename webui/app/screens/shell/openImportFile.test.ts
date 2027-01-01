@@ -5,6 +5,9 @@ vi.mock('../agents/openImport', () => ({ openImport: (...a: unknown[]) => openIm
 const importKind = vi.fn()
 vi.mock('../../lib/importKind', () => ({ importKind: (f: File) => importKind(f) }))
 
+const choose = vi.fn()
+vi.mock('../../stores/appImport', () => ({ IMPORT_APP_PATH: '/import-app', useAppImport: { getState: () => ({ choose }) } }))
+
 import { useCapabilities } from '../../stores/capabilities'
 import { useToasts } from '../../stores/toasts'
 import { openImportFile } from './openImportFile'
@@ -31,6 +34,15 @@ describe('openImportFile', () => {
         await openImportFile([file, file], vi.fn())
         expect(said()).toContain('Choose one file')
         expect(importKind).not.toHaveBeenCalled()
+    })
+
+    it('opens an app file where apps are', async () => {
+        useCapabilities.setState({ apps: true })
+        importKind.mockResolvedValue('app')
+        const navigate = vi.fn()
+        await openImportFile([file], navigate)
+        expect(choose).toHaveBeenCalledWith(file)
+        expect(navigate).toHaveBeenCalledWith('/import-app')
     })
 
     it('says what the file is not, and where apps are', async () => {

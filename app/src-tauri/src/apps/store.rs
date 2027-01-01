@@ -41,6 +41,16 @@ pub struct AppRecord {
     pub id: String,
     pub name: String,
     pub icon: Option<String>,
+    /// The blob of a picture shown instead of the icon.
+    #[serde(default)]
+    pub picture: Option<String>,
+    /// Whether the person chose the name, so the driver does not replace it on its own. A record
+    /// that doesn't say is treated as chosen.
+    #[serde(default = "yes")]
+    pub name_by_person: bool,
+    /// The same for the icon and the picture.
+    #[serde(default = "yes")]
+    pub icon_by_person: bool,
     pub description: String,
     /// The version the app runs; 0 while it is a draft.
     pub current_version: u32,
@@ -69,6 +79,9 @@ pub struct AppVersion {
     pub page_sha256: String,
     pub page_size: u64,
     pub manifest: Manifest,
+    /// What the version changed, in the driver's words.
+    #[serde(default)]
+    pub summary: Option<String>,
     pub saved_at: i64,
 }
 
@@ -83,6 +96,7 @@ pub struct Change {
     pub manifest: Manifest,
     /// Refuse when the app is locked: true for the driver, false for the owner.
     pub refuse_if_locked: bool,
+    pub summary: Option<String>,
 }
 
 /// What saving a version did.
@@ -105,6 +119,13 @@ pub struct AppStore {
     /// Held over a whole staging step, which reads and writes through `lock` several times.
     staging: Mutex<()>,
 }
+
+fn yes() -> bool {
+    true
+}
+
+/// What a draft is called until it is named.
+pub const UNTITLED: &str = "Untitled app";
 
 /// Whether `id` is a plain app id, so no id can name a path outside the account's folder.
 pub fn is_app_id(id: &str) -> bool {
@@ -164,11 +185,25 @@ pub(super) fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
 impl AppStore {
     /// The apps of `account_key` under the app's data folder.
     pub fn open(base: &Path, account_key: &str) -> Result<Self> {
+        let root = account_folder(base, account_key)?;
+        // What an import left half built when the app was stopped. A store is opened once per
+        // account, so none is being built now.
+        for entry in fs::read_dir(&root).into_iter().flatten().flatten() {
+            if entry.file_name().to_string_lossy().starts_with(super::bundle::BUILDING)
+                && let Err(e) = remove_folder(&entry.path())
+            {
+                tracing::warn!("a half imported app could not be removed: {e:#}");
+            }
+        }
         Ok(Self {
-            root: account_folder(base, account_key)?,
+            root,
             lock: Mutex::new(()),
             staging: Mutex::new(()),
         })
+    }
+
+    pub(super) fn root(&self) -> &Path {
+        &self.root
     }
 
     pub(super) fn guard(&self) -> MutexGuard<'_, ()> {
@@ -186,13 +221,16 @@ impl AppStore {
         Ok(self.root.join(app_id))
     }
 
-    /// A draft app: a name and nothing built yet.
+    /// A draft app with nothing built yet. An empty name leaves the driver free to give one.
     pub fn create(&self, name: &str, icon: Option<&str>, driver: Option<&str>) -> Result<AppRecord> {
         let now = epoch_millis();
         let app = AppRecord {
             id: format!("{APP_ID_PREFIX}{}", uuid::Uuid::new_v4().simple()),
-            name: name.to_string(),
+            name: if name.is_empty() { UNTITLED } else { name }.to_string(),
             icon: icon.map(str::to_string),
+            picture: None,
+            name_by_person: !name.is_empty(),
+            icon_by_person: icon.is_some(),
             description: String::new(),
             current_version: 0,
             latest_version: 0,
@@ -361,6 +399,7 @@ impl AppStore {
                 page_sha256: change.page_sha256,
                 page_size: page.len() as u64,
                 manifest: change.manifest.clone(),
+                summary: change.summary,
                 saved_at: now,
             },
         )?;

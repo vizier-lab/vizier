@@ -9,15 +9,15 @@ import type { AgentDraft } from '../lib/agentDraft'
 import { useCatalogueProviders } from '../lib/catalogue'
 import { importFromFile } from '../lib/createAgent'
 import { isExportGroup, type ExportGroup } from '../lib/exportChoice'
-import { bytes, count } from '../lib/format'
-import { choicesOf, draftOf, modelNotes, nothingToSetUp, requirementOf, setUpOf, startingDecisions, stepOf, useImport, type HeldImport, type ImportDecisions } from '../lib/importDraft'
+import { bytes } from '../lib/format'
+import { choicesOf, draftOf, modelNotes, requirementOf, setUpOf, startingDecisions, stepOf, useImport, type HeldImport, type ImportDecisions } from '../lib/importDraft'
 import { isConnected } from '../lib/mediaProviders'
 import { GroupList, PickAll } from '../screens/agents/export/GroupList'
 import { GROUPS } from '../screens/agents/export/groups'
 import { BesideCard } from '../screens/agents/import/ImportCard'
-import { ChooseStep } from '../screens/agents/import/ChooseStep'
+import { ChooseStep, setupId } from '../screens/agents/import/ChooseStep'
 import { importItems, keep, keptOf } from '../screens/agents/import/groups'
-import { SetupStep } from '../screens/agents/import/SetupStep'
+import { ReviewStep } from '../screens/agents/import/ReviewStep'
 import { UploadStep } from '../screens/agents/import/UploadStep'
 import { useCreate } from '../screens/agents/NewAgent'
 import { IMPORT_PATH, openImport } from '../screens/agents/openImport'
@@ -30,9 +30,12 @@ import { useSession } from '../stores/session'
 import { customProblems } from './agent-new'
 
 const BAR = 'mt-auto -mb-20 sm:-mb-24'
-const LABELS = { upload: 'Upload', choose: 'Choose', setup: 'Set up', review: 'Review' }
-type Step = keyof typeof LABELS
-const STEPS = Object.keys(LABELS) as Step[]
+const STEPS = [
+    { value: 'choose', label: 'What to bring' },
+    { value: 'review', label: 'Review' },
+] as const
+/** The two steps, and the agent's settings, which the review opens. */
+type Step = (typeof STEPS)[number]['value'] | 'settings'
 
 /** The page's names for the fields a refused create names in the request. */
 const FIELD: Record<string, string> = { 'agent.agent_id': 'agentId', 'agent.name': 'name', 'agent.provider': 'provider', 'agent.model': 'model' }
@@ -48,7 +51,7 @@ function useLeave() {
     return () => (entry.current > 0 ? navigate(entry.current - 1 - index()) : navigate('/'))
 }
 
-/** Import: a file sent and checked, then chosen from, completed and reviewed. Nothing is saved until Create. */
+/** Import: a file sent and checked, then what to bring and a review. Nothing is saved until Create. */
 export default function AgentImport() {
     const held = useImport((s) => s.held)
     const seq = useImport((s) => s.seq)
@@ -74,10 +77,9 @@ export default function AgentImport() {
             </PageFrame>
         )
     const onFile = (file: File) => openImport(file, navigate)
-    if (held.stage === 'ready') return <ImportPage key={seq} held={held} onFile={onFile} onLeave={leave} />
+    if (held.stage === 'ready') return <ImportPage key={seq} held={held} onLeave={leave} />
     return (
         <PageFrame title="Import agent" width="column">
-            <Steps label="Steps of the import" steps={STEPS.map((value) => ({ value, label: LABELS[value], disabled: value !== 'upload' }))} step="upload" onStep={() => {}} />
             <BesideCard stage={held.stage}>
                 <UploadStep held={held} onFile={onFile} />
             </BesideCard>
@@ -87,7 +89,7 @@ export default function AgentImport() {
 }
 
 /** Everything after the file was read. */
-function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { stage: 'ready' }>; onFile: (file: File) => void; onLeave: () => void }) {
+function ImportPage({ held, onLeave }: { held: Extract<HeldImport, { stage: 'ready' }>; onLeave: () => void }) {
     const { plan, file } = held
     const navigate = useNavigate()
     const [params, setParams] = useSearchParams()
@@ -98,7 +100,7 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
     const [decisions, setDecisions] = useState<ImportDecisions>(() => startingDecisions(plan))
     const [kinds, setKinds] = useState<Kind[]>()
     // Which problems are shown: all of a step's once Continue was pressed there.
-    const [tried, setTried] = useState<{ setup?: boolean; review?: boolean }>({})
+    const [tried, setTried] = useState<{ choose?: boolean; settings?: boolean }>({})
     const [refused, setRefused] = useState<{ reason: string; field?: string }>()
     const [creating, setCreating] = useState<{ /** Absent once it has all gone, and where that can't be known. */ sent?: number }>()
     const [reveal, setReveal] = useState<{ fold: string; at: number }>()
@@ -114,17 +116,11 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
     const setUp = useMemo(() => setUpOf(plan, draft, decisions, connected), [plan, draft, decisions, connected])
     const notes = modelNotes(plan, draft.form, providers?.filter(isConnected).map((p) => p.id))
     const settings = useMemo(() => customProblems(draft, undefined), [draft])
-    const skip = nothingToSetUp(setUp)
     const left = Object.keys(setUp.problems).length
-    // Until a row is opened or closed by hand, the first thing to set up is open.
-    const [rows, setRows] = useState<string[]>()
-    const open = rows ?? [...setUp.connections, ...setUp.secrets].slice(0, 1).map((r) => r.name)
-    const toggle = (row: string, on: boolean) => setRows([...open.filter((n) => n !== row), ...(on ? [row] : [])])
     const name = draft.form.name || plan.agent.name
 
-    const shut = (s: Step) => (s === 'setup' ? skip : s === 'review' ? left > 0 : false)
     const asked = params.get('step') as Step | null
-    const step: Step = asked && STEPS.includes(asked) ? (shut(asked) ? (asked === 'review' ? 'setup' : 'review') : asked) : 'choose'
+    const step: Step = asked === 'settings' ? 'settings' : asked === 'review' && left === 0 ? 'review' : 'choose'
     const go = (next: Step) => {
         setArrived(true)
         setParams({ step: next })
@@ -155,22 +151,36 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
         })
     }
 
+    /** Puts the cursor in what a problem on "What to bring" is about. */
+    const point = (field: string) => {
+        const requirement = requirementOf(plan, field)
+        const id = field === 'provider' ? 'import-model' : field.startsWith('collections.') ? 'import-collections' : requirement ? setupId(requirement) : undefined
+        requestAnimationFrame(() => {
+            const el = id ? document.getElementById(id) : null
+            el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+            el?.querySelector<HTMLElement>('input, textarea, button')?.focus({ preventScroll: true })
+        })
+    }
+
     const create = useCreate((back, reason, field) => {
         leaving.current = false
         setCreating(undefined)
         setDraft(back)
         setRefused({ reason, field })
-        const to = field ? stepOf(plan, field) : 'review'
-        const row = field && requirementOf(plan, field)
-        if (row) toggle(row, true)
-        if (to !== 'review') go(to)
-        else if (field) reach(FIELD[field] ?? field)
+        if (!field) return go('review')
+        if (stepOf(plan, field) === 'choose') {
+            go('choose')
+            return point(field)
+        }
+        go('settings')
+        reach(FIELD[field] ?? field)
     })
 
     const submit = () => {
         const [first] = Object.keys(settings)
         if (first) {
-            setTried((t) => ({ ...t, review: true }))
+            setTried((t) => ({ ...t, settings: true }))
+            go('settings')
             reach(first)
             return
         }
@@ -183,19 +193,11 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
     }
 
     const next = () => {
-        if (step === 'upload') return go('choose')
-        if (step === 'choose') return go(skip ? 'review' : 'setup')
+        if (step === 'settings') return go('review')
         if (step === 'review') return submit()
         if (left === 0) return go('review')
-        setTried((t) => ({ ...t, setup: true }))
-        const [field] = Object.keys(setUp.problems)
-        const row = requirementOf(plan, field)
-        if (row) toggle(row, true)
-    }
-    const back = () => {
-        if (step === 'review') return go(skip ? 'choose' : 'setup')
-        if (step === 'setup') return go('choose')
-        onLeave()
+        setTried((t) => ({ ...t, choose: true }))
+        point(Object.keys(setUp.problems)[0])
     }
 
     const replacement = useImport((s) => s.pending)
@@ -226,9 +228,17 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
         )
     }
 
+    const problems = (shown: boolean | undefined, found: Record<string, string>) => ({ ...(shown ? found : {}), ...refusal })
+
     return (
-        <PageFrame title={`Import ${name}`} width="column">
-            <Steps label="Steps of the import" steps={STEPS.map((value) => ({ value, label: LABELS[value], disabled: shut(value) || !!creating }))} step={step} onStep={go} />
+        <PageFrame
+            title={step === 'settings' ? `${name}’s settings` : `Import ${name}`}
+            width="column"
+            back={step === 'settings' ? { href: `${IMPORT_PATH}?step=review`, label: 'Review' } : undefined}
+        >
+            {step !== 'settings' && (
+                <Steps label="Steps of the import" steps={STEPS.map((s) => ({ ...s, disabled: (s.value === 'review' && left > 0) || !!creating }))} step={step} onStep={go} />
+            )}
             {refused && (
                 <Notice tone="failed" title={`${name} wasn’t imported`} className="mt-20">
                     {refused.reason.replace(/[.\s]*$/, '')}. Nothing was changed.
@@ -236,38 +246,35 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
             )}
             {/* What the page says is what is being sent, so it can't be changed meanwhile. */}
             <div className="flex min-w-0 flex-col" inert={!!creating}>
-                {step === 'upload' && (
-                    <BesideCard stage="ready" form={draft.form} facts={draftFacts(draft)}>
-                        <UploadStep held={held} onFile={onFile} />
-                    </BesideCard>
-                )}
                 {step === 'choose' && (
                     <BesideCard stage="ready" form={draft.form} facts={draftFacts(draft)} arriving={!arrived} onArrived={() => setArrived(true)}>
-                        <ChooseStep agentName={name} plan={plan} kinds={kinds} decisions={decisions} onDecisions={edit(setDecisions)} onOpenAll={(all: ExportGroup) => setParams({ step: 'choose', all })} />
+                        <ChooseStep
+                            agentName={name}
+                            plan={plan}
+                            setUp={setUp}
+                            kinds={kinds}
+                            draft={draft}
+                            onDraft={edit(setDraft)}
+                            decisions={decisions}
+                            onDecisions={edit(setDecisions)}
+                            problems={problems(tried.choose, setUp.problems)}
+                            onOpenAll={(all: ExportGroup) => setParams({ step: 'choose', all })}
+                        />
                     </BesideCard>
                 )}
-                {step === 'setup' && (
-                    <SetupStep
-                        plan={plan}
-                        setUp={setUp}
-                        kinds={kinds}
-                        draft={draft}
-                        onDraft={edit(setDraft)}
-                        decisions={decisions}
-                        onDecisions={edit(setDecisions)}
-                        open={open}
-                        onOpen={toggle}
-                        problems={{ ...(tried.setup ? setUp.problems : {}), ...refusal }}
-                    />
-                )}
                 {step === 'review' && (
+                    <BesideCard stage="ready" form={draft.form} facts={draftFacts(draft)}>
+                        <ReviewStep plan={plan} draft={draft} decisions={decisions} notes={notes} onChoose={() => go('choose')} onSettings={() => go('settings')} />
+                    </BesideCard>
+                )}
+                {step === 'settings' && (
                     <AgentSettings
                         mode="create"
                         importing
                         modelNote={notes.map((note) => <span key={note} className="block">{note}</span>)}
                         draft={draft}
                         onDraft={edit(setDraft)}
-                        errors={{ ...(tried.review ? settings : {}), ...refusal }}
+                        errors={problems(tried.settings, settings)}
                         maySelfManage={maySelfManage(permissions)}
                         permissions={permissions}
                         reveal={reveal}
@@ -277,14 +284,10 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
             <StepBar
                 className={BAR}
                 message={
-                    step === 'setup' ? (
-                        left === 0 ? (
-                            'Everything is set up'
-                        ) : (
-                            `${left} left to set up`
-                        )
+                    step === 'choose' ? (
+                        left === 0 ? 'Everything is set up' : `${left} left to set up`
                     ) : step === 'review' ? (
-                        brings(plan, decisions)
+                        'Creates a new agent'
                     ) : (
                         <>
                             <span className="type-code text-fg">{file.name}</span>, {bytes(file.size)}
@@ -297,10 +300,10 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
                         value: creating.sent === undefined ? null : Math.min(100, Math.round(creating.sent * 100)),
                     }
                 }
-                backLabel={step === 'upload' || step === 'choose' ? 'Cancel' : 'Back'}
-                onBack={back}
+                backLabel={step === 'choose' ? 'Cancel' : 'Back'}
+                onBack={() => (step === 'choose' ? onLeave() : go(step === 'settings' ? 'review' : 'choose'))}
                 backDisabled={!!creating}
-                nextLabel={step === 'review' ? 'Create agent' : 'Continue'}
+                nextLabel={step === 'review' ? 'Create agent' : step === 'settings' ? 'Done' : 'Continue'}
                 onNext={next}
                 nextDisabled={!!creating}
                 busy={!!creating}
@@ -308,20 +311,4 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
             {discard}
         </PageFrame>
     )
-}
-
-/** "Brings 42 memories, 3 connections and 64 schedules". */
-function brings(plan: ImportPlan, decisions: ImportDecisions): string {
-    const many = (n: number, one: string, more = `${one}s`) => (n > 0 ? [`${count(n)} ${n === 1 ? one : more}`] : [])
-    const part = (p: 'memories' | 'artifacts' | 'history') => (decisions.parts.includes(p) ? (plan.parts[p]?.count ?? 0) : 0)
-    const list = [
-        ...many(part('memories'), 'memory', 'memories'),
-        ...many(part('artifacts'), 'file'),
-        ...many(part('history'), 'conversation'),
-        ...many(decisions.integrations.length, 'connection'),
-        ...many(decisions.schedules.length, 'schedule'),
-        ...many(decisions.triggers.length, 'trigger'),
-    ]
-    if (list.length === 0) return 'Brings its settings only'
-    return `Brings ${list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`}`
 }

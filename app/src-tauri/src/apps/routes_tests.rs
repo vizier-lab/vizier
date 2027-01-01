@@ -100,3 +100,17 @@ fn only_apps_paths_are_taken() {
         assert!(!is_apps_path(path), "{path}");
     }
 }
+
+#[test]
+fn a_saved_app_says_what_an_export_holds_and_a_draft_does_not() {
+    let f = fixture();
+    let (_, draft, _) = f.call("POST", "/apps", json!({ "name": "Draft" }));
+    let draft = draft["id"].as_str().unwrap();
+    assert_eq!(f.call("GET", &format!("/apps/{draft}/export/summary"), Value::Null).0, 422);
+
+    let (_, app, _) = f.call("POST", "/apps/from-page", json!({ "agent_id": "scout", "html": "<p>hi</p>", "name": "My habits" }));
+    let id = app["id"].as_str().unwrap();
+    let (status, summary, _) = f.call("GET", &format!("/apps/{id}/export/summary"), Value::Null);
+    assert_eq!((status, summary["filename"].clone()), (200, json!("my-habits.vzapp")), "{summary}");
+    assert_eq!(summary["bytes_without_data"], 9);
+}

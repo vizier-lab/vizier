@@ -4,6 +4,7 @@ import type { AgentDetail, AgentInput } from '../api/endpoints/agents'
 import { inspectImport, type ExportPart, type ImportChoices, type ImportPlan, type IntegrationChoice, type SecretChoice } from '../api/endpoints/agentFile'
 import { ACTIVITY_LABEL, emptyForm, fromDetail, toInput, type AgentForm } from './agentForm'
 import { newDraft, type AgentDraft } from './agentDraft'
+import { CONNECTION_GROUPS } from './exportChoice'
 import { APP_FEATURE_KINDS } from './integrations'
 
 /**
@@ -206,8 +207,15 @@ export function setUpOf(plan: ImportPlan, draft: AgentDraft, decisions: ImportDe
     const connections = kept.filter((r) => missingPaths(r).length > 0)
     const secrets = plan.secrets.filter((r) => r.state === 'needs_value' && wanted(plan, r, decisions))
     const model = plan.model.state === 'provider_not_connected'
+    // In the order the page draws them, so the first is the one Continue goes to.
     const problems: Record<string, string> = {}
     if (model && !connected && draft.form.provider === plan.agent.provider) problems.provider = `${plan.agent.provider} isn’t connected here. Pick another, or connect it in Settings.`
+    for (const family of CONNECTION_GROUPS) {
+        for (const r of connections.filter((c) => c.family === family)) {
+            const [path] = stillMissing(r, decisions.entered[r.name])
+            if (path && r.needed) problems[`requirements.${r.name}.${path}`] = `${r.name} needs ${path}.`
+        }
+    }
     for (const c of plan.collections ?? []) {
         if (c.state.state !== 'unavailable') continue
         const why =
@@ -218,17 +226,9 @@ export function setUpOf(plan: ImportPlan, draft: AgentDraft, decisions: ImportDe
                   : 'your role does not allow it'
         problems[`collections.${c.requirement.name}`] = `The collection “${c.requirement.name}” ${why}.`
     }
-    for (const r of connections) {
-        const [path] = stillMissing(r, decisions.entered[r.name])
-        if (path && r.needed) problems[`requirements.${r.name}.${path}`] = `${r.name} needs ${path}.`
-    }
     for (const r of secrets) if (r.needed && !decisions.secrets[r.name]) problems[`requirements.${r.name}`] = `${r.name} needs a value.`
     return { model, connections, secrets, ready: kept.filter((r) => !connections.includes(r)), problems }
 }
-
-/** Nothing to ask: the step is skipped. */
-export const nothingToSetUp = (s: SetUp) =>
-    !s.model && s.connections.length === 0 && s.secrets.length === 0 && Object.keys(s.problems).length === 0
 
 /**
  * What Create sends: the page's settings over the file's, so settings the page doesn't show
@@ -269,11 +269,10 @@ export function requirementOf(plan: ImportPlan, field: string): string | undefin
         .sort((x, y) => y.length - x.length)[0]
 }
 
-/** The step a refusal is answered on. */
-export function stepOf(plan: ImportPlan, field: string): 'choose' | 'setup' | 'review' {
-    if (field.startsWith('collections.')) return 'setup'
-    if (requirementOf(plan, field)) return 'setup'
-    return field === 'parts' || field.startsWith('triggers.') || field.startsWith('schedules.') ? 'choose' : 'review'
+/** Where a refusal is answered: on what to bring, or in the agent's settings, reached from the review. */
+export function stepOf(plan: ImportPlan, field: string): 'choose' | 'review' {
+    if (requirementOf(plan, field)) return 'choose'
+    return field === 'parts' || ['collections.', 'triggers.', 'schedules.'].some((at) => field.startsWith(at)) ? 'choose' : 'review'
 }
 
 const LEFT_OUT_WHAT: Record<string, string> = {

@@ -183,7 +183,7 @@ describe('saving a file in the browser', () => {
 
     it('saves the bytes of a good response', async () => {
         answer(200, 'the file')
-        await http.saveFile('/files/abc', 'notes.txt')
+        expect(await http.saveFile('/files/abc', 'notes.txt')).toEqual({ status: 'saved' })
         expect(click).toHaveBeenCalledOnce()
         expect(anchor.download).toBe('notes.txt')
     })
@@ -193,6 +193,16 @@ describe('saving a file in the browser', () => {
         answer(404, '{"status":404,"message":"File not found","data":null}')
         await expect(http.saveFile('/files/abc', 'notes.txt')).rejects.toMatchObject({ status: 404, message: 'File not found' })
         expect(createObjectURL).not.toHaveBeenCalled()
+        expect(click).not.toHaveBeenCalled()
+    })
+
+    it('saves nothing when called off, and says so rather than failing', async () => {
+        const stop = new AbortController()
+        vi.stubGlobal('fetch', vi.fn(async () => {
+            stop.abort()
+            throw new DOMException('stopped', 'AbortError')
+        }))
+        expect(await http.saveFile('/files/abc', 'a.vz', {}, stop.signal)).toEqual({ status: 'cancelled' })
         expect(click).not.toHaveBeenCalled()
     })
 
@@ -284,13 +294,13 @@ describe('saving a file that is asked for with a body', () => {
     afterEach(() => vi.unstubAllGlobals())
 
     it('reaches the transport in use with everything it was given', async () => {
-        const saved = vi.spyOn(http, 'saveFile').mockResolvedValue()
+        const saved = vi.spyOn(http, 'saveFile').mockResolvedValue({ status: 'saved' })
         const sent = vi.spyOn(http, 'upload').mockResolvedValue(undefined)
         const form = new FormData()
         const init = { onProgress: () => {} }
         await transport.saveFile('/f', 'a.vz', { parts: [] })
         await transport.upload('/up', form, init)
-        expect(saved).toHaveBeenCalledWith('/f', 'a.vz', { parts: [] })
+        expect(saved).toHaveBeenCalledWith('/f', 'a.vz', { parts: [] }, undefined)
         expect(sent).toHaveBeenCalledWith('/up', form, init)
         vi.restoreAllMocks()
     })
@@ -304,11 +314,24 @@ describe('saving a file that is asked for with a body', () => {
 
     it('does the same in the app', async () => {
         invoke.mockReset()
-        invoke.mockResolvedValueOnce(null)
-        await tauri.saveFile('/f', 'a.vz', { parts: [] })
-        expect(invoke).toHaveBeenCalledWith('save_file', { path: '/api/v1/f', filename: 'a.vz', body: '{"parts":[]}' })
+        invoke.mockResolvedValueOnce({ status: 'saved', folder: 'Desktop' })
+        expect(await tauri.saveFile('/f', 'a.vz', { parts: [] })).toEqual({ status: 'saved', folder: 'Desktop' })
+        expect(invoke).toHaveBeenCalledWith('save_file', { path: '/api/v1/f', filename: 'a.vz', body: '{"parts":[]}', ticket: expect.any(String) })
         invoke.mockResolvedValueOnce({ status: 409, body: { status: 409, code: 'export_items_gone', message: 'gone' } })
         await expect(tauri.saveFile('/f', 'a.vz', {})).rejects.toMatchObject({ status: 409, code: 'export_items_gone' })
+    })
+
+    it('tells the app to stop the save it was called off', async () => {
+        invoke.mockReset()
+        const stop = new AbortController()
+        let finish: (answer: unknown) => void = () => {}
+        invoke.mockImplementation((command: string) => (command === 'save_file' ? new Promise((resolve) => (finish = resolve)) : Promise.resolve()))
+        const saving = tauri.saveFile('/f', 'a.vz', {}, stop.signal)
+        stop.abort()
+        const ticket = invoke.mock.calls[0][1]?.ticket
+        expect(invoke).toHaveBeenCalledWith('save_cancel', { ticket })
+        finish({ status: 'cancelled' })
+        expect(await saving).toEqual({ status: 'cancelled' })
     })
 })
 

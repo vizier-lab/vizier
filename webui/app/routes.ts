@@ -23,6 +23,7 @@ export default [
             index('routes/home.tsx'),
             route('agents/new', 'routes/agent-new.tsx'),
             route('agents/import', 'routes/agent-import.tsx'),
+            route('import-app', 'routes/import-app.tsx'),
 
             // An agent app, on one of its conversations.
             route('apps/:appId', 'routes/app.tsx', { id: 'app-latest' }),

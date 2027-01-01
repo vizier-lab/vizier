@@ -755,6 +755,49 @@ impl AppDatabase {
         Ok(gone > 0)
     }
 
+    /// Why a database that came from somewhere else may not be used in place of this one, which
+    /// holds the app's migrations and nothing else; `None` when it may.
+    ///
+    /// The rules an app's tables are held to are enforced while a statement compiles, which a
+    /// copied file skips. Equal schema proves it brings no table, trigger or view that no
+    /// migration made.
+    pub fn refusal_of(&self, incoming: &Path) -> Result<Option<String>> {
+        let conn = Connection::open_with_flags(
+            incoming,
+            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        let checked = (|| -> rusqlite::Result<Option<&'static str>> {
+            conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
+            conn.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA cell_size_check=ON;")?;
+            conn.set_limit(Limit::SQLITE_LIMIT_ATTACHED, 0)?;
+            conn.set_limit(Limit::SQLITE_LIMIT_LENGTH, MAX_VALUE_BYTES)?;
+            deadline(&conn, MIGRATION_TIMEOUT)?;
+            let mine = self.open().map_err(|e| rusqlite::Error::ToSqlConversionFailure(e.into()))?;
+            if schema(&conn)? != schema(&mine)? {
+                return Ok(Some("its tables are not the ones the app makes"));
+            }
+            let sound: String = conn.query_row("PRAGMA quick_check", [], |row| row.get(0))?;
+            if sound != "ok" {
+                return Ok(Some("its database is damaged"));
+            }
+            if Self::applied(&conn)? != Self::applied(&mine)? {
+                return Ok(Some("its database was not made by the app's migrations"));
+            }
+            Ok(None)
+        })();
+        Ok(match checked {
+            Ok(refusal) => refusal.map(str::to_string),
+            Err(_) => Some("its database can't be read".into()),
+        })
+    }
+
+    /// Fold the write-ahead log into the database file, so the file alone holds everything.
+    pub fn checkpoint(&self) -> Result<()> {
+        let conn = self.open()?;
+        conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        Ok(())
+    }
+
     /// Write a consistent copy of the database to `target`, which must not exist yet.
     pub fn snapshot_to(&self, target: &Path) -> Result<()> {
         if target.exists() {
@@ -773,6 +816,21 @@ impl AppDatabase {
         conn.execute("VACUUM INTO ?1", [target])?;
         Ok(())
     }
+}
+
+/// Every table, index, view and trigger, as it was declared. SQLite's own bookkeeping, which
+/// comes and goes with use, is left out.
+/// Kind, name, table and SQL of each thing in a database.
+type Schema = BTreeSet<(String, String, String, Option<String>)>;
+
+fn schema(conn: &Connection) -> rusqlite::Result<Schema> {
+    let mut statement = conn.prepare(
+        "SELECT type, name, tbl_name, sql FROM sqlite_master \
+         WHERE name <> 'sqlite_sequence' AND name NOT LIKE 'sqlite~_stat%' ESCAPE '~'",
+    )?;
+    statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+        .collect()
 }
 
 /// Compile and run one guarded statement, collecting its rows within `limits`.

@@ -2,6 +2,7 @@
 //! agent reaches them only through client tools.
 
 pub mod assets;
+pub mod bundle;
 pub mod commands;
 pub mod database;
 pub mod frame;
@@ -10,6 +11,7 @@ pub mod limits;
 pub mod manifest;
 pub mod routes;
 pub mod staged;
+pub mod staging;
 pub mod store;
 pub mod testrun;
 pub mod tools;

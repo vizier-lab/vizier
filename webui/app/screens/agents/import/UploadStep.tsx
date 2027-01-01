@@ -29,8 +29,6 @@ export function UploadStep({ held, onFile }: { held: HeldImport; onFile: (file: 
                             {pick('Choose another file')}
                             <Button onClick={() => onFile(held.file)}>Try again</Button>
                         </>
-                    ) : held.stage === 'ready' ? (
-                        pick('Choose another file')
                     ) : undefined}
                 </FileProgress>
             )}

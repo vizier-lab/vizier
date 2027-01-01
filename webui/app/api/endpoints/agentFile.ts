@@ -55,7 +55,8 @@ const base = (agentId: string) => `/agents/${encodeURIComponent(agentId)}/export
 export const exportSummary = (agentId: string) => api.get<ExportSummary>(`${base(agentId)}/summary`)
 
 /** A browser download, or on the desktop the system's save dialog. */
-export const saveExport = (agentId: string, filename: string, selection: ExportSelection) => transport.saveFile(base(agentId), filename, selection)
+export const saveExport = (agentId: string, filename: string, selection: ExportSelection, signal?: AbortSignal) =>
+    transport.saveFile(base(agentId), filename, selection, signal)
 
 export type RequirementState =
     | { state: 'met' }

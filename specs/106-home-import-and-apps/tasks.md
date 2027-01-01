@@ -15,17 +15,17 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `just install` at the repository root, then `just web-check` and `just app-test`, and note any failure that exists before this feature
+- [X] T001 Run `just install` at the repository root, then `just web-check` and `just app-test`, and note any failure that exists before this feature
 - [ ] T002 Commit `design/mockups/export-import-refine.html`, `design/mockups/export-import-refine/` and `.impeccable/config.json` **after the user has agreed**; also commit the plan pointer in `CLAUDE.md`
 
 ## Phase 2: Foundational
 
 **Blocks the stories named in each task.**
 
-- [ ] T003 [P] Add `picture: Option<String>`, `name_by_person: bool` and `icon_by_person: bool` to `AppRecord` in `app/src-tauri/src/apps/store.rs` (the two bools default to **true** when absent; `create` sets them from whether a name and icon were given), and `summary: Option<String>` with `#[serde(default)]` to `AppVersion` and `Change`. Add a test in `app/src-tauri/src/apps/store_tests.rs` that a record without the new fields reads as protected (US5–US9)
-- [ ] T004 Change `Transport.saveFile` in `webui/app/api/transport/common.ts` to take an optional `AbortSignal` and return `{ status: 'saved'; folder?: string } | { status: 'cancelled' }`; implement in `webui/app/api/transport/http.ts` (abort the fetch; no folder), `webui/app/api/transport/tauri.ts` (pass a `ticket`, call `save_cancel` on abort) and `webui/app/api/transport/index.ts`; update `webui/app/api/transport/transport.test.ts` (US2, US5)
-- [ ] T005 In `app/src-tauri/src/shell.rs` and `app/src-tauri/src/desktop.rs`: `save_file` takes `ticket`, answers `{status:"saved", folder}` (the chosen file's parent folder name), `{status:"cancelled"}` when the dialog is closed or `save_cancel` is called, or the server's refusal as today; add the `save_cancel` command, register it in both `generate_handler!` lists, and remove a half-written file on cancel (US2, US5)
-- [ ] T006 Update every caller of `saveFile` (search `saveFile(` and `saveExport(` in `webui/app`) so that `cancelled` does and says nothing
+- [X] T003 [P] Add `picture: Option<String>`, `name_by_person: bool` and `icon_by_person: bool` to `AppRecord` in `app/src-tauri/src/apps/store.rs` (the two bools default to **true** when absent; `create` sets them from whether a name and icon were given), and `summary: Option<String>` with `#[serde(default)]` to `AppVersion` and `Change`. Add a test in `app/src-tauri/src/apps/store_tests.rs` that a record without the new fields reads as protected (US5–US9)
+- [X] T004 Change `Transport.saveFile` in `webui/app/api/transport/common.ts` to take an optional `AbortSignal` and return `{ status: 'saved'; folder?: string } | { status: 'cancelled' }`; implement in `webui/app/api/transport/http.ts` (abort the fetch; no folder), `webui/app/api/transport/tauri.ts` (pass a `ticket`, call `save_cancel` on abort) and `webui/app/api/transport/index.ts`; update `webui/app/api/transport/transport.test.ts` (US2, US5)
+- [X] T005 In `app/src-tauri/src/shell.rs` and `app/src-tauri/src/desktop.rs`: `save_file` takes `ticket`, answers `{status:"saved", folder}` (the chosen file's parent folder name), `{status:"cancelled"}` when the dialog is closed or `save_cancel` is called, or the server's refusal as today; add the `save_cancel` command, register it in both `generate_handler!` lists, and remove a half-written file on cancel (US2, US5)
+- [X] T006 Update every caller of `saveFile` (search `saveFile(` and `saveExport(` in `webui/app`) so that `cancelled` does and says nothing
 
 **Checkpoint**: `just web-check` and `just app-test` pass.
 
@@ -35,15 +35,15 @@
 
 **Independent Test**: press Import and choose a `.vz`; drag the same file onto the window; choose a random binary file and be told it is neither.
 
-- [ ] T007 [P] [US1] Create `webui/app/lib/importKind.ts`: `importKind(file): Promise<'agent' | 'app' | 'neither'>` by content (research R2): read the zip end record and central directory; `vizier-app.json` listed → app; `Vizierfile` listed → agent; zip64 → agent; UTF-8 text with no NUL → agent; else neither
-- [ ] T008 [P] [US1] Test `importKind` in `webui/app/lib/importKind.test.ts` with zips built in the test, a Vizierfile, random bytes, an empty file, and an app file named `.vz`
-- [ ] T009 [US1] In `design/src/components/Shell/Rail.tsx` add `onImport?: () => void` and `importLabel?: string`: a second dashed tile after the plus, with the down arrow; `receiving` lights this tile instead of the plus. Add a story in `design/src/components/Shell/Shell.stories.tsx`
-- [ ] T010 [US1] Create `webui/app/screens/shell/openImportFile.ts`: refuse several files ("Choose one file"); run `importKind`; agent → `openImport` (today's permission rule); app → where apps are off say "Apps are part of the desktop app", else hand to the app import (until T031 exists, a toast); neither → "That isn't an agent or app file. Nothing was changed."
-- [ ] T011 [US1] In `webui/app/screens/shell/ShellRail.tsx` remove the "Import agent" create choice, pass `onImport` (shown when the person may create agents or apps are on) with label "Import agent or app" or "Import agent", and a hidden file input (`accept=".vz,.vzapp,.Vizierfile,Vizierfile"`, `multiple` so the several-files message can be shown) calling `openImportFile`
-- [ ] T012 [US1] In `webui/app/lib/importDrop.ts` add `.vzapp` to the named files, let `may` be true when either kind can be imported, and pass **all** dropped files on (no more "first one wins"); keep the rule that files among other attachments stay with the message box. In `webui/app/screens/agents/import/ImportDrop.tsx` call `openImportFile` and use the hint "An agent or app file" [r4]. Update `webui/app/lib/importDrop.test.ts`
-- [ ] T013 [US1] Before replacing an agent import that is `ready` or creating, ask "Discard this import?" in `webui/app/screens/agents/openImport.ts` (store the pending file in `webui/app/lib/importDraft.ts`, draw the dialog in `webui/app/routes/agent-import.tsx`); extend `webui/app/screens/agents/openImport.test.ts`
-- [ ] T014 [P] [US1] Make import point down and export point up everywhere: `webui/app/lib/shortcuts/actions.ts` (`import-agent` → download, `export-agent` → upload), `webui/app/screens/search/pages.ts`, `webui/app/routes/agent-config.tsx`, `webui/app/routes/settings-appearance.tsx`, `design/src/components/Shell/ContextSidebar.tsx`; search for other import or export buttons. Saving an ordinary file keeps the down arrow
-- [ ] T015 [US1] Add rail and drop rules to `DESIGN.md`, update `docs/src/configuration/rail.md` and the export/import row of `docs/feature-map.md`
+- [X] T007 [P] [US1] Create `webui/app/lib/importKind.ts`: `importKind(file): Promise<'agent' | 'app' | 'neither'>` by content (research R2): read the zip end record and central directory; `vizier-app.json` listed → app; `Vizierfile` listed → agent; zip64 → agent; UTF-8 text with no NUL → agent; else neither
+- [X] T008 [P] [US1] Test `importKind` in `webui/app/lib/importKind.test.ts` with zips built in the test, a Vizierfile, random bytes, an empty file, and an app file named `.vz`
+- [X] T009 [US1] In `design/src/components/Shell/Rail.tsx` add `onImport?: () => void` and `importLabel?: string`: a second dashed tile after the plus, with the down arrow; `receiving` lights this tile instead of the plus. Add a story in `design/src/components/Shell/Shell.stories.tsx`
+- [X] T010 [US1] Create `webui/app/screens/shell/openImportFile.ts`: refuse several files ("Choose one file"); run `importKind`; agent → `openImport` (today's permission rule); app → where apps are off say "Apps are part of the desktop app", else hand to the app import (until T031 exists, a toast); neither → "That isn't an agent or app file. Nothing was changed."
+- [X] T011 [US1] In `webui/app/screens/shell/ShellRail.tsx` remove the "Import agent" create choice, pass `onImport` (shown when the person may create agents or apps are on) with label "Import agent or app" or "Import agent", and a hidden file input (`accept=".vz,.vzapp,.Vizierfile,Vizierfile"`, `multiple` so the several-files message can be shown) calling `openImportFile`
+- [X] T012 [US1] In `webui/app/lib/importDrop.ts` add `.vzapp` to the named files, let `may` be true when either kind can be imported, and pass **all** dropped files on (no more "first one wins"); keep the rule that files among other attachments stay with the message box. In `webui/app/screens/agents/import/ImportDrop.tsx` call `openImportFile` and use the hint "An agent or app file" [r4]. Update `webui/app/lib/importDrop.test.ts`
+- [X] T013 [US1] Before replacing an agent import that is `ready` or creating, ask "Discard this import?" in `webui/app/screens/agents/openImport.ts` (store the pending file in `webui/app/lib/importDraft.ts`, draw the dialog in `webui/app/routes/agent-import.tsx`); extend `webui/app/screens/agents/openImport.test.ts`
+- [X] T014 [P] [US1] Make import point down and export point up everywhere: `webui/app/lib/shortcuts/actions.ts` (`import-agent` → download, `export-agent` → upload), `webui/app/screens/search/pages.ts`, `webui/app/routes/agent-config.tsx`, `webui/app/routes/settings-appearance.tsx`, `design/src/components/Shell/ContextSidebar.tsx`; search for other import or export buttons. Saving an ordinary file keeps the down arrow
+- [X] T015 [US1] Add rail and drop rules to `DESIGN.md`, update `docs/src/configuration/rail.md` and the export/import row of `docs/feature-map.md`
 
 **Checkpoint**: quickstart §1.
 
@@ -53,9 +53,9 @@
 
 **Independent Test**: open Export, press Export, import the file elsewhere and compare with the screen.
 
-- [ ] T016 [US2] Rewrite `webui/app/routes/agent-export.tsx` as one screen [e1] with sections Always, Memory and files, Connections, Automation, keeping `startingChoice`, `exportFile`, the `export_items_gone` notice and the barred/failed states. Each row opens its list with `?open=<memory|channel|addon|mcp|schedules|triggers>` and a back link [e2], with today's search and paging (`GroupList`, `PickAll`)
-- [ ] T017 [US2] In the same file add the states [e3–e5] on `StepBar`: busy with indeterminate progress and a Cancel that aborts; saved with a notice naming the file and folder ("your downloads" without one) and that keys are not in it, buttons "Export again" and "Done"; failed with the reason and "Try again". Choices survive every state
-- [ ] T018 [US2] Delete `webui/app/screens/agents/export/ReviewStep.tsx`, and reduce `MemoryStep.tsx`, `ConnectionsStep.tsx` and `AutomationStep.tsx` to what the one screen and its lists use
+- [X] T016 [US2] Rewrite `webui/app/routes/agent-export.tsx` as one screen [e1] with sections Always, Memory and files, Connections, Automation, keeping `startingChoice`, `exportFile`, the `export_items_gone` notice and the barred/failed states. Each row opens its list with `?open=<memory|channel|addon|mcp|schedules|triggers>` and a back link [e2], with today's search and paging (`GroupList`, `PickAll`)
+- [X] T017 [US2] In the same file add the states [e3–e5] on `StepBar`: busy with indeterminate progress and a Cancel that aborts; saved with a notice naming the file and folder ("your downloads" without one) and that keys are not in it, buttons "Export again" and "Done"; failed with the reason and "Try again". Choices survive every state
+- [X] T018 [US2] Delete `webui/app/screens/agents/export/ReviewStep.tsx`, and reduce `MemoryStep.tsx`, `ConnectionsStep.tsx` and `AutomationStep.tsx` to what the one screen and its lists use
 
 **Checkpoint**: quickstart §2.1.
 
@@ -65,11 +65,11 @@
 
 **Independent Test**: a connection without a key; switch it off and the question goes; switch it on, press Continue and the field has the focus.
 
-- [ ] T019 [US3] In `webui/app/lib/importDraft.ts` make `stepOf` know two steps (`choose`, `review`), and count in `setUpOf` only what is kept; order the problems as the page draws them. Update `webui/app/lib/importDraft.test.ts`
-- [ ] T020 [P] [US3] If `design/src/components/EntryList/` cannot hold a field under a row, add that slot with a story [i2]
-- [ ] T021 [US3] Merge `webui/app/screens/agents/import/SetupStep.tsx` into `ChooseStep.tsx`: each connection has a switch and, while on, its missing fields directly under it; the model, secrets and collections sections appear as today when needed; footer "N left to set up" / "Everything is set up"; Continue focuses the first missing field and its helper says how to go on [i2]
-- [ ] T022 [US3] Create `webui/app/screens/agents/import/ReviewStep.tsx`: a summary whose rows lead back to Choose, the model's line and notes, and "Edit settings" opening `AgentSettings` at `?step=settings` with a way back to the summary; server refusals on a setting open it there [i3]
-- [ ] T023 [US3] Update `webui/app/routes/agent-import.tsx`: steps "What to bring" and "Review"; receiving is a state that moves on by itself [i1]; unreadable offers "Choose another file" [i0]; `BesideCard` beside both steps; Create sends the same `ImportChoices` as today. Trim `UploadStep.tsx` to the receiving and failed states
+- [X] T019 [US3] In `webui/app/lib/importDraft.ts` make `stepOf` know two steps (`choose`, `review`), and count in `setUpOf` only what is kept; order the problems as the page draws them. Update `webui/app/lib/importDraft.test.ts`
+- [X] T020 [P] [US3] If `design/src/components/EntryList/` cannot hold a field under a row, add that slot with a story [i2]
+- [X] T021 [US3] Merge `webui/app/screens/agents/import/SetupStep.tsx` into `ChooseStep.tsx`: each connection has a switch and, while on, its missing fields directly under it; the model, secrets and collections sections appear as today when needed; footer "N left to set up" / "Everything is set up"; Continue focuses the first missing field and its helper says how to go on [i2]
+- [X] T022 [US3] Create `webui/app/screens/agents/import/ReviewStep.tsx`: a summary whose rows lead back to Choose, the model's line and notes, and "Edit settings" opening `AgentSettings` at `?step=settings` with a way back to the summary; server refusals on a setting open it there [i3]
+- [X] T023 [US3] Update `webui/app/routes/agent-import.tsx`: steps "What to bring" and "Review"; receiving is a state that moves on by itself [i1]; unreadable offers "Choose another file" [i0]; `BesideCard` beside both steps; Create sends the same `ImportChoices` as today. Trim `UploadStep.tsx` to the receiving and failed states
 
 **Checkpoint**: quickstart §2.2.
 
@@ -79,12 +79,12 @@
 
 **Independent Test**: nothing waiting, two waiting, no agents; wide and phone.
 
-- [ ] T024 [P] [US4] In `design/src/components/AgentFaces/AgentFaces.tsx` add the state `waiting` (amber dot, ", waiting for you" for assistive technology); update its story
-- [ ] T025 [US4] Rewrite `webui/app/screens/home/QuietHome.tsx`: greeting, faces (waiting and failed), at most 3 waiting lines (2 on a phone) with agent, matter and action and "N more", and the composer docked at the foot with the same padding and width as `webui/app/screens/chat/ChatView.tsx`. Remove the resume line, the chat link and "working" headline variants; keep the "could not be loaded" line. One agent: no faces, but New and Import stay on a phone. Update `webui/app/lib/home.ts` and `home.test.ts`
-- [ ] T026 [US4] In `webui/app/routes/home.tsx` remove the "New agent" button and let `QuietHome` own its scroll and dock
-- [ ] T027 [US4] Phone tiles [h4]: "New" (opens the rail's create choices: export `RailCreateDialog` from `design/src/components/Shell/`) and "Import" (the same file input and `openImportFile` as the rail), after the faces; the Apps list stays below
-- [ ] T028 [US4] In `webui/app/screens/home/FirstRun.tsx` add the third choice "Import" — "From a file exported from Vizier." [h3]; it opens the file window and `openImportFile`
-- [ ] T029 [US4] Update the Home rules in `DESIGN.md` and the Home row of `docs/feature-map.md`
+- [X] T024 [P] [US4] In `design/src/components/AgentFaces/AgentFaces.tsx` add the state `waiting` (amber dot, ", waiting for you" for assistive technology); update its story
+- [X] T025 [US4] Rewrite `webui/app/screens/home/QuietHome.tsx`: greeting, faces (waiting and failed), at most 3 waiting lines (2 on a phone) with agent, matter and action and "N more", and the composer docked at the foot with the same padding and width as `webui/app/screens/chat/ChatView.tsx`. Remove the resume line, the chat link and "working" headline variants; keep the "could not be loaded" line. One agent: no faces, but New and Import stay on a phone. Update `webui/app/lib/home.ts` and `home.test.ts`
+- [X] T026 [US4] In `webui/app/routes/home.tsx` remove the "New agent" button and let `QuietHome` own its scroll and dock
+- [X] T027 [US4] Phone tiles [h4]: "New" (opens the rail's create choices: export `RailCreateDialog` from `design/src/components/Shell/`) and "Import" (the same file input and `openImportFile` as the rail), after the faces; the Apps list stays below
+- [X] T028 [US4] In `webui/app/screens/home/FirstRun.tsx` add the third choice "Import" — "From a file exported from Vizier." [h3]; it opens the file window and `openImportFile`
+- [X] T029 [US4] Update the Home rules in `DESIGN.md` and the Home row of `docs/feature-map.md`
 
 **Checkpoint**: quickstart §3. All P1 stories work.
 
@@ -94,15 +94,15 @@
 
 **Independent Test**: export without data and import: empty tables. With data: same rows and files.
 
-- [ ] T030 [US5] Create `app/src-tauri/src/apps/bundle.rs` (add `zip` to `app/src-tauri/Cargo.toml`, version and features as the root `Cargo.toml`; register the module in `apps/mod.rs`): `export(app_id, with_data, dest)` of the **running** version with the latest version's migrations, written beside `dest` and renamed; `inspect(path) -> Preview` doing checks 1–5; `add(path, driver) -> AppRecord` doing checks 6–7, built in `<account>/.import-<uuid>/` and renamed last. Add the 2 GiB unpacked limit to `apps/limits.rs`; remove stale `.import-*` folders in `AppStore::open`
-- [ ] T031 [US5] In `app/src-tauri/src/apps/database.rs` add the schema comparison and `quick_check` of research R4, opening the incoming file with the same hardening as `open`
-- [ ] T032 [US5] Tests in `app/src-tauri/src/apps/bundle_tests.rs`: round trip with and without data (rows and file bytes equal), imported twice gives two apps, and one refusal per rule of the contract, including an added trigger, an added view, a wrong hash, an unknown entry, an entry named `../x`, an oversize page and a newer `format`; each leaves the account folder unchanged
-- [ ] T033 [US5] In `app/src-tauri/src/apps/routes.rs` add `GET /apps/{id}/export/summary` (422 for a draft); in `apps/host.rs` make `download` also answer `/apps/{id}/export?data=0|1` (`contracts/desktop-app.md`); test in `apps/routes_tests.rs`
-- [ ] T034 [US5] Create `app/src-tauri/src/apps/staging.rs` (temporary files by id, dropped when idle) and the commands `app_file_begin`, `app_file_part`, `app_file_inspect`, `app_file_add`, `app_file_discard` in `app/src-tauri/src/shell.rs`, registered in both handler lists; `app_file_add` checks the driver as `POST /apps` does and emits `apps://changed`
-- [ ] T035 [US5] Add those calls to `webui/app/api/transport/common.ts` and `tauri.ts` (parts of 4 MiB), and the export summary and `saveAppExport` to `webui/app/api/endpoints/apps.ts`
-- [ ] T036 [US5] Create `webui/app/screens/apps/ExportApp.tsx` [a2, a3]: "Data and files" off by default (a `data` prop turns it on), the file name and size, the warning that anyone with the file can read the data, then "Saved to <folder>"; add "Export app" (up arrow) to `webui/app/screens/apps/AppMenu.tsx`, hidden for drafts, shown when locked; wire in `AppView.tsx`
-- [ ] T037 [US5] Create `webui/app/stores/appImport.ts` (states of data-model.md; asks before replacing), `webui/app/routes/import-app.tsx` [a4] with the notice, App, Tools it offers, Data, Driver and "Add app"; add `/import-app` to `webui/app/routes.ts` and `webui/app/screens/shell/pages.ts`; make `openImportFile.ts` send app files there. With no usable agent, "Add app" still works
-- [ ] T038 [P] [US5] Describe app files in `docs/src/configuration/apps.md` (remove the line that says apps cannot be exported or moved), `docs/architecture/apps.md` and `docs/feature-map.md`
+- [X] T030 [US5] Create `app/src-tauri/src/apps/bundle.rs` (add `zip` to `app/src-tauri/Cargo.toml`, version and features as the root `Cargo.toml`; register the module in `apps/mod.rs`): `export(app_id, with_data, dest)` of the **running** version with the latest version's migrations, written beside `dest` and renamed; `inspect(path) -> Preview` doing checks 1–5; `add(path, driver) -> AppRecord` doing checks 6–7, built in `<account>/.import-<uuid>/` and renamed last. Add the 2 GiB unpacked limit to `apps/limits.rs`; remove stale `.import-*` folders in `AppStore::open`
+- [X] T031 [US5] In `app/src-tauri/src/apps/database.rs` add the schema comparison and `quick_check` of research R4, opening the incoming file with the same hardening as `open`
+- [X] T032 [US5] Tests in `app/src-tauri/src/apps/bundle_tests.rs`: round trip with and without data (rows and file bytes equal), imported twice gives two apps, and one refusal per rule of the contract, including an added trigger, an added view, a wrong hash, an unknown entry, an entry named `../x`, an oversize page and a newer `format`; each leaves the account folder unchanged
+- [X] T033 [US5] In `app/src-tauri/src/apps/routes.rs` add `GET /apps/{id}/export/summary` (422 for a draft); in `apps/host.rs` make `download` also answer `/apps/{id}/export?data=0|1` (`contracts/desktop-app.md`); test in `apps/routes_tests.rs`
+- [X] T034 [US5] Create `app/src-tauri/src/apps/staging.rs` (temporary files by id, dropped when idle) and the commands `app_file_begin`, `app_file_part`, `app_file_inspect`, `app_file_add`, `app_file_discard` in `app/src-tauri/src/shell.rs`, registered in both handler lists; `app_file_add` checks the driver as `POST /apps` does and emits `apps://changed`
+- [X] T035 [US5] Add those calls to `webui/app/api/transport/common.ts` and `tauri.ts` (parts of 4 MiB), and the export summary and `saveAppExport` to `webui/app/api/endpoints/apps.ts`
+- [X] T036 [US5] Create `webui/app/screens/apps/ExportApp.tsx` [a2, a3]: "Data and files" off by default (a `data` prop turns it on), the file name and size, the warning that anyone with the file can read the data, then "Saved to <folder>"; add "Export app" (up arrow) to `webui/app/screens/apps/AppMenu.tsx`, hidden for drafts, shown when locked; wire in `AppView.tsx`
+- [X] T037 [US5] Create `webui/app/stores/appImport.ts` (states of data-model.md; asks before replacing), `webui/app/routes/import-app.tsx` [a4] with the notice, App, Tools it offers, Data, Driver and "Add app"; add `/import-app` to `webui/app/routes.ts` and `webui/app/screens/shell/pages.ts`; make `openImportFile.ts` send app files there. With no usable agent, "Add app" still works
+- [X] T038 [P] [US5] Describe app files in `docs/src/configuration/apps.md` (remove the line that says apps cannot be exported or moved), `docs/architecture/apps.md` and `docs/feature-map.md`
 
 **Checkpoint**: quickstart §4.
 

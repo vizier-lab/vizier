@@ -94,6 +94,23 @@ While an app is open, its page can offer tools to the driver, so you can ask for
 screen, such as "highlight the habits I missed". Only the tools the app's current version lists are
 offered, and only in the app's chat.
 
+## Export and import
+
+**Export app** in the app's menu writes the app to one `.vzapp` file: the version it is running, its
+tables' design, its name, description and icon. **Data and files** is off unless you turn it on; with
+it, the file also holds every row and every kept file. The file is not encrypted, so anyone who has it
+can read what is in it. It never holds conversations, the driver, earlier versions or the lock, so a
+locked app can be exported, and what you import is unlocked.
+
+To import one, use **Import** on the rail or drop the file on the window, in the desktop app. You see
+the app's name, the tools it offers, how much data comes with it and who will drive it before anything
+of it runs. **Add app** adds it as a new app at version 1; nothing you already have is changed. An app
+runs in a sandbox, but its driver reads its tool descriptions and its page can send chat messages
+after you press something in it, so only import files from people you trust.
+
+A file is refused, with nothing added, when it is damaged or changed, was made by a newer Vizier, or is
+over the limits below (2 GiB unpacked).
+
 ## Remove an app
 
 **Remove** in the app's menu deletes the app with its versions, data and kept files, after a
@@ -114,6 +131,6 @@ conversations stay as ordinary conversations of their agents.
 
 ## What apps do not do
 
-- Apps cannot be shared, exported, imported or moved to another computer.
+- Apps cannot be shared from within Vizier. To move one, export it as a file.
 - Apps do not run on their own: no schedules, and no scripts that use the agent's tools.
 - Apps made by an earlier version of Vizier do not open. Their data is left where it was.

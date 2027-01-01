@@ -109,6 +109,7 @@ impl AppStore {
                 page_sha256,
                 manifest,
                 refuse_if_locked: true,
+                summary: None,
             },
         )?;
         if matches!(saved, Saved::Added { .. }) {

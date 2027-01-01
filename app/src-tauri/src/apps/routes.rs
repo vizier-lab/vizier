@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{
+    bundle::BundleError,
     database::{AppDatabase, QueryMode, StateSaved},
     frame::ABILITIES,
     limits::{MAX_DESCRIPTION_CHARS, MAX_ICON_BYTES, MAX_NAME_CHARS, PAGE_QUERY},
@@ -224,6 +225,14 @@ impl Routes<'_> {
                 Ok((entries, None))
             }
             ("GET", ["apps", id]) => Ok((self.detail(&self.own(id)?)?, None)),
+            ("GET", ["apps", id, "export", "summary"]) => {
+                self.own(id)?;
+                match self.store.export_summary(id) {
+                    Ok(summary) => Ok((serde_json::to_value(summary)?, None)),
+                    Err(BundleError::Refused(why)) => Err(refused(422, "not_saved", why)),
+                    Err(BundleError::Other(e)) => Err(Fail::Internal(e)),
+                }
+            }
             ("PATCH", ["apps", id]) => self.update(id, input(body)?),
             ("DELETE", ["apps", id]) => {
                 if !self.store.remove(id)? {
@@ -453,6 +462,7 @@ impl Routes<'_> {
                     page_sha256,
                     manifest,
                     refuse_if_locked: false,
+                    summary: None,
                 },
             )?;
             if let Some(state) = &request.state {

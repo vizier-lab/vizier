@@ -1,4 +1,5 @@
 import { importKind } from '../../lib/importKind'
+import { IMPORT_APP_PATH, useAppImport } from '../../stores/appImport'
 import { useCapabilities } from '../../stores/capabilities'
 import { toast } from '../../stores/toasts'
 import { openImport } from '../agents/openImport'
@@ -25,5 +26,6 @@ export async function openImportFile(files: File[], navigate: (href: string) => 
         toast.error('Apps are part of the desktop app', 'Nothing was changed.')
         return
     }
-    toast.info('Apps can’t be imported yet', 'Nothing was changed.')
+    useAppImport.getState().choose(file)
+    navigate(IMPORT_APP_PATH)
 }

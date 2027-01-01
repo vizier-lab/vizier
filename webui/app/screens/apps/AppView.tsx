@@ -21,6 +21,7 @@ import { useTurns, whenClosed } from '../../stores/turns'
 import { ChatView, type ChatChrome } from '../chat/ChatView'
 import { AppChatHeader } from './AppChatHeader'
 import { AppMenu } from './AppMenu'
+import { ExportApp } from './ExportApp'
 import { ConnectionBanner } from '../shared/ConnectionBanner'
 import { AppPage } from './AppPage'
 import { stopTest, useTestRuns } from '../../lib/apps/testRun'
@@ -115,7 +116,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
     const menuAnchor = useRef<HTMLSpanElement>(null)
     const [sheet, setSheet] = useState(false)
     // Which of the app menu's dialogs is open.
-    const [dialog, setDialog] = useState<'rename' | 'data' | 'remove' | null>(null)
+    const [dialog, setDialog] = useState<'rename' | 'data' | 'remove' | 'export' | null>(null)
     const closeDialog = () => setDialog(null)
     useEffect(() => {
         setHistory(false)
@@ -190,6 +191,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                     onRename={() => setDialog('rename')}
                     onVersions={() => setHistory(true)}
                     onData={() => setDialog('data')}
+                    onExport={() => setDialog('export')}
                     onLock={() => setLocked(!app.locked)}
                     onRemove={() => setDialog('remove')}
                 />
@@ -204,6 +206,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
             />
             <RenameApp app={app} open={dialog === 'rename'} onClose={closeDialog} />
             <RemoveApp app={app} open={dialog === 'remove'} onClose={closeDialog} />
+            <ExportApp app={app} open={dialog === 'export'} onClose={closeDialog} />
             <Tables app={app} open={dialog === 'data'} onClose={closeDialog} />
             {app.draft ? <DraftEmpty driverName={driver?.name} /> : <AppPage app={app} topicId={topicId} reloads={reloads} />}
         </div>

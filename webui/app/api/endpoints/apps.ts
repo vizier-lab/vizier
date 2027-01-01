@@ -1,6 +1,7 @@
 // Agent apps live on the person's own computer: the desktop app answers `/apps` itself, for
 // whichever account is active.
 import { api, queryString } from '../client'
+import { transport } from '../transport'
 
 export type AppDriver = { agent_id: string; name: string }
 
@@ -113,6 +114,14 @@ export const appFileContent = (appId: string, fileId: string) =>
     api.get<{ name: string; media_type: string; content: string }>(`${base(appId)}/files/${encodeURIComponent(fileId)}`)
 
 export const appTables = (appId: string) => api.get<AppTable[]>(`${base(appId)}/db/tables`)
+
+export type AppExportSummary = { filename: string; rows: number; files: number; bytes_without_data: number; bytes_with_data: number }
+
+export const appExportSummary = (appId: string) => api.get<AppExportSummary>(`${base(appId)}/export/summary`)
+
+/** Through the system's save dialog, as the app's own file. */
+export const saveAppExport = (appId: string, filename: string, data: boolean, signal?: AbortSignal) =>
+    transport.saveFile(`${base(appId)}/export?data=${data ? 1 : 0}`, filename, undefined, signal)
 
 /** Where the whole database downloads from. */
 export const appDatabasePath = (appId: string) => `${base(appId)}/db/download`

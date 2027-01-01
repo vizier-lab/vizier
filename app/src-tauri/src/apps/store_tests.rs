@@ -71,6 +71,7 @@ fn a_locked_or_stale_app_refuses_the_save() {
         page_sha256: staged.page_sha256.unwrap(),
         manifest: staged.manifest,
         refuse_if_locked: true,
+        summary: None,
     };
     assert_eq!(store.save(&app.id, change).unwrap(), Saved::Stale { current: 0, latest: 0 });
 }
@@ -122,4 +123,19 @@ fn no_id_reaches_outside_the_account() {
         assert!(store.database(bad).is_err(), "{bad:?}");
     }
     assert!(AppStore::open(dir.path(), "../x").is_err());
+}
+
+#[test]
+fn a_record_that_does_not_say_who_named_it_is_protected() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let app = store.create("", None, None).unwrap();
+    assert_eq!((app.name.as_str(), app.name_by_person, app.icon_by_person), ("Untitled app", false, false));
+
+    let mut old = serde_json::to_value(&app).unwrap();
+    for field in ["picture", "name_by_person", "icon_by_person"] {
+        old.as_object_mut().unwrap().remove(field);
+    }
+    let read: AppRecord = serde_json::from_value(old).unwrap();
+    assert!(read.name_by_person && read.icon_by_person && read.picture.is_none());
 }
