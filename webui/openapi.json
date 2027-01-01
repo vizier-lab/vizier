@@ -30946,8 +30946,13 @@
           "emoji": {
             "type": "string"
           },
+          "kind": {
+            "$ref": "#/components/schemas/ReactorKind",
+            "description": "Whether a person or an agent reacted."
+          },
           "user_id": {
-            "type": "string"
+            "type": "string",
+            "description": "The person's name, or the agent's id."
           },
           "user_name": {
             "type": [
@@ -30956,6 +30961,14 @@
             ]
           }
         }
+      },
+      "ReactorKind": {
+        "type": "string",
+        "description": "Who a reaction is from. Agent ids and usernames are separate namespaces and can be equal.",
+        "enum": [
+          "person",
+          "agent"
+        ]
       },
       "ReadImageToolSettings": {
         "type": "object",

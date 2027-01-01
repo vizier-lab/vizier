@@ -31,7 +31,7 @@ description: "Task list for agent reactions"
 - [X] T007 In `CORE/channels/reactions.rs`, decide the allowed target by `change.reactor.kind`: `Person` targets an agent `Message`/`AudioReply` response (unchanged, same "ignored" outcome); `Agent` targets a `Request` whose `entry.vizier_session.0` equals the reactor id, whose content is `Chat`, `AudioChat`, `Prompt` or `AudioPrompt`, and which has neither `scheduled_task` nor `trigger` set. Put that request test in a `pub fn is_person_message(request: &VizierRequest) -> bool` for reuse by the tool. Keep the emoji length check. Add unit tests: agent on a person message applies; agent on its own reply is ignored; another agent's conversation is ignored; person on own message is still ignored; an agent and a person with the same id stay two reactions and one cannot remove the other's. Add `audio_prompt` to the target row in `specs/107-agent-reactions/data-model.md`.
 - [X] T008 [P] Add `stale_agent_reaction_refused` to `CORE/storage/sqlite/fence_tests.rs` covering the agent add and remove (stale owner refused, current owner succeeds), and list it in that file's `postgres_tests!`.
 - [X] T009 [P] Add storage tests in `CORE/storage/sqlite/reaction.rs`: a table created with the old schema is rebuilt with its rows marked `person` and a second run changes nothing; `kind` round-trips through `list_reactions` and `list_session_history`.
-- [ ] T010 Run `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`, commit the changed `.proto` files and `crates/vizier-schema/proto/vizier/v1/field-numbers.lock`, and add `kind?: 'person' | 'agent'` to `ReactionEntry` in `webui/app/api/frames.ts` (regenerate `webui/app/api/schema.d.ts` the way `webui/package.json` does it).
+- [X] T010 Run `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`, commit the changed `.proto` files and `crates/vizier-schema/proto/vizier/v1/field-numbers.lock`, and add `kind?: 'person' | 'agent'` to `ReactionEntry` in `webui/app/api/frames.ts` (regenerate `webui/app/api/schema.d.ts` the way `webui/package.json` does it).
 
 **Checkpoint**: `cargo test --workspace` passes; behaviour is unchanged.
 
@@ -98,8 +98,8 @@ description: "Task list for agent reactions"
 
 - [X] T035 [P] Update `docs/feature-map.md` (agent reactions entry points), `docs/architecture/tools.md` (the direct tool, its session filter, and the empty finish) and the user docs in `docs/src/` (`api-integration/rest-api.md`: reaction `kind`, reactions on a person's message, empty `content`).
 - [X] T036 [P] Add two checklist entries to issue #82 with `gh`: the `message_reaction` table rebuild in `init_reaction_schema` (with PostgreSQL `0038`), and the defaulted `ReactionEntry.kind`.
-- [ ] T037 Run `cargo test --workspace`, `cargo clippy --workspace --all-targets`, `just web-check`, the `design/` tests, and `cargo clippy --all-targets` in `app/src-tauri/`; fix what this change introduced.
-- [ ] T038 Walk every step of [quickstart.md](quickstart.md) on a running binary with a dummyplug agent, compare both themes with `design/mockups/agent-reactions.html`, and check two open tabs, a Discord or Telegram tool list unchanged, and a restart.
+- [X] T037 Run `cargo test --workspace`, `cargo clippy --workspace --all-targets`, `just web-check`, the `design/` tests, and `cargo clippy --all-targets` in `app/src-tauri/`; fix what this change introduced.
+- [X] T038 Walk every step of [quickstart.md](quickstart.md) on a running binary with a dummyplug agent, compare both themes with `design/mockups/agent-reactions.html`, and check two open tabs, a Discord or Telegram tool list unchanged, and a restart.
 
 ---
 

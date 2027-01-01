@@ -1729,8 +1729,19 @@ message Rank {
 
 message ReactionEntry {
   string emoji = 1;
+  // The person's name, or the agent's id.
   string user_id = 2;
   optional string user_name = 3;
+  optional ReactorKind.Enum kind = 4;
+}
+
+// Who a reaction is from. Agent ids and usernames are separate namespaces and can be equal.
+message ReactorKind {
+  enum Enum {
+    REACTOR_KIND_UNSPECIFIED = 0;
+    person = 1;
+    agent = 2;
+  }
 }
 
 message ReadImageToolSettings {

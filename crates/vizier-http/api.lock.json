@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 16
+    "minor": 17
   },
   "openapi": {
     "components": {
@@ -18136,6 +18136,9 @@
             "emoji": {
               "type": "string"
             },
+            "kind": {
+              "$ref": "#/components/schemas/ReactorKind"
+            },
             "user_id": {
               "type": "string"
             },
@@ -18151,6 +18154,13 @@
             "emoji"
           ],
           "type": "object"
+        },
+        "ReactorKind": {
+          "enum": [
+            "person",
+            "agent"
+          ],
+          "type": "string"
         },
         "ReadImageToolSettings": {
           "properties": {

@@ -165,8 +165,9 @@ impl ReactToMessage {
                 format!("Your person sent no message in this conversation at {sent_at}."),
             )
         };
-        // Compared as a moment, so the same time written in another offset still matches.
-        let at = DateTime::parse_from_rfc3339(sent_at.trim()).map_err(|_| not_found())?.timestamp();
+        // Compared as a moment, so the same time written in another offset still matches. The
+        // frontmatter shows whole seconds; a finer time picks between messages of one second.
+        let at = DateTime::parse_from_rfc3339(sent_at.trim()).map_err(|_| not_found())?;
         let history = self
             .storage
             .list_session_history(ctx.session.clone(), None, None, None)
@@ -175,8 +176,8 @@ impl ReactToMessage {
         history
             .iter()
             .filter_map(person_message)
-            .filter(|(_, request)| request.timestamp.timestamp() == at)
-            .max_by_key(|(_, request)| request.timestamp)
+            .filter(|(_, request)| request.timestamp.timestamp() == at.timestamp())
+            .max_by_key(|(_, request)| (request.timestamp == at, request.timestamp))
             .map(named)
             .ok_or_else(not_found)
     }
@@ -382,7 +383,8 @@ mod tests {
     async fn another_message_is_named_by_when_it_was_sent() {
         let tool = ReactToMessage::for_tests();
         let (first, twin) = (wrote(&tool, &chat("t"), at(0)).await, at(5));
-        let earlier = wrote(&tool, &chat("t"), twin).await;
+        let earlier_at = twin + Duration::milliseconds(100);
+        let earlier = wrote(&tool, &chat("t"), earlier_at).await;
         let later = wrote(&tool, &chat("t"), twin + Duration::milliseconds(400)).await;
         let elsewhere = wrote(&tool, &chat("other"), at(9)).await;
         let ctx = turn(chat("t"), Some(&later));
@@ -391,6 +393,10 @@ mod tests {
         assert_eq!(on(&tool, &first).await, ["👍"]);
         assert_eq!(react(&tool, &ctx, "👍", false, sent(5)).await, ReactStatus::Ok);
         assert_eq!((on(&tool, &earlier).await.len(), on(&tool, &later).await.len()), (0, 1));
+        // A finer time than the frontmatter's tells the two apart.
+        let exact = Some(earlier_at.to_rfc3339());
+        assert_eq!(react(&tool, &ctx, "👍", false, exact).await, ReactStatus::Ok);
+        assert_eq!(on(&tool, &earlier).await, ["👍"]);
         // The same moment in another offset.
         let utc = at(0).with_timezone(&chrono::Utc).to_rfc3339();
         assert_eq!(react(&tool, &ctx, "🎉", false, Some(utc)).await, ReactStatus::Ok);
