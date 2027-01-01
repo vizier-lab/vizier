@@ -11,6 +11,7 @@ service Auth {
   rpc ClearUnverifiedConnection(ClearUnverifiedConnectionRequest) returns (ClearUnverifiedConnectionResponse);
   rpc CreateApiKey(CreateApiKeyRequest) returns (CreateApiKeyRpcResponse);
   rpc DeleteApiKey(DeleteApiKeyRequest) returns (DeleteApiKeyResponse);
+  rpc GetMyProfile(GetMyProfileRequest) returns (GetMyProfileResponse);
   rpc GetRail(GetRailRequest) returns (GetRailResponse);
   rpc ListApiKeys(ListApiKeysRequest) returns (ListApiKeysResponse);
   rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
@@ -18,6 +19,7 @@ service Auth {
   rpc PreviewConnection(PreviewConnectionRequest) returns (PreviewConnectionResponse);
   rpc RedeemConnection(RedeemConnectionRequest) returns (RedeemConnectionResponse);
   rpc UnlinkConnection(UnlinkConnectionRequest) returns (UnlinkConnectionResponse);
+  rpc UpdateMyProfile(UpdateMyProfileRequest) returns (UpdateMyProfileResponse);
   rpc UpdateRail(UpdateRailRequest) returns (UpdateRailResponse);
 }
 
@@ -65,6 +67,31 @@ message DeleteApiKeyRequest {
 }
 
 message DeleteApiKeyResponse {
+}
+
+message GetMyProfileRequest {
+}
+
+message GetMyProfileResponse {
+  GetMyProfileResponseData data = 1;
+}
+
+message GetMyProfileResponseData {
+  repeated string alias = 1;
+  optional string bio = 2;
+  optional string discord_id = 3;
+  optional string discord_username = 4;
+  optional string display_name = 5;
+  Look look = 6;
+  // What the agents this person talks to are told. Nobody else sees it.
+  optional string notes = 7;
+  // The address of the photo shown instead of the drawn face.
+  optional string photo = 8;
+  optional string telegram_id = 9;
+  optional string telegram_username = 10;
+  string user_id = 11;
+  // The new account has not answered "This is you" yet.
+  bool welcome = 12;
 }
 
 message GetRailRequest {
@@ -176,6 +203,49 @@ message UnlinkConnectionRequest {
 }
 
 message UnlinkConnectionResponse {
+}
+
+message UpdateMyProfileRequest {
+  repeated string alias = 1;
+  optional AvatarKind.Enum avatar = 2;
+  // At most 120 characters. Empty clears it.
+  optional string bio = 3;
+  optional string discord_id = 4;
+  optional string discord_username = 5;
+  // At most 60 characters. Empty clears it, and the username is shown.
+  optional string display_name = 6;
+  Look look = 7;
+  // What the agents this person talks to are told, at most 2,000 characters. Empty clears it.
+  optional string notes = 8;
+  // The id of a picture the caller uploaded, for a new photo: square, 64 to 1,024 px, a PNG,
+  // JPEG or WebP of at most 2 MB.
+  optional string photo_upload = 9;
+  optional string telegram_id = 10;
+  optional string telegram_username = 11;
+  // `true` ends the new account's first step for good.
+  optional bool welcome_done = 12;
+}
+
+message UpdateMyProfileResponse {
+  UpdateMyProfileResponseData data = 1;
+}
+
+message UpdateMyProfileResponseData {
+  repeated string alias = 1;
+  optional string bio = 2;
+  optional string discord_id = 3;
+  optional string discord_username = 4;
+  optional string display_name = 5;
+  Look look = 6;
+  // What the agents this person talks to are told. Nobody else sees it.
+  optional string notes = 7;
+  // The address of the photo shown instead of the drawn face.
+  optional string photo = 8;
+  optional string telegram_id = 9;
+  optional string telegram_username = 10;
+  string user_id = 11;
+  // The new account has not answered "This is you" yet.
+  bool welcome = 12;
 }
 
 message UpdateRailRequest {

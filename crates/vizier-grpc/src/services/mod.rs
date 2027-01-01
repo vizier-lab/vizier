@@ -34,6 +34,7 @@ mod integrations;
 mod live;
 mod notifications;
 mod overview;
+mod people;
 mod providers;
 mod search;
 mod server;
@@ -367,6 +368,9 @@ pub fn add_all(
         .add_service(limited!(auth_server::AuthServer::new(auth::AuthRpcs(
             api.clone()
         ))))
+        .add_service(limited!(people_server::PeopleServer::new(
+            people::PeopleRpcs(api.clone())
+        )))
         .add_service(limited!(catalogue_server::CatalogueServer::new(
             catalogue::CatalogueRpcs(api.clone())
         )))

@@ -111,7 +111,7 @@ message RevokeShareResponse {
 }
 
 message SearchSharePeopleRequest {
-  // Prefix match on username (≥ 2 characters)
+  // Prefix match on username or display name (≥ 2 characters)
   string q = 1;
 }
 
@@ -120,8 +120,13 @@ message SearchSharePeopleResponse {
 }
 
 // A matching user for naming in `specific` audience (`GET /shares/people?q=`).
-// Returns only `user_id` and `username` (no email or role leaks).
+// Only what identifies them and how they are shown.
 message SearchSharePeopleResponseData {
   string user_id = 1;
   string username = 2;
+  Look look = 3;
+  // The display name, or the username without one.
+  string name = 4;
+  // The address of the photo shown instead of the drawn face.
+  optional string photo = 5;
 }

@@ -374,3 +374,29 @@ fn a_tokens_expiry_says_how_long_the_socket_may_live() {
     // An API key or the desktop principal does not expire this way.
     assert_eq!(TokenExpiry::NEVER.remaining(400), None);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn everyone_hears_that_a_person_changed_but_not_about_notes() {
+    use vizier_core::service::{people, profile};
+    let fx = start(300).await;
+    let (olive_id, olive) = fx.person("olive", false).await;
+    let (_, pat) = fx.person("pat", false).await;
+    let mut own = fx.connect(&olive).await;
+    let mut other = fx.connect(&pat).await;
+    for socket in [&mut own, &mut other] {
+        assert_eq!(frame(socket).await["type"], "hello");
+    }
+    let services = fx.services();
+    let me = services.principal_for(&olive_id, AuthMethod::Jwt).await.unwrap();
+    let change = |changes| profile::update(&services, &me, changes);
+
+    change(profile::ProfileChanges { notes: Some("private".into()), ..Default::default() }).await.unwrap();
+    assert_eq!(next(&mut other, Duration::from_millis(700)).await, Ok(None), "notes are nobody else's news");
+
+    change(profile::ProfileChanges { display_name: Some("Olive O.".into()), ..Default::default() }).await.unwrap();
+    for socket in [&mut own, &mut other] {
+        assert_eq!(frame(socket).await, json!({ "type": "person_changed", "user_id": olive_id }));
+    }
+    let seen = people::by_ids(&services, std::slice::from_ref(&olive_id)).await.unwrap();
+    assert_eq!(seen[0].name, "Olive O.");
+}

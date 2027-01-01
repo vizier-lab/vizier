@@ -9,6 +9,7 @@ use vizier_core::service::api_keys::ApiKeyResponse;
 use vizier_core::service::rail::RailUpdate;
 use vizier_http::api::v1::auth::{
     ChangePasswordRequest, CreateApiKeyRequest, CreateApiKeyResponse, LoginRequest, LoginResponse,
+    UpdateUserProfileRequest, profile_response,
 };
 
 pub struct AuthRpcs(pub Api);
@@ -102,6 +103,18 @@ impl Auth for AuthRpcs {
                 Ok(()) => Ok(String::new()),
                 Err(e) => Err(e),
             }
+        })
+        .await
+    }
+
+    async fn get_my_profile(
+        &self,
+        request: Request<proto::GetMyProfileRequest>,
+    ) -> Result<Response<proto::GetMyProfileResponse>, Status> {
+        let (user, _) = self.0.caller(request, "get_my_profile").await?;
+        serve(async {
+            let profile = vizier_core::service::profile::get(&self.0.svc, &user).await?;
+            Ok(profile_response(profile))
         })
         .await
     }
@@ -222,6 +235,23 @@ impl Auth for AuthRpcs {
                 Ok(()) => Ok(()),
                 Err(e) => Err(e),
             }
+        })
+        .await
+    }
+
+    async fn update_my_profile(
+        &self,
+        request: Request<proto::UpdateMyProfileRequest>,
+    ) -> Result<Response<proto::UpdateMyProfileResponse>, Status> {
+        let (user, message) = self.0.caller(request, "update_my_profile").await?;
+        let mut req: UpdateUserProfileRequest = input(&message, &[])?;
+        // Proto cannot tell an empty list from one not sent, and a change to a bio must not
+        // clear the other names.
+        req.alias = req.alias.filter(|alias| !alias.is_empty());
+        serve(async {
+            let updated =
+                vizier_core::service::profile::update(&self.0.svc, &user, req.into()).await?;
+            Ok(profile_response(updated))
         })
         .await
     }

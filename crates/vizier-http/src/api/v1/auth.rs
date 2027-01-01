@@ -22,8 +22,8 @@ pub use vizier_core::service::{
     users::UserResponse,
 };
 use vizier_core::{
-    service::{ServiceError, Services, api_keys, profile, roles, setup, users},
-    storage::user::UserProfile,
+    service::{ServiceError, Services, api_keys, people, profile, roles, setup, users},
+    storage::user::{Look, UserProfile},
 };
 
 pub(crate) fn services(state: &HTTPState) -> Services {
@@ -38,7 +38,8 @@ pub(crate) fn err<T: Serialize + Clone>(e: ServiceError) -> models::response::Re
     )
 }
 
-fn profile_response(p: UserProfile) -> UserProfileResponse {
+/// A stored profile as its own person gets it.
+pub fn profile_response(p: UserProfile) -> UserProfileResponse {
     UserProfileResponse {
         user_id: p.user_id,
         discord_id: p.discord_id,
@@ -46,6 +47,12 @@ fn profile_response(p: UserProfile) -> UserProfileResponse {
         telegram_id: p.telegram_id,
         telegram_username: p.telegram_username,
         alias: p.alias,
+        display_name: p.display_name,
+        bio: p.bio,
+        notes: p.notes,
+        look: p.look,
+        photo: p.photo.as_deref().map(people::photo_url),
+        welcome: p.welcome,
     }
 }
 
@@ -149,6 +156,15 @@ pub struct CurrentUserResponse {
     pub permissions: Vec<String>,
     /// Whether the user has a password (the desktop owner may not).
     pub has_password: bool,
+    /// The display name, or the username without one.
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look: Option<Look>,
+    /// The address of the photo shown instead of the drawn face.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photo: Option<String>,
+    /// The new account has not answered "This is you" yet.
+    pub welcome: bool,
 }
 
 #[derive(Debug, Serialize, Clone, utoipa::ToSchema)]
@@ -159,8 +175,19 @@ pub struct UserProfileResponse {
     pub telegram_id: Option<String>,
     pub telegram_username: Option<String>,
     pub alias: Vec<String>,
+    pub display_name: Option<String>,
+    pub bio: Option<String>,
+    /// What the agents this person talks to are told. Nobody else sees it.
+    pub notes: Option<String>,
+    /// The saved drawn face. Absent means the one drawn from the id.
+    pub look: Option<Look>,
+    /// The address of the photo shown instead of the drawn face.
+    pub photo: Option<String>,
+    /// The new account has not answered "This is you" yet.
+    pub welcome: bool,
 }
 
+/// What to change; an absent field keeps what is stored.
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateUserProfileRequest {
     pub discord_id: Option<String>,
@@ -168,6 +195,40 @@ pub struct UpdateUserProfileRequest {
     pub telegram_id: Option<String>,
     pub telegram_username: Option<String>,
     pub alias: Option<Vec<String>>,
+    /// At most 60 characters. Empty clears it, and the username is shown.
+    pub display_name: Option<String>,
+    /// At most 120 characters. Empty clears it.
+    pub bio: Option<String>,
+    /// What the agents this person talks to are told, at most 2,000 characters. Empty clears it.
+    pub notes: Option<String>,
+    /// The drawn face to keep. Kept too while a photo is shown.
+    pub look: Option<Look>,
+    /// Which face is shown. `drawn` deletes the photo.
+    pub avatar: Option<profile::AvatarKind>,
+    /// The id of a picture the caller uploaded, for a new photo: square, 64 to 1,024 px, a PNG,
+    /// JPEG or WebP of at most 2 MB.
+    pub photo_upload: Option<String>,
+    /// `true` ends the new account's first step for good.
+    pub welcome_done: Option<bool>,
+}
+
+impl From<UpdateUserProfileRequest> for profile::ProfileChanges {
+    fn from(req: UpdateUserProfileRequest) -> Self {
+        Self {
+            discord_id: req.discord_id,
+            discord_username: req.discord_username,
+            telegram_id: req.telegram_id,
+            telegram_username: req.telegram_username,
+            alias: req.alias,
+            display_name: req.display_name,
+            bio: req.bio,
+            notes: req.notes,
+            look: req.look,
+            avatar: req.avatar,
+            photo_upload: req.photo_upload,
+            welcome_done: req.welcome_done.unwrap_or_default(),
+        }
+    }
 }
 
 #[utoipa::path(
@@ -223,6 +284,10 @@ pub async fn get_current_user(
             role_name: current.role_name,
             permissions: user.permissions.clone(),
             has_password: current.has_password,
+            name: current.profile.display_name.unwrap_or_else(|| user.username.clone()),
+            look: current.profile.look,
+            photo: current.profile.photo.as_deref().map(people::photo_url),
+            welcome: current.profile.welcome,
         },
     )
 }
@@ -484,8 +549,7 @@ pub async fn list_users(
         Ok(found) => found,
         Err(e) => return err(e),
     };
-    let response: Vec<UserResponse> = found.into_iter().map(UserResponse::from).collect();
-    page::respond(response, &users::UserListing, &query)
+    page::respond(found, &users::UserListing, &query)
 }
 
 pub async fn create_user(
@@ -497,7 +561,7 @@ pub async fn create_user(
         return err(ServiceError::Internal("HTTP channel not configured".into()));
     }
     match users::create(&services(&state), &user, &req.username, &req.password, req.role_id).await {
-        Ok((created, role_name)) => api_response(StatusCode::CREATED, UserResponse::from((created, role_name))),
+        Ok((created, role_name)) => api_response(StatusCode::CREATED, UserResponse::new(created, role_name, None)),
         Err(e) => err(e),
     }
 }
@@ -537,6 +601,13 @@ pub async fn delete_user(
     }
 }
 
+#[utoipa::path(
+    get,
+    tag = "auth",
+    operation_id = "get_my_profile",
+    path = "/auth/users/me/profile",
+    responses((status = 200, description = "The caller's own profile", body = APIResponse<UserProfileResponse>))
+)]
 pub async fn get_my_profile(
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
@@ -547,19 +618,24 @@ pub async fn get_my_profile(
     }
 }
 
+#[utoipa::path(
+    put,
+    tag = "auth",
+    operation_id = "update_my_profile",
+    path = "/auth/users/me/profile",
+    request_body = UpdateUserProfileRequest,
+    responses(
+        (status = 200, description = "The profile as now stored", body = APIResponse<UserProfileResponse>),
+        (status = 413, description = "`photo_too_large`"),
+        (status = 422, description = "`too_long`, `bad_look`, `bad_photo`, `photo_not_found` or `connect_required`; nothing was changed")
+    )
+)]
 pub async fn update_my_profile(
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
     Json(req): Json<UpdateUserProfileRequest>,
 ) -> axum::response::Response {
-    let changes = profile::ProfileChanges {
-        discord_id: req.discord_id,
-        discord_username: req.discord_username,
-        telegram_id: req.telegram_id,
-        telegram_username: req.telegram_username,
-        alias: req.alias,
-    };
-    match profile::update(&services(&state), &user, changes).await {
+    match profile::update(&services(&state), &user, req.into()).await {
         Ok(updated) => api_response(StatusCode::OK, profile_response(updated)).into_response(),
         Err(e) => crate::error::ApiError(e).into_response(),
     }
