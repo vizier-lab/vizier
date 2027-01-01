@@ -14,6 +14,7 @@ export const ACTIVITY_LABEL: Record<Activity, string> = {
     indexing: 'Indexing',
     app: 'Apps',
     reflection: 'Reflection',
+    action_review: 'Action review',
 }
 
 export const KIND_LABEL: Record<UsageKind, string> = {

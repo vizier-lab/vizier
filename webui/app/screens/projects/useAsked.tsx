@@ -7,7 +7,7 @@ import { projectHost, useProjects } from '../../stores/projects'
 import { toast } from '../../stores/toasts'
 import { useWorkspace } from './workspace'
 
-const STARTER = `${JSON.stringify({ permissions: { preset: 'balanced' } }, null, 2)}\n`
+const STARTER = `${JSON.stringify({ permissions: { preset: 'auto' } }, null, 2)}\n`
 
 /** One thing that waits for the person. */
 export type Asked = {
@@ -93,8 +93,8 @@ function useSettingsAsked(onAnswered: (words: string) => void): Asked | null {
         ? {
               onReview: missing ? undefined : review,
               onAccept: missing ? () => void act(async () => (await projectHost()).save(scope, change.file, STARTER, ''), `Created ${change.file}`) : undefined,
-              acceptLabel: 'Create it with balanced',
-              children: change.problem,
+              acceptLabel: 'Create it with Auto',
+              children: missing ? `${change.problem} With Auto, a second model checks each command against what you asked for, and asks you only when it can’t tell. It can be wrong, and it is not a sandbox.` : change.problem,
           }
         : {
               changes: change.widens,

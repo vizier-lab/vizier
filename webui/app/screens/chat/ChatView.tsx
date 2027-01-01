@@ -87,6 +87,8 @@ export type ChatChrome = {
     tail?: ReactNode
     /** Stands over the messages, between the header and the composer, which both stay. The messages keep their place under it. */
     surface?: ReactNode
+    /** Under a stretch of the agent's work: what there is to say of the calls it made there. */
+    callNote?: (calls: ClientCallView[]) => ReactNode
     /** More for the slash menu, and what `@` offers. */
     skills?: SkillMenuItem[]
     mentions?: ComposerMentions
@@ -557,7 +559,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 renderClientCalls(turn, running, clientContext)
                             }
                             trailCalls={(turns: Turn[], turn: Turn, running) =>
-                                renderTrailCalls(turns, turn, running, clientContext)
+                                renderTrailCalls(turns, turn, running, clientContext, chrome?.callNote)
                             }
                             questions={(turn: Turn) =>
                                 renderQuestions(turn, state.refusals, (answer) =>

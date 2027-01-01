@@ -1,8 +1,9 @@
-import { DecisionIcon, EmptyState, Icon, MockupIcon, OutlineLabel, OutlineLine, OutlineNext, OutlineSection, ProjectFacts, RequirementIcon } from '@vizier/design'
+import { DecisionIcon, EmptyState, Icon, MockupIcon, OutlineLabel, OutlineLine, OutlineNext, OutlineSection, PresetMenu, ProjectFacts, RequirementIcon } from '@vizier/design'
 import { useState } from 'react'
-import { decisionState, openDecisions, provenOf, specFor, splitHeading, type Requirement, type SpecDocument, type SpecMockup } from '../../lib/projects'
+import { decisionState, openDecisions, presetOptions, provenOf, specFor, splitHeading, type Requirement, type SpecDocument, type SpecMockup } from '../../lib/projects'
 import { read, write } from '../../lib/remember'
-import { useProjects } from '../../stores/projects'
+import { projectHost, useProjects } from '../../stores/projects'
+import { toast } from '../../stores/toasts'
 import { SpecPicker } from './SpecPicker'
 import { doneOf, Tasks } from './review/StructuredDocument'
 import { useSpec } from './useSpec'
@@ -23,7 +24,7 @@ function useFolds(projectId: string) {
 
 /** What steers the agent in this project, and the spec this conversation works on, with every document beside it to go to. Without one, that is said and nothing is asked. */
 export function SpecSideTab() {
-    const { scope, view, workspace } = useWorkspace()
+    const { scope, agentName, view, workspace } = useWorkspace()
     const { specs } = workspace
     const path = view.spec && specs.includes(view.spec) ? view.spec : specFor(specs, workspace.state?.branch)
     const { value: spec } = useSpec(path)
@@ -32,13 +33,15 @@ export function SpecSideTab() {
     const [folds, fold] = useFolds(scope.projectId)
 
     if (!workspace.state) return null
-    const { preset, settings, instructions } = workspace.state
+    const { preset, presets, settings, instructions } = workspace.state
+    const choose = (next: string) =>
+        void projectHost()
+            .then((host) => host.choosePreset(scope, next))
+            .catch((e: unknown) => toast.error('That was not changed', e instanceof Error ? e.message : undefined))
     const facts = (
         <ProjectFacts
-            facts={[
-                { key: 'preset', label: preset, title: `Allowed here: ${preset}`, warn: !!settings, onSelect: () => show(scope, '.vizier/settings.json') },
-                ...instructions.map((file) => ({ key: file, label: file, title: `Instructions: ${file}`, onSelect: () => show(scope, file) })),
-            ]}
+            lead={<PresetMenu label={`What ${agentName} may do here`} value={preset} warn={!!settings} options={presetOptions(presets)} onChoose={choose} onOpenSettings={() => show(scope, '.vizier/settings.json')} />}
+            facts={instructions.map((file) => ({ key: file, label: file, title: `Instructions: ${file}`, onSelect: () => show(scope, file) }))}
         />
     )
     if (!path)

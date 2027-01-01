@@ -360,7 +360,7 @@ export function mockProjects(): ProjectTransport {
         state: async (scope) => {
             const folder = at(scope)
             const { preset, change } = settingsOf(scope.projectId, folder)
-            return { branch: branchOf(scope), worktree: !!session(scope)?.worktree, changed: changedIn(folder), preset, settings: change, instructions: ['AGENTS.md', 'CLAUDE.md'].filter((p) => p in folder.now) }
+            return { branch: branchOf(scope), worktree: !!session(scope)?.worktree, changed: changedIn(folder), preset, presets: ['cautious', 'balanced', 'auto', 'free'], settings: change, instructions: ['AGENTS.md', 'CLAUDE.md'].filter((p) => p in folder.now) }
         },
         tree: async (scope, path) => {
             const { now } = at(scope)
@@ -419,6 +419,15 @@ export function mockProjects(): ProjectTransport {
             accepted.add(`${scope.projectId}:${sha256}`)
             changed(scope.projectId)
         },
+        choosePreset: async (scope, preset) => {
+            const text = `${JSON.stringify({ permissions: { preset } }, null, 2)}\n`
+            at(scope).now['.vizier/settings.json'] = text
+            accepted.add(`${scope.projectId}:${digest(text)}`)
+            changed(scope.projectId, ['.vizier/settings.json'])
+        },
+        // Nothing is called here, so there was nothing to review.
+        reviews: async () => [],
+        overrule: async () => {},
         approvals: async (scope) => approvals.get(scopeKey(scope)) ?? [],
         answer: async (scope, id, answer) => {
             await wait(250)

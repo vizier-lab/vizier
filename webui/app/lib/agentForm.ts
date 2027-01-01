@@ -4,10 +4,10 @@ import type { ModelSummary } from '../api/endpoints/catalogue'
 import { effortLabel, type Effort } from './effort'
 
 /** Work other than chats that can have a model and a thinking effort of its own. */
-export const ACTIVITIES = ['learning', 'scheduled', 'triggers'] as const
+export const ACTIVITIES = ['learning', 'scheduled', 'triggers', 'review'] as const
 export type ActivityKey = (typeof ACTIVITIES)[number]
 
-export const ACTIVITY_LABEL: Record<ActivityKey, string> = { learning: 'Learning', scheduled: 'Scheduled tasks', triggers: 'Triggers' }
+export const ACTIVITY_LABEL: Record<ActivityKey, string> = { learning: 'Learning', scheduled: 'Scheduled tasks', triggers: 'Triggers', review: 'Action review' }
 
 /** An empty provider and model follow the chat's; an empty effort follows the chat's too, or is the model's own default when the model is another one. */
 export type ActivityForm = { provider: string; model: string; effort: Effort | '' }
@@ -209,7 +209,7 @@ export const emptyForm = (): AgentForm => ({
     provider: '',
     model: '',
     effort: '',
-    activities: { learning: SAME_AS_CHAT, scheduled: SAME_AS_CHAT, triggers: SAME_AS_CHAT },
+    activities: { learning: SAME_AS_CHAT, scheduled: SAME_AS_CHAT, triggers: SAME_AS_CHAT, review: SAME_AS_CHAT },
     systemPrompt: '',
     profile: {},
     avatarUrl: '',
@@ -346,6 +346,7 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
             learning: toSetting(f.activities.learning),
             scheduled: toSetting(f.activities.scheduled),
             triggers: toSetting(f.activities.triggers),
+            review: toSetting(f.activities.review),
         },
         system_prompt: f.systemPrompt.trim() ? f.systemPrompt : null,
         thinking_depth: num(f.thinkingDepth) ?? 100,
@@ -441,6 +442,7 @@ export function fromDetail(d: AgentDetail): AgentForm {
             learning: fromSetting(d.activities?.learning),
             scheduled: fromSetting(d.activities?.scheduled),
             triggers: fromSetting(d.activities?.triggers),
+            review: fromSetting(d.activities?.review),
         },
         systemPrompt: d.system_prompt ?? '',
         profile: d.profile ?? {},

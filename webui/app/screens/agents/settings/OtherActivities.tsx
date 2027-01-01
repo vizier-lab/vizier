@@ -19,6 +19,7 @@ const ABOUT: Record<ActivityKey, string> = {
         'With a model or an effort of its own, it reads each chat again at full price instead of reusing what the chat already paid for.',
     scheduled: 'Used by every task run, and by replies inside that run.',
     triggers: 'Used by every run a trigger starts, and by replies inside that run.',
+    review: 'Checks what the agent is about to do in a project set to Auto, in your place. A small, fast model is enough.',
 }
 
 /** The model and the thinking effort of the work that isn't a chat; each follows the chat until changed. */
@@ -80,7 +81,7 @@ function Activity({ name, form, error, onChange, open, onOpen }: ActivityProps) 
                 <EffortSelect
                     value={setting.effort}
                     model={info}
-                    unset={own ? 'Model default' : `Same as chat (${chatEffort ? effortLabel(chatEffort) : 'Model default'})`}
+                    unset={name === 'review' ? 'Low' : own ? 'Model default' : `Same as chat (${chatEffort ? effortLabel(chatEffort) : 'Model default'})`}
                     onChange={(effort) => onChange({ effort })}
                 />
             </div>

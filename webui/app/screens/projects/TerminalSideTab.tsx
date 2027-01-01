@@ -8,7 +8,7 @@ import { useWorkspace } from './workspace'
 /** Every command that ran in the folder for this conversation, the agent's and the person's. */
 export function TerminalSideTab() {
     const { scope, agentName, workspace } = useWorkspace()
-    const { runs } = workspace
+    const { runs, reviews } = workspace
     // The newest is open unless the person closed it; the others as they left them.
     const [toggled, setToggled] = useState<Record<string, boolean>>({})
     const end = useRef<HTMLDivElement>(null)
@@ -31,6 +31,7 @@ export function TerminalSideTab() {
                     exitCode={r.exit_code}
                     duration={r.duration_ms === null ? undefined : duration(r.duration_ms)}
                     by={r.by === 'person' ? 'You' : agentName}
+                    reviewed={reviews.find((v) => v.run_id === r.id)?.reason}
                     output={r.output}
                     truncated={r.truncated}
                     open={toggled[r.id] ?? r === newest}

@@ -36,6 +36,10 @@ it('starts a turn for an answer only when the call that asked is over', async ()
     expect(clientEvent).not.toHaveBeenCalled()
     await host.answer(scope, 'x', 'once')
     expect(clientEvent).toHaveBeenCalledWith('a', 't', 'Go on.', undefined, 'c1')
+    api.post.mockResolvedValueOnce({ resume: { call_id: 'c2', text: 'Again.' } })
+    await host.overrule(scope, 'v/1')
+    expect(api.post).toHaveBeenLastCalledWith('/projects/p%2F1/reviews/v%2F1/allow?session=t')
+    expect(clientEvent).toHaveBeenLastCalledWith('a', 't', 'Again.', undefined, 'c2')
 })
 
 it('leaves the files of an agent at work alone', async () => {

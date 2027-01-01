@@ -13,6 +13,7 @@ export type Activity =
     | 'indexing'
     | 'app'
     | 'reflection'
+    | 'action_review'
 
 /** What kind of model call: every completion is `text`. */
 export type UsageKind = 'text' | 'image' | 'speech' | 'transcription' | 'embedding'

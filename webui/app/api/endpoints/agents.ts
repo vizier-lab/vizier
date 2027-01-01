@@ -88,7 +88,7 @@ export type AgentSpeech = {
 /** `GET /agents/{id}`. */
 /** One activity's own model and thinking effort; what is left out follows the chat's. */
 export type ActivitySetting = { provider?: string | null; model?: string | null; effort?: Effort | null }
-export type Activities = { learning?: ActivitySetting | null; scheduled?: ActivitySetting | null; triggers?: ActivitySetting | null }
+export type Activities = { learning?: ActivitySetting | null; scheduled?: ActivitySetting | null; triggers?: ActivitySetting | null; review?: ActivitySetting | null }
 
 export type AgentDetail = {
     agent_id: string

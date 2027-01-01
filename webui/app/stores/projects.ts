@@ -15,6 +15,7 @@ import {
     type ProjectBranch,
     type ProjectFile,
     type ProjectPage,
+    type ProjectReview,
     type ProjectRun,
     type ProjectSession,
     type ProjectSkill,
@@ -35,6 +36,7 @@ export type ProjectEvent =
     | { type: 'changed'; projectId: string; paths: string[] }
     | { type: 'run'; projectId: string; topicId: string; run: ProjectRun }
     | { type: 'approval'; projectId: string; topicId: string }
+    | { type: 'review'; projectId: string; topicId: string }
 
 /** Saving, when the file on disk is not the one that was read. */
 export class ChangedOnDisk extends Error {}
@@ -68,6 +70,12 @@ export type ProjectTransport = {
     /** `worktree`: in a folder of its own, for this conversation only. */
     branch: (scope: Scope, name: string, how: { create: boolean; worktree: boolean }) => Promise<void>
     acceptSettings: (scope: Scope, sha256: string) => Promise<void>
+    /** Chooses what the agent may do here, in the person's own settings file. Choosing is accepting it. */
+    choosePreset: (scope: Scope, preset: string) => Promise<void>
+    /** What was decided in the person's place, oldest first. */
+    reviews: (scope: Scope) => Promise<ProjectReview[]>
+    /** Lets through once what the reviewer turned back, and tells the agent. */
+    overrule: (scope: Scope, reviewId: string) => Promise<void>
     approvals: (scope: Scope) => Promise<ProjectApproval[]>
     answer: (scope: Scope, approvalId: string, answer: ApprovalAnswer) => Promise<void>
     runs: (scope: Scope) => Promise<ProjectRun[]>
@@ -121,6 +129,7 @@ export type WorkspaceView = {
 export type Workspace = {
     state: ProjectState | null
     approvals: ProjectApproval[]
+    reviews: ProjectReview[]
     runs: ProjectRun[]
     specs: string[]
     /** Goes up with every change in the folder: what is on screen is read again. */
@@ -195,7 +204,7 @@ export const setProjectHost = (host: ProjectTransport | null) => {
 }
 
 export const NEW_VIEW: WorkspaceView = { main: 'chat', side: null, review: { files: [], active: null }, spec: null, leftAt: null, page: '', changedOnly: false, folders: [] }
-export const NO_WORKSPACE: Workspace = { state: null, approvals: [], runs: [], specs: [], version: 0, error: null }
+export const NO_WORKSPACE: Workspace = { state: null, approvals: [], reviews: [], runs: [], specs: [], version: 0, error: null }
 
 const kept = new Map<string, WorkspaceView>()
 
@@ -289,6 +298,7 @@ export const useProjects = create<ProjectsStore>()((set, get) => {
                     if (event.type === 'approval') void get().refreshSessions(scope.projectId)
                     if (event.type === 'changed' || event.topicId !== scope.topicId) return
                     if (event.type === 'approval') void host.approvals(scope).then((approvals) => patch(key, { approvals }))
+                    else if (event.type === 'review') void host.reviews(scope).then((reviews) => patch(key, { reviews }))
                     else patch(key, ({ runs }) => ({ runs: runs.some((r) => r.id === event.run.id) ? runs.map((r) => (r.id === event.run.id ? event.run : r)) : [...runs, event.run] }))
                 })
                 const look = () => {
@@ -315,8 +325,8 @@ export const useProjects = create<ProjectsStore>()((set, get) => {
             const key = scopeKey(scope)
             try {
                 const host = await projectHost()
-                const [state, approvals, runs, specs] = await Promise.all([host.state(scope), host.approvals(scope), host.runs(scope), host.specs(scope)])
-                patch(key, (w) => ({ state, approvals, runs, specs, version: w.version + 1, error: null }))
+                const [state, approvals, reviews, runs, specs] = await Promise.all([host.state(scope), host.approvals(scope), host.reviews(scope), host.runs(scope), host.specs(scope)])
+                patch(key, (w) => ({ state, approvals, reviews, runs, specs, version: w.version + 1, error: null }))
                 await get().refreshSessions(scope.projectId)
             } catch (e) {
                 patch(key, { error: words(e) })

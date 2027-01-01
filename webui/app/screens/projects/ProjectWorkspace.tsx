@@ -28,6 +28,7 @@ import { ProjectReferencesContext } from '../shared/references'
 import { ProjectBrowserTab } from './ProjectBrowserTab'
 import { ProjectSidePanel } from './ProjectSidePanel'
 import { ReviewSurface } from './review/ReviewSurface'
+import { ReviewedCalls } from './ReviewedCalls'
 import { useAsked } from './useAsked'
 import { useProjectConversation } from './useProjectConversation'
 import { baseName, useWorkspace, WorkspaceContext } from './workspace'
@@ -181,6 +182,7 @@ function Workspace({ project, onNavigate, ready }: { project: Project; onNavigat
                             {strip.words}
                         </ActivityStrip>
                     ),
+                    callNote: (calls) => calls.some((c) => workspace.reviews.some((r) => r.call_id === c.callId)) && <ReviewedCalls calls={calls} />,
                     skills,
                     mentions,
                 }}

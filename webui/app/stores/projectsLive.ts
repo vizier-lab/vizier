@@ -3,7 +3,7 @@
 
 import { api, ApiError, queryString } from '../api/client'
 import { transport } from '../api/transport'
-import type { ProjectBranch, ProjectFile, ProjectRun, ProjectSession, ProjectSkill, ProjectSpec, ProjectState, ProjectSuggestion, ProjectApproval, Project, Scope, TreeEntry } from '../lib/projects'
+import type { ProjectBranch, ProjectFile, ProjectReview, ProjectRun, ProjectSession, ProjectSkill, ProjectSpec, ProjectState, ProjectSuggestion, ProjectApproval, Project, Scope, TreeEntry } from '../lib/projects'
 import { topicKey } from './connection'
 import { ChangedOnDisk, type ProjectEvent, type ProjectTransport } from './projects'
 import { useTurns } from './turns'
@@ -14,6 +14,12 @@ const at = (scope: Scope, rest: string, query: Record<string, string> = {}) => o
 const working = (agentId: string, topicId: string) => {
     const topic = useTurns.getState().topics[topicKey(agentId, topicId)]
     return !!topic && topic.phase !== 'idle'
+}
+
+/** What the person just said yes to. The call that asked is over, so the agent is told in a turn of its own. */
+type Resume = { resume: { call_id: string; text: string } | null }
+const tell = (scope: Scope, { resume }: Resume) => {
+    if (resume) useTurns.getState().clientEvent(scope.agentId, scope.topicId, resume.text, undefined, resume.call_id)
 }
 
 /** Whether changing a conversation's branch would change files under an agent at work. */
@@ -55,11 +61,10 @@ export function liveProjects(): ProjectTransport {
         },
         acceptSettings: (scope, sha256) => api.post<void>(at(scope, 'settings/accept'), { sha256 }),
         approvals: (scope) => api.get<ProjectApproval[]>(at(scope, 'approvals')),
-        answer: async (scope, approvalId, answer) => {
-            const { resume } = await api.post<{ resume: { call_id: string; text: string } | null }>(at(scope, `approvals/${encodeURIComponent(approvalId)}`), { answer })
-            // The call that asked is over, so the agent is told in a turn of its own.
-            if (resume) useTurns.getState().clientEvent(scope.agentId, scope.topicId, resume.text, undefined, resume.call_id)
-        },
+        answer: async (scope, approvalId, answer) => tell(scope, await api.post<Resume>(at(scope, `approvals/${encodeURIComponent(approvalId)}`), { answer })),
+        choosePreset: (scope, preset) => api.post<void>(at(scope, 'settings/preset'), { preset }),
+        reviews: (scope) => api.get<ProjectReview[]>(at(scope, 'reviews')),
+        overrule: async (scope, reviewId) => tell(scope, await api.post<Resume>(at(scope, `reviews/${encodeURIComponent(reviewId)}/allow`))),
         runs: (scope) => api.get<ProjectRun[]>(at(scope, 'runs')),
         run: (scope, command) => api.post<ProjectRun>(at(scope, 'runs'), { command }),
         stop: (scope, runId) => api.post<void>(at(scope, `runs/${encodeURIComponent(runId)}/stop`)),

@@ -37,6 +37,8 @@ export type ProjectState = {
     changed: ChangedFile[]
     /** The preset in force. */
     preset: string
+    /** Every one there is to choose, the project's own included. */
+    presets: string[]
     settings: SettingsChange | null
     /** The instruction files the agent works under. */
     instructions: string[]
@@ -67,6 +69,40 @@ export type ProjectApproval = {
     intent?: string
     /** What "Always allow" would write; none where no rule would stop the question. */
     rule?: string
+}
+
+/** What a second model decided in the person's place, under the `auto` preset. */
+export type ProjectReview = {
+    id: string
+    call_id: string
+    kind: ProjectApproval['kind']
+    /** The command, or the path. */
+    target: string
+    /** `overruled`: turned back, and the person allowed it once after all. */
+    outcome: 'allowed' | 'refused' | 'overruled'
+    reason: string
+    /** The person's words it rested on. */
+    asked_in?: string
+    /** The command that ran on it. */
+    run_id?: string
+}
+
+const PRESETS: Record<string, { label: string; about: string }> = {
+    cautious: { label: 'Cautious', about: 'Asks before it changes a file or runs anything but the tests.' },
+    balanced: { label: 'Balanced', about: 'Changes files freely, asks before each command.' },
+    auto: { label: 'Auto', about: 'A second model checks each command against what you asked for, and asks you only when it can’t tell.' },
+    free: { label: 'Free', about: 'Runs commands without a check. Still asks before it pushes or deletes.' },
+}
+
+/** The presets to choose from, in words. One of the project's own keeps its name, whatever it is. */
+export const presetOptions = (names: string[]) => names.map((id) => ({ id, ...(PRESETS[id] ?? { label: id, about: 'Written in this project’s settings.' }) }))
+
+/** The reviews of one stretch of work: every one turned back, and the newest of the others. */
+export function shownReviews(reviews: ProjectReview[], calls: string[], limit = 4): { shown: ProjectReview[]; hidden: number } {
+    const made = reviews.filter((r) => calls.includes(r.call_id))
+    const quiet = made.filter((r) => r.outcome === 'allowed')
+    const folded = new Set(quiet.slice(0, Math.max(0, quiet.length - limit)))
+    return { shown: made.filter((r) => !folded.has(r)), hidden: folded.size }
 }
 
 export type ProjectRun = {
