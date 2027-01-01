@@ -6,6 +6,7 @@
 // `thinking`/`tool_choice`: those only set the live label. That is what lets a page reopened
 // mid-turn, or a second tab, draw the same trail as the tab that sent the message.
 
+import { asTyped } from './hostSkills'
 import { referenceMetadata, type Reference } from './references'
 import type {
     DetachedScriptSnapshot,
@@ -620,7 +621,7 @@ const isRequestOf = ({ content, timestamp, client_timestamp }: StoredRequest, q:
         return typeof content === 'object' && 'audio_chat' in content && JSON.stringify(content.audio_chat[0].content) === JSON.stringify(q.recording.content)
     }
     if (client_timestamp && q.sentAt) return client_timestamp === q.sentAt
-    return typeof content === 'object' && 'chat' in content ? content.chat === storedText(q.text) : stampedNear(timestamp, q.sentAt)
+    return typeof content === 'object' && 'chat' in content ? asTyped(content.chat) === storedText(q.text) : stampedNear(timestamp, q.sentAt)
 }
 
 /** Whether a stored entry is the request of a message drawn as waiting. */

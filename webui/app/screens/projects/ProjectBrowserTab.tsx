@@ -64,7 +64,7 @@ function PageTextTab() {
         <div className="flex min-h-0 flex-1 flex-col pt-(--surface-top)">
             <AddressBar url={page?.url} address={address} onAddress={setAddress} onGo={(url) => void go(url)} />
             <div className="relative flex min-h-0 flex-1 flex-col">
-                <div ref={scroller} className="flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border">
+                <div ref={scroller} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border">
                     {loading ? (
                         <div className="my-auto flex justify-center">
                             <DotLoader label="Loading the page" />

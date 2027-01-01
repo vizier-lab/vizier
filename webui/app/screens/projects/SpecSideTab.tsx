@@ -1,14 +1,12 @@
-import { DecisionIcon, EmptyState, Icon, MockupIcon, OutlineLabel, OutlineLine, OutlineNext, OutlineSection, RequirementIcon, Select } from '@vizier/design'
+import { DecisionIcon, EmptyState, Icon, MockupIcon, OutlineLabel, OutlineLine, OutlineNext, OutlineSection, ProjectFacts, RequirementIcon } from '@vizier/design'
 import { useState } from 'react'
-import { decisionState, openDecisions, provenOf, splitHeading, type Requirement, type SpecDocument, type SpecMockup } from '../../lib/projects'
+import { decisionState, openDecisions, provenOf, specFor, splitHeading, type Requirement, type SpecDocument, type SpecMockup } from '../../lib/projects'
 import { read, write } from '../../lib/remember'
 import { useProjects } from '../../stores/projects'
+import { SpecPicker } from './SpecPicker'
 import { doneOf, Tasks } from './review/StructuredDocument'
 import { useSpec } from './useSpec'
-import { baseName, dirName, useShowFromPanel, useWorkspace } from './workspace'
-
-/** "specs/drops/spec.md" is "drops": the folder says what it is about, not the file. */
-const nameOf = (path: string) => (baseName(path) === 'spec.md' ? baseName(dirName(path)) : baseName(path).replace(/\.md$/, ''))
+import { useShowFromPanel, useWorkspace } from './workspace'
 
 /** What is unfolded, as it was left in this project. */
 function useFolds(projectId: string) {
@@ -23,30 +21,45 @@ function useFolds(projectId: string) {
     return [folds, fold] as const
 }
 
-/** The spec this conversation works on, with every document beside it to go to. Without one, that is said and nothing is asked. */
+/** What steers the agent in this project, and the spec this conversation works on, with every document beside it to go to. Without one, that is said and nothing is asked. */
 export function SpecSideTab() {
     const { scope, view, workspace } = useWorkspace()
     const { specs } = workspace
-    const path = view.spec && specs.includes(view.spec) ? view.spec : (specs[0] ?? null)
+    const path = view.spec && specs.includes(view.spec) ? view.spec : specFor(specs, workspace.state?.branch)
     const { value: spec } = useSpec(path)
     const { view: change, openPage } = useProjects.getState()
     const show = useShowFromPanel()
     const [folds, fold] = useFolds(scope.projectId)
 
     if (!workspace.state) return null
+    const { preset, settings, instructions } = workspace.state
+    const facts = (
+        <ProjectFacts
+            facts={[
+                { key: 'preset', label: preset, title: `Allowed here: ${preset}`, warn: !!settings, onSelect: () => show(scope, '.vizier/settings.json') },
+                ...instructions.map((file) => ({ key: file, label: file, title: `Instructions: ${file}`, onSelect: () => show(scope, file) })),
+            ]}
+        />
+    )
     if (!path)
         return (
-            <EmptyState
-                icon="list-checks"
-                className="my-auto"
-                title="No spec here"
-                message="Small changes don’t need one. For something larger, type /specify in your message and say what must be true."
-            />
+            <>
+                {facts}
+                <EmptyState
+                    icon="list-checks"
+                    className="my-auto"
+                    title="No spec here"
+                    message="Small changes don’t need one. For something larger, type /specify in your message and say what must be true."
+                />
+            </>
         )
-    const picker = specs.length > 1 && (
-        <Select aria-label="Spec" value={path} options={specs.map((value) => ({ value, label: nameOf(value) }))} onChange={(next) => change(scope, { spec: next })} />
+    const picker = (
+        <>
+            {facts}
+            <SpecPicker specs={specs} value={path} onChange={(next) => change(scope, { spec: next })} />
+        </>
     )
-    if (!spec) return picker || null
+    if (!spec) return picker
 
     const active = view.main === 'review' ? view.review.active : null
     /** `inside` are the documents folded in it: closed, it stands for them too. */
@@ -115,12 +128,7 @@ export function SpecSideTab() {
         <>
             {picker}
             <nav aria-label="Spec documents" className="-mx-8 flex flex-col gap-2">
-                <OutlineSection {...section('Spec', [path], true, mockups.flatMap((m) => m.path ?? []))} meta={!spec.agreed && waiting ? <span className="text-retrying">{waiting} to settle</span> : spec.agreed && proven.total ? `${proven.done}/${proven.total} proven` : 'Draft'}>
-                    {waiting > 0 && (
-                        <OutlineLine icon={<Icon name="hand" size={14} className="text-retrying" />} onSelect={() => show(scope, path, { heading: 'settle' })}>
-                            {waiting === 1 ? '1 thing to settle' : `${waiting} things to settle`}
-                        </OutlineLine>
-                    )}
+                <OutlineSection {...section('Spec', [path], true, mockups.flatMap((m) => m.path ?? []))} meta={waiting ? <span className="text-retrying">{waiting} to settle</span> : spec.agreed && proven.total ? `${proven.done}/${proven.total} proven` : 'Draft'}>
                     {spec.stories.map((story) => (
                         <div key={story.id}>
                             <OutlineLabel>{story.title}</OutlineLabel>

@@ -718,7 +718,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                 spoken,
                                 choice,
                                 queue,
-                                references
+                                references,
+                                chrome?.skills?.map((s) => s.name)
                             )
                         }
                         onSendAudio={(attachment, references, words) =>

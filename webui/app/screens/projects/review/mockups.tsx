@@ -1,7 +1,7 @@
 import { MockupActions, MockupCard, MockupStatus } from '@vizier/design'
 import type { ProjectSpec, SpecMockup } from '../../../lib/projects'
 import { projectHost, useProjects } from '../../../stores/projects'
-import { useSpec } from '../useSpec'
+import { useOpenInBrowser, useSpec } from '../useSpec'
 import { useWorkspace } from '../workspace'
 import { HtmlThumbnail } from './HtmlDocument'
 import { answerNote, useAnswer } from './useAnswer'
@@ -26,6 +26,8 @@ export function useOpenMockup() {
 /** A mockup in its story, with a small picture of it. */
 export function StoryMockup({ spec, mockup: m }: { spec: ProjectSpec; mockup: SpecMockup }) {
     const open = useOpenMockup()
+    const browse = useOpenInBrowser()
+    const { path } = m
     const { actions, note } = useMockupAnswer(spec.path, m)
     return (
         <div data-mockup={m.target} className="flex flex-col gap-12 py-8">
@@ -35,6 +37,7 @@ export function StoryMockup({ spec, mockup: m }: { spec: ProjectSpec; mockup: Sp
                 note={answerNote(m)}
                 preview={m.path && m.state !== 'missing' ? <HtmlThumbnail path={m.path} version={m.sha256} width={180} height={112} /> : undefined}
                 onOpen={() => open(m)}
+                onOpenInBrowser={path && browse ? () => browse(path) : undefined}
                 {...actions}
             />
             {note}

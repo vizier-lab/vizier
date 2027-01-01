@@ -1,5 +1,4 @@
 import { Button, DecisionRow, MockupActions, RequirementIcon, SettleCard } from '@vizier/design'
-import { useState } from 'react'
 import { decisionState, openDecisions, type ProjectSpec, type SpecDecision } from '../../../lib/projects'
 import { projectHost, useProjects } from '../../../stores/projects'
 import { Markdown } from '../../shared/Markdown'

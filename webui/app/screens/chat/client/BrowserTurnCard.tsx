@@ -2,7 +2,7 @@
 // browsing turn and the browser is open, otherwise the pages it visited.
 
 import { AttachmentStrip, BrowserCard, BrowserPages, FileCard } from '@vizier/design'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { SessionFileRecord } from '../../../api/frames'
 import { transport, type BrowserState } from '../../../api/transport'
 import { caption, closedByAgent, lastAsk, pageRecords, site, type PageRecord } from '../../../lib/browser/cards'
@@ -13,7 +13,9 @@ import type { TrailGroup } from '../../../lib/clientTools'
 import { time } from '../../../lib/messages'
 import { topicKey } from '../../../stores/connection'
 import { useRemote } from '../../../stores/remote'
+import { useProjects } from '../../../stores/projects'
 import { useTurns } from '../../../stores/turns'
+import { WorkspaceContext } from '../../projects/workspace'
 import { FilePreviewModal, type PreviewFile } from '../../shared/FilePreviewModal'
 
 const NEEDS: Record<string, string> = {
@@ -123,6 +125,9 @@ export function BrowserTurnCard({ agentId, topicId, group }: { agentId: string; 
         else if (state === 'closed' && (ask?.handoff === 'waiting' || ask?.handoff === 'driving')) saveHandoff(context, 'closed')
     }, [state, live, ask?.handoff])
 
+    // In a project the person has this browser as their own, in its Browser tab.
+    const project = useContext(WorkspaceContext)
+
     const mode = cardMode(state, ask?.handoff, running)
     const records = pageRecords(calls)
     const need = ask && ((h: string) => `${NEEDS[String(ask.call.args.need)] ?? 'Help with'} ${h}`)
@@ -163,6 +168,7 @@ export function BrowserTurnCard({ agentId, topicId, group }: { agentId: string; 
             caption={running ? caption(lastCall.outcome?.status === 'pending' ? lastCall : (acted ?? lastCall)) : undefined}
             ask={ask && mode === 'waiting' ? { title: need!(pageHost), detail: ask.reason } : undefined}
             onTakeOver={() => void takeOver(context)}
+            onOpen={project ? () => useProjects.getState().view(project.scope, { main: 'browser' }) : undefined}
             onDecline={ask?.handoff === 'waiting' ? () => void decline(context) : undefined}
             onHandBack={() => void handBack(context)}
             onPageInput={sendInput}

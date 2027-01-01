@@ -3,6 +3,7 @@
 
 import { nanoid } from 'nanoid'
 import {
+    isQuestions,
     isSpec,
     partOf,
     provenOf,
@@ -183,7 +184,7 @@ export function readSpec(path: string, files: Record<string, string>, standing: 
         const text = words.join('\n').trim()
         if (id) stories.push({ id, title: name, priority, text })
         else if (!heading) rest.unshift({ heading, body: text })
-        else if (text) rest.push({ heading, body: text })
+        else if (text || (isQuestions(heading) && questions.length)) rest.push({ heading, body: text })
     }
     for (const r of requirements.filter((r) => r.scenarios.length)) {
         const status = worstStatus(r.scenarios)!
@@ -239,6 +240,9 @@ function output(command: string, folder: Folder, branch: string, changed: Change
     return { lines: [`zsh: command not found: ${command.split(' ')[0]}`], code: 127 }
 }
 
+/** As the app adds it to a framed page: see `frame.rs`. */
+const ROOM = "<script>addEventListener('message',function(e){if(e.source===parent&&e.data&&e.data.vizierRoom>=0)document.documentElement.style.paddingBottom=e.data.vizierRoom+'px'})</script>"
+
 export function mockProjects(): ProjectTransport {
     const kept = read<Kept>(KEY, { projects: [], sessions: {} })
     const keep = () => write(KEY, kept)
@@ -292,7 +296,7 @@ export function mockProjects(): ProjectTransport {
         }
     }
 
-    const specsIn = (folder: Folder) => Object.keys(folder.now).filter(isSpec).sort()
+    const specsIn = (folder: Folder) => Object.keys(folder.now).filter(isSpec).sort().reverse()
     const specAt = (folder: Folder, key: string, path: string) => {
         if (!(path in folder.now)) throw new Error('This spec is not there any more.')
         const spec = readSpec(path, folder.now, standing.get(key) ?? STANDING, answers)
@@ -347,7 +351,7 @@ export function mockProjects(): ProjectTransport {
             all.unshift({ topic, branch: on, worktree: on !== project(id).branch, title: '' })
             keep()
             // Each new conversation starts with a request waiting, so there is one to answer.
-            approvals.set(`${id}/${topic}`, [{ id: nanoid(6), kind: 'commit', target: 'git commit -m "fix(stream): evict lagged subscribers"', reason: 'Commits ask under balanced.', rule: 'commit' }])
+            approvals.set(`${id}/${topic}`, [{ id: nanoid(6), kind: 'commit', target: 'git commit -m "fix(stream): evict lagged subscribers"', intent: 'Keep the fix for slow subscribers', reason: 'Commits ask under balanced.', rule: 'commit' }])
         },
         endSession: async (id, topic) => {
             kept.sessions[id] = (kept.sessions[id] ?? []).filter((s) => s.topic !== topic)
@@ -487,9 +491,12 @@ export function mockProjects(): ProjectTransport {
             changed(scope.projectId)
         },
         // No file beside it loads here, and nothing from outside does.
+        openOutside: async () => {},
+        reveal: async () => {},
+        address: async (_scope, path) => `http://localhost:3000/${path}`,
         frame: async (scope, path) => {
             const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"
-            return `data:text/html;charset=utf-8,${encodeURIComponent(`<meta http-equiv="Content-Security-Policy" content="${policy}">${at(scope).now[path] ?? ''}`)}`
+            return `data:text/html;charset=utf-8,${encodeURIComponent(`<meta http-equiv="Content-Security-Policy" content="${policy}">${at(scope).now[path] ?? ''}${ROOM}`)}`
         },
         skills: async () => [
             { name: 'release', description: 'Cut a release: changelog, version, tag' },

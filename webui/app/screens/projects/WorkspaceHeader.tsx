@@ -1,6 +1,5 @@
-import { Button, FilterTabs, Floating, IconButton, Menu, MenuDivider, MenuItem, MoreMenu, PageBar, useDismiss } from '@vizier/design'
+import { Button, FilterTabs, Floating, IconButton, Menu, MenuDivider, MenuItem, PageBar, useDismiss } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
-import { newTopicId } from '../../lib/newTopic'
 import { UNTITLED } from '../../lib/conversations'
 import { changedTotals, type Project, type ProjectBranch } from '../../lib/projects'
 import { useMobile } from '../../lib/useMobile'
@@ -11,10 +10,10 @@ import { NotificationsBell } from '../shared/NotificationsBell'
 import { NewBranchDialog } from './NewBranchDialog'
 import { useWorkspace } from './workspace'
 
-type Props = { project: Project; chat: ChatHeaderContext; unread: number; onNavigate: (topicId: string) => void }
+type Props = { project: Project; chat: ChatHeaderContext; unread: number }
 
 /** The top of a project's conversation: what it is, the three ways to look at it, and where it works. */
-export function WorkspaceHeader({ project, chat, unread, onNavigate }: Props) {
+export function WorkspaceHeader({ project, chat, unread }: Props) {
     const { scope, view, workspace } = useWorkspace()
     const change = useProjects.getState().view
     const phone = useMobile()
@@ -22,7 +21,7 @@ export function WorkspaceHeader({ project, chat, unread, onNavigate }: Props) {
     const totals = changedTotals(state?.changed ?? [])
     const title = chat.title === UNTITLED && chat.empty ? 'New conversation' : chat.title
     return (
-        <header>
+        <header className="@container">
             <PageBar
                 wrap
                 actions={
@@ -42,11 +41,6 @@ export function WorkspaceHeader({ project, chat, unread, onNavigate }: Props) {
                             aria-pressed={!!view.side}
                             onClick={() => change(scope, { side: view.side ? null : state?.changed.length ? 'files' : 'spec' })}
                         />
-                        <MoreMenu label={`More for ${title}`}>
-                            <MenuItem icon="chat-plus" label="New conversation" onClick={() => onNavigate(newTopicId())} />
-                            <MenuDivider />
-                            <MenuItem icon="trash" tone="danger" label="Delete conversation" onClick={chat.remove} />
-                        </MoreMenu>
                         {!phone && <NotificationsBell />}
                     </>
                 }
@@ -72,7 +66,7 @@ export function WorkspaceHeader({ project, chat, unread, onNavigate }: Props) {
 
 /** The branch the conversation works on: another one, or a new one. */
 function BranchMenu({ branch, busy }: { branch: string; busy: boolean }) {
-    const { scope, view, workspace } = useWorkspace()
+    const { scope, workspace } = useWorkspace()
     const [open, setOpen] = useState(false)
     const [making, setMaking] = useState(false)
     const [branches, setBranches] = useState<ProjectBranch[]>([])
@@ -111,7 +105,7 @@ function BranchMenu({ branch, busy }: { branch: string; busy: boolean }) {
                     title={workspace.state?.worktree ? `${branch}, in a worktree of its own` : branch}
                     onClick={() => setOpen(!open)}
                 >
-                    <span className={`block truncate type-mono-sm ${view.side ? 'max-w-72 max-lg:max-w-160' : 'max-w-160'}`}>{branch}</span>
+                    <span className="block max-w-160 truncate type-mono-sm @max-[840px]:max-w-72 @max-[640px]:max-w-160 @max-[480px]:max-w-72">{branch}</span>
                 </Button>
             </span>
             {open && (

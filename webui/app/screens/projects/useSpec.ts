@@ -1,6 +1,7 @@
 import { useContext } from 'react'
 import { scopeKey, type ProjectSpec } from '../../lib/projects'
-import { projectHost } from '../../stores/projects'
+import { projectHost, useProjects } from '../../stores/projects'
+import { transport } from '../../api/transport'
 import { toast } from '../../stores/toasts'
 import { useTurns } from '../../stores/turns'
 import { ReferringContext } from '../shared/references'
@@ -31,6 +32,13 @@ export function useTellAgent() {
         if (!sent) toast.error('Not sent', 'The agent can’t be reached right now.')
         return sent
     }
+}
+
+/** Opens an HTML file in the Browser tab; undefined where this window has no browser. */
+export function useOpenInBrowser() {
+    const { scope } = useWorkspace()
+    if (!transport.desktop?.browser) return undefined
+    return (path: string) => void attempt('Not opened', async () => useProjects.getState().openPage(scope, await (await projectHost()).address(scope, path)))
 }
 
 /** Puts a passage above the person's own words in the message box; undefined where they can't write. */

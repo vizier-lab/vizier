@@ -151,6 +151,13 @@ function Concerns({ spec, rows }: { spec: ProjectSpec; rows: string[][] }) {
     )
 }
 
+/** What a check's standing rests on, without the command that is written right above it. */
+function whyOf({ why, check }: { why: string; check?: { text: string } | null }) {
+    const own = check && `\`${check.text}\` `
+    const words = (own && why.startsWith(own) ? why.slice(own.length) : why).replaceAll('`', '')
+    return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 /** How each scenario and decision is proven, and whether it is now. */
 function Checks({ spec }: { spec: ProjectSpec }) {
     const decisions = spec.decisions.map((d) => ({ id: d.id, ...d.proof }))
@@ -166,7 +173,7 @@ function Checks({ spec }: { spec: ProjectSpec }) {
                     <div className="flex min-w-0 flex-col gap-2">
                         <span className="sr-only">{requirementWords(p.status)}: </span>
                         <span className={p.check?.command ? 'type-code wrap-anywhere text-soft' : 'type-ui-para text-fg'}>{p.check?.text}</span>
-                        <span className="type-small-para text-faint">{p.why.replaceAll('`', '')}</span>
+                        <span className="type-small-para text-faint">{whyOf(p)}</span>
                     </div>
                 </li>
             ))}
@@ -186,7 +193,7 @@ export function Tasks({ spec, tasks, brief }: { spec: ProjectSpec; tasks: SpecTa
                         {!brief && <span className="mr-8 type-mono-xs text-faint">{t.id}</span>}
                         {t.text.split('`').map((part, i) => (i % 2 ? <code key={i} className="type-code wrap-anywhere">{part}</code> : part))}
                     </span>
-                    {!brief && t.parallel && <span className="shrink-0 type-mono-xs text-faint">parallel</span>}
+                    {!brief && t.parallel && <span className="mt-2 shrink-0 type-mono-xs text-faint">parallel</span>}
                     {t.requirement && <RequirementTag spec={spec.path} id={t.requirement} />}
                 </li>
             ))}

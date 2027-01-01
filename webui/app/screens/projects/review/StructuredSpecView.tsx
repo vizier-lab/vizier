@@ -1,6 +1,6 @@
-import { Button, Icon, RequirementRow, SettleCard } from '@vizier/design'
+import { Button, Icon, IdTag, RequirementRow, SettleCard } from '@vizier/design'
 import { useEffect, useState, type ReactNode } from 'react'
-import { provenOf, type ProjectSpec, type Requirement, type Scenario, type SpecOpen } from '../../../lib/projects'
+import { isQuestions, provenOf, type ProjectSpec, type Requirement, type Scenario, type SpecOpen } from '../../../lib/projects'
 import { projectHost, useProjects } from '../../../stores/projects'
 import { Markdown } from '../../shared/Markdown'
 import { attempt, useQuote, useSpec, useTellAgent } from '../useSpec'
@@ -84,10 +84,37 @@ export function StructuredSpecView({ path, onReady }: { path: string; onReady: (
             )}
             {spec.sections.map((s) => (
                 <Part key={s.heading} id={s.heading} title={s.heading}>
-                    <Markdown size="document">{s.body}</Markdown>
+                    {s.body && <Markdown size="document">{s.body}</Markdown>}
+                    {isQuestions(s.heading) && <Questions spec={spec} />}
                 </Part>
             ))}
         </article>
+    )
+}
+
+/** What the spec leaves open, each with its answer to give. */
+function Questions({ spec }: { spec: ProjectSpec }) {
+    const { scope } = useWorkspace()
+    const quote = useQuote()
+    return (
+        <ul className="flex flex-col">
+            {spec.questions.map((q) => (
+                <li key={q.id} data-requirement={q.id} className="flex flex-wrap items-start gap-x-10 gap-y-6 py-8">
+                    <IdTag>{q.id}</IdTag>
+                    <span className="min-w-160 flex-1 type-ui-para text-fg">{q.text}</span>
+                    {q.requirement && (
+                        <IdTag title={`Show ${q.requirement}`} onClick={() => useProjects.getState().show(scope, spec.path, { requirement: q.requirement })}>
+                            {q.requirement}
+                        </IdTag>
+                    )}
+                    {quote && (
+                        <Button size="sm" onClick={() => quote(spec.path, `${q.id}: ${q.text}`)}>
+                            Answer
+                        </Button>
+                    )}
+                </li>
+            ))}
+        </ul>
     )
 }
 
@@ -148,7 +175,6 @@ function Row({ spec, requirement: r, open, onOpenChange }: { spec: ProjectSpec; 
 /** What waits for the person before they can agree, and the step itself. */
 function Settle({ spec }: { spec: ProjectSpec }) {
     const { scope } = useWorkspace()
-    const quote = useQuote()
     const tell = useTellAgent()
     const openMockup = useOpenMockup()
     const [agreeing, setAgreeing] = useState(false)
@@ -157,11 +183,11 @@ function Settle({ spec }: { spec: ProjectSpec }) {
 
     const action = (o: SpecOpen) => {
         if (o.kind === 'question')
-            return quote ? (
-                <Button size="sm" onClick={() => quote(spec.path, `${o.id}: ${o.text}`)}>
-                    Answer
+            return (
+                <Button size="sm" onClick={() => useProjects.getState().show(scope, spec.path, { requirement: o.id })}>
+                    Look
                 </Button>
-            ) : undefined
+            )
         if (o.kind === 'scenario')
             return (
                 <Button size="sm" onClick={() => tell(`${o.id} in ${spec.path} has no scenario. Write at least one.`)}>

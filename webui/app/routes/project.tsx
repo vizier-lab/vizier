@@ -2,7 +2,7 @@ import { Button, EmptyState } from '@vizier/design'
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { newTopicId } from '../lib/newTopic'
-import { projectChannel, projectHref } from '../lib/projects'
+import { PROJECT_SKILLS, projectChannel, projectHref } from '../lib/projects'
 import { useProjects } from '../stores/projects'
 import { OutsideAppChat } from '../screens/apps/OutsideAppChat'
 import { ProjectWorkspace } from '../screens/projects/ProjectWorkspace'
@@ -40,7 +40,7 @@ export default function ProjectRoute() {
 
     if (project) return topicId ? <ProjectWorkspace project={project} topicId={topicId} branch={(state as { branch?: string } | null)?.branch} onNavigate={open} /> : null
     // Closed, or on another computer. What was said is the agent's, and can be read and answered here.
-    if (topicId && (!available || looked)) return <OutsideAppChat agentId={agentId} channel={projectChannel(projectId)} topicId={topicId} meta="webui · from a project" />
+    if (topicId && (!available || looked)) return <OutsideAppChat agentId={agentId} channel={projectChannel(projectId)} topicId={topicId} meta="webui · from a project" skills={PROJECT_SKILLS} />
     if (available && !looked) return null
     return (
         <div className="flex min-h-0 flex-1 items-center justify-center p-24">

@@ -63,7 +63,9 @@ export type ProjectApproval = {
     target: string
     /** Which rule asked, in words. */
     reason: string
-    /** What "Always allow" would write; none for what always asks. */
+    /** What the agent says it is for. */
+    intent?: string
+    /** What "Always allow" would write; none where no rule would stop the question. */
     rule?: string
 }
 
@@ -209,6 +211,34 @@ export type OpenFile = { path: string; mode: ReviewMode }
 export type Review = { files: OpenFile[]; active: string | null }
 
 export const isSpec = (path: string) => /(^|\/)specs\/([^/]+\/spec|[^/]+)\.md$/.test(path)
+
+/** "specs/012-dark-mode/spec.md" is 012, "Dark mode": the folder says what it is about, not the file. */
+export function specName(path: string): { number?: string; words: string } {
+    const name = /specs\/([^/]+?)(?:\.md|\/[^/]+\.md)$/.exec(path)?.[1] ?? path
+    const [, number, rest] = /^(\d{1,4})-(.+)$/.exec(name) ?? [undefined, undefined, name]
+    const words = rest.replaceAll('-', ' ')
+    return { number, words: words.charAt(0).toUpperCase() + words.slice(1) }
+}
+
+/** The specs a search leaves: every word of it is in the name or begins the number. */
+export function findSpecs(specs: string[], query: string): string[] {
+    const asked = query.toLowerCase().split(/[\s-]+/).filter(Boolean)
+    return specs.filter((path) => {
+        const { number, words } = specName(path)
+        const name = words.toLowerCase()
+        return asked.every((word) => name.includes(word) || (!!number && (number.startsWith(word) || String(Number(number)) === word)))
+    })
+}
+
+/** The spec a conversation works on until another is chosen: its branch's, otherwise the newest. */
+export const specFor = (specs: string[], branch?: string | null): string | null =>
+    specs.find((path) => {
+        const folder = path.split('/')[1]
+        const name = branch?.slice(branch.lastIndexOf('/') + 1)
+        return !!name && (folder === name || folder.replace(/^\d{1,4}-/, '') === name)
+    }) ??
+    specs[0] ??
+    null
 
 /** The spec whose folder a file is in. */
 export const specOf = (path: string): string | null => /^((?:.*\/)?specs\/[^/]+\/)/.exec(path)?.[1].concat('spec.md') ?? null
@@ -356,6 +386,9 @@ export const splitHeading = (heading: string): { id?: string; words: string } =>
     return id ? { id, words } : { words: heading }
 }
 
+/** Whether a spec's section is where its open questions stand. */
+export const isQuestions = (heading: string) => /^open question/i.test(heading)
+
 /** The rows of the first table in some Markdown, without its head. */
 export function tableRows(text: string): string[][] {
     const rows = text.split('\n').filter((line) => line.trim().startsWith('|'))
@@ -381,3 +414,13 @@ export function sectionsOf(text: string): { title: string; lead: string; section
 export function isGone(r: Reference, changed: ChangedFile[]): boolean {
     return (r.kind === 'artifact' || r.kind === 'path') && changed.some((f) => f.kind === 'del' && f.path === r.path)
 }
+
+/** The skills every project has, whatever it brings along itself. */
+export const PROJECT_SKILLS = [
+    { name: 'specify', description: 'Write down what must be true before building it', source: 'built-in' },
+    { name: 'clarify', description: 'Ask what a spec leaves open, before it is planned', source: 'built-in' },
+    { name: 'plan', description: 'Plan how a spec will be built', source: 'built-in' },
+    { name: 'tasks', description: 'Break a plan into tasks', source: 'built-in' },
+    { name: 'implement', description: 'Build a spec, task by task', source: 'built-in' },
+    { name: 'verify', description: 'Compare what was built with the spec', source: 'built-in' },
+]

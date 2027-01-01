@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { projectHost } from '../../../stores/projects'
 import { useWorkspace } from '../workspace'
 import { Unreadable, useFile } from './documents'
@@ -30,9 +30,25 @@ function useFrame(path: string, version: string) {
 export function HtmlDocument({ path, onReady }: { path: string; onReady: () => void }) {
     const { value: file, error } = useFile(path, onReady)
     const frame = useFrame(path, file?.sha256 ?? '')
+    const page = useRef<HTMLIFrameElement>(null)
+    const foot = useRef<HTMLDivElement>(null)
+    // The page reaches under the message box, and is told how much of it that hides.
+    const makeRoom = () => page.current?.contentWindow?.postMessage({ vizierRoom: foot.current?.offsetHeight ?? 0 }, '*')
+    const src = frame?.src
+    useEffect(() => {
+        if (!foot.current) return
+        const watch = new ResizeObserver(makeRoom)
+        watch.observe(foot.current)
+        return () => watch.disconnect()
+    }, [src])
     if (error || file?.text === null || frame?.error) return <Unreadable path={path} message={error ?? frame?.error ?? file?.note ?? 'It isn’t text.'} />
-    if (!frame?.src) return null
-    return <iframe key={frame.src} title={path} src={frame.src} sandbox="allow-scripts" referrerPolicy="no-referrer" className="min-h-0 w-full flex-1" style={PAPER} />
+    if (!src) return null
+    return (
+        <>
+            <iframe ref={page} key={src} title={path} src={src} onLoad={makeRoom} sandbox="allow-scripts" referrerPolicy="no-referrer" className="min-h-0 w-full flex-1" style={PAPER} />
+            <div ref={foot} aria-hidden className="invisible absolute bottom-0 h-(--surface-bottom) w-0" />
+        </>
+    )
 }
 
 /** How wide a page is drawn before it is made small. */

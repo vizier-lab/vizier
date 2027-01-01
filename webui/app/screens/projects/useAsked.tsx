@@ -52,7 +52,7 @@ export function useAsked({ sets, refusals, answer }: Questions, onAnswered: (wor
     return [
         ...workspace.approvals.map((a): Asked => {
             const title = approvalTitle(a)
-            const about = { target: a.target, reason: a.reason, rule: a.rule, busy: busy[a.id], onAnswer: (to: ApprovalAnswer) => void allow(a.id, a.target, to) }
+            const about = { target: a.target, intent: a.intent, reason: a.reason, rule: a.rule, busy: busy[a.id], onAnswer: (to: ApprovalAnswer) => void allow(a.id, a.target, to) }
             return { id: a.id, icon: 'shield-question', title, body: <ApprovalBody docked {...about} />, card: <ApprovalCard key={a.id} title={title} {...about} /> }
         }),
         ...sets.map(

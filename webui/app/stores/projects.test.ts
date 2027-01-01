@@ -92,7 +92,7 @@ describe('a conversation’s folder', () => {
 })
 
 it('has things to settle until they are answered, and a changed mockup is another one', async () => {
-    const path = 'specs/themes/spec.md'
+    const path = 'specs/001-dark-mode/spec.md'
     const read = () => host.spec(scope, path)
     const first = await read()
     expect(first.to_settle.map((o) => o.kind)).toEqual(['question', 'scenario', 'mockup', 'mockup'])
@@ -106,7 +106,7 @@ it('has things to settle until they are answered, and a changed mockup is anothe
 })
 
 it('asks about each decision of a plan until its words are approved', async () => {
-    const path = 'specs/survive-dropped-clients/spec.md'
+    const path = 'specs/002-survive-dropped-clients/spec.md'
     const read = async () => (await host.spec(scope, path)).decisions
     const [one, two] = await read()
     expect(one).toMatchObject({ id: 'AD1', state: 'waiting', serves: ['FR-001', 'FR-003'], proof: { status: 'proven', failed: false } })
@@ -130,12 +130,12 @@ describe('the workspace as it was left', () => {
         await useProjects.getState().refresh(scope)
         const { show } = useProjects.getState()
         const spec = () => viewOf(useProjects.getState().views, scopeKey(scope)).spec
-        show(scope, 'specs/themes/mockups/us1-theme-picker.html')
-        expect(spec()).toBe('specs/themes/spec.md')
-        show(scope, 'specs/survive-dropped-clients/plan.md', { heading: 'Checks' })
-        expect(spec()).toBe('specs/survive-dropped-clients/spec.md')
+        show(scope, 'specs/001-dark-mode/mockups/us1-theme-picker.html')
+        expect(spec()).toBe('specs/001-dark-mode/spec.md')
+        show(scope, 'specs/002-survive-dropped-clients/plan.md', { heading: 'Checks' })
+        expect(spec()).toBe('specs/002-survive-dropped-clients/spec.md')
         show(scope, 'README.md')
-        expect(spec()).toBe('specs/survive-dropped-clients/spec.md')
+        expect(spec()).toBe('specs/002-survive-dropped-clients/spec.md')
         expect(useProjects.getState().pointAt[scopeKey(scope)]).toBeUndefined()
     })
 

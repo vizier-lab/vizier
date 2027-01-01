@@ -1,11 +1,12 @@
-import { EmptyState, FilterTabs, ReviewTabs } from '@vizier/design'
+import { EmptyState, FilterTabs, IconButton, ReviewTabs } from '@vizier/design'
 import { useCallback, useContext, useLayoutEffect, useRef } from 'react'
-import { isHtml, isSpec, modeLabel, modesOf, scopeKey, type ReviewMode } from '../../../lib/projects'
+import { isHtml, isSpec, modeLabel, modesOf, scopeKey, specName, specOf, type ReviewMode } from '../../../lib/projects'
 import { artifactText, linesOf } from '../../../lib/references'
 import { editKey, useProjects } from '../../../stores/projects'
 import { QuoteSelection } from '../../chat/QuoteSelection'
 import { ReferringContext } from '../../shared/references'
-import { baseName, useWorkspace } from '../workspace'
+import { baseName, dirName, useWorkspace } from '../workspace'
+import { useOpenInBrowser } from '../useSpec'
 import { DiffDocument, FileDocument, MarkdownDocument } from './documents'
 import { HtmlDocument } from './HtmlDocument'
 import { MockupBar } from './mockups'
@@ -14,6 +15,14 @@ import { StructuredSpecView } from './StructuredSpecView'
 
 /** Where each document was left, so going to the chat and back, or a file changing, keeps the place. */
 const places = new Map<string, number>()
+
+/** A file's name, and which spec or folder it is of when another open one is called the same. */
+function tabLabel(path: string, files: { path: string }[]): string {
+    const name = baseName(path)
+    if (files.filter((f) => baseName(f.path) === name).length < 2) return name
+    const of = (specOf(path) && specName(path).number) || baseName(dirName(path))
+    return of ? `${of} ${name}` : name
+}
 
 /** The files open for review, one at a time, each shown its own way. Selected words can be quoted in the message. */
 export function ReviewSurface() {
@@ -25,6 +34,7 @@ export function ReviewSurface() {
     const scroller = useRef<HTMLDivElement>(null)
     const place = `${scopeKey(scope)}:${open?.path}:${open?.mode}`
     const referring = useContext(ReferringContext)
+    const browse = useOpenInBrowser()
 
     const settle = useCallback(() => {
         const el = scroller.current
@@ -55,24 +65,27 @@ export function ReviewSurface() {
             <ReviewTabs
                 aria-label="Open files"
                 className="shrink-0 px-16 pb-8 sm:px-24"
-                tabs={files.map((f) => ({ id: f.path, label: baseName(f.path), title: f.path, unsaved: editKey(scope, f.path) in edits }))}
+                tabs={files.map((f) => ({ id: f.path, label: tabLabel(f.path, files), title: f.path, unsaved: editKey(scope, f.path) in edits }))}
                 value={open.path}
                 onChange={(next) => change(scope, (v) => ({ review: { ...v.review, active: next } }))}
                 onClose={(gone) => closeFile(scope, gone)}
                 trailing={
-                    <FilterTabs<ReviewMode>
-                        aria-label={`How ${baseName(open.path)} is shown`}
-                        options={modes.map((value) => ({ value, label: modeLabel(open.path, value) }))}
-                        value={open.mode}
-                        onChange={(mode) => setMode(scope, open.path, mode)}
-                    />
+                    <span className="flex items-center gap-8">
+                        <FilterTabs<ReviewMode>
+                            aria-label={`How ${baseName(open.path)} is shown`}
+                            options={modes.map((value) => ({ value, label: modeLabel(open.path, value) }))}
+                            value={open.mode}
+                            onChange={(mode) => setMode(scope, open.path, mode)}
+                        />
+                        {browse && isHtml(open.path) && <IconButton size="sm" variant="ghost" icon="globe" aria-label="Open in browser" title="Open in browser" onClick={() => browse(open.path)} />}
+                    </span>
                 }
             />
             {isHtml(open.path) && <MockupBar key={open.path} path={open.path} />}
             <div className="relative flex min-h-0 flex-1 flex-col">
                 <div
                     ref={scroller}
-                    className="flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border"
+                    className="relative flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border"
                     onScroll={(e) => e.target === e.currentTarget && places.set(place, e.currentTarget.scrollTop)}
                 >
                     {open.mode === 'structured' ? (
@@ -86,7 +99,7 @@ export function ReviewSurface() {
                     ) : (
                         <FileDocument path={open.path} onReady={settle} />
                     )}
-                    <div aria-hidden className="h-(--surface-bottom) shrink-0" />
+                    {!(open.mode === 'preview' && isHtml(open.path)) && <div aria-hidden className="h-(--surface-bottom) shrink-0" />}
                 </div>
                 {referring && <QuoteSelection scroller={scroller} topInset={0} onQuote={referring.refer} read={read} label="Quote" />}
             </div>

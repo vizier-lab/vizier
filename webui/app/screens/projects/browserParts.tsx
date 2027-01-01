@@ -23,27 +23,25 @@ export function AddressBar({ url, address, onAddress, onGo }: AddressBarProps) {
 
 export function NoPreview() {
     return (
-        <EmptyState
-            icon="globe"
-            className="m-auto"
-            title="No preview open"
-            message="Start the project’s dev server, or ask for it in your message, then enter its address above."
-        />
+        <div className="m-auto px-16">
+            <EmptyState icon="globe" title="No preview open" message="Start the project’s dev server, or ask for it in your message, then enter its address above." />
+        </div>
     )
 }
 
 export function PageProblem({ problem, onRetry }: { problem: string; onRetry: () => void }) {
     return (
-        <EmptyState
-            kind="error"
-            className="m-auto"
-            title="The page didn’t load"
-            message={`${problem} Check that the project’s server is running, then try again.`}
-            action={
-                <Button icon="refresh" onClick={onRetry}>
-                    Try again
-                </Button>
-            }
-        />
+        <div className="m-auto px-16">
+            <EmptyState
+                kind="error"
+                title="The page didn’t load"
+                message={`${problem} Check that the project’s server is running, then try again.`}
+                action={
+                    <Button icon="refresh" onClick={onRetry}>
+                        Try again
+                    </Button>
+                }
+            />
+        </div>
     )
 }

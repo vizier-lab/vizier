@@ -1,7 +1,9 @@
-import { EmptyState, FileTree, FilterTabs, type FileTreeNode } from '@vizier/design'
+import { ContextMenu, EmptyState, FileTree, FilterTabs, MenuDivider, MenuItem, type FileTreeNode } from '@vizier/design'
 import { useEffect, useMemo, useState } from 'react'
-import type { ChangedFile, TreeEntry } from '../../lib/projects'
+import { isHtml, type ChangedFile, type TreeEntry } from '../../lib/projects'
 import { projectHost, useProjects } from '../../stores/projects'
+import { toast } from '../../stores/toasts'
+import { attempt, useOpenInBrowser } from './useSpec'
 import { baseName, dirName, useShowFromPanel, useWorkspace } from './workspace'
 
 const LETTER = { add: 'A', mod: 'M', del: 'D' } as const
@@ -21,11 +23,43 @@ function Change({ file }: { file: ChangedFile }) {
     )
 }
 
+const FILE_MANAGER = /Mac/.test(navigator.userAgent) ? 'Finder' : /Windows/.test(navigator.userAgent) ? 'File Explorer' : 'file manager'
+
+type Chosen = { path: string; folder: boolean; at: { x: number; y: number } }
+
+/** What can be done with one file or folder. */
+function FileMenu({ path, folder, at, onClose }: Chosen & { onClose: () => void }) {
+    const { scope, workspace } = useWorkspace()
+    const browse = useOpenInBrowser()
+    const show = useShowFromPanel()
+    const change = workspace.state?.changed.find((f) => f.path === path)
+    const gone = change?.kind === 'del'
+    const page = isHtml(path) && !gone
+    const ask = (what: string, act: (host: Awaited<ReturnType<typeof projectHost>>) => Promise<void>) => void attempt(what, async () => act(await projectHost()))
+    const copy = () =>
+        navigator.clipboard.writeText(path).then(
+            () => toast.success('Path copied', path),
+            () => toast.error('Not copied')
+        )
+    return (
+        <ContextMenu at={at} label={baseName(path)} onClose={onClose}>
+            {!folder && !gone && <MenuItem icon="file-text" label="Open" onClick={() => show(scope, path)} />}
+            {change && <MenuItem icon="git-branch" label="See what changed" onClick={() => show(scope, path, { mode: 'diff' })} />}
+            {page && browse && <MenuItem icon="globe" label="Open in Browser tab" onClick={() => browse(path)} />}
+            {page && <MenuItem icon="external" label="Open in system browser" onClick={() => ask('Not opened', (host) => host.openOutside(scope, path))} />}
+            {!folder && <MenuDivider />}
+            <MenuItem icon="copy" label="Copy path" onClick={() => void copy()} />
+            {!gone && <MenuItem icon="folder-open" label={`Show in ${FILE_MANAGER}`} onClick={() => ask('Not shown', (host) => host.reveal(scope, path))} />}
+        </ContextMenu>
+    )
+}
+
 /** Every file of the folder, with what has changed since the last commit. */
 export function FilesSideTab() {
     const { scope, view, workspace } = useWorkspace()
     const { changedOnly, folders } = view
     const [read, setRead] = useState<Record<string, TreeEntry[]>>({})
+    const [menu, setMenu] = useState<Chosen | null>(null)
     const expanded = useMemo(() => new Set(folders), [folders])
     const changed = workspace.state?.changed ?? []
     const { view: change } = useProjects.getState()
@@ -78,8 +112,10 @@ export function FilesSideTab() {
                 onToggle={(path, open) => change(scope, (v) => ({ folders: [...v.folders.filter((f) => f !== path), ...(open ? [path] : [])] }))}
                 selectedId={view.main === 'review' ? (view.review.active ?? undefined) : undefined}
                 onSelect={(n) => n.kind === 'file' && show(scope, n.id, changedOnly ? { mode: 'diff' } : undefined)}
+                onMenu={(n, at) => setMenu({ path: n.id, folder: n.kind === 'folder', at })}
                 empty={changedOnly ? <p className="px-8 py-12 type-small text-muted">Nothing has changed since the last commit.</p> : undefined}
             />
+            {menu && <FileMenu key={`${menu.path} ${menu.at.x} ${menu.at.y}`} {...menu} onClose={() => setMenu(null)} />}
         </>
     )
 }

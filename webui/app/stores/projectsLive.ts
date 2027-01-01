@@ -75,6 +75,9 @@ export function liveProjects(): ProjectTransport {
             if (!url) throw new Error('This window can’t show the page.')
             return url
         },
+        address: async (scope, path) => (await api.get<{ url: string }>(at(scope, 'page-address', { path }))).url,
+        openOutside: (scope, path) => api.post<void>(at(scope, 'open-outside'), { path }),
+        reveal: (scope, path) => api.post<void>(at(scope, 'reveal'), { path }),
         skills: (projectId) => api.get<ProjectSkill[]>(of(projectId, '/skills')),
         look: (scope, open) => void api.post<void>(at(scope, 'watch'), { open }).catch(() => {}),
         subscribe: (listen) => {

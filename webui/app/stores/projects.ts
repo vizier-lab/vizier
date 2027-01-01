@@ -84,6 +84,12 @@ export type ProjectTransport = {
     answerDecision: (scope: Scope, path: string, decision: Pick<SpecDecision, 'id' | 'sha256'>, note?: string) => Promise<void>
     /** The address an HTML file is shown at, apart from everything else in this window. */
     frame: (scope: Scope, path: string) => Promise<string>
+    /** Where an HTML file is in the Browser tab, as a page that runs like any other. */
+    address: (scope: Scope, path: string) => Promise<string>
+    /** Opens an HTML file in the person's own browser. */
+    openOutside: (scope: Scope, path: string) => Promise<void>
+    /** Shows a file or folder in the system's file manager. */
+    reveal: (scope: Scope, path: string) => Promise<void>
     skills: (projectId: string) => Promise<ProjectSkill[]>
     /** The text of a page, where there is no browser to show it in. */
     page?: (scope: Scope, url: string) => Promise<ProjectPage>
@@ -136,8 +142,6 @@ type ProjectsStore = {
     /** By project. */
     sessions: Record<string, ProjectSession[]>
     skills: Record<string, ProjectSkill[]>
-    /** What steers the agent in the project's own folder, by project. */
-    states: Record<string, ProjectState>
     workspaces: Record<string, Workspace>
     views: Record<string, WorkspaceView>
     /** By conversation and path. */
@@ -224,7 +228,6 @@ export const useProjects = create<ProjectsStore>()((set, get) => {
         projects: {},
         sessions: {},
         skills: {},
-        states: {},
         workspaces: {},
         views: {},
         edits: {},
@@ -246,13 +249,12 @@ export const useProjects = create<ProjectsStore>()((set, get) => {
             if (!project) return
             const host = await projectHost()
             // The host knows where each conversation works; what it is called is the agent's to say.
-            const [held, topics, state] = await Promise.all([
+            const [held, topics] = await Promise.all([
                 host.sessions(projectId),
                 listTopics(project.agent_id, projectChannel(projectId)).catch(() => null),
-                host.state({ agentId: project.agent_id, projectId, topicId: '' }).catch(() => null),
             ])
             const sessions = held.map((h) => ({ ...h, title: topics?.find((t) => t.topic_id === h.topic_id)?.title ?? h.title }))
-            set((s) => ({ sessions: { ...s.sessions, [projectId]: sessions }, ...(state ? { states: { ...s.states, [projectId]: state } } : {}) }))
+            set((s) => ({ sessions: { ...s.sessions, [projectId]: sessions } }))
         },
 
         open: async (agentId, folder, name) => {

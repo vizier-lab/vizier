@@ -6,6 +6,7 @@ import {
     activityOf,
     isGone,
     lastReplyAt,
+    PROJECT_SKILLS,
     projectChannel,
     shownActivity,
     unreadSince,
@@ -21,6 +22,7 @@ import { projectHost, useProjects } from '../../stores/projects'
 import { toast } from '../../stores/toasts'
 import { useAgents } from '../../stores/agents'
 import { useTurns } from '../../stores/turns'
+import { useMobile } from '../../lib/useMobile'
 import { ChatView } from '../chat/ChatView'
 import type { ComposerMentions } from '../chat/Composer'
 import { ConnectionBanner } from '../shared/ConnectionBanner'
@@ -33,14 +35,6 @@ import { baseName, useWorkspace, WorkspaceContext } from './workspace'
 import { WorkspaceHeader } from './WorkspaceHeader'
 
 const EMPTY = emptyTopic()
-
-const SHORTCUTS = [
-    { name: 'specify', description: 'Write down what must be true before building it', source: 'built-in' },
-    { name: 'clarify', description: 'Ask what a spec leaves open, before it is planned', source: 'built-in' },
-    { name: 'plan', description: 'Plan how a spec will be built', source: 'built-in' },
-    { name: 'tasks', description: 'Break a plan into tasks', source: 'built-in' },
-    { name: 'verify', description: 'Compare what was built with the spec', source: 'built-in' },
-]
 
 type Props = {
     project: Project
@@ -102,10 +96,11 @@ const firstLine = (text: string) =>
 function Workspace({ project, onNavigate, ready }: { project: Project; onNavigate: (topicId: string) => void; ready: boolean }) {
     const { scope, agentName, view, workspace } = useWorkspace()
     const { agentId, topicId } = scope
-    const { view: change, show } = useProjects.getState()
+    const { view: change, show, openPage } = useProjects.getState()
     const { entries, phase, label, refusals } = useTurns((s) => s.topics[topicKey(agentId, topicId)]) ?? EMPTY
     const projectSkills = useProjects((s) => s.skills[scope.projectId])
     const inChat = view.main === 'chat'
+    const phone = useMobile()
 
     // Replies that arrive while the chat is on screen are seen.
     const newest = useMemo(() => lastReplyAt(entries), [entries])
@@ -146,7 +141,7 @@ function Workspace({ project, onNavigate, ready }: { project: Project; onNavigat
             open: (r: Reference) => {
                 if (r.kind === 'artifact') show(scope, r.path, { lines: r.lines })
                 else if (r.kind === 'path') show(scope, r.path)
-                else if (r.kind === 'page') change(scope, { main: 'browser', page: r.page })
+                else if (r.kind === 'page') openPage(scope, r.page)
                 else if (r.kind === 'folder')
                     change(scope, (v) => ({ side: 'files', changedOnly: false, folders: [...new Set([...v.folders, ...r.path.split('/').map((_, i, all) => all.slice(0, i + 1).join('/'))])] }))
                 else if (r.kind === 'run') {
@@ -156,7 +151,7 @@ function Workspace({ project, onNavigate, ready }: { project: Project; onNavigat
             },
             gone: (r: Reference) => isGone(r, changed ?? []),
         }),
-        [scope, changed, change, show]
+        [scope, changed, change, show, openPage]
     )
 
     const { runs } = workspace
@@ -175,7 +170,7 @@ function Workspace({ project, onNavigate, ready }: { project: Project; onNavigat
         }),
         [scope, runs]
     )
-    const skills = useMemo(() => [...SHORTCUTS, ...(projectSkills ?? []).map((s) => ({ ...s, source: 'project' }))], [projectSkills])
+    const skills = useMemo(() => [...PROJECT_SKILLS, ...(projectSkills ?? []).map((s) => ({ ...s, source: 'project' }))], [projectSkills])
 
     const about = view.main === 'review' ? view.review.active : null
     const goToChat = () => change(scope, { main: 'chat' })
@@ -191,7 +186,7 @@ function Workspace({ project, onNavigate, ready }: { project: Project; onNavigat
                         .then((host) => host.endSession(scope.projectId, topic))
                         .then(() => useProjects.getState().refreshSessions(scope.projectId))
                 }
-                header={(chat) => <WorkspaceHeader project={project} chat={chat} unread={unread} onNavigate={onNavigate} />}
+                header={(chat) => <WorkspaceHeader project={project} chat={chat} unread={unread} />}
                 chrome={{
                     unshareable: true,
                     // The settings hold nothing up, so a conversation that has not begun still opens with its greeting.
@@ -199,7 +194,8 @@ function Workspace({ project, onNavigate, ready }: { project: Project; onNavigat
                     greetingMeta: workspace.state?.branch ? `${project.name} · ${workspace.state.branch}` : project.name,
                     placeholder: about ? `Message ${agentName} about ${baseName(about)}` : undefined,
                     disabledReason: workspace.error ?? (ready ? undefined : 'Opening the project…'),
-                    below: <ConnectionBanner />,
+                    // On a phone the app says it, above every page.
+                    below: phone ? undefined : <ConnectionBanner />,
                     surface: view.main === 'review' ? <ReviewSurface /> : view.main === 'browser' ? <ProjectBrowserTab key={topicId} /> : undefined,
                     tail: inChat && !greets && cards.length > 0 ? cards.map((a) => a.card) : undefined,
                     note: inChat ? undefined : next ? (
@@ -215,7 +211,7 @@ function Workspace({ project, onNavigate, ready }: { project: Project; onNavigat
                     mentions,
                 }}
             />
-            <ProjectSidePanel />
+            <ProjectSidePanel name={project.name} />
         </ProjectReferencesContext.Provider>
     )
 }

@@ -156,10 +156,25 @@ export type BrowserTarget = { x: number; y: number; w: number; h: number }
 /** How large a card draws the page, in device pixels. */
 export type BrowserViewSize = { width: number; height: number }
 
+/** What only a browser the person shares with the agent says. */
+export type SharedBrowser = {
+    shared?: boolean
+    list?: BrowserPage[]
+    /** The tab on screen: the person's own. */
+    shown?: string
+    /** The tab the agent is in, which may be another. */
+    agent_tab?: string
+    /** The page on screen is scrolled as far down as it goes. */
+    end?: boolean
+}
+
+/** What the person does with the tabs of a browser they share. */
+export type BrowserTabChange = { action: 'open'; url: string; newTab?: boolean } | { action: 'switch' | 'close'; tab: string }
+
 export type BrowserFrame =
-    | { kind: 'frame'; mime?: string; jpeg: string; w: number; h: number; at: string }
+    | { kind: 'frame'; mime?: string; jpeg: string; w: number; h: number; at: string; tab?: string }
     | { kind: 'action'; call_id: string; action: string; target?: BrowserTarget | null }
-    | { kind: 'state'; state: BrowserState; page?: BrowserPage | null; tabs?: number; muted?: boolean }
+    | ({ kind: 'state'; state: BrowserState; page?: BrowserPage | null; tabs?: number; muted?: boolean } & SharedBrowser)
 
 /** What the person does on the card's page while driving it, or back, forward and reload. */
 export type BrowserInput = { kind: string } & Record<string, unknown>
@@ -189,6 +204,13 @@ export interface DesktopBrowser {
     /** Also how a request to take over is declined. */
     handBack(key: BrowserKey): Promise<{ page: BrowserPage | null }>
     close(key: BrowserKey): Promise<void>
+    /**
+     * The person uses this conversation's browser as their own, beside the agent, with no taking
+     * over. `size` is how large the page is shown, in CSS pixels: it is laid out to it.
+     */
+    share(key: BrowserKey, size?: BrowserViewSize): Promise<void>
+    /** Rejects with `code: message`. */
+    tab(key: BrowserKey, change: BrowserTabChange): Promise<void>
     /** The account's agents that have browsed here, the latest first. */
     saved(): Promise<SavedBrowser[]>
     forgetSignins(agentId: string): Promise<{ closed: number }>

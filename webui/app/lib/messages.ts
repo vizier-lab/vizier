@@ -9,12 +9,13 @@ import type {
     VizierResponseStats,
 } from '../api/frames'
 import { abbreviate, cost as formatCost, count, duration } from './format'
+import { asTyped } from './hostSkills'
 import { estimateCost, type Price } from './prices'
 import { zoned } from './timezone'
 
 /** What a person typed (or a stand-in for what they did), for their bubble. */
 export function requestText(content: VizierRequestContent): string {
-    if ('chat' in content) return content.chat
+    if ('chat' in content) return asTyped(content.chat)
     if ('client_event' in content) return content.client_event.text
     if ('question_answer' in content) return content.question_answer.text ?? ''
     if ('woken' in content) return content.woken

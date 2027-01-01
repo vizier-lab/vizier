@@ -1,14 +1,15 @@
 import { MenuItem, MoreMenu, ProjectTree, type ProjectTreeItem } from '@vizier/design'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { newTopicId } from '../../lib/newTopic'
 import { unreadAt } from '../../lib/notifications'
-import { projectHref, type Project } from '../../lib/projects'
+import { projectChannel, projectHref } from '../../lib/projects'
 import { topicKey } from '../../stores/connection'
 import { useNotifications } from '../../stores/notifications'
-import { useAgentProjects, useProjects } from '../../stores/projects'
+import { projectHost, useAgentProjects, useProjects } from '../../stores/projects'
 import { toast } from '../../stores/toasts'
 import { useTurns } from '../../stores/turns'
+import { DeleteConversation, type DeleteTarget } from '../chat/DeleteConversation'
 
 /** The agent's open projects, above its sessions. Nothing at all until one is opened. */
 export function ProjectSidebar({ agentId }: { agentId: string }) {
@@ -16,10 +17,9 @@ export function ProjectSidebar({ agentId }: { agentId: string }) {
     const { pathname } = useLocation()
     const projects = useAgentProjects(agentId)
     const sessions = useProjects((s) => s.sessions)
-    const states = useProjects((s) => s.states)
-    const workspaces = useProjects((s) => s.workspaces)
     const expanded = useProjects((s) => s.expanded)
-    const { load, toggle, close, show, askToOpen } = useProjects.getState()
+    const { load, toggle, close, askToOpen } = useProjects.getState()
+    const [deleting, setDeleting] = useState<(DeleteTarget & { projectId: string }) | null>(null)
     const turns = useTurns((s) => s.topics)
     const chats = useNotifications((s) => s.chats)
     // A conversation made or named elsewhere.
@@ -36,30 +36,18 @@ export function ProjectSidebar({ agentId }: { agentId: string }) {
         if (hereId) void useProjects.getState().refreshSessions(hereId).catch(() => {})
     }, [hereId, titleHere, topicHere])
 
-    // A pill opens its file in the conversation on screen, else in the project's newest.
-    const openIn = (project: Project, path: string) => {
-        const topicId = (here?.id === project.id && topicHere) || sessions[project.id]?.[0]?.topic_id || newTopicId()
-        show({ agentId, projectId: project.id, topicId }, path)
-        navigate(projectHref(agentId, project.id, topicId))
-    }
-
     const items = useMemo(
         () =>
             projects.map((p): ProjectTreeItem => {
                 const list = sessions[p.id] ?? []
-                const state = (here?.id === p.id && workspaces[`${p.id}/${topicHere}`]?.state) || states[p.id]
                 const names = [...new Set([...list.map((s) => s.branch ?? ''), p.branch ?? ''])]
                 return {
                     id: p.id,
                     name: p.name,
                     folder: p.folder,
                     branch: p.branch ?? undefined,
-                    facts: state && [
-                        { key: 'preset', label: state.preset, title: `Allowed here: ${state.preset}`, warn: !!state.settings, onSelect: () => openIn(p, '.vizier/settings.json') },
-                        ...state.instructions.map((path) => ({ key: path, label: path, title: `Instructions: ${path}`, onSelect: () => openIn(p, path) })),
-                    ],
                     branches: names.map((name) => ({
-                        name: name || 'No branch',
+                        name,
                         worktree: list.some((s) => s.branch === name && s.worktree),
                         sessions: list
                             .filter((s) => (s.branch ?? '') === name)
@@ -96,14 +84,46 @@ export function ProjectSidebar({ agentId }: { agentId: string }) {
                     ),
                 }
             }),
-        [projects, sessions, states, workspaces, turns, chats, here?.id, topicHere, agentId] // eslint-disable-line react-hooks/exhaustive-deps
+        [projects, sessions, turns, chats, here?.id, topicHere, agentId] // eslint-disable-line react-hooks/exhaustive-deps
     )
     if (!projects.length) return null
 
     const start = (projectId: string, branch: string) => {
         // One that nothing was said in yet is as good as new.
-        const unused = sessions[projectId]?.find((s) => s.branch === branch && !s.title)
-        navigate(projectHref(agentId, projectId, unused?.topic_id ?? newTopicId()), { state: { branch } })
+        const unused = sessions[projectId]?.find((s) => (s.branch ?? '') === branch && !s.title)
+        navigate(projectHref(agentId, projectId, unused?.topic_id ?? newTopicId()), { state: { branch: branch || undefined } })
     }
-    return <ProjectTree className="max-h-[45%] shrink-0 pt-8" projects={items} expanded={new Set(expanded)} onToggle={toggle} onOpenProject={() => askToOpen(agentId)} onNewSession={start} />
+    const askToDelete = (projectId: string, topic: string) => {
+        const title = items.find((p) => p.id === projectId)?.branches.flatMap((b) => b.sessions).find((s) => s.key === topic)?.title
+        setDeleting({ projectId, topic, title: title ?? 'New conversation' })
+    }
+    const deleted = async (projectId: string, topic: string) => {
+        if (here?.id === projectId && topicHere === topic) navigate(projectHref(agentId, projectId, newTopicId()))
+        try {
+            await (await projectHost()).endSession(projectId, topic)
+            await useProjects.getState().refreshSessions(projectId)
+        } catch (e) {
+            toast.error("Couldn't update the project's conversations", e instanceof Error ? e.message : undefined)
+        }
+    }
+    return (
+        <>
+            <ProjectTree
+                className="max-h-[45%] shrink-0 pt-8"
+                projects={items}
+                expanded={new Set(expanded)}
+                onToggle={toggle}
+                onOpenProject={() => askToOpen(agentId)}
+                onNewSession={start}
+                onDeleteSession={askToDelete}
+            />
+            <DeleteConversation
+                agentId={agentId}
+                channel={deleting ? projectChannel(deleting.projectId) : undefined}
+                target={deleting}
+                onClose={() => setDeleting(null)}
+                onDeleted={(topic) => deleting && void deleted(deleting.projectId, topic)}
+            />
+        </>
+    )
 }

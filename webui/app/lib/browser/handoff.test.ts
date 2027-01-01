@@ -83,6 +83,15 @@ describe('the hand-off', () => {
         expect(liveBrowser(key)).toMatchObject({ state: 'idle', releasedHere: true })
     })
 
+    it('brings the agent to the page the person is on with a message, unless it is at work', () => {
+        patchBrowser(key, { state: 'idle', shared: true })
+        releaseForMessage(key, true)
+        expect(browser.handBack).not.toHaveBeenCalled()
+        releaseForMessage(key)
+        expect(browser.handBack).toHaveBeenCalledWith(key)
+        patchBrowser(key, { shared: undefined })
+    })
+
     it('shows the card by who has the browser', () => {
         expect(cardMode('idle', 'waiting', false)).toBe('waiting')
         expect(cardMode('driving', 'waiting', false)).toBe('driving')

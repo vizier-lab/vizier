@@ -138,7 +138,7 @@ async fn evicts_stalled_subscriber() {
 #[cfg(test)]
 mod stream_tests;
 `,
-    'specs/survive-dropped-clients/spec.md': `# A dropped client never stalls an agent's turn
+    'specs/002-survive-dropped-clients/spec.md': `# A dropped client never stalls an agent's turn
 
 Status: Agreed
 
@@ -170,7 +170,7 @@ People share a conversation. One bad connection is nobody else's problem.
 
 - Discord and Telegram readers
 `,
-    'specs/survive-dropped-clients/plan.md': `# Plan: Survive dropped clients
+    'specs/002-survive-dropped-clients/plan.md': `# Plan: Survive dropped clients
 
 Let go of whoever is too slow instead of waiting, and number every event so they can catch up.
 
@@ -265,14 +265,14 @@ flowchart LR
 
 - [x] No \`cargo fmt\` on the workspace (AGENTS.md)
 `,
-    'specs/survive-dropped-clients/research.md': `# Research: Survive dropped clients
+    'specs/002-survive-dropped-clients/research.md': `# Research: Survive dropped clients
 
 ## D1 - Where does a turn wait today?
 
 - Found: In \`emit\`, for each subscriber in turn. A full channel stops it for all of them.
 - Source: \`crates/vizier-core/src/agents/stream.rs\`
 `,
-    'specs/survive-dropped-clients/contracts/events.md': `# Stream events
+    'specs/002-survive-dropped-clients/contracts/events.md': `# Stream events
 
 What every client of a conversation receives.
 
@@ -286,7 +286,7 @@ What every client of a conversation receives.
 
 1. No two events of a turn share a \`seq\`.
 `,
-    'specs/survive-dropped-clients/tasks.md': `# Tasks: Survive dropped clients
+    'specs/002-survive-dropped-clients/tasks.md': `# Tasks: Survive dropped clients
 
 ## US1 - Keep working when someone else drops
 
@@ -306,7 +306,7 @@ Done when FR-003 and FR-004 are proven.
 
 - [ ] T005 Run every check in the plan
 `,
-    'specs/themes/spec.md': `# Dark mode
+    'specs/001-dark-mode/spec.md': `# Dark mode
 
 Status: Draft
 
@@ -340,7 +340,7 @@ Mockup: [Reading page](https://example.com/reading-page)
 
 - Custom colors
 `,
-    'specs/themes/mockups/us1-theme-picker.html': `<!doctype html>
+    'specs/001-dark-mode/mockups/us1-theme-picker.html': `<!doctype html>
 <html lang="en">
 <title>Theme picker</title>
 <style>

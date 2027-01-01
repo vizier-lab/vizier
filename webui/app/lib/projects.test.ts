@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatMessage } from '../api/frames'
 import {
+    findSpecs,
+    specFor,
+    specName,
     activityOf,
     closeFile,
     isSpec,
@@ -135,4 +138,27 @@ it('says what a spec needs most', () => {
     expect(worstOf(spec('proven', 'waiting', 'building'))).toBe('waiting')
     expect(worstOf(spec('proven', 'proven'))).toBe('proven')
     expect(worstOf(spec())).toBeUndefined()
+})
+
+describe('the name of a spec', () => {
+    const specs = ['specs/012-dark-mode/spec.md', 'specs/002-dropped-clients/spec.md', 'specs/notes.md']
+
+    it('is its number and words', () => {
+        expect(specs.map(specName)).toEqual([{ number: '012', words: 'Dark mode' }, { number: '002', words: 'Dropped clients' }, { number: undefined, words: 'Notes' }])
+        expect(specName('specs/20260101-dated/plan.md')).toEqual({ number: undefined, words: '20260101 dated' })
+    })
+
+    it('is found by either', () => {
+        expect(findSpecs(specs, '')).toEqual(specs)
+        for (const query of ['12', '012', 'mode dark', '012-dark']) expect(findSpecs(specs, query)).toEqual([specs[0]])
+        expect(findSpecs(specs, '2')).toEqual([specs[1]])
+        expect(findSpecs(specs, 'nothing')).toEqual([])
+    })
+
+    it('leads to the one of the branch, otherwise the newest', () => {
+        expect(specFor(specs, 'feat/dropped-clients')).toBe(specs[1])
+        expect(specFor(specs, '002-dropped-clients')).toBe(specs[1])
+        expect(specFor(specs, 'master')).toBe(specs[0])
+        expect(specFor([], 'master')).toBeNull()
+    })
 })
