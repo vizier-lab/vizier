@@ -20,6 +20,8 @@ export type HeldImport =
 
 type ImportStore = {
     held: HeldImport
+    /** A file chosen while another was already read, until the person says to replace it. */
+    pending?: File
     /** Changes with every file, so what was entered for one is never shown for the next. */
     seq: number
     /** Sends a file to be checked, in place of the one held. Also how the same file is tried again. */
@@ -37,7 +39,7 @@ export const useImport = create<ImportStore>()((set, get) => ({
         sending?.abort()
         const mine = (sending = new AbortController())
         const seq = get().seq + 1
-        set({ seq, held: { stage: 'sending', file } })
+        set({ seq, held: { stage: 'sending', file }, pending: undefined })
         // An answer about a file that has been replaced or let go of is nobody's.
         const say = (held: HeldImport) => {
             if (get().seq === seq && !mine.signal.aborted) set({ held })
@@ -55,7 +57,7 @@ export const useImport = create<ImportStore>()((set, get) => ({
     drop: () => {
         sending?.abort()
         sending = undefined
-        set((s) => ({ seq: s.seq + 1, held: { stage: 'none' } }))
+        set((s) => ({ seq: s.seq + 1, held: { stage: 'none' }, pending: undefined }))
     },
 }))
 

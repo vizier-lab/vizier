@@ -123,6 +123,9 @@ export type RailProps = {
   receiving?: boolean;
   /** The label of that "+". */
   createLabel?: string;
+  /** Bringing something in from a file, a tile of its own after the "+". */
+  onImport?: () => void;
+  importLabel?: string;
   settingsHref: string;
   settingsActive?: boolean;
   /** Opens search; omit it where there is nothing to search. */
@@ -333,6 +336,8 @@ export function Rail({
   createChoices,
   receiving = false,
   createLabel = "Create",
+  onImport,
+  importLabel = "Import",
   settingsHref,
   settingsActive,
   onSearch,
@@ -852,7 +857,8 @@ export function Rail({
               className={cx(
                 TILE,
                 "border border-dashed hover:text-fg",
-                receiving ? "border-solid border-fg bg-ground text-fg" : creating ? "border-border-hover bg-surface text-fg" : "border-border-strong text-muted hover:border-border-hover",
+                // A file held over the rail lights the tile that would take it.
+                receiving && !onImport ? "border-solid border-fg bg-ground text-fg" : creating ? "border-border-hover bg-surface text-fg" : "border-border-strong text-muted hover:border-border-hover",
               )}
             >
               <Icon name="plus" size={16} />
@@ -871,6 +877,22 @@ export function Rail({
             <Icon name="plus" size={16} />
           </RailLink>
         ) : null}
+        {onImport && (
+          <RailTip label={importLabel}>
+            <button
+              type="button"
+              aria-label={importLabel}
+              onClick={onImport}
+              className={cx(
+                TILE,
+                "border border-dashed hover:text-fg",
+                receiving ? "border-solid border-fg bg-ground text-fg" : "border-border-strong text-muted hover:border-border-hover",
+              )}
+            >
+              <Icon name="download" size={16} />
+            </button>
+          </RailTip>
+        )}
       </div>
       <div className="flex flex-col items-center">
         {onSearch && <RailButton icon="search" label="Search" tip={withKeys("Search", shortcuts?.search)} active={searchActive} onSelect={onSearch} />}

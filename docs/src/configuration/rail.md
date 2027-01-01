@@ -2,6 +2,10 @@
 
 The rail is the narrow strip at the left: your agents in one section and, in the desktop app, your [apps](./apps.md) in another. You choose the order, and you can put tiles of the same kind together in a folder. Your agents' order and folders are saved to your account, so they are the same on every device and browser you sign in from; your apps' are saved on the computer that holds the apps.
 
+## Make or import
+
+At the end of the tiles are two dashed ones. **+** makes something new: an agent, in the desktop app also an app or a project. **Import** takes a file exported from Vizier (`.vz`) or a Vizierfile, and in the desktop app also an app's file. What is in the file decides what it becomes, not its name. You can also drop the file on the rail, or on a page that has no message box.
+
 ## Put things in order
 
 Drag a tile up or down and let go between two others. A line shows where it will land. With the keyboard, focus a tile and press **Alt+↑** or **Alt+↓**. Agents and apps keep to their own sections: an agent never lands among the apps.

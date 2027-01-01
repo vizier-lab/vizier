@@ -63,7 +63,7 @@ export const AGENT_PAGES: AgentEntry[] = [
     { page: 'usage', title: 'Usage', icon: 'usage', keywords: 'tokens cost spend' },
     { page: 'secrets', title: 'Secrets', icon: 'lock', keywords: 'api key token password environment' },
     { page: 'config', title: 'Config', icon: 'settings', keywords: 'model prompt settings share delete' },
-    { page: 'export', title: 'Export', icon: 'download', keywords: 'save file copy move backup vz vizierfile' },
+    { page: 'export', title: 'Export', icon: 'upload', keywords: 'save file copy move backup vz vizierfile' },
 ]
 
 /** Connections' tabs with nothing on them for someone who may only read its chats. */

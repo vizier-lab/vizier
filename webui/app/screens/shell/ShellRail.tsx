@@ -1,7 +1,7 @@
 import { newTopicId } from '../../lib/newTopic'
 import { Rail, UserMenu, type RailAgent, type RailApp, type RailAgentPage, type RailCreateChoice, type RailEntry, type RailGesture, type RailItem, type RailSection } from '@vizier/design'
 import { useRef } from 'react'
-import { openImport } from '../agents/openImport'
+import { openImportFile } from './openImportFile'
 import { useImportDrop } from '../../lib/importDrop'
 import { useLocation, useNavigate } from 'react-router'
 import { transport } from '../../api/transport'
@@ -142,13 +142,6 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                       icon: 'agent' as const,
                       onSelect: () => navigate(withNewAgent(`${pathname}${search}`)),
                   },
-                  {
-                      id: 'import',
-                      label: 'Import agent',
-                      hint: 'From a file exported from Vizier',
-                      icon: 'upload' as const,
-                      onSelect: () => picker.current?.click(),
-                  },
               ]
             : []),
         ...(appsOn
@@ -176,9 +169,6 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     ]
 
     const picker = useRef<HTMLInputElement>(null)
-    const picked = (file: File | undefined) => {
-        if (file) openImport(file, navigate)
-    }
 
     // What a drag, a key press or a menu asked for, applied to the section and saved. The tile of a
     // page being added has no place yet, so it takes no part.
@@ -196,11 +186,13 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 ref={picker}
                 type="file"
                 hidden
-                accept=".vz,.Vizierfile,Vizierfile"
+                accept=".vz,.vzapp,.Vizierfile,Vizierfile"
+                // So that choosing several is answered, not silently cut to the first.
+                multiple
                 onChange={(e) => {
-                    const file = e.target.files?.[0]
+                    const files = [...(e.target.files ?? [])]
                     e.target.value = ''
-                    void picked(file)
+                    if (files.length) void openImportFile(files, navigate)
                 }}
             />
             <Rail
@@ -214,8 +206,10 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 apps={railApps}
                 activeAgentId={view === 'agent' ? routeAgent : undefined}
                 activeAppId={view === 'app' ? (appIdOf(pathname) ?? undefined) : undefined}
-                // The "+" offers what there is to make: an agent, an imported one, and with apps an app.
+                // The "+" offers what there is to make: an agent, and with apps an app.
                 {...(createChoices.length ? { createChoices } : {})}
+                onImport={mayAgent || appsOn ? () => picker.current?.click() : undefined}
+                importLabel={appsOn ? 'Import agent or app' : 'Import agent'}
                 addActive={newAgentOpen(new URLSearchParams(search))}
                 settingsHref="/settings/profile"
                 settingsActive={view === 'settings'}

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { agentFileForBox, agentFileOf, placeOf } from './importDrop'
+import { importFileForBox, placeOf } from './importDrop'
 
 const at = (id: string, may = true, railOnly = false) => {
     const place = placeOf(document.getElementById(id), may, railOnly)
@@ -53,11 +53,12 @@ describe('where a dropped file is imported', () => {
     })
 })
 
-it('imports an agent’s file dropped where a message box takes files', () => {
+it('imports an agent’s or an app’s file dropped where a message box takes files', () => {
     document.body.innerHTML = '<main><section data-inset data-takes-files><p id="words"></p></section></main><div data-takes-files id="box"></div>'
-    const drop = (id: string, names: string[], may = true) => agentFileForBox(document.getElementById(id), names.map((n) => new File([''], n)), may)?.name
+    const drop = (id: string, names: string[], may = true) => importFileForBox(document.getElementById(id), names.map((n) => new File([''], n)), may)?.name
     expect(drop('words', ['pele.vz'])).toBe('pele.vz')
     expect(drop('words', ['Pele.Vizierfile'])).toBe('Pele.Vizierfile')
+    expect(drop('words', ['habits.vzapp'])).toBe('habits.vzapp')
     expect(drop('words', ['notes.pdf'])).toBeUndefined()
     expect(drop('words', ['notes.pdf', 'pele.vz'])).toBeUndefined()
     expect(drop('words', ['pele.vz'], false)).toBeUndefined()
@@ -65,10 +66,3 @@ it('imports an agent’s file dropped where a message box takes files', () => {
     expect(drop('box', ['pele.vz'])).toBeUndefined()
 })
 
-it('picks the agent’s file out of several', () => {
-    const files = (...names: string[]) => names.map((n) => new File([''], n))
-    expect(agentFileOf(files('a.pdf', 'pele.vz'))?.name).toBe('pele.vz')
-    expect(agentFileOf(files('Vizierfile'))?.name).toBe('Vizierfile')
-    expect(agentFileOf(files('a.pdf', 'b.pdf'))?.name).toBe('a.pdf')
-    expect(agentFileOf([])).toBeUndefined()
-})

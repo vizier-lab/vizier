@@ -4,8 +4,9 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useImportDrop, useImportDrops } from '../../../lib/importDrop'
 import { useMobile } from '../../../lib/useMobile'
+import { useCapabilities } from '../../../stores/capabilities'
 import { useSession } from '../../../stores/session'
-import { openImport } from '../openImport'
+import { openImportFile } from '../../shell/openImportFile'
 
 /** The held card's size, how far it hangs from the pointer, and the least it keeps from the window's edge. */
 const CARD = { width: 240 * HELD_SCALE, height: 336 * HELD_SCALE }
@@ -21,16 +22,17 @@ const placed = ({ x, y }: { x: number; y: number }) => {
 }
 
 /**
- * Importing an agent by dropping its file. A browser says nothing about a file until it is let go
+ * Importing by dropping a file. A browser says nothing about a file until it is let go
  * of, so what is held shows as the back of a card, which then goes to its place on the import page.
  */
 export function ImportDrop({ railOnly = false }: { railOnly?: boolean }) {
     const navigate = useNavigate()
-    const may = useSession((s) => s.can('agents:create'))
+    const mayAgent = useSession((s) => s.can('agents:create'))
+    const appsOn = useCapabilities((s) => s.apps)
     const phone = useMobile()
     const { held, landing } = useImportDrop()
     const card = useRef<HTMLDivElement>(null)
-    useImportDrops(may, railOnly, (file) => openImport(file, navigate))
+    useImportDrops(mayAgent || appsOn, railOnly, (files) => void openImportFile(files, navigate))
 
     useEffect(() => {
         if (!landing) return
@@ -67,7 +69,7 @@ export function ImportDrop({ railOnly = false }: { railOnly?: boolean }) {
                         <AgentFileCard
                             state={held ? 'held' : 'reading'}
                             label="Drop to import"
-                            hint="A .vz or Vizierfile"
+                            hint={appsOn ? 'An agent or app file' : 'An agent file'}
                             at={{ x: at.x / window.innerWidth, y: at.y / window.innerHeight }}
                             className={held ? 'transition-transform duration-150 motion-reduce:transform-none' : undefined}
                             style={held ? { transform: `perspective(900px) rotateX(${(0.5 - at.y / window.innerHeight) * 10}deg) rotateY(${(at.x / window.innerWidth - 0.5) * 14}deg)` } : undefined}

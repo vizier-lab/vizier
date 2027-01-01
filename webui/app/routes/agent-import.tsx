@@ -198,14 +198,15 @@ function ImportPage({ held, onFile, onLeave }: { held: Extract<HeldImport, { sta
         onLeave()
     }
 
+    const replacement = useImport((s) => s.pending)
     const discard = (
         <ConfirmDialog
-            open={blocker.state === 'blocked'}
+            open={blocker.state === 'blocked' || !!replacement}
             title="Discard this import?"
             message="Nothing from the file is kept. You’d pick it again to import it."
             confirmLabel="Discard"
-            onConfirm={() => blocker.proceed?.()}
-            onCancel={() => blocker.reset?.()}
+            onConfirm={() => (replacement ? void useImport.getState().open(replacement) : blocker.proceed?.())}
+            onCancel={() => (replacement ? useImport.setState({ pending: undefined }) : blocker.reset?.())}
         />
     )
 
