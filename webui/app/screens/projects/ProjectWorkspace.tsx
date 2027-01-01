@@ -17,9 +17,7 @@ import type { ProjectMention, Reference } from '../../lib/references'
 import { toolRowLabel } from '../../lib/toolIcons'
 import { groupHistory, latestIntent, openTurn, turnEvents } from '../../lib/trail'
 import { topicKey } from '../../stores/connection'
-import { offerProjectTools } from '../../lib/clientTools/project'
 import { projectHost, useProjects } from '../../stores/projects'
-import { toast } from '../../stores/toasts'
 import { useAgents } from '../../stores/agents'
 import { useTurns } from '../../stores/turns'
 import { useMobile } from '../../lib/useMobile'
@@ -31,6 +29,7 @@ import { ProjectBrowserTab } from './ProjectBrowserTab'
 import { ProjectSidePanel } from './ProjectSidePanel'
 import { ReviewSurface } from './review/ReviewSurface'
 import { useAsked } from './useAsked'
+import { useProjectConversation } from './useProjectConversation'
 import { baseName, useWorkspace, WorkspaceContext } from './workspace'
 import { WorkspaceHeader } from './WorkspaceHeader'
 
@@ -50,37 +49,11 @@ export function ProjectWorkspace({ project, topicId, branch, onNavigate }: Props
     const agentName = useAgents((s) => s.agents.find((a) => a.agent_id === agentId)?.name ?? agentId)
     const scope = useMemo<Scope>(() => ({ agentId, projectId: project.id, topicId }), [agentId, project.id, topicId])
     const here = useMemo(() => ({ scope, agentName }), [scope, agentName])
-    const [ready, setReady] = useState<string | null>(null)
-
-    // It has a place to work before anything is read or said in it.
-    useEffect(() => {
-        let alive = true
-        let stop = () => {}
-        projectHost()
-            .then((host) => host.startSession(scope.projectId, scope.topicId, branch))
-            .then(
-                () => {
-                    if (!alive) return
-                    const unwatch = useProjects.getState().watch(scope)
-                    const tools = offerProjectTools(scope)
-                    stop = () => {
-                        unwatch()
-                        tools.stop()
-                    }
-                    // The first message already comes with the project's tools.
-                    void tools.offered.then(() => alive && setReady(scope.topicId))
-                },
-                (e: unknown) => alive && toast.error("Couldn't open the conversation in this project", e instanceof Error ? e.message : undefined)
-            )
-        return () => {
-            alive = false
-            stop()
-        }
-    }, [scope, branch])
+    const ready = useProjectConversation(scope, branch)
 
     return (
         <WorkspaceContext.Provider value={here}>
-            <Workspace project={project} onNavigate={onNavigate} ready={ready === topicId} />
+            <Workspace project={project} onNavigate={onNavigate} ready={ready} />
         </WorkspaceContext.Provider>
     )
 }
@@ -180,6 +153,7 @@ function Workspace({ project, onNavigate, ready }: { project: Project; onNavigat
                 agentId={agentId}
                 channel={projectChannel(scope.projectId)}
                 topicId={topicId}
+                held
                 onNavigate={onNavigate}
                 onDeleted={(topic) =>
                     void projectHost()
