@@ -19,6 +19,7 @@ Checked in the code on this branch:
 - An agent's prompt carries its **owner's** username, other names and proven platform accounts. About anyone else who talks to it, an agent only gets the username attached to the message. Giving every agent the sender's notes is therefore new behaviour, not an extension of the owner block.
 - The owner block is part of every turn of that agent, whoever is talking.
 - No screen shows a person's @mention yet; the message box's @ menu is for project files and commands.
+- The desktop app only connects to servers that speak at least its own API version, so a newer app never meets a server without profiles.
 - The app offers no way to change a username. The user-management interface behind it does let an administrator rename anyone but the first owner.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -125,7 +126,7 @@ The menu on one's face in the rail opens the profile or the avatar editor direct
 - **Saved face names a part this client cannot draw** (newer server, older client): the default for that part is used; the face never fails to appear.
 - **Two windows editing at once**: the last save wins, field by field where only some fields were changed.
 - **Two people in a group write at nearly the same time**: the answer in progress carries only the notes of whoever started it; the other person's are used when a message of theirs starts an answer.
-- **Account deleted while its card or name is on screen**: history keeps the username it was written with, drawn with a generic drawn face and no card. A later account reusing that username must not have its face or card attached to the old messages.
+- **Account deleted while its card or name is on screen**: history keeps the username it was written with, drawn with a generic drawn face and no card. A later account reusing that username must not have its face or card attached to the old messages. The same plain treatment applies to old messages that did not record which account sent them.
 - **Messages from an unlinked platform account**: shown as today; no profile, no card.
 - **Storage cleanup**: a photo in use is never treated as an unused file.
 - **Connection lost while a profile changes**: screens catch up on reconnect.
@@ -198,7 +199,7 @@ The menu on one's face in the rail opens the profile or the avatar editor direct
 **Desktop app and other servers**
 
 - **FR-038**: In the desktop app, profiles belong to the account in view: each server, and the computer itself, has its own, and switching accounts never shows one server's names or faces for another's.
-- **FR-039**: Connected to a server without profiles, the app MUST behave as it did before this feature: today's avatars, no card, no new-user step, no avatar editor and no new fields or menu items that would fail.
+- **FR-039**: A server from before profiles MUST be refused by the newer app as any older server is today: the app names both versions and asks for the server to be updated. No screen has to work without profiles.
 - **FR-040**: An older app connected to a newer server MUST keep working. A person added there sees the new-user step at their first sign-in from a client that has it.
 
 ### Key Entities
