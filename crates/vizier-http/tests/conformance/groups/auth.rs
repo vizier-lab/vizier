@@ -12,6 +12,10 @@ pub fn vectors() -> Vec<Vector> {
         v("POST", "/auth/login", Some(json!({ "username": "ghost", "password": "wrong" }))),
         v("GET", "/auth/users/me/profile", None),
         v("PUT", "/auth/users/me/profile", Some(json!({ "alias": ["al"] }))),
+        // Account ids are new in every run, so these ask for nobody.
+        v("GET", "/people", None),
+        v("GET", "/people?ids=nobody,missing", None),
+        v("GET", "/people/missing/card", None),
         v("GET", "/auth/users/me/rail", None),
         v("PUT", "/auth/users/me/rail", Some(json!({}))),
         v("PUT", "/auth/users/me/rail", Some(json!({ "agents": [{ "type": "folder", "id": "f1", "tiles": [] }] }))),

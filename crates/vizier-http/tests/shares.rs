@@ -619,7 +619,7 @@ async fn search_people_endpoint_searches_and_enforces_permissions() {
     let obj = people[0].as_object().unwrap();
     let mut keys: Vec<_> = obj.keys().cloned().collect();
     keys.sort();
-    assert_eq!(keys, ["user_id", "username"]);
+    assert_eq!(keys, ["name", "user_id", "username"]);
 
     // Static route precedence: /shares/people is not matched as /shares/{share_id}
     assert_ne!(ok.status, 404);
