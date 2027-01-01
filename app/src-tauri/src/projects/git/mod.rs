@@ -270,7 +270,11 @@ pub(crate) mod tests {
     pub fn repo() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("notes.txt"), "one\ntwo\n").unwrap();
-        for args in [vec!["init", "-q", "-b", "main"], vec!["config", "user.email", "t@example.com"], vec!["config", "user.name", "T"], vec!["config", "commit.gpgsign", "false"]] {
+        // Git for Windows checks files out with CRLF unless told not to.
+        let config = [["user.email", "t@example.com"], ["user.name", "T"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]];
+        Git::new(dir.path()).run(&["init", "-q", "-b", "main"]).unwrap();
+        for [key, value] in config {
+            let args = ["config", key, value];
             Git::new(dir.path()).run(&args).unwrap();
         }
         commit(dir.path());
