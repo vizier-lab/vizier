@@ -10,6 +10,8 @@ export type AppSummary = {
     id: string
     name: string
     icon: string | null
+    /** The person's own picture, a `data:` URL, shown instead of the icon. */
+    picture?: string | null
     draft: boolean
     /** The agent driving it, when it has one the person may use. */
     driver: AppDriver | null
@@ -53,7 +55,7 @@ export type AppVersionSummary = {
 export type AppDriverOption = { agent_id: string; name: string; current: boolean }
 
 /** A page drawn in a conversation, to put on the rail: its source and its saved state. */
-export type AppFromPage = { agent_id: string; html: string; state?: unknown; name?: string; icon?: string }
+export type AppFromPage = { agent_id: string; html: string; state?: unknown; name?: string; icon?: string; picture?: string }
 
 export type NewApp = { driver?: string; name?: string; icon?: string }
 
@@ -61,6 +63,8 @@ export type AppUpdate = {
     name?: string
     /** Empty takes the icon away, so the app shows its name's first letter. */
     icon?: string
+    /** A PNG in base64, shown instead of the icon. */
+    picture?: string
     description?: string
     locked?: boolean
     /** The conversation the app reopens on, and `agent_id` whose it is. */

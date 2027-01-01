@@ -405,6 +405,9 @@ impl AppStore {
         )?;
         app.name = change.manifest.name;
         app.icon = change.manifest.icon;
+        if app.icon.is_some() {
+            app.picture = None;
+        }
         app.description = change.manifest.description;
         app.current_version = version;
         app.latest_version = version;

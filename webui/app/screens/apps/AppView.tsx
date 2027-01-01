@@ -28,7 +28,7 @@ import { stopTest, useTestRuns } from '../../lib/apps/testRun'
 import { DraftEmpty } from './DraftEmpty'
 import { NoDriver } from './NoDriver'
 import { RemoveApp } from './RemoveApp'
-import { RenameApp } from './RenameApp'
+import { NameAndIcon } from './NameAndIcon'
 import { Tables } from './Tables'
 import { useFirstMessage } from './useFirstMessage'
 import { VersionHistory } from './VersionHistory'
@@ -199,6 +199,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 <AppMenu
                     name={app.name}
                     icon={app.icon}
+                    picture={app.picture}
                     subline={subline}
                     version={app.current_version}
                     draft={app.draft}
@@ -221,7 +222,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 open={history}
                 onClose={() => setHistory(false)}
             />
-            <RenameApp app={app} open={dialog === 'rename'} onClose={closeDialog} />
+            <NameAndIcon app={app} open={dialog === 'rename'} onClose={closeDialog} />
             <RemoveApp app={app} open={dialog === 'remove'} onClose={closeDialog} />
             <ExportApp app={app} open={dialog === 'export'} onClose={closeDialog} />
             <Tables app={app} open={dialog === 'data'} onClose={closeDialog} />

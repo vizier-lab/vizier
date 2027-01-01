@@ -1,0 +1,10 @@
+Money: wallet, coins, piggy-bank, banknote, credit-card, receipt, calculator, percent, landmark, hand-coins, shopping-cart, tag
+Work: briefcase, list-checks, square-check, list, table, calendar, clock, timer, target, square-kanban, presentation, mail, users, building-2, package, truck
+Charts: chart-column, chart-line, pie-chart, gauge, activity, trending-up, database
+Writing and study: book, book-open, notebook-pen, file-text, folder, graduation-cap, languages, newspaper, lightbulb, quote, library, pencil, file
+Health: dumbbell, heart-pulse, bike, footprints, moon, pill, apple, droplets, brain, scale
+Home and food: home, utensils, chef-hat, coffee, cake-slice, sofa, wrench, key, sprout, baby, shopping-basket, lamp, washing-machine
+Travel: plane, car, train-front, map-pin, compass, luggage, hotel, mountain, ship, globe
+Play: music, gamepad-2, film, camera, image, palette, headphones, tv, trophy, ticket, gift, dice, guitar
+Nature: paw, cat, dog, tree-pine, flower-2, sun, cloud-sun, leaf, fish, bird
+Tech: bot, code, square-terminal, server, wifi, smartphone, lock, git-pull-request, rocket

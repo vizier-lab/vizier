@@ -96,6 +96,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 appId: a.id,
                 name: a.name,
                 icon: a.icon,
+                picture: a.picture,
                 href: `/apps/${a.id}`,
                 draft: a.draft,
                 noDriver: !a.driver,

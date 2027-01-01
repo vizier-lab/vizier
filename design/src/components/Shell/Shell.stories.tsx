@@ -39,6 +39,7 @@ const APPS: RailApp[] = [
   { kind: "app", appId: "habits", name: "Habits", icon: "square-check", href: "#habits" },
   { kind: "app", appId: "pr-board", name: "PR board", icon: "git-pull-request", href: "#pr", count: 3 },
   { kind: "app", appId: "budget", name: "Budget", icon: "wallet", href: "#budget", noDriver: true },
+  { kind: "app", appId: "recipes", name: "Recipes", picture: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'%3E%3Crect width='2' height='2' fill='%23b9791f'/%3E%3C/svg%3E", href: "#recipes" },
   { kind: "app", appId: "new", name: "Untitled app", href: "#new-app", draft: true },
 ];
 

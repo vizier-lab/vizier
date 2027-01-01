@@ -159,7 +159,7 @@ pub fn picture_url(png: &[u8]) -> String {
     )
 }
 
-fn is_png(bytes: &[u8]) -> bool {
+pub(super) fn is_png(bytes: &[u8]) -> bool {
     bytes.starts_with(b"\x89PNG\r\n\x1a\n")
 }
 

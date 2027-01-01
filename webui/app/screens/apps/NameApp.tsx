@@ -1,13 +1,13 @@
-// A new app is named before it is made: its person gives it a name and an
-// icon, whether from the rail's + or from a page drawn in a chat.
+// A page drawn in a chat is named before it becomes an app: a name, and an icon or picture.
 
-import { Dialog, IconPicker, TextField, type IconName } from '@vizier/design'
+import { Dialog, TextField } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { uiPageSource, getUiPage } from '../../api/endpoints/chat'
-import { iconChoices } from '../../lib/apps/details'
+import { base64Of, type Look } from '../../lib/apps/details'
 import { useApps, type PageRef } from '../../stores/apps'
 import { toast } from '../../stores/toasts'
+import { AppLook } from './AppLook'
 
 /** The server's limit on an app's name. */
 const MAX_NAME = 60
@@ -26,9 +26,8 @@ export function NameApp() {
     const nameApp = useApps((s) => s.name)
     const navigate = useNavigate()
     const [name, setName] = useState('')
-    const [icon, setIcon] = useState<IconName | null>(null)
+    const [look, setLook] = useState<Look>({ icon: null, picture: null })
     const [saving, setSaving] = useState(false)
-    const { icons } = iconChoices(null)
     const field = useRef<HTMLDivElement>(null)
     const open = !!naming
     const page = naming?.page
@@ -38,7 +37,7 @@ export function NameApp() {
     useEffect(() => {
         if (!naming) return
         setName(naming.title.slice(0, MAX_NAME))
-        setIcon(null)
+        setLook({ icon: null, picture: null })
         setSaving(false)
         field.current?.querySelector('input')?.focus()
     }, [naming])
@@ -48,7 +47,10 @@ export function NameApp() {
     const create = () => {
         if (!name.trim() || saving) return
         setSaving(true)
-        const details = { name: name.trim(), ...(icon ? { icon } : {}) }
+        const details = {
+            name: name.trim(),
+            ...(look.picture ? { picture: base64Of(look.picture) } : look.icon ? { icon: look.icon } : {}),
+        }
         const apps = useApps.getState()
         const made = page
             ? readPage(page)
@@ -86,18 +88,7 @@ export function NameApp() {
                     }}
                 />
             </div>
-            <div className="flex flex-col gap-8">
-                <span className="type-small-medium text-muted">Icon</span>
-                <div className="max-h-300 overflow-y-auto">
-                    <IconPicker
-                        aria-label="Icon"
-                        icons={icons}
-                        value={icon}
-                        onChange={setIcon}
-                        letter={Array.from(name.trim())[0] ?? '?'}
-                    />
-                </div>
-            </div>
+            <AppLook look={look} onChange={setLook} letter={Array.from(name.trim())[0] ?? '?'} />
         </Dialog>
     )
 }

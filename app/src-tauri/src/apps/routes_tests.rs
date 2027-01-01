@@ -131,3 +131,34 @@ fn an_app_made_without_a_name_belongs_to_the_driver_until_the_person_names_it() 
     assert!(app.name_by_person && !app.icon_by_person);
     assert_eq!(f.store.staged(&id).unwrap().unwrap().details.name, None);
 }
+
+#[test]
+fn a_picture_takes_the_icons_place_and_an_icon_takes_it_back() {
+    use base64::Engine as _;
+    let f = fixture();
+    let (_, app, _) = f.call("POST", "/apps", json!({ "name": "Recipes", "icon": "book" }));
+    let path = format!("/apps/{}", app["id"].as_str().unwrap());
+    let encode = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);
+
+    let (status, app, _) = f.call("PATCH", &path, json!({ "picture": encode(b"\x89PNG\r\n\x1a\nrest") }));
+    assert_eq!((status, app["icon"].clone()), (200, Value::Null), "{app}");
+    assert!(app["picture"].as_str().unwrap().starts_with("data:image/png;base64,"));
+    let (_, list, _) = f.call("GET", "/apps", Value::Null);
+    assert_eq!(list[0]["picture"], app["picture"]);
+
+    assert_eq!(f.call("PATCH", &path, json!({ "picture": encode(b"GIF89a") })).0, 400);
+    let mut big = b"\x89PNG\r\n\x1a\n".to_vec();
+    big.resize(1024 * 1024 + 1, 0);
+    assert_eq!(f.call("PATCH", &path, json!({ "picture": encode(&big) })).0, 422);
+
+    let (_, app, _) = f.call("PATCH", &path, json!({ "icon": "" }));
+    assert_eq!((app["icon"].clone(), app["picture"].clone()), (Value::Null, Value::Null));
+
+    let (status, app, _) = f.call(
+        "POST",
+        "/apps/from-page",
+        json!({ "agent_id": "scout", "html": "<p></p>", "name": "P", "picture": encode(b"\x89PNG\r\n\x1a\n") }),
+    );
+    assert_eq!(status, 200, "{app}");
+    assert!(app["picture"].is_string());
+}

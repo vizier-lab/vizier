@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 type Props = {
     name: string
     icon?: string | null
+    picture?: string | null
     subline: string
     version: number
     draft: boolean
@@ -26,6 +27,7 @@ type Props = {
 export function AppMenu({
     name,
     icon,
+    picture,
     subline,
     version,
     draft,
@@ -92,7 +94,9 @@ export function AppMenu({
                                         draft ? 'border border-dashed border-border-strong text-muted' : 'bg-surface text-fg'
                                     }`}
                                 >
-                                    {known ? (
+                                    {picture ? (
+                                        <img src={picture} alt="" className="size-full rounded-md object-cover" />
+                                    ) : known ? (
                                         <Icon name={icon as IconName} size={15} />
                                     ) : (
                                         <span className="type-ui-medium uppercase">{initial}</span>
@@ -103,7 +107,7 @@ export function AppMenu({
                                     <span className="truncate type-mono-xs text-faint">{subline}</span>
                                 </div>
                             </div>
-                            <MenuItem icon="pencil" label="Rename" onClick={choose(onRename)} />
+                            <MenuItem icon="pencil" label="Name and icon" onClick={choose(onRename)} />
                             {!draft && (
                                 <MenuItem icon="history" label="Versions" meta={`v${version}`} onClick={choose(onVersions)} />
                             )}

@@ -33,6 +33,13 @@ There are two ways, and both are your action. An agent cannot put an app on your
 A draft becomes an app when its driver saves the first version. You can rename it from the app's menu.
 Vizier never removes a draft by itself.
 
+## Name and icon
+
+**Name and icon** in the app's menu changes both. Pick one of the built-in icons (the search also
+matches related words), the name's first letter, or **Upload picture** for a PNG, JPG or WebP of your
+own, which you crop to a square. A picture stays with the app on this computer and goes with it when
+you export it. The driver can choose built-in icons only.
+
 ## Use it
 
 The app fills the main panel and its chat sits in a panel on the right. Drag the gap between them to

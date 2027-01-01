@@ -48,6 +48,8 @@ export type RailApp = {
   name: string;
   /** An icon of the set, by name; an unknown or missing one shows the name's first letter. */
   icon?: string | null;
+  /** The person's own picture, shown instead of the icon: a URL. */
+  picture?: string | null;
   href: string;
   /** The count the app set, plus unread replies in its chats. */
   count?: number;
@@ -575,6 +577,7 @@ export function Rail({
   };
 
   const appFace = (app: RailApp) => {
+    if (app.picture) return <img src={app.picture} alt="" draggable={false} className="size-full rounded-[inherit] object-cover" />;
     const known = iconNames.includes(app.icon as IconName);
     return known ? (
       <Icon name={app.icon as IconName} size={18} />

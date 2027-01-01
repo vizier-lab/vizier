@@ -67,6 +67,7 @@ function Apps({ agents }: { agents: Agent[] }) {
                     key={e.id}
                     name={e.app.name}
                     icon={e.app.icon}
+                    picture={e.app.picture}
                     detail={appDetail(e.app)}
                     noDriver={!e.app.driver}
                     count={e.count}

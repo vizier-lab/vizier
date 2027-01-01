@@ -378,7 +378,7 @@ pub struct DetailsInput {
     /// A new name for the app: a short one that says what it is for.
     #[serde(default)]
     pub name: Option<String>,
-    /// A new icon name for the app.
+    /// A new icon for the app: one of the names app_guide lists under Icons.
     #[serde(default)]
     pub icon: Option<String>,
     #[serde(default)]
@@ -437,6 +437,7 @@ version yet takes its name and icon at once; otherwise nothing is saved until ap
                 }
                 if let Some(icon) = new_icon {
                     app.icon = Some(icon).filter(|i| !i.is_empty());
+                    app.picture = None;
                 }
             })?;
         }

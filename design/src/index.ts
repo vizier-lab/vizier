@@ -4,6 +4,7 @@ export * from "./tokens/tokens";
 // Icons
 export { Icon, type IconProps } from "./icons/Icon";
 export { icons, iconNames, lucideNames, type IconName } from "./icons/map";
+export { appIcons, type AppIcon } from "./icons/apps";
 export { brands, brandNames, type BrandName } from "./icons/brands";
 
 // Brand

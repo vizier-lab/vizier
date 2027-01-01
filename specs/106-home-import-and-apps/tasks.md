@@ -128,12 +128,12 @@
 
 **Independent Test**: search "recipe"; upload, crop and see it on the rail.
 
-- [ ] T046 [P] [US7] In `design/src/icons/map.ts` add the missing icons of `design/mockups/export-import-refine/icons.tsx`, and create `design/src/icons/apps.ts` exporting `appIcons` (groups of `{ name: IconName, words }`), at least 100, including every name in `webui/app/lib/apps/details.ts` `OFFERED`
-- [ ] T047 [US7] Extend `design/src/components/IconPicker/IconPicker.tsx` with groups, search over name, words and group, the first-letter cell and the empty message; add a `src` for a picture to the app faces in `design/src/components/Shell/Rail.tsx` and `AppRow/AppRow.tsx`; stories
-- [ ] T048 [US7] In `app/src-tauri/src/apps/routes.rs` and `store.rs`: `picture` on `PATCH` and `from-page` (PNG magic, at most 1 MiB, stored as a blob; setting one clears `icon`, setting an icon or `""` clears it), `picture` as a `data:` URL in summaries and detail; `bundle.rs` carries it; tests
-- [ ] T049 [US7] Replace `webui/app/screens/apps/RenameApp.tsx` with `NameAndIcon.tsx` [a10–a12]: name, preview, "Upload picture" with `ImageCropper` (`outputSize` 256; PNG, JPG, WebP only, else say which), search, picker; use the same picker part in `NameApp.tsx`; rename the menu entry "Name and icon"; update `webui/app/lib/apps/details.ts` and its test
-- [ ] T050 [US7] Show the picture wherever the icon shows: `ShellRail.tsx`, `AppMenu.tsx`, the Apps list in `QuietHome.tsx`, `import-app.tsx`, and search results for apps; add `picture` to the app types in `webui/app/api/endpoints/apps.ts`
-- [ ] T051 [US7] Create `app/src-tauri/assets/app-icons.txt` and `scripts/app-icons.test.mjs` (fails when it differs from `appIcons`); have `app-guide.md` and the `icon` doc comment in `tools/stage.rs` point agents to the list, appended to what `app_guide` returns in `tools/read.rs`
+- [X] T046 [P] [US7] In `design/src/icons/map.ts` add the missing icons of `design/mockups/export-import-refine/icons.tsx`, and create `design/src/icons/apps.ts` exporting `appIcons` (groups of `{ name: IconName, words }`), at least 100, including every name in `webui/app/lib/apps/details.ts` `OFFERED`
+- [X] T047 [US7] Extend `design/src/components/IconPicker/IconPicker.tsx` with groups, search over name, words and group, the first-letter cell and the empty message; add a `src` for a picture to the app faces in `design/src/components/Shell/Rail.tsx` and `AppRow/AppRow.tsx`; stories
+- [X] T048 [US7] In `app/src-tauri/src/apps/routes.rs` and `store.rs`: `picture` on `PATCH` and `from-page` (PNG magic, at most 1 MiB, stored as a blob; setting one clears `icon`, setting an icon or `""` clears it), `picture` as a `data:` URL in summaries and detail; `bundle.rs` carries it; tests
+- [X] T049 [US7] Replace `webui/app/screens/apps/RenameApp.tsx` with `NameAndIcon.tsx` [a10–a12]: name, preview, "Upload picture" with `ImageCropper` (`outputSize` 256; PNG, JPG, WebP only, else say which), search, picker; use the same picker part in `NameApp.tsx`; rename the menu entry "Name and icon"; update `webui/app/lib/apps/details.ts` and its test
+- [X] T050 [US7] Show the picture wherever the icon shows: `ShellRail.tsx`, `AppMenu.tsx`, the Apps list in `QuietHome.tsx`, `import-app.tsx`, and search results for apps; add `picture` to the app types in `webui/app/api/endpoints/apps.ts`
+- [X] T051 [US7] Create `app/src-tauri/assets/app-icons.txt` and `scripts/app-icons.test.mjs` (fails when it differs from `appIcons`); have `app-guide.md` and the `icon` doc comment in `tools/stage.rs` point agents to the list, appended to what `app_guide` returns in `tools/read.rs`
 
 **Checkpoint**: quickstart §6 (icons).
 

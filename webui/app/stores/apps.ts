@@ -55,6 +55,7 @@ const summaryOf = (detail: AppDetail): AppSummary => ({
     id: detail.id,
     name: detail.name,
     icon: detail.icon,
+    picture: detail.picture,
     draft: detail.draft,
     driver: detail.driver,
     badge: detail.badge,
