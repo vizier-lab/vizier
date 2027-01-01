@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { uiFrameTicket } from '../../../api/endpoints/chat'
 import { onAppData } from '../../../lib/apps/events'
 import { transport } from '../../../api/transport'
+import type { AppSidebarEvent } from '@vizier/design'
 import type { PageTools } from '../../../lib/apps/pageTools'
 import type { TestRun } from '../../../lib/apps/testRun'
 import { SendGate, StateCoalescer, UNRESPONSIVE_MS, parseFrameMessage, themeTokens, toFrame, type Problem } from '../../../lib/uiPage/host'
@@ -19,6 +20,8 @@ import { useAppearanceKey } from '../../../lib/useDark'
 import { topicKey } from '../../../stores/connection'
 
 const INITIAL_HEIGHT = 120
+/** A page that has not described a sidebar this long after it started has none. */
+const SIDEBAR_WAIT_MS = 3_000
 /** The shortest a page's frame gets in a reply, so a page that reports no height stays visible. */
 const MIN_HEIGHT = 48
 
@@ -35,6 +38,12 @@ export type AppHost = {
     files: (topic: string, op: 'list' | 'keep' | 'share', file: string) => Promise<unknown>
     /** Where the driver's calls to the page's tools meet the frame. */
     tools: PageTools
+    /** The sidebar the page describes, drawn by the window. */
+    sidebar: {
+        /** Returns what was left out, and why. */
+        set: (value: unknown) => string[]
+        attach: (send: (event: AppSidebarEvent) => void) => () => void
+    }
     /** Set for a test run's frame: the driver reads and presses the page through it. */
     test?: TestRun
 }
@@ -89,6 +98,8 @@ export function SandboxedPage(props: SandboxedPageProps) {
     const reportedHang = useRef(false)
     const frameHas = useRef<string | null>(null)
     const beats = useRef(0)
+    /** Whether this run of an app's page has described its sidebar. */
+    const describedSidebar = useRef(false)
     /** Whether the frame is on screen: a browser slows the timers of a frame out of view, so its
      * heartbeat is not evidence of a hang then. */
     const onScreen = useRef(true)
@@ -100,6 +111,7 @@ export function SandboxedPage(props: SandboxedPageProps) {
         setFailed(null)
         ready.current = false
         reportedHang.current = false
+        describedSidebar.current = false
         const { app: host } = latest.current
         ;(host ? host.ticket(version) : uiFrameTicket(agentId, topicId, pageId, version, channel))
             .then((ticket) => {
@@ -153,6 +165,7 @@ export function SandboxedPage(props: SandboxedPageProps) {
             frameHas.current = JSON.stringify(value ?? null)
             latest.current.onSaveState?.(value)
         })
+        let sidebarWait: ReturnType<typeof setTimeout> | undefined
         const onMessage = (event: MessageEvent) => {
             if (!frameRef.current || event.source !== frameRef.current.contentWindow) return
             const message = parseFrameMessage(event.data)
@@ -167,7 +180,21 @@ export function SandboxedPage(props: SandboxedPageProps) {
                     if (latest.current.app) post('conversation', { id: latest.current.topicId })
                     latest.current.onReady?.()
                     latest.current.app?.test?.ready()
+                    clearTimeout(sidebarWait)
+                    sidebarWait = setTimeout(() => {
+                        if (!describedSidebar.current && latest.current.mode !== 'verify') latest.current.app?.sidebar.set(null)
+                    }, SIDEBAR_WAIT_MS)
                     return
+                case 'sidebar.set': {
+                    if (latest.current.mode === 'verify') return
+                    describedSidebar.current = true
+                    for (const text of latest.current.app?.sidebar.set(message.value) ?? []) {
+                        const problem: Problem = { kind: 'kit', message: text, source: 'kit' }
+                        latest.current.onProblem?.(problem)
+                        latest.current.app?.test?.problem(problem)
+                    }
+                    return
+                }
                 case 'heartbeat':
                     lastBeat.current = Date.now()
                     if (++beats.current === BEATS_TO_CLEAR) clearMounting(latest.current.pageId, latest.current.version)
@@ -291,6 +318,14 @@ export function SandboxedPage(props: SandboxedPageProps) {
             latest.current.mode === 'verify'
                 ? undefined
                 : latest.current.app?.tools.attach((call) => post('tool.call', call))
+        // Using the sidebar is the person's press, as one in the page is.
+        const detachSidebar =
+            latest.current.mode === 'verify'
+                ? undefined
+                : latest.current.app?.sidebar.attach((used) => {
+                      gate.current.interacted(Date.now())
+                      post('sidebar.event', { event: used })
+                  })
         const detachDrive = latest.current.app?.test?.attach(
             (body) => post('drive', body),
             () => frameRef.current
@@ -313,6 +348,8 @@ export function SandboxedPage(props: SandboxedPageProps) {
             window.removeEventListener('message', onMessage)
             detachTools?.()
             detachDrive?.()
+            detachSidebar?.()
+            clearTimeout(sidebarWait)
             clearInterval(watchdog)
             coalescer.dispose()
         }

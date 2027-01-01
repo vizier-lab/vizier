@@ -2,7 +2,7 @@
 // with the app itself. A draft has no data or versions to show yet.
 
 import { Floating, Icon, IconButton, Menu, MenuDivider, MenuItem, iconNames, type IconName, useDismiss } from '@vizier/design'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 type Props = {
     name: string
@@ -23,6 +23,8 @@ type Props = {
     onExport: () => void
     onLock: () => void
     onRemove: () => void
+    /** What opens the menu in place of the "⋯" button, such as the top of the app's sidebar. */
+    trigger?: (menu: { open: boolean; toggle: () => void }) => ReactNode
 }
 
 export function AppMenu({
@@ -42,6 +44,7 @@ export function AppMenu({
     onExport,
     onLock,
     onRemove,
+    trigger,
 }: Props) {
     const [open, setOpen] = useState(false)
     const panel = useRef<HTMLDivElement>(null)
@@ -74,19 +77,23 @@ export function AppMenu({
 
     return (
         <>
-            <span ref={anchorRef} className="inline-flex">
-                <IconButton
-                    variant="ghost"
-                    icon="more"
-                    aria-label="App menu"
-                    aria-haspopup="menu"
-                    aria-expanded={open}
-                    selected={open}
-                    onClick={toggle}
-                />
+            <span ref={anchorRef} className={trigger ? 'flex w-full' : 'inline-flex'}>
+                {trigger ? (
+                    trigger({ open, toggle })
+                ) : (
+                    <IconButton
+                        variant="ghost"
+                        icon="more"
+                        aria-label="App menu"
+                        aria-haspopup="menu"
+                        aria-expanded={open}
+                        selected={open}
+                        onClick={toggle}
+                    />
+                )}
             </span>
             {open && (
-                <Floating anchor={anchorRef} align="end" width={252}>
+                <Floating anchor={anchorRef} align={trigger ? 'start' : 'end'} width={252}>
                     <div ref={panel}>
                         <Menu aria-label="App" onKeyDown={(e) => e.key === 'Tab' && close()}>
                             <div className="mb-4 flex items-center gap-10 border-b border-border px-8 pt-8 pb-10">

@@ -37,6 +37,7 @@ export type FrameMessage =
     | { type: 'chat'; id: number; text: string; files: string[] }
     | { type: 'upload'; id: number; name: string; bytes: ArrayBuffer }
     | { type: 'appFiles'; id: number; op: 'list' | 'keep' | 'share'; file: string }
+    | { type: 'sidebar.set'; value: unknown }
     | { type: 'toolsReady'; names: string[] }
     | { type: 'toolResult'; id: number; ok: boolean; value: unknown; error: string }
     | { type: 'driveResult'; id: number; ok: boolean; value: unknown; error: string }
@@ -74,6 +75,9 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
             return { type: 'state.set', value: data.value ?? null }
         case 'send':
             return typeof data.id === 'number' ? { type: 'send', id: data.id, text: clip(data.text, 4000).trim(), data: data.data } : null
+        // The store holds the shape and the limits.
+        case 'sidebar.set':
+            return { type: 'sidebar.set', value: data.value ?? null }
         case 'files.url':
             return typeof data.id === 'number' ? { type: 'files.url', id: data.id, name: clip(data.name, 255) } : null
         // The tools the page answers for the driver, and an answer to one.

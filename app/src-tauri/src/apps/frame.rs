@@ -8,7 +8,17 @@ use vizier_core::ui_pages::ticket::TicketKey;
 use super::{assets::PAGE_PATH, epoch_millis, store::AppStore, testrun::TEST_VERSION};
 
 /// What an app page may use through `window.vizier`.
-pub const ABILITIES: &[&str] = &["state", "send", "files", "worker", "db", "chat", "conversation", "tools"];
+pub const ABILITIES: &[&str] = &[
+    "state",
+    "send",
+    "files",
+    "worker",
+    "db",
+    "chat",
+    "conversation",
+    "tools",
+    "sidebar",
+];
 
 /// One response of the frame's address.
 #[derive(Debug)]

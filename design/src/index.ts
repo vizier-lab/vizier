@@ -124,6 +124,7 @@ export * from "./components/HandoverSummary";
 export * from "./components/HostLine";
 export * from "./components/IconButton";
 export * from "./components/IconPicker";
+export * from "./components/AppSidebar";
 export * from "./components/DriverPicker";
 export * from "./components/AppRow";
 export * from "./components/ImageGallery";

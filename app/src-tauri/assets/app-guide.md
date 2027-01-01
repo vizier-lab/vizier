@@ -59,6 +59,7 @@ A complete HTML document in the kit of a page in a reply: plain HTML looks like 
 | `vizier.chat` | `await vizier.chat.send(text, {files: [id]})`: a message in the app's chat as the person's, marked as from the app, and you answer it. Only right after their press or key (`error.status` `no_gesture`, `rate_limited` at 20 a minute, `no_driver`) |
 | `vizier.tools` | `vizier.tools.handle(name, async input => result)`: answer one of the manifest's page tools while the app is open; see Page tools |
 | `vizier.conversation` | `vizier.conversation.id` is the open conversation; `vizier.conversation.onChange(id => …)` when the person switches |
+| `vizier.sidebar` | `vizier.sidebar.set(description)` and `vizier.sidebar.onEvent(event => …)`: the app's own sidebar, drawn by Vizier (see Sidebar below) |
 | `vizier.state` | `get()`, `set(value)`, `subscribe(fn)`: one small JSON value, for view settings. Keep real data in the database |
 | `vizier.send` | `await vizier.send(text, data)`: an event in this conversation, only right after the person's click or key. Prefer `vizier.chat.send` for something they say |
 | `vizier.files` | `url(name)`: a file of the app or the open conversation as a `data:` URL. `await pick({accept: ".csv"})` from a press, or `upload(blob, name)`: adds it to the open conversation → `{id, name, size}`. `list()`, `keep(id)` (upload → app file), `share(id)` (app file → conversation) |
@@ -67,6 +68,36 @@ A complete HTML document in the kit of a page in a reply: plain HTML looks like 
 **A form never submits in a page** (there is no `submit` event): use a button's `onclick`, and the field's `keydown` for Enter.
 
 Render on load and again in `vizier.db.onChange`, so the page follows your writes. Draw errors on the page: a failed query rejects with a message, and `error.status` says why (`refused`, `error`, `too_large`, `timeout`). Seed data on load only with a statement that is safe to run again (`INSERT OR IGNORE`).
+
+## Sidebar
+
+An app with several places to go (pages, categories, months) can have a sidebar beside its page. The page says what is in it and Vizier draws it; the app's name, icon and menu are always at its top. Use one when there are about three or more places, or a list that grows. A single view needs none, and forms, charts and content stay in the page.
+
+```js
+function drawSidebar() {
+  vizier.sidebar.set({
+    context: { id: "month", label: "Month", value: month, options: [{ value: "2026-12", label: "December" }] },
+    search: { placeholder: "Search expenses" },
+    action: { id: "add", label: "Add expense" },
+    rows: [{ id: "overview", label: "Overview", icon: "chart-column" }, { id: "due", label: "Recurring", icon: "refresh", due: 2 }],
+    groups: [{ id: "categories", label: "Categories", add: { id: "new-category", label: "New category" }, rows: categories }],
+    filters: [{ id: "unpaid", label: "Only unpaid", type: "switch", value: onlyUnpaid }],
+    foot: [{ id: "budgets", label: "Budgets", icon: "settings" }],
+    status: "Last added 2 hours ago",
+    current: view,
+  })
+}
+vizier.sidebar.onEvent((e) => { /* change what you show, then drawSidebar() again */ })
+drawSidebar()
+```
+
+- Every part is optional. `set` replaces the whole sidebar, so send it all again after a change; `set(null)` takes it away. Call it as soon as the page starts.
+- A row is `{id, label, icon?, fact?, due?}`: `fact` is a quiet number or word, `due` a count that needs attention. `icon` is a name under Icons. `current` is the id of the row shown now.
+- Events: `{type: "select", id}` (a row, the action, a foot row), `{type: "add", id}`, `{type: "search", value}`, `{type: "context", id, value}`, `{type: "filter", id, value}`. A filter is a `switch` with a boolean `value`, or a `select` with `value` and `options`.
+- Limits: 200 rows over `rows` and groups, 4 foot rows, 2 filters, 20 groups, 100 options, 60 characters per label, fact and status, 64 per id. What is over is left out and reported as a page problem.
+- An event counts as the person's press for `vizier.chat.send`. It does **not** open a file picker: keep a button in the page for that.
+- Plain words only: no markup, styles, pictures or links.
+- In a test run, `app_test_read` returns the sidebar and `app_test_act` with `action: "sidebar"` and an `event` uses it.
 
 ## Badge
 

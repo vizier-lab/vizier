@@ -166,16 +166,16 @@
 
 **Independent Test**: an overview and categories; pressing a row changes the page; a new category appears live.
 
-- [ ] T057 [P] [US10] Create `webui/app/lib/apps/sidebar.ts` (zod schema, limits, `parseSidebar(value) -> { sidebar, problems }`, event types) and `sidebar.test.ts` (each limit, unknown icon, invalid input, unknown fields)
-- [ ] T058 [P] [US10] Create `design/src/components/AppSidebar/` with stories [s1]: header button (picture/icon, name, version line, menu), context `Select`, `SearchField`, main action, rows, groups with add, filters, foot rows, status; all keyboard reachable with names for assistive technology; also the disabled state
-- [ ] T059 [US10] Add the `sidebar` ability to `app/src-tauri/src/apps/frame.rs` `ABILITIES` and to `webui/app/kit/runtime.ts` (`vizier.sidebar.set` / `onEvent`, message `sidebar.set`, incoming `sidebar.event`); parse it in `webui/app/lib/uiPage/host.ts` `parseFrameMessage`
-- [ ] T060 [US10] Create `webui/app/stores/appSidebar.ts` (per app: description, ready, open; last one and open kept with `lib/remember.ts`); in `webui/app/screens/chat/client/SandboxedPage.tsx` handle `sidebar.set` (parse, report problems through `onProblem` and the test run), and send events calling `gate.current.interacted(Date.now())`; test runs use their own entry
-- [ ] T061 [US10] Draw it: `webui/app/screens/apps/AppSidebarPane.tsx` used in `webui/app/layouts/AppShell.tsx` for `view === 'app'`; `ShellRail.tsx` `sidebarToggle` for an app with a sidebar; the app menu sits in the sidebar while open and in the header while shut or absent (`AppView.tsx`, extract the menu list from `AppMenu.tsx`); header title per [s1, s2]; before the page is ready the last sidebar is shown and cannot be pressed
-- [ ] T062 [US10] When the window can't hold the sidebar, the page's least width and the chat, hide the sidebar first, in `AppShell.tsx`
-- [ ] T063 [US10] Phone [s3]: show the sidebar in `webui/app/screens/shell/MobileNavDrawer.tsx` above Home and Settings, close on a row; the top bar's title is the app and its current row
-- [ ] T064 [US10] Test runs: `app/src-tauri/src/apps/tools/test.rs` and `webui/app/lib/clientTools/appTest.ts` — `app_test_read` also returns the sidebar, `app_test_act` gains `sidebar` with an event
-- [ ] T065 [US10] Write the sidebar section of `app/src-tauri/assets/app-guide.md`: when it suits an app, when not, what stays in the page, the API, limits, and that a file picker still needs a press in the page; update `scripts/ui-kit-reference.test.mjs` if the ability list check needs it
-- [ ] T066 [US10] Add the sidebar rules to `DESIGN.md`, `docs/src/configuration/apps.md`, `docs/architecture/apps.md` and `docs/feature-map.md`
+- [X] T057 [P] [US10] Create `webui/app/lib/apps/sidebar.ts` (zod schema, limits, `parseSidebar(value) -> { sidebar, problems }`, event types) and `sidebar.test.ts` (each limit, unknown icon, invalid input, unknown fields)
+- [X] T058 [P] [US10] Create `design/src/components/AppSidebar/` with stories [s1]: header button (picture/icon, name, version line, menu), context `Select`, `SearchField`, main action, rows, groups with add, filters, foot rows, status; all keyboard reachable with names for assistive technology; also the disabled state
+- [X] T059 [US10] Add the `sidebar` ability to `app/src-tauri/src/apps/frame.rs` `ABILITIES` and to `webui/app/kit/runtime.ts` (`vizier.sidebar.set` / `onEvent`, message `sidebar.set`, incoming `sidebar.event`); parse it in `webui/app/lib/uiPage/host.ts` `parseFrameMessage`
+- [X] T060 [US10] Create `webui/app/stores/appSidebar.ts` (per app: description, ready, open; last one and open kept with `lib/remember.ts`); in `webui/app/screens/chat/client/SandboxedPage.tsx` handle `sidebar.set` (parse, report problems through `onProblem` and the test run), and send events calling `gate.current.interacted(Date.now())`; test runs use their own entry
+- [X] T061 [US10] Draw it: `webui/app/screens/apps/AppSidebarPane.tsx` used in `webui/app/layouts/AppShell.tsx` for `view === 'app'`; `ShellRail.tsx` `sidebarToggle` for an app with a sidebar; the app menu sits in the sidebar while open and in the header while shut or absent (`AppView.tsx`, extract the menu list from `AppMenu.tsx`); header title per [s1, s2]; before the page is ready the last sidebar is shown and cannot be pressed
+- [X] T062 [US10] When the window can't hold the sidebar, the page's least width and the chat, hide the sidebar first, in `AppShell.tsx`
+- [X] T063 [US10] Phone [s3]: show the sidebar in `webui/app/screens/shell/MobileNavDrawer.tsx` above Home and Settings, close on a row; the top bar's title is the app and its current row
+- [X] T064 [US10] Test runs: `app/src-tauri/src/apps/tools/test.rs` and `webui/app/lib/clientTools/appTest.ts` — `app_test_read` also returns the sidebar, `app_test_act` gains `sidebar` with an event
+- [X] T065 [US10] Write the sidebar section of `app/src-tauri/assets/app-guide.md`: when it suits an app, when not, what stays in the page, the API, limits, and that a file picker still needs a press in the page; update `scripts/ui-kit-reference.test.mjs` if the ability list check needs it
+- [X] T066 [US10] Add the sidebar rules to `DESIGN.md`, `docs/src/configuration/apps.md`, `docs/architecture/apps.md` and `docs/feature-map.md`
 
 **Checkpoint**: quickstart §7.
 

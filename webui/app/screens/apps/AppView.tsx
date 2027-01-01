@@ -2,8 +2,9 @@
 // chat with the agent driving it, resizable and open or hidden. On a phone the app takes the
 // screen and the chat comes up as a sheet.
 
-import { AppHeader, IconButton, SlideOver, SplitInsets, TestingControl, focusMessageField } from '@vizier/design'
+import { AppHeader, AppSidebarHeader, IconButton, SlideOver, SplitInsets, TestingControl, focusMessageField } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { AppDetail } from '../../api/endpoints/apps'
 import { sideChannel } from '../../api/endpoints/chat'
 import { pageTools, toolDefinitions } from '../../lib/apps/pageTools'
@@ -24,6 +25,9 @@ import { AppMenu } from './AppMenu'
 import { ExportApp } from './ExportApp'
 import { ConnectionBanner } from '../shared/ConnectionBanner'
 import { AppPage } from './AppPage'
+import { useSidebarView } from './AppSidebarPane'
+import { currentLabel } from '../../lib/apps/sidebar'
+import { useAppSidebar } from '../../stores/appSidebar'
 import { stopTest, useTestRuns } from '../../lib/apps/testRun'
 import { DraftEmpty } from './DraftEmpty'
 import { DuplicateApp } from './DuplicateApp'
@@ -35,6 +39,10 @@ import { useFirstMessage } from './useFirstMessage'
 import { VersionHistory } from './VersionHistory'
 
 const DEFAULT_WIDTH = 380
+/** The rail, an app's sidebar, the least the page keeps and the gaps between them. */
+const ROOM_FOR_SIDEBAR = 900
+/** The least the chat beside the page takes. */
+const CHAT_ROOM = 332
 const widthKey = (appId: string) => `vizier.app.chatWidth.${appId}`
 const openKey = (appId: string) => `vizier.app.chatOpen.${appId}`
 
@@ -165,9 +173,55 @@ export function AppView({ app, topicId, onNavigate }: Props) {
         return () => cancelAnimationFrame(frame)
     }, [app.draft, app.id, topicId, sheet, mobile, chatOpen])
 
+    // The sidebar gives way first when the window can't hold it beside the page and the chat.
+    const setCramped = useAppSidebar((s) => s.setCramped)
+    useEffect(() => {
+        const fit = () => setCramped(window.innerWidth < ROOM_FOR_SIDEBAR + (chatOpen ? CHAT_ROOM : 0))
+        fit()
+        window.addEventListener('resize', fit)
+        return () => {
+            window.removeEventListener('resize', fit)
+            setCramped(false)
+        }
+    }, [chatOpen, setCramped])
+
+    const sidebar = useSidebarView(app.id)
+    const menuHost = useAppSidebar((s) => s.menuHost)
+    const inSidebar = !mobile && sidebar.shown && !!menuHost
+    const where = sidebar.description ? currentLabel(sidebar.description) : undefined
+    const title = !where ? app.name : inSidebar ? where : `${app.name} · ${where}`
+
+    const menu = (
+        <AppMenu
+            name={app.name}
+            icon={app.icon}
+            picture={app.picture}
+            subline={subline}
+            version={app.current_version}
+            draft={app.draft}
+            locked={app.locked}
+            anchorRef={menuAnchor}
+            onOpen={() => setHistory(false)}
+            onRename={() => setDialog('rename')}
+            onVersions={() => setHistory(true)}
+            onData={() => setDialog('data')}
+            onDuplicate={() => setDialog('duplicate')}
+            onExport={() => setDialog('export')}
+            onLock={() => setLocked(!app.locked)}
+            onRemove={() => setDialog('remove')}
+            trigger={
+                inSidebar
+                    ? ({ open, toggle }) => (
+                          <AppSidebarHeader name={app.name} subline={subline} icon={app.icon} picture={app.picture} open={open} onClick={toggle} />
+                      )
+                    : undefined
+            }
+        />
+    )
+
     const panel = (
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-            <AppHeader name={app.name}>
+            <AppHeader name={title}>
                 {test && (
                     <TestingControl
                         label={mobile ? 'Testing' : test.test.staged ? 'Testing a change' : `Testing v${test.test.version}`}
@@ -197,25 +251,9 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                         onClick={toggleChat}
                     />
                 )}
-                <AppMenu
-                    name={app.name}
-                    icon={app.icon}
-                    picture={app.picture}
-                    subline={subline}
-                    version={app.current_version}
-                    draft={app.draft}
-                    locked={app.locked}
-                    anchorRef={menuAnchor}
-                    onOpen={() => setHistory(false)}
-                    onRename={() => setDialog('rename')}
-                    onVersions={() => setHistory(true)}
-                    onData={() => setDialog('data')}
-                    onDuplicate={() => setDialog('duplicate')}
-                    onExport={() => setDialog('export')}
-                    onLock={() => setLocked(!app.locked)}
-                    onRemove={() => setDialog('remove')}
-                />
+                {!inSidebar && menu}
             </AppHeader>
+            {inSidebar && createPortal(menu, menuHost)}
             {!mobile && <ConnectionBanner />}
             <VersionHistory
                 appId={app.id}

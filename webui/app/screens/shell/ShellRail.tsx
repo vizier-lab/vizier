@@ -14,6 +14,8 @@ import { appIdOf } from '../../lib/apps/draft'
 import { apply, arrange, type Entry } from '../../lib/rail/arrangement'
 import { unreadByAgent, unreadByApp } from '../../lib/notifications'
 import { useApps } from '../../stores/apps'
+import { useAppSidebar } from '../../stores/appSidebar'
+import { useSidebarView } from '../apps/AppSidebarPane'
 import { useCapabilities } from '../../stores/capabilities'
 import { useNav } from '../../stores/nav'
 import { useOmnisearch } from '../../stores/omnisearch'
@@ -47,6 +49,8 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const sidebarCollapsed = useNav((s) => s.sidebarCollapsed)
     const toggleSidebar = useNav((s) => s.toggleSidebar)
     const sidebarKeys = useKeys('toggle-sidebar')
+    const appId = view === 'app' ? pathname.split('/')[2] : undefined
+    const appSidebar = useSidebarView(appId)
     const searchKeys = useKeys('search')
     const themeKeys = useKeys('switch-theme')
     const settingsKeys = useKeys('open-settings')
@@ -164,11 +168,13 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 onSearch={() => setSearching(true)}
                 searchActive={searching}
                 shortcuts={{ search: searchKeys, theme: themeKeys, settings: settingsKeys }}
-                // Only an agent's column shuts.
+                // An agent's column shuts, and an app's sidebar.
                 sidebarToggle={
                     view === 'agent'
                         ? { collapsed: sidebarCollapsed, onToggle: toggleSidebar, shortcut: sidebarKeys }
-                        : undefined
+                        : appId && appSidebar.description && !appSidebar.cramped
+                          ? { collapsed: !appSidebar.open, onToggle: () => useAppSidebar.getState().toggle(appId), shortcut: sidebarKeys }
+                          : undefined
                 }
                 onToggleTheme={canSwitch ? toggleMode : undefined}
                 agentMenu={{

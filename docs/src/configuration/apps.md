@@ -51,6 +51,17 @@ Using the page does not call a model. Reading and saving data costs nothing in
 An app can have several conversations, all working on the same data. The button at the top of the chat
 switches between them or starts a new one. They are ordinary conversations of their agent.
 
+## An app's sidebar
+
+An app with several places to go can have a sidebar beside its page, as an agent does. The app says
+what is in it (rows, groups, a search box, a filter or two) and Vizier draws it, so it looks and
+works the same in every app. Ask the driver for one if yours would be easier to get around with it.
+
+The app's picture, name and menu sit at the top of the sidebar. Hide the sidebar with the button at
+the foot of the rail or its shortcut; Vizier remembers the choice for each app, and the menu moves
+back to the header. When the window is too narrow for the sidebar, the page and the chat, the sidebar
+hides first. On a phone it is in the menu, above Home and Settings.
+
 ## The driver
 
 The driver is the agent that builds the app and answers its chat. The name at the top of the chat opens
@@ -141,6 +152,7 @@ conversations stay as ordinary conversations of their agents.
 | Database | 256 MiB, one value or row up to 8 MiB |
 | One kept file / all kept files | 25 MiB / 256 MiB |
 | Page tools | 32 |
+| Sidebar rows / rows at its foot / filters | 200 / 4 / 2 |
 | A query from the page | 2 seconds, 5,000 rows, 4 MiB |
 | Messages sent by the page | 20 a minute, within 10 seconds of your press, up to 4,000 characters and 10 files |
 

@@ -6,6 +6,7 @@ import { emitAppData } from '../../../lib/apps/events'
 import { pageTools } from '../../../lib/apps/pageTools'
 import type { TestRun } from '../../../lib/apps/testRun'
 import { fileToBase64, uploadFile } from '../../../lib/upload'
+import { sidebarKey, useAppSidebar } from '../../../stores/appSidebar'
 import { useTurns } from '../../../stores/turns'
 import type { AppHost } from './SandboxedPage'
 
@@ -82,8 +83,14 @@ export function appHost(app: Pick<AppDetail, 'id' | 'name' | 'current_version'>,
             return share(asFile(own.name, own.media_type, own.content))
         },
         tools: pageTools(app.id),
+        sidebar: sidebarHost(sidebarKey(app.id)),
     }
 }
+
+const sidebarHost = (key: string): AppHost['sidebar'] => ({
+    set: (value) => useAppSidebar.getState().set(key, value),
+    attach: (send) => useAppSidebar.getState().attach(key, send),
+})
 
 /** The host of a test run's frame: the copy of the data, and nothing sent, kept or saved. */
 export function testHost(app: Pick<AppDetail, 'id' | 'name' | 'current_version'>, agentId: string, run: TestRun): AppHost {
@@ -100,6 +107,7 @@ export function testHost(app: Pick<AppDetail, 'id' | 'name' | 'current_version'>
         send: async (_topic, text) => run.sent(text),
         upload: async () => null,
         files: async (topic, op, file) => (op === 'list' ? real.files(topic, op, file) : null),
+        sidebar: sidebarHost(sidebarKey(app.id, true)),
         test: run,
     }
 }
