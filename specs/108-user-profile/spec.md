@@ -78,7 +78,8 @@ Resting the pointer on a person's face, name or mention shows a card the size an
 3. **Given** the person can use agents the viewer cannot, **When** the viewer opens the card, **Then** neither faces nor count reflect those agents.
 4. **Given** no agent in common, **When** the card opens, **Then** there is no agents row.
 5. **Given** one's own card, **When** it opens, **Then** the row covers every agent one may use.
-6. **Given** a touch device, **When** a person's face or name is tapped, **Then** no card appears.
+6. **Given** one's own face at the foot of the rail, **When** the pointer rests on it, **Then** one's own card appears beside the rail; **When** it is pressed, **Then** the card gives way to the menu and stays away while the menu is open.
+7. **Given** a touch device, **When** a person's face or name is tapped, **Then** no card appears.
 
 ---
 
@@ -182,7 +183,7 @@ The menu on one's face in the rail opens the profile or the avatar editor direct
 
 **Card**
 
-- **FR-031**: Resting on, or focusing with the keyboard, a person's face, name or mention MUST show a card with the same size and glass as an agent's: face, name in the ordinary text color, @username and role, bio, and the agent row. It MUST dismiss as agent cards do and MUST NOT appear on touch.
+- **FR-031**: Resting on, or focusing with the keyboard, a person's face, name or mention MUST show a card with the same size and glass as an agent's: face, name in the ordinary text color, @username and role, bio, and the agent row. This includes one's own face in the rail, where the card MUST NOT show while the account menu is open. It MUST dismiss as agent cards do and MUST NOT appear on touch.
 - **FR-032**: The agent row MUST cover only agents both viewer and person may use (on one's own card, all one may use): at most four faces, those the viewer talked to last, followed by the total. With none in common there is no row. The agents are not clickable.
 - **FR-033**: The viewer MUST receive at most those four agents and the count, never the list, and nothing that differs according to agents the viewer may not use.
 

@@ -162,7 +162,7 @@ export const SCREENS: Record<string, { group: string; tab: string; note: string;
   u1: { group: "Your profile", tab: "Profile", note: "Settings › Profile. Type in Name or Bio: the card beside it follows and stays in view. Change avatar opens the editor.", draw: () => <ProfilePage /> },
   u2: { group: "Your profile", tab: "Draw an avatar", note: "Shuffle, then change any part. Everything works, and the face you save shows on every screen.", draw: () => <><ProfilePage /><Over close="u1"><Editor /></Over></> },
   u3: { group: "Your profile", tab: "Use a photo", note: "The cropper agents already use, here with a sample picture. Save picture, then Save avatar.", draw: () => <><ProfilePage /><Over close="u1"><Editor cropping /></Over></> },
-  h2: { group: "Card on hover", tab: "Your chat", note: "Rest on a face or a name: people and agents both have a card.", draw: () => <Chat /> },
+  h2: { group: "Card on hover", tab: "Your chat", note: "Rest on a face or a name, your own in the rail too: people and agents both have a card.", draw: () => <Chat /> },
   h1: { group: "Card on hover", tab: "In a room", note: "How it looks once Spaces is here (109). Rest on rina, bayu, Milo or an @mention.", draw: () => <Chat room /> },
   h3: { group: "Card on hover", tab: "Users", note: "Settings › Users. Rest on a face or a name for the card.", draw: () => <Users /> },
   h4: { group: "Card on hover", tab: "All kinds", note: "Full, with a bio, with nothing filled in, with no agents in common, with 1,000; beside two agents’ cards.", draw: () => <CardKinds /> },

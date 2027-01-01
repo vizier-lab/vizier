@@ -21,7 +21,7 @@ function RailMe({ shown }: { shown: boolean }) {
   return (
     <div ref={anchor} className="flex w-full justify-center">
       <span className="flex h-31 items-center">
-        <button type="button" aria-label={me.name} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className={`flex rounded-md hover:opacity-80 ${open ? "ring-2 ring-border-hover ring-offset-2 ring-offset-shell" : ""}`}><Face src={faceOf(me)} size={26} /></button>
+        <button type="button" data-person={me.id} data-no-portrait={open || undefined} aria-label={me.name} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className={`flex rounded-md hover:opacity-80 ${open ? "ring-2 ring-border-hover ring-offset-2 ring-offset-shell" : ""}`}><Face src={faceOf(me)} size={26} /></button>
       </span>
       {open && anchor.current && (
         <Floating anchor={anchor} side="right" gap={8} ref={panel}>
