@@ -141,7 +141,7 @@ The menu on one's face in the rail opens the profile or the avatar editor direct
 - **FR-004**: Each account MUST have an optional bio of at most 120 characters, readable by everyone signed in to this Vizier and by agents.
 - **FR-005**: Each account MUST have optional notes, "What agents should know about you", of at most 2,000 characters.
 - **FR-006**: Only the person themselves MUST be able to set their name, bio, notes and avatar, and only they MUST be able to read their notes. No other person, administrators included, gets the notes through any screen, interface, export, share or agent tool that reads accounts.
-- **FR-007**: The notes field MUST say that every agent the person talks to reads it, including agents that belong to someone else, and that it is not on their card.
+- **FR-007**: The notes field MUST say that every agent the person talks to reads it, including agents that belong to someone else and agents in group chats, and that it is not on their card.
 - **FR-008**: Limits MUST be enforced by the server, not only by the form.
 
 **What agents receive**
@@ -227,8 +227,8 @@ Online status, a profile banner, a time zone per person, clickable agents on the
 ## Assumptions
 
 - Someone with direct access to the server's database or files can read notes; the privacy promise is about the product's screens and interfaces.
-- An agent may repeat what it was told, or save it in its own memory, which that agent's owner can read. The field's wording ("every agent you talk to reads this") is the notice for this; FR-013 asks the agent not to, which cannot be guaranteed.
-- Notes are given in group channels too, because the request was "every agent the person talks to"; FR-013 covers the people reading along.
+- An agent may repeat what it was told, or save it in its own memory, which that agent's owner can read. The field's wording ("every agent you talk to reads this, also one that belongs to someone else and in group chats") is the notice for this; FR-013 asks the agent not to, which cannot be guaranteed.
+- Notes are given in group channels too, decided in review: the field says so (FR-007), and FR-013 covers the people reading along.
 - "May use an agent" means the person may chat with it.
 - Agents the viewer has never talked to fill the four places after those talked to, in name order.
 - Bio and name reach an agent for the person it is answering and for its owner; agents do not get a directory of everyone.

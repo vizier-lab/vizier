@@ -34,7 +34,7 @@ function ProfileForm({ phone }: { phone?: boolean }) {
           <Textarea label="Bio" rows={3} maxLength={120} value={now.bio} placeholder="What you do, or what to ask you about." helper="On your card. Everyone on this Vizier can read it, and so can agents." onChange={put("bio")} />
         </SettingsSection>
         <SettingsSection title="For agents" description="Write it once, and every agent knows.">
-          <Textarea label="What agents should know about you" rows={5} maxLength={2000} value={now.notes} placeholder="Your work, how you like answers, where you are." helper="Every agent you talk to reads this, also one that belongs to someone else. It isn’t on your card." onChange={put("notes")} />
+          <Textarea label="What agents should know about you" rows={5} maxLength={2000} value={now.notes} placeholder="Your work, how you like answers, where you are." helper="Every agent you talk to reads this, also one that belongs to someone else and in group chats. It isn’t on your card." onChange={put("notes")} />
         </SettingsSection>
         <SettingsSection title="Connected accounts" description="So agents know your messages are yours.">
           <EntryList aria-label="Connected accounts">
