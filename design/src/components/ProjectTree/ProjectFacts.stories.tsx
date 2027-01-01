@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { PresetMenu } from "./PresetMenu";
+import { PRESETS } from "./PresetMenu.stories";
 import { ProjectFacts } from "./ProjectFacts";
 
 const none = () => {};
@@ -8,8 +10,8 @@ const meta = {
   component: ProjectFacts,
   parameters: { vizier: { id: "D95", replaces: null } },
   args: {
+    lead: <PresetMenu value="auto" options={PRESETS} onChoose={none} onOpenSettings={none} />,
     facts: [
-      { key: "preset", label: "balanced", title: "Allowed here: balanced", onSelect: none },
       { key: "AGENTS.md", label: "AGENTS.md", title: "Instructions: AGENTS.md", onSelect: none },
     ],
   },
@@ -22,4 +24,4 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /** The settings changed, or can't be used: the person is asked about it. */
-export const Waiting: Story = { args: { facts: [{ key: "preset", label: "cautious", warn: true, onSelect: none }] } };
+export const Waiting: Story = { args: { lead: <PresetMenu value="cautious" warn options={PRESETS} onChoose={none} onOpenSettings={none} /> } };

@@ -24,4 +24,5 @@ type Story = StoryObj<typeof meta>;
 export const Passed: Story = {};
 export const Failed: Story = { args: { exitCode: 101, output: "test webhooks::backoff_doubles ... FAILED" } };
 export const Running: Story = { args: { state: "running", exitCode: undefined, duration: undefined, output: "", onStop: () => {} } };
+export const Reviewed: Story = { args: { command: "npm install howler", reviewed: "Sound effects need an audio library.", output: "added 1 package" } };
 export const Closed: Story = { args: { open: false } };

@@ -284,4 +284,5 @@ export * from "./components/SpecOutline";
 export * from "./components/ApprovalCard";
 export * from "./components/SettingsCard";
 export * from "./components/CommandRun";
+export * from "./components/ReviewedCall";
 export * from "./components/ProjectTree";

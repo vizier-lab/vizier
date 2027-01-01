@@ -12,6 +12,8 @@ export type CommandRunProps = {
   duration?: string;
   /** Who ran it: "Linus", "You". */
   by?: string;
+  /** Why a reviewer let it run in the person's place. */
+  reviewed?: string;
   output?: string;
   /** Only the end of the output was kept. */
   truncated?: boolean;
@@ -21,7 +23,7 @@ export type CommandRunProps = {
 } & HTMLAttributes<HTMLDivElement>;
 
 /** One command that ran in a project, with what it printed. */
-export function CommandRun({ command, state, exitCode, duration, by, output, truncated, open, onOpenChange, onStop, className, ...rest }: CommandRunProps) {
+export function CommandRun({ command, state, exitCode, duration, by, reviewed, output, truncated, open, onOpenChange, onStop, className, ...rest }: CommandRunProps) {
   const body = useId();
   const failed = state === "done" && !!exitCode;
   const word = state === "running" ? "running" : state === "interrupted" ? "stopped" : `exit ${exitCode ?? "?"}`;
@@ -33,6 +35,11 @@ export function CommandRun({ command, state, exitCode, duration, by, output, tru
           <span title={command} className="min-w-0 flex-1 truncate type-mono-sm text-fg">
             {command}
           </span>
+          {reviewed && (
+            <span role="img" aria-label={`Reviewed: ${reviewed}`} title={`Reviewed: ${reviewed}`} className="flex shrink-0 text-muted">
+              <Icon name="shield-check" size={13} />
+            </span>
+          )}
           {by && <span className="shrink-0 type-mono-xs text-faint">{by}</span>}
           <span className={cx("shrink-0 type-mono-xs", state === "running" ? "text-live-text" : failed ? "text-failed-text" : "text-faint")}>{word}</span>
           {duration && <span className="shrink-0 type-mono-xs text-faint">{duration}</span>}

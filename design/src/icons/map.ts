@@ -86,7 +86,9 @@ import {
   MonitorSmartphone,
   Server,
   Shield,
+  ShieldCheck,
   ShieldQuestionMark,
+  ShieldX,
   Slash,
   SlidersHorizontal,
   SmilePlus,
@@ -348,6 +350,9 @@ export const icons = {
   "circle-dashed": CircleDashed,
   "circle-x": CircleX,
   "shield-question": ShieldQuestionMark,
+  // What a reviewer let through or turned back
+  "shield-check": ShieldCheck,
+  "shield-x": ShieldX,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
@@ -518,6 +523,8 @@ export const lucideNames: Record<IconName, string> = {
   "circle-dashed": "circle-dashed",
   "circle-x": "circle-x",
   "shield-question": "shield-question-mark",
+  "shield-check": "shield-check",
+  "shield-x": "shield-x",
 };
 
 export const iconNames = Object.keys(icons) as IconName[];
