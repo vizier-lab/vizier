@@ -2,6 +2,7 @@ import type { ComponentProps, HTMLAttributes } from "react";
 import { Icon } from "../../icons/Icon";
 import { Sigil } from "../../brand/Sigil/Sigil";
 import { cx } from "../../lib/cx";
+import type { Look } from "../../lib/face";
 import { Avatar } from "../Avatar/Avatar";
 import { HighlightMatch } from "../Picker/Picker";
 import { suggestRow, useActiveInView } from "../../lib/suggestList";
@@ -18,6 +19,9 @@ export type MentionMenuMember = {
   hint?: string;
   /** The agent's own picture or the person's photo. */
   imageSrc?: string;
+  /** A person's account and the face they saved. */
+  userId?: string;
+  look?: Look | null;
 };
 
 /** One entity of the chat's agent: what `[[kind:name]]` addresses. */
@@ -110,7 +114,7 @@ function MemberRow({ item, query }: { item: MentionMenuMember; query: string }) 
       {item.kind === "agent" ? (
         <Sigil size="sm" agentId={item.id} image={item.imageSrc} />
       ) : (
-        <Avatar name={item.id} src={item.imageSrc} size="xs" square />
+        <Avatar name={item.id} userId={item.userId} look={item.look} src={item.imageSrc} size="xs" square />
       )}
       <span className="min-w-0 truncate type-ui text-fg">
         <HighlightMatch text={item.name} query={query} />

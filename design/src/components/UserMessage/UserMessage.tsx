@@ -1,5 +1,6 @@
 import { Children, type HTMLAttributes, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
+import type { Look } from "../../lib/face";
 import { Avatar } from "../Avatar/Avatar";
 import { Icon } from "../../icons/Icon";
 import { iconNames, type IconName } from "../../icons/map";
@@ -9,7 +10,11 @@ import { SkillChip } from "../SkillChip/SkillChip";
 export type UserMessageProps = {
   /** Who sent it: "You", or a platform name. */
   name?: string;
-  /** What the avatar's face is drawn from (the username); the name when absent. */
+  /** Their account, when it is known: their own face, and their card on hover. */
+  userId?: string;
+  /** The face they saved. */
+  look?: Look | null;
+  /** Without an account, what the avatar's face is drawn from (the username); the name when absent. */
   seed?: string;
   /**
    * In a Discord or Telegram conversation: whether the sender's account is connected to a Vizier
@@ -48,7 +53,7 @@ export type UserMessageProps = {
  * A person's message, right-aligned: a meta row (time, name, avatar), the words in a flat bubble
  * whose square corner is under the face, then what came with them.
  */
-export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill, from, references, attachments, queued, side = "right", mentioned, reactions, className, children, ...rest }: UserMessageProps) {
+export function UserMessage({ name = "You", userId, look, seed, sender, time, avatarSrc, skill, from, references, attachments, queued, side = "right", mentioned, reactions, className, children, ...rest }: UserMessageProps) {
   const left = side === "left";
   const words = Children.toArray(children).length > 0;
   const about = !!references || !!skill;
@@ -65,10 +70,10 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
   return (
     <div className={cx("flex flex-col gap-10", left ? "items-start" : "items-end", className)} {...rest}>
       <div data-meta className="flex items-center gap-8">
-        {left && <Avatar name={seed ?? name} src={avatarSrc} size="xs" square />}
+        {left && <Avatar name={seed ?? name} userId={userId} look={look} src={avatarSrc} size="xs" square />}
         {left ? (
           <>
-            <span className="type-body-strong text-fg">{name}</span>
+            <span data-person={userId} className="type-body-strong text-fg">{name}</span>
             {tag}
             <span className="type-mono-xs text-faint">{time}</span>
           </>
@@ -80,10 +85,10 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
               <span className="type-mono-xs text-faint">{time}</span>
             )}
             {tag}
-            <span className="type-body-strong text-fg">{name}</span>
+            <span data-person={userId} className="type-body-strong text-fg">{name}</span>
           </>
         )}
-        {!left && <Avatar name={seed ?? name} src={avatarSrc} size="xs" square />}
+        {!left && <Avatar name={seed ?? name} userId={userId} look={look} src={avatarSrc} size="xs" square />}
       </div>
       {bubble && (
         <div
