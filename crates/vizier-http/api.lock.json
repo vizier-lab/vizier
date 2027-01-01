@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 18
+    "minor": 19
   },
   "openapi": {
     "components": {
@@ -18792,6 +18792,20 @@
           ],
           "type": "object"
         },
+        "RequestSender": {
+          "properties": {
+            "limited": {
+              "type": "boolean"
+            },
+            "user_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "user_id"
+          ],
+          "type": "object"
+        },
         "Requester": {
           "oneOf": [
             {
@@ -23876,6 +23890,17 @@
                 "string",
                 "null"
               ]
+            },
+            "sender": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RequestSender"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "readOnly": true
             },
             "spoken": {
               "type": "boolean"

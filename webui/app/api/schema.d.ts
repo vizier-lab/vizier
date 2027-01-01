@@ -8426,6 +8426,17 @@ export interface components {
             title: string;
         };
         /**
+         * @description The Vizier user who sent a message, as the code that authenticated them says.
+         *
+         *     `VizierRequest::user` is a label for the agent: unlinked platform people share one, and a
+         *     username can change. Whatever acts with a person's access reads this instead.
+         */
+        RequestSender: {
+            /** @description The message came with a credential that reaches less than its owner does: a scoped API key. */
+            limited?: boolean;
+            user_id: string;
+        };
+        /**
          * @description Who wanted a task to exist.
          *
          *     The one distinction that matters — somebody asked, versus the agent set this
@@ -10112,6 +10123,7 @@ export interface components {
              *     site, so no interactive turn's frontmatter changes.
              */
             scheduled_task?: string | null;
+            readonly sender?: components["schemas"]["RequestSender"] | null;
             /**
              * @description The request came from speech in a live voice session that reads its reply aloud.
              *

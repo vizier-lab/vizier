@@ -31765,6 +31765,22 @@
           }
         }
       },
+      "RequestSender": {
+        "type": "object",
+        "description": "The Vizier user who sent a message, as the code that authenticated them says.\n\n`VizierRequest::user` is a label for the agent: unlinked platform people share one, and a\nusername can change. Whatever acts with a person's access reads this instead.",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "limited": {
+            "type": "boolean",
+            "description": "The message came with a credential that reaches less than its owner does: a scoped API key."
+          },
+          "user_id": {
+            "type": "string"
+          }
+        }
+      },
       "Requester": {
         "oneOf": [
           {
@@ -37246,6 +37262,18 @@
               "null"
             ],
             "description": "The slug of the task this request is a scheduled run of.\n\nSet by the scheduler and by nothing else, which is what makes it safe where the\nrequest content kind is not: the dream cycle sends `Unattended` too and must not be\nattributed to the scheduler. `Default` leaves it `None` for every other construction\nsite, so no interactive turn's frontmatter changes."
+          },
+          "sender": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestSender",
+                "description": "Who sent this, when they were authenticated. Set only by the code that authenticated\nthem, journaled so a resumed turn keeps it, cleared from client input on receipt, and\nnever shown to the model."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true
           },
           "spoken": {
             "type": "boolean",
