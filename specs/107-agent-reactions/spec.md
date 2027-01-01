@@ -22,11 +22,11 @@ The approved screen is in `design/mockups/agent-reactions.html`.
 
 ### User Story 1 - The agent acknowledges a message with an emoji (Priority: P1)
 
-A person writes something that needs no words back, or that the agent wants to acknowledge before it answers: "I've booked it", "from now on use 24-hour times". The agent reacts with an emoji. It appears under the person's message at once, with the agent's small face beside it, and stays there.
+A person writes something that needs no words back, or that the agent wants to acknowledge before it answers: "I've booked it", "from now on use 24-hour times". The agent reacts with an emoji. It appears on the person's message at once and stays there.
 
 **Why this priority**: This is the feature. Every other story builds on a reaction that can be made and seen.
 
-**Independent Test**: With the offline test model, send a message in the WebUI, have the agent react and then reply. The emoji and the agent's face appear under the sent message, and are still there after a reload.
+**Independent Test**: With the offline test model, send a message in the WebUI, have the agent react and then reply. The emoji appears on the sent message, and are still there after a reload.
 
 **Acceptance Scenarios**:
 
@@ -115,7 +115,7 @@ A person says "thanks, that's all" or "noted, I'll tell the team". The agent rea
 
 - **FR-011**: A reaction MUST appear to everyone viewing the conversation as soon as it is made, without waiting for the reply and without a reload, including on a message sent during the current page session.
 - **FR-012**: Reactions MUST survive a reload and a restart, and MUST be returned with the conversation by the HTTP API.
-- **FR-013**: Reactions on a person's message MUST show as a pill overlapping the bottom corner of its bubble, on the side away from the sender's face, with the emoji and the reacting agent's small face; reactions by people show as a count. The pill names who reacted, including to assistive technology.
+- **FR-013**: Reactions on a person's message MUST show as a pill overlapping the bottom corner of its bubble, on the side away from the sender's face, with the emoji alone: in a personal chat only the agent can react there, so no face or count is drawn. The pill still names who reacted, on hover and to assistive technology.
 - **FR-014**: In a personal chat the person MUST NOT be able to react to their own messages. Reacting to the agent's replies stays as it is today.
 - **FR-015**: Reacting MUST NOT be listed as a step in the agent's activity trail.
 - **FR-016**: The shared message component of the design system MUST have a place for reactions on a person's message.
@@ -145,13 +145,13 @@ A person says "thanks, that's all" or "noted, I'll tell the team". The agent rea
 - **SC-003**: A reaction-only turn makes no extra model attempt and produces no error or empty reply, in 100% of cases.
 - **SC-004**: No reaction, from a person or an agent, ever starts a turn.
 - **SC-005**: Side chats, scheduled runs, dreams and reflections add zero reactions and zero reaction records.
-- **SC-006**: Someone looking at a message can tell an agent's reaction from a person's without opening anything.
+- **SC-006**: Anyone looking at a reaction can find out who made it without leaving the message.
 
 ## Assumptions
 
 - **Scope of channels**: personal chats in the WebUI, desktop app and HTTP API only. Discord and Telegram already have agent reactions and are unchanged. **WhatsApp is out of scope**: agents have no reaction action there and incoming reactions are ignored today, so adding them is more than trivial.
 - **No new action for people**: nobody gains a new way to react. In particular, the HTTP API gets no new way for a person to react to their own messages.
-- **Rooms later**: shared rooms (a later feature) will need people and agents reacting to each other's messages. The record (FR-017) allows it; no room behaviour or screen is part of this feature.
+- **Rooms later**: shared rooms (a later feature) will need people and agents reacting to each other's messages, and will have to show which agent reacted. The record (FR-017) allows it; no room behaviour or screen is part of this feature.
 - **Availability**: every agent can react by default in personal chats. It can be turned off the way other agent actions can.
 - **No limit on count**: restraint is asked of the agent, not enforced.
 - **Notifications**: a reaction raises no notification of its own, and a reaction-only turn raises no "new reply" notification.

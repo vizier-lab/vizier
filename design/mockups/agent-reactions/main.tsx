@@ -3,29 +3,23 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ActivityTrail, AgentHeader, AgentReply, CallGlyphIcon, Composer, MotionProvider, PageBar, PageCrown, Prose, Reaction, Sigil,
+  ActivityTrail, AgentHeader, AgentReply, CallGlyphIcon, Composer, MotionProvider, PageBar, PageCrown, Prose, Reaction,
   SigilProfilesProvider, TopicHeader, TrailCall, UserMessage, type IconName,
 } from "../../src/index";
 import "./mock.css";
 
-/** Emoji → who reacted. "you" is the person; anyone else is an agent. */
+/** Emoji → the agents who reacted. */
 type Reacts = Record<string, string[]>;
 
-/** Not a button under your own message: there is nothing to press. */
+/** Only the agent can react here, so the pill has no face. Not a button: there is nothing to press. */
 function ReactPill({ reacts }: { reacts: Reacts }) {
   return (
     <div className="absolute -bottom-13 left-8 flex w-max items-center gap-4">
-      {Object.entries(reacts).map(([emoji, by]) => {
-        const agents = by.filter((x) => x !== "you");
-        const names = by.map((x) => (x === "you" ? "You" : "Aria")).join(", ");
-        return (
-          <span key={emoji} role="img" title={names} aria-label={`${emoji} from ${names}`} className="inline-flex h-23 animate-rise-in items-center gap-4 rounded-pill border border-border-strong bg-surface px-8 motion-reduce:animate-none">
-            <span aria-hidden className="type-small">{emoji}</span>
-            {agents.map((id) => <span key={id} aria-hidden className="inline-flex" style={{ zoom: 0.64 }}><Sigil agentId={id} size="sm" /></span>)}
-            {by.length > agents.length && <span aria-hidden className="type-mono-xs text-fg">{by.length}</span>}
-          </span>
-        );
-      })}
+      {Object.keys(reacts).map((emoji) => (
+        <span key={emoji} role="img" title="Aria" aria-label={`${emoji} from Aria`} className="inline-flex h-23 animate-rise-in items-center rounded-pill border border-border-strong bg-surface px-8 type-small motion-reduce:animate-none">
+          {emoji}
+        </span>
+      ))}
     </div>
   );
 }
