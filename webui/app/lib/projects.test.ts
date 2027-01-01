@@ -6,13 +6,19 @@ import {
     isSpec,
     lastReplyAt,
     mentionToken,
+    modeLabel,
     modesOf,
     openFile,
+    partOf,
     projectChannel,
     projectHref,
     projectIdOf,
+    sectionsOf,
     setMode,
     shownActivity,
+    specOf,
+    splitHeading,
+    tableRows,
     unreadSince,
     withoutMention,
     worstOf,
@@ -53,7 +59,24 @@ describe('open files', () => {
     it('knows a spec by where it is', () => {
         expect(['specs/x/spec.md', 'specs/x.md', 'apps/web/specs/x/spec.md'].every(isSpec)).toBe(true)
         expect(['specs/x/plan.md', 'spec.md', 'src/specs.rs'].some(isSpec)).toBe(false)
-        expect(modesOf('specs/x/plan.md')).toEqual(['preview', 'file', 'diff'])
+        expect(['specs/x/plan.md', 'web/specs/x/research.md', 'specs/x/contracts/api.md', 'specs/x/notes.md', 'plan.md'].map(partOf)).toEqual(['plan', 'research', 'contract', null, null])
+        expect(['specs/x/mockups/a.html', 'web/specs/x/plan.md', 'specs/x.md'].map(specOf)).toEqual(['specs/x/spec.md', 'web/specs/x/spec.md', null])
+    })
+
+    it('shows any page or prose rendered first, then as it is written', () => {
+        const shown = (path: string) => modesOf(path).map((mode) => modeLabel(path, mode))
+        expect(shown('site/index.html')).toEqual(['Rendered', 'HTML', 'Diff'])
+        expect(shown('README.md')).toEqual(['Rendered', 'Markdown', 'Diff'])
+        expect(shown('specs/x/plan.md')).toEqual(['Structured', 'Markdown', 'Diff'])
+        expect(shown('a.rs')).toEqual(['File', 'Diff'])
+    })
+
+    it('reads a document by its headings and tables', () => {
+        const { title, lead, sections } = sectionsOf('# T\n\nwords\n\n```\n## no\n```\n\n## D1 - Why?\n\n| A | B |\n|---|---|\n| `x` | a \\| b |\n')
+        expect([title, lead, sections.length]).toEqual(['T', 'words\n\n```\n## no\n```', 1])
+        expect(splitHeading(sections[0].heading)).toEqual({ id: 'D1', words: 'Why?' })
+        expect(splitHeading('Setup')).toEqual({ words: 'Setup' })
+        expect(tableRows(sections[0].body)).toEqual([['`x`', 'a \\| b']])
     })
 })
 

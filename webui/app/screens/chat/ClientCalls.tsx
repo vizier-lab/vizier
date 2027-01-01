@@ -4,8 +4,8 @@ import type { ClientCallView, Turn } from '../../api/frames'
 import { PAGE_TOOL_CATEGORY } from '../../lib/apps/pageTools'
 import { findClientTool, visibleClientCalls, type ClientCallContext } from '../../lib/clientTools'
 
-/** An app's tools are registered only while the app is open, and the trail already lists their calls. */
-const TRAIL_ONLY = new Set(['app', PAGE_TOOL_CATEGORY])
+/** Tools registered only while their app or project is open. The trail already lists their calls. */
+const TRAIL_ONLY = new Set(['app', PAGE_TOOL_CATEGORY, 'project'])
 
 /** A call this WebUI has no renderer for (another client's, or an extension that is gone). */
 export function ClientCallChip({ call }: { call: ClientCallView }) {

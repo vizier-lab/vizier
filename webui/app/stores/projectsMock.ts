@@ -1,13 +1,16 @@
 // Sample projects, held in this browser: the screens can be tried without a desktop app behind them.
 // Files, git, commands and settings are made up. The conversations are the agent's own and real.
 
-import type { RequirementStatus } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import {
     isSpec,
+    partOf,
     provenOf,
     scopeKey,
+    sectionsOf,
+    tableRows,
     worstOf,
+    worstStatus,
     type ChangedFile,
     type Project,
     type ProjectApproval,
@@ -17,6 +20,11 @@ import {
     type Requirement,
     type Scope,
     type SettingsChange,
+    type SpecDecision,
+    type SpecDocument,
+    type SpecMockup,
+    type SpecStory,
+    type SpecTask,
 } from '../lib/projects'
 import { read, write } from '../lib/remember'
 import { ChangedOnDisk, type ProjectEvent, type ProjectTransport } from './projects'
@@ -105,59 +113,114 @@ const digest = (text: string) => {
     return `${h.toString(16)}-${text.length}`
 }
 
-const REQUIREMENT = /^- \*\*(R\d+|FR-\d+)\*\*:\s*(.+)$/
-
 type Standing = Pick<Requirement, 'status' | 'why' | 'confirmable'>
 
-/** Where the sample spec's requirements stand, before anyone does anything. */
+/** Where the sample spec's scenarios stand, before anyone does anything. */
 const STANDING: Record<string, Standing> = {
-    R1: { status: 'proven', why: '`cargo test -p vizier-core evicts_stalled_subscriber` ended with exit 0 at 11:52, on commit 4be1c07. Its files are unchanged since.', confirmable: false },
-    R2: { status: 'proven', why: 'You confirmed it in this conversation at 11:58.', confirmable: false },
-    R3: { status: 'waiting', why: 'This check is in words, and nobody has confirmed it yet.', confirmable: true },
-    R4: { status: 'agreed', why: 'Its check has not run yet.', confirmable: false },
+    'FR-001.1': { status: 'proven', why: '`cargo test -p vizier-core evicts_stalled_subscriber` ended with exit 0 at 11:52, on commit 4be1c07. Its files are unchanged since.', confirmable: false },
+    'FR-002.1': { status: 'proven', why: 'You confirmed it at 11:58. Its files are unchanged since.', confirmable: false },
+    'FR-003.1': { status: 'proven', why: '`cargo test -p vizier-http replays_missed` ended with exit 0 at 11:59, on commit 4be1c07. Its files are unchanged since.', confirmable: false },
+    'FR-003.2': { status: 'waiting', why: 'This check is in words, and nobody has confirmed it yet.', confirmable: true },
+    AD1: { status: 'proven', why: '`cargo test -p vizier-http replay_speed` ended with exit 0 at 11:40, on commit 4be1c07. Its files are unchanged since.', confirmable: false },
+    'FR-004.1': { status: 'agreed', why: 'Its check has not run yet.', confirmable: false },
 }
 
-export function readSpec(path: string, text: string, tasks: string | undefined, beside: string[], standing: Record<string, Standing>): ProjectSpec {
+/** The decisions under `## Key decisions`, written as `/plan` writes them. */
+function decisionsOf(body: string, answers: Record<string, 'approved' | 'asked'>, proof: (id: string, wrong: string) => SpecDecision['proof']): SpecDecision[] {
+    return body
+        .split(/^### /m)
+        .slice(1)
+        .map((block) => {
+            const [, id = '', title = ''] = /^(AD\d+) - (.+)/.exec(block) ?? []
+            const field = (name: string) => new RegExp(`^- ${name}: (.+)$`, 'm').exec(block)?.[1] ?? ''
+            const options: SpecDecision['options'] = []
+            for (const line of block.split('\n')) {
+                const [, side, words] = /^ {4}- (Good|Bad): (.+)$/.exec(line) ?? []
+                const name = /^ {2}- (.+)$/.exec(line)?.[1]
+                if (side) options.at(-1)![side === 'Good' ? 'good' : 'bad'] = words
+                else if (name) options.push({ name: name.replace(' (chosen)', '').replaceAll('**', ''), good: '', bad: '', chosen: name.endsWith('(chosen)') })
+            }
+            const sha256 = digest(block.trim())
+            const wrong = field('Wrong if')
+            return { id, title, serves: field('Serves').split(', '), options, why: field('Why'), cost: field('Costs us'), undo: field('To undo'), wrong, text: '', state: answers[`${id}:${sha256}`] ?? 'waiting', changed: false, sha256, proof: proof(id, wrong) }
+        })
+}
+
+/** What of a spec the desktop app reads, near enough to try the screens with. */
+export function readSpec(path: string, files: Record<string, string>, standing: Record<string, Standing>, answers: Record<string, 'approved' | 'asked'>): ProjectSpec {
+    const folder = path.endsWith('/spec.md') ? path.slice(0, -'spec.md'.length) : ''
+    const { title, lead, sections } = sectionsOf(files[path])
+    const plan = folder ? files[`${folder}plan.md`] : undefined
+    const table = (name: string) => tableRows(sectionsOf(plan ?? '').sections.find((s) => s.heading === name)?.body ?? '')
+    const checks = Object.fromEntries(table('Checks').map(([id, how = '']) => [id, { text: how.replace(/^`|`$|^Person: /g, ''), command: how.startsWith('`') }]))
+    const agreed = /^Status: *agreed/im.test(lead)
+    const point = (id: string, text: string) => ({ id, text, check: checks[id], ...(standing[id] ?? { status: agreed ? ('agreed' as const) : ('draft' as const), why: checks[id] ? 'Its check has not run yet.' : 'No check is written for it.', confirmable: agreed && !checks[id]?.command }) })
+
     const requirements: Requirement[] = []
-    const sections: { heading: string; body: string }[] = []
-    const summary: string[] = []
-    let title = path
-    let agreed = false
-    let open: { heading: string; body: string[] } | null = null
-    const shut = () => {
-        const body = open?.body.join('\n').trim()
-        if (open && body) sections.push({ heading: open.heading, body })
+    const mockups: SpecMockup[] = []
+    const stories: SpecStory[] = []
+    const questions: ProjectSpec['questions'] = []
+    const rest: ProjectSpec['sections'] = []
+    for (const { heading, body } of [{ heading: '', body: lead }, ...sections]) {
+        const [, id, name, priority] = /^(US\d+) - (.+?)(?: \((P\d)\))?$/.exec(heading) ?? []
+        const words: string[] = []
+        for (const line of body.split('\n')) {
+            const last = requirements.at(-1)
+            const found = /^- \*\*((?:FR|SC)-\d+)\*\*: (.+)$/.exec(line)
+            const scenario = /^ +\d+\. (.+)$/.exec(line)?.[1]
+            const question = /^- \*\*(Q\d+)\*\*(?: \[([^\]]+)\])?: (.+)$/.exec(line)
+            const mockup = /^Mockup: \[(.+)\]\((.+)\)$/.exec(line)
+            if (found) requirements.push({ ...point(found[1], found[2]), story: id, scenarios: [], files: table('What changes').flatMap(([file, , serves = '']) => (serves.includes(found[1]) ? [file.replaceAll('`', '')] : [])) })
+            else if (scenario && last) last.scenarios.push(point(`${last.id}.${last.scenarios.length + 1}`, scenario))
+            else if (question) questions.push({ id: question[1], requirement: question[2], text: question[3] })
+            else if (mockup) {
+                const [, name, target] = mockup
+                const at = /^https?:/.test(target) ? undefined : folder + target
+                const sha256 = digest(at ? (files[at] ?? '') : target)
+                mockups.push({ story: id, name, target, path: at, sha256, state: at && !(at in files) ? 'missing' : (answers[`${target}:${sha256}`] ?? 'waiting'), changed: false })
+            } else if (!/^Status:/.test(line)) words.push(line)
+        }
+        const text = words.join('\n').trim()
+        if (id) stories.push({ id, title: name, priority, text })
+        else if (!heading) rest.unshift({ heading, body: text })
+        else if (text) rest.push({ heading, body: text })
     }
-    for (const line of text.split('\n')) {
-        const found = REQUIREMENT.exec(line)
-        const last = requirements.at(-1)
-        const check = /^\s+- Check:\s*(.+)$/.exec(line)?.[1]
-        const files = /^\s+- Files:\s*(.+)$/.exec(line)?.[1]
-        if (line.startsWith('# ')) title = line.slice(2).trim()
-        else if (/^Status:/i.test(line)) agreed = /agreed/i.test(line)
-        else if (line.startsWith('## ')) {
-            shut()
-            open = { heading: line.slice(3).trim(), body: [] }
-        } else if (found) {
-            const stands = standing[found[1]] ?? { status: (agreed ? 'agreed' : 'draft') as RequirementStatus, why: 'Its check has not run yet.', confirmable: false }
-            requirements.push({ id: found[1], text: found[2], files: [], ...stands })
-        } else if (check && last) {
-            const command = /^`([^`]+)`$/.exec(check)
-            last.check = { text: command?.[1] ?? check, command: !!command }
-        } else if (files && last) last.files = [...files.matchAll(/`([^`]+)`/g)].map((m) => m[1])
-        else if (open) open.body.push(line)
-        else if (line.trim()) summary.push(line.trim())
+    for (const r of requirements.filter((r) => r.scenarios.length)) {
+        const status = worstStatus(r.scenarios)!
+        const proven = r.scenarios.filter((s) => s.status === 'proven').length
+        Object.assign(r, { status: proven && status === 'agreed' ? 'building' : status, why: `${proven} of ${r.scenarios.length} scenarios proven.`, confirmable: false, check: undefined })
     }
-    shut()
+    const decisions = decisionsOf(sectionsOf(plan ?? '').sections.find((s) => s.heading === 'Key decisions')?.body ?? '', answers, (id, wrong) => ({ ...point(id, wrong), failed: standing[id]?.status === 'broken' }))
+    let group: string | undefined
+    const tasks = (files[`${folder}tasks.md`] ?? '').split('\n').flatMap((line): SpecTask[] => {
+        if (line.startsWith('## ')) group = line.slice(3)
+        const [, box, id, parallel, requirement, text] = /^- \[( |x)\] (\S+) (\[P\] )?(?:\[((?:FR|SC)-\d+|AD\d+)\] )?(.+)$/.exec(line) ?? []
+        return id ? [{ id, text, done: box === 'x', parallel: !!parallel, requirement, group }] : []
+    })
+    const documents = Object.keys(files).flatMap((file): SpecDocument[] => {
+        const kind = folder && file.startsWith(folder) ? partOf(file) : null
+        const read = sectionsOf(files[file])
+        return kind ? [{ kind, path: file, title: read.title, outline: read.sections.map((s) => s.heading) }] : []
+    })
     return {
         path,
         title,
-        summary: summary.join(' '),
+        summary: rest[0].body,
         agreed,
+        stories,
+        mockups,
+        decisions,
         requirements,
-        sections,
-        beside,
-        tasks: [...(tasks ?? '').matchAll(/^- \[( |x|X)\] (\S+) (?:\[(R\d+|FR-\d+)\] )?(.+)$/gm)].map((m) => ({ id: m[2], done: m[1] !== ' ', requirement: m[3], text: m[4] })),
+        questions,
+        to_settle: [
+            ...questions.map((q) => ({ kind: 'question' as const, id: q.id, text: q.text })),
+            ...requirements.filter((r) => !r.scenarios.length && !r.id.startsWith('SC-')).map((r) => ({ kind: 'scenario' as const, id: r.id, text: 'Has no scenario, so nobody can tell when it’s met.' })),
+            ...mockups.filter((m) => m.state !== 'approved').map((m) => ({ kind: 'mockup' as const, id: m.target, text: `The mockup “${m.name}” isn’t approved.` })),
+        ],
+        gaps: plan ? requirements.flatMap((r) => (r.scenarios.length ? r.scenarios : [r])).filter((p) => !p.check).map((p) => ({ kind: 'check', id: p.id, text: 'No check says how to prove it.' })) : [],
+        sections: rest.slice(1),
+        tasks,
+        documents,
     }
 }
 
@@ -183,6 +246,9 @@ export function mockProjects(): ProjectTransport {
     const approvals = new Map<string, ProjectApproval[]>()
     const runs = new Map<string, ProjectRun[]>()
     const standing = new Map<string, Record<string, Standing>>()
+    /** What was said of each mockup and decision as it was. */
+    const answers: Record<string, 'approved' | 'asked'> = {}
+    const notes: Record<string, string | undefined> = {}
     const accepted = new Set<string>()
     const listeners = new Set<(event: ProjectEvent) => void>()
     const tell = (event: ProjectEvent) => listeners.forEach((l) => l(event))
@@ -228,11 +294,9 @@ export function mockProjects(): ProjectTransport {
 
     const specsIn = (folder: Folder) => Object.keys(folder.now).filter(isSpec).sort()
     const specAt = (folder: Folder, key: string, path: string) => {
-        const text = folder.now[path]
-        if (text === undefined) throw new Error('This spec is not there any more.')
-        const dir = path.slice(0, path.lastIndexOf('/') + 1)
-        const beside = ['plan.md', 'tasks.md'].map((name) => dir + name).filter((p) => p in folder.now)
-        return readSpec(path, text, folder.now[`${dir}tasks.md`], beside, standing.get(key) ?? STANDING)
+        if (!(path in folder.now)) throw new Error('This spec is not there any more.')
+        const spec = readSpec(path, folder.now, standing.get(key) ?? STANDING, answers)
+        return { ...spec, decisions: spec.decisions.map((d) => ({ ...d, note: notes[`${d.id}:${d.sha256}`] })) }
     }
 
     const fileAt = (scope: Scope, path: string) => {
@@ -407,6 +471,25 @@ export function mockProjects(): ProjectTransport {
             const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             standing.set(key, { ...(standing.get(key) ?? STANDING), [requirement]: { status: 'proven', why: `You confirmed it at ${time}.`, confirmable: false } })
             changed(scope.projectId)
+        },
+        agree: async (scope, path) => {
+            const { now } = at(scope)
+            now[path] = now[path].replace('Status: Draft', 'Status: Agreed')
+            changed(scope.projectId, [path])
+        },
+        answerMockup: async (scope, _path, { target, sha256 }, note) => {
+            answers[`${target}:${sha256}`] = note ? 'asked' : 'approved'
+            changed(scope.projectId)
+        },
+        answerDecision: async (scope, _path, { id, sha256 }, note) => {
+            answers[`${id}:${sha256}`] = note ? 'asked' : 'approved'
+            notes[`${id}:${sha256}`] = note
+            changed(scope.projectId)
+        },
+        // No file beside it loads here, and nothing from outside does.
+        frame: async (scope, path) => {
+            const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"
+            return `data:text/html;charset=utf-8,${encodeURIComponent(`<meta http-equiv="Content-Security-Policy" content="${policy}">${at(scope).now[path] ?? ''}`)}`
         },
         skills: async () => [
             { name: 'release', description: 'Cut a release: changelog, version, tag' },

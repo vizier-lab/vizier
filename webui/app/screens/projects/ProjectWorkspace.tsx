@@ -36,8 +36,10 @@ const EMPTY = emptyTopic()
 
 const SHORTCUTS = [
     { name: 'specify', description: 'Write down what must be true before building it', source: 'built-in' },
+    { name: 'clarify', description: 'Ask what a spec leaves open, before it is planned', source: 'built-in' },
     { name: 'plan', description: 'Plan how a spec will be built', source: 'built-in' },
     { name: 'tasks', description: 'Break a plan into tasks', source: 'built-in' },
+    { name: 'verify', description: 'Compare what was built with the spec', source: 'built-in' },
 ]
 
 type Props = {

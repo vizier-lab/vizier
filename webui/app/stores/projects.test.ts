@@ -83,11 +83,37 @@ describe('a conversation’s folder', () => {
         const [path] = await host.specs(scope)
         const spec = await host.spec(scope, path)
         expect(spec.requirements.map((r) => r.status)).toEqual(['proven', 'proven', 'waiting', 'agreed'])
-        expect(spec.requirements[0].check).toEqual({ text: 'cargo test -p vizier-core evicts_stalled_subscriber', command: true })
-        expect(spec.tasks.map((t) => t.done)).toEqual([true, true, false, false])
-        await host.confirm(scope, path, 'R3')
+        expect(spec.requirements[0].scenarios[0].check).toEqual({ text: 'cargo test -p vizier-core evicts_stalled_subscriber', command: true })
+        expect(spec.tasks.map((t) => t.done)).toEqual([true, true, false, false, false])
+        expect(spec.documents.map((d) => d.kind).sort()).toEqual(['contract', 'plan', 'research', 'tasks'])
+        await host.confirm(scope, path, 'FR-003.2')
         expect((await host.spec(scope, path)).requirements[2].status).toBe('proven')
     })
+})
+
+it('has things to settle until they are answered, and a changed mockup is another one', async () => {
+    const path = 'specs/themes/spec.md'
+    const read = () => host.spec(scope, path)
+    const first = await read()
+    expect(first.to_settle.map((o) => o.kind)).toEqual(['question', 'scenario', 'mockup', 'mockup'])
+    expect(first.requirements.map((r) => [r.id, r.story, r.scenarios.length])).toEqual([['FR-001', 'US1', 2], ['FR-002', 'US2', 0], ['SC-001', undefined, 0]])
+    const [mockup] = first.mockups
+    await host.answerMockup(scope, path, mockup)
+    expect((await read()).mockups[0].state).toBe('approved')
+    const file = await host.file(scope, mockup.path!)
+    await host.save(scope, mockup.path!, `${file.text}<p>more`, file.sha256)
+    expect((await read()).mockups[0].state).toBe('waiting')
+})
+
+it('asks about each decision of a plan until its words are approved', async () => {
+    const path = 'specs/survive-dropped-clients/spec.md'
+    const read = async () => (await host.spec(scope, path)).decisions
+    const [one, two] = await read()
+    expect(one).toMatchObject({ id: 'AD1', state: 'waiting', serves: ['FR-001', 'FR-003'], proof: { status: 'proven', failed: false } })
+    expect(one.options.map((o) => [o.name, o.chosen])).toEqual([['Drop it, then replay', true], ['Wait for everyone', false], ['Give it a larger buffer', false]])
+    await host.answerDecision(scope, path, one)
+    await host.answerDecision(scope, path, two, 'Use the database.')
+    expect((await read()).map((d) => d.state)).toEqual(['approved', 'asked'])
 })
 
 describe('the workspace as it was left', () => {
@@ -98,6 +124,19 @@ describe('the workspace as it was left', () => {
         const { views } = useProjects.getState()
         expect(viewOf(views, scopeKey(scope))).toMatchObject({ main: 'review', side: 'files', review: { active: 'src/a.rs' } })
         expect(viewOf(views, `${scope.projectId}/other`)).toMatchObject({ main: 'chat', review: { files: [] } })
+    })
+
+    it('works on the spec a document or a mockup is beside', async () => {
+        await useProjects.getState().refresh(scope)
+        const { show } = useProjects.getState()
+        const spec = () => viewOf(useProjects.getState().views, scopeKey(scope)).spec
+        show(scope, 'specs/themes/mockups/us1-theme-picker.html')
+        expect(spec()).toBe('specs/themes/spec.md')
+        show(scope, 'specs/survive-dropped-clients/plan.md', { heading: 'Checks' })
+        expect(spec()).toBe('specs/survive-dropped-clients/spec.md')
+        show(scope, 'README.md')
+        expect(spec()).toBe('specs/survive-dropped-clients/spec.md')
+        expect(useProjects.getState().pointAt[scopeKey(scope)]).toBeUndefined()
     })
 
     it('points at a quote’s lines in the file, not in its diff', () => {

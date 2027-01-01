@@ -394,6 +394,8 @@ export interface DesktopProjects {
     call(call: { projectId: string; topicId: string; callId: string; tool: string; args: Record<string, unknown> }): Promise<unknown>
     /** End a running call; one that is over already is no error. */
     cancel(callId: string): Promise<void>
+    /** Where a file of the folder a ticket opens is served, for a frame. */
+    frameUrl(ticket: string, path: string): string
     /** Asks for a folder; null where that was called off. */
     pickFolder(): Promise<string | null>
     onChanged(fn: (event: unknown) => void): Promise<() => void>

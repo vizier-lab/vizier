@@ -72,24 +72,73 @@ you allow it later, the agent picks it up again.
 ## Instructions and skills
 
 The agent follows `AGENTS.md` at the top of the folder, or `CLAUDE.md` if there is none. Skills in
-`.agents/skills/` and `.claude/skills/` can be started with `/` in the message box, as can `/specify`,
-`/plan` and `/tasks`.
+`.agents/skills/` and `.claude/skills/` can be started with `/` in the message box, as can the built-in
+`/specify`, `/clarify`, `/plan`, `/tasks` and `/verify`.
 
 Type `@` to point at a file, a folder or something the terminal ran. Mark lines in a file, or words on a
 page in the Browser tab, and press **Quote** to talk about them.
 
 ## Specs
 
-For a large change you can agree on a spec first: a Markdown file in `specs/`, with requirements, each
-with a check.
+For a large change you can agree on what must be true first. A spec is written for people: no commands, no
+file names. Its folder in `specs/` holds everything about it.
+
+| Command | What it does |
+|---|---|
+| `/specify` | Writes `spec.md` with you, and a mockup for each story that changes what people see |
+| `/clarify` | Asks up to five questions about what the spec leaves open |
+| `/plan` | Works out the design and its key decisions in `plan.md`, with `research.md` and `contracts/` where they are needed |
+| `/tasks` | Writes `tasks.md`, by story, once you approved the key decisions |
+| `/verify` | Compares what was built with the spec, and adds tasks for what is missing |
 
 ```markdown
-Status: Agreed
+# Dark mode
 
-- **R1**: Notes begin with a title.
-  - Check: `grep -q '^# ' notes.md`
-  - Files: `notes.md`
+Status: Draft
+
+## US1 - Keep my theme (P1)
+
+Mockup: [Theme picker](mockups/us1-theme-picker.html)
+
+- **FR-001**: The app MUST open in the theme the person last chose.
+  1. GIVEN a person chose dark, WHEN they open the app again, THEN it opens dark
 ```
 
-A requirement shows as **proven** only after its own check ran and passed, and stops being so when its
-files change. The agent can't mark one by itself. A check that is not a command is yours to confirm.
+The **Spec** tab shows the three steps, Spec, Plan and Tasks, with the other documents folded inside them. Press a name to open one, or a line to go to that place.
+
+**Agreeing.** Before you can agree, the spec shows what is left to settle: open questions, requirements
+without a scenario, and mockups you have not approved. Then press **Agree to this spec**.
+
+**Mockups.** Approve one, or say what to change. If its file changes later, your approval is taken back. A
+mockup can also be a link to a design elsewhere; Vizier can't notice when that one changes.
+
+**Key decisions.** The plan names the few decisions the spec rests on, or that are hard to change later. Each
+shows the other options, what it costs, and what would show that it's wrong. Approve it, choose another
+option, or ask for a change: the agent then rewrites the plan and asks you again. No tasks are written until
+you approved them all. If a decision's check fails later, the plan says so at the top. A small change has no
+key decisions, and nothing waits for you.
+
+**Proof.** The plan says how each scenario is checked:
+
+```markdown
+## Checks
+
+| Proves | Check |
+|---|---|
+| FR-001.1 | `npm test -- theme-persist` |
+| FR-002.1 | Person: read a page in both themes |
+| AD1 | `npm run bench -- theme` |
+```
+
+A scenario shows as **proven** only after its own check ran and passed, and stops being so when the files
+the plan names for it change. The agent can't mark one by itself. A check that is not a command is yours to
+confirm. A requirement holds once all of its scenarios do.
+
+Files made with [Spec Kit](https://github.com/github/spec-kit), and specs that write a `Check:` under each
+requirement, are read too.
+
+## Reading files
+
+Markdown and HTML files open **rendered**, with their source and their diff beside it. A page is shown apart
+from everything else: it can load styles, scripts and pictures from the project, but reaches no network, no
+credentials and nothing of Vizier. A page that needs a server or a build belongs in the Browser tab.

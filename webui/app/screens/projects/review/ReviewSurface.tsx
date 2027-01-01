@@ -1,12 +1,15 @@
 import { EmptyState, FilterTabs, ReviewTabs } from '@vizier/design'
 import { useCallback, useContext, useLayoutEffect, useRef } from 'react'
-import { MODE_LABEL, modesOf, scopeKey, type ReviewMode } from '../../../lib/projects'
+import { isHtml, isSpec, modeLabel, modesOf, scopeKey, type ReviewMode } from '../../../lib/projects'
 import { artifactText, linesOf } from '../../../lib/references'
 import { editKey, useProjects } from '../../../stores/projects'
 import { QuoteSelection } from '../../chat/QuoteSelection'
 import { ReferringContext } from '../../shared/references'
 import { baseName, useWorkspace } from '../workspace'
 import { DiffDocument, FileDocument, MarkdownDocument } from './documents'
+import { HtmlDocument } from './HtmlDocument'
+import { MockupBar } from './mockups'
+import { StructuredDocument } from './StructuredDocument'
 import { StructuredSpecView } from './StructuredSpecView'
 
 /** Where each document was left, so going to the chat and back, or a file changing, keeps the place. */
@@ -59,12 +62,13 @@ export function ReviewSurface() {
                 trailing={
                     <FilterTabs<ReviewMode>
                         aria-label={`How ${baseName(open.path)} is shown`}
-                        options={modes.map((value) => ({ value, label: MODE_LABEL[value] }))}
+                        options={modes.map((value) => ({ value, label: modeLabel(open.path, value) }))}
                         value={open.mode}
                         onChange={(mode) => setMode(scope, open.path, mode)}
                     />
                 }
             />
+            {isHtml(open.path) && <MockupBar key={open.path} path={open.path} />}
             <div className="relative flex min-h-0 flex-1 flex-col">
                 <div
                     ref={scroller}
@@ -72,9 +76,11 @@ export function ReviewSurface() {
                     onScroll={(e) => e.target === e.currentTarget && places.set(place, e.currentTarget.scrollTop)}
                 >
                     {open.mode === 'structured' ? (
-                        <StructuredSpecView path={open.path} onReady={settle} />
+                        isSpec(open.path) ? <StructuredSpecView path={open.path} onReady={settle} /> : <StructuredDocument path={open.path} onReady={settle} />
                     ) : open.mode === 'diff' ? (
                         <DiffDocument path={open.path} onReady={settle} />
+                    ) : open.mode === 'preview' && isHtml(open.path) ? (
+                        <HtmlDocument path={open.path} onReady={settle} />
                     ) : open.mode === 'preview' ? (
                         <MarkdownDocument path={open.path} onReady={settle} />
                     ) : (

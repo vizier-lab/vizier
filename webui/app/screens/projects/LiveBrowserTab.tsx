@@ -4,6 +4,7 @@ import { transport } from '../../api/transport'
 import { site } from '../../lib/browser/cards'
 import { inputSender } from '../../lib/browser/input'
 import { browserKey, patchBrowser, useBrowserLive, viewBrowser, watchBrowser } from '../../lib/browser/live'
+import { scopeKey } from '../../lib/projects'
 import { artifactText, type Reference } from '../../lib/references'
 import { topicKey } from '../../stores/connection'
 import { useProjects } from '../../stores/projects'
@@ -72,6 +73,14 @@ export function LiveBrowserTab() {
             setOpening(false)
         }
     }
+
+    // Asked for from somewhere else, such as a mockup that is kept on the web.
+    const wanted = useProjects((s) => s.pageWanted[scopeKey(scope)])
+    useEffect(() => {
+        if (!wanted) return
+        useProjects.getState().pageTaken(scope)
+        void go(wanted)
+    }, [wanted, scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
     const send = useMemo(() => inputSender((input) => live?.input(key, input) ?? Promise.resolve()), [key, live])
 

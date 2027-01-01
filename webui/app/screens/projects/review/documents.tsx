@@ -15,7 +15,7 @@ type Props = {
 }
 
 /** The file as it is on disk, read again whenever the folder changes. */
-function useFile(path: string, onReady: () => void) {
+export function useFile(path: string, onReady: () => void) {
     const { scope, workspace } = useWorkspace()
     const read = useRead(`${scopeKey(scope)}:${path}`, workspace.version, async () => (await projectHost()).file(scope, path))
     const there = !!read.value

@@ -1,6 +1,6 @@
 // What a project's workspace knows and decides, apart from how it is drawn.
 
-import type { RequirementStatus } from '@vizier/design'
+import type { DecisionState, MockupState, RequirementStatus } from '@vizier/design'
 import { sideChannel } from '../api/endpoints/chat'
 import type { ChatMessage } from '../api/frames'
 import type { Reference } from './references'
@@ -78,19 +78,81 @@ export type ProjectRun = {
     duration_ms: number | null
 }
 
-export type Requirement = {
-    id: string
-    text: string
+export type Check = { text: string; command: boolean }
+
+type Stands = {
     status: RequirementStatus
-    check?: { text: string; command: boolean }
     /** What the status rests on. */
     why: string
-    files: string[]
     /** Words a person can confirm, and nobody has. */
     confirmable: boolean
 }
 
-export type SpecTask = { id: string; text: string; done: boolean; requirement?: string }
+/** One case a requirement holds in, proven on its own: "FR-001.2". */
+export type Scenario = Stands & { id: string; text: string; check?: Check }
+
+/** A requirement, or a success criterion ("SC-001"). */
+export type Requirement = Stands & {
+    id: string
+    text: string
+    /** The story it is part of. */
+    story?: string
+    /** Where it has no scenarios. */
+    check?: Check
+    scenarios: Scenario[]
+    files: string[]
+}
+
+export type SpecStory = { id: string; title: string; priority?: string; text: string }
+
+export type SpecMockup = {
+    story?: string
+    name: string
+    /** As the spec writes it: a path from its folder, or an address. */
+    target: string
+    /** The file in the project; none for an address. */
+    path?: string
+    state: MockupState
+    /** It was approved, and is another one now. */
+    changed: boolean
+    /** When it was answered, in ms. */
+    at?: number
+    /** Of what is shown: an answer names it, so it is for nothing newer. */
+    sha256: string
+}
+
+/** Something the plan rests on: "AD1". The person approves it before the work is broken into tasks. */
+export type SpecDecision = {
+    id: string
+    title: string
+    /** The requirements it is there for. */
+    serves: string[]
+    options: { name: string; good: string; bad: string; chosen: boolean }[]
+    why: string
+    cost: string
+    undo: string
+    /** What would show that it is wrong. */
+    wrong: string
+    /** What else is written under it, as Markdown. */
+    text: string
+    state: Exclude<MockupState, 'missing'>
+    /** It was approved, and says something else now. */
+    changed: boolean
+    /** When it was answered, in ms. */
+    at?: number
+    /** What the person asked to change. */
+    note?: string
+    sha256: string
+    /** What its check says. `failed` is a run that did not pass, and not only files that changed. */
+    proof: Stands & { check?: Check | null; failed: boolean }
+}
+
+/** Something to settle before agreeing, or that a document leaves out. `id` is what it is about. */
+export type SpecOpen = { kind: 'question' | 'scenario' | 'mockup' | 'check' | 'decision' | 'design' | 'task' | 'unknown'; id: string; text: string }
+
+export type SpecTask = { id: string; text: string; done: boolean; parallel: boolean; requirement?: string; group?: string }
+
+export type SpecDocument = { kind: 'plan' | 'research' | 'contract' | 'tasks'; path: string; title: string; /** Its `##` headings. */ outline: string[] }
 
 export type ProjectSpec = {
     /** Of the spec itself. */
@@ -98,12 +160,20 @@ export type ProjectSpec = {
     title: string
     summary: string
     agreed: boolean
+    stories: SpecStory[]
+    mockups: SpecMockup[]
+    decisions: SpecDecision[]
     requirements: Requirement[]
+    questions: { id: string; text: string; requirement?: string }[]
+    /** What stands between it and the person agreeing. */
+    to_settle: SpecOpen[]
+    /** What the plan and the tasks leave out. */
+    gaps: SpecOpen[]
     /** The rest of the document, in order, as Markdown. */
     sections: { heading: string; body: string }[]
     tasks: SpecTask[]
-    /** The files beside it that exist: the plan, the tasks. */
-    beside: string[]
+    /** The documents beside it that exist. */
+    documents: SpecDocument[]
 }
 
 export type ProjectSkill = { name: string; description: string }
@@ -140,13 +210,29 @@ export type Review = { files: OpenFile[]; active: string | null }
 
 export const isSpec = (path: string) => /(^|\/)specs\/([^/]+\/spec|[^/]+)\.md$/.test(path)
 
-/** How a file can be shown. The first is how it opens. */
-export function modesOf(path: string): ReviewMode[] {
-    if (isSpec(path)) return ['structured', 'markdown']
-    return /\.(md|markdown)$/i.test(path) ? ['preview', 'file', 'diff'] : ['file', 'diff']
+/** The spec whose folder a file is in. */
+export const specOf = (path: string): string | null => /^((?:.*\/)?specs\/[^/]+\/)/.exec(path)?.[1].concat('spec.md') ?? null
+
+/** What a document beside a spec is; none for any other file. */
+export function partOf(path: string): SpecDocument['kind'] | null {
+    const [, name] = /(?:^|\/)specs\/[^/]+\/(plan|research|tasks|contracts\/[^/]+)\.md$/.exec(path) ?? []
+    if (!name) return null
+    return name.startsWith('contracts/') ? 'contract' : (name as SpecDocument['kind'])
 }
 
-export const MODE_LABEL: Record<ReviewMode, string> = { file: 'File', diff: 'Diff', structured: 'Structured', markdown: 'Markdown', preview: 'Preview' }
+const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path)
+export const isHtml = (path: string) => /\.html?$/i.test(path)
+
+/** How a file can be shown. The first is how it opens. */
+export function modesOf(path: string): ReviewMode[] {
+    if (isSpec(path) || partOf(path)) return ['structured', 'markdown', 'diff']
+    return isMarkdown(path) || isHtml(path) ? ['preview', 'file', 'diff'] : ['file', 'diff']
+}
+
+export function modeLabel(path: string, mode: ReviewMode): string {
+    if (mode === 'file') return isMarkdown(path) ? 'Markdown' : isHtml(path) ? 'HTML' : 'File'
+    return { diff: 'Diff', structured: 'Structured', markdown: 'Markdown', preview: 'Rendered' }[mode]
+}
 
 /** Opens a file, or goes to it where it is open already. Without a `mode` it keeps the one it had. */
 export function openFile(review: Review, path: string, mode?: ReviewMode): Review {
@@ -251,10 +337,45 @@ export const changedTotals = (changed: ChangedFile[]) => changed.reduce((t, f) =
 
 export const provenOf = (spec: ProjectSpec) => ({ done: spec.requirements.filter((r) => r.status === 'proven').length, total: spec.requirements.length })
 
+/** An approved decision fails once its check does; one that waits for an answer is asked about first. */
+export const decisionState = (d: SpecDecision): DecisionState => (d.state === 'approved' && d.proof.failed ? 'failed' : d.state)
+
+/** The decisions that hold up the work. */
+export const openDecisions = (spec: ProjectSpec) => spec.decisions.filter((d) => decisionState(d) !== 'approved')
+
 const WORST: RequirementStatus[] = ['broken', 'waiting', 'building', 'draft', 'agreed', 'proven']
 
 /** What a spec needs most, as one status. */
-export const worstOf = (spec: ProjectSpec): RequirementStatus | undefined => WORST.find((s) => spec.requirements.some((r) => r.status === s))
+export const worstOf = (spec: ProjectSpec) => worstStatus(spec.requirements)
+
+export const worstStatus = (of: { status: RequirementStatus }[]): RequirementStatus | undefined => WORST.find((s) => of.some((r) => r.status === s))
+
+/** "D1 - Where is the theme kept?" as its id and its words. */
+export const splitHeading = (heading: string): { id?: string; words: string } => {
+    const [, id, words] = /^([A-Z]+\d+)\s*[-–—:·]\s*(.+)$/.exec(heading) ?? []
+    return id ? { id, words } : { words: heading }
+}
+
+/** The rows of the first table in some Markdown, without its head. */
+export function tableRows(text: string): string[][] {
+    const rows = text.split('\n').filter((line) => line.trim().startsWith('|'))
+    return rows.slice(2).map((row) => row.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((cell) => cell.trim()))
+}
+
+/** A document's title, the words before its first heading, and its sections. */
+export function sectionsOf(text: string): { title: string; lead: string; sections: { heading: string; body: string }[] } {
+    let title = ''
+    const lead: string[] = []
+    const sections: { heading: string; body: string[] }[] = []
+    let fenced = false
+    for (const line of text.split('\n')) {
+        if (line.trimStart().startsWith('```')) fenced = !fenced
+        if (!fenced && !title && line.startsWith('# ')) title = line.slice(2).trim()
+        else if (!fenced && line.startsWith('## ')) sections.push({ heading: line.slice(3).trim(), body: [] })
+        else (sections.at(-1)?.body ?? lead).push(line)
+    }
+    return { title, lead: lead.join('\n').trim(), sections: sections.map((s) => ({ heading: s.heading, body: s.body.join('\n').trim() })) }
+}
 
 /** Whether what a reference points at is known to be gone. Only a path can be. */
 export function isGone(r: Reference, changed: ChangedFile[]): boolean {

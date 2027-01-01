@@ -150,6 +150,7 @@ const tauriProjects: DesktopProjects = {
     tools: (projectId, topicId) => invoke('project_tools', { projectId, topicId }),
     call: (call) => invoke('project_tool_call', call),
     cancel: (callId) => invoke('project_tool_cancel', { callId }),
+    frameUrl: (ticket, path) => `${convertFileSrc('', 'vizier-project').replace(/\/$/, '')}/${ticket}/${path.split('/').map(encodeURIComponent).join('/')}`,
     pickFolder: () => invoke('project_pick_folder'),
     onChanged: (fn) => listen('projects://changed', (e) => fn(e.payload)),
 }

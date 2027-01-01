@@ -1,107 +1,198 @@
-import { Button, Icon, RequirementRow } from '@vizier/design'
-import { useEffect, useState } from 'react'
-import { provenOf, scopeKey, type Requirement } from '../../../lib/projects'
+import { Button, Icon, RequirementRow, SettleCard } from '@vizier/design'
+import { useEffect, useState, type ReactNode } from 'react'
+import { provenOf, type ProjectSpec, type Requirement, type Scenario, type SpecOpen } from '../../../lib/projects'
 import { projectHost, useProjects } from '../../../stores/projects'
-import { toast } from '../../../stores/toasts'
 import { Markdown } from '../../shared/Markdown'
-import { useRead, useWorkspace } from '../workspace'
+import { attempt, useQuote, useSpec, useTellAgent } from '../useSpec'
+import { useWorkspace } from '../workspace'
 import { Unreadable } from './documents'
+import { StoryMockup, useOpenMockup } from './mockups'
+import { usePoint } from './usePoint'
 
 /** One line, with its commands as code. */
 const Why = ({ text }: { text: string }) => text.split('`').map((part, i) => (i % 2 ? <code key={i} className="type-code">{part}</code> : part))
 
-/** A spec by what must be true: each requirement with how it is checked and what its status rests on. */
-export function StructuredSpecView({ path, onReady }: { path: string; onReady: () => void }) {
-    const { scope, workspace } = useWorkspace()
-    const key = scopeKey(scope)
-    const { value: spec, error } = useRead(`${key}:spec:${path}`, workspace.version, async () => (await projectHost()).spec(scope, path))
-    const point = useProjects((s) => s.pointAt[key])
-    const { show } = useProjects.getState()
-    const [open, setOpen] = useState<string | null>(null)
-    const [confirming, setConfirming] = useState<string | null>(null)
-    const there = !!spec
-    const wanted = point?.path === path ? point : undefined
+/** "GIVEN dark is chosen, WHEN …" as a sentence, its three words set apart. */
+function Case({ text }: { text: string }) {
+    const parts = text.replace(/\*\*(given|when|then|and)\*\*/gi, (_, word: string) => word.toUpperCase()).split(/\b(GIVEN|WHEN|THEN)\b/)
+    return parts.map((part, i) => (i % 2 ? <span key={i} className="text-muted">{i === 1 && !parts[0].trim() ? part[0] + part.slice(1).toLowerCase() : part.toLowerCase()}</span> : part))
+}
 
+/** A spec for its readers: each story with its mockup and what must be true, and whether it is. How that is checked is in the plan. */
+export function StructuredSpecView({ path, onReady }: { path: string; onReady: () => void }) {
+    const { value: spec, error } = useSpec(path)
+    const [open, setOpen] = useState<string | null>(null)
+    const there = !!spec
     useEffect(() => {
         if (there) onReady()
     }, [there]) // eslint-disable-line react-hooks/exhaustive-deps
-    // Asked for from a task: opened, and brought into view.
-    useEffect(() => {
-        if (!there || !wanted?.requirement) return
-        setOpen(wanted.requirement)
-        document.querySelector(`[data-requirement="${CSS.escape(wanted.requirement)}"]`)?.scrollIntoView({ block: 'center' })
-    }, [there, wanted?.at]) // eslint-disable-line react-hooks/exhaustive-deps
-
+    // A scenario is inside its requirement.
+    usePoint(path, there, (id) => setOpen(id.split('.')[0]))
     if (error) return <Unreadable path={path} message={error} />
     if (!spec) return null
 
-    const confirm = async (r: Requirement) => {
-        setConfirming(r.id)
-        try {
-            await (await projectHost()).confirm(scope, path, r.id)
-        } catch (e) {
-            toast.error('Not confirmed', e instanceof Error ? e.message : undefined)
-        } finally {
-            setConfirming(null)
-        }
-    }
-
+    const row = (r: Requirement) => <Row key={r.id} spec={spec} requirement={r} open={open === r.id} onOpenChange={(now) => setOpen(now ? r.id : null)} />
+    const criteria = spec.requirements.filter((r) => r.id.startsWith('SC-'))
+    const loose = spec.requirements.filter((r) => !r.story && !criteria.includes(r))
     const proven = provenOf(spec)
     return (
         <article className="mx-auto flex w-full max-w-3xl flex-col gap-24 px-16 py-20 sm:px-24">
             <header className="flex flex-col gap-8">
                 <h1 className="type-title text-fg">{spec.title}</h1>
                 {spec.summary && <p className="type-body-para text-muted">{spec.summary}</p>}
-            </header>
-
-            <section aria-labelledby="spec-requirements" className="flex flex-col gap-4 border-t border-border pt-20">
-                <div className="flex items-baseline justify-between gap-12">
-                    <h2 id="spec-requirements" className="type-ui-strong text-fg">
-                        What must be true
-                    </h2>
-                    {proven.total > 0 && (
-                        <span className="type-mono-xs text-faint">
+                <p className="flex gap-14 type-small text-faint">
+                    <span>{spec.agreed ? 'Agreed' : 'Draft'}</span>
+                    {spec.agreed && proven.total > 0 && (
+                        <span>
                             {proven.done}/{proven.total} proven
                         </span>
                     )}
-                </div>
-                {spec.requirements.map((r) => (
-                    <RequirementRow
-                        key={r.id}
-                        id={r.id}
-                        status={r.status}
-                        check={r.check}
-                        why={<Why text={r.why} />}
-                        files={r.files}
-                        onOpenFile={(file) => show(scope, file)}
-                        open={open === r.id}
-                        onOpenChange={(now) => setOpen(now ? r.id : null)}
-                        className="-mx-8"
-                        action={
-                            r.confirmable ? (
-                                <Button size="sm" icon="check" loading={confirming === r.id} onClick={() => void confirm(r)}>
-                                    It holds
-                                </Button>
-                            ) : undefined
-                        }
-                    >
-                        {r.text}
-                    </RequirementRow>
-                ))}
-                {!spec.requirements.length && (
-                    <p className="flex items-center gap-8 type-small text-muted">
-                        <Icon name="info" size={13} tone="faint" />
-                        No requirements were found in this file. A requirement is a list item that begins with a bold id, such as <code className="type-code">**R1**</code>.
-                    </p>
-                )}
-            </section>
-
+                </p>
+            </header>
+            <Settle spec={spec} />
+            {spec.mockups.filter((m) => !m.story).map((m) => (
+                <StoryMockup key={m.target} spec={spec} mockup={m} />
+            ))}
+            {spec.stories.map((story) => {
+                const mine = spec.requirements.filter((r) => r.story === story.id)
+                const done = mine.filter((r) => r.status === 'proven').length
+                return (
+                    <Part key={story.id} id={story.id} title={story.title} meta={[story.priority, spec.agreed && mine.length ? `${done}/${mine.length} proven` : ''].filter(Boolean).join(' · ')} tag={story.id}>
+                        {story.text && <Markdown size="document">{story.text}</Markdown>}
+                        {spec.mockups.filter((m) => m.story === story.id).map((m) => (
+                            <StoryMockup key={m.target} spec={spec} mockup={m} />
+                        ))}
+                        <div>{mine.map(row)}</div>
+                    </Part>
+                )
+            })}
+            {loose.length > 0 && (
+                <Part id="requirements" title="What must be true">
+                    <div>{loose.map(row)}</div>
+                </Part>
+            )}
+            {!spec.requirements.length && (
+                <p className="flex items-center gap-8 type-small text-muted">
+                    <Icon name="info" size={13} tone="faint" />
+                    No requirements were found in this file. A requirement is a list item that begins with a bold id, such as <code className="type-code">**FR-001**</code>.
+                </p>
+            )}
+            {criteria.length > 0 && (
+                <Part id="Success criteria" title="Success criteria">
+                    <div>{criteria.map(row)}</div>
+                </Part>
+            )}
             {spec.sections.map((s) => (
-                <section key={s.heading} className="flex flex-col gap-8 border-t border-border pt-20">
-                    <h2 className="type-ui-strong text-fg">{s.heading}</h2>
+                <Part key={s.heading} id={s.heading} title={s.heading}>
                     <Markdown size="document">{s.body}</Markdown>
-                </section>
+                </Part>
             ))}
         </article>
+    )
+}
+
+/** One part of a document, under its heading. */
+export function Part({ id, title, tag, meta, children }: { id: string; title: string; tag?: string; meta?: ReactNode; children: ReactNode }) {
+    return (
+        <section data-heading={id} aria-label={title} className="flex scroll-mt-8 flex-col gap-8 border-t border-border pt-20">
+            <div className="flex items-baseline gap-10">
+                {tag && <span className="type-mono-xs text-faint">{tag}</span>}
+                <h2 className="min-w-0 flex-1 type-ui-strong text-fg">{title}</h2>
+                {meta && <span className="shrink-0 type-mono-xs text-faint">{meta}</span>}
+            </div>
+            {children}
+        </section>
+    )
+}
+
+function Row({ spec, requirement: r, open, onOpenChange }: { spec: ProjectSpec; requirement: Requirement; open: boolean; onOpenChange: (open: boolean) => void }) {
+    const { scope } = useWorkspace()
+    const { show } = useProjects.getState()
+    const [confirming, setConfirming] = useState<string | null>(null)
+    const plan = spec.documents.find((d) => d.kind === 'plan')
+    // A spec that writes its checks beside its requirements is read with them.
+    const inPlain = r.scenarios.length > 0 || spec.stories.length > 0
+    const holds = (of: Requirement | Scenario) => {
+        if (!of.confirmable) return undefined
+        const confirm = async () => {
+            setConfirming(of.id)
+            await attempt('Not confirmed', async () => (await projectHost()).confirm(scope, spec.path, of.id))
+            setConfirming(null)
+        }
+        return (
+            <Button size="sm" icon="check" loading={confirming === of.id} onClick={() => void confirm()}>
+                It holds
+            </Button>
+        )
+    }
+    return (
+        <RequirementRow
+            id={r.id}
+            status={r.status}
+            check={r.check}
+            why={<Why text={r.why} />}
+            files={r.files}
+            onOpenFile={(file) => show(scope, file)}
+            scenarios={r.scenarios.map((s) => ({ id: s.id, text: <Case text={s.text} />, status: s.status, why: <Why text={s.why} />, action: holds(s) }))}
+            onHowChecked={inPlain && plan ? () => show(scope, plan.path, { heading: 'Checks' }) : undefined}
+            open={open}
+            onOpenChange={onOpenChange}
+            className="-mx-8"
+            action={r.scenarios.length ? undefined : holds(r)}
+        >
+            {r.text}
+        </RequirementRow>
+    )
+}
+
+/** What waits for the person before they can agree, and the step itself. */
+function Settle({ spec }: { spec: ProjectSpec }) {
+    const { scope } = useWorkspace()
+    const quote = useQuote()
+    const tell = useTellAgent()
+    const openMockup = useOpenMockup()
+    const [agreeing, setAgreeing] = useState(false)
+    const { to_settle: open } = spec
+    if (spec.agreed && !open.length) return null
+
+    const action = (o: SpecOpen) => {
+        if (o.kind === 'question')
+            return quote ? (
+                <Button size="sm" onClick={() => quote(spec.path, `${o.id}: ${o.text}`)}>
+                    Answer
+                </Button>
+            ) : undefined
+        if (o.kind === 'scenario')
+            return (
+                <Button size="sm" onClick={() => tell(`${o.id} in ${spec.path} has no scenario. Write at least one.`)}>
+                    Ask for one
+                </Button>
+            )
+        const m = spec.mockups.find((m) => m.target === o.id)
+        return m && m.state !== 'missing' ? (
+            <Button size="sm" onClick={() => openMockup(m)}>
+                Look
+            </Button>
+        ) : undefined
+    }
+    const agree = async () => {
+        setAgreeing(true)
+        await attempt('Not agreed', async () => (await projectHost()).agree(scope, spec.path))
+        setAgreeing(false)
+    }
+    const things = `${open.length} ${open.length === 1 ? 'thing' : 'things'} to settle`
+    return (
+        <SettleCard
+            data-heading="settle"
+            title={!open.length ? 'Nothing is left to settle' : spec.agreed ? things : `${things} before you can agree`}
+            items={open.map((o) => ({ key: `${o.kind}:${o.id}`, tag: o.kind === 'mockup' ? spec.mockups.find((m) => m.target === o.id)?.story : o.id, text: o.text, action: action(o) }))}
+            action={
+                spec.agreed ? undefined : (
+                    <Button size="sm" variant="primary" disabled={open.length > 0} loading={agreeing} onClick={() => void agree()}>
+                        Agree to this spec
+                    </Button>
+                )
+            }
+        />
     )
 }

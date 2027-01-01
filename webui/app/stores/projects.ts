@@ -4,11 +4,12 @@ import { listTopics } from '../api/endpoints/chat'
 import { isDesktop, transportReady } from '../api/transport'
 import {
     closeFile,
-    isSpec,
     openFile,
     projectChannel,
     scopeKey,
     setMode,
+    specOf,
+    isSpec,
     type Project,
     type ProjectApproval,
     type ProjectBranch,
@@ -18,6 +19,8 @@ import {
     type ProjectSession,
     type ProjectSkill,
     type ProjectSpec,
+    type SpecDecision,
+    type SpecMockup,
     type ProjectState,
     type ProjectSuggestion,
     type Review,
@@ -73,6 +76,14 @@ export type ProjectTransport = {
     specs: (scope: Scope) => Promise<string[]>
     spec: (scope: Scope, path: string) => Promise<ProjectSpec>
     confirm: (scope: Scope, path: string, requirement: string) => Promise<void>
+    /** Refused while something is left to settle. */
+    agree: (scope: Scope, path: string) => Promise<void>
+    /** Approves a mockup as it was seen, or with a `note` says what to change in it. */
+    answerMockup: (scope: Scope, path: string, mockup: Pick<SpecMockup, 'target' | 'sha256'>, note?: string) => Promise<void>
+    /** The same for a decision of the plan. `path` is the spec's. */
+    answerDecision: (scope: Scope, path: string, decision: Pick<SpecDecision, 'id' | 'sha256'>, note?: string) => Promise<void>
+    /** The address an HTML file is shown at, apart from everything else in this window. */
+    frame: (scope: Scope, path: string) => Promise<string>
     skills: (projectId: string) => Promise<ProjectSkill[]>
     /** The text of a page, where there is no browser to show it in. */
     page?: (scope: Scope, url: string) => Promise<ProjectPage>
@@ -115,8 +126,8 @@ export type Workspace = {
 /** Text being edited and not saved, and the file it started from. */
 export type FileEdit = { text: string; sha256: string }
 
-/** A place to go to in a file: a quote's lines, or a requirement. `at` makes the same place twice two asks. */
-export type PointAt = { path: string; lines?: [number, number]; requirement?: string; at: number }
+/** A place to go to in a file: a quote's lines, a requirement, or a heading. `at` makes the same place twice two asks. */
+export type PointAt = { path: string; lines?: [number, number]; requirement?: string; heading?: string; at: number }
 
 type ProjectsStore = {
     /** Whether this window reaches a project host. Nothing about projects shows without one. */
@@ -132,6 +143,8 @@ type ProjectsStore = {
     /** By conversation and path. */
     edits: Record<string, FileEdit>
     pointAt: Record<string, PointAt>
+    /** A page to load in the Browser tab, by conversation, until the tab has taken it. */
+    pageWanted: Record<string, string>
     expanded: string[]
     /** The agent a project is being opened for, while the dialog is up. */
     opening: string | null
@@ -146,7 +159,10 @@ type ProjectsStore = {
     refresh: (scope: Scope) => Promise<void>
     view: (scope: Scope, change: Partial<WorkspaceView> | ((view: WorkspaceView) => Partial<WorkspaceView>)) => void
     /** Shows a file in Review. */
-    show: (scope: Scope, path: string, options?: { mode?: ReviewMode; lines?: [number, number]; requirement?: string }) => void
+    show: (scope: Scope, path: string, options?: { mode?: ReviewMode; lines?: [number, number]; requirement?: string; heading?: string }) => void
+    /** Loads a page in the Browser tab. */
+    openPage: (scope: Scope, url: string) => void
+    pageTaken: (scope: Scope) => void
     closeFile: (scope: Scope, path: string) => void
     setMode: (scope: Scope, path: string, mode: ReviewMode) => void
     edit: (scope: Scope, path: string, edit: FileEdit | null) => void
@@ -213,6 +229,7 @@ export const useProjects = create<ProjectsStore>()((set, get) => {
         views: {},
         edits: {},
         pointAt: {},
+        pageWanted: {},
         expanded: read<string[]>(EXPANDED_KEY, []),
         opening: null,
         askToOpen: (opening) => set({ opening }),
@@ -312,12 +329,21 @@ export const useProjects = create<ProjectsStore>()((set, get) => {
             set((s) => ({ views: { ...s.views, [key]: next } }))
         },
 
-        show: (scope, path, { mode, lines, requirement } = {}) => {
+        show: (scope, path, { mode, lines, requirement, heading } = {}) => {
+            const beside = specOf(path)
+            const spec = isSpec(path) ? path : get().workspaces[scopeKey(scope)]?.specs.includes(beside ?? '') ? beside : null
             // The lines of a quote are the file's own, so they are shown in the file.
-            get().view(scope, (v) => ({ main: 'review', review: openFile(v.review, path, mode ?? (lines ? 'file' : requirement ? 'structured' : undefined)), ...(isSpec(path) ? { spec: path } : {}) }))
+            get().view(scope, (v) => ({ main: 'review', review: openFile(v.review, path, mode ?? (lines ? 'file' : requirement || heading ? 'structured' : undefined)), ...(spec ? { spec } : {}) }))
             const key = scopeKey(scope)
-            set((s) => ({ pointAt: lines || requirement ? { ...s.pointAt, [key]: { path, lines, requirement, at: Date.now() } } : without(s.pointAt, key) }))
+            set((s) => ({ pointAt: lines || requirement || heading ? { ...s.pointAt, [key]: { path, lines, requirement, heading, at: Date.now() } } : without(s.pointAt, key) }))
         },
+
+        openPage: (scope, url) => {
+            get().view(scope, { main: 'browser', page: url })
+            set((s) => ({ pageWanted: { ...s.pageWanted, [scopeKey(scope)]: url } }))
+        },
+
+        pageTaken: (scope) => set((s) => ({ pageWanted: without(s.pageWanted, scopeKey(scope)) })),
 
         closeFile: (scope, path) => {
             get().view(scope, (v) => ({ review: closeFile(v.review, path) }))

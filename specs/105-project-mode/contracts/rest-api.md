@@ -20,7 +20,11 @@ Requests of the desktop window under `/projects`, answered on this computer by `
 | GET, POST | `/{id}/runs` | list; the person runs `{command}` |
 | POST | `/{id}/runs/{run}/stop` | |
 | GET | `/{id}/specs`, `/{id}/spec?path=` | parsed, with status and reasons |
-| POST | `/{id}/spec/confirm` | `{path, requirement}`, by a person only |
+| POST | `/{id}/spec/confirm` | `{path, requirement}`, by a person only; `requirement` may be a scenario, `FR-001.2` |
+| POST | `/{id}/spec/agree` | `{path}`, by a person only; 409 `not_settled` while something is open |
+| POST | `/{id}/spec/mockup` | `{path, target, sha256, note?}`: approve the mockup as seen, or ask for changes with `note`; 409 `changed_on_disk` |
+| POST | `/{id}/spec/decision` | `{path, decision, sha256, note?}`: the same for a decision of the plan; `path` is the spec's |
+| POST | `/{id}/frame` | `{ticket}`: an HTML file is then at `http://vizier-project.localhost/{ticket}/{path}` |
 | GET | `/{id}/skills` | |
 | POST | `/{id}/watch` | `{open}`: someone looks at the folder, with these files open |
 

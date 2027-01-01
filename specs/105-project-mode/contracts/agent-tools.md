@@ -9,7 +9,7 @@ All project tools are **client tools** declared by the desktop window (`webui/ap
 | `project_write_file`, `project_edit_file` | `edit` | refuse a file changed since it was read (`stale_read`) |
 | `project_run_command` | from the line | recorded as a run; returns `run_id`, `exit_code`, output |
 | `project_read_run` | none | what an earlier run printed: how an `@` mention of a run is read |
-| `project_read_skill` | none | a project skill's text, or a built-in one's (`specify`, `plan`, `tasks`) |
+| `project_read_skill` | none | a project skill's text, or a built-in one's (`specify`, `clarify`, `plan`, `tasks`, `verify`) |
 | `project_attach_evidence` | none | [spec-format.md](spec-format.md) |
 | `project_raise_question` | none | marks a requirement as needing the person; the question itself is `ask_question` |
 | `project_propose_spec` | none | offered once per session; tells the agent to ask with `ask_question` |

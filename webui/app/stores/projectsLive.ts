@@ -66,6 +66,15 @@ export function liveProjects(): ProjectTransport {
         specs: (scope) => api.get<string[]>(at(scope, 'specs')),
         spec: (scope, path) => api.get<ProjectSpec>(at(scope, 'spec', { path })),
         confirm: (scope, path, requirement) => api.post<void>(at(scope, 'spec/confirm'), { path, requirement }),
+        agree: (scope, path) => api.post<void>(at(scope, 'spec/agree'), { path }),
+        answerMockup: (scope, path, { target, sha256 }, note) => api.post<void>(at(scope, 'spec/mockup'), { path, target, sha256, note }),
+        answerDecision: (scope, path, { id, sha256 }, note) => api.post<void>(at(scope, 'spec/decision'), { path, decision: id, sha256, note }),
+        frame: async (scope, path) => {
+            const { ticket } = await api.post<{ ticket: string }>(at(scope, 'frame'))
+            const url = transport.desktop?.projects.frameUrl(ticket, path)
+            if (!url) throw new Error('This window can’t show the page.')
+            return url
+        },
         skills: (projectId) => api.get<ProjectSkill[]>(of(projectId, '/skills')),
         look: (scope, open) => void api.post<void>(at(scope, 'watch'), { open }).catch(() => {}),
         subscribe: (listen) => {

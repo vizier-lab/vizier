@@ -49,3 +49,18 @@ it('leaves the files of an agent at work alone', async () => {
     await expect(host.branch(scope, 'x', { create: true, worktree: true })).rejects.toThrow('working')
     expect(api.post).toHaveBeenCalledTimes(1)
 })
+
+it('answers a mockup for the page that was on screen', async () => {
+    await host.answerMockup(scope, 'specs/a/spec.md', { target: 'mockups/a.html', sha256: 'seen' } as never, 'Bigger.')
+    expect(api.post).toHaveBeenCalledWith('/projects/p%2F1/spec/mockup?session=t', { path: 'specs/a/spec.md', target: 'mockups/a.html', sha256: 'seen', note: 'Bigger.' })
+})
+
+it('answers a decision for the words that were read', async () => {
+    await host.answerDecision(scope, 'specs/a/spec.md', { id: 'AD1', sha256: 'seen' })
+    expect(api.post).toHaveBeenCalledWith('/projects/p%2F1/spec/decision?session=t', { path: 'specs/a/spec.md', decision: 'AD1', sha256: 'seen', note: undefined })
+})
+
+it('says so where a page cannot be shown', async () => {
+    api.post.mockResolvedValueOnce({ ticket: 'k' })
+    await expect(host.frame(scope, 'a.html')).rejects.toThrow('can’t show the page')
+})
