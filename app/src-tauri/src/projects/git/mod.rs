@@ -270,7 +270,8 @@ pub(crate) mod tests {
     pub fn repo() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("notes.txt"), "one\ntwo\n").unwrap();
-        for args in [vec!["init", "-q", "-b", "main"], vec!["config", "user.email", "t@example.com"], vec!["config", "user.name", "T"], vec!["config", "commit.gpgsign", "false"]] {
+        // Git on Windows may be set to check files out with other line endings.
+        for args in [vec!["init", "-q", "-b", "main"], vec!["config", "core.autocrlf", "false"], vec!["config", "user.email", "t@example.com"], vec!["config", "user.name", "T"], vec!["config", "commit.gpgsign", "false"]] {
             Git::new(dir.path()).run(&args).unwrap();
         }
         commit(dir.path());
