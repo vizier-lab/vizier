@@ -39,6 +39,7 @@
 - [An Agent's Face](./configuration/agent-profile.md)
 - [Channels](./configuration/channels.md)
 - [WhatsApp](./configuration/whatsapp.md)
+- [Your Profile](./configuration/user-profile.md)
 - [Connected Accounts](./configuration/channel-identities.md)
 - [Memory](./configuration/memory.md)
 - [Entity Links](./configuration/entity-links.md)
