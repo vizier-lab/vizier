@@ -1,5 +1,5 @@
 //! Reads a command line as a POSIX shell would split it, far enough to say what it does. A line
-//! this cannot read with certainty is unclear, and an unclear line always asks.
+//! this cannot read with certainty is unclear, and an unclear line asks under every preset.
 
 use super::action::{Access, Action, Kind};
 use crate::projects::path::Place;
@@ -23,10 +23,18 @@ type Unclear = &'static str;
 
 const EXPANDS: Unclear = "it has a value that is only known once it runs";
 const CONTROL: Unclear = "it has more than plain commands in it";
-const RUNS_MORE: Unclear = "it runs another command that is not checked";
+const RUNS_MORE: Unclear = "it runs code or another command that is given to it";
 
 /// What the line does, command by command.
 pub fn read(line: &str, place: &Place) -> Vec<Action> {
+    let mut actions = parts(line, place);
+    for action in &mut actions {
+        action.line = Some(line.trim().into());
+    }
+    actions
+}
+
+fn parts(line: &str, place: &Place) -> Vec<Action> {
     if line.trim().is_empty() {
         return vec![unclear(line, "there is nothing in it")];
     }
@@ -38,6 +46,11 @@ pub fn read(line: &str, place: &Place) -> Vec<Action> {
         Ok(simples) => simples,
         Err(why) => return vec![unclear(line, why)],
     };
+    if let [simple] = simples.as_slice()
+        && let Some(action) = given_code(simple, line)
+    {
+        return vec![action];
+    }
     let mut actions = vec![];
     for simple in simples {
         match actions_of(&simple, place) {
@@ -57,7 +70,45 @@ pub fn words(line: &str) -> Option<Vec<String>> {
 }
 
 fn unclear(line: &str, why: &str) -> Action {
-    Action::command(vec![], line.into()).asking(Kind::Shell, format!("This command always asks: {why}."))
+    Action::command(vec![], line.into()).asking(Kind::Shell, cannot_check(why))
+}
+
+fn cannot_check(why: &str) -> String {
+    let mut letters = why.chars();
+    let first: String = letters.next().into_iter().flat_map(char::to_uppercase).collect();
+    format!("{first}{}, so it can’t be checked first.", letters.as_str())
+}
+
+/// A shell or an interpreter alone on the line, with its code in the arguments: `node -e …`. Its
+/// words are known though its code is not, so rules can be about them.
+fn given_code(simple: &Simple, line: &str) -> Option<Action> {
+    if !simple.redirects.is_empty() || simple.words.iter().any(|w| w.glob) {
+        return None;
+    }
+    let texts: Vec<String> = simple.words.iter().map(|w| w.text.clone()).collect();
+    let args: Vec<&str> = texts.get(1..)?.iter().map(String::as_str).collect();
+    let program = program_of(&texts[0]);
+    if !(SHELLS.contains(&program.as_str()) || interpreter(&program).is_some()) || runs_more(&program, &args) != Err(RUNS_MORE) {
+        return None;
+    }
+    let offer = offer(&texts, |second| second.starts_with('-') || second == "eval");
+    Some(Action { offer, ..Action::command(texts, line.into()).asking(Kind::Shell, cannot_check(RUNS_MORE)) })
+}
+
+fn program_of(word: &str) -> String {
+    word.rsplit('/').next().unwrap_or_default().to_lowercase()
+}
+
+/// A word that means only itself in a rule.
+pub fn is_plain(word: &str) -> bool {
+    !word.is_empty() && word.chars().all(|c| c.is_ascii_alphanumeric() || "-_./:+@".contains(c))
+}
+
+/// `always:` and the first two words, where the second says enough to keep the rule narrow.
+fn offer(words: &[String], says_enough: impl Fn(&str) -> bool) -> Option<String> {
+    let [first, second, ..] = words else { return None };
+    let named = second.chars().any(|c| c.is_ascii_alphabetic()) && second.chars().all(|c| c.is_ascii_alphabetic() || c == '-');
+    (is_plain(first) && named && says_enough(second)).then(|| format!("always:{first} {second} *"))
 }
 
 fn whole(line: &str) -> Action {
@@ -279,7 +330,7 @@ fn actions_of(simple: &Simple, place: &Place) -> Result<Vec<Action>, Unclear> {
 
     let texts: Vec<String> = words.iter().map(|w| w.text.clone()).collect();
     let line = texts.join(" ");
-    let program = first.text.rsplit('/').next().unwrap_or_default().to_lowercase();
+    let program = program_of(&first.text);
     let args: Vec<&str> = texts[1..].iter().map(String::as_str).collect();
     runs_more(&program, &args)?;
 
@@ -291,8 +342,11 @@ fn actions_of(simple: &Simple, place: &Place) -> Result<Vec<Action>, Unclear> {
         found.guard.map(|_| Action::path(&found, Access::Write))
     });
     actions.push(match (asked, guarded) {
-        (Some((kind, why)), _) => command.asking(kind, format!("`{line}` {why}, which always asks.")),
-        (None, Some(Action { kind, always: Some(why), .. })) => command.asking(kind, format!("In `{line}`: {why}")),
+        (Some((kind, why)), guarded) => {
+            let offer = if kind == Kind::External { offer(&texts, |second| !second.starts_with('-')) } else { None };
+            Action { offer, guarded: guarded.is_some(), ..command.asking(kind, format!("`{line}` {why}, so it asks first.")) }
+        }
+        (None, Some(Action { kind, always: Some(why), .. })) => Action { guarded: true, ..command.asking(kind, format!("In `{line}`: {why}")) },
         _ if program == "git" && git_command(&args).is_some_and(|(sub, _)| sub == "commit") => Action { kind: Kind::Commit, ..command },
         _ => command,
     });
@@ -322,6 +376,12 @@ fn paths_in(arg: &str) -> Vec<&str> {
     out
 }
 
+/// The flags an interpreter takes code with.
+fn interpreter(program: &str) -> Option<&'static [&'static str]> {
+    let name = program.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    INTERPRETERS.iter().find(|(known, _)| *known == name).map(|(_, flags)| *flags)
+}
+
 fn runs_more(program: &str, args: &[&str]) -> Result<(), Unclear> {
     let has = |flags: &[&str]| args.iter().any(|a| flags.contains(a));
     if RUNNERS.contains(&program) {
@@ -330,7 +390,7 @@ fn runs_more(program: &str, args: &[&str]) -> Result<(), Unclear> {
     if SHELLS.contains(&program) && (args.is_empty() || args.iter().any(|a| *a == "-" || (a.starts_with('-') && !a.starts_with("--") && a.contains(['c', 's'])))) {
         return Err(RUNS_MORE);
     }
-    if let Some((_, flags)) = INTERPRETERS.iter().find(|(name, _)| program.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.') == *name)
+    if let Some(flags) = interpreter(program)
         && (args.is_empty() || has(&["-"]) || args.iter().any(|a| flags.iter().any(|f| a == f || (f.len() == 2 && !a.starts_with("--") && a.starts_with(f)))))
     {
         return Err(RUNS_MORE);
@@ -468,7 +528,23 @@ mod tests {
         ] {
             let actions = read_in(line);
             assert_eq!(actions.len(), 1, "{line}: {actions:?}");
-            assert!(actions[0].always.is_some() && actions[0].words.is_empty(), "{line}: {actions:?}");
+            assert!(actions[0].always.is_some(), "{line}: {actions:?}");
+        }
+    }
+
+    #[test]
+    fn code_given_to_a_program_still_has_words() {
+        for (line, offer) in [
+            ("node -e 'const a = `x`; $b'", Some("always:node -e *")), ("bash -lc 'ls; ls'", Some("always:bash -lc *")), ("python3 -c x", Some("always:python3 -c *")), ("deno eval x", Some("always:deno eval *")),
+            ("node", None), ("bash -", None), ("node a.js -e x", None), ("python3 '-cprint(1)'", None),
+        ] {
+            let actions = read_in(line);
+            assert!(!actions[0].words.is_empty() && actions[0].always.is_some(), "{line}: {actions:?}");
+            assert_eq!(actions[0].offer.as_deref(), offer, "{line}");
+        }
+        // More than that one program is only known as a whole.
+        for line in ["node -e x; ls", "node -e x > a", "node -e \"$x\"", "FOO=1 node -e x", "eval ls", "sudo node -e x"] {
+            assert_eq!(read_in(line)[0].offer, None, "{line}");
         }
     }
 
@@ -504,6 +580,6 @@ mod tests {
     fn each_part_is_asked_about() {
         let actions = read_in("git status; rm -rf x");
         assert_eq!(actions[0].always, None);
-        assert_eq!(actions[1].always.as_deref(), Some("`rm -rf x` deletes or discards things for good, which always asks."));
+        assert_eq!(actions[1].always.as_deref(), Some("`rm -rf x` deletes or discards things for good, so it asks first."));
     }
 }

@@ -127,6 +127,19 @@ async fn yes_runs_it_once_and_no_does_not() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn any_command_can_be_allowed_for_good_and_says_what_it_is_for() {
+    let rig = Rig::new("balanced");
+    rig.write("old/a.txt", "x");
+    let (call, asked) = rig.asks("c1", "run_command", json!({ "command": "rm -rf old; echo \"$HOME\" > /dev/null", "intent": " Clear the\nold output " })).await;
+    assert_eq!((asked.intent.as_deref(), asked.rule.as_deref()), (Some("Clear the old output"), Some("exact:rm -rf old; echo \"$HOME\" > /dev/null")));
+    rig.answer(&asked.id, Answer::Always);
+    assert_eq!(call.await.unwrap()["exit_code"], 0);
+    // Said in other words, it is the same command, and asks no more.
+    let again = rig.call("run_command", json!({ "command": "rm -rf old; echo \"$HOME\" > /dev/null", "intent": "Once more" })).await;
+    assert_eq!(again["exit_code"], 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_late_yes_is_kept_for_the_same_call() {
     let rig = Rig::new("balanced");
     let line = json!({ "command": "echo hi >> out.txt" });

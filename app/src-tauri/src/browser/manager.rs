@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, webview::NewWindowResponse};
 
 use super::{
-    Browser, Hold, Key, Registry, Tab, cancel::{Calls, Cancel}, downloads, guard, input, live::Watchers, page, sound,
-    tools::{self, Blob, Done, Fail, Go, PageState, TabsAction, WaitFor},
+    Browser, Hold, Key, Registry, Tab, Viewport, cancel::{Calls, Cancel}, downloads, guard, input, live::Watchers, page, sound,
+    tools::{self, Blob, Done, Fail, Go, PageState, PersonTab, TabsAction, WaitFor},
 };
 use crate::{
     accounts::AccountKind,
@@ -31,6 +31,9 @@ const ENDING: Duration = Duration::from_secs(5);
 const ACT_SETTLE: Duration = Duration::from_secs(3);
 /// How long an address change inside one document is given.
 const SAME_DOCUMENT: Duration = Duration::from_millis(1500);
+
+/// How long a tab that is not on screen gets to say what it shows.
+const TAB_LOOK: Duration = Duration::from_millis(200);
 
 pub struct BrowserManager {
     pub(super) app: AppHandle,
@@ -172,6 +175,10 @@ impl BrowserManager {
     /// is gone is forgotten; one whose first window is still being made is left alone.
     pub fn current_window(&self, key: &Key) -> Option<(WebviewWindow, String)> {
         let tab = self.registry().get(key).map(|browser| browser.current().clone())?;
+        self.window_of(key, tab)
+    }
+
+    fn window_of(&self, key: &Key, tab: Tab) -> Option<(WebviewWindow, String)> {
         match self.app.get_webview_window(&tab.label) {
             Some(window) => Some((window, tab.id)),
             None => {
@@ -185,10 +192,53 @@ impl BrowserManager {
 
     /// The conversation's current tab: its window, its page connection and its id.
     pub fn current(&self, key: &Key) -> Option<(WebviewWindow, Arc<page::Tab>, String)> {
-        let label = self.registry().get(key).map(|browser| browser.current().label.clone())?;
-        let (window, id) = self.current_window(key)?;
+        self.opened(key, Browser::current)
+    }
+
+    /// The same of the tab on screen, which is the person's own in a browser they share.
+    pub fn shown(&self, key: &Key) -> Option<(WebviewWindow, Arc<page::Tab>, String)> {
+        self.opened(key, Browser::shown)
+    }
+
+    fn opened(&self, key: &Key, which: fn(&Browser) -> &Tab) -> Option<(WebviewWindow, Arc<page::Tab>, String)> {
+        let tab = self.registry().get(key).map(|browser| which(browser).clone())?;
+        let label = tab.label.clone();
+        let (window, id) = self.window_of(key, tab)?;
         let page = self.page(&label)?;
         Some((window, page, id))
+    }
+
+    pub fn share(&self, key: &Key, viewport: Option<Viewport>) {
+        self.registry().share(key, viewport);
+        self.apply_sound(key);
+    }
+
+    /// How a shared browser's page is laid out, once the person's window said.
+    pub(super) fn viewport(&self, key: &Key) -> Option<Viewport> {
+        self.registry().viewport(key)
+    }
+
+    /// Keep the row of tabs of a shared browser up to date. `shown` is known already; a tab that
+    /// is slow to answer keeps what it was last seen with.
+    pub(super) async fn look_at_tabs(&self, key: &Key, shown: &str, state: Option<&PageState>) {
+        let tabs = {
+            let mut registry = self.registry();
+            let Some(browser) = registry.get(key).filter(|browser| browser.shared) else { return };
+            let tabs = browser.tabs.clone();
+            if let Some(state) = state {
+                registry.saw(key, shown, &state.url, &state.title);
+            }
+            // Somebody is looking at it, so it is in use.
+            registry.touch(key, Instant::now());
+            tabs
+        };
+        let others = tabs.into_iter().filter(|tab| tab.id != shown).filter_map(|tab| Some((tab.id, self.page(&tab.label)?)));
+        let looks = others.map(|(id, page)| async move { (id, tokio::time::timeout(TAB_LOOK, page.state()).await) });
+        for (id, looked) in futures_util::future::join_all(looks).await {
+            if let Ok(Ok(state)) = looked {
+                self.registry().saw(key, &id, &state.url, &state.title);
+            }
+        }
     }
 
     fn page(&self, label: &str) -> Option<Arc<page::Tab>> {
@@ -206,6 +256,7 @@ impl BrowserManager {
     fn keep(&self, key: &Key, window: &WebviewWindow) -> bool {
         let kept = self.registry().built(key, window.label());
         if kept {
+            self.watchers.moved();
             self.apply_sound(key);
         } else {
             let _ = window.destroy();
@@ -297,6 +348,7 @@ impl BrowserManager {
     async fn build(self: &Arc<Self>, key: &Key, label: &str, url: Url) -> Result<WebviewWindow, Fail> {
         let new_tabs = Arc::downgrade(self);
         let tab_key = key.clone();
+        let opener = label.to_string();
         let blank = Url::parse("about:blank").map_err(|e| Fail::new("unsupported", e.to_string()))?;
         let window = WebviewWindowBuilder::new(&self.app, label, WebviewUrl::External(blank))
             .title("Vizier browser")
@@ -309,9 +361,9 @@ impl BrowserManager {
             .on_navigation(guard::may_navigate)
             .on_new_window(move |url, _features| {
                 if let Some(manager) = new_tabs.upgrade() {
-                    let key = tab_key.clone();
+                    let (key, opener) = (tab_key.clone(), opener.clone());
                     // Building a window inside the webview's own callback would deadlock it.
-                    tauri::async_runtime::spawn(manager.page_opened_tab(key, url));
+                    tauri::async_runtime::spawn(manager.page_opened_tab(key, opener, url));
                 }
                 NewWindowResponse::Deny
             })
@@ -335,15 +387,20 @@ impl BrowserManager {
     /// A link or script of the page asked for a new window: it becomes a tab.
     ///
     /// Boxed: it builds a window whose own new windows come back here.
-    fn page_opened_tab(self: Arc<Self>, key: Key, url: Url) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>> {
-        Box::pin(async move { self.open_page_tab(&key, url).await })
+    fn page_opened_tab(self: Arc<Self>, key: Key, opener: String, url: Url) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>> {
+        Box::pin(async move { self.open_page_tab(&key, &opener, url).await })
     }
 
-    async fn open_page_tab(self: &Arc<Self>, key: &Key, url: Url) {
+    async fn open_page_tab(self: &Arc<Self>, key: &Key, opener: &str, url: Url) {
         if !guard::may_navigate(&url) {
             return;
         }
-        let added = self.registry().add_tab(key);
+        let added = {
+            let mut registry = self.registry();
+            // In a shared browser it belongs to whoever is acting in the tab it came from.
+            let persons = registry.get(key).is_some_and(|b| b.shared && b.shown().label == opener && !b.agent_at_work_here());
+            registry.add_tab(key, persons)
+        };
         let tab = match added {
             Ok(tab) => tab,
             Err(e) => {
@@ -364,27 +421,31 @@ impl BrowserManager {
     }
 
     pub fn publish_state(&self, key: &Key, page: Option<(&PageState, &str)>) {
-        let Some((state, tabs, muted)) = self.registry().get(key).map(|b| (b.state(), b.tabs.len(), b.muted())) else {
-            return;
-        };
+        let end = page.is_some_and(|(page, _)| page.end);
         let page = page.map(|(page, tab)| tools::page_json(page, tab));
-        self.watchers.state(key, json!({ "kind": "state", "state": state, "page": page, "tabs": tabs, "muted": muted }));
+        let mut frame = match self.registry().get(key) {
+            Some(browser) => about(browser),
+            None => return,
+        };
+        frame["kind"] = json!("state");
+        frame["end"] = json!(end);
+        frame["page"] = json!(page);
+        self.watchers.state(key, frame);
     }
 
     /// `{ open, state, page, tabs, muted }` of the conversation's browser.
     pub async fn status(&self, key: &Key) -> Value {
-        let Some((_, page, tab)) = self.current(key) else {
+        let Some((_, page, tab)) = self.shown(key) else {
             return json!({ "open": false });
         };
         let page = page.state().await.ok().map(|page| tools::page_json(&page, &tab));
         match self.registry().get(key) {
-            Some(browser) => json!({
-                "open": true,
-                "state": browser.state(),
-                "page": page,
-                "tabs": browser.tabs.len(),
-                "muted": browser.muted(),
-            }),
+            Some(browser) => {
+                let mut status = about(browser);
+                status["open"] = json!(true);
+                status["page"] = json!(page);
+                status
+            }
             None => json!({ "open": false }),
         }
     }
@@ -503,7 +564,7 @@ impl BrowserManager {
                 (self.page(&label).ok_or_else(Fail::no_browser)?, "t1".to_string(), None, None)
             }
             Some(_) if args.new_tab => {
-                let tab = self.registry().add_tab(key)?;
+                let tab = self.registry().add_tab(key, false)?;
                 let window = self.build(key, &tab.label, url.clone()).await.inspect_err(|_| {
                     let _ = self.registry().close_tab(key, &tab.id);
                 })?;
@@ -716,13 +777,7 @@ impl BrowserManager {
                 self.registry().switch(key, named()?)?;
             }
             TabsAction::Close => {
-                let (closed, last) = self.registry().close_tab(key, named()?)?;
-                if let Some(window) = self.app.get_webview_window(&closed.label) {
-                    let _ = window.destroy();
-                }
-                self.drop_page(&closed.label);
-                if last {
-                    self.watchers.closed(key);
+                if self.end_tab(key, named()?)? {
                     return Ok(Done {
                         result: json!({ "tabs": [], "closed": true }),
                         blobs: vec![],
@@ -752,6 +807,81 @@ impl BrowserManager {
         Ok(Done { result, blobs: vec![] })
     }
 
+    /// Close one tab and its window. True when it was the last, which closes the browser.
+    fn end_tab(&self, key: &Key, tab: &str) -> Result<bool, Fail> {
+        let (closed, last) = self.registry().close_tab(key, tab)?;
+        if let Some(window) = self.app.get_webview_window(&closed.label) {
+            let _ = window.destroy();
+        }
+        self.drop_page(&closed.label);
+        if last {
+            self.watchers.closed(key);
+        }
+        Ok(last)
+    }
+
+    /// What the person does with the tabs of a browser they share. It waits for nothing the agent
+    /// does, and never moves the tab the agent is busy in.
+    pub async fn person_tab(self: &Arc<Self>, key: &Key, change: PersonTab) -> Result<(), Fail> {
+        if !self.allowed() {
+            return Err(Fail::turned_off());
+        }
+        match change {
+            PersonTab::Switch { tab } => {
+                self.registry().show(key, &tab)?;
+                self.watchers.moved();
+                Ok(())
+            }
+            PersonTab::Close { tab } => {
+                self.end_tab(key, &tab)?;
+                self.watchers.moved();
+                Ok(())
+            }
+            PersonTab::Open { url, new_tab } => {
+                let url = tools::address(&url)?;
+                if self.shown(key).is_none() {
+                    // The agent may be opening the same browser.
+                    let turn = self.turns.lock().unwrap_or_else(|e| e.into_inner()).entry(key.clone()).or_default().clone();
+                    let _turn = turn.lock().await;
+                    if self.shown(key).is_none() {
+                        return self.person_opens(key, url).await;
+                    }
+                }
+                let busy = self.registry().get(key).is_none_or(Browser::agent_at_work_here);
+                if new_tab || busy {
+                    let tab = self.registry().add_tab(key, true)?;
+                    let window = self.build(key, &tab.label, url).await.inspect_err(|_| {
+                        let _ = self.registry().close_tab(key, &tab.id);
+                    })?;
+                    return self.keep(key, &window).then_some(()).ok_or_else(Fail::no_browser);
+                }
+                let (_, page, _) = self.shown(key).ok_or_else(Fail::no_browser)?;
+                match page.navigate(url.as_str()).await {
+                    // The address was a download, or the page went elsewhere at once.
+                    Err(e) if e.message.contains("ERR_ABORTED") => Ok(()),
+                    done => done,
+                }
+            }
+        }
+    }
+
+    /// The first tab of a shared browser, opened by the person.
+    async fn person_opens(self: &Arc<Self>, key: &Key, url: Url) -> Result<(), Fail> {
+        let (label, evicted) = {
+            let mut registry = self.registry();
+            // Asked under the lock that closing them all takes, so none opens after that.
+            if !self.allowed() {
+                return Err(Fail::turned_off());
+            }
+            registry.open(key, Instant::now())?
+        };
+        if let Some((other, browser)) = evicted {
+            self.destroy(&other, &browser);
+        }
+        let window = self.build(key, &label, url).await.inspect_err(|_| self.close(key))?;
+        self.keep(key, &window).then_some(()).ok_or_else(Fail::no_browser)
+    }
+
     async fn ask_person(&self, key: &Key) -> Result<Done, Fail> {
         let (page, tab) = self.window(key)?;
         let state = page.state().await?;
@@ -766,18 +896,21 @@ impl BrowserManager {
     /// Replay what the person did on the card's page. Only while they drive, and one at a time,
     /// so a press and its release reach the page in order.
     pub async fn person_input(&self, key: &Key, input: &tools::PersonInput) -> Result<(), Fail> {
+        // In a shared browser the agent may be busy in another tab, which is not waited for.
+        let shared = self.registry().get(key).is_some_and(|browser| browser.shared);
         let turn = self.turns.lock().unwrap_or_else(|e| e.into_inner()).entry(key.clone()).or_default().clone();
-        let _turn = turn.lock().await;
+        let _turn = if shared { None } else { Some(turn.lock().await) };
         {
             let mut registry = self.registry();
             match registry.get(key) {
-                Some(browser) if browser.hold == Hold::Driving => {}
+                Some(browser) if browser.person_may_act() => {}
+                Some(browser) if browser.shared => return Err(Fail::new("refused", "the agent is using this tab")),
                 Some(_) => return Err(Fail::new("refused", "take the browser over first")),
                 None => return Err(Fail::no_browser()),
             }
             registry.touch(key, Instant::now());
         }
-        let (page, _) = self.window(key)?;
+        let (_, page, _) = self.shown(key).ok_or_else(Fail::no_browser)?;
         input::replay(&page, input).await
     }
 
@@ -798,6 +931,19 @@ impl BrowserManager {
             .unwrap_or_default();
         downloads::hand_over(finished, done);
     }
+}
+
+/// What the window is told about a browser, beside its page. Only a shared one has a row of tabs.
+fn about(browser: &Browser) -> Value {
+    let mut about = json!({ "state": browser.state(), "tabs": browser.tabs.len(), "muted": browser.muted() });
+    if browser.shared {
+        let tabs = browser.tabs.iter().filter(|tab| tab.built);
+        about["shared"] = json!(true);
+        about["shown"] = json!(browser.shown().id);
+        about["agent_tab"] = json!(browser.current().id);
+        about["list"] = tabs.map(|tab| json!({ "tab": tab.id, "url": tab.url, "title": tab.title })).collect();
+    }
+    about
 }
 
 /// The profile folder of an agent of a workspace, directly inside Chromium's folder.

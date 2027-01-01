@@ -41,6 +41,15 @@ pub struct Action {
     /// Why this asks under every preset.
     #[serde(default)]
     pub always: Option<String>,
+    /// The whole command line this is a part of.
+    #[serde(default)]
+    pub line: Option<String>,
+    /// The `always:` rule that is narrow enough to offer for it.
+    #[serde(default)]
+    pub offer: Option<String>,
+    /// It also names a path that is guarded, so only a rule for the exact line lifts its question.
+    #[serde(default)]
+    pub guarded: bool,
 }
 
 impl Action {
@@ -53,18 +62,18 @@ impl Action {
         let (kind, always) = match found.guard {
             None if access == Access::Read => (Kind::Read, None),
             None => (Kind::Edit, None),
-            Some(Guard::Outside) => (Kind::Outside, Some(format!("{target} is outside the project, which always asks."))),
-            Some(Guard::Secret) => (Kind::Secret, Some(format!("{target} may hold credentials, which always asks."))),
+            Some(Guard::Outside) => (Kind::Outside, Some(format!("{target} is outside the project, so it asks first."))),
+            Some(Guard::Secret) => (Kind::Secret, Some(format!("{target} may hold credentials, so it asks first."))),
             // What the settings say is no secret; only changing them is.
             Some(Guard::Settings) if access == Access::Read => (Kind::Read, None),
-            Some(Guard::Settings) => (Kind::Settings, Some("Changing what the agent may do always asks.".to_string())),
-            Some(Guard::Git) => (Kind::Outside, Some(format!("{verb} git’s own files always asks."))),
+            Some(Guard::Settings) => (Kind::Settings, Some("Changing what the agent may do asks first.".to_string())),
+            Some(Guard::Git) => (Kind::Outside, Some(format!("{verb} git’s own files asks first."))),
         };
-        Self { kind, target, access: Some(access), words: vec![], always }
+        Self { kind, target, access: Some(access), words: vec![], always, line: None, offer: None, guarded: false }
     }
 
     pub fn command(words: Vec<String>, target: String) -> Self {
-        Self { kind: Kind::Shell, target, access: None, words, always: None }
+        Self { kind: Kind::Shell, target, access: None, words, always: None, line: None, offer: None, guarded: false }
     }
 
     pub fn asking(mut self, kind: Kind, why: String) -> Self {

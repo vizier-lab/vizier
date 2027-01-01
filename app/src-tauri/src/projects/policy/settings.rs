@@ -60,11 +60,17 @@ impl Base {
     }
 }
 
+/// A rule for one whole command line, whatever is in it.
+pub const EXACT: &str = "exact";
+/// A `shell` rule that also covers what asks under every preset.
+const ALWAYS: &str = "always";
+
 #[derive(Debug, Clone)]
 enum Pattern {
     Any,
     Path(Gitignore),
-    Words { words: Vec<String>, open: bool },
+    Words { words: Vec<String>, open: bool, always: bool },
+    Exact(String),
 }
 
 /// `<kind>` or `<kind>:<pattern>`.
@@ -82,11 +88,12 @@ impl Rule {
             Some((kind, pattern)) => (kind, Some(pattern.trim())),
             None => (text, None),
         };
-        let kind = match kind.trim() {
+        let name = kind.trim();
+        let kind = match name {
             "read" => Kind::Read,
             "edit" => Kind::Edit,
             "test" => Kind::Test,
-            "shell" => Kind::Shell,
+            "shell" | ALWAYS | EXACT => Kind::Shell,
             "commit" => Kind::Commit,
             "external" => Kind::External,
             _ => return Err(bad("begins with no known kind")),
@@ -95,7 +102,9 @@ impl Rule {
             return Err(bad("has nothing after its colon"));
         }
         let pattern = match (kind, pattern) {
+            (_, None) if [ALWAYS, EXACT].contains(&name) => return Err(bad("needs a command after it")),
             (_, None) => Pattern::Any,
+            (_, Some(line)) if name == EXACT => Pattern::Exact(line.into()),
             (Kind::Read | Kind::Edit, Some(glob)) => {
                 // Those two mean something else in an ignore file.
                 if glob.starts_with(['!', '#']) {
@@ -116,7 +125,10 @@ impl Rule {
                 if words.iter().any(|w| w.contains('*')) {
                     return Err(bad("may have a * only at its end"));
                 }
-                Pattern::Words { words, open }
+                if name == ALWAYS && words.is_empty() {
+                    return Err(bad("needs a command after it"));
+                }
+                Pattern::Words { words, open, always: name == ALWAYS }
             }
             _ => return Err(bad("takes nothing after its kind")),
         };
@@ -124,6 +136,9 @@ impl Rule {
     }
 
     fn covers(&self, action: &Action, test: bool) -> bool {
+        if let Pattern::Exact(line) = &self.pattern {
+            return action.line.as_ref() == Some(line);
+        }
         let kind = match self.kind {
             Kind::Read => action.access == Some(Access::Read),
             Kind::Edit => action.access == Some(Access::Write),
@@ -135,7 +150,24 @@ impl Rule {
             Pattern::Any => true,
             // A path outside is whole, and no pattern of the project is about it.
             Pattern::Path(glob) => !std::path::Path::new(&action.target).is_absolute() && !action.target.starts_with('~') && glob.matched_path_or_any_parents(&action.target, false).is_ignore(),
-            Pattern::Words { words, open } => action.words.starts_with(words) && (*open || action.words.len() == words.len()),
+            Pattern::Exact(_) => false,
+            Pattern::Words { words, open, .. } => action.words.starts_with(words) && (*open || action.words.len() == words.len()),
+        }
+    }
+}
+
+impl Rule {
+    /// Whether it also covers what asks under every preset.
+    fn lifts(&self) -> bool {
+        matches!(self.pattern, Pattern::Exact(_) | Pattern::Words { always: true, .. })
+    }
+
+    /// What allowing it does, in words.
+    fn allows(&self) -> String {
+        match &self.pattern {
+            Pattern::Exact(line) => format!("Runs {line} without asking, whatever the preset"),
+            Pattern::Words { always: true, .. } => format!("Runs {} without asking, whatever the preset", self.text.split_once(':').map_or("", |(_, words)| words.trim())),
+            _ => format!("Allows {} without asking", self.text),
         }
     }
 }
@@ -328,6 +360,11 @@ impl Policy {
         self.rules.allow.iter().find(|r| r.covers(action, self.is_test(action)) && !(r.kind == Kind::Shell && action.kind == Kind::Commit))
     }
 
+    /// Whether a rule says yes to this even where every preset asks.
+    pub fn lifted(&self, action: &Action) -> bool {
+        self.rules.allow.iter().any(|r| r.lifts() && r.covers(action, false) && (!action.guarded || matches!(r.pattern, Pattern::Exact(_))))
+    }
+
     /// What this lets through that `held` does not, in words.
     pub fn widens(&self, held: &Policy) -> Vec<String> {
         let mut out = vec![];
@@ -338,8 +375,8 @@ impl Policy {
         }
         let has = |rules: &[Rule], rule: &Rule| rules.iter().any(|r| r.text == rule.text);
         // A rule matters only where the preset would not have said the same.
-        let matters = |rule: &Rule| held.base.answer(rule.kind) != Answer::Allow || held.rules.ask.iter().chain(&held.rules.deny).any(|r| r.kind == rule.kind);
-        out.extend(self.rules.allow.iter().filter(|r| !has(&held.rules.allow, r) && matters(r)).map(|r| format!("Allows {} without asking", r.text)));
+        let matters = |rule: &Rule| rule.lifts() || held.base.answer(rule.kind) != Answer::Allow || held.rules.ask.iter().chain(&held.rules.deny).any(|r| r.kind == rule.kind);
+        out.extend(self.rules.allow.iter().filter(|r| !has(&held.rules.allow, r) && matters(r)).map(Rule::allows));
         out.extend(held.rules.deny.iter().filter(|r| !has(&self.rules.deny, r)).map(|r| format!("No longer refuses {}", r.text)));
         out.extend(held.rules.ask.iter().filter(|r| !has(&self.rules.ask, r) && !has(&self.rules.deny, r)).map(|r| format!("No longer asks about {}", r.text)));
         out.extend(self.tests.iter().filter(|t| !held.tests.contains(t)).map(|t| format!("Runs {} as a test, without asking", t.join(" "))));
@@ -380,6 +417,9 @@ mod tests {
             (r#"{"permissions":{"allow":["shell:a*"]}}"#, "a space before"),
             (r#"{"permissions":{"allow":["shell:a; b"]}}"#, "plain command"),
             (r#"{"permissions":{"allow":["shell:a * b"]}}"#, "only at its end"),
+            (r#"{"permissions":{"allow":["exact"]}}"#, "needs a command"),
+            (r#"{"permissions":{"allow":["always:*"]}}"#, "needs a command"),
+            (r#"{"permissions":{"allow":["always:a; b *"]}}"#, "plain command"),
             (r#"{"permissions":{"allow":["commit:x"]}}"#, "takes nothing"),
             (r#"{"permissions":{"allow":["edit:!x"]}}"#, "can’t begin"),
             (r#"{"presets":{"free":{}}}"#, "built-in"),
@@ -422,6 +462,11 @@ mod tests {
         assert_eq!(
             read(r#"{"permissions":{"preset":"balanced","allow":["shell:just *"]},"commands":{"test":["cargo test"]}}"#).widens(&held),
             ["Allows shell:just * without asking", "Runs cargo test as a test, without asking"]
+        );
+        // `free` runs commands already, and still asks about these.
+        assert_eq!(
+            read(r#"{"permissions":{"preset":"free","allow":["shell:ls","exact:rm -rf x","always:git push *"]}}"#).widens(&Policy::built_in("free")),
+            ["Runs rm -rf x without asking, whatever the preset", "Runs git push * without asking, whatever the preset"]
         );
         let held = read(r#"{"permissions":{"preset":"balanced","deny":["shell:docker *"],"ask":["edit:db/**"]}}"#);
         assert_eq!(read(r#"{"permissions":{"preset":"balanced"}}"#).widens(&held), ["No longer refuses shell:docker *", "No longer asks about edit:db/**"]);

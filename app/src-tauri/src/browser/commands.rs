@@ -59,7 +59,7 @@ pub async fn browser_watch(
     let key = Key { agent_id, topic_id };
     let size = width.zip(height).map(|(width, height)| live::Size::new(width, height));
     let watch = browsers
-        .current(&key)
+        .shown(&key)
         .map(|_| live::watch(browsers.inner().clone(), key, frames, size));
     Ok(json!({ "watching": watch.is_some(), "watch": watch }))
 }
@@ -133,11 +133,42 @@ pub async fn browser_input(
         .map_err(|e| e.to_string())
 }
 
+/// The person uses this conversation's browser as their own, beside the agent, with its page laid
+/// out at `width` × `height` CSS pixels.
+#[tauri::command]
+pub async fn browser_share(
+    agent_id: String,
+    topic_id: String,
+    width: Option<f64>,
+    height: Option<f64>,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<(), String> {
+    from_our_window(&webview)?;
+    let viewport = width.zip(height).map(|(width, height)| super::Viewport::new(width, height));
+    browsers.share(&Key { agent_id, topic_id }, viewport);
+    Ok(())
+}
+
+/// What the person does with the tabs of a browser they share.
+#[tauri::command]
+pub async fn browser_tab(
+    agent_id: String,
+    topic_id: String,
+    change: Value,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<(), String> {
+    from_our_window(&webview)?;
+    let change = super::tools::input(&change).map_err(|e| e.to_string())?;
+    browsers.inner().person_tab(&Key { agent_id, topic_id }, change).await.map_err(|e| e.to_string())
+}
+
 /// What the person marked on the page, to quote it: `{ text, url, title }`.
 #[tauri::command]
 pub async fn browser_selection(agent_id: String, topic_id: String, webview: Webview, browsers: Browsers<'_>) -> Result<Value, String> {
     from_our_window(&webview)?;
-    let Some((_, page, _)) = browsers.current(&Key { agent_id, topic_id }) else { return Ok(Value::Null) };
+    let Some((_, page, _)) = browsers.shown(&Key { agent_id, topic_id }) else { return Ok(Value::Null) };
     page.selection().await.map_err(|e| e.to_string())
 }
 

@@ -58,7 +58,7 @@ Subagents and detached scripts of a project chat carry the project with them. No
 
 **Decision**: a call that needs approval writes a `project_approval` row, shows a card in Chat, and in the strip's place on Review and Browser, where it can be answered too, and waits inside the call the way `ask_sensitive_input` does. When the call's time runs out first, it returns `needs_approval` and the row stays open. A later yes gives a grant good for that one action and starts a turn, as an answered question does.
 
-Choices: **Allow once**, **Always allow** `<rule>`, **Don't allow**. "Always" writes the shown rule to `.vizier/settings.local.json` and accepts the new content. It is not offered for actions that always ask.
+Choices: **Allow once**, **Always allow** `<rule>`, **Don't allow**. "Always" writes the shown rule to `.vizier/settings.local.json` and accepts the new content. It is offered for every command, with `exact:` or `always:` rules for what asks under every preset; not for files that always ask, nor where the project's own `ask` rule covers the command.
 
 **Rationale**: a person may answer in an hour, and `tools.timeout` is minutes. Raising the timeout would hold a turn open and lose the request on restart.
 

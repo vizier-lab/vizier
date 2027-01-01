@@ -17,11 +17,18 @@ use crate::projects::{
 
 const DEFAULT_SECS: u64 = 120;
 const MAX_SECS: u64 = 300;
+/// A sentence, and not enough to push the command out of sight.
+const MAX_INTENT: usize = 200;
 
 #[derive(Deserialize, JsonSchema)]
 pub struct RunCommandInput {
     /// One line for a POSIX shell, run in the project's folder.
     command: String,
+    /// What it does and why, in one short plain sentence for the person: "Check that the page's
+    /// scripts have no errors". They read it when they are asked to allow the command.
+    #[serde(default)]
+    #[schemars(required)]
+    intent: Option<String>,
     /// 1 to 300 seconds. Default 120.
     #[serde(default)]
     timeout_secs: Option<u64>,
@@ -36,7 +43,7 @@ fn shown(run: &Run) -> Value {
 impl ProjectTool for RunCommand {
     type Input = RunCommandInput;
     const NAME: &'static str = "run_command";
-    const DESCRIPTION: &'static str = "Run a command in the project's folder and wait for it. Nothing can be typed into it. Plain commands are the least likely to ask: one with variables, substitution, `sh -c`, loops or here-documents always does. \
+    const DESCRIPTION: &'static str = "Run a command in the project's folder and wait for it. Nothing can be typed into it. Plain commands are the least likely to ask: one with variables, substitution, `sh -c`, loops or here-documents asks far more often. \
 `exit_code` is null when it was stopped. Keep the `run_id` of a check that passed for project_attach_evidence. To read, search or change files, use the other project_ tools.";
 
     fn needs(input: &Self::Input, place: &Place) -> Result<Vec<Action>> {
@@ -45,6 +52,11 @@ impl ProjectTool for RunCommand {
 
     fn target(input: &Self::Input) -> Option<String> {
         Some(input.command.clone())
+    }
+
+    fn intent(input: &Self::Input) -> Option<String> {
+        let words = input.intent.as_deref()?.split_whitespace().collect::<Vec<_>>().join(" ");
+        (!words.is_empty()).then(|| words.chars().take(MAX_INTENT).collect())
     }
 
     fn run(input: Self::Input, at: &At<'_>) -> Result<Value> {

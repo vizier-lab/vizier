@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS project_trust (
 CREATE TABLE IF NOT EXISTS project_approval (
     id TEXT PRIMARY KEY, project_id TEXT NOT NULL, topic TEXT NOT NULL, call_key TEXT NOT NULL,
     call_id TEXT NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL, reason TEXT NOT NULL, rule TEXT,
-    state TEXT NOT NULL, created_at INTEGER NOT NULL, answered_at INTEGER);
+    state TEXT NOT NULL, created_at INTEGER NOT NULL, answered_at INTEGER, intent TEXT);
 CREATE INDEX IF NOT EXISTS project_approval_topic ON project_approval (project_id, topic, state);
 CREATE TABLE IF NOT EXISTS project_run (
     id TEXT PRIMARY KEY, project_id TEXT NOT NULL, topic TEXT NOT NULL, by TEXT NOT NULL, command TEXT NOT NULL,
@@ -79,6 +79,9 @@ pub struct Approval {
     pub id: String,
     pub kind: Kind,
     pub target: String,
+    /// What the agent says it is for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub intent: Option<String>,
     pub reason: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rule: Option<String>,
@@ -171,9 +174,9 @@ fn project(row: &Row<'_>) -> rusqlite::Result<Project> {
     Ok(Project { id: row.get(0)?, agent_id: row.get(1)?, name: row.get(2)?, folder: row.get(3)? })
 }
 
-const APPROVAL: &str = "id, kind, target, reason, rule, call_id";
+const APPROVAL: &str = "id, kind, target, reason, rule, call_id, intent";
 fn approval(row: &Row<'_>) -> rusqlite::Result<Approval> {
-    Ok(Approval { id: row.get(0)?, kind: from_word(row.get(1)?)?, target: row.get(2)?, reason: row.get(3)?, rule: row.get(4)?, call_id: row.get(5)? })
+    Ok(Approval { id: row.get(0)?, kind: from_word(row.get(1)?)?, target: row.get(2)?, reason: row.get(3)?, rule: row.get(4)?, call_id: row.get(5)?, intent: row.get(6)? })
 }
 
 const RUN: &str = "id, by, command, state, exit_code, output, truncated, duration_ms, topic, cwd, head, checks, started_at";
@@ -210,6 +213,10 @@ impl Store {
         let db = Connection::open(folder.join("projects.sqlite"))?;
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.execute_batch(SCHEMA)?;
+        // Databases from before approvals had an intent.
+        if !db.prepare("SELECT 1 FROM pragma_table_info('project_approval') WHERE name = 'intent'")?.exists([])? {
+            db.execute("ALTER TABLE project_approval ADD COLUMN intent TEXT", [])?;
+        }
         // Whatever ran when the app ended did not outlive it.
         db.execute("UPDATE project_run SET state = 'interrupted' WHERE state = 'running'", [])?;
         Ok(Self { db: Mutex::new(db) })
@@ -349,8 +356,8 @@ impl Store {
             return Ok(waiting);
         }
         db.execute(
-            "INSERT INTO project_approval (id, project_id, topic, call_key, call_id, kind, target, reason, rule, state, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'pending', ?10)",
-            params![asked.id, project_id, topic, call_key, asked.call_id, word(asked.kind), asked.target, asked.reason, asked.rule, epoch_millis()],
+            "INSERT INTO project_approval (id, project_id, topic, call_key, call_id, kind, target, reason, rule, state, created_at, intent) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'pending', ?10, ?11)",
+            params![asked.id, project_id, topic, call_key, asked.call_id, word(asked.kind), asked.target, asked.reason, asked.rule, epoch_millis(), asked.intent],
         )?;
         Ok(asked.clone())
     }
@@ -461,8 +468,13 @@ impl Store {
     }
 }
 
-/// What one call is, so a yes to it is a yes to nothing else.
+/// What one call is, so a yes to it is a yes to nothing else. The agent may say what it is for in
+/// other words the next time, and it is still the same call.
 pub fn call_key(tool: &str, args: &serde_json::Value, cwd: &Path) -> String {
+    let mut args = args.clone();
+    if let Some(args) = args.as_object_mut() {
+        args.remove("intent");
+    }
     sha256(format!("{tool}\n{}\n{args}", cwd.display()).as_bytes())
 }
 
@@ -477,12 +489,25 @@ mod tests {
     }
 
     fn asking(id: &str) -> Approval {
-        Approval { id: id.into(), kind: Kind::Shell, target: "ls".into(), reason: "x".into(), rule: None, call_id: "c".into() }
+        Approval { id: id.into(), kind: Kind::Shell, target: "ls".into(), intent: Some("Look".into()), reason: "x".into(), rule: None, call_id: "c".into() }
     }
 
     fn a_run(id: &str, at: i64) -> Run {
         Run {
             id: id.into(), by: By::Agent, command: "ls".into(), state: "running".into(), exit_code: None, output: String::new(), truncated: false, duration_ms: None, topic: "t".into(), cwd: "/p".into(), head: None, checks: vec![], started_at: at,
+        }
+    }
+
+    #[test]
+    fn an_older_database_gains_the_intent() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = Connection::open(dir.path().join("projects.sqlite")).unwrap();
+        old.execute_batch(&SCHEMA.replace(", intent TEXT", "")).unwrap();
+        drop(old);
+        for _ in 0..2 {
+            let store = Store::open(dir.path()).unwrap();
+            store.ask("p", "t", "k", &asking("a")).unwrap();
+            assert_eq!(store.pending("p", "t").unwrap(), [asking("a")]);
         }
     }
 

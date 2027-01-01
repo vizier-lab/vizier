@@ -311,6 +311,7 @@ impl ProjectsHost {
             id: new_id("a"),
             kind: about.map_or(super::policy::action::Kind::Shell, |a| a.kind),
             target: (ready.entry.target)(&request.args).or_else(|| about.map(|a| a.target.clone())).unwrap_or_default(),
+            intent: (ready.entry.intent)(&request.args),
             reason,
             rule,
             call_id: request.call_id.clone(),
@@ -397,7 +398,7 @@ fn notes(store: &Store, project: &Project, place: &Place, proposed: bool) -> Res
     let skills = skills::list(&place.cwd);
     let named: Vec<String> = skills.iter().map(|s| if s.description.is_empty() { s.name.clone() } else { format!("{} ({})", s.name, s.description.chars().take(60).collect::<String>()) }).collect();
     let own = if named.is_empty() { String::new() } else { format!(" The project's: {}.", named.join("; ")) };
-    notes.push(clipped(format!("A message that begins with /<name> asks for a project skill: load it with project_read_skill and follow it. Always there: specify, clarify, plan, tasks, verify.{own}")));
+    notes.push(clipped(format!("“Follow the project skill `/<name>`” asks for one of the project's skills: load it with project_read_skill and follow it. Always there: specify, clarify, plan, tasks, implement, verify.{own}")));
     if !proposed {
         notes.push("Small and clear changes need no spec: just make them. For a large or risky one you may suggest writing a spec first, once, with project_propose_spec.".into());
     }

@@ -12,6 +12,7 @@ const BUILT_IN: &[(&str, &str)] = &[
     ("clarify", include_str!("../../assets/projects/clarify.md")),
     ("plan", include_str!("../../assets/projects/plan.md")),
     ("tasks", include_str!("../../assets/projects/tasks.md")),
+    ("implement", include_str!("../../assets/projects/implement.md")),
     ("verify", include_str!("../../assets/projects/verify.md")),
 ];
 

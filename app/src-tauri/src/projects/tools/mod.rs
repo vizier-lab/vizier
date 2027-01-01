@@ -68,6 +68,11 @@ pub trait ProjectTool {
         None
     }
 
+    /// What the agent says the call is for. Its own words, which nothing checks.
+    fn intent(_input: &Self::Input) -> Option<String> {
+        None
+    }
+
     fn run(input: Self::Input, at: &At<'_>) -> Result<Value>;
 }
 
@@ -81,6 +86,7 @@ pub struct Entry {
     schema: fn() -> Value,
     pub needs: Needs,
     pub target: fn(&Value) -> Option<String>,
+    pub intent: fn(&Value) -> Option<String>,
     pub run: Work,
 }
 
@@ -96,6 +102,7 @@ fn of<T: ProjectTool>() -> Entry {
         schema: || serde_json::to_value(schemars::schema_for!(T::Input)).unwrap_or_default(),
         needs: |args, place| T::needs(&input(args.clone())?, place),
         target: |args| T::target(&input(args.clone()).ok()?),
+        intent: |args| T::intent(&input(args.clone()).ok()?),
         run: |args, at| T::run(input(args)?, at),
     }
 }

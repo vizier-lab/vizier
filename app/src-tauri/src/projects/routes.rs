@@ -117,6 +117,11 @@ struct Agree {
 }
 
 #[derive(Deserialize)]
+struct Named {
+    path: String,
+}
+
+#[derive(Deserialize)]
 struct Mockup {
     path: String,
     target: String,
@@ -140,6 +145,16 @@ struct Decided {
 struct Watch {
     #[serde(default)]
     open: Vec<String>,
+}
+
+/// An HTML file to hand to the system. Nothing else is: what opens a script may be what runs it.
+fn html(place: &Place, path: &str) -> Result<PathBuf> {
+    let found = place.existing(path)?;
+    let page = found.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"));
+    if found.guard.is_some() || !page || !found.path.is_file() {
+        return Err(refuse("invalid", format!("{path} can’t be opened in a browser.")));
+    }
+    Ok(found.path)
 }
 
 struct Query(Vec<(String, String)>);
@@ -296,6 +311,17 @@ impl Routes<'_> {
                 Ok(Value::Null)
             }
             ("POST", ["frame"]) => Ok(json!({ "ticket": self.host.frames.open(self.account, id, topic) })),
+            ("POST", ["reveal"]) => {
+                let Named { path } = input(body)?;
+                tauri_plugin_opener::reveal_item_in_dir(place()?.existing(&path)?.path)?;
+                Ok(Value::Null)
+            }
+            ("POST", ["open-outside"]) => {
+                let Named { path } = input(body)?;
+                tauri_plugin_opener::open_path(html(&place()?, &path)?, None::<&str>)?;
+                Ok(Value::Null)
+            }
+            ("GET", ["page-address"]) => Ok(json!({ "url": self.host.page_address(self.account, &project, topic, &place()?, self.query.get("path"))? })),
             ("GET", ["skills"]) => Ok(json!(skills::list(&place()?.cwd))),
             ("POST", ["watch"]) => {
                 let Watch { open } = input(body)?;

@@ -32,6 +32,4 @@ Done when FR-001 and FR-002 are proven.
 - The id in brackets is the requirement or decision a task serves; leave it out when it serves none. `[P]` marks tasks that touch different files and can be done side by side.
 - Every requirement has at least one task. A task that changes what people see names the approved mockup it follows.
 
-While building, tick a task when it is done. A ticked box proves nothing: after the check of a scenario or a decision passes, attach the run with `project_attach_evidence`.
-
-When a decision's check fails, or you find that its `Wrong if` came true, stop the work that rests on it. Tell the person what you saw and what you would do instead, and change the plan only once they answer.
+End by offering `/implement`. When the person says to go ahead in words of their own, load the skill `implement` and follow it.

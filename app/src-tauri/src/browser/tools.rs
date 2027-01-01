@@ -47,6 +47,9 @@ pub struct PageState {
     pub y: f64,
     pub w: f64,
     pub h: f64,
+    /// It is scrolled as far down as it goes.
+    #[serde(default)]
+    pub end: bool,
 }
 
 impl PageState {
@@ -164,6 +167,21 @@ pub struct TabsArgs {
     pub tab: Option<String>,
 }
 
+/// What the person does with the tabs of a browser they share with the agent.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(tag = "action", rename_all = "lowercase")]
+pub enum PersonTab {
+    /// Go to an address in the tab on screen, or in a new one. `about:blank` is an empty tab.
+    #[serde(rename_all = "camelCase")]
+    Open {
+        url: String,
+        #[serde(default)]
+        new_tab: bool,
+    },
+    Switch { tab: String },
+    Close { tab: String },
+}
+
 /// What the person does on the card's page while they drive it, in the page's CSS pixels.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -212,6 +230,9 @@ pub fn address(input: &str) -> Result<Url, Fail> {
     let input = input.trim();
     let with_scheme = if input.contains("://") || input == "about:blank" {
         input.to_string()
+    } else if is_local(input) {
+        // A project's own server speaks plain http.
+        format!("http://{input}")
     } else {
         format!("https://{input}")
     };
@@ -221,6 +242,13 @@ pub fn address(input: &str) -> Result<Url, Fail> {
         return Err(Fail::new("refused", format!("{input} cannot be opened in the browser")));
     }
     Ok(url)
+}
+
+/// Whether an address typed without a scheme names this computer.
+fn is_local(input: &str) -> bool {
+    let host = input.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit_once(':').map_or(host, |(name, _port)| name).to_ascii_lowercase();
+    host == "localhost" || host.ends_with(".localhost") || host == "0.0.0.0" || host == "[::1]" || host.starts_with("127.")
 }
 
 /// A name no other file of the conversation has, so the result names the stored file.
@@ -237,6 +265,9 @@ mod tests {
     fn addresses_are_web_addresses() {
         assert_eq!(address("example.com/a").unwrap().as_str(), "https://example.com/a");
         assert_eq!(address(" http://localhost:4790/ ").unwrap().as_str(), "http://localhost:4790/");
+        assert_eq!(address("localhost:3000/a").unwrap().as_str(), "http://localhost:3000/a");
+        assert_eq!(address("127.0.0.1:80").unwrap().as_str(), "http://127.0.0.1/");
+        assert_eq!(address("localhost.example.com").unwrap().scheme(), "https");
         for refused in ["file:///etc/passwd", "ftp://example.com", "http://tauri.localhost/"] {
             assert_eq!(address(refused).unwrap_err().code, "refused", "{refused}");
         }

@@ -72,6 +72,11 @@ pub struct Tab {
     /// Its window exists. Making one takes a while, and the card asks about the browser
     /// meanwhile, so a window still on its way must not pass for one that is gone.
     pub built: bool,
+    /// The person opened it, in a browser they share with the agent.
+    pub person: bool,
+    /// What it showed when last looked at, for the row of tabs.
+    pub title: String,
+    pub url: String,
 }
 
 /// A finished download that no result has handed over yet.
@@ -100,11 +105,65 @@ pub struct Browser {
     pub downloads: Vec<Download>,
     /// The downloads the last action's result named, for a wait that comes after them.
     pub handed: Vec<String>,
+    /// The person uses this browser as their own, beside the agent: see [`Registry::share`].
+    pub shared: bool,
+    /// The tab the person looks at in a shared browser. The agent's own is `current`, so neither
+    /// moves the page from under the other.
+    shown: String,
+}
+
+/// How large a page is laid out for the person, in CSS pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Viewport {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Viewport {
+    pub fn new(width: f64, height: f64) -> Self {
+        let clamp = |v: f64, low: f64, high: f64| v.round().clamp(low, high) as u32;
+        Self { width: clamp(width, 320.0, 2560.0), height: clamp(height, 200.0, 2000.0) }
+    }
 }
 
 impl Browser {
     pub fn current(&self) -> &Tab {
         &self.tabs[self.current.min(self.tabs.len() - 1)]
+    }
+
+    /// The tab on screen: the person's own in a shared browser, otherwise the agent's.
+    pub fn shown(&self) -> &Tab {
+        match self.tabs.iter().find(|tab| self.shared && tab.id == self.shown) {
+            Some(tab) => tab,
+            None => self.current(),
+        }
+    }
+
+    /// The agent is doing something in the tab on screen.
+    pub fn agent_at_work_here(&self) -> bool {
+        self.calls > 0 && self.shown().id == self.current().id
+    }
+
+    /// Whether what the person does reaches the page on screen.
+    pub fn person_may_act(&self) -> bool {
+        self.hold == Hold::Driving || (self.shared && !self.agent_at_work_here())
+    }
+
+    /// The agent goes on from the tab the person is looking at.
+    pub fn follow_person(&mut self) {
+        let shown = self.shown().id.clone();
+        if let Some(at) = self.tabs.iter().position(|tab| tab.id == shown) {
+            self.current = at;
+        }
+    }
+
+    /// Move the agent to tab `at`. The person goes along only if they were watching it.
+    fn agent_goes_to(&mut self, at: usize) {
+        let together = self.shown().id == self.current().id;
+        self.current = at;
+        if together {
+            self.shown = self.tabs[at].id.clone();
+        }
     }
 
     pub fn is_building(&self) -> bool {
@@ -115,6 +174,7 @@ impl Browser {
     /// person drives is heard.
     pub fn muted(&self) -> bool {
         match self.hold {
+            _ if self.shared => self.hushed,
             Hold::Driving => self.hushed,
             _ => !self.sound,
         }
@@ -123,6 +183,7 @@ impl Browser {
     /// The person's choice, kept for whoever has the browser now.
     pub fn set_muted(&mut self, muted: bool) {
         match self.hold {
+            _ if self.shared => self.hushed = muted,
             Hold::Driving => self.hushed = muted,
             _ => self.sound = !muted,
         }
@@ -153,6 +214,8 @@ impl Browser {
 pub struct Registry {
     browsers: HashMap<Key, Browser>,
     windows: u64,
+    /// The conversations whose browser the person shares, open or not.
+    shared: HashMap<Key, Option<Viewport>>,
 }
 
 impl Registry {
@@ -167,6 +230,40 @@ impl Registry {
 
     pub fn get_mut(&mut self, key: &Key) -> Option<&mut Browser> {
         self.browsers.get_mut(key)
+    }
+
+    /// From now on the person uses `key`'s browser as their own: they act on the page whenever the
+    /// agent is not busy in the same tab, and nobody takes over or hands back.
+    pub fn share(&mut self, key: &Key, viewport: Option<Viewport>) {
+        let held = self.shared.entry(key.clone()).or_default();
+        *held = viewport.or(*held);
+        if let Some(browser) = self.browsers.get_mut(key).filter(|browser| !browser.shared) {
+            browser.shown = browser.current().id.clone();
+            browser.shared = true;
+        }
+    }
+
+    pub fn viewport(&self, key: &Key) -> Option<Viewport> {
+        self.shared.get(key).copied().flatten()
+    }
+
+    /// The person looks at another tab of the browser they share.
+    pub fn show(&mut self, key: &Key, tab: &str) -> Result<(), Fail> {
+        let browser = self.browsers.get_mut(key).ok_or_else(Fail::no_browser)?;
+        if !browser.tabs.iter().any(|t| t.id == tab) {
+            return Err(Fail::new("no_element", format!("there is no tab {tab}")));
+        }
+        browser.shown = tab.to_string();
+        Ok(())
+    }
+
+    /// Note what a tab shows.
+    pub fn saw(&mut self, key: &Key, tab: &str, url: &str, title: &str) {
+        let browser = self.browsers.get_mut(key);
+        if let Some(tab) = browser.and_then(|browser| browser.tabs.iter_mut().find(|t| t.id == tab)) {
+            tab.url = url.to_string();
+            tab.title = title.to_string();
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -204,6 +301,9 @@ impl Registry {
                     id: "t1".into(),
                     label: label.clone(),
                     built: false,
+                    person: false,
+                    title: String::new(),
+                    url: String::new(),
                 }],
                 current: 0,
                 hold: Hold::None,
@@ -215,23 +315,29 @@ impl Registry {
                 next_tab: 2,
                 downloads: vec![],
                 handed: vec![],
+                shared: self.shared.contains_key(key),
+                shown: "t1".into(),
             },
         );
         Ok((label, evicted))
     }
 
-    /// The window labelled `label` exists now, and its tab is the current one. False when the
+    /// The window labelled `label` exists now, and its tab is the current one of whoever opened it. False when the
     /// browser or the tab was closed meanwhile.
     pub fn built(&mut self, key: &Key, label: &str) -> bool {
         let Some(browser) = self.browsers.get_mut(key) else { return false };
         let Some(at) = browser.tabs.iter().position(|tab| tab.label == label) else { return false };
         browser.tabs[at].built = true;
-        browser.current = at;
+        if browser.shared && browser.tabs[at].person {
+            browser.shown = browser.tabs[at].id.clone();
+        } else {
+            browser.agent_goes_to(at);
+        }
         true
     }
 
-    /// A new tab. It becomes current once its window is built.
-    pub fn add_tab(&mut self, key: &Key) -> Result<Tab, Fail> {
+    /// A new tab, the `person`'s or the agent's. It becomes current once its window is built.
+    pub fn add_tab(&mut self, key: &Key, person: bool) -> Result<Tab, Fail> {
         let label = self.label();
         let browser = self.browsers.get_mut(key).ok_or_else(Fail::no_browser)?;
         if browser.tabs.len() >= MAX_TABS {
@@ -241,6 +347,9 @@ impl Registry {
             id: format!("t{}", browser.next_tab),
             label,
             built: false,
+            person,
+            title: String::new(),
+            url: String::new(),
         };
         browser.next_tab += 1;
         browser.tabs.push(tab.clone());
@@ -254,7 +363,7 @@ impl Registry {
             .iter()
             .position(|t| t.id == tab)
             .ok_or_else(|| Fail::new("no_element", format!("there is no tab {tab}")))?;
-        browser.current = at;
+        browser.agent_goes_to(at);
         Ok(browser.tabs[at].clone())
     }
 
@@ -273,6 +382,9 @@ impl Registry {
         }
         if browser.current > at || browser.current >= browser.tabs.len() {
             browser.current = browser.current.saturating_sub(1);
+        }
+        if browser.shown == closed.id {
+            browser.shown = browser.tabs[at.min(browser.tabs.len() - 1)].id.clone();
         }
         Ok((closed, false))
     }
@@ -407,7 +519,7 @@ mod tests {
         let mut registry = Registry::default();
         let key = key("a");
         registry.open(&key, Instant::now()).unwrap();
-        let second = registry.add_tab(&key).unwrap();
+        let second = registry.add_tab(&key, false).unwrap();
         assert_eq!(second.id, "t2");
         // The tab on screen stays current until the new one's window exists.
         assert_eq!(registry.get(&key).unwrap().current().id, "t1");
@@ -419,9 +531,9 @@ mod tests {
         assert_eq!(registry.switch(&key, "t9").unwrap_err().code, "no_element");
 
         for _ in registry.get(&key).unwrap().tabs.len()..MAX_TABS {
-            registry.add_tab(&key).unwrap();
+            registry.add_tab(&key, false).unwrap();
         }
-        assert_eq!(registry.add_tab(&key).unwrap_err().code, "too_many_tabs");
+        assert_eq!(registry.add_tab(&key, false).unwrap_err().code, "too_many_tabs");
 
         // Closing keeps a current tab; closing the last one closes the browser.
         let ids: Vec<String> = registry.get(&key).unwrap().tabs.iter().map(|t| t.id.clone()).collect();
@@ -433,5 +545,67 @@ mod tests {
         assert!(registry.get(&key).is_none());
         // A window finished after its browser closed belongs to nothing.
         assert!(!registry.built(&key, &second.label));
+    }
+
+    /// A browser the person shares, with the agent in `t1` and a second tab the person opened.
+    fn shared() -> (Registry, Key) {
+        let (mut registry, key) = (Registry::default(), key("a"));
+        registry.share(&key, None);
+        registry.open(&key, Instant::now()).unwrap();
+        let tab = registry.add_tab(&key, true).unwrap();
+        registry.built(&key, &tab.label);
+        (registry, key)
+    }
+
+    fn at(registry: &Registry, key: &Key) -> (String, String) {
+        let browser = registry.get(key).unwrap();
+        (browser.shown().id.clone(), browser.current().id.clone())
+    }
+
+    #[test]
+    fn a_shared_browser_is_the_persons_except_where_the_agent_is_busy() {
+        let (mut registry, key) = shared();
+        assert!(registry.get(&key).unwrap().person_may_act(), "without taking over");
+        registry.begin_call(&key, Instant::now());
+        assert!(registry.get(&key).unwrap().person_may_act(), "the agent is in another tab");
+        registry.show(&key, "t1").unwrap();
+        assert!(!registry.get(&key).unwrap().person_may_act());
+        registry.end_call(&key, Instant::now());
+        assert!(registry.get(&key).unwrap().person_may_act());
+
+        registry.open(&super::tests::key("b"), Instant::now()).unwrap();
+        assert!(!registry.get(&super::tests::key("b")).unwrap().person_may_act(), "others are still taken over");
+    }
+
+    #[test]
+    fn the_person_and_the_agent_each_keep_their_own_tab() {
+        let (mut registry, key) = shared();
+        assert_eq!(at(&registry, &key), ("t2".into(), "t1".into()));
+        let third = registry.add_tab(&key, false).unwrap();
+        registry.built(&key, &third.label);
+        assert_eq!(at(&registry, &key), ("t2".into(), "t3".into()), "the agent's new tab is not pushed on the person");
+        registry.get_mut(&key).unwrap().follow_person();
+        assert_eq!(at(&registry, &key), ("t2".into(), "t2".into()));
+        registry.switch(&key, "t3").unwrap();
+        assert_eq!(at(&registry, &key), ("t3".into(), "t3".into()), "watching the agent, they go along");
+
+        registry.show(&key, "t1").unwrap();
+        registry.close_tab(&key, "t1").unwrap();
+        assert_eq!(at(&registry, &key), ("t2".into(), "t3".into()));
+        assert_eq!(registry.show(&key, "t1").unwrap_err().code, "no_element");
+    }
+
+    #[test]
+    fn sharing_an_open_browser_starts_where_the_agent_is() {
+        let (mut registry, key) = (Registry::default(), key("a"));
+        registry.open(&key, Instant::now()).unwrap();
+        let tab = registry.add_tab(&key, false).unwrap();
+        registry.built(&key, &tab.label);
+        registry.share(&key, Some(Viewport::new(900.4, 20.0)));
+        assert_eq!(at(&registry, &key), ("t2".into(), "t2".into()));
+        assert!(!registry.get(&key).unwrap().muted(), "the person hears their own browser");
+        assert_eq!(registry.viewport(&key), Some(Viewport { width: 900, height: 200 }));
+        registry.share(&key, None);
+        assert!(registry.viewport(&key).is_some(), "a size once given is kept");
     }
 }

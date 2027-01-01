@@ -935,22 +935,26 @@ pub fn run() {
         });
     });
 
-    // An HTML file of a project, with what it loads from there.
-    builder = builder.register_asynchronous_uri_scheme_protocol("vizier-project", |ctx, request, responder| {
-        if browser::guard::is_agent_window(ctx.webview_label()) {
-            return responder.respond(refused());
-        }
-        let app = ctx.app_handle().clone();
-        tauri::async_runtime::spawn(async move {
-            let shell = app.state::<Shell>();
-            if !request.method().as_str().eq_ignore_ascii_case("GET") {
-                return responder.respond(asset_response(405, vec![("allow".into(), "GET".into())], vec![]));
+    // An HTML file of a project, with what it loads from there: in our own window, and in the browser.
+    use crate::projects::frame::In;
+    for (scheme, shown_in) in [("vizier-project", In::Frame), ("vizier-page", In::Browser)] {
+        builder = builder.register_asynchronous_uri_scheme_protocol(scheme, move |ctx, request, responder| {
+            // Each serves the windows it is for, so a framed page can't shed its policy.
+            if browser::guard::is_agent_window(ctx.webview_label()) != (shown_in == In::Browser) {
+                return responder.respond(refused());
             }
-            let (projects, account, path) = (shell.projects.clone(), shell.sessions.backend().browser_profile_key(), request.uri().path().to_string());
-            let reply = tauri::async_runtime::spawn_blocking(move || projects.frame(&account, &path)).await.ok().flatten();
-            responder.respond(reply.map_or_else(|| asset_response(404, vec![], vec![]), |r| asset_response(r.status, r.headers, r.body)));
+            let app = ctx.app_handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let shell = app.state::<Shell>();
+                if !request.method().as_str().eq_ignore_ascii_case("GET") {
+                    return responder.respond(asset_response(405, vec![("allow".into(), "GET".into())], vec![]));
+                }
+                let (projects, account, path) = (shell.projects.clone(), shell.sessions.backend().browser_profile_key(), request.uri().path().to_string());
+                let reply = tauri::async_runtime::spawn_blocking(move || projects.frame(shown_in, &account, &path)).await.ok().flatten();
+                responder.respond(reply.map_or_else(|| asset_response(404, vec![], vec![]), |r| asset_response(r.status, r.headers, r.body)));
+            });
         });
-    });
+    }
 
     #[cfg(debug_assertions)]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
@@ -966,7 +970,7 @@ pub fn run() {
         browser::commands::browser_call, browser::commands::browser_cancel, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
-        browser::commands::browser_saved, browser::commands::browser_forget_signins, browser::commands::browser_input, browser::commands::browser_selection,
+        browser::commands::browser_saved, browser::commands::browser_forget_signins, browser::commands::browser_input, browser::commands::browser_selection, browser::commands::browser_share, browser::commands::browser_tab,
         companion::commands::companion_status, companion::commands::companion_open, companion::commands::companion_end, companion::commands::companion_wanted,
         companion::commands::companion_begin, companion::commands::companion_abilities, companion::commands::companion_windows, companion::commands::companion_thumbnail,
         companion::commands::companion_share, companion::commands::companion_unshare, companion::commands::companion_call, companion::commands::companion_cancel, companion::commands::companion_answer,
@@ -990,7 +994,7 @@ pub fn run() {
         browser::commands::browser_call, browser::commands::browser_cancel, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
-        browser::commands::browser_saved, browser::commands::browser_forget_signins, browser::commands::browser_input, browser::commands::browser_selection,
+        browser::commands::browser_saved, browser::commands::browser_forget_signins, browser::commands::browser_input, browser::commands::browser_selection, browser::commands::browser_share, browser::commands::browser_tab,
         companion::commands::companion_status, companion::commands::companion_open, companion::commands::companion_end, companion::commands::companion_wanted,
         companion::commands::companion_begin, companion::commands::companion_abilities, companion::commands::companion_windows, companion::commands::companion_thumbnail,
         companion::commands::companion_share, companion::commands::companion_unshare, companion::commands::companion_call, companion::commands::companion_cancel, companion::commands::companion_answer,

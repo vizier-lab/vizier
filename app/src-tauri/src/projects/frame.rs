@@ -1,13 +1,17 @@
 //! Shows an HTML file of a project in a frame. Served from a folder of its own ticket, so the page
-//! loads its style sheets, scripts and pictures from the project, and reaches nothing else.
+//! loads its style sheets, scripts and pictures from the project, and reaches nothing else. The
+//! person can also open one in the browser, where it runs as it would anywhere.
 
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
 };
 
-use super::{host::ProjectsHost, path::Place};
-use crate::ipc::{AssetReply, PROJECT_FRAME_ORIGIN, app_frame_ticket, percent_decode};
+use anyhow::Result;
+use url::Url;
+
+use super::{host::ProjectsHost, path::Place, refuse, store::Project};
+use crate::ipc::{AssetReply, PROJECT_FRAME_ORIGIN, PROJECT_PAGE_ORIGIN, app_frame_ticket, percent_decode};
 
 /// A file larger than this is not loaded into a page.
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
@@ -45,32 +49,76 @@ fn policy(prefix: &str) -> String {
     )
 }
 
-fn load(place: &Place, prefix: &str, path: &str) -> Option<AssetReply> {
+/// Where a file is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum In {
+    /// A frame in the app's own window.
+    Frame,
+    /// A tab of the conversation's browser.
+    Browser,
+}
+
+/// The window's message box lies over the foot of a framed page, and says how high it is. The page
+/// gets that much more room to scroll. At its end, since a line before its doctype would change how
+/// it is drawn.
+const ROOM: &[u8] = b"<script>addEventListener('message',function(e){if(e.source===parent&&e.data&&e.data.vizierRoom>=0)document.documentElement.style.paddingBottom=e.data.vizierRoom+'px'})</script>";
+
+/// What the browser shows for an address of an earlier run of the app.
+const GONE: &str = "<!doctype html><meta charset=utf-8><title>Not open any more</title><p style=\"font:16px system-ui;margin:3em\">This page isn’t open any more. Open it again from Review.</p>";
+
+fn load(place: &Place, policy: Option<String>, path: &str) -> Option<AssetReply> {
     let found = place.existing(path).ok()?;
     // What asks before an agent reads it is not handed to a page an agent wrote.
     if found.guard.is_some() || !found.path.is_file() || std::fs::metadata(&found.path).ok()?.len() > MAX_BYTES {
         return None;
     }
     let media = mime_guess::from_path(&found.path).first_or_octet_stream();
+    let is_html = media.subtype() == mime_guess::mime::HTML;
     let media = if media.type_() == "text" { format!("{media}; charset=utf-8") } else { media.to_string() };
-    let headers = [
+    let mut headers = vec![
         ("content-type", media),
-        // On every file: an SVG or a second page opened by a link is a document too.
-        ("content-security-policy", policy(prefix)),
         ("x-content-type-options", "nosniff".into()),
         ("cache-control", "no-store".into()),
+        // The address is what opens the folder, so no other site is told it.
+        ("referrer-policy", "same-origin".into()),
     ];
-    Some(AssetReply { status: 200, headers: headers.map(|(name, value)| (name.to_string(), value)).into(), body: std::fs::read(&found.path).ok()? })
+    let mut body = std::fs::read(&found.path).ok()?;
+    if policy.is_some() && is_html {
+        body.extend_from_slice(ROOM);
+    }
+    // On every file: an SVG or a second page opened by a link is a document too.
+    headers.extend(policy.map(|policy| ("content-security-policy", policy)));
+    Some(AssetReply { status: 200, headers: headers.into_iter().map(|(name, value)| (name.to_string(), value)).collect(), body })
 }
 
 impl ProjectsHost {
     /// A GET of `/{ticket}/{file}`, for the account it was opened by. Blocks.
-    pub fn frame(self: &Arc<Self>, account: &str, path: &str) -> Option<AssetReply> {
+    pub fn frame(self: &Arc<Self>, shown_in: In, account: &str, path: &str) -> Option<AssetReply> {
+        let reply = self.file_of(shown_in, account, path);
+        let gone = || AssetReply { status: 404, headers: vec![("content-type".into(), "text/html".into())], body: GONE.into() };
+        if shown_in == In::Browser { Some(reply.unwrap_or_else(gone)) } else { reply }
+    }
+
+    /// The address an HTML file has in the conversation's browser.
+    pub fn page_address(&self, account: &str, project: &Project, topic: &str, place: &Place, path: &str) -> Result<String> {
+        let found = place.existing(path)?;
+        if found.guard.is_some() || !found.path.is_file() {
+            return Err(refuse("invalid", format!("{path} can’t be opened in the browser.")));
+        }
+        let mut url = Url::parse(PROJECT_PAGE_ORIGIN)?;
+        if let Ok(mut parts) = url.path_segments_mut() {
+            parts.clear().push(&self.frames.open(account, &project.id, topic)).extend(found.rel.split('/'));
+        }
+        Ok(url.into())
+    }
+
+    fn file_of(self: &Arc<Self>, shown_in: In, account: &str, path: &str) -> Option<AssetReply> {
         let ticket = app_frame_ticket(path)?;
         let shown = self.frames.find(ticket).filter(|s| s.account == account)?;
         let store = self.store(account).ok()?;
         let place = self.place(&store, &store.get(&shown.project).ok()?, &shown.topic).ok()?;
-        load(&place, &format!("{PROJECT_FRAME_ORIGIN}/{ticket}/"), &percent_decode(&path[ticket.len() + 2..])?)
+        let policy = (shown_in == In::Frame).then(|| policy(&format!("{PROJECT_FRAME_ORIGIN}/{ticket}/")));
+        load(&place, policy, &percent_decode(&path[ticket.len() + 2..])?)
     }
 }
 
@@ -91,11 +139,11 @@ mod tests {
         let project = host.store("me").unwrap().add("a", folder.to_str().unwrap(), "demo").unwrap();
         let ticket = host.frames.open("me", &project.id, "t");
         assert_eq!(host.frames.open("me", &project.id, "t"), ticket);
-        let get = |account: &str, file: &str| host.frame(account, &format!("/{ticket}/{file}"));
+        let get = |account: &str, file: &str| host.frame(In::Frame, account, &format!("/{ticket}/{file}"));
 
         let page = get("me", "site/a%20page.html").unwrap();
         let header = |name: &str| page.headers.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str()).unwrap();
-        assert_eq!((page.body.as_slice(), header("content-type")), (b"<h1>hi</h1>".as_slice(), "text/html; charset=utf-8"));
+        assert_eq!((page.body.as_slice(), header("content-type")), ([b"<h1>hi</h1>", ROOM].concat().as_slice(), "text/html; charset=utf-8"));
         let policy = header("content-security-policy");
         for part in ["default-src 'none'", "connect-src 'none'", "sandbox allow-scripts", &format!("{PROJECT_FRAME_ORIGIN}/{ticket}/")] {
             assert!(policy.contains(part), "{policy}");
@@ -106,6 +154,19 @@ mod tests {
             assert!(get("me", file).is_none(), "{file}");
         }
         assert!(get("other", "site/look.css").is_none());
-        assert!(host.frame("me", "/nope/site/look.css").is_none());
+        assert!(host.frame(In::Frame, "me", "/nope/site/look.css").is_none());
+
+        // In the browser it is a page like any other, of the same files.
+        let place = Place::new(&folder, &folder).unwrap();
+        let address = host.page_address("me", &project, "t", &place, "site/a page.html").unwrap();
+        assert_eq!(address, format!("{PROJECT_PAGE_ORIGIN}/{ticket}/site/a%20page.html"));
+        assert!(host.page_address("me", &project, "t", &place, ".env").is_err());
+        let open = |account: &str, path: &str| host.frame(In::Browser, account, path).unwrap();
+        let page = open("me", address.strip_prefix(PROJECT_PAGE_ORIGIN).unwrap());
+        assert!(page.status == 200 && page.body == b"<h1>hi</h1>" && page.headers.iter().all(|(name, _)| name != "content-security-policy"));
+        for (account, path) in [("me", format!("/{ticket}/.env")), ("me", "/nope/site/look.css".into()), ("other", format!("/{ticket}/site/look.css"))] {
+            let refused = open(account, &path);
+            assert_eq!((refused.status, refused.body.as_slice()), (404, GONE.as_bytes()), "{path}");
+        }
     }
 }

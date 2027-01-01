@@ -7,9 +7,9 @@ All project tools are **client tools** declared by the desktop window (`webui/ap
 | `project_read_file`, `project_list_files`, `project_glob`, `project_grep` | `read` | follow ignore rules; a secret file asks |
 | `project_git_status`, `project_git_diff`, `project_git_log` | `read` | only with git |
 | `project_write_file`, `project_edit_file` | `edit` | refuse a file changed since it was read (`stale_read`) |
-| `project_run_command` | from the line | recorded as a run; returns `run_id`, `exit_code`, output |
+| `project_run_command` | from the line | recorded as a run; returns `run_id`, `exit_code`, output. `intent` says what it is for, for the person who is asked; it is not checked, and not part of what makes two calls the same |
 | `project_read_run` | none | what an earlier run printed: how an `@` mention of a run is read |
-| `project_read_skill` | none | a project skill's text, or a built-in one's (`specify`, `clarify`, `plan`, `tasks`, `verify`) |
+| `project_read_skill` | none | a project skill's text, or a built-in one's (`specify`, `clarify`, `plan`, `tasks`, `implement`, `verify`); `specify` comes with `next_number`, for the new spec's folder |
 | `project_attach_evidence` | none | [spec-format.md](spec-format.md) |
 | `project_raise_question` | none | marks a requirement as needing the person; the question itself is `ask_question` |
 | `project_propose_spec` | none | offered once per session; tells the agent to ask with `ask_question` |

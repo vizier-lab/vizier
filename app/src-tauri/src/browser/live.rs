@@ -16,7 +16,7 @@ use super::{
     Key,
     cdp::{Cdp, Event},
     manager::BrowserManager,
-    page, sound,
+    page, sound, Viewport,
 };
 
 /// How often the browser's state is looked at, and a switch of tab noticed.
@@ -60,6 +60,8 @@ pub struct Watchers {
     /// Starting and stopping a browser's screencast, one at a time. A card replaced by another
     /// ends its watch while the new one starts: its stop must not land after the new start.
     casting: Mutex<HashMap<Key, Arc<tokio::sync::Mutex<()>>>>,
+    /// The person went to another tab: shown at once, not at the next look.
+    moved: tokio::sync::Notify,
 }
 
 impl Watchers {
@@ -100,6 +102,10 @@ impl Watchers {
 
     fn casting(&self, key: &Key) -> Arc<tokio::sync::Mutex<()>> {
         self.casting.lock().unwrap_or_else(|e| e.into_inner()).entry(key.clone()).or_default().clone()
+    }
+
+    pub fn moved(&self) {
+        self.moved.notify_waiters();
     }
 
     pub fn remove(&self, key: &Key) {
@@ -158,12 +164,13 @@ pub fn watch(manager: Arc<BrowserManager>, key: Key, channel: Channel<Value>, si
         // A page still loading refuses a screencast; it is asked again on the next round. The
         // size it was started at, so a card drawn larger restarts it.
         let mut started: Option<Size> = None;
+        let mut laid_out: Option<Viewport> = None;
         loop {
             let ours = manager.watchers.map().get(&key).is_some_and(|watch| watch.generation == generation);
             if !ours {
                 break;
             }
-            let Some((window, tab, id)) = manager.current(&key) else {
+            let Some((window, tab, id)) = manager.shown(&key) else {
                 manager.watchers.closed(&key);
                 break;
             };
@@ -174,6 +181,13 @@ pub fn watch(manager: Arc<BrowserManager>, key: Key, channel: Channel<Value>, si
                 }
                 streaming = Some((id.clone(), tab.clone(), tab.cdp.frames()));
                 started = None;
+                laid_out = None;
+            }
+            // A page the person shares fills the space it is shown in, as in any browser.
+            if let Some(viewport) = manager.viewport(&key).filter(|wanted| laid_out != Some(*wanted))
+                && lay_out(&tab, viewport).await.is_ok()
+            {
+                laid_out = Some(viewport);
             }
             let size = manager.watchers.size(&key);
             if started.is_none_or(|at| at.differs(size)) {
@@ -184,12 +198,20 @@ pub fn watch(manager: Arc<BrowserManager>, key: Key, channel: Channel<Value>, si
                     Err(e) => tracing::debug!("the card cannot show the page yet: {e}"),
                 }
             }
-            if let Ok(state) = tab.state().await {
-                manager.publish_state(&key, Some((&state, &id)));
-            }
-            let Some((_, tab, events)) = streaming.as_mut() else { continue };
+            let state = tab.state().await.ok();
+            manager.look_at_tabs(&key, &id, state.as_ref()).await;
+            manager.publish_state(&key, state.as_ref().map(|state| (state, id.as_str())));
+            let Some((streamed, tab, events)) = streaming.as_mut() else { continue };
             let until = tokio::time::Instant::now() + STATE_EVERY;
-            let pumped = pump(&tab.cdp, events, until, |frame| manager.watchers.send(&key, frame)).await;
+            let send = |mut frame: Value| {
+                frame["tab"] = json!(streamed);
+                manager.watchers.send(&key, frame);
+            };
+            let pumped = tokio::select! {
+                pumped = pump(&tab.cdp, events, until, send) => pumped,
+                // A frame may have been left unacknowledged.
+                () = manager.watchers.moved.notified() => Pumped::Lost,
+            };
             if pumped == Pumped::Lost {
                 let _casting = manager.watchers.casting(&key).lock_owned().await;
                 stop(tab).await;
@@ -241,6 +263,12 @@ async fn pump(
 async fn start(tab: &page::Tab, size: Size) -> Result<(), super::tools::Fail> {
     let params = json!({ "format": "jpeg", "quality": 70, "maxWidth": size.width, "maxHeight": size.height, "everyNthFrame": 1 });
     tab.cdp.call("Page.startScreencast", params, None).await.map(|_| ())
+}
+
+async fn lay_out(tab: &page::Tab, size: Viewport) -> Result<(), super::tools::Fail> {
+    // A scale of 0 keeps the screen's own.
+    let params = json!({ "width": size.width, "height": size.height, "deviceScaleFactor": 0, "mobile": false });
+    tab.cdp.call("Emulation.setDeviceMetricsOverride", params, None).await.map(|_| ())
 }
 
 async fn stop(tab: &page::Tab) {

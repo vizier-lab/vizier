@@ -27,7 +27,13 @@ fn release(manager: &BrowserManager, key: &Key) {
         let mut registry = manager.registry();
         registry.touch(key, Instant::now());
         match registry.get_mut(key) {
-            Some(browser) => browser.hold = Hold::None,
+            Some(browser) => {
+                browser.hold = Hold::None;
+                // What they ask about next is the page they are looking at.
+                if browser.shared {
+                    browser.follow_person();
+                }
+            }
             None => return,
         }
     }

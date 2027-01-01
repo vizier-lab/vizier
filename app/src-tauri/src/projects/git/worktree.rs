@@ -7,7 +7,7 @@ use anyhow::{Context, Result};
 use super::Git;
 use crate::projects::SETTINGS_LOCAL;
 
-const FOLDER: &str = ".vizier/worktrees";
+pub const FOLDER: &str = ".vizier/worktrees";
 
 /// Keeps what is this person's alone out of `git status`, in the repository's own exclude file
 /// rather than the project's `.gitignore`.

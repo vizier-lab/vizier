@@ -6,7 +6,7 @@ Write a spec with the person before any code. The spec is product documentation:
 
 1. Read what the project already has on the subject: its instructions, earlier specs under `specs/`, the code it touches.
 2. Ask with `ask_question` only what changes the result and cannot be read from the project. At most three questions. What is still open goes under `## Open questions`.
-3. Write `specs/<short-name>/spec.md`:
+3. Write `specs/<number>-<short-name>/spec.md`, such as `specs/004-dark-mode/spec.md`. The number is `next_number` of this skill's reply. A project that numbers its specs another way keeps its own way:
 
 ```markdown
 # <Title>

@@ -37,6 +37,8 @@ An unknown key is a warning. An unknown preset, a loop in `extends`, an unreadab
 | `edit` | path glob | writing files in the project |
 | `test` | none | a command that begins with an entry of `commands.test` |
 | `shell` | words, `*` last | any other command |
+| `always` | words, `*` last | as `shell`, and also what asks under every preset, unless it names a guarded path |
+| `exact` | a whole command line | that line only, with everything in it |
 | `commit` | none | `git commit` |
 | `external` | tool name | MCP and client tools, and `http`-like tools that send data |
 
@@ -57,7 +59,7 @@ An unknown key is a warning. An unknown preset, a loop in `extends`, an unreadab
 
 ## Always asked, under every preset
 
-An `allow` rule does not lift these; a `deny` rule does apply.
+A `read`, `edit`, `shell` or `commit` rule does not lift these; a `deny` rule does apply. For commands, an `always` or `exact` rule in `allow` does. "Always allow" offers `always:` with two words for what leaves the machine and for code given to an interpreter (`always:git push *`, `always:node -e *`), and `exact:` for everything else here and for a line of which several parts ask. A new rule of either kind is always shown for acceptance, also where the preset allows commands already.
 
 - **outside**: a path that resolves outside the project after links are followed
 - **secret**: `.env*` except `.env.example`, private keys, credential files
@@ -70,7 +72,7 @@ An `allow` rule does not lift these; a `deny` rule does apply.
 
 1. `deny` rule → deny, even with an approval
 2. A matching unused approval → allow, and mark it used
-3. Always asked → ask
+3. Always asked, and not lifted by an `always` or `exact` rule → ask
 4. `ask` rule → ask
 5. `allow` rule → allow
 6. The preset's answer for the kind

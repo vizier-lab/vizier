@@ -201,7 +201,7 @@ pub fn parse(path: &str, text: &str, plan: Option<&str>, tasks: Option<&str>) ->
         if plain && let Some(heading) = line.strip_prefix("## ") {
             keep(&mut spec, section.take());
             section = Some(Section { heading: heading.trim().into(), body: String::new() });
-            under = if heading.trim().to_lowercase().starts_with("open question") { Under::Questions } else { Under::Section };
+            under = if asks(heading) { Under::Questions } else { Under::Section };
             inside = false;
             continue;
         }
@@ -372,8 +372,14 @@ fn cells(line: &str) -> Vec<String> {
     cells
 }
 
+/// Whether a section is where the open questions are.
+fn asks(heading: &str) -> bool {
+    heading.trim().to_lowercase().starts_with("open question")
+}
+
 fn keep(spec: &mut Spec, section: Option<Section>) {
-    if let Some(section) = section.filter(|s| !s.body.trim().is_empty()) {
+    // The questions are read into something of their own, and are still shown where they stand.
+    if let Some(section) = section.filter(|s| !s.body.trim().is_empty() || (asks(&s.heading) && !spec.questions.is_empty())) {
         spec.sections.push(Section { body: section.body.trim().into(), ..section });
     }
 }
@@ -462,8 +468,9 @@ mod tests {
         assert_eq!((one.points().len(), two.points().len(), instant.is_criterion()), (2, 1, true));
         assert_eq!(spec.mockups.iter().map(|m| (m.name.as_str(), m.target.as_str(), m.is_link())).collect::<Vec<_>>(), [("Picker", "mockups/us1.html", false), ("Board", "https://example.com/b", true)]);
         assert_eq!(spec.questions.iter().map(|q| (q.id.as_str(), q.requirement.as_deref())).collect::<Vec<_>>(), [("Q1", Some("FR-001")), ("Q2", None)]);
-        // What was read into something of its own is not said twice.
-        assert_eq!(spec.sections.iter().map(|s| s.heading.as_str()).collect::<Vec<_>>(), ["Edge cases"]);
+        // What was read into something of its own is not said twice, and the questions keep their place.
+        assert_eq!(spec.sections.iter().map(|s| s.heading.as_str()).collect::<Vec<_>>(), ["Edge cases", "Open questions"]);
+        assert_eq!(spec.sections[1].body, "");
     }
 
     #[test]

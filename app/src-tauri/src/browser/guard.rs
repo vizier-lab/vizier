@@ -18,7 +18,8 @@ pub fn is_our_window(label: &str) -> bool {
     label == MAIN || label == ISLAND
 }
 
-/// The app's own schemes. Windows serves each as `http(s)://<scheme>.localhost`.
+/// The app's own schemes. Windows serves each as `http(s)://<scheme>.localhost`. `vizier-page` is
+/// not one of them: it is for these windows, and serves a project's files to who has the address.
 const APP_SCHEMES: [&str; 6] = ["tauri", "ipc", "asset", "vizier-asset", "vizier-app", "vizier-project"];
 
 /// Whether an agent's page may load `url`. Other local addresses stay reachable.
@@ -60,6 +61,7 @@ mod tests {
             "http://localhost:4790/form.html",
             "http://app.localhost:3000/",
             "http://192.168.1.2/",
+            "http://vizier-page.localhost/t/index.html",
             "about:blank",
         ] {
             assert!(allowed(url), "{url}");

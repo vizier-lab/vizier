@@ -8,7 +8,8 @@ available in a web browser.
 
 ## Open a project
 
-In the sidebar, under the agent, choose **Open project** and pick a folder. It does not have to be a git
+In the desktop app, start a new chat with the agent and press **open a project** under its greeting, or press
+**+** in the far-left rail and choose **Open a project**. Then pick a folder. It does not have to be a git
 repository, but branches and changes show only for one that is. Your whole home folder can't be a
 project.
 
@@ -19,6 +20,8 @@ The folder stays where it is. Closing a project only takes it off the list.
   you discuss with it.
 - A project has as many conversations as you like. They share the folder, unless you give one a branch
   **in a folder of its own**: a git worktree in `.vizier/worktrees/`. Vizier never deletes those.
+- To delete a conversation, point at it in the sidebar and press its trash button. The project's files
+  stay.
 - With [Remote mode](../app/remote-mode.md) on, you can go on from your other devices. The work still
   happens on this computer, under the same permissions, and questions are answered on this computer.
 
@@ -26,6 +29,9 @@ The folder stays where it is. Closing a project only takes it off the list.
 
 `.vizier/settings.json` in the project says what the agent may do without asking. You can commit it.
 `.vizier/settings.local.json` is yours alone; **Always allow** writes there.
+
+When the agent asks to run a command, the card shows the command, and above it what the agent says it is
+for. Those are the agent's words: nothing checks that they are true.
 
 ```json
 {
@@ -51,12 +57,24 @@ A rule is a kind, or a kind and a pattern: `edit:docs/**`, `read:data/**`, `shel
 `test`. `deny` goes before `ask`, and `ask` before `allow`. You can also name your own presets under
 `presets`, each with an `extends`.
 
-**These always ask**, whatever the settings say:
+**These ask under every preset**, `free` as well:
 
 - files outside the project, files that may hold credentials (`.env`, keys), git's own files, and
   changes to the settings themselves
 - commands that delete or throw away work, publish, push or reach another computer, or use `sudo`
 - commands too involved to read for certain, such as ones with variables, `$(…)` or `sh -c`
+
+**Always allow** is offered for commands on this list too, and the card says what it
+would cover. It writes one of two rules, which you can also write yourself:
+
+| Rule | Allows |
+|---|---|
+| `exact:rm -rf dist` | that command line, character for character, and nothing else |
+| `always:git push *` | commands that begin with those words, unless they name a file that asks |
+
+Think before you allow something like `always:node -e *`: it lets the agent run any code that way. An
+ordinary rule such as `shell:git *` never covers what is on the list above, and your `deny` and `ask` rules
+go before all of these. Where one of your `ask` rules covers the command, Always allow isn't offered.
 
 **A settings file can't give an agent more by itself.** When it asks for more than you accepted, because
 someone else changed it or the agent did, you see what would change and nothing widens until you accept.
@@ -73,15 +91,25 @@ you allow it later, the agent picks it up again.
 
 The agent follows `AGENTS.md` at the top of the folder, or `CLAUDE.md` if there is none. Skills in
 `.agents/skills/` and `.claude/skills/` can be started with `/` in the message box, as can the built-in
-`/specify`, `/clarify`, `/plan`, `/tasks` and `/verify`.
+`/specify`, `/clarify`, `/plan`, `/tasks`,
+`/implement` and `/verify`.
 
 Type `@` to point at a file, a folder or something the terminal ran. Mark lines in a file, or words on a
 page in the Browser tab, and press **Quote** to talk about them.
 
+## Browser
+
+The Browser tab is a browser of your own inside the project. Type an address such as `localhost:3000`, open
+up to eight tabs, and use the page straight away. The agent uses the same browser: a pointer marks the tab it
+is in, and while it works there a line over the page says what it does. **Stop**, or a click on the page, gives
+that tab back to you; the others stay yours meanwhile. When you send a message, the agent goes on from the page
+you are looking at.
+
 ## Specs
 
 For a large change you can agree on what must be true first. A spec is written for people: no commands, no
-file names. Its folder in `specs/` holds everything about it.
+file names. Its folder in `specs/` holds everything about it, and is numbered in the order specs are made:
+`specs/002-survive-dropped-clients/`.
 
 | Command | What it does |
 |---|---|
@@ -89,6 +117,7 @@ file names. Its folder in `specs/` holds everything about it.
 | `/clarify` | Asks up to five questions about what the spec leaves open |
 | `/plan` | Works out the design and its key decisions in `plan.md`, with `research.md` and `contracts/` where they are needed |
 | `/tasks` | Writes `tasks.md`, by story, once you approved the key decisions |
+| `/implement` | Builds it, task by task, and attaches the checks that pass. Name a story to build only that: `/implement US1` |
 | `/verify` | Compares what was built with the spec, and adds tasks for what is missing |
 
 ```markdown
@@ -104,10 +133,10 @@ Mockup: [Theme picker](mockups/us1-theme-picker.html)
   1. GIVEN a person chose dark, WHEN they open the app again, THEN it opens dark
 ```
 
-The **Spec** tab shows the three steps, Spec, Plan and Tasks, with the other documents folded inside them. Press a name to open one, or a line to go to that place.
+The **Project** tab shows what is allowed here and the files that instruct the agent, and under them the three steps, Spec, Plan and Tasks, with the other documents folded inside them. Press a name to open one, or a line to go to that place. With more than one spec, press the name at the top to find another by its number or its words.
 
 **Agreeing.** Before you can agree, the spec shows what is left to settle: open questions, requirements
-without a scenario, and mockups you have not approved. Then press **Agree to this spec**.
+without a scenario, and mockups you have not approved. **Look** takes you to each one. Then press **Agree to this spec**.
 
 **Mockups.** Approve one, or say what to change. If its file changes later, your approval is taken back. A
 mockup can also be a link to a design elsewhere; Vizier can't notice when that one changes.
@@ -141,4 +170,11 @@ requirement, are read too.
 
 Markdown and HTML files open **rendered**, with their source and their diff beside it. A page is shown apart
 from everything else: it can load styles, scripts and pictures from the project, but reaches no network, no
-credentials and nothing of Vizier. A page that needs a server or a build belongs in the Browser tab.
+credentials and nothing of Vizier.
+
+Right-click a file or folder in **Files** to open it, see what changed, copy its path or show it in your file
+manager. An HTML file can also be opened in the Browser tab or in your own browser.
+
+Press the globe beside the view, or beside a mockup, to **open the page in the Browser tab** instead. There it
+runs like any web page: it keeps what it stores, can use the network, and the agent can look at it with you.
+A page that needs a build or its own server still has to be started first.

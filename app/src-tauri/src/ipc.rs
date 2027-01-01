@@ -160,6 +160,9 @@ pub const APP_FRAME_ORIGIN: &str = "http://vizier-app.localhost";
 /// The same for `vizier-project`, which shows an HTML file of a project.
 pub const PROJECT_FRAME_ORIGIN: &str = "http://vizier-project.localhost";
 
+/// An HTML file of a project opened in an agent's browser, where it is a page like any other.
+pub const PROJECT_PAGE_ORIGIN: &str = "http://vizier-page.localhost";
+
 pub fn percent_decode(text: &str) -> Option<String> {
     let mut bytes = Vec::with_capacity(text.len());
     let mut rest = text.as_bytes();

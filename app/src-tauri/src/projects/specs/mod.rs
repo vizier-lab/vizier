@@ -11,11 +11,11 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use super::path::Place;
+use super::{git::worktree, path::Place};
 
 const FOLDER: &str = "specs";
 /// The most specs listed, and read to see what a command checks.
-const MAX_SPECS: usize = 200;
+const MAX_SPECS: usize = 500;
 /// The most contracts and mockups named of one spec.
 const MAX_BESIDE: usize = 50;
 
@@ -37,7 +37,28 @@ pub struct Document {
     pub outline: Vec<String>,
 }
 
-/// `specs/<name>/spec.md` and `specs/<name>.md`, from the working folder.
+/// The number a spec's folder or file begins with: 12 of `012-dark-mode`. A longer one is a date.
+fn number(name: &str) -> Option<u32> {
+    let (digits, _) = name.split_once('-')?;
+    (digits.len() <= 4).then(|| digits.parse().ok()).flatten()
+}
+
+/// The number of the next spec, as its folder begins with it: one more than any in the project,
+/// those that conversations write in worktrees of their own included.
+pub fn next_number(place: &Place) -> String {
+    let worktrees = std::fs::read_dir(place.root.join(worktree::FOLDER)).into_iter().flatten().flatten().map(|entry| entry.path());
+    let highest = [place.root.clone(), place.cwd.clone()]
+        .into_iter()
+        .chain(worktrees)
+        .filter_map(|folder| std::fs::read_dir(folder.join(FOLDER)).ok())
+        .flat_map(|entries| entries.flatten())
+        .filter_map(|entry| number(entry.file_name().to_str()?))
+        .max();
+    format!("{:03}", highest.unwrap_or(0) + 1)
+}
+
+/// `specs/<name>/spec.md` and `specs/<name>.md`, from the working folder: the numbered ones, the
+/// newest first, and then the others by name.
 pub fn list(cwd: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(cwd.join(FOLDER)) else { return vec![] };
     let mut found: Vec<String> = entries
@@ -50,7 +71,8 @@ pub fn list(cwd: &Path) -> Vec<String> {
             (name.ends_with(".md") && entry.path().is_file()).then(|| format!("{FOLDER}/{name}"))
         })
         .collect();
-    found.sort();
+    let order = |path: &String| std::cmp::Reverse(path.split('/').nth(1).and_then(number));
+    found.sort_by(|a, b| order(a).cmp(&order(b)).then_with(|| a.cmp(b)));
     found.truncate(MAX_SPECS);
     found
 }
@@ -98,6 +120,24 @@ pub fn documents(place: &Place, spec: &str) -> Vec<Document> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn specs_are_numbered_and_the_newest_comes_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_path_buf();
+        let place = Place { root: root.clone(), cwd: root.clone() };
+        assert_eq!(next_number(&place), "001");
+        for name in ["002-two", "010-ten", "20260101-dated", "plain"] {
+            std::fs::create_dir_all(root.join("specs").join(name)).unwrap();
+            std::fs::write(root.join("specs").join(name).join("spec.md"), "# S").unwrap();
+        }
+        std::fs::write(root.join("specs/009-nine.md"), "# S").unwrap();
+        let want = ["010-ten/spec.md", "009-nine.md", "002-two/spec.md", "20260101-dated/spec.md", "plain/spec.md"];
+        assert_eq!(list(&root), want.map(|p| format!("specs/{p}")));
+        assert_eq!(next_number(&place), "011");
+        std::fs::create_dir_all(root.join(worktree::FOLDER).join("other/specs/011-theirs")).unwrap();
+        assert_eq!(next_number(&place), "012", "another conversation has 011 in its own worktree");
+    }
 
     #[test]
     fn what_is_in_a_specs_folder() {

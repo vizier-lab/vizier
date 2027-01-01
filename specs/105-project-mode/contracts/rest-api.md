@@ -25,6 +25,9 @@ Requests of the desktop window under `/projects`, answered on this computer by `
 | POST | `/{id}/spec/mockup` | `{path, target, sha256, note?}`: approve the mockup as seen, or ask for changes with `note`; 409 `changed_on_disk` |
 | POST | `/{id}/spec/decision` | `{path, decision, sha256, note?}`: the same for a decision of the plan; `path` is the spec's |
 | POST | `/{id}/frame` | `{ticket}`: an HTML file is then at `http://vizier-project.localhost/{ticket}/{path}` |
+| POST | `/{id}/reveal` | `{path}`: shows it in the system's file manager |
+| POST | `/{id}/open-outside` | `{path}`: opens an HTML file in the person's own browser; `invalid` for any other |
+| GET | `/{id}/page-address?path=` | `{url}`: the same file as a page of the conversation's browser |
 | GET | `/{id}/skills` | |
 | POST | `/{id}/watch` | `{open}`: someone looks at the folder, with these files open |
 

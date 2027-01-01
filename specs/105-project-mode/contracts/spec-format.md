@@ -2,16 +2,18 @@
 
 A spec is product documentation: what people get and how anyone can tell. How it is built and proven is written beside it.
 
-| File, in `specs/<name>/` | Written by | Holds |
+| File, in `specs/<number>-<short-name>/` | Written by | Holds |
 |---|---|---|
 | `spec.md` | `/specify`, `/clarify` | stories, requirements, scenarios, success criteria, open questions |
 | `mockups/*.html` | `/specify` | what a story will look like |
 | `research.md` | `/plan`, when something had to be found out | one entry for each question: what is true, and the source |
 | `contracts/*.md` | `/plan`, when other code relies on something new | one file for each interface |
 | `plan.md` | `/plan` | design, key decisions, files that change, checks, risks, project rules |
-| `tasks.md` | `/tasks`, `/verify` | tasks by story |
+| `tasks.md` | `/tasks`, `/implement`, `/verify` | tasks by story |
 
-`specs/<name>.md` is a spec on its own. The Spec tab shows the one the conversation works on: the one opened last, otherwise the first, with a list to choose from.
+The number has three digits (`002-survive-dropped-clients`) and is one more than the highest in the project, its worktrees included. The app works it out; `/specify` is told it. A spec without a number still works, and keeps its name.
+
+`specs/<name>.md` is a spec on its own. The Project tab shows the one the conversation works on: the one chosen last, otherwise the one named as its branch, otherwise the newest. A list finds another by its number or its words.
 
 ## `spec.md`
 

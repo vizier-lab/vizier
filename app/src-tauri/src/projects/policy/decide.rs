@@ -2,7 +2,8 @@
 
 use super::{
     action::{Action, Kind},
-    settings::{Answer, Policy},
+    command::is_plain,
+    settings::{Answer, EXACT, Policy},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,8 +33,7 @@ fn rule_for(action: &Action) -> Option<String> {
         // A name with a pattern's characters in it would allow more than itself.
         Kind::Edit | Kind::Read if !action.target.contains(['*', '?', '[', '\\', '!', '#']) => Some(format!("{}:/{}", if action.kind == Kind::Edit { "edit" } else { "read" }, action.target)),
         Kind::Shell => {
-            let plain = |w: &&String| !w.is_empty() && w.chars().all(|c| c.is_ascii_alphanumeric() || "-_./:+@".contains(c));
-            let first = action.words.first().filter(plain)?;
+            let first = action.words.first().filter(|w| is_plain(w))?;
             // `cargo build`, but `ls` and not `ls src`: only a bare word is likely a command of its own.
             let second = action.words.get(1).filter(|w| w.chars().all(|c| c.is_ascii_alphabetic() || c == '-') && !w.starts_with('-'));
             Some(match second {
@@ -45,23 +45,32 @@ fn rule_for(action: &Action) -> Option<String> {
     }
 }
 
+/// The rule for this very line and no other.
+fn exactly(action: &Action) -> Option<String> {
+    action.line.as_deref().filter(|line| !line.is_empty()).map(|line| format!("{EXACT}:{line}"))
+}
+
 fn by(policy: &Policy, action: &Action) -> Decision {
     if let Some(rule) = policy.denied(action) {
         return Decision::Deny { reason: format!("The project’s rule {} refuses `{}`.", rule.text, action.target) };
     }
-    if let Some(why) = &action.always {
-        return Decision::Ask { reason: why.clone(), rule: None };
+    let asked = policy.asked(action);
+    let lifted = policy.lifted(action);
+    if let Some(why) = action.always.as_ref().filter(|_| !lifted) {
+        // Where the project asks as well, no rule would end the questions.
+        let rule = if asked.is_none() { action.offer.clone().filter(|_| !action.guarded).or_else(|| exactly(action)) } else { None };
+        return Decision::Ask { reason: why.clone(), rule };
     }
-    if let Some(rule) = policy.asked(action) {
+    if let Some(rule) = asked {
         return Decision::Ask { reason: format!("The project’s rule {} asks about `{}`.", rule.text, action.target), rule: None };
     }
-    if policy.allowed(action).is_some() {
+    if lifted || policy.allowed(action).is_some() {
         return Decision::Allow;
     }
     let kind = if policy.is_test(action) { Kind::Test } else { action.kind };
     match policy.base.answer(kind) {
         Answer::Allow => Decision::Allow,
-        Answer::Ask => Decision::Ask { reason: format!("{} ask under {}.", plural(kind), policy.preset), rule: rule_for(action) },
+        Answer::Ask => Decision::Ask { reason: format!("{} ask under {}.", plural(kind), policy.preset), rule: rule_for(action).or_else(|| exactly(action)) },
         Answer::Deny => Decision::Deny { reason: format!("{} are refused under {}.", plural(kind), policy.preset) },
     }
 }
@@ -90,11 +99,12 @@ pub fn decide(policies: &[&Policy], actions: &[Action]) -> Decision {
         asks += usize::from(matches!(one, Decision::Ask { .. }));
         answer = stricter(answer, one);
     }
-    // One rule can't answer for two questions.
+    // No rule about a part answers for two questions; one for the whole line does.
     if let Decision::Ask { rule, .. } = &mut answer
         && asks > 1
+        && rule.is_some()
     {
-        *rule = None;
+        *rule = actions.first().and_then(exactly);
     }
     answer
 }
@@ -170,7 +180,7 @@ mod tests {
         let policy = Policy::read(Some(text), None).0;
         for (what, wanted) in [
             ("docker ps", "deny"), ("git push origin", "deny"), ("read secret/a/b", "deny"), ("edit db/a/b.sql", "ask"), ("npm i", "ask"), ("edit a", "allow"), ("make", "allow"),
-            // An allow rule lifts nothing that always asks.
+            // A rule of the plain kind lifts nothing that every preset asks about.
             ("edit .env", "ask"), ("git reset --hard", "ask"), ("ls; docker ps", "deny"),
         ] {
             assert_eq!(word(&decide(&[&policy], &actions(what, &place))), wanted, "{what}");
@@ -204,15 +214,34 @@ mod tests {
         let policy = Policy::built_in("cautious");
         for (what, rule) in [
             ("ls", Some("shell:ls *")), ("ls src", Some("shell:ls src *")), ("cargo build -p x", Some("shell:cargo build *")), ("python x.py", Some("shell:python *")), ("git commit -m x", Some("commit")), ("edit src/a.rs", Some("edit:/src/a.rs")),
-            ("rm -rf x", None), ("a; b", None), ("echo $x", None),
+            ("git push origin x", Some("always:git push *")), ("gh pr create", Some("always:gh pr *")), ("node -e 'a; b'", Some("always:node -e *")), ("rm -rf x", Some("exact:rm -rf x")), ("rm -rf *", Some("exact:rm -rf *")), ("sudo ls", Some("exact:sudo ls")),
+            ("a; b", Some("exact:a; b")), (" echo \"$x\" ", Some("exact:echo \"$x\"")), ("cat .env", Some("exact:cat .env")), ("gh pr create -F .env", Some("exact:gh pr create -F .env")), ("ls > ../x", Some("exact:ls > ../x")),
+            ("git commit -m x && git push", Some("exact:git commit -m x && git push")), ("for a in b; do\nls\ndone", Some("exact:for a in b; do\nls\ndone")), ("read .env", None), ("edit ../x", None), (" ", None),
         ] {
             let Decision::Ask { rule: found, .. } = decide(&[&policy], &actions(what, &place)) else { panic!("{what}") };
             assert_eq!(found.as_deref(), rule, "{what}");
             // The rule does what it says it will.
             if let Some(rule) = found {
-                let local = format!(r#"{{"permissions":{{"allow":["{rule}"]}}}}"#);
+                let local = serde_json::json!({ "permissions": { "allow": [rule] } }).to_string();
                 assert_eq!(decide(&[&Policy::read(None, Some(&local)).0], &actions(what, &place)), Decision::Allow, "{what}");
             }
+        }
+    }
+
+    #[test]
+    fn what_lifts_a_question_that_every_preset_has() {
+        let (_dir, place) = place();
+        let text = r#"{"permissions":{"preset":"free","allow":["exact:rm -rf build","always:git push *","always:node -e *","shell:*"],"ask":["shell:npm *"],"deny":["shell:git push --force *"]}}"#;
+        let policy = Policy::read(Some(text), None).0;
+        for (what, wanted) in [
+            ("rm -rf build", "allow"), ("rm -rf build x", "ask"), ("rm -rf build; ls", "ask"), ("git push origin x", "allow"), ("git add . && git push", "allow"), ("git push ../other", "ask"), ("git push --force", "deny"), ("node -e x", "allow"),
+            ("node -e x; rm -rf y", "ask"), ("node -p x", "ask"), ("git reset --hard", "ask"), ("npm publish", "ask"), ("read .env", "ask"),
+        ] {
+            assert_eq!(word(&decide(&[&policy], &actions(what, &place))), wanted, "{what}");
+        }
+        // The project asks about npm itself, so no rule is offered that would change nothing.
+        for what in ["npm publish", "npm publish; rm -rf x"] {
+            assert!(matches!(decide(&[&policy], &actions(what, &place)), Decision::Ask { rule: None, .. }), "{what}");
         }
     }
 }

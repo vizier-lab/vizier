@@ -189,8 +189,13 @@ fn a_spec_and_its_plan_wait_for_the_person() {
     assert_eq!((decision()["state"].as_str(), status().as_str()), (Some("approved"), Some("agreed")));
 
     let ticket = rig.ok("POST", &rig.at("frame?session=t"), Value::Null)["ticket"].as_str().unwrap().to_string();
-    let page = rig.host.frame("me", &format!("/{ticket}/specs/demo/mockups/a.html")).unwrap();
-    assert_eq!(page.body, b"<p>two</p>");
+    let place = Place::new(rig.dir.path(), rig.dir.path()).unwrap();
+    assert!(super::html(&place, "specs/demo/mockups/a.html").is_ok());
+    assert!(super::html(&place, "specs/demo/spec.md").is_err() && super::html(&place, "specs").is_err());
+    let address = rig.get("page-address?session=t&path=specs/demo/mockups/a.html")["url"].as_str().unwrap().to_string();
+    assert!(address.ends_with(&format!("/{ticket}/specs/demo/mockups/a.html")), "{address}");
+    let page = rig.host.frame(crate::projects::frame::In::Frame, "me", &format!("/{ticket}/specs/demo/mockups/a.html")).unwrap();
+    assert!(page.body.starts_with(b"<p>two</p><script>"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

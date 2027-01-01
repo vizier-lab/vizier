@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{At, ProjectTool};
-use crate::projects::{path::Place, policy::action::Action, refuse, skills, specs::evidence};
+use crate::projects::{path::Place, policy::action::Action, refuse, skills, specs::{self, evidence}};
 
 #[derive(Deserialize, JsonSchema)]
 pub struct ReadSkillInput {
@@ -30,9 +30,12 @@ impl ProjectTool for ReadSkill {
         let (text, folder) = skills::read(&at.place.cwd, name).ok_or_else(|| refuse("not_found", format!("The project has no skill “{name}”.")))?;
         let folder = folder.map(|f| at.place.find(&f.to_string_lossy()).rel);
         let mut reply = json!({ "name": name, "instructions": text, "folder": folder });
+        if name == "specify" {
+            reply["next_number"] = json!(specs::next_number(at.place));
+        }
         // Which decisions the person approved is written in no file.
         let session = at.store.session(&at.project.id, at.topic)?;
-        if let Some(spec) = session.and_then(|s| s.spec).and_then(|path| crate::projects::specs::read(at.place, &path).ok()) {
+        if let Some(spec) = session.and_then(|s| s.spec).and_then(|path| specs::read(at.place, &path).ok()) {
             reply["spec"] = evidence::progress(at.store, &at.project.id, &spec)?;
         }
         Ok(reply)
