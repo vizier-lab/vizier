@@ -15,30 +15,29 @@ Both hold the agent's own picture, unless it is over 8 MB. Neither ever holds a 
 
 ## Exporting
 
-Open the menu on the agent's card and choose **Export**, just above Config. Only someone who may change the agent's settings sees it. The page has four steps:
+Open the menu on the agent's card and choose **Export**, just above Config. Only someone who may change the agent's settings sees it. Everything is on one page, with its usual choice already made, so one press of **Export** saves the file:
 
-1. **Memory and files**: memories, journal, artifacts and chat history. Chat history is off by default, and takes the files in those chats with it: what people sent, what the agent sent, and what it saved while it worked. Tool calls and thinking stay behind. If other people wrote to the agent, the page says so: anyone with the file can read what they wrote. Your role may not allow sharing it.
-2. **Connections**: which channels, addons and MCP servers go along, and whether they take their settings with them.
-3. **Automation**: which schedules and triggers go along. Each keeps its on or off.
-4. **Review**: the file's name and roughly how big it is, with a way back to each step.
+- **Always**: the settings, prompt, skills and functions, and the names of its secrets and collections.
+- **Memory and files**: memories, journal, artifacts and chat history. Chat history is off by default, and takes the files in those chats with it: what people sent, what the agent sent, and what it saved while it worked. Tool calls and thinking stay behind. If other people wrote to the agent, the page says so: anyone with the file can read what they wrote. Your role may not allow sharing it.
+- **Connections**: which channels, addons and MCP servers go along. Open one of these lists to choose whether they take their settings with them.
+- **Automation**: which schedules and triggers go along. Each keeps its on or off.
 
-A long list is shown as one row; open it to search and pick.
-
-If something you picked has been deleted in the meantime, nothing is saved, and the page says what is gone.
+Open a line to change what goes; **Done** brings you back. The foot of the page names the file and roughly how big it is, and afterwards the page says where it was saved. If something you picked has been deleted in the meantime, nothing is saved, and the page says what is gone.
 
 ## Importing
 
-Choose **+** on the rail, then **Import agent**, and pick a `.vz` or Vizierfile. You can also drop the file on the rail or on any page. To send an agent's file in a message instead, attach it with the **+** in the message box. In the desktop app you can also open the file directly. The page shows how much has been sent, and you can cancel. (The desktop app shows the file's size, but no percentage.) Then:
+Choose **Import** on the rail, the arrow below the **+**, and pick a `.vz` or Vizierfile. You can also drop the file on the window. To send an agent's file in a message instead, attach it with the **+** in the message box. In the desktop app you can also open the file directly. The page shows how much has been sent, and you can cancel. (The desktop app shows the file's size, but no percentage.) Then:
 
-1. **Choose** what to bring in. Everything starts on.
-2. **Set up** what is missing here: another model if the file's provider isn't connected, the keys and settings of each connection, and the secrets. If nothing is missing, this step is skipped.
-3. **Review** the agent as it will be created. If the ID is taken, a free one is suggested.
+1. **What to bring**: everything starts on. What is missing here is asked for on the same page: another model if the file's provider isn't connected, the keys and settings of each connection, and the secrets. Switching something off drops its questions.
+2. **Review** the agent as it will be created. **Edit settings** changes anything about it. If the ID is taken, a free one is suggested.
 
 If your role can't give an agent something (shell access, functions, secrets, connections or public webhooks), it is left out, and the page says so.
 
 Nothing is created until you choose **Create agent**, and an import that fails leaves nothing behind. The agent appears on the rail only once it is ready. Imported conversations are yours: they show in the agent's chat list with their original titles, times and files.
 
 Files made by older versions still import. A Vizierfile made before connections lost their settings fills them in as it did.
+
+The same **Import** also takes [app files](../configuration/apps.md#export-and-import) in the desktop app.
 
 ## From the command line
 
