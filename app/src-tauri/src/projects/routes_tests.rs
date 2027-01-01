@@ -152,6 +152,47 @@ fn a_spec_as_the_window_draws_it() {
     assert_eq!(rig.get("sessions")[0]["status"], "proven");
 }
 
+#[test]
+fn a_spec_and_its_plan_wait_for_the_person() {
+    let rig = Rig::new();
+    let specs = rig.dir.path().join("specs/demo");
+    std::fs::create_dir_all(specs.join("mockups")).unwrap();
+    std::fs::write(specs.join("mockups/a.html"), "<p>one</p>").unwrap();
+    std::fs::write(
+        specs.join("spec.md"),
+        "# Demo\n\nStatus: Draft\n\n## US1 - Look (P1)\n\nMockup: [Look](mockups/a.html)\n\n- **FR-001**: It MUST show.\n  1. GIVEN it, WHEN opened, THEN it shows\n",
+    )
+    .unwrap();
+    let path = "specs/demo/spec.md";
+    let mockup = || rig.get("spec?path=specs/demo/spec.md&session=t")["mockups"][0].clone();
+    let answer = |sha: &Value, note: Value| json!({ "path": path, "target": mockup()["target"], "sha256": sha, "note": note });
+    let agree = json!({ "path": path });
+    let seen = mockup()["sha256"].clone();
+
+    assert_eq!(rig.refused("POST", "spec/agree?session=t", agree.clone()), (409, "not_settled".into()));
+    rig.ok("POST", &rig.at("spec/mockup?session=t"), answer(&seen, json!("Bigger.")));
+    assert_eq!(mockup()["state"], "asked");
+
+    // Not the page that was looked at.
+    std::fs::write(specs.join("mockups/a.html"), "<p>two</p>").unwrap();
+    assert_eq!(rig.refused("POST", "spec/mockup?session=t", answer(&seen, Value::Null)), (409, "changed_on_disk".into()));
+    rig.ok("POST", &rig.at("spec/mockup?session=t"), answer(&mockup()["sha256"], Value::Null));
+    assert_eq!(mockup()["state"], "approved");
+    rig.ok("POST", &rig.at("spec/agree?session=t"), agree);
+    assert!(std::fs::read_to_string(specs.join("spec.md")).unwrap().contains("Status: Agreed"));
+
+    std::fs::write(specs.join("plan.md"), "## Key decisions\n\n### AD1 - Keep it\n\n- Wrong if: Slow.\n").unwrap();
+    let decision = || rig.get("spec?path=specs/demo/spec.md&session=t")["decisions"][0].clone();
+    let status = || rig.ok("GET", &rig.at("sessions"), Value::Null)[0]["status"].clone();
+    assert_eq!((decision()["state"].as_str(), status().as_str()), (Some("waiting"), Some("waiting")));
+    rig.ok("POST", &rig.at("spec/decision?session=t"), json!({ "path": path, "decision": "AD1", "sha256": decision()["sha256"] }));
+    assert_eq!((decision()["state"].as_str(), status().as_str()), (Some("approved"), Some("agreed")));
+
+    let ticket = rig.ok("POST", &rig.at("frame?session=t"), Value::Null)["ticket"].as_str().unwrap().to_string();
+    let page = rig.host.frame("me", &format!("/{ticket}/specs/demo/mockups/a.html")).unwrap();
+    assert_eq!(page.body, b"<p>two</p>");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_persons_command_is_not_asked_about() {
     tokio::task::spawn_blocking(|| {

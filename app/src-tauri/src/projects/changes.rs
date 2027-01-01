@@ -69,7 +69,9 @@ fn look(place: &Place, open: &[String]) -> Look {
         }
     }
     let ours = [SETTINGS, SETTINGS_LOCAL, "AGENTS.md", "CLAUDE.md"].map(str::to_string);
-    for name in open.iter().cloned().chain(ours).chain(specs::list(&place.cwd)) {
+    let specs = specs::list(&place.cwd);
+    let specs = specs.iter().flat_map(|spec| specs::beside(&place.cwd, spec).into_iter().map(|(_, path)| path).chain([spec.clone()])).collect::<Vec<_>>();
+    for name in open.iter().cloned().chain(ours).chain(specs) {
         let found = place.find(&name);
         look.entry(name).or_insert_with(|| stamp(&found.path));
     }

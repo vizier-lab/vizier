@@ -16,6 +16,7 @@ use tokio::sync::{oneshot, watch};
 use super::{
     Refused,
     changes::Watches,
+    frame::Frames,
     git::Git,
     instructions,
     ledger::Ledger,
@@ -71,6 +72,7 @@ pub struct ProjectsHost {
     pub(super) running: Running,
     pub(super) watches: Watches,
     pub(super) suggest: Suggest,
+    pub frames: Frames,
     /// Held from looking at a file to having written it.
     pub(super) writing: Mutex<()>,
     /// Calls standing still, by the question they asked.
@@ -156,6 +158,7 @@ impl ProjectsHost {
             running: Running::default(),
             watches: Watches::default(),
             suggest: Suggest::default(),
+            frames: Frames::default(),
             writing: Mutex::default(),
             waiting: Mutex::default(),
             calls: Mutex::default(),
@@ -394,7 +397,7 @@ fn notes(store: &Store, project: &Project, place: &Place, proposed: bool) -> Res
     let skills = skills::list(&place.cwd);
     let named: Vec<String> = skills.iter().map(|s| if s.description.is_empty() { s.name.clone() } else { format!("{} ({})", s.name, s.description.chars().take(60).collect::<String>()) }).collect();
     let own = if named.is_empty() { String::new() } else { format!(" The project's: {}.", named.join("; ")) };
-    notes.push(clipped(format!("A message that begins with /<name> asks for a project skill: load it with project_read_skill and follow it. Always there: specify, plan, tasks.{own}")));
+    notes.push(clipped(format!("A message that begins with /<name> asks for a project skill: load it with project_read_skill and follow it. Always there: specify, clarify, plan, tasks, verify.{own}")));
     if !proposed {
         notes.push("Small and clear changes need no spec: just make them. For a large or risky one you may suggest writing a spec first, once, with project_propose_spec.".into());
     }

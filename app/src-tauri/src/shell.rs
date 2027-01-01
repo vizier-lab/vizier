@@ -935,6 +935,23 @@ pub fn run() {
         });
     });
 
+    // An HTML file of a project, with what it loads from there.
+    builder = builder.register_asynchronous_uri_scheme_protocol("vizier-project", |ctx, request, responder| {
+        if browser::guard::is_agent_window(ctx.webview_label()) {
+            return responder.respond(refused());
+        }
+        let app = ctx.app_handle().clone();
+        tauri::async_runtime::spawn(async move {
+            let shell = app.state::<Shell>();
+            if !request.method().as_str().eq_ignore_ascii_case("GET") {
+                return responder.respond(asset_response(405, vec![("allow".into(), "GET".into())], vec![]));
+            }
+            let (projects, account, path) = (shell.projects.clone(), shell.sessions.backend().browser_profile_key(), request.uri().path().to_string());
+            let reply = tauri::async_runtime::spawn_blocking(move || projects.frame(&account, &path)).await.ok().flatten();
+            responder.respond(reply.map_or_else(|| asset_response(404, vec![], vec![]), |r| asset_response(r.status, r.headers, r.body)));
+        });
+    });
+
     #[cfg(debug_assertions)]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
         api, upload_begin, upload_part, upload_finish, upload_cancel, app_tool_declarations, app_tool_call, app_test_picture, project_tools, project_tool_call, project_tool_cancel, project_pick_folder, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,

@@ -213,8 +213,9 @@ impl<'a> Git<'a> {
         })
     }
 
-    /// What every tracked file holds, as one hash. Written beside the repository, not into it.
-    pub fn tracked_digest(&self) -> Result<String> {
+    /// What every tracked file holds, but the ones under `apart`, as one hash. Written beside the
+    /// repository, not into it.
+    pub fn tracked_digest(&self, apart: &str) -> Result<String> {
         let index = self.run(&["rev-parse", "--path-format=absolute", "--git-path", "index"])?;
         let objects = self.run(&["rev-parse", "--path-format=absolute", "--git-path", "objects"])?;
         let scratch = Scratch::new()?;
@@ -230,6 +231,7 @@ impl<'a> Git<'a> {
             Self::finish(command, TIMEOUT)
         };
         with(&["add", "-u", "--", "."])?;
+        with(&["rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", apart])?;
         Ok(with(&["write-tree"])?.trim().to_string())
     }
 }
@@ -346,13 +348,13 @@ pub(crate) mod tests {
         let dir = repo();
         let git = Git::new(dir.path());
         let objects = || git.run(&["count-objects"]).unwrap();
-        let (first, before) = (git.tracked_digest().unwrap(), objects());
+        let (first, before) = (git.tracked_digest("specs").unwrap(), objects());
         std::fs::write(dir.path().join("notes.txt"), "changed\n").unwrap();
-        let second = git.tracked_digest().unwrap();
+        let second = git.tracked_digest("specs").unwrap();
         assert_ne!(first, second);
         assert_eq!(objects(), before);
         assert!(!git.run(&["diff", "--cached", "--name-only"]).unwrap().contains("notes"));
         commit(dir.path());
-        assert_eq!(git.tracked_digest().unwrap(), second, "committing changes no file");
+        assert_eq!(git.tracked_digest("specs").unwrap(), second, "committing changes no file");
     }
 }

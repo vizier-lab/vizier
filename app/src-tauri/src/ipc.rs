@@ -142,7 +142,7 @@ pub const APP_FRAME_HEADERS: [&str; 10] = [
     "cross-origin-resource-policy",
 ];
 
-/// The ticket of a `vizier-app` path, `/{ticket}/` or `/{ticket}/{file}`; `None` for any other
+/// The ticket of a `vizier-app` or `vizier-project` path, `/{ticket}/` or `/{ticket}/{file}`; `None` for any other
 /// shape, which is never dispatched.
 pub fn app_frame_ticket(path: &str) -> Option<&str> {
     let rest = path.strip_prefix('/')?;
@@ -156,6 +156,25 @@ pub fn app_frame_ticket(path: &str) -> Option<&str> {
 /// The origin the webview gives a `vizier-app` document, which the frame's policy must name.
 /// Chromium serves custom schemes as `http://{scheme}.localhost` on every platform.
 pub const APP_FRAME_ORIGIN: &str = "http://vizier-app.localhost";
+
+/// The same for `vizier-project`, which shows an HTML file of a project.
+pub const PROJECT_FRAME_ORIGIN: &str = "http://vizier-project.localhost";
+
+pub fn percent_decode(text: &str) -> Option<String> {
+    let mut bytes = Vec::with_capacity(text.len());
+    let mut rest = text.as_bytes();
+    while let Some((&byte, after)) = rest.split_first() {
+        if byte == b'%' {
+            let hex = std::str::from_utf8(after.get(..2)?).ok()?;
+            bytes.push(u8::from_str_radix(hex, 16).ok()?);
+            rest = &after[2..];
+        } else {
+            bytes.push(byte);
+            rest = after;
+        }
+    }
+    String::from_utf8(bytes).ok()
+}
 
 /// The conversation streams a window has open, by id.
 #[derive(Default)]
@@ -296,5 +315,8 @@ mod tests {
     #[test]
     fn the_policy_names_the_origin_the_webview_loads_the_frame_from() {
         assert_eq!(APP_FRAME_ORIGIN, "http://vizier-app.localhost");
+        // A frame is loaded only from the schemes the window's own policy names.
+        let config = include_str!("../tauri.conf.json");
+        assert!(config.contains(APP_FRAME_ORIGIN) && config.contains(super::PROJECT_FRAME_ORIGIN));
     }
 }

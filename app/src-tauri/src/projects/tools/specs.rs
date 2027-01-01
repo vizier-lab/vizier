@@ -29,7 +29,13 @@ impl ProjectTool for ReadSkill {
         let name = input.name.trim_start_matches('/');
         let (text, folder) = skills::read(&at.place.cwd, name).ok_or_else(|| refuse("not_found", format!("The project has no skill “{name}”.")))?;
         let folder = folder.map(|f| at.place.find(&f.to_string_lossy()).rel);
-        Ok(json!({ "name": name, "instructions": text, "folder": folder }))
+        let mut reply = json!({ "name": name, "instructions": text, "folder": folder });
+        // Which decisions the person approved is written in no file.
+        let session = at.store.session(&at.project.id, at.topic)?;
+        if let Some(spec) = session.and_then(|s| s.spec).and_then(|path| crate::projects::specs::read(at.place, &path).ok()) {
+            reply["spec"] = evidence::progress(at.store, &at.project.id, &spec)?;
+        }
+        Ok(reply)
     }
 }
 
@@ -37,7 +43,7 @@ impl ProjectTool for ReadSkill {
 pub struct AttachEvidenceInput {
     /// The spec's path.
     spec: String,
-    /// Such as R1.
+    /// The scenario, such as FR-001.2, the requirement where it has none, or a decision of the plan, such as AD1.
     requirement: String,
     /// The run of its check, from project_run_command.
     run_id: String,
@@ -48,7 +54,7 @@ pub struct AttachEvidence;
 impl ProjectTool for AttachEvidence {
     type Input = AttachEvidenceInput;
     const NAME: &'static str = "attach_evidence";
-    const DESCRIPTION: &'static str = "Attach the run that proves a requirement: its own check, exactly as the spec writes it, ended with exit 0 and with its files unchanged since.";
+    const DESCRIPTION: &'static str = "Attach the run that proves a scenario of a spec, or a requirement without any: its own check, exactly as the plan (or the spec) writes it, ended with exit 0 and with its files unchanged since.";
 
     fn needs(_input: &Self::Input, _place: &Place) -> Result<Vec<Action>> {
         Ok(vec![])
@@ -65,7 +71,7 @@ impl ProjectTool for AttachEvidence {
 pub struct RaiseQuestionInput {
     /// The spec's path.
     spec: String,
-    /// Such as R1.
+    /// Such as FR-001, or one scenario of it: FR-001.2.
     requirement: String,
     /// What you need to know. Leave it out once you know: the mark is taken away.
     #[serde(default)]

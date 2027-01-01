@@ -21,6 +21,7 @@ use super::{
     specs::{
         self,
         evidence::{self, Standing},
+        decisions, mockups,
     },
     store::{By, Project, Session, Store},
     tools::write_file,
@@ -44,7 +45,7 @@ pub fn is_projects_path(path: &str) -> bool {
 fn status_of(refused: &Refused) -> u16 {
     match refused.status {
         "not_found" | "folder_missing" => 404,
-        "changed_on_disk" | "busy" | "local_changes" | "answered" => 409,
+        "changed_on_disk" | "not_settled" | "busy" | "local_changes" | "answered" => 409,
         _ => 400,
     }
 }
@@ -108,6 +109,31 @@ struct Command {
 struct Confirm {
     path: String,
     requirement: String,
+}
+
+#[derive(Deserialize)]
+struct Agree {
+    path: String,
+}
+
+#[derive(Deserialize)]
+struct Mockup {
+    path: String,
+    target: String,
+    sha256: String,
+    /// What to change in it. Without one it is approved.
+    #[serde(default)]
+    note: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Decided {
+    path: String,
+    decision: String,
+    sha256: String,
+    /// What to change in it. Without one it is approved.
+    #[serde(default)]
+    note: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -246,6 +272,30 @@ impl Routes<'_> {
                 self.host.tell(Event::changed(id, vec![path]));
                 Ok(Value::Null)
             }
+            ("POST", ["spec", "agree"]) => {
+                let Agree { path } = input(body)?;
+                {
+                    let _writing = self.host.writing.lock().unwrap_or_else(|e| e.into_inner());
+                    evidence::agree(self.store, id, &place()?, &path)?;
+                }
+                self.host.tell(Event::changed(id, vec![path]));
+                Ok(Value::Null)
+            }
+            ("POST", ["spec", "mockup"]) => {
+                let Mockup { path, target, sha256, note } = input(body)?;
+                let note = note.as_deref().map(str::trim).filter(|n| !n.is_empty());
+                mockups::answer(self.store, id, &place()?, &path, &target, &sha256, note)?;
+                self.host.tell(Event::changed(id, vec![path]));
+                Ok(Value::Null)
+            }
+            ("POST", ["spec", "decision"]) => {
+                let Decided { path, decision, sha256, note } = input(body)?;
+                let note = note.as_deref().map(str::trim).filter(|n| !n.is_empty());
+                decisions::answer(self.store, id, &place()?, &path, &decision, &sha256, note)?;
+                self.host.tell(Event::changed(id, vec![path]));
+                Ok(Value::Null)
+            }
+            ("POST", ["frame"]) => Ok(json!({ "ticket": self.host.frames.open(self.account, id, topic) })),
             ("GET", ["skills"]) => Ok(json!(skills::list(&place()?.cwd))),
             ("POST", ["watch"]) => {
                 let Watch { open } = input(body)?;
@@ -276,18 +326,20 @@ impl Routes<'_> {
                 "topic_id": session.topic, "title": "", "worktree": session.worktree.is_some(),
                 "branch": place.as_ref().ok().and_then(|p| Git::new(&p.cwd).current()).or_else(|| session.worktree.as_ref().map(|w| w.branch.clone())),
             });
+            let mut waits = false;
             if let (Ok(place), Some(path)) = (&place, &session.spec)
                 && let Ok(spec) = specs::read(place, path)
             {
+                waits = evidence::plan_waits(self.store, &project.id, place, &spec)?;
                 let stands = evidence::standing(self.store, &project.id, place, &spec)?;
                 if !stands.is_empty() {
-                    let done = stands.iter().filter(|s| s.status == Standing::Proven).count();
-                    one["status"] = json!(WORST_FIRST.iter().find(|w| stands.iter().any(|s| s.status == **w)));
+                    let done = stands.iter().filter(|s| s.whole.status == Standing::Proven).count();
+                    one["status"] = json!(WORST_FIRST.iter().find(|w| stands.iter().any(|s| s.whole.status == **w)));
                     one["proven"] = json!({ "done": done, "total": stands.len() });
                 }
             }
             // Something asked and not answered needs the person whatever the spec says.
-            if !self.store.pending(&project.id, &session.topic)?.is_empty() {
+            if waits || !self.store.pending(&project.id, &session.topic)?.is_empty() {
                 one["status"] = json!(Standing::Waiting);
             }
             out.push(one);

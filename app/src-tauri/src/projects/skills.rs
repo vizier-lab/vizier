@@ -1,4 +1,4 @@
-//! The skills a project brings along, and the three that are always there for working from a
+//! The skills a project brings along, and the ones that are always there for working from a
 //! spec. A project's own takes the place of a built-in one of the same name.
 
 use std::path::{Path, PathBuf};
@@ -9,8 +9,10 @@ const FOLDERS: &[&str] = &[".agents/skills", ".claude/skills"];
 
 const BUILT_IN: &[(&str, &str)] = &[
     ("specify", include_str!("../../assets/projects/specify.md")),
+    ("clarify", include_str!("../../assets/projects/clarify.md")),
     ("plan", include_str!("../../assets/projects/plan.md")),
     ("tasks", include_str!("../../assets/projects/tasks.md")),
+    ("verify", include_str!("../../assets/projects/verify.md")),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -79,7 +81,10 @@ mod tests {
         let want = [("bare", ""), ("hello", "Say hello"), ("plan", ""), ("release", "Cut a release")];
         assert_eq!(found, want.map(|(n, d)| (n.to_string(), d.to_string())));
         assert!(read(dir.path(), "plan").unwrap().0.contains("Their plan"));
-        assert!(read(dir.path(), "specify").is_some());
+        for (name, text) in BUILT_IN {
+            assert_eq!(head(text, "name").as_deref(), Some(*name));
+            assert!(read(dir.path(), name).is_some());
+        }
         assert!(read(dir.path(), "../x").is_none());
     }
 }

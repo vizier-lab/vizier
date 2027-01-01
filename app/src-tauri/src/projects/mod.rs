@@ -3,6 +3,7 @@
 //! each of which passes [`policy`] before it touches anything.
 
 pub mod changes;
+pub mod frame;
 pub mod git;
 pub mod host;
 pub mod instructions;

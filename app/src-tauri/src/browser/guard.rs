@@ -19,7 +19,7 @@ pub fn is_our_window(label: &str) -> bool {
 }
 
 /// The app's own schemes. Windows serves each as `http(s)://<scheme>.localhost`.
-const APP_SCHEMES: [&str; 5] = ["tauri", "ipc", "asset", "vizier-asset", "vizier-app"];
+const APP_SCHEMES: [&str; 6] = ["tauri", "ipc", "asset", "vizier-asset", "vizier-app", "vizier-project"];
 
 /// Whether an agent's page may load `url`. Other local addresses stay reachable.
 pub fn may_navigate(url: &Url) -> bool {
@@ -77,6 +77,7 @@ mod tests {
             "vizier-asset://localhost/api/v1/files/x",
             "http://vizier-asset.localhost/api/v1/files/x",
             "vizier-app://localhost/",
+            "http://vizier-project.localhost/t/index.html",
             "asset://localhost/x",
             "file:///etc/passwd",
             "mailto:someone@example.com",
