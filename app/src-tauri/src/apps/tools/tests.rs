@@ -108,3 +108,42 @@ fn every_declaration_fits_the_protocol() {
     }];
     vizier_core::agents::client::declare::validate(&tools, &categories).unwrap();
 }
+
+#[test]
+fn an_unnamed_draft_takes_the_drivers_name_until_the_person_chooses_one() {
+    let mut f = fixture();
+    f.id = f.store.create("", None, Some("scout")).unwrap().id;
+    let named = f.run("details", json!({ "name": "Recipes", "icon": "book" }), None);
+    assert_eq!(named.value["status"], "applied", "{}", named.value);
+    assert_eq!(named.changed, Some("details"));
+    let app = f.store.get(&f.id).unwrap().unwrap();
+    assert_eq!((app.name.as_str(), app.icon.as_deref()), ("Recipes", Some("book")));
+
+    f.store
+        .update(&f.id, |app| {
+            app.name = "Mine".into();
+            app.name_by_person = true;
+        })
+        .unwrap();
+    let kept = f.value("details", json!({ "name": "Theirs" }));
+    assert_eq!((kept["status"].clone(), kept["kept"].clone()), (json!("kept"), json!(["name"])), "{kept}");
+    assert_eq!(f.store.get(&f.id).unwrap().unwrap().name, "Mine");
+
+    let asked = f.value("details", json!({ "name": "Asked", "asked_by_person": true }));
+    assert_eq!(asked["status"], "applied", "{asked}");
+    let app = f.store.get(&f.id).unwrap().unwrap();
+    assert!(app.name == "Asked" && app.name_by_person);
+}
+
+#[test]
+fn a_saved_app_stages_its_new_name() {
+    let mut f = fixture();
+    f.id = f.store.create("", None, Some("scout")).unwrap().id;
+    f.value("write", json!({ "path": "index.html", "content": "<p>one</p>" }));
+    f.value("save", json!({}));
+    let staged = f.value("details", json!({ "name": "Later" }));
+    assert_eq!(staged["status"], "staged", "{staged}");
+    assert_eq!(f.store.get(&f.id).unwrap().unwrap().name, "Untitled app");
+    f.value("save", json!({}));
+    assert_eq!(f.store.get(&f.id).unwrap().unwrap().name, "Later");
+}

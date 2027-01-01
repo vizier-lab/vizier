@@ -82,7 +82,7 @@ fn files_are_kept_and_read_back() {
 #[test]
 fn refusals_say_why() {
     let f = fixture();
-    assert_eq!(f.call("POST", "/apps", json!({ "name": "  " })).0, 400);
+    assert_eq!(f.call("POST", "/apps", json!({ "name": "x".repeat(61) })).0, 400);
     assert_eq!(f.call("POST", "/apps", json!({ "name": "A", "driver": "nobody" })).0, 404);
     assert_eq!(f.call("GET", "/apps/ap_missing", Value::Null).0, 404);
     assert_eq!(f.call("GET", "/apps/ap_x/schedules", Value::Null).0, 404);
@@ -113,4 +113,21 @@ fn a_saved_app_says_what_an_export_holds_and_a_draft_does_not() {
     let (status, summary, _) = f.call("GET", &format!("/apps/{id}/export/summary"), Value::Null);
     assert_eq!((status, summary["filename"].clone()), (200, json!("my-habits.vzapp")), "{summary}");
     assert_eq!(summary["bytes_without_data"], 9);
+}
+
+#[test]
+fn an_app_made_without_a_name_belongs_to_the_driver_until_the_person_names_it() {
+    let f = fixture();
+    let (status, app, _) = f.call("POST", "/apps", json!({ "name": "" }));
+    assert_eq!((status, app["name"].clone()), (200, json!("Untitled app")), "{app}");
+    let id = app["id"].as_str().unwrap().to_string();
+    assert!(!f.store.get(&id).unwrap().unwrap().name_by_person);
+
+    let mut staged = f.store.stage_base(&f.store.get(&id).unwrap().unwrap()).unwrap();
+    staged.details.name = Some("Suggested".into());
+    f.store.put_staged(&id, &staged).unwrap();
+    assert_eq!(f.call("PATCH", &format!("/apps/{id}"), json!({ "name": "Mine" })).0, 200);
+    let app = f.store.get(&id).unwrap().unwrap();
+    assert!(app.name_by_person && !app.icon_by_person);
+    assert_eq!(f.store.staged(&id).unwrap().unwrap().details.name, None);
 }

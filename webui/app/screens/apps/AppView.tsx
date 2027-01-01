@@ -17,7 +17,7 @@ import { useMobile } from '../../lib/useMobile'
 import { useApps } from '../../stores/apps'
 import { topicKey } from '../../stores/connection'
 import { toast } from '../../stores/toasts'
-import { useTurns, whenClosed } from '../../stores/turns'
+import { busy, useTurns, whenClosed } from '../../stores/turns'
 import { ChatView, type ChatChrome } from '../chat/ChatView'
 import { AppChatHeader } from './AppChatHeader'
 import { AppMenu } from './AppMenu'
@@ -30,6 +30,7 @@ import { NoDriver } from './NoDriver'
 import { RemoveApp } from './RemoveApp'
 import { RenameApp } from './RenameApp'
 import { Tables } from './Tables'
+import { useFirstMessage } from './useFirstMessage'
 import { VersionHistory } from './VersionHistory'
 
 const DEFAULT_WIDTH = 380
@@ -56,6 +57,9 @@ export function AppView({ app, topicId, onNavigate }: Props) {
         return () => useTurns.getState().close(driverId, topicId)
     }, [driverId, topicId, app.id])
 
+    // Whether the conversation has the app's tools; `null` while they are being offered.
+    const [offered, setOffered] = useState<{ key: string; ok: boolean }>()
+
     // While the app is open its conversation is offered the app's tools and the page's own, and
     // told what the app is now. Both are read again whenever the app changes.
     useEffect(() => {
@@ -80,8 +84,12 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 registerClientCategory(declared.category),
                 setTopicNotes(key, declared.notes),
             ]
+            setOffered({ key, ok: true })
         }
-        const failed = (e: unknown) => console.warn('app: its tools could not be offered', e)
+        const failed = (e: unknown) => {
+            console.warn('app: its tools could not be offered', e)
+            if (!stopped) setOffered((held) => (held?.key === key && held.ok ? held : { key, ok: false }))
+        }
         void offer().catch(failed)
         let unlisten: (() => void) | undefined
         void desktop
@@ -97,6 +105,13 @@ export function AppView({ app, topicId, onNavigate }: Props) {
             whenClosed(driverId, topicId, dropTools)
         }
     }, [driverId, topicId, app.id, app.current_version]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    useFirstMessage({
+        appId: app.id,
+        agentId: driverId,
+        topicId,
+        offered: driverId && offered?.key === topicKey(driverId, topicId) ? offered.ok : null,
+    })
 
     const [width, setWidth] = useState(() => read<number>(widthKey(app.id), DEFAULT_WIDTH))
     useEffect(() => setWidth(read<number>(widthKey(app.id), DEFAULT_WIDTH)), [app.id])
@@ -135,6 +150,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
     // Each press mounts the page's frame again.
     const [reloads, setReloads] = useState(0)
 
+    const building = useTurns((s) => !!driverId && busy(s.topics[topicKey(driverId, topicId)]))
     const subline = app.draft
         ? 'draft · nothing built yet'
         : `v${app.current_version} · ${app.locked ? 'locked' : `edited ${relativeTime(app.updated_at)}`}`
@@ -158,6 +174,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                         onStop={() => stopTest(app.id)}
                     />
                 )}
+                {app.draft && <IconButton variant="ghost" icon="pencil" aria-label="Name and icon" title="Name and icon" onClick={() => setDialog('rename')} />}
                 {!app.draft && !test && (
                     <IconButton variant="ghost" icon="refresh" aria-label="Reload app" title="Reload app" onClick={() => setReloads((n) => n + 1)} />
                 )}
@@ -208,7 +225,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
             <RemoveApp app={app} open={dialog === 'remove'} onClose={closeDialog} />
             <ExportApp app={app} open={dialog === 'export'} onClose={closeDialog} />
             <Tables app={app} open={dialog === 'data'} onClose={closeDialog} />
-            {app.draft ? <DraftEmpty driverName={driver?.name} /> : <AppPage app={app} topicId={topicId} reloads={reloads} />}
+            {app.draft ? <DraftEmpty driverName={driver?.name} building={building} /> : <AppPage app={app} topicId={topicId} reloads={reloads} />}
         </div>
     )
 

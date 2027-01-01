@@ -437,7 +437,12 @@ impl Routes<'_> {
     }
 
     fn create(&self, request: NewApp) -> Reply {
-        let (name, icon) = Self::details(&request.name, request.icon)?;
+        // Left unnamed, the driver suggests a name.
+        let name = checked(&request.name, "the name", MAX_NAME_CHARS, false)?;
+        let icon = match request.icon {
+            Some(icon) => Some(checked(&icon, "the icon", MAX_ICON_BYTES, false)?).filter(|i| !i.is_empty()),
+            None => None,
+        };
         if let Some(driver) = &request.driver {
             self.may_drive(driver)?;
         }
@@ -508,14 +513,29 @@ impl Routes<'_> {
             }
             _ => return Err(Fail::Invalid("last_topic is not a conversation of the app".into())),
         };
+        // What the person chose also beats what the driver had staged before.
+        let _staging = self.store.staging_guard();
+        if (name.is_some() || icon.is_some())
+            && let Some(mut staged) = self.store.staged(id)?
+        {
+            if name.is_some() {
+                staged.details.name = None;
+            }
+            if icon.is_some() {
+                staged.details.icon = None;
+            }
+            self.store.put_staged(id, &staged)?;
+        }
         let app = self
             .store
             .update(id, |app| {
                 if let Some(name) = name {
                     app.name = name;
+                    app.name_by_person = true;
                 }
                 if let Some(icon) = icon {
                     app.icon = Some(icon).filter(|i| !i.is_empty());
+                    app.icon_by_person = true;
                 }
                 if let Some(description) = description {
                     app.description = description;

@@ -20,11 +20,12 @@ app_save()
 ```
 
 - `app_write(path, content)` stages a whole text file; `index.html` is the page. `app_patch(path, edits=[{"find": "…", "replace": "…"}])` stages exact edits to one file, in order, all or nothing, each `find` exactly once; **prefer it to rewriting a file**. `app_remove(path)` stages removing a file.
-- `app_manifest(tools=…)` stages keyed changes to the page tools; `app_migrate(sql)` stages one migration; `app_details(name, icon, description)` stages the app's name, icon or description.
+- `app_manifest(tools=…)` stages keyed changes to the page tools; `app_migrate(sql)` stages one migration; `app_details(name, icon, description)` stages the app's name, icon or description (on a draft, name and icon apply at once).
 - Each staging tool answers `staged` with a summary of everything staged so far, or `invalid` with `problems` (the staged change stays as it was).
 - Staging builds on the **latest** version (also while the person runs an earlier one) and lasts across your turns and conversations until you save or call `app_discard()`. The client notes show it while it lasts. Nothing reaches the person or the database until `app_save()`.
 - Stage pieces in the order they depend on each other, and read before you patch anything you did not just write: `app_read(path="index.html")` reads what is staged. `app_read(part="staged")` shows what `app_save` would save; `app_read(diff_from=2)` shows what changed since version 2.
-- The first version needs `index.html`; the person has already named the app.
+- The first version needs `index.html`.
+- The person may not have named the app (the client notes say so). Then suggest a short name and an icon **first**, with `app_details`, before you build: a draft takes them at once. A name or icon the person set themselves is kept; pass `asked_by_person=true` only when they ask you in the chat to change it.
 - `icon` is a line-icon name such as `square-check`, `list`, `calendar`, `book`, `file`, `search`, `folder`. An unknown name shows the app's first letter.
 
 `app_save()` results: `saved` (with `migrations_applied` and `files`), `nothing_staged`, `invalid` (`problems` lists every one), `stale_base` (the app moved on since you began staging: `app_discard()` and stage again), `migration_failed` (nothing saved, the database unchanged), `locked`. Only `saved` clears the staged change; after the others it is kept, so fix it and save again. Try the version in the open app with `app_test_open` before you tell the person it works.

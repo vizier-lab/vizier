@@ -23,8 +23,10 @@ apps.
 
 There are two ways, and both are your action. An agent cannot put an app on your rail by itself.
 
-- Press **+** on the rail and choose **New app**. Give the app a name and an icon. It opens as a draft
-  with the agent you used last as its **driver**. Tell it what to build.
+- Press **+** on the rail and choose **New app**. Pick the agent that builds it, its **driver**, and
+  say what the app should do. The app opens as a draft, and what you wrote is the first message of its
+  chat. The driver suggests a name and icon; the pencil in the header changes them. A name or icon you
+  chose is never replaced unless you ask the driver in the chat.
 - On a page an agent drew in a conversation, press **Add to rail** and name it. The page becomes the
   app's first version, and that agent becomes its driver.
 

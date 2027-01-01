@@ -6,7 +6,6 @@ import { agentState, type Agent } from '../../api/endpoints/agents'
 import { assetSrc } from '../../lib/fileUrls'
 import { actionFor, faceOrder, faceState, greeting } from '../../lib/home'
 import { useAgents } from '../../stores/agents'
-import { useApps } from '../../stores/apps'
 import { useCapabilities } from '../../stores/capabilities'
 import { handoff } from '../../stores/handoff'
 import { useNav } from '../../stores/nav'
@@ -57,12 +56,12 @@ function AllTile({ hidden, onPick, phone }: { hidden: number; onPick: (id: strin
 
 /** The person's apps, which a phone has no rail to show. */
 function Apps({ agents }: { agents: Agent[] }) {
-    const nameApp = useApps((s) => s.name)
+    const navigate = useNavigate()
     const { apps } = useRailList(agents)
     const rows = apps.flatMap((e) => (e.type === 'row' ? [e.row] : e.rows))
     return (
         <section aria-label="Apps" className="flex flex-col gap-2 pt-12">
-            <SectionHeading label="Apps" onAdd={() => nameApp({ title: '' })} addLabel="New app" />
+            <SectionHeading label="Apps" onAdd={() => navigate('/new-app')} addLabel="New app" />
             {rows.map((e) => (
                 <AppRow
                     key={e.id}

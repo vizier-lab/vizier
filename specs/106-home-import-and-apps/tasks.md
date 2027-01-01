@@ -112,13 +112,13 @@
 
 **Independent Test**: one sentence, no name: the app is being built under a fitting name.
 
-- [ ] T039 [US6] In `app/src-tauri/src/apps/routes.rs` let `POST /apps` take an empty name ("Untitled app", `name_by_person` false) and make `PATCH` set the `*_by_person` flags; test in `routes_tests.rs`
-- [ ] T040 [US6] In `app/src-tauri/src/apps/tools/stage.rs` add `asked_by_person: bool` to `DetailsInput` (update its doc comments: they are what the model reads); keep a person's name or icon without it and list what was kept; on a draft with no version write name and icon to the record at once with `changed: Some("details")`. In `apps/commands.rs` `notes()` add the "no name yet" note. Tests in `apps/tools/tests.rs`
-- [ ] T041 [US6] Update `app/src-tauri/assets/app-guide.md`: the person may not have named the app; suggest name and icon first with `app_details`
-- [ ] T042 [US6] Create `webui/app/routes/new-app.tsx` [a5]: "What should this app do?", agent faces ("Built by"), composer at the foot; add `/new-app` to `routes.ts` and `screens/shell/pages.ts`. Keep the description in `webui/app/stores/appImport.ts`'s neighbour `webui/app/stores/appFirstMessage.ts`, create the draft and navigate to it
-- [ ] T043 [US6] In `webui/app/screens/apps/AppView.tsx` send the kept description **after** the app's client tools are registered and the connection is open; if it can't be sent, leave it in the chat's box (`webui/app/stores/chatDrafts.ts`). A draft's header shows the "Name and icon" button [a6]
-- [ ] T044 [US6] Point "New app" in `ShellRail.tsx`, the Apps section of `QuietHome.tsx` and any other `nameApp({ title: '' })` caller to `/new-app`; `NameApp.tsx` then serves only "Add to rail"
-- [ ] T045 [US6] Add a case to `app/src-tauri/tests/apps.rs`: a dummyplug agent names an unnamed draft with `app_details`, and cannot rename it after the person did
+- [X] T039 [US6] In `app/src-tauri/src/apps/routes.rs` let `POST /apps` take an empty name ("Untitled app", `name_by_person` false) and make `PATCH` set the `*_by_person` flags; test in `routes_tests.rs`
+- [X] T040 [US6] In `app/src-tauri/src/apps/tools/stage.rs` add `asked_by_person: bool` to `DetailsInput` (update its doc comments: they are what the model reads); keep a person's name or icon without it and list what was kept; on a draft with no version write name and icon to the record at once with `changed: Some("details")`. In `apps/commands.rs` `notes()` add the "no name yet" note. Tests in `apps/tools/tests.rs`
+- [X] T041 [US6] Update `app/src-tauri/assets/app-guide.md`: the person may not have named the app; suggest name and icon first with `app_details`
+- [X] T042 [US6] Create `webui/app/routes/new-app.tsx` [a5]: "What should this app do?", agent faces ("Built by"), composer at the foot; add `/new-app` to `routes.ts` and `screens/shell/pages.ts`. Keep the description in `webui/app/stores/appImport.ts`'s neighbour `webui/app/stores/appFirstMessage.ts`, create the draft and navigate to it
+- [X] T043 [US6] In `webui/app/screens/apps/AppView.tsx` send the kept description **after** the app's client tools are registered and the connection is open; if it can't be sent, leave it in the chat's box (`webui/app/stores/chatDrafts.ts`). A draft's header shows the "Name and icon" button [a6]
+- [X] T044 [US6] Point "New app" in `ShellRail.tsx`, the Apps section of `QuietHome.tsx` and any other `nameApp({ title: '' })` caller to `/new-app`; `NameApp.tsx` then serves only "Add to rail"
+- [X] T045 [US6] Add a case to `app/src-tauri/tests/apps.rs`: a dummyplug agent names an unnamed draft with `app_details`, and cannot rename it after the person did
 
 **Checkpoint**: quickstart §5.1–5.3.
 
