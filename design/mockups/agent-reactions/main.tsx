@@ -1,4 +1,4 @@
-// Personal chat › Reactions: an agent's emoji under the person's message. Everything is the real
+// Personal chat › Reactions: an agent's emoji on the corner of the person's bubble. Everything is the real
 // component except ReactPill, the one new piece. Send a message to see a reaction arrive.
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -14,7 +14,7 @@ type Reacts = Record<string, string[]>;
 /** Not a button under your own message: there is nothing to press. */
 function ReactPill({ reacts }: { reacts: Reacts }) {
   return (
-    <div className="flex w-max max-w-full flex-wrap items-center gap-6">
+    <div className="absolute -bottom-13 left-8 flex w-max items-center gap-4">
       {Object.entries(reacts).map(([emoji, by]) => {
         const agents = by.filter((x) => x !== "you");
         const names = by.map((x) => (x === "you" ? "You" : "Aria")).join(", ");
@@ -31,8 +31,10 @@ function ReactPill({ reacts }: { reacts: Reacts }) {
 }
 
 const Said = ({ time, text, reacts }: { time: string; text: string; reacts?: Reacts }) => (
-  <UserMessage name="You" seed="you" time={time} attachments={reacts && <ReactPill reacts={reacts} />}>
+  // Built for real, UserMessage takes `reactions` and puts them on its own bubble.
+  <UserMessage name="You" seed="you" time={time} className={reacts && "[&_[data-bubble]]:relative [&_[data-bubble]]:mb-13"}>
     <p>{text}</p>
+    {reacts && <ReactPill reacts={reacts} />}
   </UserMessage>
 );
 

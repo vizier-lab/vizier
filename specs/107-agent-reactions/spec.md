@@ -12,7 +12,7 @@
 
 A person in a personal chat can already react to an agent's reply, and the agent learns of it on its next turn (spec 013). The other direction exists only on Discord and Telegram, where an agent puts a native reaction on a person's message. In the WebUI, the desktop app and the HTTP API an agent has no way to react, and a person's message shows no reactions. The only way an agent can say "seen", "on it" or "done" there is to write a message.
 
-This feature lets an agent put an emoji on a person's message in a personal chat, at any point while it works, and shows it under that message.
+This feature lets an agent put an emoji on a person's message in a personal chat, at any point while it works, and shows it on that message.
 
 A "personal chat" here is a conversation between one person and one agent, held in the WebUI, the desktop app or over the HTTP API.
 
@@ -84,7 +84,7 @@ A person says "thanks, that's all" or "noted, I'll tell the team". The agent rea
 - **Names that collide**: an agent and a person with the same identifier are kept apart; their reactions are never merged, and one cannot remove the other's.
 - **The turn is stopped or fails after reacting**: the reaction stays. It was already seen.
 - **Conversation deleted or reset**: reactions go the same way as the messages they are on.
-- **A message with attachments or no words**: the reaction sits under what the message shows.
+- **A message with attachments or no words**: the reaction sits on the bubble's corner; a message with no words has no bubble, so it sits under what the message shows.
 - **The reacting agent has since been renamed or removed**: the reaction still shows, with whatever face and name are still known.
 - **Side chats**: nothing is reacted to, stored or shown, in the side chat or in the conversation beside it.
 - **Scheduled runs, dreams, reflections**: nobody is there to react to. Reacting is not offered, and an attempt (including from a script) is refused without storing anything. A reflection never adds a reaction to the chat it reads.
@@ -115,7 +115,7 @@ A person says "thanks, that's all" or "noted, I'll tell the team". The agent rea
 
 - **FR-011**: A reaction MUST appear to everyone viewing the conversation as soon as it is made, without waiting for the reply and without a reload, including on a message sent during the current page session.
 - **FR-012**: Reactions MUST survive a reload and a restart, and MUST be returned with the conversation by the HTTP API.
-- **FR-013**: Reactions under a person's message MUST show as a pill with the emoji and the reacting agent's small face; reactions by people show as a count. The pill names who reacted, including to assistive technology.
+- **FR-013**: Reactions on a person's message MUST show as a pill overlapping the bottom corner of its bubble, on the side away from the sender's face, with the emoji and the reacting agent's small face; reactions by people show as a count. The pill names who reacted, including to assistive technology.
 - **FR-014**: In a personal chat the person MUST NOT be able to react to their own messages. Reacting to the agent's replies stays as it is today.
 - **FR-015**: Reacting MUST NOT be listed as a step in the agent's activity trail.
 - **FR-016**: The shared message component of the design system MUST have a place for reactions on a person's message.
