@@ -87,7 +87,7 @@ export function DecisionRow({ id, title, state, note, options, onChoose, facts, 
                 ))}
               </ul>
             )}
-            <dl className="m-0 grid grid-cols-[72px_minmax(0,1fr)] gap-x-12 gap-y-6">
+            <dl className="m-0 grid grid-cols-[72px_minmax(0,1fr)] items-baseline gap-x-12 gap-y-6">
               {facts.map(
                 ({ label, text }) =>
                   text && (

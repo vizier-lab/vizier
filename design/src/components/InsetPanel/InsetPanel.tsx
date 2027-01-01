@@ -34,12 +34,13 @@ export const InsetPanel = forwardRef<HTMLDivElement, InsetPanelProps>(function I
         {bar ? <div className="flex min-w-0 flex-1">{bar}</div> : <h2 className="min-w-0 flex-1 truncate type-heading text-fg">{title}</h2>}
         <IconButton variant="ghost" icon="close" aria-label="Close" onClick={onClose} />
       </header>
-      {/* Reaches a little up behind the header, so what goes out does so below its title. */}
+      {/* Reaches a little up behind the header, so what goes out does so below its title. Positioned, so that
+          words only for a screen reader scroll with it, and can't make the panel itself scroll. */}
       <div
         data-melting={scrolled || undefined}
         style={{ "--melt-at": "12px" } as CSSProperties}
         onScroll={(e) => e.target === e.currentTarget && setScrolled(e.currentTarget.scrollTop > 0)}
-        className="-mt-12 flex min-h-0 flex-1 flex-col gap-12 overflow-y-auto px-20 pt-16 pb-20 melt-under"
+        className="relative -mt-12 flex min-h-0 flex-1 flex-col gap-12 overflow-y-auto px-20 pt-16 pb-20 melt-under"
       >
         {children}
       </div>

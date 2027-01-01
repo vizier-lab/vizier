@@ -95,8 +95,8 @@ export type PickerProps<T> = {
   maxHeight?: number;
   /** Fill the container: no border, ground or set width, and the list takes the height left. */
   fill?: boolean;
-  /** Panel width in px. */
-  width?: number;
+  /** Panel width in px, or as wide as its trigger when that is a field of a form or a panel. */
+  width?: number | "trigger";
   /** Which edge of the trigger the popup lines up with. */
   align?: "start" | "end";
   /** On a phone: opens as a sheet from the bottom with this title, instead of beside its trigger. */
@@ -412,7 +412,7 @@ export function Picker<T>({
         !filled && (trigger ? "surface-float shadow-popover" : "bg-surface"),
         className,
       )}
-      style={filled ? undefined : { width }}
+      style={filled ? undefined : { width: width === "trigger" ? "100%" : width }}
     >
       {header}
       <label className="flex items-center gap-8 border-b border-border px-14 py-12">
@@ -482,7 +482,7 @@ export function Picker<T>({
       ) : (
         <Presence>
           {open && (
-            <Floating key="picker" anchor={anchor ?? root} align={align}>
+            <Floating key="picker" anchor={anchor ?? root} align={align} width={width === "trigger" ? "anchor" : undefined}>
               {panel}
             </Floating>
           )}

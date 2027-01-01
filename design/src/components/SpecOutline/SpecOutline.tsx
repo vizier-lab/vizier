@@ -49,7 +49,7 @@ export function OutlineSection({ label, meta, current, open, onOpenChange, onSel
 export function OutlineNext({ label, meta }: { label: string; meta: string }) {
   return (
     <p className="flex items-baseline gap-8 py-4 pr-8">
-      <span className="ml-20 flex-1 type-ui-medium text-faint">{label}</span>
+      <span className="ml-20 flex-1 pl-8 type-ui-medium text-faint">{label}</span>
       <span className="type-mono-xs text-faint">{meta}</span>
     </p>
   );

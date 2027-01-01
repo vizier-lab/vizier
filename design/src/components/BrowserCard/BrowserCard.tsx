@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { Button } from "../Button/Button";
@@ -6,7 +6,8 @@ import { Modal } from "../Dialog/Dialog";
 import { DotField } from "../DotField/DotField";
 import { IconButton } from "../IconButton/IconButton";
 import { GlassEdge, PictureLight } from "../PictureLight/PictureLight";
-import { keyInput, modifiers, mouseButton, pagePoint, viewSize, type PageInput } from "./pageInput";
+import { DrivenPage, Marker, useBox } from "./LivePage";
+import { viewSize, type PageInput } from "./pageInput";
 
 /** `idle`: open, with nothing happening in it. */
 export type BrowserCardState = "working" | "idle" | "waiting" | "driving";
@@ -36,6 +37,11 @@ export type BrowserCardProps = {
    */
   elsewhere?: string;
   onTakeOver?: () => void;
+  /**
+   * The person has this browser elsewhere on screen, as their own. The card then only leads there:
+   * nobody takes over or hands back.
+   */
+  onOpen?: () => void;
   onDecline?: () => void;
   onHandBack?: () => void;
   onClose?: () => void;
@@ -55,118 +61,6 @@ const STATES: Record<BrowserCardState, { word: string; text: string; dot: string
   waiting: { word: "paused", text: "text-soft", dot: "bg-faint" },
   driving: { word: "you", text: "text-fg", dot: "bg-ink" },
 };
-
-/** The size `ref` is drawn at, while it is on the page. */
-function useBox(ref: RefObject<HTMLElement | null>, on: boolean): { width: number; height: number } | undefined {
-  const [box, setBox] = useState<{ width: number; height: number }>();
-  useEffect(() => {
-    const element = ref.current;
-    if (!on || !element || typeof ResizeObserver === "undefined") {
-      setBox(undefined);
-      return;
-    }
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      setBox((last) => (last?.width === width && last?.height === height ? last : { width, height }));
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref, on]);
-  return box;
-}
-
-const percent = (part: number, whole: number) => `${Math.min(100, Math.max(0, (part / whole) * 100))}%`;
-
-/** The agent's pointer over the page, with a ring where it acted. */
-function Marker({ frame, target }: Required<Pick<BrowserCardProps, "frame" | "target">>) {
-  const at = {
-    left: percent(target.x + target.w / 2, frame.width),
-    top: percent(target.y + target.h / 2, frame.height),
-  };
-  return (
-    <span aria-hidden className="pointer-events-none absolute transition-[left,top] duration-500 motion-reduce:transition-none" style={at}>
-      <span className="absolute -top-14 -left-14 size-28 animate-ping rounded-pill border-2 border-live motion-reduce:animate-none" />
-      <svg viewBox="0 0 24 24" className="absolute size-18 fill-ink stroke-ground drop-shadow-sm" strokeWidth={1.5} strokeLinejoin="round">
-        <path d="M3 2l15 9-6.5 1.5L8 19z" />
-      </svg>
-    </span>
-  );
-}
-
-/**
- * The live page as the person drives it: pointer, wheel and keys go to the page, not the app.
- * `escape` leaves Escape to the surface around it (the larger view closes on it).
- */
-function DrivenPage({
-  frame,
-  host,
-  onPageInput,
-  escape,
-  autoFocus,
-}: {
-  frame: NonNullable<BrowserCardProps["frame"]>;
-  host: string;
-  onPageInput: (input: PageInput) => void;
-  escape?: boolean;
-  autoFocus?: boolean;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const at = (e: { clientX: number; clientY: number }) =>
-    pagePoint({ x: e.clientX, y: e.clientY }, ref.current!.getBoundingClientRect(), frame);
-  const mouse = (type: "down" | "up" | "move", e: React.PointerEvent) =>
-    onPageInput({
-      kind: "mouse",
-      type,
-      ...at(e),
-      button: type === "move" ? "none" : mouseButton(e.button),
-      buttons: e.buttons,
-      clickCount: type === "move" ? 0 : Math.max(1, e.detail),
-      modifiers: modifiers(e),
-    });
-  // React's wheel listener is passive, and the chat must not scroll under the page.
-  useEffect(() => {
-    const viewport = ref.current;
-    if (!viewport) return;
-    const wheel = (e: WheelEvent) => {
-      e.preventDefault();
-      onPageInput({ kind: "wheel", ...at(e), dx: e.deltaX, dy: e.deltaY, modifiers: modifiers(e) });
-    };
-    viewport.addEventListener("wheel", wheel, { passive: false });
-    return () => viewport.removeEventListener("wheel", wheel);
-  });
-  useEffect(() => {
-    if (autoFocus) ref.current?.focus({ preventScroll: true });
-  }, [autoFocus]);
-  const key = (type: "down" | "up", e: React.KeyboardEvent) => {
-    if (e.nativeEvent.isComposing || (escape && e.key === "Escape")) return;
-    e.preventDefault();
-    onPageInput(keyInput(e, type));
-  };
-  return (
-    <div
-      ref={ref}
-      tabIndex={0}
-      role="application"
-      aria-label={`The page at ${host}, under your control`}
-      className="relative size-full cursor-default outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-      style={{ aspectRatio: `${frame.width} / ${frame.height}` }}
-      onPointerDown={(e) => {
-        e.preventDefault();
-        e.currentTarget.focus({ preventScroll: true });
-        e.currentTarget.setPointerCapture(e.pointerId);
-        mouse("down", e);
-      }}
-      onPointerUp={(e) => mouse("up", e)}
-      onPointerMove={(e) => mouse("move", e)}
-      onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={(e) => key("down", e)}
-      onKeyUp={(e) => key("up", e)}
-      onCompositionEnd={(e) => e.data && onPageInput({ kind: "text", text: e.data })}
-    >
-      <img src={frame.src} alt="" draggable={false} className="pointer-events-none size-full select-none object-contain object-top" />
-    </div>
-  );
-}
 
 /** The page's sound, on or off. */
 function SoundButton({ muted, onToggle }: { muted?: boolean; onToggle?: () => void }) {
@@ -263,6 +157,7 @@ export function BrowserCard({
   ask,
   elsewhere,
   onTakeOver,
+  onOpen,
   onDecline,
   onHandBack,
   onClose,
@@ -327,7 +222,8 @@ export function BrowserCard({
             {mark.word}
           </span>
           <SoundButton muted={muted} onToggle={onToggleSound} />
-          {onTakeOver && !waiting && state !== "driving" && (
+          {onOpen && !waiting && <IconButton variant="ghost" size="sm" icon="maximize" aria-label="Open in Browser" onClick={onOpen} />}
+          {onTakeOver && !onOpen && !waiting && state !== "driving" && (
             <IconButton variant="ghost" size="sm" icon="hand" aria-label="Take over the browser" onClick={onTakeOver} />
           )}
           {onClose && state !== "driving" && (
@@ -363,19 +259,19 @@ export function BrowserCard({
             <span className="truncate">{caption}</span>
           </span>
         )}
-        {onTakeOver && (state === "working" || state === "idle") && (
+        {(onOpen ?? onTakeOver) && (state === "working" || state === "idle") && (
           // The picture looks clickable, so it answers a click. A mouse shortcut only: the
           // keyboard has the button in the header.
           <button
             type="button"
             tabIndex={-1}
             aria-hidden
-            onClick={onTakeOver}
+            onClick={onOpen ?? onTakeOver}
             className="absolute inset-0 flex cursor-pointer items-center justify-center bg-panel/30 opacity-0 backdrop-blur-[6px] backdrop-saturate-150 transition-opacity hover:opacity-100 motion-reduce:transition-none"
           >
             <span className="inline-flex h-28 items-center gap-6 rounded-sm bg-ink pr-10 pl-8 type-small-strong text-ground shadow-dialog">
-              <Icon name="hand" size={13} />
-              {state === "working" ? "Take over (stops the agent)" : "Take over"}
+              <Icon name={onOpen ? "maximize" : "hand"} size={13} />
+              {onOpen ? "Open in Browser" : state === "working" ? "Take over (stops the agent)" : "Take over"}
             </span>
           </button>
         )}
@@ -386,9 +282,9 @@ export function BrowserCard({
               <span className="type-ui-strong text-fg">{ask?.title ?? "The agent needs you"}</span>
               {ask?.detail && <span className="type-small-para text-soft">{ask.detail}</span>}
               <span className="flex flex-wrap justify-center gap-8">
-                {onTakeOver && (
-                  <Button variant="primary" size="sm" icon="hand" onClick={onTakeOver}>
-                    Take over
+                {(onOpen ?? onTakeOver) && (
+                  <Button variant="primary" size="sm" icon={onOpen ? "maximize" : "hand"} onClick={onOpen ?? onTakeOver}>
+                    {onOpen ? "Open in Browser" : "Take over"}
                   </Button>
                 )}
                 {onDecline && (

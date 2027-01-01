@@ -24,6 +24,7 @@ const meta = {
     state: "waiting",
     preview: <Page />,
     onOpen: () => {},
+    onOpenInBrowser: () => {},
     onApprove: () => {},
     onAskForChanges: () => {},
   },
@@ -38,5 +39,5 @@ export const Approved: Story = { args: { state: "approved", note: "Approved 31 D
 /** The agent has been told what to change. It can still be approved as it is. */
 export const ChangesAskedFor: Story = { args: { state: "asked" } };
 /** A design kept somewhere else: there is nothing to draw here. */
-export const Link: Story = { args: { name: "Reading page", source: "figma.com/design/reading-page", preview: undefined } };
+export const Link: Story = { args: { name: "Reading page", source: "figma.com/design/reading-page", preview: undefined, onOpenInBrowser: undefined } };
 export const Missing: Story = { args: { state: "missing" } };

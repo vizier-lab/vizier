@@ -21,6 +21,7 @@ export type ProjectTreeSession = {
 };
 
 export type ProjectTreeBranch = {
+  /** Empty where the folder is on none, or has no git. */
   name: string;
   /** Checked out in a folder of its own. */
   worktree?: boolean;
@@ -34,8 +35,6 @@ export type ProjectTreeItem = {
   folder?: string;
   /** The branch checked out now, shown while it is closed. */
   branch?: string;
-  /** What steers the agent there: the preset, the instruction files. */
-  facts?: { key: string; label: string; title?: string; warn?: boolean; onSelect: () => void }[];
   branches: ProjectTreeBranch[];
   /** A "…" menu at the end of its row. */
   menu?: ReactNode;
@@ -47,9 +46,17 @@ export type ProjectTreeProps = {
   expanded: ReadonlySet<string>;
   onToggle: (id: string, open: boolean) => void;
   onOpenProject: () => void;
-  /** Starts a conversation on a branch. */
+  /** Starts a conversation on a branch; an empty name is the folder as it is. */
   onNewSession: (projectId: string, branch: string) => void;
+  /** Shows a delete button on a conversation's hover and focus. The caller confirms and removes it. */
+  onDeleteSession?: (projectId: string, key: string) => void;
 } & Omit<HTMLAttributes<HTMLElement>, "onToggle">;
+
+const NO_BRANCH = "No branch";
+const newOn = (branch: string) => (branch ? `New conversation on ${branch}` : "New conversation");
+
+/** The delete button takes the place of what a row ends with. */
+const GIVES_WAY = "group-focus-within/row:hidden group-hover/row:hidden";
 
 /** The one thing worth a glance: that it needs the person, that it works, or where its spec got to. One not begun is quiet. */
 function SessionState({ status, live }: Pick<ProjectTreeSession, "status" | "live">) {
@@ -64,7 +71,7 @@ function SessionState({ status, live }: Pick<ProjectTreeSession, "status" | "liv
 }
 
 /** The agent's open projects in its column, over its sessions: each with its conversations under the branch they work on. */
-export function ProjectTree({ projects, expanded, onToggle, onOpenProject, onNewSession, className, ...rest }: ProjectTreeProps) {
+export function ProjectTree({ projects, expanded, onToggle, onOpenProject, onNewSession, onDeleteSession, className, ...rest }: ProjectTreeProps) {
   return (
     <section aria-label="Projects" className={cx("flex min-h-0 flex-col", className)} {...rest}>
       <header className="flex h-24 shrink-0 items-center justify-between px-10">
@@ -86,34 +93,19 @@ export function ProjectTree({ projects, expanded, onToggle, onOpenProject, onNew
               </div>
               {open && (
                 <div className="flex flex-col gap-4 pb-6">
-                  {!!p.facts?.length && (
-                    <div className="flex flex-wrap gap-4 pr-10 pl-24">
-                      {p.facts.map((f) => (
-                        <button
-                          key={f.key}
-                          type="button"
-                          title={f.title}
-                          onClick={f.onSelect}
-                          className={cx("h-20 max-w-full truncate rounded-xs border px-6 type-mono-xs transition-colors hover:bg-surface hover:text-fg", f.warn ? "border-retrying-line text-retrying" : "border-border text-muted")}
-                        >
-                          {f.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                   {p.branches.map((b) => (
-                    <div key={b.name} role="group" aria-label={b.name}>
+                    <div key={b.name} role="group" aria-label={b.name || NO_BRANCH}>
                       <div className="flex h-24 items-center gap-6 pr-4 pl-24 type-mono-xs text-faint">
                         <Icon name="git-branch" size={11} className="shrink-0" />
-                        <span title={b.name} className="min-w-0 truncate">
-                          {b.name}
+                        <span title={b.name || NO_BRANCH} className="min-w-0 truncate">
+                          {b.name || NO_BRANCH}
                         </span>
                         {b.worktree && <Badge title="In a worktree of its own">wt</Badge>}
-                        <IconButton size="sm" variant="ghost" icon="plus" aria-label={`New conversation on ${b.name}`} title={`New conversation on ${b.name}`} className="ml-auto" onClick={() => onNewSession(p.id, b.name)} />
+                        <IconButton size="sm" variant="ghost" icon="plus" aria-label={newOn(b.name)} title={newOn(b.name)} className="ml-auto" onClick={() => onNewSession(p.id, b.name)} />
                       </div>
                       {b.sessions.map((s) => (
+                        <div key={s.key} className="group/row relative">
                         <a
-                          key={s.key}
                           href={s.href}
                           aria-current={s.active ? "page" : undefined}
                           className={cx("flex h-30 items-center gap-8 rounded-lg pr-10 pl-24 transition-colors", s.active ? "bg-surface text-fg" : "text-muted hover:bg-surface/60 hover:text-soft")}
@@ -121,12 +113,26 @@ export function ProjectTree({ projects, expanded, onToggle, onOpenProject, onNew
                           <SessionState status={s.status} live={s.live} />
                           <span className={cx("min-w-0 flex-1 truncate", s.active ? "type-ui-medium" : "type-ui")}>{s.title}</span>
                           {!!s.unread && (
-                            <Badge tone="rank" aria-label={`${s.unread} unread`}>
+                            <Badge tone="rank" aria-label={`${s.unread} unread`} className={cx(onDeleteSession && GIVES_WAY)}>
                               {s.unread > 99 ? "99+" : s.unread}
                             </Badge>
                           )}
-                          {s.fact && <span className="shrink-0 type-mono-xs text-faint">{s.fact}</span>}
+                          {s.fact && <span className={cx("shrink-0 type-mono-xs text-faint", onDeleteSession && GIVES_WAY)}>{s.fact}</span>}
+                          {/* Holds the button's room while it shows, so a long title is cut before it. */}
+                          {onDeleteSession && <span aria-hidden className="hidden w-20 shrink-0 group-focus-within/row:block group-hover/row:block" />}
                         </a>
+                        {onDeleteSession && (
+                          <button
+                            type="button"
+                            aria-label={`Delete ${s.title}`}
+                            title="Delete conversation"
+                            onClick={() => onDeleteSession(p.id, s.key)}
+                            className="absolute top-1/2 right-6 grid size-24 -translate-y-1/2 place-items-center rounded-md text-faint opacity-0 transition-[opacity,color,background-color] group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:bg-raised hover:text-failed focus-visible:opacity-100"
+                          >
+                            <Icon name="trash" size={13} />
+                          </button>
+                        )}
+                        </div>
                       ))}
                     </div>
                   ))}

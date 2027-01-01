@@ -15,10 +15,6 @@ const meta = {
         name: "vizier",
         folder: "~/projects/vizier",
         branch: "master",
-        facts: [
-          { key: "preset", label: "balanced", title: "Permissions, from .vizier/settings.json", onSelect: none },
-          { key: "AGENTS.md", label: "AGENTS.md", title: "Instructions the agent follows here", onSelect: none },
-        ],
         branches: [
           { name: "master", sessions: [{ key: "a", title: "Fix typo in the readme", href: "#a" }, { key: "b", title: "Retry failed webhooks", href: "#b", status: "broken", fact: "2/3" }] },
           { name: "fix-stream-backpressure", worktree: true, sessions: [{ key: "c", title: "Survive dropped clients", href: "#c", active: true, live: true, status: "waiting", fact: "2/4" }] },
@@ -30,6 +26,7 @@ const meta = {
     onToggle: none,
     onOpenProject: none,
     onNewSession: none,
+    onDeleteSession: none,
   },
   decorators: [(Story) => <div className="w-256 bg-shell p-8">{Story()}</div>],
 } satisfies Meta<typeof ProjectTree>;
@@ -50,7 +47,12 @@ export const Default: Story = {
   },
 };
 
-/** The settings can't be used, so the project runs as cautious. */
-export const Warning: Story = {
-  args: { projects: [{ id: "p1", name: "vizier", facts: [{ key: "preset", label: "cautious", warn: true, onSelect: none }], branches: [{ name: "master", sessions: [{ key: "a", title: "Fix typo", href: "#a", unread: 2 }] }] }] },
+/** Replies nobody has read yet. */
+export const Unread: Story = {
+  args: { projects: [{ id: "p1", name: "vizier", branches: [{ name: "master", sessions: [{ key: "a", title: "Fix typo", href: "#a", unread: 2 }] }] }] },
+};
+
+/** A folder without git. */
+export const NoGit: Story = {
+  args: { projects: [{ id: "p1", name: "pacman", branches: [{ name: "", sessions: [{ key: "a", title: "Build the maze", href: "#a" }] }] }] },
 };

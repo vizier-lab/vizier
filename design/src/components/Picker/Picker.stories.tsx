@@ -354,3 +354,39 @@ export const WithRail: Story = {
     );
   },
 };
+
+/** In a narrow panel the list is exactly as wide as the field it opens from. */
+export const AsWideAsItsTrigger: Story = {
+  args: {} as never,
+  render: function Render() {
+    const all = ["Survive dropped clients", "Dark mode", "Share a conversation"];
+    const [value, setValue] = useState(all[0]);
+    const [q, setQ] = useState("");
+    return (
+      <div className="flex w-340 flex-col *:w-full">
+        <Picker
+          label="Specs"
+          width="trigger"
+          itemHeight={36}
+          open
+          trigger={
+            <button type="button" className="flex h-34 w-full items-center gap-8 rounded-md border border-border well shadow-well pr-10 pl-12 text-left type-ui-medium text-fg">
+              <span className="min-w-0 flex-1 truncate">{value}</span>
+              <Icon name="chevron-down" size={14} tone="muted" />
+            </button>
+          }
+          search={{ placeholder: "Find a spec", total: all.length, value: q, onChange: setQ }}
+          selectedKey={value}
+          sections={[{ items: all.filter((name) => name.toLowerCase().includes(q.toLowerCase())) }]}
+          getKey={(name) => name}
+          renderItem={(name, { query }) => (
+            <span className="min-w-0 flex-1 truncate type-ui text-fg">
+              <HighlightMatch text={name} query={query} />
+            </span>
+          )}
+          onSelect={setValue}
+        />
+      </div>
+    );
+  },
+};
