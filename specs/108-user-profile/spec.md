@@ -124,6 +124,7 @@ The menu on one's face in the rail opens the profile or the avatar editor direct
 - **Photo that cannot be loaded** (storage unavailable): the drawn face is shown instead of a broken picture.
 - **Saved face names a part this client cannot draw** (newer server, older client): the default for that part is used; the face never fails to appear.
 - **Two windows editing at once**: the last save wins, field by field where only some fields were changed.
+- **Two people in a group write at nearly the same time**: the answer in progress carries only the notes of whoever started it; the other person's are used when a message of theirs starts an answer.
 - **Account deleted while its card or name is on screen**: history keeps the username it was written with, drawn with a generic drawn face and no card. A later account reusing that username must not have its face or card attached to the old messages.
 - **Messages from an unlinked platform account**: shown as today; no profile, no card.
 - **Storage cleanup**: a photo in use is never treated as an unused file.
@@ -147,7 +148,7 @@ The menu on one's face in the rail opens the profile or the avatar editor direct
 **What agents receive**
 
 - **FR-009**: When an agent answers a message from a signed-in person or a proven linked account, it MUST receive that sender's display name, username, bio and notes as they are at that moment.
-- **FR-010**: An agent MUST receive notes only of the person whose message it is answering, and of no one else, its owner included. Helpers the agent starts to answer that message MAY receive them; a different agent it consults or delegates to does not.
+- **FR-010**: An agent MUST receive notes only of the person whose message it is answering, and of no one else, its owner included: never the notes of more than one person at a time. If someone else's message joins an answer already in progress, that answer keeps only the notes of the person who started it. Helpers the agent starts to answer that message MAY receive them; a different agent it consults or delegates to does not.
 - **FR-011**: Turns that no person sent (scheduled tasks, triggers, webhooks, reflections, dreams) MUST carry no notes. So MUST messages sent with a limited access key, and messages an app's page sent on the person's behalf.
 - **FR-012**: Name, bio and notes MUST reach the model marked as information the person wrote about themselves, quoted so that the text cannot pose as part of the agent's own instructions. They MUST NOT change permissions, identity or who owns what.
 - **FR-013**: The agent MUST be told that the notes are private to that person and not to repeat them where others read along, such as a group channel.
