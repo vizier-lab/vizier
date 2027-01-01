@@ -37,16 +37,23 @@ export type UserMessageProps = {
   side?: "right" | "left";
   /** It names the signed-in person: a lapis edge on the bubble. */
   mentioned?: boolean;
+  /**
+   * `ReactionMark`s: over the bubble's bottom corner, on the side away from the face. With no
+   * words there is no bubble, and they sit under the attachments.
+   */
+  reactions?: ReactNode;
 } & HTMLAttributes<HTMLDivElement>;
 
 /**
  * A person's message, right-aligned: a meta row (time, name, avatar), the words in a flat bubble
  * whose square corner is under the face, then what came with them.
  */
-export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill, from, references, attachments, queued, side = "right", mentioned, className, children, ...rest }: UserMessageProps) {
+export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill, from, references, attachments, queued, side = "right", mentioned, reactions, className, children, ...rest }: UserMessageProps) {
   const left = side === "left";
   const words = Children.toArray(children).length > 0;
   const about = !!references || !!skill;
+  const bubble = words || about;
+  const reacted = Children.toArray(reactions).length > 0;
   const tag = sender === "connected" ? (
     <span className="flex items-center gap-4 type-mono-xs text-live-text">
       <Icon name="check" size={11} />
@@ -78,7 +85,7 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
         )}
         {!left && <Avatar name={seed ?? name} src={avatarSrc} size="xs" square />}
       </div>
-      {(words || about) && (
+      {bubble && (
         <div
           data-bubble
           className={cx(
@@ -86,6 +93,7 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
             left ? "rounded-tl-none" : "rounded-tr-none",
             queued ? "border-dashed" : "bg-surface in-data-backdrop:surface-lifted",
             mentioned && "border-l-2 border-l-rank",
+            reacted && "relative mb-14",
           )}
         >
           {references}
@@ -95,11 +103,21 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
               {children}
             </div>
           )}
+          {reacted && (
+            <div data-reactions className={cx("absolute -bottom-13 flex w-max items-center gap-4", left ? "right-8" : "left-8")}>
+              {reactions}
+            </div>
+          )}
         </div>
       )}
       {attachments && (
         <div data-attachments className={cx("flex w-full max-w-480 min-w-0 flex-col gap-8", left ? "items-start" : "items-end")}>
           {attachments}
+        </div>
+      )}
+      {reacted && !bubble && (
+        <div data-reactions className="flex items-center gap-4">
+          {reactions}
         </div>
       )}
       {queued?.failed && <SendNowFailed />}

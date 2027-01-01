@@ -3,8 +3,9 @@ use anyhow::Result;
 
 
 use crate::{
-    schema::{ReactionEntry, SessionHistory},
+    schema::{ReactionEntry, ReactorKind, SessionHistory},
     storage::{
+        fence::Scope,
         reaction::{Platform, ReactionStorage, Reactor},
         sqlite::{
             SqlStorage,
@@ -13,38 +14,56 @@ use crate::{
     },
 };
 
+impl SqlStorage {
+    fn fence_agent_reactor(&self, conn: &sql::Connection, reactor: &Reactor) -> Result<()> {
+        match reactor.kind {
+            ReactorKind::Agent => {
+                super::fence::check_fence(conn, &self.fences, &Scope::Agent(reactor.id.clone()))
+            }
+            ReactorKind::Person => Ok(()),
+        }
+    }
+}
+
 #[async_trait::async_trait]
 impl ReactionStorage for SqlStorage {
     async fn add_reaction(&self, history_uid: &str, reactor: &Reactor, emoji: &str) -> Result<()> {
         let conn = self.conn.lock()?;
-        conn.execute(
+        let tx = conn.unchecked_transaction()?;
+        self.fence_agent_reactor(&tx, reactor)?;
+        tx.execute(
             "INSERT INTO message_reaction
-                (history_uid, reactor_id, reactor_name, emoji, added_at)
-             VALUES (?1, ?2, ?3, ?4, ?5)
+                (history_uid, reactor_kind, reactor_id, reactor_name, emoji, added_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT DO NOTHING",
             params![
                 history_uid,
+                reactor.kind.as_str(),
                 reactor.id,
                 reactor.name,
                 emoji,
                 crate::time::now().timestamp_millis()
             ],
         )?;
+        tx.commit()?;
         Ok(())
     }
 
     async fn remove_reaction(
         &self,
         history_uid: &str,
-        reactor_id: &str,
+        reactor: &Reactor,
         emoji: &str,
     ) -> Result<()> {
         let conn = self.conn.lock()?;
-        conn.execute(
+        let tx = conn.unchecked_transaction()?;
+        self.fence_agent_reactor(&tx, reactor)?;
+        tx.execute(
             "DELETE FROM message_reaction
-             WHERE history_uid = ?1 AND reactor_id = ?2 AND emoji = ?3",
-            params![history_uid, reactor_id, emoji],
+             WHERE history_uid = ?1 AND reactor_kind = ?2 AND reactor_id = ?3 AND emoji = ?4",
+            params![history_uid, reactor.kind.as_str(), reactor.id, emoji],
         )?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -66,7 +85,7 @@ impl ReactionStorage for SqlStorage {
     async fn list_reactions(&self, history_uid: &str) -> Result<Vec<ReactionEntry>> {
         let conn = self.conn.lock()?;
         let mut stmt = conn.prepare(
-            "SELECT reactor_id, reactor_name, emoji FROM message_reaction
+            "SELECT reactor_id, reactor_name, emoji, reactor_kind FROM message_reaction
              WHERE history_uid = ?1 ORDER BY added_at, rowid",
         )?;
         let reactions = stmt
@@ -75,6 +94,7 @@ impl ReactionStorage for SqlStorage {
                     user_id: row.get(0)?,
                     user_name: row.get(1)?,
                     emoji: row.get(2)?,
+                    kind: ReactorKind::from_stored(&row.get::<_, String>(3)?),
                 })
             })?
             .collect::<sql::Result<Vec<_>>>()?;
@@ -243,6 +263,7 @@ mod tests {
 
     fn alice() -> Reactor {
         Reactor {
+            kind: ReactorKind::Person,
             id: "alice".to_string(),
             name: Some("Alice".to_string()),
         }
@@ -315,12 +336,68 @@ mod tests {
     async fn removing_an_absent_reaction_never_adds_one() {
         let (storage, _dir) = setup();
         let uid = reply(&storage).await;
-        storage.remove_reaction(&uid, "alice", "👍").await.unwrap();
+        storage.remove_reaction(&uid, &alice(), "👍").await.unwrap();
         assert!(storage.list_reactions(&uid).await.unwrap().is_empty());
 
         storage.add_reaction(&uid, &alice(), "👍").await.unwrap();
-        storage.remove_reaction(&uid, "alice", "👍").await.unwrap();
+        storage.remove_reaction(&uid, &alice(), "👍").await.unwrap();
         assert!(storage.list_reactions(&uid).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_agent_and_a_person_of_one_id_are_kept_apart() {
+        let (storage, _dir) = setup();
+        let uid = reply(&storage).await;
+        let agent = Reactor { kind: ReactorKind::Agent, ..alice() };
+        storage.add_reaction(&uid, &alice(), "👍").await.unwrap();
+        storage.add_reaction(&uid, &agent, "👍").await.unwrap();
+        let kinds = |list: &[ReactionEntry]| list.iter().map(|r| r.kind).collect::<Vec<_>>();
+        let both = vec![ReactorKind::Person, ReactorKind::Agent];
+        assert_eq!(kinds(&storage.list_reactions(&uid).await.unwrap()), both);
+        let listed = storage.list_session_history(session(), None, None, None).await.unwrap();
+        assert_eq!(kinds(&listed[0].reactions), both);
+
+        storage.remove_reaction(&uid, &agent, "👍").await.unwrap();
+        assert_eq!(kinds(&storage.list_reactions(&uid).await.unwrap()), vec![ReactorKind::Person]);
+    }
+
+    #[tokio::test]
+    async fn a_table_without_the_kind_is_rebuilt_once() {
+        let (storage, _dir) = setup();
+        let uid = reply(&storage).await;
+        let conn = storage.conn.lock().unwrap();
+        conn.execute_batch(
+            "DROP TABLE message_reaction;
+             CREATE TABLE message_reaction (
+                history_uid  TEXT NOT NULL REFERENCES session_history(uid) ON DELETE CASCADE,
+                reactor_id   TEXT NOT NULL,
+                reactor_name TEXT,
+                emoji        TEXT NOT NULL,
+                added_at     INTEGER NOT NULL,
+                PRIMARY KEY (history_uid, reactor_id, emoji)
+             );",
+        )
+        .unwrap();
+        for emoji in ["👍", "🎉"] {
+            conn.execute(
+                "INSERT INTO message_reaction VALUES (?1, 'alice', 'Alice', ?2, 7)",
+                params![uid, emoji],
+            )
+            .unwrap();
+        }
+        for _ in 0..2 {
+            conn.with_rusqlite(init_reaction_schema).unwrap().unwrap();
+        }
+        drop(conn);
+
+        let reactions = storage.list_reactions(&uid).await.unwrap();
+        assert_eq!(emojis(&reactions), vec!["👍", "🎉"]);
+        assert!(reactions.iter().all(|r| r.kind == ReactorKind::Person));
+        assert_eq!(reactions[0].user_name.as_deref(), Some("Alice"));
+        // The new key is in place, not only the column.
+        let agent = Reactor { kind: ReactorKind::Agent, ..alice() };
+        storage.add_reaction(&uid, &agent, "👍").await.unwrap();
+        assert_eq!(storage.list_reactions(&uid).await.unwrap().len(), 3);
     }
 
     #[tokio::test]
@@ -328,6 +405,7 @@ mod tests {
         let (storage, _dir) = setup();
         let uid = reply(&storage).await;
         let bob = Reactor {
+            kind: ReactorKind::Person,
             id: "bob".to_string(),
             name: None,
         };
@@ -446,6 +524,7 @@ mod tests {
     crate::postgres_tests!(
         adding_twice_keeps_one_row,
         removing_an_absent_reaction_never_adds_one,
+        an_agent_and_a_person_of_one_id_are_kept_apart,
         clearing_one_emoji_leaves_the_others,
         platform_links_resolve_to_their_entry,
     );

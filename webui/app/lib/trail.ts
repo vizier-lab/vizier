@@ -72,6 +72,23 @@ function push(trail: TrailEvent[], event: TrailEvent): void {
   trail.push(event)
 }
 
+/** An agent's reaction shows on the message it is on, so its call is no step of the work. */
+export const REACT_TOOL = 'react_to_message'
+
+/** A turn that reacted and ended with nothing to say. */
+export function onlyReacted(turn: Turn): boolean {
+  const response = turn.outcome?.content.Response
+  const content = response?.content
+  return (
+    !!turn.reacted &&
+    typeof content === 'object' &&
+    content !== null &&
+    'message' in content &&
+    !content.message.content.trim() &&
+    !response?.attachments?.length
+  )
+}
+
 /**
  * The trail event one history entry produces, or `null` for an entry that is not part of a
  * trail — a request, a message, an outcome, a divider, or a kind this version does not know.
@@ -84,6 +101,8 @@ function historyEvent(entry: ChatMessage): TrailEvent | null {
   }
   const call = content.ToolCall
   if (!call) return null
+
+  if (call.name === REACT_TOOL) return null
 
   const args = asArgs(call.arguments)
 
@@ -311,6 +330,7 @@ export function groupHistory(entries: ChatMessage[]): Turn[] {
       continue
     }
 
+    if (open && content.ToolCall?.name === REACT_TOOL) open.reacted = true
     const event = historyEvent(entry)
     if (!event) continue
 
@@ -472,6 +492,7 @@ export function liveEvent(content: VizierResponseContent, id: string): TrailEven
 
   if ('tool_choice' in content) {
     const { name, args } = content.tool_choice
+    if (name === REACT_TOOL) return null
     const argsObj = asArgs(args)
 
     if (name === 'think') {

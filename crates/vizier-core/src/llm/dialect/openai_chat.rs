@@ -88,11 +88,6 @@ impl Dialect for OpenAiChat {
                 });
             }
         }
-        if content.is_empty() {
-            return Err(LlmError::Decode(
-                "response contained no message or tool call (empty)".into(),
-            ));
-        }
 
         let finish_reason = super::finish_reason(
             body.pointer("/choices/0/finish_reason").and_then(Value::as_str),
@@ -331,6 +326,7 @@ mod tests {
     #[test]
     fn encodes_text_tools_and_choice() {
         let body = encode(CompletionRequest {
+            accept_empty: false,
             messages: vec![Message::system("sys"), Message::user_text("hi").unwrap()],
             tools: vec![ToolDefinition {
                 name: "t".into(),

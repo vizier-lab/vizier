@@ -1588,15 +1588,17 @@ fn init_history_baseline(conn: &Connection) -> Result<()> {
 /// `message_reaction`, clearing the blob's array. It needs no marker: after one run no row
 /// has a non-empty array left, so a second run finds nothing to do.
 pub fn init_reaction_schema(conn: &Connection) -> Result<()> {
+    add_reactor_kind(conn)?;
     conn.execute_batch(
         "
         CREATE TABLE IF NOT EXISTS message_reaction (
             history_uid  TEXT NOT NULL REFERENCES session_history(uid) ON DELETE CASCADE,
+            reactor_kind TEXT NOT NULL DEFAULT 'person',
             reactor_id   TEXT NOT NULL,
             reactor_name TEXT,
             emoji        TEXT NOT NULL,
             added_at     INTEGER NOT NULL,
-            PRIMARY KEY (history_uid, reactor_id, emoji)
+            PRIMARY KEY (history_uid, reactor_kind, reactor_id, emoji)
         );
         CREATE INDEX IF NOT EXISTS idx_reaction_uid ON message_reaction(history_uid);
 
@@ -1655,6 +1657,43 @@ pub fn init_reaction_schema(conn: &Connection) -> Result<()> {
     }
     tx.commit()?;
 
+    Ok(())
+}
+
+/// Rebuild a `message_reaction` made before agents could react, whose rows are all people's:
+/// `reactor_kind` is part of the primary key, which SQLite cannot alter. Tracked for removal
+/// in #82.
+fn add_reactor_kind(conn: &Connection) -> Result<()> {
+    let (columns, has_kind): (i64, i64) = conn.query_row(
+        "SELECT COUNT(*), COALESCE(SUM(name = 'reactor_kind'), 0)
+         FROM pragma_table_info('message_reaction')",
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    if columns == 0 || has_kind > 0 {
+        return Ok(());
+    }
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(
+        "
+        CREATE TABLE message_reaction_new (
+            history_uid  TEXT NOT NULL REFERENCES session_history(uid) ON DELETE CASCADE,
+            reactor_kind TEXT NOT NULL DEFAULT 'person',
+            reactor_id   TEXT NOT NULL,
+            reactor_name TEXT,
+            emoji        TEXT NOT NULL,
+            added_at     INTEGER NOT NULL,
+            PRIMARY KEY (history_uid, reactor_kind, reactor_id, emoji)
+        );
+        INSERT INTO message_reaction_new (history_uid, reactor_id, reactor_name, emoji, added_at)
+            SELECT history_uid, reactor_id, reactor_name, emoji, added_at FROM message_reaction
+            WHERE history_uid IN (SELECT uid FROM session_history)
+            ORDER BY rowid;
+        DROP TABLE message_reaction;
+        ALTER TABLE message_reaction_new RENAME TO message_reaction;
+        ",
+    )?;
+    tx.commit()?;
     Ok(())
 }
 

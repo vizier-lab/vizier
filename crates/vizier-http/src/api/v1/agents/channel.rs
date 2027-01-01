@@ -915,6 +915,7 @@ pub(crate) async fn webui_reaction(
     let change = ReactionChange {
         target: ReactionTarget::History(payload.message_uid.clone()),
         reactor: Reactor {
+            kind: vizier_core::schema::ReactorKind::Person,
             id: username,
             name: None,
         },

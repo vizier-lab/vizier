@@ -153,6 +153,8 @@ pub struct CompletionRequest {
     /// `Some(ToolChoice::None)` asks for a text-only answer.
     pub tool_choice: Option<ToolChoice>,
     pub max_tokens: Option<u64>,
+    /// A reply with no text and no tool call is an answer, not a failure to retry.
+    pub accept_empty: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -459,7 +459,17 @@ A request may also declare tools of the client's own (`client_tools`), which the
 { "reaction": { "message_uid": "…", "emoji": "👍", "action": "added" } }
 ```
 
-Records a reaction on a stored message and forwards a `reaction` request to the agent.
+Records a reaction on a reply of the agent's. Your own messages cannot be reacted to this way. The agent reads it on its next turn; a reaction never starts one.
+
+### Server → client: reactions
+
+```json
+{ "reactions": { "message_uid": "…", "reactions": [{ "user_id": "aria", "user_name": "Aria", "emoji": "👀", "kind": "agent" }] } }
+```
+
+The full set of reactions on one message, sent whenever it changes. Agents react to the messages you send too, often while they are still working, so `message_uid` can name either side's message. `kind` is `person` or `agent`. History entries carry the same list in `reactions`.
+
+An agent may react and say nothing more: the turn then ends with a reply whose `content` is empty.
 
 ### Server → client: response stream
 

@@ -410,6 +410,7 @@ impl VizierAgent {
             interactive: false,
             asker: Default::default(),
             run_choice: None,
+            reactions: Default::default(),
             dream_sources: vec![],
             secret_redactor: tools.integrations.redactor(),
             // Marks the check, and drops every turn-ending tool: a check has no turn to end.
@@ -1090,6 +1091,7 @@ impl VizierAgent {
             interactive: crate::agents::tools::is_interactive_turn(&req.content, &session),
             asker: crate::agents::asker::Asker::from_request(&req),
             run_choice: Some(turn_model.choice().clone()),
+            reactions: Default::default(),
             dream_sources: vec![],
             secret_redactor: tools.integrations.redactor(),
             detached: false,
@@ -1219,6 +1221,10 @@ impl VizierAgent {
                 }
             }
         };
+        if req.is_person_message() {
+            ctx.reactions.turn_message = request_uid.clone();
+        }
+        ctx.reactions.restore(resume_steps.as_deref().unwrap_or_default());
         self.label_attachments(
             &session,
             &attachment_names,
@@ -1664,7 +1670,7 @@ impl VizierAgent {
         let mut turn_depth = turn_depth;
         let max_turn_depth = self.config.thinking_depth;
         let tools = snapshot
-            .tools()
+            .tools(&ctx.session)
             .await
             .map_err(|e| (e, full_history.clone()))?;
 
@@ -1736,8 +1742,11 @@ impl VizierAgent {
 
             // The model gets the narrowed view; `full_history` keeps the full record,
             // which is what storage and the WebUI are served from.
-            let (completion, pruned) =
+            let (mut completion, pruned) =
                 pruned_completion_request(&history, &message, &tools, wrapping_up);
+            // A reaction that still stands can be the whole answer.
+            let reacted = ctx.reactions.standing();
+            completion.accept_empty = reacted;
             // The span ends with the last request's numbers: pruning is one-way, so that is
             // the turn's state.
             tracing::Span::current()
@@ -1783,7 +1792,7 @@ impl VizierAgent {
             }
             let (choices, usage) = (response.content, response.usage);
             let choices = if wrapping_up {
-                answer_without_tool_calls(choices)
+                answer_without_tool_calls(choices, reacted)
             } else {
                 choices
             };
@@ -2476,7 +2485,7 @@ impl VizierAgent {
         let snapshot = self.current_tools().await;
         // A dream is in code mode like any turn: the model is offered the sandbox tools, and its
         // scripts reach only the dream toolset (`turn_catalogue` filters on `in_dream`).
-        let tools = snapshot.tools().await?;
+        let tools = snapshot.tools(&session).await?;
 
         let mut req = req;
         if let Some(hooks) = hooks.clone() {
@@ -2517,6 +2526,7 @@ impl VizierAgent {
             consultation_chain: vec![],
             deadline: None,
             run_choice: Some(model.choice().clone()),
+            reactions: Default::default(),
             dream_sources,
             secret_redactor: snapshot.integrations.redactor(),
             detached: false,
@@ -2637,7 +2647,7 @@ impl VizierAgent {
                 }
                 let usage = response.usage;
                 let choices = if wrapping_up {
-                    answer_without_tool_calls(response.content)
+                    answer_without_tool_calls(response.content, false)
                 } else {
                     response.content
                 };
@@ -2974,6 +2984,7 @@ fn request_from(
         tools: tools.to_vec(),
         tool_choice: answer_only.then_some(ToolChoice::None),
         max_tokens: None,
+        accept_empty: false,
     }
 }
 
@@ -3067,7 +3078,7 @@ fn with_wrap_up_note(message: Message, thinking_depth: usize) -> Message {
 /// A call would never get a result, and a call without one breaks the next request on
 /// providers that check the pairing (#63). Some providers ignore `tool_choice: none`, so a
 /// reply may be nothing but calls; it then says the turn ran out of steps.
-fn answer_without_tool_calls(choices: Vec<AssistantPart>) -> Vec<AssistantPart> {
+fn answer_without_tool_calls(choices: Vec<AssistantPart>, accept_empty: bool) -> Vec<AssistantPart> {
     let mut kept: Vec<AssistantPart> = choices
         .into_iter()
         .filter(|choice| !matches!(choice, AssistantPart::ToolCall { .. }))
@@ -3075,7 +3086,7 @@ fn answer_without_tool_calls(choices: Vec<AssistantPart>) -> Vec<AssistantPart> 
     let has_text = kept
         .iter()
         .any(|choice| matches!(choice, AssistantPart::Text(text) if !text.trim().is_empty()));
-    if !has_text {
+    if !has_text && !accept_empty {
         kept.push(AssistantPart::Text(DEPTH_EXHAUSTED_FALLBACK.into()));
     }
     kept
@@ -3287,7 +3298,7 @@ mod wrap_up_tests {
         let kept = answer_without_tool_calls(vec![
             AssistantPart::Text("Here's what I found.".into()),
             call(),
-        ]);
+        ], false);
         assert!(
             !kept
                 .iter()
@@ -3298,11 +3309,13 @@ mod wrap_up_tests {
 
     #[test]
     fn a_wrap_up_with_nothing_to_say_says_it_ran_out_of_steps() {
-        let kept = answer_without_tool_calls(vec![call()]);
+        let kept = answer_without_tool_calls(vec![call()], false);
         assert_eq!(texts(&kept), vec![DEPTH_EXHAUSTED_FALLBACK]);
 
-        let blank = answer_without_tool_calls(vec![AssistantPart::Text("  ".into())]);
+        let blank = answer_without_tool_calls(vec![AssistantPart::Text("  ".into())], false);
         assert!(texts(&blank).contains(&DEPTH_EXHAUSTED_FALLBACK.to_string()));
+
+        assert!(answer_without_tool_calls(vec![call()], true).is_empty(), "a reaction was the answer");
     }
 
     #[test]

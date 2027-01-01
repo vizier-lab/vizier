@@ -23,7 +23,7 @@ import type {
     VizierResponseContent,
     WebSocketResponse,
 } from '../api/frames'
-import { applyClientOutcome, applyClientState, appendClientCall, mergeEntries } from './trail'
+import { applyClientOutcome, applyClientState, appendClientCall, mergeEntries, REACT_TOOL } from './trail'
 
 export type Phase = 'idle' | 'thinking' | 'working'
 
@@ -280,6 +280,8 @@ function onResponse(state: TopicState, response: WebSocketResponse, now: string)
     if (typeof content !== 'object' || content === null) return state
 
     if ('thinking' in content) return { ...state, phase: 'working' }
+    // A reaction is seen on its message, so it is not named as work in progress.
+    if ('tool_choice' in content && content.tool_choice.name === REACT_TOOL) return { ...state, phase: 'working' }
     if ('tool_choice' in content) return { ...state, phase: 'working', label: content.tool_choice.name }
     if ('tool_response' in content) return { ...state, phase: 'working', label: null }
 

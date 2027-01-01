@@ -14,8 +14,8 @@ pub fn sandbox_md(categories: &[CategorySummary], tools_timeout: &str) -> String
 
 You work through scripts: your tools are not offered to you directly. Each tool is a plain
 Python function you call inside an `execute_python` script, with keyword arguments, and it
-returns plain data. Only `think`, `execute_python`, `list_tool_functions` and
-`describe_tool_function` are called directly.
+returns plain data. Only `think`, `execute_python`, `list_tool_functions`,
+`describe_tool_function` and, where you have it, `react_to_message` are called directly.
 
 ## Tool categories
 

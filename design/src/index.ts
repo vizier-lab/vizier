@@ -269,6 +269,7 @@ export * from "./components/UnsavedIndicator";
 export * from "./components/UsagePopover";
 export * from "./components/UserMenu";
 export * from "./components/UserMessage";
+export * from "./components/ReactionMark";
 export * from "./components/VideoPlayer";
 export * from "./components/VoiceRecorder";
 export * from "./components/ReviewTabs";

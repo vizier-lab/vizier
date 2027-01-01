@@ -24,12 +24,12 @@ same; `remove_reaction` matches on it.
 | Reactor | Target | Else |
 |---|---|---|
 | person | an agent's `message` or `audio_reply` | ignored, as today |
-| agent | a person's `chat`, `audio_chat` or `prompt` request in that conversation | refused |
+| agent | a person's `chat`, `audio_chat`, `prompt` or `audio_prompt` request in that conversation | refused |
 
 Agent writes are fenced on `agent:{id}`. People's writes stay unfenced, as today.
 
 ## Turn state (in memory, on `ToolContext`)
 
 - `turn_message`: uid of the person's message that started the turn, if any.
-- `standing`: `(uid, emoji)` pairs this turn added and has not removed. Non-empty means an empty
+- `standing`: `(sent_at, emoji)` pairs this turn added and has not removed. Non-empty means an empty
   finish is accepted.

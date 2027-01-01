@@ -480,6 +480,7 @@ mod tests {
             asker: Default::default(),
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             run_choice: None,
+            reactions: Default::default(),
             dream_sources: vec![],
             detached: false,
             parent_detached_id: None,

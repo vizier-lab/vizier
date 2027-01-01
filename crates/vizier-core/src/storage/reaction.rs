@@ -1,7 +1,7 @@
 use anyhow::Result;
 
 use crate::{
-    schema::{ReactionEntry, SessionHistory, VizierAttachment},
+    schema::{ReactionEntry, ReactorKind, SessionHistory, VizierAttachment},
     storage::VizierStorage,
 };
 
@@ -27,18 +27,20 @@ impl Platform {
 /// reacting, when the channel could resolve one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reactor {
+    pub kind: ReactorKind,
     pub id: String,
     pub name: Option<String>,
 }
 
-/// Reactions on agent replies, and the links
+/// Reactions on messages, and the links
 /// from the platform messages an agent posted to the history entry each one renders.
 #[async_trait::async_trait]
 pub trait ReactionStorage {
-    /// A re-add is a no-op that keeps the original `added_at`.
+    /// A re-add is a no-op that keeps the original `added_at`. An agent's add and remove are
+    /// fenced on that agent; a person's are not, since no owner advances them.
     async fn add_reaction(&self, history_uid: &str, reactor: &Reactor, emoji: &str) -> Result<()>;
     /// Removing an absent reaction is a no-op, never an add.
-    async fn remove_reaction(&self, history_uid: &str, reactor_id: &str, emoji: &str)
+    async fn remove_reaction(&self, history_uid: &str, reactor: &Reactor, emoji: &str)
     -> Result<()>;
     /// `None` clears every emoji.
     async fn clear_reactions(&self, history_uid: &str, emoji: Option<&str>) -> Result<()>;
@@ -80,10 +82,10 @@ impl ReactionStorage for VizierStorage {
     async fn remove_reaction(
         &self,
         history_uid: &str,
-        reactor_id: &str,
+        reactor: &Reactor,
         emoji: &str,
     ) -> Result<()> {
-        self.0.remove_reaction(history_uid, reactor_id, emoji).await
+        self.0.remove_reaction(history_uid, reactor, emoji).await
     }
 
     async fn clear_reactions(&self, history_uid: &str, emoji: Option<&str>) -> Result<()> {

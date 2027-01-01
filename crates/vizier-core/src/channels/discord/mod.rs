@@ -1254,6 +1254,7 @@ If I am halucinating, feel free to `/lobotomy` me
                 message_id: message_id.to_string(),
             },
             reactor: Reactor {
+                kind: crate::schema::ReactorKind::Person,
                 id: reactor_id,
                 name: reactor_name,
             },

@@ -8,7 +8,7 @@
 use chrono::{DateTime, Local};
 
 use crate::{
-    schema::{ReactionEntry, SessionHistory, SessionHistoryContent, VizierResponseContent},
+    schema::{ReactionEntry, ReactorKind, SessionHistory, SessionHistoryContent, VizierResponseContent},
     utils::remove_think_tags,
 };
 
@@ -46,7 +46,7 @@ fn digest_at(
     let reacted: Vec<(usize, &str)> = entries
         .iter()
         .enumerate()
-        .filter(|(_, entry)| !entry.reactions.is_empty())
+        .filter(|(_, entry)| people(entry).next().is_some())
         .filter_map(|(i, entry)| reply_text(entry).map(|text| (i, text)))
         .collect();
     if reacted.is_empty() {
@@ -80,12 +80,17 @@ fn digest_at(
             format!(
                 "- your reply {ago} {noun} ago, at {at} — \"{}\"\n  {}",
                 excerpt(text),
-                emoji_summary(&entry.reactions)
+                emoji_summary(people(entry))
             )
         })
         .collect();
 
     Some(lines.join("\n"))
+}
+
+/// The digest is people's feedback, so an agent's reaction never belongs in it.
+fn people(entry: &SessionHistory) -> impl Iterator<Item = &ReactionEntry> {
+    entry.reactions.iter().filter(|r| r.kind == ReactorKind::Person)
 }
 
 /// The text a reacted reply showed, for C1: only a `Message` or `AudioReply` response.
@@ -119,7 +124,7 @@ fn truncate_chars(text: &str, max: usize, ellipsis: &str) -> String {
 
 /// `👍 ×3 (alice, bob, carol) · 🎉 ×1 (alice)`, ordered by count and then by first appearance
 /// (`reactions` is already in `added_at` order).
-fn emoji_summary(reactions: &[ReactionEntry]) -> String {
+fn emoji_summary<'a>(reactions: impl Iterator<Item = &'a ReactionEntry>) -> String {
     let mut groups: Vec<(String, Vec<String>)> = Vec::new();
     for reaction in reactions {
         let emoji = strip_controls(&reaction.emoji);
@@ -241,6 +246,7 @@ mod tests {
             user_id: user.to_string(),
             emoji: emoji.to_string(),
             user_name: None,
+            kind: ReactorKind::Person,
         }
     }
 
@@ -253,6 +259,12 @@ mod tests {
     #[test]
     fn a_reaction_on_a_persons_message_is_ignored() {
         assert_eq!(reaction_digest(&[request("hi", vec![r("a", "👍")])], 0), None);
+    }
+
+    #[test]
+    fn an_agents_reaction_is_not_feedback() {
+        let agent = ReactionEntry { kind: ReactorKind::Agent, ..r("aria", "👀") };
+        assert_eq!(reaction_digest(&[reply("hi", vec![agent])], 0), None);
     }
 
     #[test]

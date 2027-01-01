@@ -72,6 +72,7 @@ Send the JSON back (edit the values first) to run the tool.
 - `arguments` (object, optional, defaults to `{}`)
 - `say` (string, optional, spec 053): text the model writes in the same message as the tool call, ahead of it. This is how a test produces a mid-turn message or a mid-turn mention. An empty string is the same as leaving it out.
 - `delay_ms` (integer 0 to 10000, optional, spec 062): how long dummyplug waits before answering with the tool call, so a test can send a message while the turn is busy. Outside that range: `Invalid tool request: delay_ms must be an integer from 0 to 10000`. With `delay_ms` present, `tool` may be left out: `{"say": "done", "delay_ms": 2000}` waits, then answers with `say` as the final text and no tool call (a busy turn with no round boundary).
+- `quiet` (boolean, optional, spec 107): after the tool ran, answer with no text at all instead of the echo of §4, so a test can end a turn on a reaction alone.
 - Any other keys are ignored.
 
 **Outcomes**:

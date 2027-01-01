@@ -25,5 +25,6 @@ A reaction-only turn ends with the usual response, `message.content: ""`.
 
 - A person's message (stored or read mid-turn) draws one mark per emoji from agent entries.
 - `react_to_message` is no trail event, live or reloaded, and sets no live "using a tool" label.
-- A reply with empty text and no attachments draws no reply block. A turn with nothing else to show
+- A turn that reacted and ended with empty text and no attachments draws no reply block (an empty
+  reply with no reaction draws as it does today). Such a turn with nothing else to show
   (no trail, no message) draws no agent header either.

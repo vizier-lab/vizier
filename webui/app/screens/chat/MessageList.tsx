@@ -14,6 +14,7 @@ import {
     JumpToLatest,
     LoadMore,
     PromptRuler,
+    ReactionMark,
     UserMessage,
     WorkDivider,
 } from '@vizier/design'
@@ -41,12 +42,12 @@ import {
 import { parseDelivery } from '../../lib/detached'
 import { splitDelivery } from '../../lib/subagents'
 import { dayOf, dayTitle } from '../../lib/learning'
-import { Focus } from '../../lib/motion'
+import { Focus, Pop } from '../../lib/motion'
 import { Sent } from '../../lib/sendMotion'
 import { prose, quote, referencesOf } from '../../lib/references'
 import { isWaiting } from '../../lib/browser/cards'
 import { usePrices } from '../../lib/prices'
-import { blockDurationMs, groupHistory, lastBlockOf, orderTurnsBySent, outcomeDurationMs } from '../../lib/trail'
+import { blockDurationMs, groupHistory, lastBlockOf, onlyReacted, orderTurnsBySent, outcomeDurationMs } from '../../lib/trail'
 import { shownSender } from '../../lib/connect'
 import { useAction } from '../../stores/actions'
 import { useApps } from '../../stores/apps'
@@ -180,6 +181,18 @@ function inParts(turn: Turn) {
 /** The app whose page sent this message for the person, as the message itself says. */
 const sentByPage = (content: object) =>
     'client_event' in content ? (content as { client_event: { data?: { app?: { id?: string } } } }).client_event.data?.app?.id : undefined
+
+/** The emoji agents put on a person's message, each with who did. */
+const reactedBy = (reactions: ChatMessage['reactions']) => {
+    const by = new Map<string, string[]>()
+    for (const r of reactions ?? []) {
+        if (r.kind === 'agent') by.set(r.emoji, [...(by.get(r.emoji) ?? []), r.user_name ?? r.user_id])
+    }
+    return [...by]
+}
+
+/** Nothing came before the message read mid-turn but a reaction: the name line follows it instead. */
+const startsWithMessage = (turn: Turn) => turn.blocks[0]?.kind === 'steer'
 
 export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, topicId, greeting, greetingMeta, greetingAction, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, onScrolled, meltAt, loadingOlder, onLoadOlder, onReact, onSendNow, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: wanted, onJumped: onArrived }: Props) {
     const { entries } = state
@@ -365,6 +378,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         const text = requestText(content)
         const about = referencesOf(request.metadata)
         const from = byPlatformName && request.user ? shownSender(request) : undefined
+        const marks = reactedBy(e.reactions)
         return (
             <UserMessage
                 data-prompt-uid={e.uid}
@@ -375,6 +389,15 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 sender={from?.sender}
                 time={time(request.timestamp)}
                 from={sentBy(request.app_origin?.app_id ?? sentByPage(content))}
+                reactions={
+                    marks.length
+                        ? marks.map(([emoji, who]) => (
+                              <Pop key={emoji}>
+                                  <ReactionMark emoji={emoji} who={who.join(', ')} />
+                              </Pop>
+                          ))
+                        : undefined
+                }
                 references={about.length ? <SentReferences references={about} files={state.files} onShow={showEntry} /> : undefined}
                 attachments={
                     attachments.length ? (
@@ -510,7 +533,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
                 return (
                     <div key={block.id} className="flex flex-col gap-20">
                         {personMessage(block.entry)}
-                        {resumes && head(block.entry.timestamp)}
+                        {resumes && (live || i < turn.blocks.length - 1 || !onlyReacted(turn)) && head(block.entry.timestamp)}
                     </div>
                 )
             }
@@ -546,14 +569,15 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     const block = (turn: Turn, key: string | undefined, settle = false) => {
         // Everything above the reply.
         const body = [...parts(turn, false), clientCalls?.(turn, false), pages?.(turn), questions?.(turn)].filter(Boolean)
+        const silent = onlyReacted(turn)
         return (
         <div key={key} className="flex flex-col gap-10">
-            {head(turn.outcome?.timestamp, false, turn.outcome?.content.Response?.resumed ? 'resumed after a restart' : undefined)}
+            {!startsWithMessage(turn) && head(turn.outcome?.timestamp, false, turn.outcome?.content.Response?.resumed ? 'resumed after a restart' : undefined)}
             {/* A question card is part of what the agent said, so the reply's reactions and model line
                 close the turn below it. */}
             <div className={TURN}>
                 {body}
-                {turn.outcome && <div data-said>{settle ? <Focus>{reply(turn)}</Focus> : reply(turn)}</div>}
+                {turn.outcome && !silent && <div data-said>{settle ? <Focus>{reply(turn)}</Focus> : reply(turn)}</div>}
             </div>
         </div>
         )
@@ -672,7 +696,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
         if (turn && (c.Response || c.Checkpoint !== undefined || c.Command !== undefined)) {
             // The finished turn settles in as one piece: the work it did and
             // what it said arrive together.
-            if (c.Response || turn.blocks.length || turn.clientCalls.length || turn.questions.length || turn.pages.length) {
+            if ((c.Response && !onlyReacted(turn)) || turn.blocks.length || turn.clientCalls.length || turn.questions.length || turn.pages.length) {
                 // Seen while it ran: the same element as the live turn, so what was already on
                 // screen stays put rather than arriving again.
                 if (seenLive.current.has(turnId(turn))) {
@@ -714,7 +738,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
             // The same shape as a finished turn's block, so it settles in place when it ends.
             <div key={`turn-${turnId(open)}`}>
                 <div className="flex flex-col gap-10">
-                    {head(undefined, running)}
+                    {!startsWithMessage(open) && head(undefined, running)}
                     <div className={TURN}>
                         {parts(open, running)}
                         {/* Between rounds there is no open trail yet, but the agent is still working. */}

@@ -19,6 +19,7 @@ import {
   groupHistory,
   latestIntent,
   liveEvent,
+  onlyReacted,
   mergeEntries,
   openTurn,
   trailSummary,
@@ -382,6 +383,24 @@ test('frames that are not trail events produce nothing', () => {
   }
   assert.equal(liveEvent({ message: { content: 'done' } }, 'id'), null)
   assert.equal(liveEvent({ checkpoint: { handover: null } }, 'id'), null)
+})
+
+test('a reaction is no step, live or reloaded', () => {
+  assert.equal(liveEvent({ tool_choice: { name: 'react_to_message', args: { emoji: '👀' } } }, 'id'), null)
+  const at = '2027-01-01T10:00:00Z'
+  const entry = (uid: string, content: ChatMessage['content']) => ({ uid, timestamp: at, vizier_session: {} as never, content })
+  const said = (content: string) => entry('a', { Response: { timestamp: at, content: { message: { content } } } } as never)
+  const before = [
+    entry('q', { Request: { user: 'u', timestamp: at, content: { chat: 'thanks' } } } as never),
+    entry('c', { ToolCall: { call_id: '1', name: 'react_to_message', arguments: { emoji: '👍' } } } as never),
+    entry('r', { ToolResult: { call_id: '1', content: '{"status":"ok"}' } } as never),
+  ]
+  const [quiet, ...rest] = groupHistory([...before, said('')])
+  assert.equal(rest.length, 0)
+  assert.deepEqual(quiet.blocks, [])
+  assert.equal(onlyReacted(quiet), true)
+  assert.equal(onlyReacted(groupHistory([...before, said('ok')])[0]), false)
+  assert.equal(onlyReacted(groupHistory([before[0], said('')])[0]), false)
 })
 
 // T6's data half: the label is counts, so it does not grow with the trail.

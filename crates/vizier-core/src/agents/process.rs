@@ -856,6 +856,7 @@ async fn refresh_session_detail(
         consultation_chain: vec![],
         deadline: None,
         run_choice: None,
+        reactions: Default::default(),
         dream_sources: vec![],
         secret_redactor: agent.secret_redactor().await,
         detached: false,
@@ -1394,6 +1395,7 @@ async fn run_checkpoint(
         consultation_chain: vec![],
         deadline: None,
         run_choice: None,
+        reactions: Default::default(),
         dream_sources: vec![],
         secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
         detached: false,
@@ -1906,11 +1908,16 @@ pub async fn handle_request(
                 };
                 deps.subagents.turn_ended(&session, end).await;
             }
+            // An empty reply with nothing attached is a turn that only reacted: no news.
+            let says_something = match &res.content {
+                VizierResponseContent::Message { content, .. } => {
+                    !content.is_empty() || !res.attachments.is_empty()
+                }
+                VizierResponseContent::AudioReply(..) => true,
+                _ => false,
+            };
             if notifies_chat
-                && matches!(
-                    res.content,
-                    VizierResponseContent::Message { .. } | VizierResponseContent::AudioReply(..)
-                )
+                && says_something
                 && let Some(uid) = &res.history_uid
             {
                 deps.notifications

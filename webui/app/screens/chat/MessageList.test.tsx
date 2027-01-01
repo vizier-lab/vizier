@@ -405,3 +405,36 @@ describe('a conversation whose history is not here yet', () => {
         expect(html(false)).toContain('Nothing sent yet')
     })
 })
+
+describe('an agent that reacts', () => {
+    const at = '2026-10-23T10:00:00Z'
+    const asked = (reactions: ChatMessage['reactions']): ChatMessage => ({
+        ...entry('q', { Request: { user: 'u', timestamp: at, content: { chat: 'thanks' } } }),
+        reactions,
+    })
+    const call = entry('c', { ToolCall: { call_id: '1', name: 'react_to_message', arguments: { emoji: '👍' } } })
+    const answer = (content: string) => entry('a', { Response: { timestamp: at, content: { message: { content } } } })
+    const agents = [{ user_id: 'oz', user_name: 'Oz the Great', emoji: '👍', kind: 'agent' as const }]
+
+    it('marks the message, naming who reacted, with nothing to press', () => {
+        const html = draw([asked(agents), call, answer('See you then.')])
+        expect(html).toContain('aria-label="👍 from Oz the Great"')
+        expect(html).toContain('See you then.')
+        expect(html.match(/<button[^>]*>[^<]*👍/)).toBeNull()
+    })
+
+    it('draws no reply and no name line when that was the whole answer', () => {
+        const html = draw([asked(agents), call, answer('')])
+        expect(html).toContain('👍 from Oz the Great')
+        expect(html).not.toContain('data-said')
+        expect(html).not.toContain('>Oz<')
+    })
+
+    it('still draws an empty reply it did not choose', () => {
+        expect(draw([asked([]), answer('')])).toContain('data-said')
+    })
+
+    it('shows no mark for a person', () => {
+        expect(draw([asked([{ user_id: 'u', emoji: '🎉' }])])).not.toContain('🎉')
+    })
+})

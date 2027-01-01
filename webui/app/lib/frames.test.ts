@@ -385,6 +385,18 @@ describe('side frames', () => {
         )
         expect(s.entries[0].reactions).toHaveLength(1)
     })
+
+    it('sets an agent\'s reaction on the person\'s message, without naming it as work', () => {
+        const s = run(
+            start(),
+            { type: 'history', entries: [entry('q1', { Request: { user: 'u', timestamp: 't', content: { chat: 'hi' } } })] },
+            response({ tool_choice: { name: 'react_to_message', args: {} } }),
+            frame({ kind: 'reactions', messageUid: 'q1', reactions: [{ user_id: 'aria', emoji: '👀', kind: 'agent' }] })
+        )
+        expect(s.entries[0].reactions).toHaveLength(1)
+        expect(s.label).toBeNull()
+        expect(s.phase).toBe('working')
+    })
 })
 
 describe('paging history', () => {

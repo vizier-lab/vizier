@@ -317,12 +317,14 @@ impl TelegramChannelReader {
                     Some(name)
                 };
                 Reactor {
+                    kind: crate::schema::ReactorKind::Person,
                     id: user.id.0.to_string(),
                     name,
                 }
             }
             // An anonymous admin reacts as the chat itself.
             MaybeAnonymousUser::Chat(chat) => Reactor {
+                kind: crate::schema::ReactorKind::Person,
                 id: chat.id.0.to_string(),
                 name: chat.title().map(str::to_string),
             },

@@ -16,7 +16,7 @@ use super::http;
 use super::prepare::prepare;
 use super::resolve::ResolvedModel;
 use super::telemetry;
-use super::types::{CompletionRequest, CompletionResponse, Message, Part};
+use super::types::{AssistantPart, CompletionRequest, CompletionResponse, Message, Part};
 use crate::VizierError;
 use crate::schema::agent::CompletionRetryConfig;
 
@@ -181,6 +181,7 @@ fn request_info(req: &PreparedRequest) -> RequestInfo {
 impl<D: Dialect> HttpModel<D> {
     /// One request to the provider, under the `chat` span [`CompletionModel::complete`] opens.
     async fn complete_once(&self, req: CompletionRequest) -> Result<CompletionResponse, LlmError> {
+        let accept_empty = req.accept_empty;
         let prepared = self.prepare(req);
         let info = request_info(&prepared);
         let url = join_url(&self.base_url().await?, &self.dialect.path(&self.resolved));
@@ -217,7 +218,16 @@ impl<D: Dialect> HttpModel<D> {
             BodyKind::Json => response.json()?,
             BodyKind::Sse => self.dialect.aggregate_sse(&response.text())?,
         };
-        self.dialect.decode(value)
+        let mut response = self.dialect.decode(value)?;
+        if response.content.is_empty() {
+            if !accept_empty {
+                return Err(LlmError::Decode(
+                    "response contained no message or tool call (empty)".into(),
+                ));
+            }
+            response.content.push(AssistantPart::Text(String::new()));
+        }
+        Ok(response)
     }
 }
 

@@ -211,7 +211,7 @@ pub(super) fn fill_reactions(
     for chunk in entries.chunks(CHUNK) {
         let placeholders = vec!["?"; chunk.len()].join(", ");
         let sql = format!(
-            "SELECT history_uid, reactor_id, reactor_name, emoji FROM message_reaction \
+            "SELECT history_uid, reactor_id, reactor_name, emoji, reactor_kind FROM message_reaction \
              WHERE history_uid IN ({placeholders}) ORDER BY added_at, rowid"
         );
         let mut stmt = conn.prepare(&sql)?;
@@ -224,6 +224,7 @@ pub(super) fn fill_reactions(
                         user_id: row.get(1)?,
                         user_name: row.get(2)?,
                         emoji: row.get(3)?,
+                        kind: crate::schema::ReactorKind::from_stored(&row.get::<_, String>(4)?),
                     },
                 ))
             },

@@ -193,6 +193,7 @@ async fn judge(
     events: &[TriggerEvent],
 ) -> anyhow::Result<String> {
     let request = CompletionRequest {
+        accept_empty: false,
         messages: vec![
             Message::system(SYSTEM),
             Message::user_text(prompt(&config.criteria, events)).map_err(|e| anyhow::anyhow!("{e}"))?,

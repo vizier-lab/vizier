@@ -72,6 +72,7 @@ async fn smoke(id: &str, needs_key: bool, system: &str) -> Option<Vec<super::Usa
     // 1. Text.
     let text = llm
         .complete(CompletionRequest {
+            accept_empty: false,
             messages: vec![Message::system(system), Message::user_text("Reply with the single word: pong").unwrap()],
             tools: vec![],
             tool_choice: None,
@@ -97,6 +98,7 @@ async fn smoke(id: &str, needs_key: bool, system: &str) -> Option<Vec<super::Usa
     ];
     let call = llm
         .complete(CompletionRequest {
+            accept_empty: false,
             messages: messages.clone(),
             tools: vec![weather_tool()],
             tool_choice: Some(ToolChoice::Auto),
@@ -120,6 +122,7 @@ async fn smoke(id: &str, needs_key: bool, system: &str) -> Option<Vec<super::Usa
     messages.push(Message::tool_result(call_id, "{\"city\":\"Paris\",\"temp_c\":21,\"sky\":\"clear\"}"));
     let answer = llm
         .complete(CompletionRequest {
+            accept_empty: false,
             messages,
             tools: vec![weather_tool()],
             tool_choice: Some(ToolChoice::Auto),

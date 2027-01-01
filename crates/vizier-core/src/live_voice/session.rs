@@ -1050,6 +1050,10 @@ impl LiveVoiceSession {
         {
             return;
         }
+        // A turn that only reacted has nothing to say.
+        if content.trim().is_empty() {
+            return;
+        }
         // Taken before waiting for the voice, so an interruption also covers a reply in line.
         let generation = self.generation();
         let _voice = self.voice.lock().await;
