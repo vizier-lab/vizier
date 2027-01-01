@@ -10,7 +10,7 @@ Each commit that changes a REST operation or type also carries its proto, `field
 
 ## Phase 1: Setup
 
-- [ ] T001 Rebase the branch on `master` once 107 (reactions) has merged; note the API minor in `crates/vizier-http/src/lib.rs` and resolve changes around `crates/vizier-core/src/agents/agent/system_prompt/context.rs`
+- [X] T001 Rebase the branch on `master` once 107 (reactions) has merged; note the API minor in `crates/vizier-http/src/lib.rs` and resolve changes around `crates/vizier-core/src/agents/agent/system_prompt/context.rs`
 - [X] T002 [P] Add `@dicebear/core` and `@dicebear/styles` at exactly 11.2.1 to `design/package.json` with both lockfiles (`design/`, `webui/`), and ship their licence text in `webui/public/licenses/dicebear.txt` with a line in `design/README.md`
 
 ## Phase 2: Foundational (blocks every story)
@@ -99,8 +99,8 @@ Each commit that changes a REST operation or type also carries its proto, `field
 
 - [X] T039 [P] User docs: new `docs/src/configuration/user-profile.md` in `docs/src/SUMMARY.md` (who sees what, notes reach every agent and groups); update `docs/src/configuration/{sharing,channel-identities}.md` and `docs/src/api-integration/rest-api.md` where they describe people
 - [X] T040 [P] `docs/feature-map.md`, `docs/architecture/agents.md` (who the context block describes), `docs/architecture/webui.md` (people store and faces), and a short rule in `CLAUDE.md`: notes only through the context section, never the owner block
-- [ ] T041 Gates, run side by side where they don't share a build folder: `cargo clippy --workspace --all-targets`, `cargo test --workspace` (with `proto_in_sync`, `every_operation_served`, `api_lock`), `just web-check`, `just app-test` and clippy in `app/`; also the card and profile queries against PostgreSQL
-- [ ] T042 Walk all of `quickstart.md` on a running binary and the desktop app, both themes and a phone width, and compare each screen with the mockup
+- [X] T041 Gates, run side by side where they don't share a build folder: `cargo clippy --workspace --all-targets`, `cargo test --workspace` (with `proto_in_sync`, `every_operation_served`, `api_lock`), `just web-check`, `just app-test` and clippy in `app/`; also the card and profile queries against PostgreSQL
+- [ ] T042 Walk all of `quickstart.md` on a running binary and the desktop app, both themes and a phone width, and compare each screen with the mockup (done in the browser, light, dark and phone; still to walk: the desktop app)
 
 ## Dependencies
 
