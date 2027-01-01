@@ -162,3 +162,38 @@ fn a_picture_takes_the_icons_place_and_an_icon_takes_it_back() {
     assert_eq!(status, 200, "{app}");
     assert!(app["picture"].is_string());
 }
+
+#[test]
+fn a_duplicate_is_a_second_app_that_shares_nothing() {
+    let f = fixture();
+    let (_, app, _) = f.call(
+        "POST",
+        "/apps/from-page",
+        json!({ "agent_id": "scout", "html": "<p>v1</p>", "name": "Habits" }),
+    );
+    let id = app["id"].as_str().unwrap().to_string();
+    let database = f.store.database(&id).unwrap();
+    database.save_state(&json!({ "n": 1 }), None).unwrap();
+    f.call("POST", &format!("/apps/{id}/files"), json!({ "name": "a.txt", "content": "aGk=" }));
+    f.call("PATCH", &format!("/apps/{id}"), json!({ "locked": true }));
+
+    let (status, copy, changed) = f.call("POST", &format!("/apps/{id}/duplicate"), json!({ "name": "Habits copy", "data": true }));
+    assert_eq!(status, 200, "{copy}");
+    assert_eq!(changed.unwrap().what, "created");
+    let copy_id = copy["id"].as_str().unwrap().to_string();
+    assert_ne!(copy_id, id);
+    assert_eq!((copy["name"].clone(), copy["locked"].clone()), (json!("Habits copy"), json!(false)));
+    assert_eq!(copy["driver"]["agent_id"], "scout");
+    assert_eq!(f.store.database(&copy_id).unwrap().files().unwrap().len(), 1);
+
+    let (_, empty, _) = f.call("POST", &format!("/apps/{id}/duplicate"), json!({ "name": "Empty", "data": false }));
+    let empty_id = empty["id"].as_str().unwrap();
+    assert!(f.store.database(empty_id).unwrap().files().unwrap().is_empty());
+
+    f.call("DELETE", &format!("/apps/{id}"), Value::Null);
+    assert_eq!(f.store.database(&copy_id).unwrap().files().unwrap().len(), 1);
+
+    let (_, draft, _) = f.call("POST", "/apps", json!({ "name": "Draft" }));
+    let draft = draft["id"].as_str().unwrap();
+    assert_eq!(f.call("POST", &format!("/apps/{draft}/duplicate"), json!({ "name": "x", "data": true })).0, 422);
+}

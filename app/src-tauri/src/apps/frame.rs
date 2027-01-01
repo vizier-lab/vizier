@@ -139,7 +139,7 @@ mod tests {
         let mut staged = store.stage_base(&app).unwrap();
         staged.page_sha256 = Some(store.put_blob(&app.id, b"<h1>saved</h1>").unwrap());
         store.put_staged(&app.id, &staged).unwrap();
-        assert!(matches!(store.save_staged(&app.id).unwrap(), StagedSave::Done(_)));
+        assert!(matches!(store.save_staged(&app.id, None).unwrap(), StagedSave::Done(_)));
 
         let frames = AppFrames::default();
         let (ticket, _) = frames.mint(&app.id, 1);

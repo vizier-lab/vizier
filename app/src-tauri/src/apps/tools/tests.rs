@@ -147,3 +147,18 @@ fn a_saved_app_stages_its_new_name() {
     f.value("save", json!({}));
     assert_eq!(f.store.get(&f.id).unwrap().unwrap().name, "Later");
 }
+
+#[test]
+fn a_version_keeps_one_line_about_what_changed() {
+    let f = fixture();
+    f.value("write", json!({ "path": "index.html", "content": "<p>one</p>" }));
+    f.value("save", json!({ "summary": "  Add the\nfirst page  " }));
+    f.value("write", json!({ "path": "index.html", "content": "<p>two</p>" }));
+    f.value("save", json!({}));
+    let line = |n| f.store.version(&f.id, n).unwrap().unwrap().summary;
+    assert_eq!(line(1).as_deref(), Some("Add the first page"));
+    assert_eq!(line(2), None);
+    f.value("write", json!({ "path": "index.html", "content": "<p>three</p>" }));
+    f.value("save", json!({ "summary": "x".repeat(500) }));
+    assert_eq!(line(3).unwrap().chars().count(), 120);
+}

@@ -45,6 +45,8 @@ export type AppDetail = AppSummary & {
 
 export type AppVersionSummary = {
     version: number
+    /** What the version changed, in the driver's words. */
+    summary?: string | null
     base_version: number | null
     size: number
     created_at: number
@@ -151,3 +153,5 @@ export const startAppTest = (appId: string) => api.post<AppTest>(`${base(appId)}
 export const stopAppTest = (appId: string) => api.delete<null>(`${base(appId)}/test`)
 export const appTestQuery = (appId: string, sql: string, params: unknown[], mode: 'read' | 'write') =>
     api.post<AppQueryResult>(`${base(appId)}/test/db/query`, { sql, params, mode })
+
+export const duplicateApp = (appId: string, name: string, data: boolean) => api.post<AppDetail>(`${base(appId)}/duplicate`, { name, data })

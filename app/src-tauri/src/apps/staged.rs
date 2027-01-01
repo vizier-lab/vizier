@@ -87,7 +87,7 @@ impl AppStore {
     }
 
     /// Save the driver's staged change as a version. It stays staged unless it was saved.
-    pub fn save_staged(&self, app_id: &str) -> Result<StagedSave> {
+    pub fn save_staged(&self, app_id: &str, summary: Option<String>) -> Result<StagedSave> {
         let Some(app) = self.get(app_id)? else {
             return Ok(StagedSave::Done(Saved::NotFound));
         };
@@ -109,7 +109,7 @@ impl AppStore {
                 page_sha256,
                 manifest,
                 refuse_if_locked: true,
-                summary: None,
+                summary,
             },
         )?;
         if matches!(saved, Saved::Added { .. }) {

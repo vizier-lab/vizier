@@ -156,6 +156,13 @@ struct Update {
 }
 
 #[derive(Deserialize)]
+struct Duplicate {
+    name: String,
+    /// Whether the rows and kept files go along.
+    data: bool,
+}
+
+#[derive(Deserialize)]
 struct Driver {
     agent_id: Option<String>,
 }
@@ -254,6 +261,7 @@ impl Routes<'_> {
                 }
             }
             ("PATCH", ["apps", id]) => self.update(id, input(body)?),
+            ("POST", ["apps", id, "duplicate"]) => self.duplicate(id, input(body)?),
             ("DELETE", ["apps", id]) => {
                 if !self.store.remove(id)? {
                     return Err(Fail::NotFound("app"));
@@ -325,6 +333,7 @@ impl Routes<'_> {
                     if let Some(v) = self.store.version(id, n)? {
                         versions.push(json!({
                             "version": v.version,
+                            "summary": v.summary,
                             "base_version": v.base_version,
                             "size": v.page_size,
                             "created_at": v.saved_at,
@@ -528,6 +537,16 @@ impl Routes<'_> {
                     Err(e) => Err(e.into()),
                 }
             }
+        }
+    }
+
+    fn duplicate(&self, id: &str, request: Duplicate) -> Reply {
+        self.own(id)?;
+        let name = checked(&request.name, "the name", MAX_NAME_CHARS, true)?;
+        match self.store.duplicate(id, &name, request.data) {
+            Ok(app) => Ok((self.detail(&app)?, changed(&app.id, "created"))),
+            Err(BundleError::Refused(why)) => Err(refused(422, "not_saved", why)),
+            Err(BundleError::Other(e)) => Err(Fail::Internal(e)),
         }
     }
 

@@ -307,12 +307,58 @@ impl AppStore {
         Ok(())
     }
 
-    /// Add the app in the file at `path` as a new one, driven by `driver`.
-    pub fn add_from(&self, path: &Path, driver: Option<&str>) -> Result<AppRecord> {
+    /// A second app from this one's running version, with the same driver and, if asked, a copy
+    /// of its data and kept files. Nothing is shared between the two.
+    pub fn duplicate(&self, app_id: &str, name: &str, with_data: bool) -> Result<AppRecord> {
+        let running = self.running(app_id)?;
+        let mut manifest = running.manifest.clone();
+        manifest.name = name.to_string();
+        self.add(|folder, id| {
+            let _guard = self.guard();
+            for sha256 in Self::carried(&running) {
+                let bytes = self
+                    .blob(app_id, &sha256)?
+                    .ok_or_else(|| anyhow!("a file of the app is missing"))?;
+                write_atomic(&folder.join("blobs").join(&sha256), &bytes)?;
+            }
+            let database = AppDatabase::at(folder);
+            if with_data {
+                let source = self.database(app_id)?;
+                source.snapshot_to(database.path())?;
+                let kept = folder.join("files");
+                fs::create_dir_all(&kept)?;
+                for file in source.files()? {
+                    let bytes = self
+                        .file_bytes(app_id, &file.id)?
+                        .ok_or_else(|| anyhow!("the kept file {} is missing", file.name))?;
+                    write_atomic(&kept.join(&file.id), &bytes)?;
+                }
+            } else {
+                migrate_empty(&database, &manifest)?;
+            }
+            let page_size = fs::metadata(folder.join("blobs").join(&running.version.page_sha256))?.len();
+            let app = AppRecord {
+                name: name.to_string(),
+                driver: running.app.driver.clone(),
+                ..fresh(id, &running.app)
+            };
+            first_version(
+                folder,
+                &app,
+                running.version.page_sha256.clone(),
+                page_size,
+                manifest.clone(),
+            )?;
+            Ok(app)
+        })
+    }
+
+    /// Make a new app in a folder of its own, which takes its place only once `build` is done.
+    fn add(&self, build: impl FnOnce(&Path, &str) -> Result<AppRecord>) -> Result<AppRecord> {
         let id = format!("{APP_ID_PREFIX}{}", uuid::Uuid::new_v4().simple());
         let building = self.root().join(format!("{BUILDING}{}", uuid::Uuid::new_v4().simple()));
         fs::create_dir_all(&building)?;
-        let built = build(path, &building, &id, driver).and_then(|app| {
+        let built = build(&building, &id).and_then(|app| {
             let _guard = self.guard();
             fs::rename(&building, self.folder(&id)?).context("the app could not be added")?;
             Ok(app)
@@ -320,9 +366,14 @@ impl AppStore {
         if built.is_err()
             && let Err(e) = fs::remove_dir_all(&building)
         {
-            tracing::warn!("a half imported app could not be removed: {e}");
+            tracing::warn!("a half made app could not be removed: {e}");
         }
         built
+    }
+
+    /// Add the app in the file at `path` as a new one, driven by `driver`.
+    pub fn add_from(&self, path: &Path, driver: Option<&str>) -> Result<AppRecord> {
+        self.add(|folder, id| build(path, folder, id, driver))
     }
 }
 
@@ -523,13 +574,7 @@ pub fn inspect(path: &Path) -> Result<Preview> {
 fn build(path: &Path, folder: &Path, id: &str, driver: Option<&str>) -> Result<AppRecord> {
     let Checked { mut zip, header, files } = check(path)?;
     let database = AppDatabase::at(folder);
-    match database.begin_migration(&header.manifest.migrations, 1) {
-        Ok(pending) => pending.commit()?,
-        Err(super::database::MigrationError::Other(e)) => return Err(e.into()),
-        Err(e) => return refused(e.to_string()),
-    }
-    // The database exists even for an app with no migrations.
-    database.tables()?;
+    migrate_empty(&database, &header.manifest)?;
     let names = entry_names(&zip)?;
     let mut page_size = 0;
     for name in names.iter().filter(|name| name.starts_with("blobs/")) {
@@ -543,40 +588,85 @@ fn build(path: &Path, folder: &Path, id: &str, driver: Option<&str>) -> Result<A
     if header.data.is_some() {
         take_data(&mut zip, &database, folder, &files)?;
     }
-    let now = epoch_millis();
-    write_json(
-        &folder.join("versions").join("1.json"),
-        &AppVersion {
-            version: 1,
-            base_version: None,
-            page_sha256: header.page_sha256,
-            page_size,
-            manifest: header.manifest,
-            summary: None,
-            saved_at: now,
-        },
-    )?;
     let app = AppRecord {
         id: id.to_string(),
         name: header.name,
         icon: header.icon,
         picture: header.picture,
-        // The file's author chose them, and the person took them.
+        description: header.description,
+        driver: driver.map(str::to_string),
+        ..blank()
+    };
+    first_version(folder, &app, header.page_sha256, page_size, header.manifest)?;
+    Ok(app)
+}
+
+/// The database of a new app with its tables and no rows. It exists even with no migrations.
+fn migrate_empty(database: &AppDatabase, manifest: &Manifest) -> Result<()> {
+    match database.begin_migration(&manifest.migrations, 1) {
+        Ok(pending) => pending.commit()?,
+        Err(super::database::MigrationError::Other(e)) => return Err(e.into()),
+        Err(e) => return refused(e.to_string()),
+    }
+    database.tables()?;
+    Ok(())
+}
+
+/// The record of an app taken in or copied: version 1, nothing of a conversation, unlocked. Its
+/// name and icon count as the person's, who accepted them.
+fn blank() -> AppRecord {
+    let now = epoch_millis();
+    AppRecord {
+        id: String::new(),
+        name: String::new(),
+        icon: None,
+        picture: None,
         name_by_person: true,
         icon_by_person: true,
-        description: header.description,
+        description: String::new(),
         current_version: 1,
         latest_version: 1,
-        driver: driver.map(str::to_string),
+        driver: None,
         topics: vec![],
         badge: None,
         locked: false,
         locked_at: None,
         created_at: now,
         updated_at: now,
-    };
-    write_json(&folder.join("app.json"), &app)?;
-    Ok(app)
+    }
+}
+
+fn fresh(id: &str, from: &AppRecord) -> AppRecord {
+    AppRecord {
+        id: id.to_string(),
+        icon: from.icon.clone(),
+        picture: from.picture.clone(),
+        description: from.description.clone(),
+        ..blank()
+    }
+}
+
+fn first_version(
+    folder: &Path,
+    app: &AppRecord,
+    page_sha256: String,
+    page_size: u64,
+    manifest: Manifest,
+) -> Result<()> {
+    write_json(
+        &folder.join("versions").join("1.json"),
+        &AppVersion {
+            version: 1,
+            base_version: None,
+            page_sha256,
+            page_size,
+            manifest,
+            summary: None,
+            saved_at: app.created_at,
+        },
+    )?;
+    write_json(&folder.join("app.json"), app)?;
+    Ok(())
 }
 
 /// Put the file's database and kept files in place of the empty ones, once they prove to be

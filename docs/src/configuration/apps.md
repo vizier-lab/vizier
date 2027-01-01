@@ -73,7 +73,7 @@ pictures it takes are saved to the conversation's files. The app has to be on sc
 ## Versions and locking
 
 The driver gathers a change step by step and then saves it, so several files and the page change
-together. Each save is a **version**. The history button in the header lists the versions, and you can
+together. Each save is a **version**, listed with one line on what changed. The history button in the header lists the versions, and you can
 run an earlier one. Running an earlier version never changes your data: an old page that no longer fits
 the tables shows its errors, and you can ask the driver to fix them.
 
@@ -120,10 +120,16 @@ after you press something in it, so only import files from people you trust.
 A file is refused, with nothing added, when it is damaged or changed, was made by a newer Vizier, or is
 over the limits below (2 GiB unpacked).
 
+## Duplicate
+
+**Duplicate** in the app's menu makes a second app to try things on: you name it and choose whether
+data and files go along (they do unless you switch that off). The copy has the same driver and starts
+at version 1. Changing one leaves the other alone.
+
 ## Remove an app
 
 **Remove** in the app's menu deletes the app with its versions, data and kept files, after a
-confirmation. It cannot be undone, so download the database first if you want to keep it. The app's
+confirmation. It cannot be undone, so **Export first**, in the same dialog, if you want to keep a copy. The app's
 conversations stay as ordinary conversations of their agents.
 
 ## Limits

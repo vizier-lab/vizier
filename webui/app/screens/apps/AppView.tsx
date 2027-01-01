@@ -26,6 +26,7 @@ import { ConnectionBanner } from '../shared/ConnectionBanner'
 import { AppPage } from './AppPage'
 import { stopTest, useTestRuns } from '../../lib/apps/testRun'
 import { DraftEmpty } from './DraftEmpty'
+import { DuplicateApp } from './DuplicateApp'
 import { NoDriver } from './NoDriver'
 import { RemoveApp } from './RemoveApp'
 import { NameAndIcon } from './NameAndIcon'
@@ -131,7 +132,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
     const menuAnchor = useRef<HTMLSpanElement>(null)
     const [sheet, setSheet] = useState(false)
     // Which of the app menu's dialogs is open.
-    const [dialog, setDialog] = useState<'rename' | 'data' | 'remove' | 'export' | null>(null)
+    const [dialog, setDialog] = useState<'rename' | 'data' | 'remove' | 'duplicate' | 'export' | 'export-data' | null>(null)
     const closeDialog = () => setDialog(null)
     useEffect(() => {
         setHistory(false)
@@ -209,6 +210,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                     onRename={() => setDialog('rename')}
                     onVersions={() => setHistory(true)}
                     onData={() => setDialog('data')}
+                    onDuplicate={() => setDialog('duplicate')}
                     onExport={() => setDialog('export')}
                     onLock={() => setLocked(!app.locked)}
                     onRemove={() => setDialog('remove')}
@@ -223,8 +225,9 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 onClose={() => setHistory(false)}
             />
             <NameAndIcon app={app} open={dialog === 'rename'} onClose={closeDialog} />
-            <RemoveApp app={app} open={dialog === 'remove'} onClose={closeDialog} />
-            <ExportApp app={app} open={dialog === 'export'} onClose={closeDialog} />
+            <RemoveApp app={app} open={dialog === 'remove'} onClose={closeDialog} onExport={() => setDialog('export-data')} />
+            <DuplicateApp app={app} open={dialog === 'duplicate'} onClose={closeDialog} />
+            <ExportApp app={app} open={dialog === 'export' || dialog === 'export-data'} data={dialog === 'export-data'} onClose={closeDialog} />
             <Tables app={app} open={dialog === 'data'} onClose={closeDialog} />
             {app.draft ? <DraftEmpty driverName={driver?.name} building={building} /> : <AppPage app={app} topicId={topicId} reloads={reloads} />}
         </div>

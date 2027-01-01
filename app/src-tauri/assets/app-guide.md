@@ -16,7 +16,7 @@ Stage each part of a change with its own tool, then save them together:
 ```python
 app_write(path="index.html", content=PAGE)
 app_migrate(sql="CREATE TABLE habit (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
-app_save()
+app_save(summary="Track habits by name")
 ```
 
 - `app_write(path, content)` stages a whole text file; `index.html` is the page. `app_patch(path, edits=[{"find": "…", "replace": "…"}])` stages exact edits to one file, in order, all or nothing, each `find` exactly once; **prefer it to rewriting a file**. `app_remove(path)` stages removing a file.
@@ -27,6 +27,8 @@ app_save()
 - The first version needs `index.html`.
 - The person may not have named the app (the client notes say so). Then suggest a short name and an icon **first**, with `app_details`, before you build: a draft takes them at once. A name or icon the person set themselves is kept; pass `asked_by_person=true` only when they ask you in the chat to change it.
 - `icon` is one of the names under Icons, at the end of this guide. An unknown name shows the app's first letter. A picture is the person's choice only.
+
+Give every save a `summary`: one short line, in the person's words, about what changed for them. It is what they read in the version history.
 
 `app_save()` results: `saved` (with `migrations_applied` and `files`), `nothing_staged`, `invalid` (`problems` lists every one), `stale_base` (the app moved on since you began staging: `app_discard()` and stage again), `migration_failed` (nothing saved, the database unchanged), `locked`. Only `saved` clears the staged change; after the others it is kept, so fix it and save again. Try the version in the open app with `app_test_open` before you tell the person it works.
 

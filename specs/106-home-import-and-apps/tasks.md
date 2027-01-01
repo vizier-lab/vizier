@@ -143,8 +143,8 @@
 
 **Independent Test**: two saved changes show two lines; an older version shows number and time.
 
-- [ ] T052 [US8] In `app/src-tauri/src/apps/tools/stage.rs` give `app_save` an optional `summary` (newlines collapsed, cut at 120), pass it through `staged.rs` `save_staged` to `Change`, and return it in `GET /apps/{id}/versions` in `routes.rs`; ask for it in the tool's description and `app-guide.md`; tests in `tools/tests.rs`
-- [ ] T053 [US8] Show it in `webui/app/screens/apps/VersionHistory.tsx`: the summary as the title and "v4 · 2 hours ago" under it, else "Version 1" and the time; update `webui/app/lib/apps/versions.ts` and the type in `api/endpoints/apps.ts`
+- [X] T052 [US8] In `app/src-tauri/src/apps/tools/stage.rs` give `app_save` an optional `summary` (newlines collapsed, cut at 120), pass it through `staged.rs` `save_staged` to `Change`, and return it in `GET /apps/{id}/versions` in `routes.rs`; ask for it in the tool's description and `app-guide.md`; tests in `tools/tests.rs`
+- [X] T053 [US8] Show it in `webui/app/screens/apps/VersionHistory.tsx`: the summary as the title and "v4 · 2 hours ago" under it, else "Version 1" and the time; update `webui/app/lib/apps/versions.ts` and the type in `api/endpoints/apps.ts`
 
 **Checkpoint**: quickstart §5.4.
 
@@ -154,9 +154,9 @@
 
 **Independent Test**: change a copy and the original stays; Export first does not remove.
 
-- [ ] T054 [US9] Add `duplicate(app_id, name, with_data)` to `app/src-tauri/src/apps/bundle.rs` (data-model.md) and `POST /apps/{id}/duplicate` to `routes.rs`; tests for with and without data, a rolled-back version, and a locked source
-- [ ] T055 [US9] Create `webui/app/screens/apps/DuplicateApp.tsx` [a8] (name "<name> copy", "Data and files" on), add "Duplicate" to `AppMenu.tsx` (not for drafts), a `duplicate` action in `stores/apps.ts`, and open the copy
-- [ ] T056 [US9] In `webui/app/screens/apps/RemoveApp.tsx` add "Export first" [a9] (not for drafts), which opens `ExportApp` with data on and removes nothing
+- [X] T054 [US9] Add `duplicate(app_id, name, with_data)` to `app/src-tauri/src/apps/bundle.rs` (data-model.md) and `POST /apps/{id}/duplicate` to `routes.rs`; tests for with and without data, a rolled-back version, and a locked source
+- [X] T055 [US9] Create `webui/app/screens/apps/DuplicateApp.tsx` [a8] (name "<name> copy", "Data and files" on), add "Duplicate" to `AppMenu.tsx` (not for drafts), a `duplicate` action in `stores/apps.ts`, and open the copy
+- [X] T056 [US9] In `webui/app/screens/apps/RemoveApp.tsx` add "Export first" [a9] (not for drafts), which opens `ExportApp` with data on and removes nothing
 
 **Checkpoint**: quickstart §6.
 

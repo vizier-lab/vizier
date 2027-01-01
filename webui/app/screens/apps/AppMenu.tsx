@@ -19,6 +19,7 @@ type Props = {
     onRename: () => void
     onVersions: () => void
     onData: () => void
+    onDuplicate: () => void
     onExport: () => void
     onLock: () => void
     onRemove: () => void
@@ -37,6 +38,7 @@ export function AppMenu({
     onRename,
     onVersions,
     onData,
+    onDuplicate,
     onExport,
     onLock,
     onRemove,
@@ -116,6 +118,7 @@ export function AppMenu({
                                 <MenuItem icon="lock" label={locked ? 'Unlock app' : 'Lock app'} onClick={choose(onLock)} />
                             )}
                             {/* Reading it out changes nothing, so a locked app can be exported too. */}
+                            {!draft && <MenuItem icon="copy" label="Duplicate" onClick={choose(onDuplicate)} />}
                             {!draft && <MenuItem icon="upload" label="Export app" onClick={choose(onExport)} />}
                             <MenuDivider />
                             <MenuItem icon="trash" label="Remove app" tone="danger" onClick={choose(onRemove)} />

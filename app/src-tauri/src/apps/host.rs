@@ -268,7 +268,7 @@ mod tests {
             crate::apps::assets::AssetRef { sha256: song, media_type: "audio/mpeg".into(), size: 10 },
         );
         store.put_staged(&app.id, &staged).unwrap();
-        store.save_staged(&app.id).unwrap();
+        store.save_staged(&app.id, None).unwrap();
 
         let (ticket, _) = host.frames.mint(&app.id, 1);
         let document = host.frame("acct", &format!("/{ticket}/"), None).unwrap();

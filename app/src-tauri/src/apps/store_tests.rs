@@ -28,13 +28,13 @@ fn saving_makes_versions_and_rolling_back_keeps_the_data() {
     let app = store.create("Habits", None, Some("scout")).unwrap();
     stage(&store, &app.id, "<h1>one</h1>", &["create table habit(name)"]);
     assert_eq!(
-        store.save_staged(&app.id).unwrap(),
+        store.save_staged(&app.id, None).unwrap(),
         StagedSave::Done(Saved::Added { version: 1, migrations: vec![1] })
     );
     assert!(store.staged(&app.id).unwrap().is_none());
 
     stage(&store, &app.id, "<h1>two</h1>", &[]);
-    store.save_staged(&app.id).unwrap();
+    store.save_staged(&app.id, None).unwrap();
     assert!(store.run_version(&app.id, 1).unwrap());
     let record = store.get(&app.id).unwrap().unwrap();
     assert_eq!((record.current_version, record.latest_version), (1, 2));
@@ -49,7 +49,7 @@ fn a_failed_migration_saves_nothing_and_stays_staged() {
     let store = store(&dir);
     let app = store.create("Habits", None, None).unwrap();
     stage(&store, &app.id, "<p></p>", &["create table a(x)", "not sql"]);
-    let saved = store.save_staged(&app.id).unwrap();
+    let saved = store.save_staged(&app.id, None).unwrap();
     assert!(matches!(saved, StagedSave::Done(Saved::MigrationFailed(_))), "{saved:?}");
     assert!(store.staged(&app.id).unwrap().is_some());
     assert!(store.version(&app.id, 1).unwrap().is_none());
@@ -63,7 +63,7 @@ fn a_locked_or_stale_app_refuses_the_save() {
     let app = store.create("Habits", None, None).unwrap();
     let staged = stage(&store, &app.id, "<p></p>", &[]);
     store.update(&app.id, |a| a.locked = true).unwrap();
-    assert_eq!(store.save_staged(&app.id).unwrap(), StagedSave::Done(Saved::Locked));
+    assert_eq!(store.save_staged(&app.id, None).unwrap(), StagedSave::Done(Saved::Locked));
 
     store.update(&app.id, |a| a.locked = false).unwrap();
     let change = Change {
@@ -81,10 +81,10 @@ fn a_draft_needs_a_page_and_a_staged_change() {
     let dir = tempfile::tempdir().unwrap();
     let store = store(&dir);
     let app = store.create("Habits", None, None).unwrap();
-    assert_eq!(store.save_staged(&app.id).unwrap(), StagedSave::NothingStaged);
+    assert_eq!(store.save_staged(&app.id, None).unwrap(), StagedSave::NothingStaged);
     let staged = store.stage_base(&app).unwrap();
     store.put_staged(&app.id, &staged).unwrap();
-    assert_eq!(store.save_staged(&app.id).unwrap(), StagedSave::NoPage);
+    assert_eq!(store.save_staged(&app.id, None).unwrap(), StagedSave::NoPage);
     assert_eq!(staged.manifest.migrations, Vec::<Migration>::new());
 }
 

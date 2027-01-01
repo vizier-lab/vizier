@@ -476,16 +476,35 @@ version yet takes its name and icon at once; otherwise nothing is saved until ap
 #[serde(deny_unknown_fields)]
 pub struct NoInput {}
 
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SaveInput {
+    /// One short line saying what changed for the person, such as "Add a monthly total". It is
+    /// shown in the app's version history.
+    #[serde(default)]
+    pub summary: Option<String>,
+}
+
+/// The longest line kept about a version.
+const MAX_SUMMARY_CHARS: usize = 120;
+
+/// A summary as one line, or none when it says nothing.
+fn one_line(summary: Option<String>) -> Option<String> {
+    let words = summary?.split_whitespace().collect::<Vec<_>>().join(" ");
+    let line: String = words.chars().take(MAX_SUMMARY_CHARS).collect();
+    Some(line).filter(|line| !line.is_empty())
+}
+
 pub struct Save;
 
 impl AppTool for Save {
-    type Input = NoInput;
+    type Input = SaveInput;
     const NAME: &'static str = "save";
     const DESCRIPTION: &'static str = "Save everything staged as one new version of the app and run staged \
-migrations. Read app_read(part=\"staged\") first if unsure what will be saved. Before your first change, \
-call app_guide. Then try it with app_test_open.";
+migrations. Pass `summary`, one short line on what changed. Read app_read(part=\"staged\") first if unsure \
+what will be saved. Before your first change, call app_guide. Then try it with app_test_open.";
 
-    fn run(_: NoInput, ctx: Ctx<'_>) -> Result<Reply> {
+    fn run(input: SaveInput, ctx: Ctx<'_>) -> Result<Reply> {
         let _held = ctx.store.staging_guard();
         let app = ctx.app()?;
         let Some(staged) = ctx.store.staged(&app.id)? else {
@@ -497,7 +516,7 @@ call app_guide. Then try it with app_test_open.";
         }
         let base = snapshot(&ctx, staged.base_version)?.ok_or_else(|| anyhow!("the staged change's base version is missing"))?;
         let files = files_changed(&base, &staged_snapshot(&staged));
-        let saved = match ctx.store.save_staged(&app.id)? {
+        let saved = match ctx.store.save_staged(&app.id, one_line(input.summary))? {
             StagedSave::Done(saved) => saved,
             StagedSave::NothingStaged => return Ok(json!({ "status": "nothing_staged" }).into()),
             StagedSave::NoPage => {
