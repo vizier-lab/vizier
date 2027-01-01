@@ -173,10 +173,12 @@ pub enum AgentActivity {
     Learning,
     Scheduled,
     Triggers,
+    /// Judging an action of a client tool before it runs. No conversation belongs to it.
+    Review,
 }
 
 impl AgentActivity {
-    pub const ALL: [Self; 4] = [Self::Chat, Self::Learning, Self::Scheduled, Self::Triggers];
+    pub const ALL: [Self; 5] = [Self::Chat, Self::Learning, Self::Scheduled, Self::Triggers, Self::Review];
 
     /// The activity a conversation belongs to. Exhaustive on purpose, so a new channel has to
     /// be placed.
@@ -208,6 +210,7 @@ impl AgentActivity {
             Self::Learning => "learning",
             Self::Scheduled => "scheduled",
             Self::Triggers => "triggers",
+            Self::Review => "review",
         }
     }
 
@@ -218,6 +221,7 @@ impl AgentActivity {
             Self::Learning => "learning",
             Self::Scheduled => "scheduled tasks",
             Self::Triggers => "triggers",
+            Self::Review => "reviewing actions",
         }
     }
 }
@@ -277,6 +281,9 @@ pub struct Activities {
     /// Runs started by triggers.
     #[serde(default, skip_serializing_if = "ActivitySetting::is_empty")]
     pub triggers: ActivitySetting,
+    /// Judging an action before it runs, where a client asks for that.
+    #[serde(default, skip_serializing_if = "ActivitySetting::is_empty")]
+    pub review: ActivitySetting,
 }
 
 impl Activities {
@@ -291,6 +298,7 @@ impl Activities {
             AgentActivity::Learning => Some(&self.learning),
             AgentActivity::Scheduled => Some(&self.scheduled),
             AgentActivity::Triggers => Some(&self.triggers),
+            AgentActivity::Review => Some(&self.review),
         }
     }
 
@@ -369,6 +377,9 @@ pub struct ActivitiesPatch {
     /// Runs started by triggers.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub triggers: Option<ActivityPatch>,
+    /// Judging an action before it runs, where a client asks for that.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review: Option<ActivityPatch>,
 }
 
 impl ActivitiesPatch {
@@ -377,6 +388,7 @@ impl ActivitiesPatch {
             learning: Some(ActivityPatch::of(&activities.learning)),
             scheduled: Some(ActivityPatch::of(&activities.scheduled)),
             triggers: Some(ActivityPatch::of(&activities.triggers)),
+            review: Some(ActivityPatch::of(&activities.review)),
         }
     }
 
@@ -394,6 +406,7 @@ impl ActivitiesPatch {
             .apply(&mut activities.learning);
         self.scheduled.unwrap_or_default().apply(&mut activities.scheduled);
         self.triggers.unwrap_or_default().apply(&mut activities.triggers);
+        self.review.unwrap_or_default().apply(&mut activities.review);
     }
 }
 
@@ -1283,7 +1296,7 @@ mod activity_tests {
         assert_eq!(
             config.models_in_use(),
             [
-                (provider("dummyplug"), "m".to_string(), vec![AgentActivity::Chat, AgentActivity::Scheduled]),
+                (provider("dummyplug"), "m".to_string(), vec![AgentActivity::Chat, AgentActivity::Scheduled, AgentActivity::Review]),
                 (provider("openai"), "small".to_string(), vec![AgentActivity::Learning, AgentActivity::Triggers]),
             ]
         );

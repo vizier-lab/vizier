@@ -1,7 +1,7 @@
 {
   "api_version": {
     "major": 1,
-    "minor": 15
+    "minor": 16
   },
   "openapi": {
     "components": {
@@ -58,6 +58,56 @@
               "required": [
                 "accounts",
                 "fallback"
+              ],
+              "type": "object"
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        "APIResponse_ActionReviewResponse": {
+          "properties": {
+            "data": {
+              "properties": {
+                "asked_in": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "reviewed": {
+                  "type": "boolean"
+                },
+                "verdict": {
+                  "$ref": "#/components/schemas/ReviewVerdict"
+                }
+              },
+              "required": [
+                "verdict",
+                "reason",
+                "reviewed"
               ],
               "type": "object"
             },
@@ -8273,9 +8323,86 @@
           ],
           "type": "object"
         },
+        "ActionReviewRequest": {
+          "properties": {
+            "action": {
+              "$ref": "#/components/schemas/ReviewedAction"
+            },
+            "channel_id": {
+              "type": "string"
+            },
+            "earlier": {
+              "items": {
+                "$ref": "#/components/schemas/EarlierAction"
+              },
+              "type": "array"
+            },
+            "facts": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "files": {
+              "items": {
+                "$ref": "#/components/schemas/StartedFile"
+              },
+              "type": "array"
+            },
+            "paused_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "topic_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "channel_id",
+            "topic_id",
+            "action"
+          ],
+          "type": "object"
+        },
+        "ActionReviewResponse": {
+          "properties": {
+            "asked_in": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "reviewed": {
+              "type": "boolean"
+            },
+            "verdict": {
+              "$ref": "#/components/schemas/ReviewVerdict"
+            }
+          },
+          "required": [
+            "verdict",
+            "reason",
+            "reviewed"
+          ],
+          "type": "object"
+        },
         "Activities": {
           "properties": {
             "learning": {
+              "$ref": "#/components/schemas/ActivitySetting"
+            },
+            "review": {
               "$ref": "#/components/schemas/ActivitySetting"
             },
             "scheduled": {
@@ -8291,6 +8418,17 @@
           "additionalProperties": false,
           "properties": {
             "learning": {
+              "default": null,
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityPatch"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "review": {
               "default": null,
               "oneOf": [
                 {
@@ -12515,7 +12653,8 @@
                   "trigger",
                   "trigger_triage",
                   "app",
-                  "reflection"
+                  "reflection",
+                  "action_review"
                 ],
                 "type": "string"
               },
@@ -13310,6 +13449,21 @@
           "required": [
             "status",
             "unreviewed"
+          ],
+          "type": "object"
+        },
+        "EarlierAction": {
+          "properties": {
+            "content": {
+              "type": "string"
+            },
+            "outcome": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "content",
+            "outcome"
           ],
           "type": "object"
         },
@@ -18347,6 +18501,36 @@
           ],
           "type": "object"
         },
+        "ReviewVerdict": {
+          "enum": [
+            "allow",
+            "refuse",
+            "ask"
+          ],
+          "type": "string"
+        },
+        "ReviewedAction": {
+          "properties": {
+            "content": {
+              "type": "string"
+            },
+            "needs_request": {
+              "type": "boolean"
+            },
+            "stopped_because": {
+              "type": "string"
+            },
+            "what": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "what",
+            "content",
+            "stopped_because"
+          ],
+          "type": "object"
+        },
         "RevisionActor": {
           "oneOf": [
             {
@@ -20853,6 +21037,21 @@
           ],
           "type": "string"
         },
+        "StartedFile": {
+          "properties": {
+            "content": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "content"
+          ],
+          "type": "object"
+        },
         "StoppedWork": {
           "properties": {
             "model": {
@@ -22474,7 +22673,8 @@
             "trigger",
             "trigger_triage",
             "app",
-            "reflection"
+            "reflection",
+            "action_review"
           ],
           "type": "string"
         },
@@ -23972,6 +24172,69 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/APIResponse_AgentSaved"
+                  }
+                }
+              }
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/agents/{agent_id}/action-review": {
+        "post": {
+          "operationId": "review_action",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "agent_id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionReviewRequest"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_ActionReviewResponse"
+                  }
+                }
+              }
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/APIResponse_String"
                   }
                 }
               }

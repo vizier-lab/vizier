@@ -82,7 +82,7 @@ In the WebUI, the ring in the message box changes the model and the effort for o
 
 ### A model for each kind of work
 
-An agent does four kinds of work, and each can have a model and an effort of its own (**Config → Model**):
+An agent does five kinds of work, and each can have a model and an effort of its own (**Config → Model**):
 
 | Key | Used for |
 |-----|----------|
@@ -90,6 +90,7 @@ An agent does four kinds of work, and each can have a model and an effort of its
 | `activities.learning` | [Reflections](#learning-from-chats) and [dreams](#dreams) |
 | `activities.scheduled` | Every scheduled task run, and replies inside it |
 | `activities.triggers` | Every run a [trigger](./triggers.md) starts, and replies inside it |
+| `activities.review` | Checking what the agent is about to do in a [project set to Auto](./projects.md#auto). Without an `effort` it thinks little, whatever chat uses |
 
 ```json
 "activities": {
@@ -101,7 +102,7 @@ An agent does four kinds of work, and each can have a model and an effort of its
 - What is left out follows chat. `provider` and `model` go together. An activity with a model of its own and no `effort` uses that model's default, not chat's effort.
 - A subagent uses what the run that hired it used.
 - The agent's `max_tokens` and `context_window` describe the chat model, so they apply only where that model runs.
-- If an activity's model can't be used, its run fails and says which model is missing. It never falls back to another one.
+- If an activity's model can't be used, its run fails and says which model is missing. It never falls back to another one. An action that can't be reviewed is put to you instead.
 - **Learning on a different model or effort costs more to read.** A reflection reads the chat it learns from. With chat's own model and effort most of that is already cached by the provider; with another, each chat is read again at full price. A much cheaper model can still come out ahead.
 
 On update, leaving `effort` or `activities` out keeps what is saved, and `null` clears a value inside an activity.
@@ -256,6 +257,7 @@ Each call has one **activity**:
 | Dreams | Reviewing the learning journal |
 | Compaction | Checkpoint summaries, automatic and `/checkpoint` |
 | Vision | `read_image_file` on the configured vision model |
+| Action review | Checking an action in a project set to [Auto](./projects.md#auto) |
 | Other | Anything else (none today) |
 
 Not counted: speech-to-text, text-to-speech, image generation, embeddings, and the provider **Test connection** check.

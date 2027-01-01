@@ -90,6 +90,7 @@ All agent routes require auth. Visibility: owner, a sharee, `agents:view_all` or
 | `GET` | `/agents/{id}/secrets/events?limit=20` | Secret change log (no values) |
 | `POST` | `/agents/{id}/chat` | **Synchronous chat** (see below) |
 | `POST` | `/agents/{id}/btw` | **Side chat**: one off-the-record question, never saved (see below) |
+| `POST` | `/agents/{id}/action-review` | Judges an action of a [client tool](./client-tools.md) before the client takes it, against what the person said in that conversation: `{ channel_id, topic_id, action: { what, content, stopped_because, needs_request }, facts?, earlier?, files?, paused_at? }` → `{ verdict: "allow" \| "refuse" \| "ask", reason, asked_in?, reviewed, message? }`. Whatever goes wrong is `ask` with `reviewed: false`: ask the person |
 
 ### Synchronous chat
 

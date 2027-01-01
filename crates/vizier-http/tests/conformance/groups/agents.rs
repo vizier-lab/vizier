@@ -34,6 +34,7 @@ pub fn vectors() -> Vec<Vector> {
         v("GET", "/agents/missing/usage/calls?ids=call_a", None),
         v("POST", "/agents/missing/restart", None),
         v("POST", "/agents/missing/chat", Some(json!({"channel_id": "c", "topic_id": "t", "content": "hi"}))),
+        v("POST", "/agents/missing/action-review", Some(json!({"channel_id": "c", "topic_id": "t", "action": {"what": "Run a command", "content": "ls", "stopped_because": "x"}}))),
         v("POST", "/agents/missing/btw", Some(json!({"channel_id": "c", "topic_id": "t", "question": "hi"}))),
         v("POST", "/agents", Some(json!({"nonsense": true}))),
         v("POST", "/agents", Some(json!({"agent_id": "x", "name": "X", "provider": "dummyplug", "model": "dummyplug", "discord_token": "t"}))),

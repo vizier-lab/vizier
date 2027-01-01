@@ -457,6 +457,78 @@
         }
       }
     },
+    "/agents/{agent_id}/action-review": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Judges an action of a client's tool before it runs. A model that sees what the person said in\nthe conversation, and not the agent's own words, answers allow, refuse or ask.",
+        "operationId": "review_action",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The verdict; `ask` also where nothing could judge it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_ActionReviewResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The action is empty",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents/{agent_id}/artifacts": {
       "get": {
         "tags": [
@@ -8010,6 +8082,15 @@
                 "null"
               ]
             }
+          },
+          {
+            "name": "for_agent",
+            "in": "query",
+            "description": "Answer with what this agent's owner's role allows",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8061,6 +8142,15 @@
                 "string",
                 "null"
               ]
+            }
+          },
+          {
+            "name": "for_agent",
+            "in": "query",
+            "description": "Answer with what this agent's owner's role allows",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -8336,6 +8426,241 @@
           },
           "503": {
             "description": "No node runs the scheduler"
+          }
+        }
+      }
+    },
+    "/collections": {
+      "get": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "list_collections",
+        "responses": {
+          "200": {
+            "description": "Every collection, with how many agents use it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_CollectionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "create_collection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_CollectionDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A value that breaks a rule; the message names the field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/collections/{id}": {
+      "get": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "get_collection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Collection id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The collection, with who uses it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_CollectionDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Collection not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "update_collection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Collection id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "path",
+            "description": "Go on even though agents use the collection or the model being removed.",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_CollectionDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A value that breaks a rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Collection not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Agents use a model being removed; `data` lists them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Value"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "delete_collection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Collection id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "path",
+            "description": "Go on even though agents use the collection or the model being removed.",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Collection not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Agents use the collection; `data` lists them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Value"
+                }
+              }
+            }
           }
         }
       }
@@ -11401,6 +11726,60 @@
           }
         }
       },
+      "APIResponse_ActionReviewResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "verdict",
+              "reason",
+              "reviewed"
+            ],
+            "properties": {
+              "asked_in": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The person's words an `allow` rests on, as they typed them."
+              },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The person's latest message at the time."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why, in a sentence for the person."
+              },
+              "reviewed": {
+                "type": "boolean",
+                "description": "Whether a model judged it. Where not, the verdict is `ask` and the reason says what went wrong."
+              },
+              "verdict": {
+                "$ref": "#/components/schemas/ReviewVerdict"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Activity": {
         "type": "object",
         "required": [
@@ -11743,6 +12122,13 @@
               "speech": {
                 "$ref": "#/components/schemas/AgentSpeechPlaces",
                 "description": "Where the agent's listening and speaking run. `device`: in the desktop app of the person\ntalking, so nothing else can hear or speak for it."
+              },
+              "stopped_work": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/StoppedWork"
+                },
+                "description": "Work that cannot run because of a role limit or a missing collection."
               },
               "stt": {
                 "type": "boolean"
@@ -12094,6 +12480,13 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "stopped_work": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/StoppedWork"
+                },
+                "description": "Work that cannot run because of a role limit or a missing collection."
               }
             }
           },
@@ -12930,6 +13323,80 @@
               "removed": {
                 "type": "integer",
                 "minimum": 0
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_CollectionDetailResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "One collection with who uses it and what it cannot reach.",
+            "required": [
+              "id",
+              "name",
+              "models",
+              "agents",
+              "providers",
+              "used_by",
+              "roles",
+              "unavailable"
+            ],
+            "properties": {
+              "agents": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "id": {
+                "$ref": "#/components/schemas/ProviderId"
+              },
+              "models": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CollectionModel"
+                }
+              },
+              "name": {
+                "type": "string"
+              },
+              "providers": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RoleRef"
+                }
+              },
+              "unavailable": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RealModel"
+                },
+                "description": "Real models in it that no connected provider offers."
+              },
+              "used_by": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UsedByAgent"
+                }
               }
             }
           },
@@ -14014,6 +14481,13 @@
               "trigger_items"
             ],
             "properties": {
+              "collections": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The names of the collections that go along with the agent."
+              },
               "definition_bytes": {
                 "type": "integer",
                 "format": "int64",
@@ -14222,6 +14696,7 @@
               "agent",
               "parts",
               "model",
+              "collections",
               "integrations",
               "secrets",
               "schedules",
@@ -14233,6 +14708,13 @@
               "agent": {
                 "$ref": "#/components/schemas/CreateAgentRequest",
                 "description": "The new agent's settings, filled in from the file, with a free ID."
+              },
+              "collections": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PlannedCollection"
+                },
+                "description": "Collections the file carries, before anything is made."
               },
               "file": {
                 "$ref": "#/components/schemas/FileFacts"
@@ -15274,6 +15756,10 @@
                   "null"
                 ],
                 "format": "date"
+              },
+              "routed": {
+                "type": "boolean",
+                "description": "A collection model that has rules: the model it runs on depends on the message."
               },
               "status": {
                 "$ref": "#/components/schemas/ModelStatus"
@@ -17435,6 +17921,13 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "stopped_work": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoppedWork"
+                  },
+                  "description": "Work that cannot run because of a role limit or a missing collection."
                 }
               }
             }
@@ -17607,6 +18100,63 @@
                 "unread": {
                   "type": "integer",
                   "format": "int64",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_CollectionResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One row of `GET /collections`.",
+              "required": [
+                "id",
+                "name",
+                "models",
+                "agents",
+                "providers"
+              ],
+              "properties": {
+                "agents": {
+                  "type": "integer",
+                  "description": "How many agents use the collection.",
+                  "minimum": 0
+                },
+                "id": {
+                  "$ref": "#/components/schemas/ProviderId"
+                },
+                "models": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionModel"
+                  }
+                },
+                "name": {
+                  "type": "string"
+                },
+                "providers": {
+                  "type": "integer",
+                  "description": "How many connected providers it draws on.",
                   "minimum": 0
                 }
               }
@@ -18494,6 +19044,10 @@
                     "null"
                   ],
                   "format": "date"
+                },
+                "routed": {
+                  "type": "boolean",
+                  "description": "A collection model that has rules: the model it runs on depends on the message."
                 },
                 "status": {
                   "$ref": "#/components/schemas/ModelStatus"
@@ -19858,6 +20412,88 @@
           }
         }
       },
+      "ActionReviewRequest": {
+        "type": "object",
+        "required": [
+          "channel_id",
+          "topic_id",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ReviewedAction"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "earlier": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EarlierAction"
+            },
+            "description": "What the agent did before in this conversation, oldest first, without what came of it in\nfull. The last 20 are read."
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What is true of the place it happens in, such as the branch. At most 10."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StartedFile"
+            },
+            "description": "Files the action starts, such as a script named in a command."
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The `message` of an earlier answer. While the person has said nothing since, nothing is\nreviewed and the verdict is `ask`."
+          },
+          "topic_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ActionReviewResponse": {
+        "type": "object",
+        "required": [
+          "verdict",
+          "reason",
+          "reviewed"
+        ],
+        "properties": {
+          "asked_in": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The person's words an `allow` rests on, as they typed them."
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The person's latest message at the time."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why, in a sentence for the person."
+          },
+          "reviewed": {
+            "type": "boolean",
+            "description": "Whether a model judged it. Where not, the verdict is `ask` and the reason says what went wrong."
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/ReviewVerdict"
+          }
+        }
+      },
       "Activities": {
         "type": "object",
         "description": "The settings of the agent's work besides chat.",
@@ -19865,6 +20501,10 @@
           "learning": {
             "$ref": "#/components/schemas/ActivitySetting",
             "description": "Reflections and dreams."
+          },
+          "review": {
+            "$ref": "#/components/schemas/ActivitySetting",
+            "description": "Judging an action before it runs, where a client asks for that."
           },
           "scheduled": {
             "$ref": "#/components/schemas/ActivitySetting",
@@ -19885,6 +20525,18 @@
               {
                 "$ref": "#/components/schemas/ActivityPatch",
                 "description": "Reflections and dreams."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "review": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivityPatch",
+                "description": "Judging an action before it runs, where a client asks for that."
               },
               {
                 "type": "null"
@@ -20501,6 +21153,13 @@
             "$ref": "#/components/schemas/AgentSpeechPlaces",
             "description": "Where the agent's listening and speaking run. `device`: in the desktop app of the person\ntalking, so nothing else can hear or speak for it."
           },
+          "stopped_work": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoppedWork"
+            },
+            "description": "Work that cannot run because of a role limit or a missing collection."
+          },
           "stt": {
             "type": "boolean"
           },
@@ -20950,6 +21609,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "stopped_work": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoppedWork"
+            },
+            "description": "Work that cannot run because of a role limit or a missing collection."
           }
         }
       },
@@ -20965,6 +21631,44 @@
             "type": "string"
           },
           "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AlsoUsed": {
+        "type": "object",
+        "description": "Another real model that worked on a reply, with its token counts.",
+        "required": [
+          "provider",
+          "model",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "properties": {
+          "cache_creation_input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cached_input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "model": {
+            "type": "string"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "provider": {
             "type": "string"
           }
         }
@@ -21878,6 +22582,26 @@
           }
         }
       },
+      "Cause": {
+        "type": "string",
+        "description": "Why a model was passed over or failed.",
+        "enum": [
+          "rate_limited",
+          "unavailable",
+          "key_rejected",
+          "no_credit",
+          "missing",
+          "too_long",
+          "refused",
+          "request_error",
+          "out_of_time",
+          "no_images",
+          "no_references",
+          "bad_size",
+          "paused",
+          "not_connected"
+        ]
+      },
       "ChangeKind": {
         "type": "string",
         "description": "What a dream did to one document.",
@@ -22667,6 +23391,190 @@
           }
         ],
         "description": "A client tool call as a socket receives it."
+      },
+      "CollectionBody": {
+        "type": "object",
+        "description": "The body of create and update.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CollectionModel"
+            }
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "CollectionDetailResponse": {
+        "type": "object",
+        "description": "One collection with who uses it and what it cannot reach.",
+        "required": [
+          "id",
+          "name",
+          "models",
+          "agents",
+          "providers",
+          "used_by",
+          "roles",
+          "unavailable"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProviderId"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionModel"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "providers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleRef"
+            }
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RealModel"
+            },
+            "description": "Real models in it that no connected provider offers."
+          },
+          "used_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsedByAgent"
+            }
+          }
+        }
+      },
+      "CollectionKind": {
+        "type": "string",
+        "description": "Whether a collection model answers in words or draws pictures.",
+        "enum": [
+          "chat",
+          "image"
+        ]
+      },
+      "CollectionModel": {
+        "type": "object",
+        "description": "One named entry in a collection: a usual model, ordered fallbacks and ordered rules.",
+        "required": [
+          "name",
+          "steps"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Given by the server once and kept when a client sends it back."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CollectionKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reader": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RealModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RealModel"
+            }
+          }
+        }
+      },
+      "CollectionRequirement": {
+        "type": "object",
+        "description": "One collection carried with the file, under a reference only the file means.",
+        "required": [
+          "ref",
+          "name",
+          "models"
+        ],
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionModel"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          }
+        }
+      },
+      "CollectionResponse": {
+        "type": "object",
+        "description": "One row of `GET /collections`.",
+        "required": [
+          "id",
+          "name",
+          "models",
+          "agents",
+          "providers"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many agents use the collection.",
+            "minimum": 0
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProviderId"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionModel"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "providers": {
+            "type": "integer",
+            "description": "How many connected providers it draws on.",
+            "minimum": 0
+          }
+        }
       },
       "ConnectCodeRequest": {
         "type": "object",
@@ -24152,7 +25060,8 @@
                 "trigger",
                 "trigger_triage",
                 "app",
-                "reflection"
+                "reflection",
+                "action_review"
               ]
             }
           },
@@ -24974,6 +25883,22 @@
           }
         }
       },
+      "EarlierAction": {
+        "type": "object",
+        "required": [
+          "content",
+          "outcome"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "description": "How it ended, in a few words."
+          }
+        }
+      },
       "EditCustomToolRequest": {
         "type": "object",
         "description": "A person's edit (`PUT /agents/{id}/custom-tools/{tool}`).",
@@ -25167,7 +26092,8 @@
           "prompt_timeout",
           "rate_limited",
           "provider_unavailable",
-          "agent_unavailable"
+          "agent_unavailable",
+          "model_not_allowed"
         ]
       },
       "EventAction": {
@@ -25348,6 +26274,13 @@
           "trigger_items"
         ],
         "properties": {
+          "collections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the collections that go along with the agent."
+          },
           "definition_bytes": {
             "type": "integer",
             "format": "int64",
@@ -25750,6 +26683,22 @@
           }
         }
       },
+      "ImageGenCollection": {
+        "type": "object",
+        "description": "An image collection model chosen for image generation.",
+        "required": [
+          "id",
+          "model"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
       "ImageGenProvider": {
         "type": "string",
         "enum": [
@@ -25768,6 +26717,18 @@
       "ImageGenToolSettings": {
         "type": "object",
         "properties": {
+          "collection": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ImageGenCollection",
+                "description": "When set, used instead of `provider` and `model`; `model` names an image collection model."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "model": {
             "type": [
               "string",
@@ -25817,6 +26778,7 @@
           "agent",
           "parts",
           "model",
+          "collections",
           "integrations",
           "secrets",
           "schedules",
@@ -25828,6 +26790,13 @@
           "agent": {
             "$ref": "#/components/schemas/CreateAgentRequest",
             "description": "The new agent's settings, filled in from the file, with a free ID."
+          },
+          "collections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedCollection"
+            },
+            "description": "Collections the file carries, before anything is made."
           },
           "file": {
             "$ref": "#/components/schemas/FileFacts"
@@ -28371,6 +29340,10 @@
             ],
             "format": "date"
           },
+          "routed": {
+            "type": "boolean",
+            "description": "A collection model that has rules: the model it runs on depends on the message."
+          },
           "status": {
             "$ref": "#/components/schemas/ModelStatus"
           }
@@ -28897,6 +29870,87 @@
         ],
         "description": "A note about the file as a whole."
       },
+      "PlannedCollection": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CollectionRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/PlannedCollectionState"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "unavailable": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RealModel"
+                },
+                "description": "Real models in the collection that no connected provider offers here."
+              }
+            }
+          }
+        ],
+        "description": "A collection the file names, as the import page shows it."
+      },
+      "PlannedCollectionState": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "One of that name has the models the file uses; its id is this.",
+            "required": [
+              "id",
+              "state"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/ProviderId"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "here"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "None has that name, and the person may make and use it.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "will_create"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "It cannot be made or used here; `reason` says why.",
+            "required": [
+              "reason",
+              "state"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Whether a collection the file names is here already or will be made."
+      },
       "PlannedIntegration": {
         "allOf": [
           {
@@ -29306,7 +30360,8 @@
         "enum": [
           "catalogue",
           "builtin",
-          "custom"
+          "custom",
+          "collection"
         ]
       },
       "ProviderResponse": {
@@ -29925,6 +30980,22 @@
           }
         }
       },
+      "RealModel": {
+        "type": "object",
+        "description": "A model of a connected provider, as a choice names it.",
+        "required": [
+          "provider",
+          "model"
+        ],
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        }
+      },
       "RecallOrigin": {
         "type": "string",
         "description": "How recalled passages reached the turn.",
@@ -30265,6 +31336,40 @@
           }
         }
       },
+      "ReviewVerdict": {
+        "type": "string",
+        "enum": [
+          "allow",
+          "refuse",
+          "ask"
+        ]
+      },
+      "ReviewedAction": {
+        "type": "object",
+        "required": [
+          "what",
+          "content",
+          "stopped_because"
+        ],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "Exactly what would happen: the command line, or the path."
+          },
+          "needs_request": {
+            "type": "boolean",
+            "description": "It may be allowed only on words the person typed."
+          },
+          "stopped_because": {
+            "type": "string",
+            "description": "Why it doesn't simply go ahead."
+          },
+          "what": {
+            "type": "string",
+            "description": "In a few words: \"Run a command\"."
+          }
+        }
+      },
       "RevisionActor": {
         "oneOf": [
           {
@@ -30516,6 +31621,22 @@
           }
         }
       },
+      "RoleRef": {
+        "type": "object",
+        "description": "A role that allows the collection.",
+        "required": [
+          "role_id",
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role_id": {
+            "type": "string"
+          }
+        }
+      },
       "RoleResponse": {
         "type": "object",
         "required": [
@@ -30532,6 +31653,16 @@
           },
           "is_system": {
             "type": "boolean"
+          },
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "`null` is every provider."
           },
           "name": {
             "type": "string"
@@ -30621,6 +31752,122 @@
             "format": "int64"
           }
         }
+      },
+      "RouteInfo": {
+        "type": "object",
+        "description": "How a reply through a collection chose its real model.",
+        "required": [
+          "collection",
+          "model",
+          "chosen"
+        ],
+        "properties": {
+          "chosen": {
+            "$ref": "#/components/schemas/RealModel",
+            "description": "What the rules picked, before any fallback."
+          },
+          "collection": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "description": "The collection model's id."
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RouteReason",
+                "description": "Absent when the usual model answered."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "RouteReason": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "when",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "rule"
+                ]
+              },
+              "topic": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "when": {
+                "$ref": "#/components/schemas/RuleWhen"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "from",
+              "cause",
+              "kind"
+            ],
+            "properties": {
+              "cause": {
+                "$ref": "#/components/schemas/Cause"
+              },
+              "from": {
+                "$ref": "#/components/schemas/RealModel"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "fallback"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Why a rule or a fallback led to a model, as `route.reason` sends it."
+      },
+      "Rule": {
+        "type": "object",
+        "description": "One rule: a condition, its topic when it has one, and the real model to use.",
+        "required": [
+          "when",
+          "use"
+        ],
+        "properties": {
+          "topic": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "use": {
+            "$ref": "#/components/schemas/RealModel"
+          },
+          "when": {
+            "$ref": "#/components/schemas/RuleWhen"
+          }
+        }
+      },
+      "RuleWhen": {
+        "type": "string",
+        "description": "When a rule applies.",
+        "enum": [
+          "topic",
+          "images",
+          "long_chat",
+          "references"
+        ]
       },
       "RunDetail": {
         "type": "object",
@@ -32803,6 +34050,52 @@
           "unreadable"
         ]
       },
+      "StartedFile": {
+        "type": "object",
+        "required": [
+          "path",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "StoppedWork": {
+        "type": "object",
+        "description": "One piece of an agent's work that cannot run because of a role limit or a missing collection.",
+        "required": [
+          "work",
+          "provider",
+          "model",
+          "name",
+          "reason"
+        ],
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The collection model's name, or the model id for a real model."
+          },
+          "provider": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "`not_allowed` or `missing`."
+          },
+          "work": {
+            "type": "string",
+            "description": "`chat`, `learning`, `scheduled`, `triggers`, `read_image`, `triage` or `image_gen`."
+          }
+        }
+      },
       "String": {
         "type": "string"
       },
@@ -34552,7 +35845,8 @@
           "trigger",
           "trigger_triage",
           "app",
-          "reflection"
+          "reflection",
+          "action_review"
         ]
       },
       "UsageKind": {
@@ -34831,6 +36125,52 @@
           "tts": {
             "type": "integer",
             "minimum": 0
+          }
+        }
+      },
+      "UsedByAgent": {
+        "type": "object",
+        "description": "An agent that uses a collection, with the collection models and kinds of work that do.",
+        "required": [
+          "id",
+          "name",
+          "models",
+          "work"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsedModel"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "work": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "UsedModel": {
+        "type": "object",
+        "description": "One collection model as an agent uses it.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -35540,6 +36880,13 @@
           "total_cache_creation_input_tokens"
         ],
         "properties": {
+          "also_used": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlsoUsed"
+            },
+            "description": "Every other real model that did work for the reply, with its tokens."
+          },
           "cache_creation_input_tokens": {
             "type": "integer",
             "format": "int64",
@@ -35597,6 +36944,17 @@
               "null"
             ],
             "description": "The provider and model that answered, for the usage view's cost estimate."
+          },
+          "route": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RouteInfo",
+                "description": "How the real model was chosen for a reply through a collection."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "total_cache_creation_input_tokens": {
             "type": "integer",

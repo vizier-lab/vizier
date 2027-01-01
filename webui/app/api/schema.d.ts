@@ -100,6 +100,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{agent_id}/action-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Judges an action of a client's tool before it runs. A model that sees what the person said in
+         *     the conversation, and not the agent's own words, answers allow, refuse or ask.
+         */
+        post: operations["review_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agent_id}/artifacts": {
         parameters: {
             query?: never;
@@ -1742,6 +1762,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_collections"];
+        put?: never;
+        post: operations["create_collection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_collection"];
+        put: operations["update_collection"];
+        post?: never;
+        delete: operations["delete_collection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/embedding-models/local": {
         parameters: {
             query?: never;
@@ -2597,6 +2649,22 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_ActionReviewResponse: {
+            data?: {
+                /** @description The person's words an `allow` rests on, as they typed them. */
+                asked_in?: string | null;
+                /** @description The person's latest message at the time. */
+                message?: string | null;
+                /** @description Why, in a sentence for the person. */
+                reason: string;
+                /** @description Whether a model judged it. Where not, the verdict is `ask` and the reason says what went wrong. */
+                reviewed: boolean;
+                verdict: components["schemas"]["ReviewVerdict"];
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_Activity: {
             data?: {
                 agent_total: number;
@@ -2679,6 +2747,8 @@ export interface components {
                  *     talking, so nothing else can hear or speak for it.
                  */
                 speech: components["schemas"]["AgentSpeechPlaces"];
+                /** @description Work that cannot run because of a role limit or a missing collection. */
+                stopped_work?: components["schemas"]["StoppedWork"][];
                 stt: boolean;
                 stt_settings?: components["schemas"]["SttToolSettings"] | null;
                 system_prompt?: string | null;
@@ -2773,6 +2843,8 @@ export interface components {
                 owner_username?: string | null;
                 profile?: components["schemas"]["AgentProfile"] | null;
                 shared_to?: string[];
+                /** @description Work that cannot run because of a role limit or a missing collection. */
+                stopped_work?: components["schemas"]["StoppedWork"][];
             };
             message?: string | null;
             /** Format: int32 */
@@ -3017,6 +3089,23 @@ export interface components {
                 /** Format: int64 */
                 bytes: number;
                 removed: number;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_CollectionDetailResponse: {
+            /** @description One collection with who uses it and what it cannot reach. */
+            data?: {
+                agents: number;
+                id: components["schemas"]["ProviderId"];
+                models: components["schemas"]["CollectionModel"][];
+                name: string;
+                providers: number;
+                roles: components["schemas"]["RoleRef"][];
+                /** @description Real models in it that no connected provider offers. */
+                unavailable: components["schemas"]["RealModel"][];
+                used_by: components["schemas"]["UsedByAgent"][];
             };
             message?: string | null;
             /** Format: int32 */
@@ -3304,6 +3393,8 @@ export interface components {
         APIResponse_ExportSummary: {
             /** @description What the Export page shows before anything is packed. */
             data?: {
+                /** @description The names of the collections that go along with the agent. */
+                collections?: string[];
                 /**
                  * Format: int64
                  * @description The size of the Vizierfile with every item in it: at most what the definition takes.
@@ -3381,6 +3472,8 @@ export interface components {
             data?: {
                 /** @description The new agent's settings, filled in from the file, with a free ID. */
                 agent: components["schemas"]["CreateAgentRequest"];
+                /** @description Collections the file carries, before anything is made. */
+                collections: components["schemas"]["PlannedCollection"][];
                 file: components["schemas"]["FileFacts"];
                 integrations: components["schemas"]["PlannedIntegration"][];
                 /** @description What is left out, and why. */
@@ -3638,6 +3731,8 @@ export interface components {
                 pricing?: components["schemas"]["EntryPricingView"] | null;
                 /** Format: date */
                 release_date?: string | null;
+                /** @description A collection model that has rules: the model it runs on depends on the message. */
+                routed?: boolean;
                 status: components["schemas"]["ModelStatus"];
             };
             message?: string | null;
@@ -4248,6 +4343,8 @@ export interface components {
                 owner_username?: string | null;
                 profile?: components["schemas"]["AgentProfile"] | null;
                 shared_to?: string[];
+                /** @description Work that cannot run because of a role limit or a missing collection. */
+                stopped_work?: components["schemas"]["StoppedWork"][];
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -4297,6 +4394,20 @@ export interface components {
                 href: string;
                 /** Format: int64 */
                 unread: number;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_CollectionResponse: {
+            data?: {
+                /** @description How many agents use the collection. */
+                agents: number;
+                id: components["schemas"]["ProviderId"];
+                models: components["schemas"]["CollectionModel"][];
+                name: string;
+                /** @description How many connected providers it draws on. */
+                providers: number;
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -4519,6 +4630,8 @@ export interface components {
                 pricing?: components["schemas"]["EntryPricingView"] | null;
                 /** Format: date */
                 release_date?: string | null;
+                /** @description A collection model that has rules: the model it runs on depends on the message. */
+                routed?: boolean;
                 status: components["schemas"]["ModelStatus"];
             }[];
             message?: string | null;
@@ -4910,10 +5023,42 @@ export interface components {
             account_name: string;
             email?: string | null;
         };
+        ActionReviewRequest: {
+            action: components["schemas"]["ReviewedAction"];
+            channel_id: string;
+            /**
+             * @description What the agent did before in this conversation, oldest first, without what came of it in
+             *     full. The last 20 are read.
+             */
+            earlier?: components["schemas"]["EarlierAction"][];
+            /** @description What is true of the place it happens in, such as the branch. At most 10. */
+            facts?: string[];
+            /** @description Files the action starts, such as a script named in a command. */
+            files?: components["schemas"]["StartedFile"][];
+            /**
+             * @description The `message` of an earlier answer. While the person has said nothing since, nothing is
+             *     reviewed and the verdict is `ask`.
+             */
+            paused_at?: string | null;
+            topic_id: string;
+        };
+        ActionReviewResponse: {
+            /** @description The person's words an `allow` rests on, as they typed them. */
+            asked_in?: string | null;
+            /** @description The person's latest message at the time. */
+            message?: string | null;
+            /** @description Why, in a sentence for the person. */
+            reason: string;
+            /** @description Whether a model judged it. Where not, the verdict is `ask` and the reason says what went wrong. */
+            reviewed: boolean;
+            verdict: components["schemas"]["ReviewVerdict"];
+        };
         /** @description The settings of the agent's work besides chat. */
         Activities: {
             /** @description Reflections and dreams. */
             learning?: components["schemas"]["ActivitySetting"];
+            /** @description Judging an action before it runs, where a client asks for that. */
+            review?: components["schemas"]["ActivitySetting"];
             /** @description Runs of scheduled tasks. */
             scheduled?: components["schemas"]["ActivitySetting"];
             /** @description Runs started by triggers. */
@@ -4923,6 +5068,8 @@ export interface components {
         ActivitiesPatch: {
             /** @default null */
             learning: components["schemas"]["ActivityPatch"] | null;
+            /** @default null */
+            review: components["schemas"]["ActivityPatch"] | null;
             /** @default null */
             scheduled: components["schemas"]["ActivityPatch"] | null;
             /** @default null */
@@ -5077,6 +5224,8 @@ export interface components {
              *     talking, so nothing else can hear or speak for it.
              */
             speech: components["schemas"]["AgentSpeechPlaces"];
+            /** @description Work that cannot run because of a role limit or a missing collection. */
+            stopped_work?: components["schemas"]["StoppedWork"][];
             stt: boolean;
             stt_settings?: components["schemas"]["SttToolSettings"] | null;
             system_prompt?: string | null;
@@ -5203,6 +5352,8 @@ export interface components {
             owner_username?: string | null;
             profile?: components["schemas"]["AgentProfile"] | null;
             shared_to?: string[];
+            /** @description Work that cannot run because of a role limit or a missing collection. */
+            stopped_work?: components["schemas"]["StoppedWork"][];
         };
         /**
          * @description A setting that saves but probably isn't what was meant. Never blocks a
@@ -5211,6 +5362,19 @@ export interface components {
         AgentWarning: {
             code: string;
             message: string;
+        };
+        /** @description Another real model that worked on a reply, with its token counts. */
+        AlsoUsed: {
+            /** Format: int64 */
+            cache_creation_input_tokens?: number;
+            /** Format: int64 */
+            cached_input_tokens?: number;
+            /** Format: int64 */
+            input_tokens: number;
+            model: string;
+            /** Format: int64 */
+            output_tokens: number;
+            provider: string;
         };
         /** @description One question's part of an answer. */
         Answer: {
@@ -5516,6 +5680,11 @@ export interface components {
             sources: components["schemas"]["SourceStatus"][];
         };
         /**
+         * @description Why a model was passed over or failed.
+         * @enum {string}
+         */
+        Cause: "rate_limited" | "unavailable" | "key_rejected" | "no_credit" | "missing" | "too_long" | "refused" | "request_error" | "out_of_time" | "no_images" | "no_references" | "bad_size" | "paused" | "not_connected";
+        /**
          * @description What a dream did to one document.
          * @enum {string}
          */
@@ -5767,6 +5936,54 @@ export interface components {
              *     one's tools in remote mode.
              */
             lent?: boolean;
+        };
+        /** @description The body of create and update. */
+        CollectionBody: {
+            models?: components["schemas"]["CollectionModel"][] | null;
+            name: string;
+        };
+        /** @description One collection with who uses it and what it cannot reach. */
+        CollectionDetailResponse: {
+            agents: number;
+            id: components["schemas"]["ProviderId"];
+            models: components["schemas"]["CollectionModel"][];
+            name: string;
+            providers: number;
+            roles: components["schemas"]["RoleRef"][];
+            /** @description Real models in it that no connected provider offers. */
+            unavailable: components["schemas"]["RealModel"][];
+            used_by: components["schemas"]["UsedByAgent"][];
+        };
+        /**
+         * @description Whether a collection model answers in words or draws pictures.
+         * @enum {string}
+         */
+        CollectionKind: "chat" | "image";
+        /** @description One named entry in a collection: a usual model, ordered fallbacks and ordered rules. */
+        CollectionModel: {
+            /** @description Given by the server once and kept when a client sends it back. */
+            id?: string;
+            kind?: components["schemas"]["CollectionKind"];
+            name: string;
+            reader?: components["schemas"]["RealModel"] | null;
+            rules?: components["schemas"]["Rule"][];
+            steps: components["schemas"]["RealModel"][];
+        };
+        /** @description One collection carried with the file, under a reference only the file means. */
+        CollectionRequirement: {
+            models: components["schemas"]["CollectionModel"][];
+            name: string;
+            ref: string;
+        };
+        /** @description One row of `GET /collections`. */
+        CollectionResponse: {
+            /** @description How many agents use the collection. */
+            agents: number;
+            id: components["schemas"]["ProviderId"];
+            models: components["schemas"]["CollectionModel"][];
+            name: string;
+            /** @description How many connected providers it draws on. */
+            providers: number;
         };
         ConnectCodeRequest: {
             /** @description As typed: case, spaces and dashes don't matter. */
@@ -6424,6 +6641,11 @@ export interface components {
             /** @description Journal entries waiting for a dream. */
             unreviewed: number;
         };
+        EarlierAction: {
+            content: string;
+            /** @description How it ended, in a few words. */
+            outcome: string;
+        };
         /** @description A person's edit (`PUT /agents/{id}/custom-tools/{tool}`). */
         EditCustomToolRequest: {
             category?: string | null;
@@ -6481,7 +6703,7 @@ export interface components {
             state: string;
         };
         /** @enum {string} */
-        ErrorKind: "completion" | "tool_timeout" | "prompt_timeout" | "rate_limited" | "provider_unavailable" | "agent_unavailable";
+        ErrorKind: "completion" | "tool_timeout" | "prompt_timeout" | "rate_limited" | "provider_unavailable" | "agent_unavailable" | "model_not_allowed";
         /** @enum {string} */
         EventAction: "created" | "edited" | "enabled" | "disabled" | "deleted" | "unlinked" | "grant_on" | "grant_off" | "connected" | "disconnected";
         EventItem: components["schemas"]["IntegrationEvent"] & {
@@ -6538,6 +6760,8 @@ export interface components {
         };
         /** @description What the Export page shows before anything is packed. */
         ExportSummary: {
+            /** @description The names of the collections that go along with the agent. */
+            collections?: string[];
             /**
              * Format: int64
              * @description The size of the Vizierfile with every item in it: at most what the definition takes.
@@ -6687,9 +6911,16 @@ export interface components {
              */
             since_seq?: number | null;
         };
+        /** @description An image collection model chosen for image generation. */
+        ImageGenCollection: {
+            id: string;
+            model: string;
+        };
         /** @enum {string} */
         ImageGenProvider: "openai" | "openrouter" | "xai" | "huggingface" | "hyperbolic" | "bedrock" | "venice" | "together" | "byteplus_agent_plan" | "dummyplug";
         ImageGenToolSettings: {
+            /** @default null */
+            collection: components["schemas"]["ImageGenCollection"] | null;
             /** @default null */
             model: string | null;
             /** @default openai */
@@ -6711,6 +6942,8 @@ export interface components {
         ImportPlan: {
             /** @description The new agent's settings, filled in from the file, with a free ID. */
             agent: components["schemas"]["CreateAgentRequest"];
+            /** @description Collections the file carries, before anything is made. */
+            collections: components["schemas"]["PlannedCollection"][];
             file: components["schemas"]["FileFacts"];
             integrations: components["schemas"]["PlannedIntegration"][];
             /** @description What is left out, and why. */
@@ -7450,6 +7683,8 @@ export interface components {
             pricing?: components["schemas"]["EntryPricingView"] | null;
             /** Format: date */
             release_date?: string | null;
+            /** @description A collection model that has rules: the model it runs on depends on the message. */
+            routed?: boolean;
             status: components["schemas"]["ModelStatus"];
         };
         MonitorHealth: {
@@ -7625,6 +7860,24 @@ export interface components {
             model: string;
             provider: components["schemas"]["ProviderId"];
         };
+        /** @description A collection the file names, as the import page shows it. */
+        PlannedCollection: components["schemas"]["CollectionRequirement"] & components["schemas"]["PlannedCollectionState"] & {
+            /** @description Real models in the collection that no connected provider offers here. */
+            unavailable?: components["schemas"]["RealModel"][];
+        };
+        /** @description Whether a collection the file names is here already or will be made. */
+        PlannedCollectionState: {
+            id: components["schemas"]["ProviderId"];
+            /** @enum {string} */
+            state: "here";
+        } | {
+            /** @enum {string} */
+            state: "will_create";
+        } | {
+            reason: string;
+            /** @enum {string} */
+            state: "unavailable";
+        };
         /** @description An integration the file names, as the import page shows it. */
         PlannedIntegration: components["schemas"]["IntegrationRequirement"] & components["schemas"]["RequirementState"];
         /** @description A secret the file names, as the import page shows it. */
@@ -7762,7 +8015,7 @@ export interface components {
         /** @enum {string} */
         ProviderKind: "cloud" | "local" | "media";
         /** @enum {string} */
-        ProviderOrigin: "catalogue" | "builtin" | "custom";
+        ProviderOrigin: "catalogue" | "builtin" | "custom" | "collection";
         /** @description A connected provider: saved credentials or a key in the environment, never the secrets. */
         ProviderResponse: {
             /** @description AWS Bedrock: the access key id is an identifier, not a secret. */
@@ -7947,6 +8200,11 @@ export interface components {
             /** @default null */
             provider: components["schemas"]["ProviderId"] | null;
         };
+        /** @description A model of a connected provider, as a choice names it. */
+        RealModel: {
+            model: string;
+            provider: string;
+        };
         /**
          * @description How recalled passages reached the turn.
          * @enum {string}
@@ -8043,6 +8301,18 @@ export interface components {
             name: string;
             tool: string;
         };
+        /** @enum {string} */
+        ReviewVerdict: "allow" | "refuse" | "ask";
+        ReviewedAction: {
+            /** @description Exactly what would happen: the command line, or the path. */
+            content: string;
+            /** @description It may be allowed only on words the person typed. */
+            needs_request?: boolean;
+            /** @description Why it doesn't simply go ahead. */
+            stopped_because: string;
+            /** @description In a few words: "Run a command". */
+            what: string;
+        };
         /** @description Who performed a save. */
         RevisionActor: {
             /** @enum {string} */
@@ -8103,10 +8373,17 @@ export interface components {
             fallback: boolean;
             roles: components["schemas"]["RoleView"][];
         };
+        /** @description A role that allows the collection. */
+        RoleRef: {
+            name: string;
+            role_id: string;
+        };
         RoleResponse: {
             /** Format: date-time */
             created_at: string;
             is_system: boolean;
+            /** @description `null` is every provider. */
+            models?: string[] | null;
             name: string;
             permissions: string[];
             role_id: string;
@@ -8138,6 +8415,38 @@ export interface components {
             /** Format: int64 */
             restored_from: number;
         };
+        /** @description How a reply through a collection chose its real model. */
+        RouteInfo: {
+            /** @description What the rules picked, before any fallback. */
+            chosen: components["schemas"]["RealModel"];
+            collection: string;
+            /** @description The collection model's id. */
+            model: string;
+            reason?: components["schemas"]["RouteReason"] | null;
+        };
+        /** @description Why a rule or a fallback led to a model, as `route.reason` sends it. */
+        RouteReason: {
+            /** @enum {string} */
+            kind: "rule";
+            topic?: string | null;
+            when: components["schemas"]["RuleWhen"];
+        } | {
+            cause: components["schemas"]["Cause"];
+            from: components["schemas"]["RealModel"];
+            /** @enum {string} */
+            kind: "fallback";
+        };
+        /** @description One rule: a condition, its topic when it has one, and the real model to use. */
+        Rule: {
+            topic?: string | null;
+            use: components["schemas"]["RealModel"];
+            when: components["schemas"]["RuleWhen"];
+        };
+        /**
+         * @description When a rule applies.
+         * @enum {string}
+         */
+        RuleWhen: "topic" | "images" | "long_chat" | "references";
         /** @description A run, its events and its conversation. */
         RunDetail: {
             events: components["schemas"]["TriggerEvent"][];
@@ -8786,6 +9095,21 @@ export interface components {
          * @enum {string}
          */
         SsoSessionState: "configured" | "signed-in" | "expired" | "unreadable";
+        StartedFile: {
+            content: string;
+            path: string;
+        };
+        /** @description One piece of an agent's work that cannot run because of a role limit or a missing collection. */
+        StoppedWork: {
+            model: string;
+            /** @description The collection model's name, or the model id for a real model. */
+            name: string;
+            provider: string;
+            /** @description `not_allowed` or `missing`. */
+            reason: string;
+            /** @description `chat`, `learning`, `scheduled`, `triggers`, `read_image`, `triage` or `image_gen`. */
+            work: string;
+        };
         String: string;
         /** @enum {string} */
         SttProvider: "openai" | "openrouter" | "elevenlabs" | "groq" | "mistral" | "huggingface" | "gemini" | "whisper" | "dummyplug";
@@ -9361,7 +9685,7 @@ export interface components {
          * @description What a model call was for. Decided once, when the call is recorded.
          * @enum {string}
          */
-        UsageActivity: "chat" | "project" | "workspace" | "background" | "scheduled" | "dreams" | "compaction" | "vision" | "other" | "consultation" | "indexing" | "trigger" | "trigger_triage" | "app" | "reflection";
+        UsageActivity: "chat" | "project" | "workspace" | "background" | "scheduled" | "dreams" | "compaction" | "vision" | "other" | "consultation" | "indexing" | "trigger" | "trigger_triage" | "app" | "reflection" | "action_review";
         /**
          * @description What kind of model call a usage record is (`specs/065-media-usage-accounting` data-model §1).
          *     Every completion is `Text`. Display order; append only.
@@ -9448,6 +9772,18 @@ export interface components {
             image_gen: number;
             stt: number;
             tts: number;
+        };
+        /** @description An agent that uses a collection, with the collection models and kinds of work that do. */
+        UsedByAgent: {
+            id: string;
+            models: components["schemas"]["UsedModel"][];
+            name: string;
+            work: string[];
+        };
+        /** @description One collection model as an agent uses it. */
+        UsedModel: {
+            id: string;
+            name: string;
         };
         /**
          * @description An agent that uses something. Whoever sets up integrations for everyone sees all of them by
@@ -9706,6 +10042,8 @@ export interface components {
             };
         };
         VizierResponseStats: {
+            /** @description Every other real model that did work for the reply, with its tokens. */
+            also_used?: components["schemas"]["AlsoUsed"][];
             /** Format: int64 */
             cache_creation_input_tokens: number;
             /** Format: int64 */
@@ -9724,6 +10062,7 @@ export interface components {
             model?: string | null;
             /** @description The provider and model that answered, for the usage view's cost estimate. */
             provider?: string | null;
+            route?: components["schemas"]["RouteInfo"] | null;
             /** Format: int64 */
             total_cache_creation_input_tokens: number;
             /** Format: int64 */
@@ -10089,6 +10428,60 @@ export interface operations {
             };
             /** @description Agent not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    review_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The verdict; `ask` also where nothing could judge it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_ActionReviewResponse"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agent not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description The action is empty */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15227,7 +15620,10 @@ export interface operations {
     };
     list_catalogue_providers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Answer with what this agent's owner's role allows */
+                for_agent?: string;
+            };
             header?: never;
             path: {
                 q: string | null;
@@ -15252,7 +15648,10 @@ export interface operations {
     };
     list_catalogue_models: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Answer with what this agent's owner's role allows */
+                for_agent?: string;
+            };
             header?: never;
             path: {
                 /** @description Provider id */
@@ -15532,6 +15931,190 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_collections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every collection, with how many agents use it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_CollectionResponse"];
+                };
+            };
+        };
+    };
+    create_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CollectionDetailResponse"];
+                };
+            };
+            /** @description A value that breaks a rule; the message names the field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    get_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Collection id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The collection, with who uses it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CollectionDetailResponse"];
+                };
+            };
+            /** @description Collection not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    update_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Collection id */
+                id: string;
+                /** @description Go on even though agents use the collection or the model being removed. */
+                confirm: boolean;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionBody"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CollectionDetailResponse"];
+                };
+            };
+            /** @description A value that breaks a rule */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Collection not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agents use a model being removed; `data` lists them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Value"];
+                };
+            };
+        };
+    };
+    delete_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Collection id */
+                id: string;
+                /** @description Go on even though agents use the collection or the model being removed. */
+                confirm: boolean;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Collection not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agents use the collection; `data` lists them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Value"];
+                };
             };
         };
     };

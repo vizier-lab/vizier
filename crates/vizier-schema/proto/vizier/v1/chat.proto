@@ -7,9 +7,46 @@ package vizier.v1;
 import "vizier/v1/types.proto";
 
 service Chat {
+  // Judges an action of a client's tool before it runs. A model that sees what the person said in
+  // the conversation, and not the agent's own words, answers allow, refuse or ask.
+  rpc ReviewAction(ReviewActionRequest) returns (ReviewActionResponse);
   rpc SendAgentBtw(SendAgentBtwRequest) returns (SendAgentBtwResponse);
   rpc SendAgentChat(SendAgentChatRequest) returns (SendAgentChatResponse);
   rpc StreamTopicChat(stream ChatClientFrame) returns (stream ChatServerFrame);
+}
+
+message ReviewActionRequest {
+  // Agent ID
+  string agent_id = 1;
+  ReviewedAction action = 2;
+  string channel_id = 3;
+  // What the agent did before in this conversation, oldest first, without what came of it in
+  // full. The last 20 are read.
+  repeated EarlierAction earlier = 4;
+  // What is true of the place it happens in, such as the branch. At most 10.
+  repeated string facts = 5;
+  // Files the action starts, such as a script named in a command.
+  repeated StartedFile files = 6;
+  // The `message` of an earlier answer. While the person has said nothing since, nothing is
+  // reviewed and the verdict is `ask`.
+  optional string paused_at = 7;
+  string topic_id = 8;
+}
+
+message ReviewActionResponse {
+  ReviewActionResponseData data = 1;
+}
+
+message ReviewActionResponseData {
+  // The person's words an `allow` rests on, as they typed them.
+  optional string asked_in = 1;
+  // The person's latest message at the time.
+  optional string message = 2;
+  // Why, in a sentence for the person.
+  string reason = 3;
+  // Whether a model judged it. Where not, the verdict is `ask` and the reason says what went wrong.
+  bool reviewed = 4;
+  ReviewVerdict.Enum verdict = 5;
 }
 
 message SendAgentBtwRequest {

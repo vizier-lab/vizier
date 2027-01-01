@@ -40,6 +40,7 @@ fn walk_activities(
         &mut activities.learning,
         &mut activities.scheduled,
         &mut activities.triggers,
+        &mut activities.review,
     ] {
         if let Some(patch) = slot
             && let (Some(Some(provider)), Some(Some(model))) =

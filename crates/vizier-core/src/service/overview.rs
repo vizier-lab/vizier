@@ -281,7 +281,7 @@ pub async fn activity(
                 Dreams => kinds.dream_stages += n,
                 // Learning from a chat is work beside it, not a turn of it.
                 Background | Consultation | Reflection => kinds.background += n,
-                Compaction | Vision | Other | Indexing | TriggerTriage => {}
+                Compaction | Vision | Other | Indexing | TriggerTriage | ActionReview => {}
             }
         }
         Some(kinds)

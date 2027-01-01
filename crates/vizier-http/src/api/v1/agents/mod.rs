@@ -129,6 +129,7 @@ pub fn agents() -> Router<HTTPState> {
         .route("/{agent_id}/restart", post(restart_agent))
         .route("/{agent_id}/chat", post(agent_chat))
         .route("/{agent_id}/btw", post(agent_btw))
+        .route("/{agent_id}/action-review", post(review_action))
         .route(
             "/{agent_id}/sharing",
             get(get_sharing).patch(update_sharing),
@@ -621,6 +622,36 @@ async fn agent_chat(
 ) -> axum::response::Response {
     respond(
         service::agents::chat(&svc(&state), &user, &agent_id, body).await,
+        StatusCode::OK,
+    )
+}
+
+use vizier_core::service::action_review::{ActionReviewRequest, ActionReviewResponse};
+
+/// Judges an action of a client's tool before it runs. A model that sees what the person said in
+/// the conversation, and not the agent's own words, answers allow, refuse or ask.
+#[utoipa::path(
+    post,
+    tag = "chat",
+    operation_id = "review_action",
+    path = "/agents/{agent_id}/action-review",
+    params(("agent_id" = String, Path, description = "Agent ID")),
+    request_body = ActionReviewRequest,
+    responses(
+        (status = 200, description = "The verdict; `ask` also where nothing could judge it", body = APIResponse<ActionReviewResponse>),
+        (status = 403, description = "Access denied", body = APIResponse<String>),
+        (status = 404, description = "Agent not found", body = APIResponse<String>),
+        (status = 422, description = "The action is empty", body = APIResponse<String>)
+    )
+)]
+async fn review_action(
+    Path(agent_id): Path<String>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<crate::auth::Principal>,
+    Json(body): Json<ActionReviewRequest>,
+) -> axum::response::Response {
+    respond(
+        service::action_review::review(&svc(&state), &user, &agent_id, body).await,
         StatusCode::OK,
     )
 }
