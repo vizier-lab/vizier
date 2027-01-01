@@ -1,11 +1,12 @@
 // The app's name and icon, which its owner gave it and may change (spec 072 frame Q).
 
-import { Dialog, IconPicker, TextField, type IconName } from '@vizier/design'
+import { Dialog, TextField } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import type { AppDetail } from '../../api/endpoints/apps'
-import { iconChoices, renamePatch } from '../../lib/apps/details'
+import { lookOf, renamePatch, type Look } from '../../lib/apps/details'
 import { useApps } from '../../stores/apps'
 import { toast } from '../../stores/toasts'
+import { AppLook } from './AppLook'
 
 /** The server's limit on an app's name. */
 const MAX_NAME = 60
@@ -16,12 +17,11 @@ type Props = {
     onClose: () => void
 }
 
-export function RenameApp({ app, open, onClose }: Props) {
+export function NameAndIcon({ app, open, onClose }: Props) {
     const update = useApps((s) => s.update)
     const [name, setName] = useState(app.name)
-    const [icon, setIcon] = useState<IconName | null>(null)
+    const [look, setLook] = useState<Look>(() => lookOf(app))
     const [saving, setSaving] = useState(false)
-    const { icons } = iconChoices(app.icon)
 
     const field = useRef<HTMLDivElement>(null)
 
@@ -30,13 +30,13 @@ export function RenameApp({ app, open, onClose }: Props) {
     useEffect(() => {
         if (!open) return
         setName(app.name)
-        setIcon(iconChoices(app.icon).value)
+        setLook(lookOf(app))
         field.current?.querySelector('input')?.focus()
     }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
     const save = () => {
         if (!name.trim() || saving) return
-        const patch = renamePatch(app, name, icon)
+        const patch = renamePatch(app, name, look)
         if (!patch) return onClose()
         setSaving(true)
         update(app.id, patch)
@@ -48,7 +48,7 @@ export function RenameApp({ app, open, onClose }: Props) {
     return (
         <Dialog
             open={open}
-            title="Rename app"
+            title="Name and icon"
             confirmLabel="Save"
             confirmDisabled={!name.trim()}
             confirmLoading={saving}
@@ -69,18 +69,7 @@ export function RenameApp({ app, open, onClose }: Props) {
                     }}
                 />
             </div>
-            <div className="flex flex-col gap-8">
-                <span className="type-small-medium text-muted">Icon</span>
-                <div className="max-h-300 overflow-y-auto">
-                    <IconPicker
-                        aria-label="Icon"
-                        icons={icons}
-                        value={icon}
-                        onChange={setIcon}
-                        letter={Array.from(name.trim())[0] ?? '?'}
-                    />
-                </div>
-            </div>
+            <AppLook look={look} onChange={setLook} letter={Array.from(name.trim())[0] ?? '?'} />
         </Dialog>
     )
 }

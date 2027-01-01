@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::{
     host::AppsHost,
     routes::Changed,
-    store::AppStore,
+    store::{AppStore, UNTITLED},
     tools::{self, Ctx, Upload},
 };
 use crate::{backend::Backend, ipc::IpcError};
@@ -55,6 +55,9 @@ fn notes(store: &AppStore, app_id: &str) -> Result<Vec<String>> {
         "The person has the app \"{}\" open beside this chat: {version}{lock}. The app_ tools work on it.",
         app.name
     )];
+    if !app.name_by_person && app.name == UNTITLED {
+        notes.push("The app has no name yet: suggest a name and icon with app_details.".to_string());
+    }
     let tables = store.database(app_id)?.tables()?;
     if !tables.is_empty() {
         let list: Vec<String> = tables.iter().map(|t| format!("{} ({} rows)", t.name, t.rows)).collect();

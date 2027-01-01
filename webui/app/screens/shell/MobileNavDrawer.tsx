@@ -4,6 +4,7 @@ import { transport } from '../../api/transport'
 import { hasBothVariants, useAppearance } from '../../stores/appearance'
 import { useAgents } from '../../stores/agents'
 import { useNav } from '../../stores/nav'
+import { AppSidebarPane, useSidebarView } from '../apps/AppSidebarPane'
 import { useNotifications } from '../../stores/notifications'
 import { useSession } from '../../stores/session'
 import { activeAccount, useAccounts } from '../../stores/accounts'
@@ -29,10 +30,18 @@ export function MobileNavDrawer() {
 
     // Chat goes back to the agent the person was last on, else the first one there is.
     const chatAgent = lastAgent && agents.some((a) => a.agent_id === lastAgent) ? lastAgent : agents[0]?.agent_id
+    const appId = pathname.startsWith('/apps/') ? pathname.split('/')[2] : undefined
+    const sidebar = useSidebarView(appId)
     const inChat = /^\/[^/]+\/chat(\/|$)/.test(pathname)
 
     return (
         <SlideOver open={open} side="left" title="Vizier" onClose={() => setOpen(false)} className="w-304!">
+            {appId && sidebar.description && (
+                <>
+                    <AppSidebarPane appId={appId} onUsed={() => setOpen(false)} className="h-auto! min-h-0 shrink" />
+                    <div className="h-px shrink-0 bg-border" />
+                </>
+            )}
             <nav aria-label="Main" className="flex flex-col gap-2">
                 <NavItem icon="home" label="Home" href="/" active={pathname === '/'} />
                 {chatAgent && <NavItem icon="chat" label="Chat" href={`/${chatAgent}/chat`} active={inChat} />}

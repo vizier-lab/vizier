@@ -25,7 +25,7 @@ const LIST = [
     { id: 'search', group: 'vizier', title: 'Search', keys: 'mod+k' },
     { id: 'new-chat-with', group: 'vizier', title: 'New chat with…', detail: 'Pick an agent', icon: 'chat-plus' },
     { id: 'create-agent', group: 'vizier', title: 'Create agent', icon: 'plus' },
-    { id: 'import-agent', group: 'vizier', title: 'Import agent', icon: 'upload' },
+    { id: 'import-agent', group: 'vizier', title: 'Import agent', icon: 'download' },
     { id: 'new-app', group: 'vizier', title: 'New app', icon: 'layout', desktop: true },
     { id: 'open-companion', group: 'global', title: 'Open Companion', icon: 'companion', desktop: true },
     { id: 'toggle-sidebar', group: 'vizier', title: 'Hide or show the sidebar', keys: 'mod+b', icon: 'sidebar-collapse' },
@@ -39,7 +39,7 @@ const LIST = [
     { id: 'new-schedule', group: 'agent', title: 'New schedule', icon: 'calendar' },
     { id: 'new-trigger', group: 'agent', title: 'New trigger', icon: 'radio' },
     { id: 'new-skill', group: 'agent', title: 'New skill', icon: 'skills' },
-    { id: 'export-agent', group: 'agent', title: 'Export agent', icon: 'download' },
+    { id: 'export-agent', group: 'agent', title: 'Export agent', icon: 'upload' },
 
     { id: 'stop', group: 'chat', title: 'Stop the reply', detail: 'When nothing else is open', icon: 'square', keys: 'escape' },
     { id: 'previous-prompt', group: 'chat', title: 'Previous prompt', keys: 'alt+arrowup', steps: true },

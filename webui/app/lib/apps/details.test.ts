@@ -1,37 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { iconChoices, removalMessage, renamePatch } from './details'
-
-describe('iconChoices', () => {
-    it('offers the set, with the app’s own icon chosen', () => {
-        const { icons, value } = iconChoices('wallet')
-        expect(value).toBe('wallet')
-        expect(icons).toContain('wallet')
-        // The "no icon" cell makes six rows.
-        expect(icons).toHaveLength(40)
-    })
-    it('puts an icon from outside the set first', () => {
-        const { icons, value } = iconChoices('globe')
-        expect([icons[0], value, icons.length]).toEqual(['globe', 'globe', 40])
-    })
-    it('reads no icon, or a name nothing draws, as none', () => {
-        for (const icon of [null, undefined, '', 'rocket']) expect(iconChoices(icon).value).toBeNull()
-    })
-})
+import { removalMessage, renamePatch } from './details'
 
 describe('renamePatch', () => {
-    const app = { name: 'Habits', icon: 'wallet' }
+    const app = { name: 'Habits', icon: 'wallet', picture: null }
+    const icon = (name: string | null) => ({ icon: name, picture: null })
     it('sends only what changed, with the name trimmed', () => {
-        expect(renamePatch(app, ' Routines ', 'wallet')).toEqual({ name: 'Routines' })
-        expect(renamePatch(app, 'Habits', 'book')).toEqual({ icon: 'book' })
-        expect(renamePatch(app, 'Habits', null)).toEqual({ icon: '' })
+        expect(renamePatch(app, ' Routines ', icon('wallet'))).toEqual({ name: 'Routines' })
+        expect(renamePatch(app, 'Habits', icon('book'))).toEqual({ icon: 'book' })
+        expect(renamePatch(app, 'Habits', icon(null))).toEqual({ icon: '' })
     })
     it('is nothing when nothing changed', () => {
-        expect(renamePatch(app, 'Habits ', 'wallet')).toBeNull()
+        expect(renamePatch(app, 'Habits ', icon('wallet'))).toBeNull()
     })
     it('leaves an icon nothing draws alone until another is chosen', () => {
-        const odd = { name: 'Habits', icon: 'rocket' }
-        expect(renamePatch(odd, 'Habits', null)).toBeNull()
-        expect(renamePatch(odd, 'Habits', 'book')).toEqual({ icon: 'book' })
+        const odd = { name: 'Habits', icon: 'no-such-icon' }
+        expect(renamePatch(odd, 'Habits', icon(null))).toBeNull()
+        expect(renamePatch(odd, 'Habits', icon('book'))).toEqual({ icon: 'book' })
+    })
+    it('sends a new picture as its bytes, and drops one for an icon or the letter', () => {
+        const url = 'data:image/png;base64,AAAA'
+        expect(renamePatch(app, 'Habits', { icon: null, picture: url })).toEqual({ picture: 'AAAA' })
+        const pictured = { name: 'Habits', icon: null, picture: url }
+        expect(renamePatch(pictured, 'Habits', { icon: null, picture: url })).toBeNull()
+        expect(renamePatch(pictured, 'Habits', icon(null))).toEqual({ icon: '' })
+        expect(renamePatch(pictured, 'Habits', icon('book'))).toEqual({ icon: 'book' })
     })
 })
 

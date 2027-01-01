@@ -48,6 +48,8 @@ export type RailApp = {
   name: string;
   /** An icon of the set, by name; an unknown or missing one shows the name's first letter. */
   icon?: string | null;
+  /** The person's own picture, shown instead of the icon: a URL. */
+  picture?: string | null;
   href: string;
   /** The count the app set, plus unread replies in its chats. */
   count?: number;
@@ -123,6 +125,9 @@ export type RailProps = {
   receiving?: boolean;
   /** The label of that "+". */
   createLabel?: string;
+  /** Bringing something in from a file, a tile of its own after the "+". */
+  onImport?: () => void;
+  importLabel?: string;
   settingsHref: string;
   settingsActive?: boolean;
   /** Opens search; omit it where there is nothing to search. */
@@ -333,6 +338,8 @@ export function Rail({
   createChoices,
   receiving = false,
   createLabel = "Create",
+  onImport,
+  importLabel = "Import",
   settingsHref,
   settingsActive,
   onSearch,
@@ -570,6 +577,7 @@ export function Rail({
   };
 
   const appFace = (app: RailApp) => {
+    if (app.picture) return <img src={app.picture} alt="" draggable={false} className="size-full rounded-[inherit] object-cover" />;
     const known = iconNames.includes(app.icon as IconName);
     return known ? (
       <Icon name={app.icon as IconName} size={18} />
@@ -852,7 +860,8 @@ export function Rail({
               className={cx(
                 TILE,
                 "border border-dashed hover:text-fg",
-                receiving ? "border-solid border-fg bg-ground text-fg" : creating ? "border-border-hover bg-surface text-fg" : "border-border-strong text-muted hover:border-border-hover",
+                // A file held over the rail lights the tile that would take it.
+                receiving && !onImport ? "border-solid border-fg bg-ground text-fg" : creating ? "border-border-hover bg-surface text-fg" : "border-border-strong text-muted hover:border-border-hover",
               )}
             >
               <Icon name="plus" size={16} />
@@ -871,6 +880,22 @@ export function Rail({
             <Icon name="plus" size={16} />
           </RailLink>
         ) : null}
+        {onImport && (
+          <RailTip label={importLabel}>
+            <button
+              type="button"
+              aria-label={importLabel}
+              onClick={onImport}
+              className={cx(
+                TILE,
+                "border border-dashed hover:text-fg",
+                receiving ? "border-solid border-fg bg-ground text-fg" : "border-border-strong text-muted hover:border-border-hover",
+              )}
+            >
+              <Icon name="download" size={16} />
+            </button>
+          </RailTip>
+        )}
       </div>
       <div className="flex flex-col items-center">
         {onSearch && <RailButton icon="search" label="Search" tip={withKeys("Search", shortcuts?.search)} active={searchActive} onSelect={onSearch} />}

@@ -2,11 +2,12 @@
 // with the app itself. A draft has no data or versions to show yet.
 
 import { Floating, Icon, IconButton, Menu, MenuDivider, MenuItem, iconNames, type IconName, useDismiss } from '@vizier/design'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 type Props = {
     name: string
     icon?: string | null
+    picture?: string | null
     subline: string
     version: number
     draft: boolean
@@ -18,13 +19,18 @@ type Props = {
     onRename: () => void
     onVersions: () => void
     onData: () => void
+    onDuplicate: () => void
+    onExport: () => void
     onLock: () => void
     onRemove: () => void
+    /** What opens the menu in place of the "⋯" button, such as the top of the app's sidebar. */
+    trigger?: (menu: { open: boolean; toggle: () => void }) => ReactNode
 }
 
 export function AppMenu({
     name,
     icon,
+    picture,
     subline,
     version,
     draft,
@@ -34,8 +40,11 @@ export function AppMenu({
     onRename,
     onVersions,
     onData,
+    onDuplicate,
+    onExport,
     onLock,
     onRemove,
+    trigger,
 }: Props) {
     const [open, setOpen] = useState(false)
     const panel = useRef<HTMLDivElement>(null)
@@ -68,19 +77,23 @@ export function AppMenu({
 
     return (
         <>
-            <span ref={anchorRef} className="inline-flex">
-                <IconButton
-                    variant="ghost"
-                    icon="more"
-                    aria-label="App menu"
-                    aria-haspopup="menu"
-                    aria-expanded={open}
-                    selected={open}
-                    onClick={toggle}
-                />
+            <span ref={anchorRef} className={trigger ? 'flex w-full' : 'inline-flex'}>
+                {trigger ? (
+                    trigger({ open, toggle })
+                ) : (
+                    <IconButton
+                        variant="ghost"
+                        icon="more"
+                        aria-label="App menu"
+                        aria-haspopup="menu"
+                        aria-expanded={open}
+                        selected={open}
+                        onClick={toggle}
+                    />
+                )}
             </span>
             {open && (
-                <Floating anchor={anchorRef} align="end" width={252}>
+                <Floating anchor={anchorRef} align={trigger ? 'start' : 'end'} width={252}>
                     <div ref={panel}>
                         <Menu aria-label="App" onKeyDown={(e) => e.key === 'Tab' && close()}>
                             <div className="mb-4 flex items-center gap-10 border-b border-border px-8 pt-8 pb-10">
@@ -90,7 +103,9 @@ export function AppMenu({
                                         draft ? 'border border-dashed border-border-strong text-muted' : 'bg-surface text-fg'
                                     }`}
                                 >
-                                    {known ? (
+                                    {picture ? (
+                                        <img src={picture} alt="" className="size-full rounded-md object-cover" />
+                                    ) : known ? (
                                         <Icon name={icon as IconName} size={15} />
                                     ) : (
                                         <span className="type-ui-medium uppercase">{initial}</span>
@@ -101,7 +116,7 @@ export function AppMenu({
                                     <span className="truncate type-mono-xs text-faint">{subline}</span>
                                 </div>
                             </div>
-                            <MenuItem icon="pencil" label="Rename" onClick={choose(onRename)} />
+                            <MenuItem icon="pencil" label="Name and icon" onClick={choose(onRename)} />
                             {!draft && (
                                 <MenuItem icon="history" label="Versions" meta={`v${version}`} onClick={choose(onVersions)} />
                             )}
@@ -109,6 +124,9 @@ export function AppMenu({
                             {!draft && (
                                 <MenuItem icon="lock" label={locked ? 'Unlock app' : 'Lock app'} onClick={choose(onLock)} />
                             )}
+                            {/* Reading it out changes nothing, so a locked app can be exported too. */}
+                            {!draft && <MenuItem icon="copy" label="Duplicate" onClick={choose(onDuplicate)} />}
+                            {!draft && <MenuItem icon="upload" label="Export app" onClick={choose(onExport)} />}
                             <MenuDivider />
                             <MenuItem icon="trash" label="Remove app" tone="danger" onClick={choose(onRemove)} />
                         </Menu>

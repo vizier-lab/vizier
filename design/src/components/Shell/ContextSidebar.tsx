@@ -36,7 +36,7 @@ export const MENU_GROUPS: { label: string; pages: { page: MenuPage; label: strin
     label: "Agent",
     pages: [
       { page: "secrets", label: "Secrets", icon: "key" },
-      { page: "export", label: "Export", icon: "download" },
+      { page: "export", label: "Export", icon: "upload" },
       { page: "config", label: "Config", icon: "settings" },
     ],
   },

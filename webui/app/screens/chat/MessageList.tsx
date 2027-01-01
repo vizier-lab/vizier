@@ -379,7 +379,7 @@ export function MessageList({ loading, liveReplies, liveSpeaking, state, agent, 
     const sentBy = (appId: string | undefined) => {
         if (!appId) return undefined
         const app = apps.find((a) => a.id === appId)
-        return { name: app?.name ?? 'an app', icon: app?.icon }
+        return { name: app?.name ?? 'an app', icon: app?.icon, picture: app?.picture }
     }
 
     // A person's message, in the conversation or between the parts of the turn that read it.

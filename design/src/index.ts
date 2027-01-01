@@ -4,6 +4,7 @@ export * from "./tokens/tokens";
 // Icons
 export { Icon, type IconProps } from "./icons/Icon";
 export { icons, iconNames, lucideNames, type IconName } from "./icons/map";
+export { appIcons, type AppIcon } from "./icons/apps";
 export { brands, brandNames, type BrandName } from "./icons/brands";
 
 // Brand
@@ -123,6 +124,7 @@ export * from "./components/HandoverSummary";
 export * from "./components/HostLine";
 export * from "./components/IconButton";
 export * from "./components/IconPicker";
+export * from "./components/AppSidebar";
 export * from "./components/DriverPicker";
 export * from "./components/AppRow";
 export * from "./components/ImageGallery";

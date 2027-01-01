@@ -16,16 +16,19 @@ Stage each part of a change with its own tool, then save them together:
 ```python
 app_write(path="index.html", content=PAGE)
 app_migrate(sql="CREATE TABLE habit (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
-app_save()
+app_save(summary="Track habits by name")
 ```
 
 - `app_write(path, content)` stages a whole text file; `index.html` is the page. `app_patch(path, edits=[{"find": "…", "replace": "…"}])` stages exact edits to one file, in order, all or nothing, each `find` exactly once; **prefer it to rewriting a file**. `app_remove(path)` stages removing a file.
-- `app_manifest(tools=…)` stages keyed changes to the page tools; `app_migrate(sql)` stages one migration; `app_details(name, icon, description)` stages the app's name, icon or description.
+- `app_manifest(tools=…)` stages keyed changes to the page tools; `app_migrate(sql)` stages one migration; `app_details(name, icon, description)` stages the app's name, icon or description (on a draft, name and icon apply at once).
 - Each staging tool answers `staged` with a summary of everything staged so far, or `invalid` with `problems` (the staged change stays as it was).
 - Staging builds on the **latest** version (also while the person runs an earlier one) and lasts across your turns and conversations until you save or call `app_discard()`. The client notes show it while it lasts. Nothing reaches the person or the database until `app_save()`.
 - Stage pieces in the order they depend on each other, and read before you patch anything you did not just write: `app_read(path="index.html")` reads what is staged. `app_read(part="staged")` shows what `app_save` would save; `app_read(diff_from=2)` shows what changed since version 2.
-- The first version needs `index.html`; the person has already named the app.
-- `icon` is a line-icon name such as `square-check`, `list`, `calendar`, `book`, `file`, `search`, `folder`. An unknown name shows the app's first letter.
+- The first version needs `index.html`.
+- The person may not have named the app (the client notes say so). Then suggest a short name and an icon **first**, with `app_details`, before you build: a draft takes them at once. A name or icon the person set themselves is kept; pass `asked_by_person=true` only when they ask you in the chat to change it.
+- `icon` is one of the names under Icons, at the end of this guide. An unknown name shows the app's first letter. A picture is the person's choice only.
+
+Give every save a `summary`: one short line, in the person's words, about what changed for them. It is what they read in the version history.
 
 `app_save()` results: `saved` (with `migrations_applied` and `files`), `nothing_staged`, `invalid` (`problems` lists every one), `stale_base` (the app moved on since you began staging: `app_discard()` and stage again), `migration_failed` (nothing saved, the database unchanged), `locked`. Only `saved` clears the staged change; after the others it is kept, so fix it and save again. Try the version in the open app with `app_test_open` before you tell the person it works.
 
@@ -56,6 +59,7 @@ A complete HTML document in the kit of a page in a reply: plain HTML looks like 
 | `vizier.chat` | `await vizier.chat.send(text, {files: [id]})`: a message in the app's chat as the person's, marked as from the app, and you answer it. Only right after their press or key (`error.status` `no_gesture`, `rate_limited` at 20 a minute, `no_driver`) |
 | `vizier.tools` | `vizier.tools.handle(name, async input => result)`: answer one of the manifest's page tools while the app is open; see Page tools |
 | `vizier.conversation` | `vizier.conversation.id` is the open conversation; `vizier.conversation.onChange(id => …)` when the person switches |
+| `vizier.sidebar` | `vizier.sidebar.set(description)` and `vizier.sidebar.onEvent(event => …)`: the app's own sidebar, drawn by Vizier (see Sidebar below) |
 | `vizier.state` | `get()`, `set(value)`, `subscribe(fn)`: one small JSON value, for view settings. Keep real data in the database |
 | `vizier.send` | `await vizier.send(text, data)`: an event in this conversation, only right after the person's click or key. Prefer `vizier.chat.send` for something they say |
 | `vizier.files` | `url(name)`: a file of the app or the open conversation as a `data:` URL. `await pick({accept: ".csv"})` from a press, or `upload(blob, name)`: adds it to the open conversation → `{id, name, size}`. `list()`, `keep(id)` (upload → app file), `share(id)` (app file → conversation) |
@@ -64,6 +68,36 @@ A complete HTML document in the kit of a page in a reply: plain HTML looks like 
 **A form never submits in a page** (there is no `submit` event): use a button's `onclick`, and the field's `keydown` for Enter.
 
 Render on load and again in `vizier.db.onChange`, so the page follows your writes. Draw errors on the page: a failed query rejects with a message, and `error.status` says why (`refused`, `error`, `too_large`, `timeout`). Seed data on load only with a statement that is safe to run again (`INSERT OR IGNORE`).
+
+## Sidebar
+
+An app with several places to go (pages, categories, months) can have a sidebar beside its page. The page says what is in it and Vizier draws it; the app's name, icon and menu are always at its top. Use one when there are about three or more places, or a list that grows. A single view needs none, and forms, charts and content stay in the page.
+
+```js
+function drawSidebar() {
+  vizier.sidebar.set({
+    context: { id: "month", label: "Month", value: month, options: [{ value: "2026-12", label: "December" }] },
+    search: { placeholder: "Search expenses" },
+    action: { id: "add", label: "Add expense" },
+    rows: [{ id: "overview", label: "Overview", icon: "chart-column" }, { id: "due", label: "Recurring", icon: "refresh", due: 2 }],
+    groups: [{ id: "categories", label: "Categories", add: { id: "new-category", label: "New category" }, rows: categories }],
+    filters: [{ id: "unpaid", label: "Only unpaid", type: "switch", value: onlyUnpaid }],
+    foot: [{ id: "budgets", label: "Budgets", icon: "settings" }],
+    status: "Last added 2 hours ago",
+    current: view,
+  })
+}
+vizier.sidebar.onEvent((e) => { /* change what you show, then drawSidebar() again */ })
+drawSidebar()
+```
+
+- Every part is optional. `set` replaces the whole sidebar, so send it all again after a change; `set(null)` takes it away. Call it as soon as the page starts.
+- A row is `{id, label, icon?, fact?, due?}`: `fact` is a quiet number or word, `due` a count that needs attention. `icon` is a name under Icons. `current` is the id of the row shown now.
+- Events: `{type: "select", id}` (a row, the action, a foot row), `{type: "add", id}`, `{type: "search", value}`, `{type: "context", id, value}`, `{type: "filter", id, value}`. A filter is a `switch` with a boolean `value`, or a `select` with `value` and `options`.
+- Limits: 200 rows over `rows` and groups, 4 foot rows, 2 filters, 20 groups, 100 options, 60 characters per label, fact and status, 64 per id. What is over is left out and reported as a page problem.
+- An event counts as the person's press for `vizier.chat.send`. It does **not** open a file picker: keep a button in the page for that.
+- Plain words only: no markup, styles, pictures or links.
+- In a test run, `app_test_read` returns the sidebar and `app_test_act` with `action: "sidebar"` and an `event` uses it.
 
 ## Badge
 

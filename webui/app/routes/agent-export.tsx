@@ -1,31 +1,22 @@
 import { Button, EmptyState, Notice, Skeleton, StepBar } from '@vizier/design'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { exportSummary, saveExport, type ExportSelection, type ExportSummary, type GoneItem } from '../api/endpoints/agentFile'
 import { canEditAgent } from '../lib/access'
-import { exportFile, goneNames, isExportGroup, itemsOf, keepExisting, pick, pickedOf, selectionOf, startingChoice, type ExportGroup } from '../lib/exportChoice'
+import { exportFile, goneNames, isExportGroup, itemsOf, keepExisting, pick, pickedOf, selectionOf, startingChoice } from '../lib/exportChoice'
 import { bytes } from '../lib/format'
 import { useReturnTo } from '../lib/returnTo'
-import { AutomationStep } from '../screens/agents/export/AutomationStep'
-import { ConnectionsStep } from '../screens/agents/export/ConnectionsStep'
 import { GroupList, PickAll } from '../screens/agents/export/GroupList'
 import { GROUPS, pickItems } from '../screens/agents/export/groups'
-import { MemoryStep } from '../screens/agents/export/MemoryStep'
-import { ReviewStep } from '../screens/agents/export/ReviewStep'
-import { Steps } from '../screens/agents/Steps'
+import { ConnectionSettings, MemoryList } from '../screens/agents/export/Lists'
+import { Overview, type ExportList } from '../screens/agents/export/Overview'
 import { useListView } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
 
-const STEPS = [
-    { value: 'memory', label: 'Memory and files' },
-    { value: 'connections', label: 'Connections' },
-    { value: 'automation', label: 'Automation' },
-    { value: 'review', label: 'Review' },
-] as const
-type Step = (typeof STEPS)[number]['value']
+const FOOT = 'mt-auto -mb-20 sm:-mb-24'
 
 const messageOf = (e: unknown) => (e instanceof Error && e.message ? e.message : 'The server didn’t say why.')
 
@@ -35,7 +26,7 @@ export default function AgentExport() {
     return <ExportPage key={agentId} agentId={agentId} />
 }
 
-/** What goes into the agent's file, chosen in four steps. The file's type follows from the choice. */
+/** What goes into the agent's file, on one screen with one press. The file's type follows from the choice. */
 function ExportPage({ agentId }: { agentId: string }) {
     const navigate = useNavigate()
     const [params, setParams] = useSearchParams()
@@ -47,7 +38,11 @@ function ExportPage({ agentId }: { agentId: string }) {
     const [summary, setSummary] = useState<ExportSummary>()
     const [choice, setChoice] = useState<ExportSelection>()
     const [failed, setFailed] = useState<{ refused: boolean; reason: string }>()
+    /** The save under way, which Cancel calls off. */
+    const saving = useRef<AbortController>(undefined)
     const [packing, setPacking] = useState(false)
+    /** The last save, until the choice is changed. */
+    const [saved, setSaved] = useState<{ name: string; folder?: string }>()
     const [refused, setRefused] = useState<string>()
     const [gone, setGone] = useState<string[]>()
 
@@ -66,10 +61,6 @@ function ExportPage({ agentId }: { agentId: string }) {
         if (!barred) void load()
     }, [load, barred])
 
-    const asked = params.get('step')
-    const step: Step = STEPS.find((s) => s.value === asked)?.value ?? 'memory'
-    const at = STEPS.findIndex((s) => s.value === step)
-    const go = (next: Step) => setParams({ step: next })
     const name = agent?.name ?? agentId
 
     if (barred || failed?.refused)
@@ -93,36 +84,52 @@ function ExportPage({ agentId }: { agentId: string }) {
 
     const update = (next: ExportSelection) => {
         setChoice(next)
+        setSaved(undefined)
         setRefused(undefined)
         setGone(undefined)
     }
 
-    const group = params.get('all')
-    if (isExportGroup(group) && itemsOf(summary, group).length > 0) {
+    const file = exportFile(agentId, name, choice, summary)
+    const open = params.get('open')
+    const close = () => setParams({})
+    const done = <StepBar className={FOOT} message={<><span className="type-code text-fg">{file.name}</span>, about {bytes(file.bytes)}</>} backLabel="Done" onBack={close} />
+    const toOverview = { href: `/${agentId}/export`, label: 'Export' }
+
+    if (open === 'memory')
+        return (
+            <PageFrame title="Memory and files" width="column" back={toOverview}>
+                <MemoryList agentName={name} summary={summary} choice={choice} onChoice={update} />
+                {done}
+            </PageFrame>
+        )
+    if (isExportGroup(open) && itemsOf(summary, open).length > 0) {
         const list = {
-            items: pickItems(group, itemsOf(summary, group)),
-            picked: pickedOf(choice, group),
-            onPick: (ids: string[], on: boolean) => update(pick(choice, group, ids, on)),
+            items: pickItems(open, itemsOf(summary, open)),
+            picked: pickedOf(choice, open),
+            onPick: (ids: string[], on: boolean) => update(pick(choice, open, ids, on)),
             view,
         }
         return (
-            <PageFrame title={GROUPS[group].title} width="column" back={{ href: `/${agentId}/export?step=${step}`, label: 'Export' }} actions={<PickAll {...list} />}>
-                <GroupList {...list} noun={GROUPS[group].noun[1]} />
+            <PageFrame title={GROUPS[open].title} width="column" back={toOverview} actions={<PickAll {...list} />}>
+                <GroupList {...list} noun={GROUPS[open].noun[1]} />
+                {open !== 'schedules' && open !== 'triggers' && <ConnectionSettings summary={summary} choice={choice} onChoice={update} />}
+                {done}
             </PageFrame>
         )
     }
 
-    const file = exportFile(agentId, name, choice, summary)
-    const openAll = (all: ExportGroup) => setParams({ step, all })
-
     const save = async () => {
-        if (packing) return
+        if (saving.current) return
+        const stop = (saving.current = new AbortController())
         setPacking(true)
+        setSaved(undefined)
         setRefused(undefined)
         setGone(undefined)
         try {
-            await saveExport(agentId, file.name, selectionOf(choice))
+            const result = await saveExport(agentId, file.name, selectionOf(choice), stop.signal)
+            if (result.status === 'saved') setSaved({ name: file.name, folder: result.folder })
         } catch (e) {
+            if (stop.signal.aborted) return
             if (e instanceof ApiError && e.code === 'export_items_gone') {
                 setGone(goneNames((e.data as { items?: GoneItem[] } | undefined)?.items ?? [], summary))
                 await load()
@@ -132,45 +139,51 @@ function ExportPage({ agentId }: { agentId: string }) {
                 if (window.location.pathname !== `/${agentId}/export`) toast.error(`Couldn’t export ${name}`, messageOf(e))
             }
         } finally {
+            saving.current = undefined
             setPacking(false)
         }
     }
 
-    const shared = { summary, choice, onChoice: update }
+    const message = (
+        <>
+            <span className="type-code text-fg">{file.name}</span>, about {bytes(file.bytes)}
+        </>
+    )
     return (
         <PageFrame title="Export" width="column">
-            <Steps label="Steps of the export" steps={[...STEPS]} step={step} onStep={go} />
+            {saved && (
+                <Notice icon="check" title={`Saved ${saved.name} to ${saved.folder ?? 'your downloads'}`} className="mt-20">
+                    Keys aren’t in it. Whoever imports it adds their own.
+                </Notice>
+            )}
             {gone && (
                 <Notice tone="retrying" icon="alert" title={gone.length === 1 ? `${gone[0]} is gone` : `${gone.length} items are gone`} className="mt-20">
                     {gone.length === 1 ? 'It was' : `${gone.join(', ')} were`} removed from {name} after this page opened, so nothing was saved. The rest of your choice is kept.
                 </Notice>
             )}
-            <div className="flex min-w-0 flex-col">
-                {step === 'memory' && <MemoryStep agentName={name} {...shared} />}
-                {step === 'connections' && <ConnectionsStep {...shared} onOpenAll={openAll} />}
-                {step === 'automation' && <AutomationStep {...shared} onOpenAll={openAll} />}
-                {step === 'review' && <ReviewStep summary={summary} choice={choice} onStep={go} />}
+            {/* What the page says is what is being saved, so it can't be changed meanwhile. */}
+            <div className="flex min-w-0 flex-col" inert={packing}>
+                <Overview agentName={name} summary={summary} choice={choice} onOpen={(list: ExportList) => setParams({ open: list })} />
             </div>
-            <StepBar
-                className="mt-auto -mb-20 sm:-mb-24"
-                message={
-                    <>
-                        {step === 'review' && 'Saves '}
-                        <span className="type-code text-fg">{file.name}</span>, about {bytes(file.bytes)}
-                    </>
-                }
-                progress={packing ? { label: `Putting ${file.name} together…`, value: null } : undefined}
-                error={refused}
-                backLabel={at === 0 ? 'Cancel' : 'Back'}
-                onBack={() => (at === 0 ? navigate(back) : go(STEPS[at - 1].value))}
-                nextLabel={step === 'review' ? 'Export' : 'Continue'}
-                nextIcon={step === 'review' ? 'download' : undefined}
-                onNext={() => (step === 'review' ? void save() : go(STEPS[at + 1].value))}
-                nextDisabled={packing}
-                busy={packing && step === 'review'}
-            />
+            {saved ? (
+                <StepBar className={FOOT} message={message} backLabel="Export again" onBack={() => setSaved(undefined)} nextLabel="Done" onNext={() => navigate(back)} />
+            ) : (
+                <StepBar
+                    className={FOOT}
+                    message={refused ? undefined : message}
+                    progress={packing ? { label: `Putting ${file.name} together…`, value: null } : undefined}
+                    error={refused ? `Couldn’t save ${file.name}. ${refused}` : undefined}
+                    backLabel="Cancel"
+                    onBack={() => (packing ? saving.current?.abort() : navigate(back))}
+                    nextLabel={refused ? 'Try again' : 'Export'}
+                    nextIcon={refused ? undefined : 'upload'}
+                    onNext={() => void save()}
+                    nextDisabled={packing}
+                    busy={packing}
+                />
+            )}
             <span role="status" className="sr-only">
-                {`Saves ${file.name}`}
+                {saved ? `Saved ${saved.name}` : ''}
             </span>
         </PageFrame>
     )

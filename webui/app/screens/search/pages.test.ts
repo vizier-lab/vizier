@@ -18,6 +18,8 @@ const NOT_PAGES = [
     '/connect',
     '/agents/new',
     '/agents/import',
+    '/import-app',
+    '/new-app',
     '/apps/:appId',
     '/apps/:appId/:topicId',
     '/settings/collections/:collectionId',

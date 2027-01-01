@@ -9,6 +9,7 @@ import { guidedStart, offeredAbilities } from '../../lib/guidedAbilities'
 import { useAgents } from '../../stores/agents'
 import { CUSTOM_PATH, useAddonKinds, useCreate } from '../agents/NewAgent'
 import { Guided } from '../agents/guided/Guided'
+import { useImportPicker } from '../shell/useImportPicker'
 import { AddProvider } from '../providers/AddProvider'
 import { SetupBanner } from '../shared/SetupBanner'
 
@@ -36,6 +37,7 @@ export function FirstRun({ hello }: Props) {
     const permissions = usePermissions()
     const { providers, reload } = useCatalogueProviders()
     const kinds = useAddonKinds()
+    const importing = useImportPicker()
     const offered = offeredAbilities(kinds, permissions)
     const setups = useAgents((s) => s.setups)
     const samples = useAgents((s) => s.samples)
@@ -125,14 +127,20 @@ export function FirstRun({ hello }: Props) {
                     <li className="list-none">{setup ? <SetupBanner agentId={setup.agent_id} agentName={setup.name || draft.form.name} setup={setup} samples={samples[setup.agent_id]} starting /> : <p className="type-small text-muted">{`Getting ${draft.form.name} ready…`}</p>}</li>
                 ) : (
                     <SetupStepCard step={2} state="current" title="Create your first agent" description={phase === 'choose' ? 'How do you want to set it up?' : 'Nothing is saved until you create it.'}>
+                        {importing.input}
                         {phase === 'choose' ? (
                             <SetupChoice
                                 label="How do you want to set it up?"
                                 options={[
                                     { key: 'guided', title: 'Guided', description: 'Three short steps.' },
                                     { key: 'custom', title: 'Custom', description: 'Every setting.' },
+                                    { key: 'import', title: 'Import', description: 'From a file exported from Vizier.' },
                                 ]}
-                                onChoose={(k) => (k === 'guided' ? setPhase('guided') : navigate(CUSTOM_PATH, { state: { draft: { ...newDraft('custom') } } }))}
+                                onChoose={(k) => {
+                                    if (k === 'guided') setPhase('guided')
+                                    else if (k === 'import') importing.open?.()
+                                    else navigate(CUSTOM_PATH, { state: { draft: { ...newDraft('custom') } } })
+                                }}
                             />
                         ) : (
                             <Guided

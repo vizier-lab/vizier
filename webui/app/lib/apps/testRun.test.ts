@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runTestTool } from '../clientTools/appTest'
+import { useAppSidebar } from '../../stores/appSidebar'
 import { showApp, stopTest, useTestRuns } from './testRun'
 
 vi.mock('../../api/endpoints/apps', () => ({
@@ -40,6 +41,19 @@ describe('a test run', () => {
             status: 'unavailable',
             reason: 'the person stopped the test',
         })
+    })
+
+    it('reads and presses the sidebar of the tested page', async () => {
+        showApp('ap_1')
+        await opened()
+        expect((await status('test_act', { action: 'sidebar', event: { type: 'select', id: 'all' } })).status).toBe('refused')
+        const send = vi.fn()
+        useAppSidebar.getState().set('test:ap_1', { rows: [{ id: 'all', label: 'All' }] })
+        useAppSidebar.getState().attach('test:ap_1', send)
+        expect(await status('test_read')).toMatchObject({ status: 'ok', sidebar: { rows: [{ id: 'all', label: 'All' }] } })
+        expect((await status('test_act', { action: 'sidebar', event: { type: 'select', id: 'all' } })).status).toBe('ok')
+        expect(send).toHaveBeenCalledWith({ type: 'select', id: 'all' })
+        expect((await status('test_act', { action: 'sidebar', event: { type: 'add', id: 'all' } })).status).toBe('refused')
     })
 
     it('ends when the app leaves the screen', async () => {

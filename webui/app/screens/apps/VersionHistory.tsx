@@ -95,11 +95,14 @@ export function VersionHistory({ appId, current, anchor, open, onClose }: Props)
                         ) : (
                             <ul className="m-0 flex list-none flex-col p-0">
                                 {versions.map((v) => {
+                                    const { title, detail } = describeVersion(v)
                                     return (
                                         <li key={v.version} className={`flex items-center gap-10 rounded-md px-10 py-8 ${v.current ? 'bg-select text-on-select' : ''}`}>
                                             <span className="flex min-w-0 flex-1 flex-col gap-4">
-                                                <span className="type-ui-medium text-fg">Version {v.version}</span>
-                                                <span className="truncate type-mono-xs text-faint">{describeVersion(v)}</span>
+                                                <span className="truncate type-ui-medium text-fg" title={title}>
+                                                    {title}
+                                                </span>
+                                                <span className="truncate type-mono-xs text-faint">{detail}</span>
                                             </span>
                                             {v.current ? (
                                                 <span className="flex items-center gap-6 type-mono-xs text-soft">

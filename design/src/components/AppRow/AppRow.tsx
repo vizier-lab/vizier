@@ -7,6 +7,8 @@ export type AppRowProps = {
   name: string;
   /** An icon of the set, by name; an unknown or missing one shows the name's first letter. */
   icon?: string | null;
+  /** The person's own picture, shown instead of the icon: a URL. */
+  picture?: string | null;
   /** Its driver, "draft", or why it has none. */
   detail?: string;
   /** It has no driver: the detail reads amber. */
@@ -16,14 +18,16 @@ export type AppRowProps = {
 } & Omit<ListItemProps, "title" | "subtitle" | "leading" | "trailing">;
 
 /** An agent app in the phone's lists, shaped like an `AgentRow` beside it. */
-export function AppRow({ name, icon, detail, noDriver, count, ...rest }: AppRowProps) {
+export function AppRow({ name, icon, picture, detail, noDriver, count, ...rest }: AppRowProps) {
   const known = iconNames.includes(icon as IconName);
   return (
     <ListItem
       shape="flush"
       leading={
         <span aria-hidden className="grid size-32 shrink-0 place-items-center rounded-lg bg-surface text-fg">
-          {known ? (
+          {picture ? (
+            <img src={picture} alt="" className="size-full rounded-[inherit] object-cover" />
+          ) : known ? (
             <Icon name={icon as IconName} size={16} />
           ) : (
             <span className="type-ui-medium uppercase">{Array.from(name.trim())[0] ?? "?"}</span>

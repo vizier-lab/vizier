@@ -136,7 +136,7 @@ mod tests {
         store.test_close(&id).unwrap();
 
         // Rows deleted in a test are still there afterwards.
-        assert!(matches!(store.save_staged(&id).unwrap(), crate::apps::staged::StagedSave::Done(_)));
+        assert!(matches!(store.save_staged(&id, None).unwrap(), crate::apps::staged::StagedSave::Done(_)));
         assert!(run(&db, "INSERT INTO habit VALUES ('read')").is_ok());
         assert!(matches!(store.test_open(&id).unwrap(), Opened::Run(_)));
         assert!(run(&store.test_database(&id).unwrap().unwrap(), "DELETE FROM habit").is_ok());
