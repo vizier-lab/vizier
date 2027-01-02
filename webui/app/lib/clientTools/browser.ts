@@ -34,9 +34,9 @@ const TOOLS: Declared[] = [
     },
     {
         name: 'read',
-        description: 'Read the current page: its visible text and the elements you can act on, each with a ref, including those inside frames from other sites. Refs are valid until the next read or navigation.',
+        description: 'Read the current page: its text and the elements you can act on, each with a ref, including those inside frames from other sites. It covers everything loaded so far, on screen or not, so you need not scroll to read it. But feeds, search results and long lists often load more only when scrolled: if page.scroll.more_below (or page.scroll.area.more_below, for a part that scrolls by itself) is true and what you look for is missing, scroll down with browser_act and read again before you conclude it is not there. Refs are valid until the next read or navigation.',
         input: object({
-            text: boolean('Include the visible text. Default true.'),
+            text: boolean('Include the text. Default true.'),
             max_chars: number('How much text to return. Default 20000, at most 100000.'),
             within: string("A ref: read only that element's part of the page."),
         }),
@@ -44,7 +44,7 @@ const TOOLS: Declared[] = [
     },
     {
         name: 'act',
-        description: 'Do one thing on the page: click, type, select, press a key, scroll or hover. It is real mouse and keyboard input, as a person\'s would be. Point at it with a ref from browser_read, or with x and y. The result says whether anything changed. Password fields are refused.',
+        description: 'Do one thing on the page: click, type, select, press a key, scroll or hover. It is real mouse and keyboard input, as a person\'s would be. Point at it with a ref from browser_read, or with x and y. The result says whether anything changed; after a scroll by dx or dy, scrolled.moved says whether it moved and scrolled.more_below whether there is more. Password fields are refused.',
         input: object(
             {
                 action: choice(['click', 'type', 'select', 'key', 'scroll', 'hover'], 'What to do.'),
@@ -56,7 +56,7 @@ const TOOLS: Declared[] = [
                 submit: boolean('type: press Enter afterwards.'),
                 key: string('key: for example Enter, Escape, ArrowDown or Control+a.'),
                 dx: number('scroll: pixels to the right.'),
-                dy: number('scroll: pixels down. Or give a ref to scroll it into view.'),
+                dy: number('scroll: pixels down, negative for up; about 80% of page.scroll.view is one screen. Add a ref, or x and y, to scroll the part under it, such as page.scroll.area.at. A ref without dx or dy is scrolled into view.'),
             },
             ['action']
         ),

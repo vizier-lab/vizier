@@ -30,10 +30,11 @@ const WORLD: &str = "vizier";
 /// A frame's visible text.
 const FRAME_TEXT: &str = "(()=>{const b=document.body;return b?''+b.innerText:''})()";
 
-/// Counts the page's changes, in the isolated world, from the start of every document.
+/// Counts the page's changes, scrolling included so that a glide has ended before it is measured, in the isolated world, from the start of every document.
 const COUNTER: &str = "(()=>{if(globalThis.__vz)return;const s={m:0};globalThis.__vz=s;const b=()=>{s.m++};\
 new MutationObserver(b).observe(document,{subtree:true,childList:true,attributes:true,characterData:true});\
-document.addEventListener('input',b,true);document.addEventListener('change',b,true);})()";
+document.addEventListener('input',b,true);document.addEventListener('change',b,true);\
+document.addEventListener('scroll',b,true);})()";
 
 const STATE: &str = "(()=>{const s=globalThis.__vz;return{url:''+location.href,title:(''+document.title).slice(0,300),\
 ready:document.readyState,m:s?s.m:0,x:Math.round(scrollX||0),y:Math.round(scrollY||0),w:innerWidth,h:innerHeight,\
@@ -222,6 +223,12 @@ impl Tab {
             return Err(Fail::new("unsupported", "the page could not be read"));
         }
         Ok(answer["result"]["value"].clone())
+    }
+
+    /// Evaluate a fixed script on the page itself.
+    pub async fn probe(&self, expression: &str) -> Result<Value, Fail> {
+        let (frame, _) = self.main_frame().await?;
+        self.evaluate(&frame, expression, None).await
     }
 
     pub async fn state(&self) -> Result<PageState, Fail> {

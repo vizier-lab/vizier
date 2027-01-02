@@ -29,6 +29,8 @@ pub mod manager;
 #[cfg(feature = "shell")]
 pub mod page;
 #[cfg(feature = "shell")]
+pub mod scroll;
+#[cfg(feature = "shell")]
 pub mod sound;
 
 use std::{

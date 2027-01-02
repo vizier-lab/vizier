@@ -11,6 +11,7 @@ use super::{
     cancel::Cancel,
     outline::{Target, index_dom},
     page::Tab,
+    scroll,
     tools::{Fail, Go, PersonInput, Press},
 };
 
@@ -469,27 +470,30 @@ pub async fn act(tab: &Tab, args: &Value, cancel: &Cancel) -> Result<Value, Fail
 async fn scroll(tab: &Tab, args: &Value, target: Option<&Target>, cancel: &Cancel) -> Result<Value, Fail> {
     let dx = args["dx"].as_f64().unwrap_or(0.0);
     let dy = args["dy"].as_f64().unwrap_or(0.0);
-    let (place, name) = match target {
-        Some(target) => (Some(locate(tab, target).await?), name_of(tab, target).await),
-        None => (None, String::new()),
+    let wheel = dx != 0.0 || dy != 0.0;
+    if !wheel && target.is_none() {
+        return Err(Fail::new("no_element", "scroll needs dx or dy, or a ref to bring into view"));
+    }
+    let point = args["ref"].is_null().then(|| args["x"].as_f64().zip(args["y"].as_f64())).flatten();
+    let (place, name) = match (target, point) {
+        // Bringing the element into view would move the page from under the point.
+        (Some(target), Some((x, y))) if wheel => (Some(Place { x, y, w: 0.0, h: 0.0 }), name_of(tab, target).await),
+        (Some(target), _) => (Some(locate(tab, target).await?), name_of(tab, target).await),
+        (None, _) => (None, String::new()),
     };
-    if dx == 0.0 && dy == 0.0 {
-        if target.is_none() {
-            return Err(Fail::new("no_element", "scroll needs dx or dy, or a ref to bring into view"));
-        }
-    } else {
+    if wheel {
         // The wheel scrolls whatever scrolls under it: the element, or else the page.
-        let (x, y) = match place {
-            Some(place) => place.centre(),
-            None => {
-                let page = tab.state().await?;
-                (page.w / 2.0, page.h / 2.0)
-            }
+        let page = tab.state().await?;
+        let (x, y) = match &place {
+            Some(place) => scroll::visible_centre(place, page.w, page.h),
+            None => scroll::default_point(&scroll::view(tab).await.unwrap_or_default(), page.w, page.h),
         };
+        // Without it the scroll still happens; only whether it moved stays unknown.
+        let _ = scroll::before(tab, x, y).await;
         cancel.check()?;
         mouse(tab, "mouseWheel", x, y, json!({ "deltaX": dx, "deltaY": dy })).await?;
     }
-    Ok(json!({ "target": place.map(|p| p.json()), "name": name, "changed": true }))
+    Ok(json!({ "target": place.map(|p| p.json()), "name": name, "changed": false, "wheel": wheel }))
 }
 
 async fn type_into(

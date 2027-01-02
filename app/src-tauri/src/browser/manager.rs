@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, webview::NewWindowResponse};
 
 use super::{
-    Browser, Hold, Key, Registry, Tab, Viewport, cancel::{Calls, Cancel}, downloads, guard, input, live::Watchers, page, sound,
+    Browser, Hold, Key, Registry, Tab, Viewport, cancel::{Calls, Cancel}, downloads, guard, input, live::Watchers, page, scroll, sound,
     tools::{self, Blob, Done, Fail, Go, PageState, PersonTab, TabsAction, WaitFor},
 };
 use crate::{
@@ -584,7 +584,7 @@ impl BrowserManager {
             return Err(unreachable());
         }
         let mut done = Done {
-            result: tools::report(tools::page_json(&state, &tab), true, true, new_tab.as_deref()),
+            result: tools::report(page_result(&page, &state, &tab).await, true, true, new_tab.as_deref()),
             blobs: vec![],
         };
         cancel.race(self.keep_picture(&page, &mut done)).await?;
@@ -612,7 +612,7 @@ impl BrowserManager {
         }
         let navigated = state.doc != before.doc || state.url != before.url;
         let mut done = Done {
-            result: tools::report(tools::page_json(&state, &tab), navigated, navigated, None),
+            result: tools::report(page_result(&page, &state, &tab).await, navigated, navigated, None),
             blobs: vec![],
         };
         cancel.race(self.keep_picture(&page, &mut done)).await?;
@@ -629,7 +629,7 @@ impl BrowserManager {
             browser.next_ref = next;
         }
         let state = page.state().await?;
-        let mut result = tools::report(tools::page_json(&state, &tab), false, false, None);
+        let mut result = tools::report(page_result(&page, &state, &tab).await, false, false, None);
         for field in ["page_content", "elements", "truncated"] {
             if let Some(value) = snapshot.get_mut(field) {
                 result[field] = value.take();
@@ -683,10 +683,19 @@ impl BrowserManager {
             || after.title != before.title
             || after.x != before.x
             || after.y != before.y;
+        let scrolled = match acted["wheel"].as_bool() {
+            Some(true) if !navigated => scroll::after(&page).await,
+            _ => None,
+        };
+        // A frame of another site cannot be measured: it may well have moved.
+        let changed = changed || (acted["wheel"] == json!(true) && scrolled.as_ref().is_none_or(|s| s["moved"] == json!(true)));
         let mut done = Done {
-            result: tools::report(tools::page_json(&after, &now_tab), changed, navigated, new_tab.as_deref()),
+            result: tools::report(page_result(&page, &after, &now_tab).await, changed, navigated, new_tab.as_deref()),
             blobs: vec![],
         };
+        if let Some(scrolled) = scrolled {
+            done.result["scrolled"] = scrolled;
+        }
         if navigated {
             self.keep_picture(&page, &mut done).await;
         }
@@ -743,7 +752,7 @@ impl BrowserManager {
             }
         }
         let state = page.state().await?;
-        let mut result = tools::report(tools::page_json(&state, &tab), false, false, None);
+        let mut result = tools::report(page_result(&page, &state, &tab).await, false, false, None);
         result["waited_ms"] = json!(start.elapsed().as_millis() as u64);
         if !handed.is_empty() {
             result["downloads"] = json!(handed);
@@ -756,7 +765,7 @@ impl BrowserManager {
         let state = page.state().await?;
         let picture = page.picture("png").await?;
         let name = tools::picture_name();
-        let mut result = tools::report(tools::page_json(&state, &tab), false, false, None);
+        let mut result = tools::report(page_result(&page, &state, &tab).await, false, false, None);
         result["picture"] = json!(name);
         Ok(Done {
             result,
@@ -888,7 +897,7 @@ impl BrowserManager {
         if let Some(browser) = self.registry().get_mut(key) {
             browser.hold = Hold::Waiting;
         }
-        let mut result = tools::report(tools::page_json(&state, &tab), false, false, None);
+        let mut result = tools::report(page_result(&page, &state, &tab).await, false, false, None);
         result["status"] = json!("waiting");
         Ok(Done { result, blobs: vec![] })
     }
@@ -990,6 +999,15 @@ fn saved_profiles(profiles: &Path, workspace: &str, agents: Vec<String>) -> Vec<
         .collect();
     saved.sort_by(|a, b| b.last_used.cmp(&a.last_used).then_with(|| a.agent_id.cmp(&b.agent_id)));
     saved
+}
+
+/// The page as a tool result names it, with how far it is scrolled and whether more is below.
+async fn page_result(page: &page::Tab, state: &PageState, tab: &str) -> Value {
+    let mut result = tools::page_json(state, tab);
+    if let Ok(view) = scroll::view(page).await {
+        result["scroll"] = view;
+    }
+    result
 }
 
 /// When a profile folder last changed. Chromium writes to files inside it without touching the
