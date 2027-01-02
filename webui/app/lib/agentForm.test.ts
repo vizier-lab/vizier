@@ -259,6 +259,18 @@ describe('media providers', () => {
         expect(back.imageGenModel).toBe('m-1234')
         expect(back.imageGenSize).toBe('1024x1024')
     })
+
+    it('leaves the stored image collection when a provider is picked instead', () => {
+        const stored = detail({
+            image_gen: true,
+            image_gen_settings: { provider: 'openai', collection: { id: 'collection.abcd1234', model: 'm-1234' }, size: '1024x1024' },
+        })
+        for (const imageGenProvider of ['openai', 'openrouter']) {
+            const sent = toInput({ ...fromDetail(stored), imageGenCollection: '', imageGenProvider, imageGenModel: '' }, stored).tools?.image_gen_settings
+            expect(sent).toMatchObject({ provider: imageGenProvider, collection: null, model: null, size: '1024x1024' })
+            expect(fromDetail({ ...stored, image_gen_settings: sent }).imageGenCollection).toBe('')
+        }
+    })
 })
 
 const model = (limit: ModelSummary['limit'] = { context: 200_000, input: 200_000, output: 64_000 }): ModelSummary => ({

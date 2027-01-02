@@ -397,10 +397,11 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
                     : { provider: null, model: null }
                 : (base?.read_image_settings ?? null),
             image_gen: f.imageGen,
+            // The server prefers a collection to the provider, so a provider pick clears the stored one.
             image_gen_settings: f.imageGen
                 ? f.imageGenCollection
                     ? { collection: { id: f.imageGenCollection, model: f.imageGenModel.trim() }, size: f.imageGenSize.trim() || null }
-                    : { ...keep(base?.image_gen_settings, f.imageGenProvider), model: f.imageGenModel.trim() || null, size: f.imageGenSize.trim() || null }
+                    : { ...keep(base?.image_gen_settings, f.imageGenProvider), collection: null, model: f.imageGenModel.trim() || null, size: f.imageGenSize.trim() || null }
                 : (base?.image_gen_settings ?? null),
         },
     }
